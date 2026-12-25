@@ -80,8 +80,8 @@ class ValuePanelTest {
   void aWeaponsRow_showsAlphaAndDps_andMarksAnAssumedRate() {
     assertThat(new RowValues(quantities).bySlot(values("nose"), Locale.GERMAN).get("nose"))
         .containsExactly(
-            new RowValue("loadout.value.alpha", "540", false),
-            new RowValue("loadout.value.dps", "1.234", true));
+            new RowValue("loadout.value.alpha", "540", 540.4, false),
+            new RowValue("loadout.value.dps", "1.234", 1234.5, true));
   }
 
   @Test

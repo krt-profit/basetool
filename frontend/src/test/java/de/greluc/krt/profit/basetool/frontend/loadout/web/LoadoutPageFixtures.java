@@ -122,6 +122,16 @@ final class LoadoutPageFixtures {
         List.of());
   }
 
+  /** The values of a part that states none. */
+  static LoadoutValuesDto noValues() {
+    return new LoadoutValuesDto(
+        new LoadoutDamageDto(null, null, null, null, List.of()),
+        new LoadoutDefenceDto(null, List.of(), List.of(), null),
+        new LoadoutResourcesDto(
+            new LoadoutFlowsDto(null, null), new LoadoutFlowsDto(null, null), null, null),
+        new LoadoutTravelDto(List.of(), List.of(), List.of()));
+  }
+
   /** The values of one gun whose rate is assumed and of a drain with a part that states none. */
   static LoadoutValuesDto values(String gunSlot) {
     Channels alpha = new Channels(Map.of("Physical", 540.4), 540.4);

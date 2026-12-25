@@ -137,7 +137,7 @@ class LoadoutTableTest {
 
   @Test
   void aRow_carriesTheValuesOfItsSlot() {
-    RowValue alpha = new RowValue("loadout.value.alpha", "540", false);
+    RowValue alpha = new RowValue("loadout.value.alpha", "540", 540, false);
 
     assertThat(
             table

@@ -67,6 +67,15 @@ public record LoadoutRow(
   }
 
   /**
+   * Tells whether the member can mount another part.
+   *
+   * @return {@code false} for a fixed slot and for one that shares its path
+   */
+  public boolean changeable() {
+    return !slot.fixed() && !slot.pathShared();
+  }
+
+  /**
    * Tells whether the member set the slot and the entry counts.
    *
    * @return {@code true} for an entry that holds

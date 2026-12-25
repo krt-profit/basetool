@@ -24,18 +24,26 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 
 /**
@@ -48,6 +56,9 @@ public class LoadoutBackendClient {
 
   private static final String LOADOUT = "/api/v1/loadouts/{loadoutId}";
   private static final String SHIP = "/api/v1/loadouts/ships/{shipId}";
+
+  private static final ParameterizedTypeReference<List<LoadoutPartDto>> PAINTS =
+      new ParameterizedTypeReference<>() {};
 
   private final BackendApiClient backendApiClient;
 
@@ -94,6 +105,53 @@ public class LoadoutBackendClient {
       @NotNull UUID shipId, @NotNull LoadoutCalculationRequest request) {
     return backendApiClient.post(
         SHIP + "/calculation", request, LoadoutCalculationDto.class, shipId);
+  }
+
+  /**
+   * Lists the parts a slot of a ship takes.
+   *
+   * @param shipId the ship
+   * @param request the slot and the slots the member sets
+   * @return the parts with their values
+   */
+  public @Nullable LoadoutCandidatesDto candidates(
+      @NotNull UUID shipId, @NotNull LoadoutCandidatesRequest request) {
+    return backendApiClient.post(SHIP + "/candidates", request, LoadoutCandidatesDto.class, shipId);
+  }
+
+  /**
+   * Lists the paints of a ship's type.
+   *
+   * @param shipId the ship
+   * @return the paints by name
+   */
+  public @Nullable List<LoadoutPartDto> paints(@NotNull UUID shipId) {
+    return backendApiClient.get(SHIP + "/paints", PAINTS, shipId);
+  }
+
+  /**
+   * Works out what a new part on a slot takes over from the one it replaces. It stores nothing.
+   *
+   * @param loadoutId the loadout
+   * @param request the slots the member sets and the swap
+   * @return the slots after the swap and the parts that are gone with it
+   */
+  public @Nullable LoadoutSwapDto planSwap(
+      @NotNull UUID loadoutId, @NotNull LoadoutSwapRequest request) {
+    return backendApiClient.post(LOADOUT + "/swap-plan", request, LoadoutSwapDto.class, loadoutId);
+  }
+
+  /**
+   * Replaces everything a loadout sets.
+   *
+   * @param loadoutId the loadout
+   * @param request the slots, the paint, the weapon assignments and the counter last read
+   * @return what the loadout sets now
+   */
+  public @Nullable LoadoutEquipmentDto saveEquipment(
+      @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request) {
+    return backendApiClient.put(
+        LOADOUT + "/equipment", request, LoadoutEquipmentDto.class, loadoutId);
   }
 
   /**

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClien
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -100,6 +101,23 @@ public class ShipLoadoutRelayController {
       @PathVariable @NotNull UUID loadoutId, @RequestBody @NotNull LoadoutLabelRequest request) {
     return relay(
         log, "label loadout (ajax)", () -> ResponseEntity.ok(loadouts.label(loadoutId, request)));
+  }
+
+  /**
+   * Replaces everything a loadout sets.
+   *
+   * @param loadoutId the loadout
+   * @param request the slots, the paint, the weapon assignments and the counter last read
+   * @return what the loadout sets now, or the relayed refusal
+   */
+  @PutMapping(value = "/{loadoutId}/equipment", headers = AJAX)
+  public ResponseEntity<Object> saveLoadoutEquipment(
+      @PathVariable @NotNull UUID loadoutId,
+      @RequestBody @NotNull LoadoutEquipmentRequest request) {
+    return relay(
+        log,
+        "save loadout equipment (ajax)",
+        () -> ResponseEntity.ok(loadouts.saveEquipment(loadoutId, request)));
   }
 
   /**

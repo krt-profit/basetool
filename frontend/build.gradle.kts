@@ -1357,6 +1357,19 @@ val testShipLoadoutsJs =
     )
   }
 
+val testShipLoadoutDraftJs =
+  registerNodeScriptTest(
+    "testShipLoadoutDraftJs",
+    "Regression tests for the unsaved state of the loadout page: edits, a refused save, refreshes and discarding.",
+    "scripts/ship-loadout-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-draft.js"),
+    )
+  }
+
 val testRefusedShipTypesJs =
   registerNodeScriptTest(
     "testRefusedShipTypesJs",
@@ -2101,6 +2114,7 @@ tasks.named("check").configure {
     testRowFocusJs,
     testTabStripsJs,
     testShipLoadoutsJs,
+    testShipLoadoutDraftJs,
     testRefusedShipTypesJs,
     testMissionTemplateSourceJs,
     testNotificationBellLabelJs,

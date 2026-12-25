@@ -63,6 +63,12 @@
                 class="krt-icon" aria-hidden="true"><use href="#krt-icon-external-link"/></svg></a>
     </p>
 
+    <div id="loadout-workspace" data-testid="loadout-workspace">
+        <th:block th:replace="~{loadout/fragments/editor :: workspace}"></th:block>
+    </div>
+</th:block>
+
+<th:block th:fragment="workspace">
     <p th:if="${resolved == null}" class="alert alert-danger" role="alert" data-testid="loadout-slots-error"
        th:text="#{loadout.error.slots}">Die Slots konnten nicht geladen werden.</p>
 
@@ -86,13 +92,13 @@
                 <ul class="lo-rows">
                     <li th:each="row : ${band.rows()}">
                         <th:block th:if="${#lists.isEmpty(row.members())}">
-                            <span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span>
+                            <th:block th:replace="~{loadout/fragments/editor :: slotItem(${row})}"></th:block>
                         </th:block>
                         <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run">
                             <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block><svg
                                 class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
                             <ul class="lo-rows">
-                                <li th:each="member : ${row.members()}"><span th:replace="~{loadout/fragments/editor :: slotRow(${member}, 1)}"></span></li>
+                                <li th:each="member : ${row.members()}"><th:block th:replace="~{loadout/fragments/editor :: slotItem(${member})}"></th:block></li>
                             </ul>
                         </details>
                     </li>
@@ -103,6 +109,17 @@
                 <div class="lo-row lo-indent-0">
                     <span class="lo-row__part" th:text="${resolved.paint() == null} ? #{loadout.paint.factory} : ${resolved.paint().part().displayName(#locale)}">Lackierung ab Werk</span>
                     <span th:if="${resolved.paint() != null and resolved.paint().stale()}" class="chip chip--warning" th:text="#{loadout.chip.paintStale}">Nicht mehr im Spiel</span>
+                </div>
+                <div th:if="${draftBar != null and paints != null and !#lists.isEmpty(paints)}" class="lo-panel form-group"
+                     th:with="chosen=${resolved.paint() == null ? null : resolved.paint().part().itemId()}">
+                    <label for="loadout-paint-select" th:text="#{loadout.paint.choose}">Lackierung w&auml;hlen</label>
+                    <select id="loadout-paint-select" data-testid="loadout-paint-select">
+                        <option value="" th:selected="${chosen == null}" th:text="#{loadout.paint.factory}">Lackierung ab Werk</option>
+                        <option th:if="${resolved.paint() != null and resolved.paint().stale()}" th:value="${chosen}" selected
+                                th:text="${resolved.paint().part().displayName(#locale)}">Alte Lackierung</option>
+                        <option th:each="paint : ${paints}" th:value="${paint.itemId()}" th:selected="${paint.itemId() == chosen}"
+                                th:text="${paint.displayName(#locale)}">Carbon</option>
+                    </select>
                 </div>
             </section>
         </div>
@@ -129,6 +146,72 @@
             </section>
         </aside>
     </div>
+
+    <th:block th:if="${draftBar != null}">
+        <p th:if="${!#lists.isEmpty(draftBar.dropped())}" class="alert alert-warning" role="status" data-testid="loadout-dropped"
+           th:text="#{loadout.draft.dropped(${#strings.listJoin(draftBar.dropped(), ', ')})}">Passt nicht auf das neue Teil und entf&auml;llt: Attrition-3.</p>
+        <div id="loadout-conflict"></div>
+        <form id="loadout-draft" class="form-actions--sticky no-track" data-testid="loadout-draft"
+              th:data-state="${draftBar.state()}" th:data-changes="${draftBar.changes()}" th:data-loadout-id="${selectedId}"
+              th:hidden="${draftBar.changes() == 0}">
+            <span class="form-actions__summary" role="status"
+                  th:text="${draftBar.changes() == 1} ? #{loadout.draft.one} : #{loadout.draft.many(${draftBar.changes()})}">3 &Auml;nderungen, noch nicht gespeichert</span>
+            <button type="button" class="btn btn-ghost" data-trigger="loadout-draft-drop" data-testid="loadout-draft-drop"
+                    th:text="#{loadout.draft.drop}">Verwerfen</button>
+            <button type="submit" class="btn btn--cta" data-testid="loadout-draft-save" th:text="#{general.save}">Speichern</button>
+        </form>
+    </th:block>
+</th:block>
+
+<div th:fragment="conflict" class="alert alert-warning" role="alert" data-testid="loadout-conflict">
+    <p><strong th:text="#{loadout.conflict.title}">Dieses Loadout wurde inzwischen woanders ge&auml;ndert. Nichts wurde gespeichert, deine &Auml;nderungen sind noch da.</strong></p>
+    <ul>
+        <li th:each="slot : ${elsewhere.slots()}"><span th:text="${slot.name()}">Waffenplatz Nase</span>:
+            <strong th:text="${slot.part() == null} ? #{loadout.part.empty} : ${slot.part()}">Attrition-3</strong></li>
+        <li th:if="${elsewhere.more() > 0}" th:text="#{loadout.conflict.more(${elsewhere.more()})}">und 4 weitere Slots</li>
+        <li th:if="${elsewhere.assignments()}" th:text="#{loadout.conflict.assignments}">Wer welche Waffe abfeuert</li>
+        <li th:if="${elsewhere.paint()}" th:text="#{loadout.group.paint}">Lackierung</li>
+    </ul>
+    <p class="form-hint" th:text="#{loadout.conflict.hint}">Wo beide denselben Slot ge&auml;ndert haben, gilt deine &Auml;nderung.</p>
+    <div class="lo-actions">
+        <button type="button" class="btn btn-outline" data-trigger="loadout-draft-rebase" data-testid="loadout-draft-rebase"
+                th:text="#{loadout.conflict.apply}">Meine &Auml;nderungen auf den neuen Stand anwenden</button>
+        <button type="button" class="btn btn-ghost" data-trigger="loadout-draft-drop" data-testid="loadout-conflict-drop"
+                th:text="#{loadout.conflict.drop}">Meine &Auml;nderungen verwerfen</button>
+    </div>
+</div>
+
+<th:block th:fragment="slotItem(row)">
+    <span th:if="${draftBar == null or !(row.changeable() or row.slot().weaponAssignable())}"
+          th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span>
+    <details th:unless="${draftBar == null or !(row.changeable() or row.slot().weaponAssignable())}" class="lo-run"
+             data-testid="loadout-slot"
+             th:attr="data-slot=${row.slot().path()},data-slot-name=${row.name()},data-item-id=${row.slot().part() == null ? null : row.slot().part().itemId()}">
+        <summary><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span><svg
+            class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
+        <div class="lo-panel">
+            <p th:if="${row.stale() and row.slot().entry() != null and row.slot().entry().part() != null}" class="form-hint"
+               th:text="#{loadout.slot.stale(${row.slot().entry().part().displayName(#locale)})}">Attrition-3 passt nicht mehr. Bis du etwas &auml;nderst, z&auml;hlt das Werksteil.</p>
+            <div th:if="${row.changeable()}" class="lo-actions">
+                <button type="button" class="btn btn-outline" data-trigger="loadout-part-open" data-testid="loadout-part-open"
+                    ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-swap"/></svg> <span th:text="#{loadout.slot.choose}">Teil w&auml;hlen</span></button>
+                <button type="button" class="btn btn-ghost" data-trigger="loadout-slot-empty" data-testid="loadout-slot-empty"
+                        th:disabled="${row.slot().part() == null and !row.slot().unknownPart()}" th:text="#{loadout.slot.empty}">Slot leeren</button>
+                <button type="button" class="btn btn-ghost" data-trigger="loadout-slot-reset" data-testid="loadout-slot-reset"
+                        th:disabled="${row.slot().entry() == null}" th:text="#{loadout.slot.reset}">Zur&uuml;ck auf Standard</button>
+            </div>
+            <div th:if="${row.slot().weaponAssignable()}" class="lo-assign">
+                <span class="lo-row__label" th:text="#{loadout.assign.label}">Wer schie&szlig;t?</span>
+                <div class="krt-segmented" role="group" th:aria-label="#{loadout.assign.label}"
+                     th:with="assigned=${row.slot().weaponAssignment() == null ? '' : row.slot().weaponAssignment().name()}">
+                    <button th:each="choice : ${ {'', 'PILOT', 'OWN_GROUP'} }" type="button" class="krt-segmented__item"
+                            data-trigger="loadout-assign" data-testid="loadout-assign" th:data-assignment="${choice}"
+                            th:aria-pressed="${choice == assigned}"
+                            th:text="${choice == ''} ? #{loadout.assign.preset} : #{__${'loadout.assignment.' + choice}__}">Vorgabe</button>
+                </div>
+            </div>
+        </div>
+    </details>
 </th:block>
 
 <span th:fragment="slotRow(row, count)" class="lo-row" data-testid="loadout-row"

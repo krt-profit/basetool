@@ -28,11 +28,13 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { hasUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { STALE_WRITE, createLoadoutDraft } from '/js/loadout/ship-loadout-draft.js';
+import { initPartDialog } from '/js/loadout/ship-loadout-parts.js';
 
 /** @typedef {ApiDto<'LoadoutDto'>} Loadout */
 /** @typedef {'create' | 'copy' | 'label'} LabelMode */
 
-const STALE_WRITE = 'OPTIMISTIC_LOCK';
 const LABEL_MODAL = 'loadout-label-modal';
 const DELETE_MODAL = 'loadout-delete-modal';
 
@@ -83,6 +85,33 @@ function focusShown() {
     target.focus({ preventScroll: true });
 }
 
+const draft = editor
+    ? createLoadoutDraft({ editor, pageUrl, sections, text: pageText, focusShown })
+    : null;
+if (draft) initPartDialog({ sections, text: pageText, draft });
+
+/**
+ * Shows the state another page saved and keeps what is not saved here.
+ *
+ * @returns {Promise<boolean>} whether the state could be read
+ */
+async function showStoredState() {
+    return !!(await draft?.refresh({ broadcast: false }));
+}
+
+/**
+ * Shows the outcome of a write. While something is not saved the loadout on view stays.
+ *
+ * @param {string} loadoutId the loadout to show otherwise
+ */
+async function showOutcome(loadoutId) {
+    if (!draft?.holdsChanges()) {
+        await show(loadoutId);
+    } else if (await draft.refresh()) {
+        focusShown();
+    }
+}
+
 /**
  * Shows a loadout, keeps its address and tells the member's other pages.
  *
@@ -107,8 +136,7 @@ async function showRefusal(body) {
         showFrontendErrorToast(body?.detail || pageText('conflict'));
         return true;
     }
-    const [refreshed] = await sections.refresh('loadouts', { broadcast: false });
-    if (refreshed) showFrontendErrorToast(pageText('conflict'));
+    if (await showStoredState()) showFrontendErrorToast(pageText('conflict'));
     return true;
 }
 
@@ -122,7 +150,7 @@ async function showRefusal(body) {
 async function keepTyped(body) {
     if (naming.mode !== 'label' || body?.code !== STALE_WRITE) return showRefusal(body);
     const { loadoutId } = naming;
-    const [refreshed] = await sections.refresh('loadouts', { broadcast: false });
+    const refreshed = await showStoredState();
     if (!refreshed || naming.mode !== 'label' || naming.loadoutId !== loadoutId) return true;
     const stored = editor?.querySelector(
         `[data-trigger="loadout-label"][data-loadout-id="${CSS.escape(loadoutId)}"]`,
@@ -170,6 +198,10 @@ function openNaming(mode, data) {
     labelForm.querySelectorAll('[data-mode-hint]').forEach((hint) => {
         if (hint instanceof HTMLElement) hint.hidden = hint.dataset.modeHint !== mode;
     });
+    const unsaved = labelForm.querySelector('[data-copy-unsaved]');
+    if (unsaved instanceof HTMLElement) {
+        unsaved.hidden = mode !== 'copy' || !draft?.holdsChanges();
+    }
     const link = labelForm.querySelector('[data-link-field]');
     if (link instanceof HTMLElement) link.hidden = mode === 'copy';
     krtModal.open(LABEL_MODAL, { focus: field('name') });
@@ -223,10 +255,11 @@ function namingWrite() {
 labelForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const result = await sections.write({ ...namingWrite(), onConflict: keepTyped });
+    draft?.guard();
     if (!result.ok) return;
     const saved = /** @type {Loadout} */ (result.body);
     krtModal.close(LABEL_MODAL);
-    await show(saved.id || '');
+    await showOutcome(saved.id || '');
 });
 
 deleteForm?.addEventListener('submit', async (event) => {
@@ -237,7 +270,11 @@ deleteForm?.addEventListener('submit', async (event) => {
         successMessage: pageText('deleted'),
         onConflict: showRefusal,
     });
-    if (!result.ok) return;
+    if (!result.ok) {
+        draft?.guard();
+        return;
+    }
+    resetUnsavedChanges();
     krtModal.close(DELETE_MODAL);
     await show('');
 });
@@ -266,7 +303,7 @@ krtEvents.on('click', 'loadout-activate', async (button) => {
         successMessage: pageText('activated'),
         onConflict: showRefusal,
     });
-    if (result.ok) await show(loadoutId);
+    if (result.ok) await showOutcome(loadoutId);
 });
 
 editor?.addEventListener('click', async (event) => {
@@ -274,6 +311,7 @@ editor?.addEventListener('click', async (event) => {
     const tab = target instanceof Element ? target.closest('a[data-loadout-tab]') : null;
     if (!(tab instanceof HTMLAnchorElement)) return;
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (hasUnsavedChanges()) return;
     event.preventDefault();
     const shown = await krtFetch.swap({
         url: tab.href,

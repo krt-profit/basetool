@@ -1,0 +1,338 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The unsaved state of the loadout on view (REQ-LOADOUT-032). The page carries it as JSON on the
+ * save bar and sends it with every edit; the server answers with the slots, the values and the new
+ * state.
+ */
+
+import { krtEvents } from '/js/kernel/event-delegation.js';
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { armUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+
+/** The queue every request that replaces or saves the unsaved state runs in. */
+const QUEUE = 'loadout-draft';
+/** The problem code of a write made on a state another page changed. */
+export const STALE_WRITE = 'OPTIMISTIC_LOCK';
+
+/** @typedef {{ kind: string, slot?: string, itemId?: string | null, assignment?: string | null }} DraftEdit */
+/** @typedef {{ slot: string, trigger: string, assignment: string, id: string }} FocusKey */
+
+/**
+ * @typedef {object} DraftPage
+ * @property {HTMLElement} editor the container the editor renders into
+ * @property {string} pageUrl the page's address without a query
+ * @property {KrtPageSections} sections the page's section seam
+ * @property {(name: string) => string} text reads a text the page carries for its script
+ * @property {() => void} focusShown puts the focus on the name of the loadout on view
+ */
+
+/**
+ * @typedef {object} LoadoutDraft
+ * @property {() => boolean} holdsChanges whether something is not saved
+ * @property {() => object[]} entries what the slots hold, saved or not
+ * @property {(edit: DraftEdit) => Promise<void>} edit makes one edit
+ * @property {(opts?: KrtSectionRefreshOpts) => Promise<boolean>} refresh renders the editor anew and
+ *     keeps what is not saved; answers whether the editor was rendered
+ * @property {() => void} guard makes leaving the page ask first exactly while something is not
+ *     saved; for a caller whose form submit cleared that
+ * @property {() => string} loadoutUrl the address of the loadout on view
+ */
+
+/**
+ * Wires the edits of the slot table and the save bar.
+ *
+ * @param {DraftPage} page the page
+ * @returns {LoadoutDraft} what the other parts of the page use
+ */
+export function createLoadoutDraft(page) {
+    const { editor, sections } = page;
+
+    /** @returns {HTMLFormElement | null} the save bar, null while the loadout cannot be edited */
+    function bar() {
+        return /** @type {HTMLFormElement | null} */ (document.getElementById('loadout-draft'));
+    }
+
+    /** @returns {any} the unsaved state */
+    function state() {
+        return JSON.parse(bar()?.dataset.state || 'null');
+    }
+
+    /** @returns {boolean} whether something is not saved */
+    function holdsChanges() {
+        return Number(bar()?.dataset.changes || 0) > 0;
+    }
+
+    /** @returns {string} the address of the loadout on view */
+    function loadoutUrl() {
+        return `${page.pageUrl}/${encodeURIComponent(bar()?.dataset.loadoutId || '')}`;
+    }
+
+    /** Makes leaving the page ask first exactly while something is not saved. */
+    function guard() {
+        const form = bar();
+        if (form && holdsChanges()) armUnsavedChanges(form);
+        else resetUnsavedChanges();
+    }
+
+    /**
+     * Shows the answer to an edit and keeps what was open and focused.
+     *
+     * @param {any} html the rendered workspace
+     */
+    function place(html) {
+        const workspace = document.getElementById('loadout-workspace');
+        if (!workspace || typeof html !== 'string') return;
+        const open = openSlots(workspace);
+        const focused = focusKey(workspace);
+        krtFetch.setTrustedHtml(workspace, html);
+        reopen(workspace, open);
+        document.dispatchEvent(
+            new CustomEvent('krt:swapped', { detail: { container: workspace } }),
+        );
+        guard();
+        if (focused) focusAgain(workspace, focused);
+    }
+
+    /**
+     * Sends the unsaved state and shows the workspace the server renders from it.
+     *
+     * @param {string} path the endpoint below the loadout
+     * @param {() => object} payload builds the body when the request is sent
+     */
+    async function render(path, payload) {
+        await sections.write({
+            method: 'POST',
+            url: () => loadoutUrl() + path,
+            payload,
+            serialize: QUEUE,
+            accept: 'text/html',
+            toast: false,
+            errorMessage: page.text('loadError'),
+            onSuccess: place,
+        });
+    }
+
+    /**
+     * Makes one edit.
+     *
+     * @param {DraftEdit} edit the edit
+     */
+    function makeEdit(edit) {
+        return render('/draft', () => ({ draft: state(), edit }));
+    }
+
+    /**
+     * Renders the editor anew and puts the unsaved state back.
+     *
+     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @returns {Promise<boolean>} whether the editor was rendered
+     */
+    async function refresh(opts) {
+        const kept = holdsChanges() ? state() : null;
+        const loadoutId = bar()?.dataset.loadoutId;
+        const [shown] = await sections.refresh('loadouts', opts);
+        if (shown && kept && bar()?.dataset.loadoutId === loadoutId) {
+            await render('/draft', () => ({ draft: kept, edit: null }));
+        } else {
+            guard();
+        }
+        return shown;
+    }
+
+    /** Drops what is not saved and shows the stored loadout. */
+    async function drop() {
+        const [shown] = await sections.refresh('loadouts', { broadcast: false });
+        guard();
+        if (shown) page.focusShown();
+    }
+
+    /**
+     * Names what another page saved and offers the two ways on. It runs inside the refused save, so
+     * it does not queue behind it.
+     */
+    async function showConflict() {
+        await sections.write({
+            method: 'POST',
+            url: () => `${loadoutUrl()}/draft/conflict`,
+            payload: state,
+            accept: 'text/html',
+            toast: false,
+            errorMessage: page.text('conflict'),
+            onSuccess(html) {
+                const notice = document.getElementById('loadout-conflict');
+                krtFetch.setTrustedHtml(notice, html);
+                notice?.scrollIntoView({ block: 'nearest' });
+            },
+        });
+    }
+
+    /**
+     * Saves everything the loadout sets.
+     *
+     * @param {HTMLElement | null} submitter the save button
+     */
+    async function save(submitter) {
+        const result = await sections.write({
+            method: 'PUT',
+            url: () => `${loadoutUrl()}/equipment`,
+            payload: () => {
+                const draft = state();
+                return { equipmentVersion: draft.equipmentVersion, ...draft.current };
+            },
+            serialize: QUEUE,
+            submitter,
+            successMessage: page.text('saved'),
+            refresh: 'loadouts',
+            async onConflict(body) {
+                if (body?.code !== STALE_WRITE) return false;
+                await showConflict();
+                return true;
+            },
+        });
+        guard();
+        if (result.ok) page.focusShown();
+    }
+
+    editor.addEventListener('submit', (event) => {
+        if (event.target !== bar()) return;
+        event.preventDefault();
+        void save(event.submitter);
+    });
+
+    editor.addEventListener('change', (event) => {
+        const select = event.target;
+        if (!(select instanceof HTMLSelectElement) || select.id !== 'loadout-paint-select') return;
+        void makeEdit({ kind: 'PAINT', itemId: select.value || null });
+    });
+
+    krtEvents.on('click', 'loadout-slot-empty', (button) =>
+        makeEdit({ kind: 'EMPTY', slot: slotOf(button) }),
+    );
+    krtEvents.on('click', 'loadout-slot-reset', (button) =>
+        makeEdit({ kind: 'RESET', slot: slotOf(button) }),
+    );
+    krtEvents.on('click', 'loadout-assign', (button) =>
+        makeEdit({
+            kind: 'ASSIGN',
+            slot: slotOf(button),
+            assignment: button.dataset.assignment || null,
+        }),
+    );
+    krtEvents.on('click', 'loadout-draft-rebase', () => render('/draft/rebase', state));
+    krtEvents.on('click', 'loadout-draft-drop', drop);
+
+    return {
+        holdsChanges,
+        entries: () => state()?.current.entries || [],
+        edit: makeEdit,
+        refresh,
+        guard,
+        loadoutUrl,
+    };
+}
+
+/**
+ * Names the slot a control belongs to.
+ *
+ * @param {Element} control the control inside a slot's panel
+ * @returns {string} the slot's path
+ */
+export function slotOf(control) {
+    const slot = control.closest('details[data-slot]');
+    return slot instanceof HTMLElement ? slot.dataset.slot || '' : '';
+}
+
+/**
+ * Names a disclosure: a slot by its path, a run by the path of its first slot.
+ *
+ * @param {Element} details the disclosure
+ * @returns {string} the key
+ */
+function disclosureKey(details) {
+    const own = details.getAttribute('data-slot');
+    if (own !== null) return own;
+    return `run:${details.querySelector('[data-slot]')?.getAttribute('data-slot') || ''}`;
+}
+
+/**
+ * Lists the open disclosures.
+ *
+ * @param {Element} workspace the slots and values
+ * @returns {Set<string>} their keys
+ */
+function openSlots(workspace) {
+    return new Set(Array.from(workspace.querySelectorAll('details[open]'), disclosureKey));
+}
+
+/**
+ * Opens the disclosures that were open, and the run an open slot is in.
+ *
+ * @param {Element} workspace the slots and values
+ * @param {Set<string>} open the keys of those that were open
+ */
+function reopen(workspace, open) {
+    workspace.querySelectorAll('details').forEach((details) => {
+        if (!open.has(disclosureKey(details))) return;
+        details.open = true;
+        const run = details.parentElement?.closest('details');
+        if (run) run.open = true;
+    });
+}
+
+/**
+ * Remembers which control has the focus.
+ *
+ * @param {Element} workspace the slots and values
+ * @returns {FocusKey | null} the control, or null when the focus is elsewhere
+ */
+function focusKey(workspace) {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !workspace.contains(active)) return null;
+    return {
+        slot: slotOf(active),
+        trigger: active.dataset.trigger || '',
+        assignment: active.dataset.assignment || '',
+        id: active.id,
+    };
+}
+
+/**
+ * Focuses the control that had the focus, or its slot when the control is gone or disabled.
+ *
+ * @param {Element} workspace the slots and values
+ * @param {FocusKey} key the control
+ */
+function focusAgain(workspace, key) {
+    if (key.id) {
+        document.getElementById(key.id)?.focus({ preventScroll: true });
+        return;
+    }
+    const slot = workspace.querySelector(`details[data-slot="${CSS.escape(key.slot)}"]`);
+    const control = Array.from(slot?.querySelectorAll('button[data-trigger]') || []).find(
+        (button) =>
+            button instanceof HTMLButtonElement &&
+            !button.disabled &&
+            button.dataset.trigger === key.trigger &&
+            (button.dataset.assignment || '') === key.assignment,
+    );
+    const target = control || slot?.querySelector('summary');
+    if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+}

@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
+import de.greluc.krt.profit.basetool.frontend.loadout.model.Channels;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFactDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFlightDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutQuantumDriveDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShieldDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSumDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.RowValue;
@@ -31,17 +33,39 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Picks the two key values a row of the slot table shows for its part (REQ-LOADOUT-028). */
+/** Picks the key values a part shows in the slot table and in the part dialog (REQ-LOADOUT-028). */
 @Component
 @RequiredArgsConstructor
 class RowValues {
 
   private static final String LABEL = "loadout.value.";
+
+  /** The message keys of every value {@link #ofPart} can state, in the order of the columns. */
+  static final List<String> PART_LABELS =
+      Stream.of(
+              "alpha",
+              "dps",
+              "beamDps",
+              "missiles",
+              "shieldCapacity",
+              "shieldRegeneration",
+              "quantumSpeed",
+              "spoolUpTime",
+              "scmSpeed",
+              "navSpeed",
+              "part.powerGenerated",
+              "part.coolingGenerated",
+              "part.powerDrawn")
+          .map(LABEL::concat)
+          .toList();
+
   private static final String SHIELD_REGENERATION = "SHIELD_MAX_REGEN";
   private static final String METER_PER_SECOND = "METER_PER_SECOND";
   private static final String SECOND = "SECOND";
@@ -49,7 +73,7 @@ class RowValues {
   private final Quantities quantities;
 
   /**
-   * Lists the key values by slot path.
+   * Lists the two key values of each part by slot path.
    *
    * @param values the calculator's answer, or {@code null} without one
    * @param locale the page's language
@@ -80,19 +104,49 @@ class RowValues {
     return bySlot;
   }
 
+  /**
+   * Lists the values of one part.
+   *
+   * @param values the values of the part alone
+   * @param locale the page's language
+   * @return what it states, resources in more than one unit left out
+   */
+  @NotNull
+  List<RowValue> ofPart(@NotNull LoadoutValuesDto values, @NotNull Locale locale) {
+    List<RowValue> shown = new ArrayList<>();
+    bySlot(values, locale).values().forEach(shown::addAll);
+    LoadoutSumDto<Channels> missiles = values.damage().missiles();
+    if (missiles != null && missiles.value() != null) {
+      shown.add(
+          value(
+              "missiles",
+              missiles.value().total(),
+              quantities::plain,
+              estimated(missiles),
+              locale));
+    }
+    addFlow(shown, "part.powerGenerated", values.resources().power().generated(), locale);
+    addFlow(shown, "part.coolingGenerated", values.resources().cooling().generated(), locale);
+    addFlow(shown, "part.powerDrawn", values.resources().power().drawn(), locale);
+    return shown;
+  }
+
   private @NotNull List<RowValue> weapon(@NotNull LoadoutWeaponDto weapon, @NotNull Locale locale) {
     List<RowValue> shown = new ArrayList<>();
     if (weapon.alpha() != null) {
-      add(shown, "alpha", quantities.plain(weapon.alpha().total(), locale), false);
+      shown.add(value("alpha", weapon.alpha().total(), quantities::plain, false, locale));
     }
     if (weapon.nominalDps() != null) {
-      add(
-          shown,
-          "dps",
-          quantities.plain(weapon.nominalDps().total(), locale),
-          !weapon.fireRateAssumptions().isEmpty());
+      shown.add(
+          value(
+              "dps",
+              weapon.nominalDps().total(),
+              quantities::plain,
+              !weapon.fireRateAssumptions().isEmpty(),
+              locale));
     } else if (weapon.beam() != null && weapon.beam().damagePerSecond() != null) {
-      add(shown, "beamDps", quantities.plain(weapon.beam().damagePerSecond(), locale), false);
+      shown.add(
+          value("beamDps", weapon.beam().damagePerSecond(), quantities::plain, false, locale));
     }
     return shown;
   }
@@ -100,15 +154,17 @@ class RowValues {
   private @NotNull List<RowValue> shield(@NotNull LoadoutShieldDto shield, @NotNull Locale locale) {
     List<RowValue> shown = new ArrayList<>();
     if (shield.capacity() != null) {
-      add(shown, "shieldCapacity", quantities.plain(shield.capacity(), locale), false);
+      shown.add(value("shieldCapacity", shield.capacity(), quantities::plain, false, locale));
     }
     for (LoadoutFactDto fact : shield.facts()) {
       if (SHIELD_REGENERATION.equals(fact.fact())) {
-        add(
-            shown,
-            "shieldRegeneration",
-            quantities.of(fact.value(), fact.unit(), locale),
-            fact.assumption() != null);
+        shown.add(
+            value(
+                "shieldRegeneration",
+                fact.value(),
+                in(fact.unit()),
+                fact.assumption() != null,
+                locale));
       }
     }
     return shown;
@@ -118,10 +174,10 @@ class RowValues {
       @NotNull LoadoutQuantumDriveDto drive, @NotNull Locale locale) {
     List<RowValue> shown = new ArrayList<>();
     if (drive.speed() != null) {
-      add(shown, "quantumSpeed", quantities.quantumSpeed(drive.speed(), locale), false);
+      shown.add(value("quantumSpeed", drive.speed(), quantities::quantumSpeed, false, locale));
     }
     if (drive.spoolUpTime() != null) {
-      add(shown, "spoolUpTime", quantities.of(drive.spoolUpTime(), SECOND, locale), false);
+      shown.add(value("spoolUpTime", drive.spoolUpTime(), in(SECOND), false, locale));
     }
     return shown;
   }
@@ -129,19 +185,41 @@ class RowValues {
   private @NotNull List<RowValue> flight(@NotNull LoadoutFlightDto flight, @NotNull Locale locale) {
     List<RowValue> shown = new ArrayList<>();
     if (flight.scmSpeed() != null) {
-      add(shown, "scmSpeed", quantities.of(flight.scmSpeed(), METER_PER_SECOND, locale), false);
+      shown.add(value("scmSpeed", flight.scmSpeed(), in(METER_PER_SECOND), false, locale));
     }
     if (flight.navSpeed() != null) {
-      add(shown, "navSpeed", quantities.of(flight.navSpeed(), METER_PER_SECOND, locale), false);
+      shown.add(value("navSpeed", flight.navSpeed(), in(METER_PER_SECOND), false, locale));
     }
     return shown;
   }
 
-  private static void add(
+  private void addFlow(
       @NotNull List<RowValue> shown,
       @NotNull String label,
-      @NotNull String text,
-      boolean estimated) {
-    shown.add(new RowValue(LABEL + label, text, estimated));
+      @Nullable LoadoutSumDto<Map<String, Double>> flow,
+      @NotNull Locale locale) {
+    if (flow == null || flow.value() == null || flow.value().size() != 1) {
+      return;
+    }
+    flow.value()
+        .forEach(
+            (unit, amount) -> shown.add(value(label, amount, in(unit), estimated(flow), locale)));
+  }
+
+  private static boolean estimated(@NotNull LoadoutSumDto<?> sum) {
+    return !sum.assumptions().isEmpty();
+  }
+
+  private @NotNull BiFunction<Double, Locale, String> in(@NotNull String unit) {
+    return (amount, locale) -> quantities.of(amount, unit, locale);
+  }
+
+  private static @NotNull RowValue value(
+      @NotNull String label,
+      double amount,
+      @NotNull BiFunction<Double, Locale, String> writer,
+      boolean estimated,
+      @NotNull Locale locale) {
+    return new RowValue(LABEL + label, writer.apply(amount, locale), amount, estimated);
   }
 }

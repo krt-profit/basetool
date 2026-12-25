@@ -248,17 +248,137 @@ class ShipLoadoutsE2eTest {
         run.locator("summary").focus();
         page.keyboard().press("Enter");
         assertThat(run.getByTestId("loadout-row").last()).isVisible();
-        assertEquals(
-            Boolean.TRUE,
-            page.evaluate(
-                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
-            "the page does not scroll sideways");
+        assertNoSidewaysScroll(page);
         E2eSupport.capture(page, "ship-loadouts-phone-" + width);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "ship-loadouts-phone");
         throw failure;
       }
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {360, DESKTOP_WIDTH})
+  void aPartIsChosenByKeyboard_andSavedWithTheOtherChanges(int width) {
+    String name = "E2E Loadout Part " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(width, PHONE_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+
+        press(page, openSlot(page, 0).getByTestId("loadout-slot-empty"));
+        assertThat(page.getByTestId("loadout-draft")).isVisible();
+        assertThat(slot(page, 0)).containsText("Leer");
+
+        press(page, openSlot(page, 0).getByTestId("loadout-part-open"));
+        assertThat(page.getByTestId("loadout-part-search")).isFocused();
+        page.getByTestId("loadout-part-search").fill("no such part");
+        assertThat(page.getByTestId("loadout-part-no-match")).isVisible();
+        page.getByTestId("loadout-part-search").fill("repeater");
+        assertNoSidewaysScroll(page);
+        E2eSupport.capture(page, "ship-loadouts-parts-" + width);
+        press(page, page.getByTestId("loadout-part-pick").first());
+        assertThat(page.getByTestId("loadout-parts")).isHidden();
+        assertThat(slot(page, 0)).containsText(name + " Repeater");
+
+        press(page, page.getByTestId("loadout-draft-save"));
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+        page.reload();
+        assertThat(slot(page, 0)).containsText(name + " Repeater");
+        assertThat(openSlot(page, 0).getByTestId("loadout-slot-reset")).isEnabled();
+        assertNoSidewaysScroll(page);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-part");
+        throw failure;
+      }
+    }
+  }
+
+  @Test
+  void afterAConflict_theOwnChangesJoinThoseOfTheOtherPage_orAreDropped() {
+    String name = "E2E Loadout Conflict " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(DESKTOP_WIDTH, DESKTOP_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        Page other = context.newPage();
+        E2eSupport.navigate(other, page.url());
+
+        openSlot(page, 0).getByTestId("loadout-slot-empty").click();
+        assertThat(slot(page, 0)).containsText("Leer");
+        emptyFirstMissileAndSave(other);
+
+        page.getByTestId("loadout-draft-save").click();
+        assertThat(page.getByTestId("loadout-conflict")).containsText("Rakete");
+        assertThat(slot(page, 0)).containsText("Leer");
+
+        page.getByTestId("loadout-draft-rebase").click();
+        assertThat(page.getByTestId("loadout-conflict")).hasCount(0);
+        assertThat(slot(page, 0)).containsText("Leer");
+        assertThat(slot(page, 1)).containsText("Leer");
+        page.getByTestId("loadout-draft-save").click();
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+
+        E2eSupport.navigate(other, page.url());
+        assertThat(slot(other, 0)).containsText("Leer");
+        assertThat(slot(other, 1)).containsText("Leer");
+
+        openSlot(page, 0).getByTestId("loadout-slot-reset").click();
+        assertThat(slot(page, 0)).containsText("Repeater");
+        openSlot(other, 1).getByTestId("loadout-slot-reset").click();
+        assertThat(slot(other, 1)).not().containsText("Leer");
+        other.getByTestId("loadout-draft-save").click();
+        assertThat(other.getByTestId("loadout-draft")).isHidden();
+        page.getByTestId("loadout-draft-save").click();
+        page.getByTestId("loadout-conflict-drop").click();
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+        assertThat(slot(page, 0)).containsText("Leer");
+        page.reload();
+        assertThat(slot(page, 0)).containsText("Leer");
+        assertThat(slot(page, 1)).not().containsText("Leer");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-conflict");
+        throw failure;
+      }
+    }
+  }
+
+  private static void emptyFirstMissileAndSave(Page page) {
+    openSlot(page, 1).getByTestId("loadout-slot-empty").click();
+    assertThat(slot(page, 1)).containsText("Leer");
+    page.getByTestId("loadout-draft-save").click();
+    assertThat(page.getByTestId("loadout-draft")).isHidden();
+  }
+
+  private static Locator slot(Page page, int index) {
+    return page.getByTestId("loadout-slot").nth(index);
+  }
+
+  /** Opens the slot and the run it stands in, unless they are open. */
+  private static Locator openSlot(Page page, int index) {
+    Locator slot = slot(page, index);
+    slot.evaluate(
+        "it => { for (let at = it; at; at = at.parentElement?.closest('details')) at.open = true;"
+            + " }");
+    return slot;
+  }
+
+  private static void press(Page page, Locator control) {
+    control.focus();
+    page.keyboard().press("Enter");
+  }
+
+  private static void assertNoSidewaysScroll(Page page) {
+    assertEquals(
+        Boolean.TRUE,
+        page.evaluate(
+            "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
+        "the page does not scroll sideways");
   }
 
   private static BrowserContext context(int width, int height) {

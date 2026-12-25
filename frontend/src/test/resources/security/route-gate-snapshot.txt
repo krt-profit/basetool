@@ -386,7 +386,12 @@
 /hangar/ships/{shipId}/loadouts/active PUT headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#activateLoadout gate=class:isAuthenticated() layout=no
 /hangar/ships/{shipId}/loadouts/{loadoutId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#deleteLoadout gate=class:isAuthenticated() layout=no
 /hangar/ships/{shipId}/loadouts/{loadoutId}/copies POST headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#copyLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/draft POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#editDraft gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts/{loadoutId}/draft/conflict POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#conflict gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts/{loadoutId}/draft/rebase POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#rebaseDraft gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts/{loadoutId}/equipment PUT headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#saveLoadoutEquipment gate=class:isAuthenticated() layout=no
 /hangar/ships/{shipId}/loadouts/{loadoutId}/label PUT headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#labelLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/parts POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#parts gate=class:isAuthenticated() layout=yes
 /hangar/squadron GET -> HangarPageController#viewSquadron gate=class:isAuthenticated() layout=yes
 /hangar/{id}/delete POST -> HangarPageController#deleteShip gate=class:isAuthenticated() layout=yes
 /hangar/{id}/delete POST headers=[X-Requested-With=XMLHttpRequest] -> HangarPageController#deleteShipAjax gate=class:isAuthenticated() layout=yes

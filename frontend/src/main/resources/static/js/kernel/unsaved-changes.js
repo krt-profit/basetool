@@ -29,6 +29,16 @@ export function releaseUnsavedChanges(form) {
 }
 
 /**
+ * Arms the unsaved-changes guard for a form whose edits are made elsewhere than in its own fields.
+ *
+ * @param {HTMLFormElement} form the form that holds the unsaved state
+ */
+export function armUnsavedChanges(form) {
+    isDirty = true;
+    markUnsaved(form);
+}
+
+/**
  * Tells whether the page holds an edit that has not been saved.
  *
  * @returns {boolean} true while the unsaved-changes guard is armed

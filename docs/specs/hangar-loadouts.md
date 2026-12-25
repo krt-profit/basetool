@@ -151,11 +151,9 @@ before the swap stays as it is.
 
 - [x] After a turret is swapped for one with the same port names, its guns are entries of the new
   one, with acquisition and qualities.
-- [ ] A gun the new turret refuses is not carried over, and the member sees which.
+- [x] A gun the new turret refuses is not carried over, and the member sees which.
 
-The answer names the dropped parts; the second box closes with the editor that shows them.
-
-**Tests:** `LoadoutSwapServiceTest`
+**Tests:** `LoadoutSwapServiceTest`, `LoadoutDraftMvcTest`
 
 #### REQ-LOADOUT-007 — An entry records how the member got the part, and the qualities of a crafted one
 

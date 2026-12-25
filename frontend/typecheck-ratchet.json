@@ -263,6 +263,8 @@
       "leadership/leitung.js"
     ],
     "loadout": [
+      "loadout/ship-loadout-draft.js",
+      "loadout/ship-loadout-parts.js",
       "loadout/ship-loadouts.js"
     ],
     "materialexchange": [

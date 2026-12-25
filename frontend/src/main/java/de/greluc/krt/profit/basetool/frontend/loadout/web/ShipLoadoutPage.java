@@ -22,16 +22,19 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ChangedElsewhere;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDraft;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDraftBar;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -43,6 +46,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads one loadout of a ship and fills the model its page renders from. A slot table or a values
@@ -53,19 +57,22 @@ import org.springframework.ui.Model;
 @Slf4j
 class ShipLoadoutPage {
 
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
   private final LoadoutBackendClient loadouts;
   private final ParallelPageLoader loader;
   private final LoadoutTable table;
   private final RowValues rowValues;
   private final ValuePanel valuePanel;
+  private final ChangesElsewhere changesElsewhere;
 
   /**
    * Fills the model.
    *
    * @param model receives {@code shipLoadouts}, {@code selected} ({@code null} for the default
-   *     loadout), {@code loadoutGone}, {@code selectedActive}, {@code buildVersion}, {@code
-   *     resolved}, {@code bands} and {@code valueGroups}, the last three {@code null} when they
-   *     could not be read or the loadout rests
+   *     loadout), {@code loadoutGone}, {@code selectedActive}, {@code buildVersion}, and what
+   *     {@link #fillDraft} fills, with {@code draftBar} {@code null} for a loadout that cannot be
+   *     edited
    * @param ship the ship's loadouts
    * @param loadoutId the loadout asked for, or {@code null} for the default loadout
    * @param locale the page's language
@@ -89,39 +96,107 @@ class ShipLoadoutPage {
     model.addAttribute("shipLoadouts", ship);
     model.addAttribute("selected", selected);
     model.addAttribute("loadoutGone", loadoutId != null && selected == null);
+    model.addAttribute("selectedId", selectedId);
     model.addAttribute("selectedActive", Objects.equals(selectedId, ship.active().loadoutId()));
     model.addAttribute("buildVersion", equipment == null ? null : equipment.buildVersion());
     if (selected == null || equipment != null) {
-      fillSlots(model, ship, equipment, locale);
+      LoadoutDraft draft = equipment == null ? null : LoadoutDrafts.of(equipment);
+      boolean editable = draft != null && ship.carriesLoadouts();
+      model.addAttribute("draftBar", editable ? bar(draft, List.of()) : null);
+      fillSlots(
+          model,
+          ship.shipId(),
+          draft == null ? new LoadoutPreviewRequest(List.of(), null, List.of()) : draft.current(),
+          new Reads(ship.carriesLoadouts(), editable),
+          locale);
     }
   }
 
+  /**
+   * Fills the part of the model an edit changes.
+   *
+   * @param model receives {@code selectedId}, {@code draftBar}, {@code resolved}, {@code bands},
+   *     {@code valueGroups} and {@code paints}, the last four {@code null} when they could not be
+   *     read
+   * @param shipId the ship
+   * @param loadoutId the loadout
+   * @param edited the draft and the parts its last edit left without a slot
+   * @param locale the page's language
+   */
+  void fillDraft(
+      @NotNull Model model,
+      @NotNull UUID shipId,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutDrafts.Edited edited,
+      @NotNull Locale locale) {
+    List<String> dropped =
+        edited.dropped().stream()
+            .map(SlotPartDto::part)
+            .filter(Objects::nonNull)
+            .map(part -> part.displayName(locale))
+            .distinct()
+            .toList();
+    model.addAttribute("selectedId", loadoutId);
+    model.addAttribute("draftBar", bar(edited.draft(), dropped));
+    fillSlots(model, shipId, edited.draft().current(), new Reads(true, true), locale);
+  }
+
+  /**
+   * Names what another page saved since a draft started.
+   *
+   * @param shipId the ship
+   * @param draft the draft
+   * @param newer what the loadout sets at present
+   * @param locale the page's language
+   * @return the differences
+   */
+  @NotNull
+  ChangedElsewhere changedElsewhere(
+      @NotNull UUID shipId,
+      @NotNull LoadoutDraft draft,
+      @NotNull LoadoutEquipmentDto newer,
+      @NotNull Locale locale) {
+    LoadoutPreviewRequest now = LoadoutDrafts.of(newer).saved();
+    return changesElsewhere.between(draft.saved(), now, resolve(shipId, now), locale);
+  }
+
+  private static @NotNull LoadoutDraftBar bar(
+      @NotNull LoadoutDraft draft, @NotNull List<String> dropped) {
+    return new LoadoutDraftBar(
+        MAPPER.writeValueAsString(draft),
+        EquipmentChanges.between(draft.saved(), draft.current()).count(),
+        dropped);
+  }
+
+  /**
+   * What the slot table needs beside the slots.
+   *
+   * @param values whether the ship has values to compute
+   * @param paints whether the member can choose a paint
+   */
+  private record Reads(boolean values, boolean paints) {}
+
   private void fillSlots(
       @NotNull Model model,
-      @NotNull ShipLoadoutsDto ship,
-      @Nullable LoadoutEquipmentDto equipment,
+      @NotNull UUID shipId,
+      @NotNull LoadoutPreviewRequest state,
+      @NotNull Reads reads,
       @NotNull Locale locale) {
-    UUID shipId = ship.shipId();
-    List<SlotEntryRequest> entries =
-        equipment == null
-            ? List.of()
-            : equipment.entries().stream().map(ShipLoadoutPage::request).toList();
-    LoadoutPreviewRequest preview =
-        equipment == null
-            ? new LoadoutPreviewRequest(entries, null, List.of())
-            : new LoadoutPreviewRequest(entries, equipment.paintItemId(), equipment.assignments());
-    CompletableFuture<LoadoutPreviewDto> slots =
-        loader.loadAsync(() ->
-            SectionFallback.load(
-                log, "loadout-slots", () -> loadouts.preview(shipId, preview), null));
+    CompletableFuture<LoadoutPreviewDto> slots = loader.loadAsync(() -> resolve(shipId, state));
     CompletableFuture<LoadoutCalculationDto> calculation =
-        ship.carriesLoadouts()
+        reads.values()
             ? loader.loadAsync(() ->
                 SectionFallback.load(
                     log,
                     "loadout-values",
-                    () -> loadouts.calculate(shipId, new LoadoutCalculationRequest(entries)),
+                    () ->
+                        loadouts.calculate(shipId, new LoadoutCalculationRequest(state.entries())),
                     null))
+            : CompletableFuture.completedFuture(null);
+    CompletableFuture<List<LoadoutPartDto>> paints =
+        reads.paints()
+            ? loader.loadAsync(() ->
+                SectionFallback.load(log, "loadout-paints", () -> loadouts.paints(shipId), null))
             : CompletableFuture.completedFuture(null);
     LoadoutPreviewDto resolved = slots.join();
     LoadoutCalculationDto calculated = calculation.join();
@@ -133,14 +208,11 @@ class ShipLoadoutPage {
             ? null
             : table.bands(resolved.slots(), rowValues.bySlot(values, locale), locale));
     model.addAttribute("valueGroups", values == null ? null : valuePanel.groups(values, locale));
+    model.addAttribute("paints", paints.join());
   }
 
-  private static @NotNull SlotEntryRequest request(@NotNull SlotEntryDto entry) {
-    return new SlotEntryRequest(
-        entry.slot(),
-        entry.itemId(),
-        entry.acquisition(),
-        entry.blueprintGuid(),
-        entry.qualities());
+  private @Nullable LoadoutPreviewDto resolve(
+      @NotNull UUID shipId, @NotNull LoadoutPreviewRequest state) {
+    return SectionFallback.load(log, "loadout-slots", () -> loadouts.preview(shipId, state), null);
   }
 }

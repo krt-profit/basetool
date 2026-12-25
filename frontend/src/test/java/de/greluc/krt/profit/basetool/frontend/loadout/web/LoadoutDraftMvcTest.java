@@ -1,0 +1,267 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.loadout.web;
+
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.GUN;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.LOADOUT;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.MISSILE;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.RACK;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.SHIP;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.noValues;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.part;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidateDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+/** The editor's edits that are not saved, its part dialog and its save (REQ-LOADOUT-032). */
+@SpringBootTest
+class LoadoutDraftMvcTest {
+
+  private static final UUID MEMBER = UUID.fromString("5e5e5e5e-0000-4000-8000-000000000012");
+  private static final String PAGE = "/hangar/ships/" + SHIP + "/loadouts/" + LOADOUT;
+  private static final String OF_SHIP = "/api/v1/loadouts/ships/{shipId}";
+  private static final String OF_LOADOUT = "/api/v1/loadouts/{loadoutId}";
+  private static final LoadoutPartDto OTHER_GUN = part("Panther", "WeaponGun", "Gun", 3);
+  private static final String STATE =
+      """
+      {"entries":[{"slot":"hardpoint_nose","itemId":"%s"}],"paintItemId":null,"assignments":[]}\
+      """
+          .formatted(GUN.itemId());
+  private static final String DRAFT =
+      "{\"equipmentVersion\":5,\"saved\":%s,\"current\":%s}".formatted(STATE, STATE);
+
+  @Autowired private WebApplicationContext context;
+  @MockitoBean private BackendApiClient backendApiClient;
+  @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
+
+  private MockMvc mockMvc;
+
+  @BeforeEach
+  void setup() {
+    mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
+        .thenReturn(
+            new LoadoutPreviewDto(
+                SHIP,
+                SHIP,
+                false,
+                null,
+                List.of(slot("hardpoint_nose", null, LoadoutSlotKind.WEAPON_GUN, OTHER_GUN)),
+                List.of()));
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
+        .thenReturn(
+            new LoadoutCalculationDto(
+                SHIP, SHIP, null, 1, false, List.of(), List.of(), values("hardpoint_nose")));
+  }
+
+  @Test
+  void aMountedPart_countsAsOneChange_andNamesWhatIsLeftOut() throws Exception {
+    when(backendApiClient.post(
+            eq(OF_LOADOUT + "/swap-plan"), any(), eq(LoadoutSwapDto.class), eq(LOADOUT)))
+        .thenReturn(
+            new LoadoutSwapDto(
+                List.of(entry("hardpoint_nose", OTHER_GUN)),
+                List.of(new SlotPartDto("hardpoint_nose/barrel", MISSILE))));
+
+    assertThat(
+            render(
+                "/draft",
+                "{\"draft\":%s,\"edit\":{\"kind\":\"MOUNT\",\"slot\":\"hardpoint_nose\",\"itemId\":\"%s\"}}"
+                    .formatted(DRAFT, OTHER_GUN.itemId())))
+        .contains("data-changes=\"1\"")
+        .contains("data-loadout-id=\"" + LOADOUT + "\"")
+        .contains("1 Änderung, noch nicht gespeichert")
+        .contains("Passt nicht auf das neue Teil und entfällt: Ignite II")
+        .contains("Panther")
+        .contains("data-testid=\"loadout-part-open\"")
+        .contains("data-testid=\"loadout-value\"")
+        .doesNotContain("data-testid=\"loadout-tabs\"");
+  }
+
+  @Test
+  void aDraftWithoutAChange_hidesTheSaveBar() throws Exception {
+    assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
+        .containsPattern("<form id=\"loadout-draft\"[^>]*data-changes=\"0\"[^>]*hidden");
+  }
+
+  @Test
+  void anEditWithoutItsSlot_isRefused() throws Exception {
+    send(post(PAGE + "/draft"), "{\"draft\":%s,\"edit\":{\"kind\":\"EMPTY\"}}".formatted(DRAFT))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void theNoticeOfAConflict_namesTheSlotAnotherPageChanged_andOffersBothWays() throws Exception {
+    savedElsewhere();
+
+    assertThat(render("/draft/conflict", DRAFT))
+        .contains("role=\"alert\"")
+        .contains("Waffenplatz Nase")
+        .contains("Panther")
+        .contains("data-testid=\"loadout-draft-rebase\"")
+        .contains("data-testid=\"loadout-conflict-drop\"");
+  }
+
+  @Test
+  void aRebasedDraft_carriesTheNewCounter_andOnlyItsOwnChanges() throws Exception {
+    savedElsewhere();
+
+    assertThat(render("/draft/rebase", DRAFT))
+        .contains("&quot;equipmentVersion&quot;:6")
+        .contains("data-changes=\"0\"");
+  }
+
+  @Test
+  void thePartDialog_listsTheFittingParts_withTheirMarks() throws Exception {
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/candidates"), any(), eq(LoadoutCandidatesDto.class), eq(SHIP)))
+        .thenReturn(
+            new LoadoutCandidatesDto(
+                "hardpoint_nose",
+                List.of(
+                    new LoadoutCandidateDto(
+                        GUN, true, LoadoutFitVerdict.FITS, true, values("hardpoint_nose")),
+                    new LoadoutCandidateDto(
+                        RACK, false, LoadoutFitVerdict.UNVERIFIED, null, noValues()))));
+
+    assertThat(
+            render(
+                "/parts",
+                "{\"slot\":\"hardpoint_nose\",\"entries\":[],\"mounted\":\"%s\"}"
+                    .formatted(GUN.itemId())))
+        .containsPattern("data-item-id=\"" + GUN.itemId() + "\"[^>]*aria-current=\"true\"")
+        .contains("Eingebaut")
+        .contains("Ab Werk")
+        .contains("Blueprint vorhanden")
+        .contains("Ungeprüft")
+        .contains("data-amount=\"540.4\"")
+        .contains("(geschätzt)");
+  }
+
+  @Test
+  void aSlotNothingFits_saysSo() throws Exception {
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/candidates"), any(), eq(LoadoutCandidatesDto.class), eq(SHIP)))
+        .thenReturn(new LoadoutCandidatesDto("hardpoint_nose", List.of()));
+
+    assertThat(render("/parts", "{\"slot\":\"hardpoint_nose\",\"entries\":[],\"mounted\":null}"))
+        .contains("data-testid=\"loadout-parts-empty\"")
+        .doesNotContain("<table");
+  }
+
+  @Test
+  void aSave_isRelayed_andAStaleOneComesBackAsConflict() throws Exception {
+    String body = "{\"equipmentVersion\":5," + STATE.substring(1);
+    LoadoutEquipmentRequest saved =
+        new LoadoutEquipmentRequest(
+            5L,
+            List.of(new SlotEntryRequest("hardpoint_nose", GUN.itemId(), null, null, null)),
+            null,
+            List.of());
+    when(backendApiClient.put(OF_LOADOUT + "/equipment", saved, LoadoutEquipmentDto.class, LOADOUT))
+        .thenReturn(equipment(6L, GUN))
+        .thenThrow(
+            new BackendServiceException(
+                "refused", null, 409, "OPTIMISTIC_LOCK", null, List.of(), "Geändert."));
+
+    send(put(PAGE + "/equipment"), body).andExpect(status().isOk());
+    send(put(PAGE + "/equipment"), body).andExpect(status().isConflict());
+    verify(backendApiClient, times(2))
+        .put(OF_LOADOUT + "/equipment", saved, LoadoutEquipmentDto.class, LOADOUT);
+  }
+
+  private void savedElsewhere() {
+    when(backendApiClient.get(OF_LOADOUT + "/equipment", LoadoutEquipmentDto.class, LOADOUT))
+        .thenReturn(equipment(6L, OTHER_GUN));
+  }
+
+  private static LoadoutEquipmentDto equipment(long version, LoadoutPartDto gun) {
+    return new LoadoutEquipmentDto(
+        LOADOUT, SHIP, version, null, null, List.of(entry("hardpoint_nose", gun)), List.of());
+  }
+
+  private static SlotEntryDto entry(String slot, LoadoutPartDto part) {
+    return new SlotEntryDto(slot, part.itemId(), null, null, List.of());
+  }
+
+  private String render(String path, String body) throws Exception {
+    String html =
+        send(post(PAGE + path), body)
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(html).doesNotContain("??loadout");
+    return html;
+  }
+
+  private ResultActions send(MockHttpServletRequestBuilder request, String body) throws Exception {
+    return mockMvc.perform(
+        request
+            .header("X-Requested-With", "XMLHttpRequest")
+            .with(oidcLogin().idToken(token -> token.subject(MEMBER.toString())))
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+}

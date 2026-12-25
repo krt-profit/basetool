@@ -1,0 +1,213 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Regression tests for the unsaved state of the loadout page (REQ-LOADOUT-032): what an edit, a
+ * refused save, a refresh and discarding send, and when leaving the page asks first. The transport
+ * and the guard are recording stand-ins.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+
+const STUBS = {
+    '/js/kernel/event-delegation.js':
+        'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
+    '/js/kernel/krt-fetch.js':
+        'const krtFetch = { setTrustedHtml(el, html) { __page.placed.push([el.id, html]); if (el.id === "loadout-workspace") Object.assign(__page.bar.dataset, JSON.parse(html)); } };',
+    '/js/kernel/unsaved-changes.js': [
+        'function armUnsavedChanges() { __page.armed = true; }',
+        'function resetUnsavedChanges() { __page.armed = false; }',
+    ].join('\n'),
+};
+
+class HTMLElement {}
+
+const SAVED = { entries: [{ slot: 'nose', itemId: 'gun' }], paintItemId: null, assignments: [] };
+const EMPTIED = { ...SAVED, entries: [{ slot: 'nose', itemId: null }] };
+
+/** The save bar's data for a state; the stand-in workspace is this data as text. */
+const barOf = (current, changes) => ({
+    state: JSON.stringify({ equipmentVersion: 4, saved: SAVED, current }),
+    changes: String(changes),
+});
+
+/** Opens the page on the stored state. `answers` holds the next answer of each address. */
+function open() {
+    const page = {
+        handlers: {},
+        placed: [],
+        armed: false,
+        bar: { id: 'loadout-draft', dataset: { loadoutId: 'one', ...barOf(SAVED, 0) } },
+        sent: [],
+        answers: {},
+        refreshes: 0,
+        rendered: true,
+        focused: 0,
+    };
+    const listeners = {};
+    const elements = {
+        'loadout-draft': page.bar,
+        'loadout-workspace': {
+            id: 'loadout-workspace',
+            querySelectorAll: () => [],
+            contains: () => false,
+        },
+        'loadout-conflict': { id: 'loadout-conflict', scrollIntoView() {} },
+    };
+    const context = vm.createContext({
+        __page: page,
+        HTMLElement,
+        HTMLSelectElement: class {},
+        CustomEvent: class {},
+        document: { getElementById: (id) => elements[id] || null, dispatchEvent() {} },
+    });
+    vm.runInContext(flattenModule('loadout/ship-loadout-draft.js', STUBS), context);
+    const sections = {
+        async write(opts) {
+            const url = opts.url();
+            const payload = JSON.parse(
+                JSON.stringify(typeof opts.payload === 'function' ? opts.payload() : opts.payload),
+            );
+            page.sent.push({ method: opts.method, url, payload });
+            const answer = page.answers[url] ?? '<html>';
+            if (answer.status === 409) {
+                await opts.onConflict({ code: answer.code });
+                return { ok: false };
+            }
+            opts.onSuccess?.(answer);
+            return { ok: true };
+        },
+        async refresh() {
+            page.refreshes += 1;
+            if (page.rendered) Object.assign(page.bar.dataset, barOf(SAVED, 0));
+            return [page.rendered];
+        },
+    };
+    const create = vm.runInContext('createLoadoutDraft', context);
+    const draft = create({
+        editor: { addEventListener: (type, fn) => (listeners[type] = fn) },
+        pageUrl: '/page',
+        sections,
+        text: (name) => name,
+        focusShown: () => (page.focused += 1),
+    });
+    const button = Object.assign(new HTMLElement(), {
+        dataset: {},
+        closest: () => Object.assign(new HTMLElement(), { dataset: { slot: 'nose' } }),
+    });
+    const submit = async () => {
+        listeners.submit({ target: page.bar, submitter: null, preventDefault() {} });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    /** Empties the slot, so one change is not saved. */
+    const change = async () => {
+        page.answers['/page/one/draft'] = JSON.stringify(barOf(EMPTIED, 1));
+        await page.handlers['loadout-slot-empty'](button);
+    };
+    return { page, draft, button, submit, change };
+}
+
+const cases = {
+    async 'an edit sends the unsaved state and arms the guard'() {
+        const { page, draft, change } = open();
+        assert.equal(draft.holdsChanges(), false);
+        await change();
+        assert.deepEqual(page.sent, [
+            {
+                method: 'POST',
+                url: '/page/one/draft',
+                payload: {
+                    draft: { equipmentVersion: 4, saved: SAVED, current: SAVED },
+                    edit: { kind: 'EMPTY', slot: 'nose' },
+                },
+            },
+        ]);
+        assert.equal(draft.holdsChanges(), true);
+        assert.equal(page.armed, true);
+    },
+    async 'a save sends the whole state with its counter and ends unarmed'() {
+        const { page, submit, change } = open();
+        await change();
+        page.answers['/page/one/equipment'] = '{}';
+        await submit();
+        assert.deepEqual(page.sent.at(-1), {
+            method: 'PUT',
+            url: '/page/one/equipment',
+            payload: { equipmentVersion: 4, ...EMPTIED },
+        });
+        assert.equal(page.focused, 1);
+    },
+    async 'a stale save names what changed elsewhere and keeps the changes'() {
+        const { page, draft, submit, change } = open();
+        await change();
+        page.answers['/page/one/equipment'] = { status: 409, code: 'OPTIMISTIC_LOCK' };
+        page.answers['/page/one/draft/conflict'] = '<notice>';
+        await submit();
+        assert.equal(page.sent.at(-1).url, '/page/one/draft/conflict');
+        assert.deepEqual(page.sent.at(-1).payload.current, EMPTIED);
+        assert.deepEqual([...page.placed.at(-1)], ['loadout-conflict', '<notice>']);
+        assert.equal(draft.holdsChanges(), true);
+        assert.equal(page.armed, true);
+        assert.equal(page.focused, 0);
+    },
+    async 'a refresh puts the unsaved state back'() {
+        const { page, draft, change } = open();
+        await change();
+        assert.equal(await draft.refresh({ broadcast: false }), true);
+        assert.equal(page.refreshes, 1);
+        assert.deepEqual(page.sent.at(-1).payload.draft.current, EMPTIED);
+        assert.equal(page.sent.at(-1).payload.edit, null);
+        assert.equal(draft.holdsChanges(), true);
+        assert.equal(page.armed, true);
+    },
+    async 'discarding shows the stored state and leaves the guard unarmed'() {
+        const { page, draft, change } = open();
+        await change();
+        await page.handlers['loadout-draft-drop']();
+        assert.equal(draft.holdsChanges(), false);
+        assert.equal(page.armed, false);
+        assert.equal(page.focused, 1);
+    },
+    async 'discarding that cannot read the stored state keeps the changes'() {
+        const { page, draft, change } = open();
+        await change();
+        page.rendered = false;
+        await page.handlers['loadout-draft-drop']();
+        assert.equal(draft.holdsChanges(), true);
+        assert.equal(page.armed, true);
+        assert.equal(page.focused, 0);
+    },
+};
+
+let failures = 0;
+for (const [name, run] of Object.entries(cases)) {
+    try {
+        await run();
+        console.log(`ok - ${name}`);
+    } catch (e) {
+        failures += 1;
+        console.error(`not ok - ${name}\n${e.stack}`);
+    }
+}
+if (failures > 0) {
+    console.error(`${failures} failed`);
+    process.exit(1);
+}
