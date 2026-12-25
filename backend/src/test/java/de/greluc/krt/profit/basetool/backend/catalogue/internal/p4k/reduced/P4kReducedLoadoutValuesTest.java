@@ -239,6 +239,13 @@ class P4kReducedLoadoutValuesTest {
   }
 
   @Test
+  void aComponentWhoseStatesAreUnreadable_mayDrawBothResources() {
+    values.accept(RESOURCES, component(ITEM, 2, "states", UNREADABLE));
+
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, true));
+  }
+
+  @Test
   void aComponentThatStatesItsOnlineDraw_orDrawsNothing_hasNoUnstatedDraw() {
     values.accept(
         RESOURCES,

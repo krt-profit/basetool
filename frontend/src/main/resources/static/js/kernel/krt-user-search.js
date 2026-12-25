@@ -58,17 +58,13 @@ function toCandidateOption(row) {
  * @param {string} path the search endpoint
  * @param {string} [query] the search text
  * @param {(row: UserSearchHit) => { value: string, label: string }} [map] the hit-to-option mapping
- * @returns {Promise<{ value: string, label: string }[]>} the matching options; empty on failure
+ * @returns {Promise<{ value: string, label: string }[]>} the matching options; rejects when
+ *     the request fails
  */
 function fetchUsers(path, query, map = toOption) {
-    return krtFetch
-        .getJson(`${path}?query=${encodeURIComponent(query || '')}`)
-        .then((list) => {
-            return (list || []).map(map);
-        })
-        .catch(() => {
-            return [];
-        });
+    return krtFetch.getJson(`${path}?query=${encodeURIComponent(query || '')}`).then((list) => {
+        return (list || []).map(map);
+    });
 }
 
 krtComboboxRemoteSources['remote-users'] = function (query) {

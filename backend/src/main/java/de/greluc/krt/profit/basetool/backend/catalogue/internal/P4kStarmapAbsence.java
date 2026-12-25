@@ -20,35 +20,35 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Which starmap objects left the game by a run's catalogue (REQ-P4K-116).
  *
- * @param complete whether the catalogue lists the starmap objects completely
+ * @param complete whether the run compared every starmap object with the catalogue
  * @param marked whether the run's sweep marks the objects it does not list, so another object may
  *     take their place
- * @param gone the GUIDs of the known objects a complete catalogue does not list; empty for a
- *     partial one
+ * @param unlisted the GUIDs of the known objects the catalogue does not list
  */
-record P4kStarmapAbsence(boolean complete, boolean marked, @NotNull @Unmodifiable Set<UUID> gone) {
+record P4kStarmapAbsence(
+    boolean complete, boolean marked, @NotNull @Unmodifiable Set<UUID> unlisted) {
 
   /**
    * Copies the set.
    *
-   * @param complete whether the catalogue lists the starmap objects completely
+   * @param complete whether the run compared every starmap object with the catalogue
    * @param marked whether the run's sweep marks the objects it does not list
-   * @param gone the GUIDs of the known objects a complete catalogue does not list
+   * @param unlisted the GUIDs of the known objects the catalogue does not list
    */
   P4kStarmapAbsence {
-    gone = Set.copyOf(gone);
+    unlisted = Set.copyOf(unlisted);
   }
 
   /**
@@ -56,19 +56,37 @@ record P4kStarmapAbsence(boolean complete, boolean marked, @NotNull @Unmodifiabl
    *
    * @param catalogue the catalogue
    * @param tree the starmap tree after the run's reconciliation
-   * @param marked whether the run's sweep marks the objects the catalogue does not list
+   * @param sweep what the run's sweep does with the starmap objects
    * @return the comparison
    */
   @NotNull
   static P4kStarmapAbsence of(
-      @NotNull P4kCatalogue catalogue, @NotNull P4kStarmapTree tree, boolean marked) {
-    if (!catalogue.head().isComplete(P4kKind.STARMAP_OBJECT)) {
-      return new P4kStarmapAbsence(false, false, Set.of());
-    }
-    Set<UUID> gone = new HashSet<>(tree.objects().keySet());
-    gone.removeAll(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kStarmapTree tree, @NotNull P4kSweepPlan sweep) {
+    Set<UUID> unlisted = new HashSet<>(tree.objects().keySet());
+    unlisted.removeAll(
         catalogue.starmapObjects().stream().map(P4kRecord::parsedGuid).collect(Collectors.toSet()));
-    return new P4kStarmapAbsence(true, marked, gone);
+    return new P4kStarmapAbsence(sweep.isJudged(), sweep.marks(), unlisted);
+  }
+
+  /**
+   * Returns the objects that left the game.
+   *
+   * @return the GUIDs of the known objects a complete catalogue does not list, none for another one
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> gone() {
+    return complete ? unlisted : Set.of();
+  }
+
+  /**
+   * Whether the run cannot tell if an object left the game.
+   *
+   * @param guid the object, or {@code null}
+   * @return {@code true} for an object the catalogue does not list and allows no conclusion about
+   */
+  boolean isUndecided(@Nullable UUID guid) {
+    return !complete && guid != null && unlisted.contains(guid);
   }
 
   /**
@@ -79,6 +97,6 @@ record P4kStarmapAbsence(boolean complete, boolean marked, @NotNull @Unmodifiabl
   @NotNull
   @Unmodifiable
   Set<UUID> unlinkable() {
-    return marked ? gone : Set.of();
+    return marked ? unlisted : Set.of();
   }
 }

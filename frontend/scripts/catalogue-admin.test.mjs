@@ -51,7 +51,7 @@ const STUBS = {
         '}',
     ].join('\n'),
     '/js/kernel/krt-modal.js':
-        'const krtModal = { open(id) { __ui.opened.push(id); }, close(id) { __ui.closed.push(id); } };',
+        'const krtModal = { open(id) { __ui.opened.push(id); __ui.shown = id; }, close(id) { __ui.closed.push(id); __ui.shown = null; }, isOpen(id) { return __ui.shown === id; } };',
     '/js/kernel/krt-fetch.js': [
         'const krtFetch = {',
         '  get(url, opts) { return __net.read(url, opts || {}); },',
@@ -96,12 +96,9 @@ const LINK_ADMIN_AS_IMPORTED = [
     '};',
 ].join('\n');
 
-/**
- * The starmap page's stand-ins: the shared helpers, and the transport their reader calls, which the
- * real link-admin module would bring into the page's graph.
- */
+/** The starmap page's stand-ins: the shared helpers. */
 const STARMAP_STUBS = {
-    '/js/catalogue/catalogue-link-admin.js': `${LINK_ADMIN_AS_IMPORTED}\n${STUBS['/js/kernel/krt-fetch.js']}`,
+    '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
 };
 
 /** A fake element with the properties the page modules read and write. */
@@ -116,6 +113,11 @@ class FakeElement {
         this.markup = null;
         this.listeners = {};
         this.attributes = {};
+        this.classes = new Set();
+        this.classList = {
+            add: (name) => this.classes.add(name),
+            remove: (name) => this.classes.delete(name),
+        };
     }
 
     addEventListener(type, listener) {
@@ -128,6 +130,14 @@ class FakeElement {
 
     getAttribute(name) {
         return this.attributes[name] ?? null;
+    }
+
+    removeAttribute(name) {
+        delete this.attributes[name];
+    }
+
+    focus() {
+        this.focused = true;
     }
 
     querySelectorAll() {
@@ -169,6 +179,7 @@ function load(entry, elements, read = () => new Promise(() => {}), extraStubs = 
         successes: [],
         opened: [],
         closed: [],
+        shown: null,
         pickers: [],
         linkChanges: [],
         confirms: [],
@@ -328,6 +339,43 @@ await test('the storage cell shows the registration, its noteworthy flags and th
     );
 });
 
+await test('a name gets the symbol of its place when the map shows it', async () => {
+    const reads = [];
+    const answers = [Promise.resolve(['o-1']), Promise.reject(new Error('down'))];
+    const page = load(
+        'catalogue/starmap.js',
+        {},
+        (url) => {
+            reads.push(url);
+            return answers.shift();
+        },
+        STARMAP_STUBS,
+    );
+    page.ui.labels.mapLink = 'Show {0} on the map';
+    const place = (id, name) =>
+        Object.assign(new FakeElement(''), { dataset: { mapObject: id, mapName: name } });
+    const list = new FakeElement('starmap-objects');
+    const [shown, hidden] = [place('o-1', 'Gold $& Co'), place('o-2', 'Yela')];
+    list.querySelectorAll = () => [shown, hidden];
+
+    await page.fn('showMapSymbols')(list);
+
+    assert.deepEqual(reads, ['/starmap/shown?id=o-1&id=o-2']);
+    assert.match(rendered(shown.markup), /href="\/starmap\?object=o-1&tab=overview"/);
+    assert.match(rendered(shown.markup), /aria-label="Show Gold \$& Co on the map"/);
+    assert.equal(hidden.markup, null, 'an object the map does not show has no symbol');
+
+    shown.markup = null;
+    await page.fn('showMapSymbols')(list);
+    assert.equal(shown.markup, null, 'without the map the list stands without symbols');
+
+    await page.fn('showMapSymbols')(new FakeElement('empty'));
+    assert.equal(reads.length, 2, 'a list without places asks for nothing');
+
+    const row = rendered(page.fn('placeRow')({ id: 'c-1', name: 'Area 18' }));
+    assert.doesNotMatch(row, /data-map-object/, 'an unlinked row has no place');
+});
+
 /** A moon as the object list shows it. */
 const MOON = {
     id: 'o-1',
@@ -347,6 +395,10 @@ await test('only a planet or moon offers a surface type, with the current one ma
     const moon = rendered(objectRow(MOON));
     assert.match(moon, /data-setting="visibility" data-current="" aria-label="overrideLabel"/);
     assert.match(moon, /data-setting="surface" data-current="DESERT" aria-label="surfaceLabel"/);
+    assert.match(
+        moon,
+        /<span aria-hidden="true">surfaceLabel:<\/span><select data-setting="surface"/,
+    );
     assert.match(moon, /<option value="VOLCANIC">surface.VOLCANIC</);
 
     const station = rendered(objectRow({ ...MOON, surfaceType: null, hasSurface: false }));
@@ -397,7 +449,8 @@ await test('a link row with a storage place names it and offers no clear', () =>
         manual: true,
     };
 
-    const free = rendered(placeRow(linked));
+    const free = rendered(placeRow({ ...linked, starSystem: 'Stanton' }));
+    assert.match(free, /<td data-label="system">Stanton<\/td><td data-label="linkedObject">/);
     assert.match(free, /data-link-action="CLEAR"/);
     assert.doesNotMatch(free, /storagePlace/);
 
@@ -701,6 +754,10 @@ await test('a proposal row names its object, its registration, the objects shari
     const row = rendered(page.fn('proposalRow')(PROPOSAL));
     assert.match(row, /data-proposal-id="o-7"/);
     assert.match(row, /cell-title">Rest Stop</);
+    assert.match(
+        row,
+        /<td data-testid="starmap-proposal-storage"><span>type: Outpost · system: stanton<\/span><span class="cell-sub"><span class="chip chip--info">/,
+    );
     assert.match(row, /chip--info">storageRegistered</);
     assert.match(row, /cell-sub">proposalSharedBy: Apron, bay</);
     assert.match(row, /data-proposal-create>storageCreate</);
@@ -805,7 +862,10 @@ await test('the waiting list names each UEX place without an object and its empt
     assert.equal(elements['starmap-waiting-empty'].hidden, true);
     const row = rendered(elements['starmap-waiting'].markup[0]);
     assert.match(row, /cell-title">Area 18</);
-    assert.match(row, /<td>waitingKind.CITY<\/td><td>Stanton<\/td>/);
+    assert.match(
+        row,
+        /<td data-label="type">waitingKind.CITY<\/td><td data-label="system">Stanton<\/td>/,
+    );
 
     page.fn('reloadWaiting')();
     await settled();
@@ -841,11 +901,16 @@ await test('a confirmed dismissal posts once, toasts and reloads the proposals',
     const { page, reads, writes } = proposalPage({ ok: true });
     const button = new FakeElement('dismiss');
 
+    page.ui.labels.proposalDismissText = 'Dismiss {0} for good.';
     page.fn('dismissProposal')(PROPOSAL, button);
     await settled();
 
     assert.equal(page.ui.confirms.length, 1);
-    assert.equal(page.ui.confirms[0].message, 'proposalDismissText', 'the final warning is asked');
+    assert.equal(
+        page.ui.confirms[0].message,
+        'Dismiss Rest Stop (rest_stop) for good.',
+        'the final warning names the object unmistakably',
+    );
     assert.equal(page.ui.confirms[0].confirm, 'proposalDismissConfirm');
     assert.equal(writes.length, 1);
     assert.equal(writes[0].method, 'POST');
@@ -924,6 +989,188 @@ for (const [list, subject] of [
         assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
     });
 }
+
+/** Loads the page with the storage-place dialog open on the proposal of a shared game name. */
+function storageDialogPage() {
+    const elements = Object.fromEntries(
+        ['starmap-storage-object', 'starmap-storage-object-key', 'starmap-storage-name-error'].map(
+            (id) => [id, new FakeElement(id)],
+        ),
+    );
+    const name = new FakeInput('starmap-storage-name');
+    elements['starmap-storage-name'] = name;
+    elements['starmap-storage-form'] = new FakeForm('starmap-storage-form', [name]);
+    const page = load('catalogue/starmap.js', elements, undefined, STARMAP_STUBS);
+    page.fn('openStorageDialog')({
+        ...PROPOSAL,
+        className: 'Nyx_TSG_QVExtractionStation_022',
+        name: 'QV Extraction Station',
+        starSystem: 'nyx',
+    });
+    return { page, elements, name, error: elements['starmap-storage-name-error'] };
+}
+
+await test('the storage-place dialog tells objects of one name apart by class name and system', async () => {
+    const { elements } = storageDialogPage();
+    assert.equal(elements['starmap-storage-object'].textContent, 'QV Extraction Station');
+    assert.equal(
+        elements['starmap-storage-object-key'].textContent,
+        'Nyx_TSG_QVExtractionStation_022 · nyx',
+    );
+});
+
+await test('a link candidate separates only the facts it has', () => {
+    const candidateRow = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS).fn(
+        'candidateRow',
+    );
+    const facts = (/** @type {Record<string, string | null>} */ o) =>
+        /data-value--mono">([^<]*)</.exec(
+            rendered(candidateRow({ id: 'o-1', name: 'A', ...o })),
+        )?.[1];
+
+    assert.equal(
+        facts({ className: 'Stanton3', type: 'Planet', starSystem: 'stanton' }),
+        'Stanton3 · Planet · stanton',
+    );
+    assert.equal(
+        facts({ className: 'Stanton3', type: 'Planet', starSystem: null }),
+        'Stanton3 · Planet',
+    );
+    assert.equal(
+        facts({ className: 'Stanton3', type: null, starSystem: 'stanton' }),
+        'Stanton3 · stanton',
+    );
+    assert.equal(facts({ className: null, type: null, starSystem: null }), '');
+});
+
+await test('a taken name is told at the name field and keeps the dialog with its input', async () => {
+    const { page, name, error } = storageDialogPage();
+    name.value = 'QV Extraction Station';
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' }), true);
+    assert.equal(error.textContent, 'nameTaken');
+    assert.equal(name.attributes['aria-invalid'], 'true');
+    assert.equal(name.classes.has('input-error'), true);
+    assert.equal(name.focused, true);
+    assert.equal(name.value, 'QV Extraction Station');
+    assert.deepEqual(page.ui.errors, []);
+    assert.deepEqual(page.ui.closed, []);
+
+    page.fn('initStarmap')();
+    name.listeners.input();
+    assert.equal(error.textContent, '', 'typing another name clears the message');
+    assert.equal(name.attributes['aria-invalid'], undefined);
+    assert.equal(name.classes.has('input-error'), false);
+});
+
+await test('a taken name is told in a toast once its dialog is closed', async () => {
+    const { page, error } = storageDialogPage();
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' }), true);
+    assert.deepEqual(page.ui.errors, ['nameTaken']);
+    assert.equal(error.textContent, '');
+});
+
+await test('a late answer leaves the dialog opened again on the same object alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    const again = { id: 'o-same', guid: 'g-same', name: 'Same' };
+    page.fn('openStorageDialog')(again);
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+    page.fn('openStorageDialog')(again);
+    name.value = 'Krt Second Name';
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    await settled();
+
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.equal(name.value, 'Krt Second Name');
+    assert.deepEqual(page.ui.closed, ['starmap-storage-modal'], 'only the admin closed it');
+});
+
+await test('an answer for one object leaves the dialog opened for another one alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('openStorageDialog')({ id: 'o-other', guid: 'g-other', name: 'Other' });
+    name.value = 'Krt Other Depot';
+    await settled();
+
+    assert.deepEqual(page.ui.successes, ['toastStorage']);
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.deepEqual(page.ui.closed, [], 'the other dialog stays open');
+
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    assert.equal(page.net.writes[1].payload.name, 'Krt Other Depot');
+    assert.equal(page.net.writes[1].payload.starmapObjectGuid, 'g-other');
+});
+
+await test('an object that changed meanwhile closes the dialog with the conflict toast', async () => {
+    const { page, error } = storageDialogPage();
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' }), true);
+    assert.equal(error.textContent, '');
+    assert.deepEqual(page.ui.errors, ['conflict']);
+    assert.deepEqual(page.ui.closed, ['starmap-storage-modal']);
+});
+
+await test('an object row says what each fact means and keeps the setting beside the actions', async () => {
+    const page = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS);
+    const object = {
+        id: 'o-1',
+        name: 'Area04',
+        className: 'Area04',
+        type: 'Outpost',
+        starSystem: 'stanton',
+        hasPosition: true,
+        hideInStarmap: null,
+        visible: true,
+    };
+    const row = rendered(page.fn('objectRow')(object));
+    assert.match(
+        row,
+        /<td data-testid="starmap-object-data"><span>type: Outpost · system: stanton<\/span>/,
+    );
+    assert.match(row, /<td class="cell-status starmap-phone-label" data-label="visibility">/);
+    assert.match(row, /<span class="cell-sub">position: yes<\/span>/);
+    assert.match(row, /<span class="cell-sub">hiddenInGame: unknown<\/span>/);
+    assert.match(
+        row,
+        /<td class="cell-actions"><button [^>]*data-storage-create>storageCreate<\/button> <span class="starmap-override starmap-phone-label" data-label="overrideLabel"><select data-setting="visibility"/,
+    );
+
+    const systemless = rendered(page.fn('objectRow')({ ...object, starSystem: null }));
+    assert.match(
+        systemless,
+        /<span>type: Outpost<\/span>/,
+        'a missing system leaves nothing behind',
+    );
+    assert.doesNotMatch(row, /retired|storagePlace/);
+
+    const placed = rendered(
+        page.fn('objectRow')({
+            ...object,
+            storagePlaceId: 'o-1',
+            storagePlaceName: 'Depot Area04',
+            retired: true,
+        }),
+    );
+    assert.match(
+        placed,
+        /<span class="cell-sub">storagePlace: Depot Area04<\/span><span class="cell-sub"><span class="chip chip--warning">retired<\/span><\/span><\/td>/,
+        'the storage place and a retired object show with the name',
+    );
+    assert.doesNotMatch(placed, /data-storage-create/);
+});
 
 /**
  * A read the test settles by hand.
@@ -1216,6 +1463,73 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
     assert.equal(content.markup, null);
 });
 
+for (const [action, toast] of [
+    ['MOVE_STORAGE_PLACE', 'relinkConflict'],
+    ['LINK_UEX_PLACE', 'conflict'],
+]) {
+    await test(`a refused ${action} tells the reason of that action`, async () => {
+        const panel = new FakeElement('krt-p4k-review-detail');
+        const content = new FakeElement('krt-p4k-review-detail-content');
+        panel.focus = () => {};
+        content.querySelector = () => null;
+        const page = load(
+            'catalogue/p4k-review-detail.js',
+            { [panel.id]: panel, [content.id]: content },
+            () =>
+                Promise.resolve({
+                    status: 200,
+                    ok: true,
+                    json: async () => ({
+                        review: { id: 'c-1', version: 1 },
+                        options: { candidates: [{ action, targetId: 'o-1', targetVersion: 2 }] },
+                    }),
+                }),
+            { '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED },
+        );
+        let reloads = 0;
+        const pane = page.fn('createReviewDetail')({
+            pageUrl: (path) => path,
+            t: (key) => key,
+            sections: { write: page.fn('krtFetch').write },
+            onConflict: () => {
+                reloads += 1;
+            },
+        });
+        const Button = page.fn('HTMLButtonElement');
+        const click = (attribute) => {
+            const target = new Button(attribute);
+            target.dataset.reviewPreview = '0';
+            target.closest = () => target;
+            target.hasAttribute = (name) => name === attribute;
+            panel.listeners.click({ target });
+        };
+        pane.open('c-1');
+        await settled();
+        click('data-review-preview');
+        click('data-review-confirm');
+
+        assert.equal(page.net.writes[0].onConflict({}), true);
+        assert.deepEqual(page.ui.errors, [toast]);
+        assert.equal(reloads, 1);
+    });
+}
+
+await test('a failed read of the review list has a text of its own', async () => {
+    const report = p4kReport(
+        {},
+        LINK_ADMIN_AS_IMPORTED.replace(
+            /const jsonReader = .*/,
+            'const jsonReader = (label) => (url) => krtFetch.getJson(url).catch(() => { __ui.errors.push(label()); return null; });',
+        ),
+    );
+    report.fn('reviewWorkspace').refresh();
+    await report.answer('/review-workspace?', Promise.reject(new Error('boom')));
+    report.fn('loadRuns')(0);
+    await report.answer('/runs?', Promise.reject(new Error('boom')));
+
+    assert.deepEqual(report.ui.errors, ['reviewLoadError', 'error']);
+});
+
 await test('refreshing a review queue that shrank reloads its last page', async () => {
     const pager = new FakeElement('krt-p4k-cases-pager');
     const cases = new FakeElement('krt-p4k-cases');
@@ -1244,6 +1558,24 @@ await test('refreshing a review queue that shrank reloads its last page', async 
     });
     assert.match(JSON.stringify(cases.markup), /Remaining group/);
     assert.equal(pager.hidden, true);
+});
+
+await test('the reason of a case is an element beside its readiness, so the stacked list separates them', async () => {
+    const rows = new FakeElement('krt-p4k-cases');
+    const report = p4kReport({ [rows.id]: rows });
+    const cell = /\["<span>","<\/span>"\],"values":\["reason\.NAME_TAKEN"\]/;
+    const one = { id: 'c-1', version: 0, kind: 'ITEM', reason: 'NAME_TAKEN', guid: 'g' };
+    report.fn('refreshAfterApply')();
+    await report.answer('/resource-groups', []);
+    await report.answer('/materials', []);
+    await report.answer('/review-workspace?', {
+        content: [
+            { id: 'g-1', count: 1, readiness: 'NEEDS_MAPPING', representative: one },
+            { id: 'g-2', count: 2, readiness: 'NEEDS_MAPPING', kind: 'ITEM', reason: 'NAME_TAKEN' },
+        ],
+    });
+    assert.equal(rows.markup.length, 2);
+    rows.markup.forEach((row) => assert.match(JSON.stringify(row), cell));
 });
 
 await test('a pledge-dataset case offers KEEP but never HIDE', async () => {
@@ -1561,8 +1893,9 @@ await test('a slower earlier read of the due signal never overwrites the newer b
  * Loads the P4K import module with the report module replaced by a recorder.
  *
  * @param {string} [fetchStub] the transport stand-in
+ * @param {Record<string, FakeElement>} [elements] the elements by id
  */
-function p4kImport(fetchStub) {
+function p4kImport(fetchStub, elements = {}) {
     const extra = {
         '/js/catalogue/p4k-report.js': [
             'function openReport() {}',
@@ -1570,26 +1903,37 @@ function p4kImport(fetchStub) {
         ].join('\n'),
     };
     if (fetchStub) extra['/js/kernel/krt-fetch.js'] = fetchStub;
-    return load('catalogue/p4k-import.js', {}, undefined, extra);
+    return load('catalogue/p4k-import.js', elements, undefined, extra);
 }
 
-await test('a finished PREVIEW leaves the runs and cases alone; a finished APPLY refreshes them', () => {
+/**
+ * Lets the page read a job list.
+ *
+ * @param {ReturnType<typeof p4kImport>} page the page
+ * @param {object[]} jobs the jobs the server lists
+ */
+async function readList(page, jobs) {
+    page.net.read = () => Promise.resolve({ ok: true, json: () => Promise.resolve(jobs) });
+    page.fn('jobPoll').refresh();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+await test('a finished PREVIEW leaves the runs and cases alone; a finished APPLY refreshes them', async () => {
     const page = p4kImport();
-    const poll = page.fn('pollControl');
-    poll([{ id: 'p-1', kind: 'PREVIEW', status: 'RUNNING' }]);
-    poll([{ id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' }]);
+    await readList(page, [{ id: 'p-1', kind: 'PREVIEW', status: 'RUNNING' }]);
+    await readList(page, [{ id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' }]);
     assert.equal(page.ui.applied, undefined, 'a preview changes no run');
 
-    poll([
+    await readList(page, [
         { id: 'a-1', kind: 'APPLY', status: 'RUNNING' },
         { id: 'p-2', kind: 'PREVIEW', status: 'RUNNING' },
     ]);
-    poll([
+    await readList(page, [
         { id: 'a-1', kind: 'APPLY', status: 'RUNNING' },
         { id: 'p-2', kind: 'PREVIEW', status: 'SUCCEEDED' },
     ]);
     assert.equal(page.ui.applied, undefined, 'the APPLY still runs');
-    poll([{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
+    await readList(page, [{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
     assert.equal(page.ui.applied, 1, 'the finished APPLY refreshes once');
 });
 
@@ -1604,6 +1948,294 @@ await test('the pledge dataset counts towards the created rows and the would-be 
     assert.equal(page.fn('createdTotal')(result), 11);
     assert.equal(page.fn('wouldCreate')(result), 6, 'the box also creates the concept ships');
     assert.equal(page.fn('wouldCreate')({ ...result, shipPledges: null }), 3);
+});
+
+await test('a sweep measured against the rows before a held import says so beside the number', () => {
+    const rows = new FakeElement('krt-p4k-sweeps');
+    const list = new FakeElement('krt-p4k-mass-guard');
+    const page = p4kImport(undefined, { [rows.id]: rows, [list.id]: list });
+    page.fn('window.krtP4kImportI18n')['sweep.heldBase'] = 'before the held import; {0} stored';
+    const held = { kind: 'ITEM', outcome: 'SKIPPED_MASS_GUARD', known: 50, toStamp: 3 };
+    const sweeps = [held, { ...held, stored: 80 }];
+
+    page.fn('renderSweeps')(sweeps);
+    page.fn('renderMassGuard')({ sweeps });
+
+    [rows, list].forEach(({ markup }) => {
+        assert.doesNotMatch(JSON.stringify(markup[0]), /before the held import/);
+        assert.match(JSON.stringify(markup[1]), /before the held import; 80 stored/);
+    });
+});
+
+await test('a hold that merely stands shows the box and is listed by its name', () => {
+    const elements = Object.fromEntries(
+        [
+            'krt-p4k-mass-guard-wrap',
+            'krt-p4k-mass-guard',
+            'krt-p4k-mass-guard-hint',
+            'krt-p4k-mass-guard-standing',
+            'krt-p4k-mass-guard-standing-hint',
+        ].map((id) => [id, new FakeElement(id)]),
+    );
+    const page = p4kImport(undefined, elements);
+    const i18n = page.fn('window.krtP4kImportI18n');
+    i18n['kind.ITEM'] = 'Items';
+    i18n['table.itemTags'] = 'Tags';
+    i18n['massGuard.before'] = '{0} rows before';
+    const hidden = () => Object.values(elements).map((element) => element.hidden);
+    const show = (sweeps, standingHolds) =>
+        page.fn('renderMassGuard')({ sweeps, standingHolds, massGuardPercent: 5 });
+
+    show([{ kind: 'ITEM', outcome: 'SWEPT', known: 80, toStamp: 1 }], []);
+    assert.equal(elements['krt-p4k-mass-guard-wrap'].hidden, true);
+
+    show([], [{ kind: 'ITEM', dataset: 'itemTags', known: 50 }]);
+    assert.deepEqual(hidden(), [false, true, true, false, false]);
+    assert.match(
+        JSON.stringify(elements['krt-p4k-mass-guard-standing'].markup),
+        /Items: Tags.*50 rows before/,
+    );
+
+    show([{ kind: 'ITEM', outcome: 'SKIPPED_MASS_GUARD', known: 50, toStamp: 3 }], undefined);
+    assert.deepEqual(hidden(), [false, false, false, true, true]);
+});
+
+await test('the dialog of an outdated preview says so and offers no box', () => {
+    const elements = Object.fromEntries(
+        ['krt-p4k-mass-guard-wrap', 'krt-p4k-mass-guard-outdated'].map((id) => [
+            id,
+            new FakeElement(id),
+        ]),
+    );
+    const page = p4kImport(undefined, elements);
+    const result = { sweeps: [{ kind: 'ITEM', outcome: 'SKIPPED_MASS_GUARD', known: 50 }] };
+    const hidden = () => Object.values(elements).map((element) => element.hidden);
+
+    page.fn('showApply')({ id: 'p-1', result, outdated: true });
+    assert.deepEqual(hidden(), [true, false]);
+
+    page.fn('showApply')({ id: 'p-1', result, outdated: false });
+    assert.deepEqual(hidden(), [false, true]);
+});
+
+await test('the result panel lists the holds that stand and says why the box had no effect', () => {
+    const elements = Object.fromEntries(
+        ['krt-p4k-result-holds', 'krt-p4k-result-holds-hint', 'krt-p4k-mass-guard-ignored'].map(
+            (id) => [id, new FakeElement(id)],
+        ),
+    );
+    const page = p4kImport(undefined, elements);
+    const i18n = page.fn('window.krtP4kImportI18n');
+    i18n['kind.ITEM'] = 'Items';
+    i18n['massGuard.before'] = '{0} rows before';
+    i18n['massGuardIgnored.PREVIEW_OUTDATED'] = 'an import was applied';
+    const hidden = () => Object.values(elements).map((element) => element.hidden);
+
+    page.fn('renderResult')({
+        standingHolds: [{ kind: 'ITEM', known: 50 }],
+        massGuardIgnored: 'PREVIEW_OUTDATED',
+    });
+    assert.deepEqual(hidden(), [false, false, false]);
+    assert.match(JSON.stringify(elements['krt-p4k-result-holds'].markup), /Items.*50 rows before/);
+    assert.equal(elements['krt-p4k-mass-guard-ignored'].textContent, 'an import was applied');
+
+    page.fn('renderResult')({});
+    assert.deepEqual(hidden(), [true, true, true]);
+});
+
+await test('a failed job shows the text of its reason, and one that committed says the data are applied', () => {
+    const page = p4kImport();
+    const i18n = page.fn('window.krtP4kImportI18n');
+    i18n['failure.INTERRUPTED'] = 'nothing written';
+    i18n['failure.applied'] = 'data applied';
+    const failed = { kind: 'APPLY', status: 'FAILED', failureReason: 'INTERRUPTED' };
+    const committed = { ...failed, applied: true };
+
+    assert.equal(page.fn('summaryText')(failed), 'nothing written');
+    assert.equal(page.fn('statusChip')(failed), 'chip--danger');
+    assert.equal(page.fn('summaryText')(committed), 'data applied');
+    assert.equal(page.fn('statusChip')(committed), 'chip--warning');
+    assert.equal(page.fn('statusLabel')(committed), 'krtP4kImportI18n.statusApplied');
+    assert.equal(
+        page.fn('summaryText')({ status: 'FAILED', errorMessage: 'stored text' }),
+        'stored text',
+        'a job without a reason shows its message',
+    );
+});
+
+await test('a job without a Build has no Build label in the stacked list', () => {
+    const rows = new FakeElement('krt-p4k-jobs');
+    rows.closest = () => null;
+    const page = p4kImport(undefined, { [rows.id]: rows });
+    page.fn('jobsBody = document.getElementById("krt-p4k-jobs")');
+    page.fn('window.krtP4kImportI18n').colBuild = 'Build';
+    page.fn('renderJobs')([{ id: 'j-1', kind: 'APPLY', status: 'RUNNING' }]);
+    assert.doesNotMatch(JSON.stringify(rows.markup), /Build/);
+    page.fn('renderJobs')([
+        { id: 'j-2', kind: 'APPLY', status: 'SUCCEEDED', result: { build: { version: '4.10' } } },
+    ]);
+    assert.match(JSON.stringify(rows.markup), /"values":\["Build",/);
+});
+
+/** The lost answers of an APPLY request: a gateway timeout, and none at all. */
+const LOST_ANSWERS = [502, 504, null];
+
+/**
+ * Opens the page with the APPLY dialog of the preview `p-1` and a request the test answers.
+ *
+ * @param {object[]} [before] the jobs the page lists when the dialog is confirmed
+ */
+async function applyPage(before = []) {
+    const page = p4kImport(
+        [
+            'const krtFetch = {',
+            '  write(opts) { __net.writes.push(opts);',
+            '    return new Promise((resolve) => { __net.settle = resolve; }); },',
+            '  get(url, opts) { __ui.reads = (__ui.reads || 0) + 1; return __net.read(url, opts); },',
+            '};',
+        ].join('\n'),
+    );
+    await readList(page, before);
+    page.ui.reads = 0;
+    page.fn('applyTargetId = "p-1"');
+    page.fn('confirmApply')();
+    return page;
+}
+
+/**
+ * Lets the APPLY request fail.
+ *
+ * @param {ReturnType<typeof p4kImport>} page the page
+ * @param {number | null} status the HTTP status, null for no answer at all
+ */
+async function fail(page, status) {
+    const [request] = page.net.writes;
+    if (status === null) request.onNetworkError(new Error('gone'));
+    else request.onError(status, null);
+    page.net.settle({ ok: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** The state of the page's poll. */
+const pollState = (page) => page.fn('jobPoll').state();
+
+await test('an APPLY without an answer closes the dialog, says so and waits for its job', async () => {
+    const older = { id: 'a-0', kind: 'APPLY', status: 'SUCCEEDED', previewJobId: 'p-1' };
+    for (const status of LOST_ANSWERS) {
+        const page = await applyPage([older]);
+        await fail(page, status);
+        assert.deepEqual(page.ui.errors, ['krtP4kImportI18n.applyUnconfirmed']);
+        assert.equal(page.ui.closed.length, 1);
+        assert.equal(page.ui.reads, 1, 'the list is read at once');
+        assert.equal(pollState(page), 'awaiting');
+        assert.equal(page.ui.applied, undefined, 'an earlier APPLY refreshes nothing');
+
+        await readList(page, [{ ...older, id: 'a-1' }, older]);
+        assert.equal(page.ui.applied, 1);
+        assert.equal(pollState(page), 'idle');
+    }
+});
+
+await test('Cancel during the request leaves the wait for its job alone', async () => {
+    const page = await applyPage();
+    page.fn('cancelApply')();
+    page.fn('applyTargetId = "p-2"');
+    await fail(page, 504);
+    assert.equal(page.ui.closed.length, 1, 'the dialog opened since stays open');
+    assert.equal(page.fn('applyTargetId'), 'p-2');
+    assert.equal(pollState(page), 'awaiting');
+
+    await readList(page, [{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED', previewJobId: 'p-1' }]);
+    assert.equal(pollState(page), 'idle');
+});
+
+await test('a job the poll lists before the answer is lost is the one the page waits for', async () => {
+    const own = { id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED', previewJobId: 'p-1' };
+    const page = await applyPage();
+    await readList(page, [own]);
+    await fail(page, 504);
+    assert.equal(pollState(page), 'idle');
+});
+
+await test('a started APPLY is followed also when the next read of the list fails', async () => {
+    const page = await applyPage();
+    page.net.read = () => Promise.resolve({ ok: false });
+    page.net.settle({ ok: true, body: { id: 'a-1', kind: 'APPLY', status: 'PENDING' } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(page.ui.reads, 1);
+    assert.equal(page.ui.closed.length, 1);
+    assert.equal(pollState(page), 'active');
+});
+
+await test('a page a gate leaves reads the list no more', async () => {
+    const page = await applyPage();
+    page.net.read = (_url, opts) => {
+        opts.onGate();
+        return Promise.resolve(null);
+    };
+    await fail(page, 502);
+    page.fn('jobPoll').refresh();
+    assert.equal(page.ui.reads, 1);
+    assert.equal(pollState(page), 'idle');
+});
+
+await test('an answer refused as redirected is a failed read, and the page goes on', async () => {
+    const page = await applyPage();
+    page.net.read = () => Promise.resolve(null);
+    await fail(page, 502);
+    assert.equal(pollState(page), 'awaiting');
+    page.fn('jobPoll').refresh();
+    assert.equal(page.ui.reads, 2);
+    assert.equal(page.fn('gated'), false);
+});
+
+await test('opening the dialog reads the list again', async () => {
+    const page = p4kImport();
+    const preview = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' };
+    await readList(page, [preview]);
+    const urls = [];
+    page.net.read = (url) => {
+        urls.push(url);
+        return new Promise(() => {});
+    };
+    page.fn('openApply')('p-1');
+    assert.deepEqual(urls, ['/admin/p4k-import/jobs', '/admin/p4k-import/jobs/p-1']);
+});
+
+await test('the page says why it reads the list no more, until the next job', () => {
+    const note = new FakeElement('krt-p4k-poll-note');
+    const page = p4kImport(undefined, { [note.id]: note });
+    page.fn('showPollEnd')('UNCONFIRMED');
+    assert.equal(note.hidden, false);
+    assert.equal(note.textContent, 'krtP4kImportI18n.poll.UNCONFIRMED');
+    page.fn('followNewJob')();
+    assert.equal(note.hidden, true);
+});
+
+await test('the note goes once the poll runs again, and stays beside a list without a job', async () => {
+    const note = new FakeElement('krt-p4k-poll-note');
+    const page = p4kImport(undefined, { [note.id]: note });
+    const job = { id: 'a-1', kind: 'APPLY', previewJobId: 'p-1' };
+    page.fn('showPollEnd')('UNREADABLE');
+    await readList(page, [{ ...job, status: 'SUCCEEDED' }]);
+    assert.equal(note.hidden, false);
+    await readList(page, [{ ...job, status: 'RUNNING' }]);
+    assert.equal(note.hidden, true);
+});
+
+await test('an APPLY refused beside a running one says so and reads the list; another error keeps the dialog', async () => {
+    const refused = await applyPage();
+    await fail(refused, 409);
+    assert.deepEqual(refused.ui.errors, ['krtP4kImportI18n.applyActive']);
+    assert.equal(refused.ui.closed.length, 1);
+    assert.equal(refused.ui.reads, 1);
+
+    const failed = await applyPage();
+    await fail(failed, 400);
+    assert.deepEqual(failed.ui.errors, ['krtP4kImportI18n.error']);
+    assert.equal(failed.ui.closed.length, 0);
+    assert.equal(failed.ui.reads, 1);
+    assert.equal(pollState(failed), 'idle');
 });
 
 await test('an upload above the multipart limit names the size limit', async () => {

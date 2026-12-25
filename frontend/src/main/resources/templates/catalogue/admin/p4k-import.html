@@ -39,6 +39,7 @@
         <div class="toolbar">
             <h2 id="krt-p4k-jobs-title" class="card-title" th:text="#{admin.p4kImport.jobs.title}">Importe</h2>
         </div>
+        <p id="krt-p4k-poll-note" class="alert alert-warning" role="status" data-testid="p4k-poll-note" hidden></p>
         <div class="card card--flush">
             <div class="table-responsive" data-p4k-jobs-table>
                 <table class="data-table data-table--stack">
@@ -99,9 +100,12 @@
                     </p>
                     <p class="form-hint" th:text="#{admin.p4kImport.createNew.hint}">Angelegt werden nur spielbare Datensätze.</p>
                 </div>
+                <p id="krt-p4k-mass-guard-outdated" class="alert alert-warning m-0" role="status" data-testid="p4k-preview-outdated" th:text="#{admin.p4kImport.massGuard.outdated}" hidden>Seit dieser Vorschau wurde ein Import angewendet.</p>
                 <div id="krt-p4k-mass-guard-wrap" class="form-group" hidden>
                     <p id="krt-p4k-mass-guard-hint" class="form-hint" th:data-template="#{admin.p4kImport.massGuard.hint('{0}')}"></p>
                     <ul id="krt-p4k-mass-guard"></ul>
+                    <p id="krt-p4k-mass-guard-standing-hint" class="form-hint" th:text="#{admin.p4kImport.massGuard.standing}" hidden>Aus einem früheren Import hält der Mengenschutz hier noch Einträge zurück.</p>
+                    <ul id="krt-p4k-mass-guard-standing" data-testid="p4k-standing-holds" hidden></ul>
                     <label>
                         <input type="checkbox" id="krt-p4k-mark-anyway">
                         <span th:text="#{admin.p4kImport.massGuard.label}">Trotzdem markieren und entfernen</span>
@@ -184,6 +188,9 @@
                 </tbody>
             </table>
         </div>
+        <p id="krt-p4k-mass-guard-ignored" class="alert alert-warning mt-2" role="status" data-testid="p4k-mass-guard-ignored" hidden></p>
+        <p id="krt-p4k-result-holds-hint" class="mt-2" th:text="#{admin.p4kImport.results.standingHolds}" hidden>Der Mengenschutz hält hier noch Einträge aus einem früheren Import zurück:</p>
+        <ul id="krt-p4k-result-holds" data-testid="p4k-result-holds" hidden></ul>
 
         <p class="mt-2">
             <span th:text="#{admin.p4kImport.results.ingredients}">Zutaten-Verknüpfungen repariert</span>:
@@ -350,6 +357,15 @@
         statusRunning:    /*[[#{admin.p4kImport.status.running}]]*/ 'Running',
         statusSucceeded:  /*[[#{admin.p4kImport.status.succeeded}]]*/ 'Done',
         statusFailed:     /*[[#{admin.p4kImport.status.failed}]]*/ 'Failed',
+        statusApplied:    /*[[#{admin.p4kImport.status.applied}]]*/ 'Applied, follow-up missing',
+        'failure.applied': /*[[#{admin.p4kImport.failure.applied}]]*/ 'The data are applied.',
+        'failure.INTERRUPTED': /*[[#{admin.p4kImport.failure.INTERRUPTED}]]*/ 'Interrupted by a restart.',
+        'failure.CATALOGUE_LOCKED': /*[[#{admin.p4kImport.failure.CATALOGUE_LOCKED}]]*/ 'The catalogue was locked.',
+        'failure.OLDER_BUILD': /*[[#{admin.p4kImport.failure.OLDER_BUILD}]]*/ 'Older Build.',
+        'failure.SAME_BUILD': /*[[#{admin.p4kImport.failure.SAME_BUILD}]]*/ 'Same Build.',
+        'failure.UNREADABLE': /*[[#{admin.p4kImport.failure.UNREADABLE}]]*/ 'Unreadable.',
+        'failure.TOO_LARGE': /*[[#{admin.p4kImport.failure.TOO_LARGE}]]*/ 'Too large.',
+        'failure.UNSUPPORTED': /*[[#{admin.p4kImport.failure.UNSUPPORTED}]]*/ 'Not supported.',
         summaryRunning:   /*[[#{admin.p4kImport.summary.running}]]*/ 'Processing...',
         colCreated:       /*[[#{admin.p4kImport.col.created}]]*/ 'Created',
         colKind:          /*[[#{admin.p4kImport.jobs.col.kind}]]*/ 'Type',
@@ -393,6 +409,8 @@
         rowCargoLoadingRules: /*[[#{admin.p4kImport.row.cargoLoadingRules}]]*/ 'Cargo loading rules',
         toastUploaded:    /*[[#{admin.p4kImport.toast.uploaded}]]*/ 'Uploaded.',
         toastApplyStarted:/*[[#{admin.p4kImport.toast.applyStarted}]]*/ 'Apply started.',
+        applyActive:      /*[[#{admin.p4kImport.toast.applyActive}]]*/ 'Already being applied.',
+        applyUnconfirmed: /*[[#{admin.p4kImport.toast.applyUnconfirmed}]]*/ 'No answer yet.',
         error:            /*[[#{admin.p4kImport.toast.error}]]*/ 'Import failed.',
         pickFirst:        /*[[#{admin.p4kImport.toast.pickFirst}]]*/ 'Please choose a file first.',
         'actionReport': /*[[#{admin.p4kImport.action.report}]]*/ 'Report',
@@ -438,7 +456,9 @@
         'toastHidden': /*[[#{admin.p4kImport.review.toast.hidden}]]*/ 'Hidden.',
         'toastLifted': /*[[#{admin.p4kImport.review.toast.lifted}]]*/ 'Correction lifted.',
         'toastAssigned': /*[[#{admin.p4kImport.review.toast.assigned}]]*/ 'Category assigned.',
-        'conflict': /*[[#{admin.p4kImport.review.toast.conflict}]]*/ 'The case changed meanwhile.',
+        'conflict': /*[[#{admin.p4kImport.review.toast.conflict}]]*/ 'The action was not carried out.',
+        'relinkConflict': /*[[#{admin.starmap.toast.relinkConflict}]]*/ 'The storage place was not moved.',
+        'reviewLoadError': /*[[#{admin.p4kImport.review.toast.loadError}]]*/ 'The review list could not be loaded.',
         'reviewDetails': /*[[#{admin.p4kImport.workspace.reviewDetails}]]*/ 'Candidates',
         'reviewGroupCount': /*[[#{admin.p4kImport.workspace.reviewGroupCount}]]*/ '{0} open cases',
         'reviewGroupOpen': /*[[#{admin.p4kImport.workspace.reviewGroupOpen}]]*/ 'Show cases',
@@ -586,6 +606,15 @@
         'sweep.SKIPPED_EMPTY': /*[[#{admin.p4kImport.sweep.SKIPPED_EMPTY}]]*/ 'SKIPPED_EMPTY',
         'sweep.SKIPPED_DUPLICATE_GUID': /*[[#{admin.p4kImport.sweep.SKIPPED_DUPLICATE_GUID}]]*/ 'SKIPPED_DUPLICATE_GUID',
         'sweep.SKIPPED_MASS_GUARD': /*[[#{admin.p4kImport.sweep.SKIPPED_MASS_GUARD}]]*/ 'SKIPPED_MASS_GUARD',
+        'sweep.SKIPPED_MASS_GUARD_HELD_BASE': /*[[#{admin.p4kImport.sweep.SKIPPED_MASS_GUARD_HELD_BASE}]]*/ 'SKIPPED_MASS_GUARD_HELD_BASE',
+        'sweep.MASS_GUARD_HOLD_STANDS': /*[[#{admin.p4kImport.sweep.MASS_GUARD_HOLD_STANDS}]]*/ 'MASS_GUARD_HOLD_STANDS',
+        'sweep.heldBase': /*[[#{admin.p4kImport.sweep.heldBase}]]*/ '{0}',
+        'massGuard.before': /*[[#{admin.p4kImport.massGuard.before}]]*/ '{0}',
+        'massGuardIgnored.PREVIEW_OUTDATED': /*[[#{admin.p4kImport.massGuardIgnored.PREVIEW_OUTDATED}]]*/ 'PREVIEW_OUTDATED',
+        'massGuardIgnored.REMOVAL_GREW': /*[[#{admin.p4kImport.massGuardIgnored.REMOVAL_GREW}]]*/ 'REMOVAL_GREW',
+        'massGuardIgnored.PREVIEW_UNREADABLE': /*[[#{admin.p4kImport.massGuardIgnored.PREVIEW_UNREADABLE}]]*/ 'PREVIEW_UNREADABLE',
+        'poll.UNCONFIRMED': /*[[#{admin.p4kImport.poll.UNCONFIRMED}]]*/ 'UNCONFIRMED',
+        'poll.UNREADABLE': /*[[#{admin.p4kImport.poll.UNREADABLE}]]*/ 'UNREADABLE',
         'table.itemStats': /*[[#{admin.p4kImport.table.itemStats}]]*/ 'itemStats',
         'table.weaponModes': /*[[#{admin.p4kImport.table.weaponModes}]]*/ 'weaponModes',
         'table.itemFacts': /*[[#{admin.p4kImport.table.itemFacts}]]*/ 'itemFacts',

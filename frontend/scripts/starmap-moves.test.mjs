@@ -26,6 +26,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 const source = flattenModule([
     'starmap/starmap-navigator.js',
@@ -39,7 +40,7 @@ const source = flattenModule([
     'starmap/starmap-voice.js',
 ]);
 globalThis.window = {
-    krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+    krtMapI18n: TEXTS,
     krtI18nText: (value) => value,
 };
 const {
@@ -258,6 +259,30 @@ for (const size of [
     assert.equal(under.place.listed, null);
     under.activate(null, SIZE);
     assert.equal(under.place.selected, null, 'the empty map clears the selection');
+}
+
+{
+    const { under, nodes } = navigator([
+        object('wreck', 'INSTALLATION', [0, -20_000_000, 0], { shownAtFirst: false }),
+    ]);
+    const { model } = under;
+    const shown = () => model.shows(model.objects.get('wreck'));
+    const look = () => {
+        under.look('wreck', SIZE);
+        assert.equal(under.place.selected, null);
+        assert.equal(shown(), true, 'what a member looks at shows');
+    };
+    look();
+    under.activate(null, SIZE);
+    assert.equal(shown(), false, 'until they choose the empty map');
+    look();
+    under.view.reset();
+    under.activate(
+        nodes().find(({ id }) => id === 'gate'),
+        SIZE,
+    );
+    under.deselect();
+    assert.equal(shown(), false, 'or something else');
 }
 
 {

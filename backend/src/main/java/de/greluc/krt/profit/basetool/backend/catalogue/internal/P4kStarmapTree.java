@@ -39,20 +39,43 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param objects every object by its GUID
  * @param parents each object's parent GUID, absent for a root
+ * @param facts what each object is matched by after the run
  */
 record P4kStarmapTree(
     @NotNull @Unmodifiable Map<UUID, StarmapObject> objects,
-    @NotNull @Unmodifiable Map<UUID, UUID> parents) {
+    @NotNull @Unmodifiable Map<UUID, UUID> parents,
+    @NotNull @Unmodifiable Map<UUID, StarmapMatchFacts> facts) {
 
   /**
-   * Copies both maps.
+   * Copies the maps.
    *
    * @param objects every object by its GUID
    * @param parents each object's parent GUID
+   * @param facts what each object is matched by after the run
    */
   P4kStarmapTree {
     objects = Map.copyOf(objects);
     parents = Map.copyOf(parents);
+    facts = Map.copyOf(facts);
+  }
+
+  /**
+   * Builds the tree after a run.
+   *
+   * @param objects every object by its GUID
+   * @param parents each object's parent GUID
+   * @param listed what the objects the run lists are matched by
+   * @return the tree, whose other objects are matched by what they store
+   */
+  @NotNull
+  static P4kStarmapTree of(
+      @NotNull Map<UUID, StarmapObject> objects,
+      @NotNull Map<UUID, UUID> parents,
+      @NotNull Map<UUID, StarmapMatchFacts> listed) {
+    Map<UUID, StarmapMatchFacts> facts = new HashMap<>(listed);
+    objects.forEach(
+        (guid, object) -> facts.computeIfAbsent(guid, _ -> StarmapMatchFacts.stored(object)));
+    return new P4kStarmapTree(objects, parents, facts);
   }
 
   /**
@@ -75,7 +98,7 @@ record P4kStarmapTree(
         parentGuids.put(object.getP4kUuid(), parentGuid);
       }
     }
-    return new P4kStarmapTree(byGuid, parentGuids);
+    return of(byGuid, parentGuids, Map.of());
   }
 
   /**
@@ -153,6 +176,27 @@ record P4kStarmapTree(
         return true;
       }
       current = parents.get(current);
+    }
+    return false;
+  }
+
+  /**
+   * Whether an object's parent chain ends at an object whose parent the run could not find, so the
+   * object may lie below any other one.
+   *
+   * @param guid the object
+   * @return {@code true} for a chain with an open end
+   */
+  boolean isDetached(@NotNull UUID guid) {
+    Set<UUID> visited = new HashSet<>();
+    UUID current = guid;
+    while (visited.add(current)) {
+      UUID parent = parents.get(current);
+      if (parent == null) {
+        StarmapMatchFacts root = facts.get(current);
+        return root != null && root.lacks(StarmapMatchFacts.Fact.PARENT);
+      }
+      current = parent;
     }
     return false;
   }

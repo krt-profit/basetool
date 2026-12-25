@@ -34,6 +34,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -87,21 +88,16 @@ class P4kFactoryPartReconciler {
             .filter(row -> !row.equals(stored.get(row.getItemGuid())))
             .toList();
     List<UUID> removed = stored.keySet().stream().filter(guid -> !mounted.contains(guid)).toList();
-    boolean listed =
-        !mounted.isEmpty() && ownersKnown && SOURCES.stream().allMatch(head::isComplete);
+    P4kSweepOutcome keeps = keepsRows(mounted, ownersKnown, head);
+    boolean listed = keeps == null;
+    int gone = listed ? removed.size() : 0;
     boolean removes =
-        listed
-            && new P4kTableSweep(head, context)
-                .removes(P4kCatalogue.FACTORY_PARTS, stored.size(), removed.size());
-    if (!listed) {
-      context
-          .getReport()
-          .sweepTable(
-              P4kCatalogue.FACTORY_PARTS,
-              mounted.isEmpty() ? P4kSweepOutcome.SKIPPED_EMPTY : P4kSweepOutcome.SKIPPED_PARTIAL,
-              stored.size(),
-              0);
-    }
+        new P4kTableSweep(head, context)
+                .removesListed(
+                    P4kCatalogue.FACTORY_PARTS,
+                    keeps,
+                    new P4kTableSweep.Rows(stored.size(), gone, 0))
+            && listed;
     if (!context.isApply()) {
       return;
     }
@@ -117,6 +113,24 @@ class P4kFactoryPartReconciler {
       kept.addAll(replaced);
     }
     new P4kItemAttestations(entityManager, LoadoutFactoryPartRow.class, "itemGuid").withdraw(kept);
+  }
+
+  /**
+   * Tells why a run keeps every stored row.
+   *
+   * @param mounted the parts of the catalogue's loadouts
+   * @param ownersKnown whether every loadout told whose it is
+   * @param head the catalogue's head
+   * @return the reason, or {@code null} when the catalogue states every part
+   */
+  private static @Nullable P4kSweepOutcome keepsRows(
+      @NotNull Set<UUID> mounted, boolean ownersKnown, @NotNull P4kCatalogueHead head) {
+    if (mounted.isEmpty()) {
+      return P4kSweepOutcome.SKIPPED_EMPTY;
+    }
+    return ownersKnown && SOURCES.stream().allMatch(head::isComplete)
+        ? null
+        : P4kSweepOutcome.SKIPPED_PARTIAL;
   }
 
   private @NotNull List<LoadoutFactoryPartRow> rows(

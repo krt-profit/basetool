@@ -78,7 +78,7 @@ final class P4kReducedLoadouts {
   @NotNull
   static P4kLoadoutDto loadout(@NotNull JsonNode row) {
     return new P4kLoadoutDto(
-        P4kReducedCells.text(row.get("entityGuid")),
+        P4kReducedCells.guid(row.get("entityGuid")),
         P4kReducedCells.text(row.get("entityKind")),
         P4kReducedCells.texts(row.get("issues")),
         ports(row.get(PORTS)));

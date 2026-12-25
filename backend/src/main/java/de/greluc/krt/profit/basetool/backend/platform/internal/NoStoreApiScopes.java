@@ -90,6 +90,7 @@ public final class NoStoreApiScopes {
           "/api/v1/share-codes/**",
           "/api/v1/special-commands/*/members/**",
           "/api/v1/squadrons/*/members/**",
+          "/api/v1/starmap/matches/**",
           "/api/v1/starmap/measurements/**",
           "/api/v1/starmap/places/**",
           "/api/v1/supply/**",
@@ -126,6 +127,7 @@ public final class NoStoreApiScopes {
           "/api/v1/squadrons/**",
           "/api/v1/star-systems/**",
           "/api/v1/starmap",
+          "/api/v1/starmap/redirects/**",
           "/api/v1/terminals/**",
           "/api/v1/terms/document");
 

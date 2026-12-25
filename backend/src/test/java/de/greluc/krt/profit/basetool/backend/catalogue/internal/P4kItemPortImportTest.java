@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPorts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -38,6 +39,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +76,7 @@ class P4kItemPortImportTest {
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private P4kCorrectionRepository correctionRepository;
+  @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private GameItemPortRepository portRepository;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
 
@@ -233,6 +237,57 @@ class P4kItemPortImportTest {
         .usingRecursiveComparison()
         .ignoringFields("id", "maxSize", "p4kValueOrigin")
         .isEqualTo(before);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "ports.ports[1].name | null",
+        "ports.ports[1].minSize | -1",
+        "ports.ports[1].maxSize | -1"
+      })
+  void aPortValueTheTableRefuses_changesNothing_andOpensTargetMissing(String path, String value)
+      throws IOException {
+    P4kCorrection correction =
+        correctionRepository.saveAndFlush(
+            P4kTestCorrections.curators(P4kKind.ITEM, LASER, path, null, value));
+
+    runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
+
+    assertUncorrected(correction);
+  }
+
+  @Test
+  void aPortAtThePlaceOfAnother_changesNothing_andOpensTargetMissing() throws IOException {
+    P4kCorrection correction =
+        correctionRepository.saveAndFlush(
+            P4kTestCorrections.curators(
+                P4kKind.ITEM,
+                LASER,
+                "ports.ports",
+                1,
+                "{\"container\":1,\"ordinal\":0,\"name\":\"hardpoint_other\",\"types\":[],"
+                    + "\"flags\":[],\"portTags\":[],\"requiredTags\":[],"
+                    + "\"origin\":\"UNENCRYPTED\"}"));
+
+    runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
+
+    assertUncorrected(correction);
+  }
+
+  private void assertUncorrected(@NotNull P4kCorrection correction) {
+    assertThat(stored(LASER))
+        .extracting(
+            GameItemPort::getOrdinal,
+            GameItemPort::getName,
+            GameItemPort::getMinSize,
+            GameItemPort::getMaxSize)
+        .containsExactly(tuple(0, "hardpoint_weapon", 1, 3), tuple(1, "hardpoint_weapon", 2, null));
+    assertThat(caseRepository.findByReasonIn(P4kReviewReason.CORRECTION_REASONS))
+        .filteredOn(reviewCase -> correction.getId().equals(reviewCase.getCorrectionId()))
+        .extracting(P4kReviewCase::getReason)
+        .containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
   }
 
   @Test

@@ -22,11 +22,15 @@ package de.greluc.krt.profit.basetool.backend.starmap.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceReader;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockBlock;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockRow;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
@@ -79,6 +83,25 @@ class StarmapStockServiceTest {
   }
 
   @Test
+  @DisplayName("only the asked block is read, and a source without a place is left out")
+  void onlyTheAskedBlockIsRead() {
+    MapStockSource unit = mock(MapStockSource.class);
+    when(unit.section()).thenReturn(MapStockSection.UNIT_LAGER);
+    MapStockCount there = new MapStockCount(UUID.randomUUID(), 3);
+    MapStockSource own = mock(MapStockSource.class);
+    when(own.section()).thenReturn(MapStockSection.OWN_LAGER);
+    when(own.places()).thenReturn(List.of(there));
+    MapStockSource ships = mock(MapStockSource.class);
+    when(ships.section()).thenReturn(MapStockSection.OWN_SHIPS);
+    when(ships.places()).thenReturn(List.of());
+
+    assertThat(service(unit, own, ships).places(MapStockBlock.OWN).sections())
+        .containsExactly(
+            new StarmapStockPlacesSectionDto(MapStockSection.OWN_LAGER, List.of(there)));
+    verify(unit, never()).places();
+  }
+
+  @Test
   @DisplayName("two sources for one section stop the start")
   void twoSourcesForOneSectionAreRefused() {
     MapStockSource source = source(MapStockSection.OWN_LAGER, MapStockPage.EMPTY);
@@ -110,6 +133,11 @@ class StarmapStockServiceTest {
       @Override
       public @NotNull MapStockPage read(@NotNull UUID placeId, @NotNull Pageable page) {
         return answer;
+      }
+
+      @Override
+      public @NotNull List<MapStockCount> places() {
+        return List.of();
       }
     };
   }

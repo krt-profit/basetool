@@ -155,8 +155,8 @@
                     <tbody>
                         <tr th:each="dv : ${deal.deliveries()}" data-testid="purchasing-delivery-row" th:data-delivery-id="${dv.id()}">
                             <td class="num" th:text="${dv.amount()}">5</td>
-                            <td th:attr="data-label=#{purchasing.delivery.location}"
-                                th:text="${dv.location() != null ? dv.location().name() : '&ndash;'}">Lorville</td>
+                            <td th:attr="data-label=#{purchasing.delivery.location}"><span
+                                th:replace="~{starmap/fragments/place-map :: name(${dv.location()?.id()}, ${dv.location()?.name() ?: '–'}, 'overview')}">Lorville</span></td>
                             <td th:attr="data-label=#{purchasing.delivery.accepted}">
                                 <span th:if="${dv.acceptedAmount() != null}"
                                       th:text="#{purchasing.delivery.acceptedOf(${dv.acceptedAmount()}, ${dv.rejectedAmount()})}">4 angenommen, 1 abgelehnt</span>

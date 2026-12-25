@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
@@ -42,10 +43,12 @@ import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -98,6 +101,7 @@ class StoragePlaceRelinkTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ApplicationEvents events;
 
+  private P4kStarmapFixtures fixtures;
   private StarmapObject planet;
   private UUID guidA;
   private UUID guidB;
@@ -107,8 +111,7 @@ class StoragePlaceRelinkTest {
 
   @BeforeEach
   void setUp() {
-    P4kStarmapFixtures fixtures =
-        new P4kStarmapFixtures(starSystemRepository, planetRepository, cityRepository);
+    fixtures = new P4kStarmapFixtures(starSystemRepository, planetRepository, cityRepository);
     fixtures.starSystem(P4kStarmapFixtures.SYSTEM, true);
     planet = object("Krt Hurston", "Planet", null);
     StarmapObject a = object("Krt Lorville", "LandingZone", planet.getId());
@@ -455,6 +458,55 @@ class StoragePlaceRelinkTest {
     assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation()).isNull();
   }
 
+  @Test
+  void aMoveWhileAnotherAdminChangesALink_waitsForIt() throws Exception {
+    duringAnotherAdminsChange(this::relink);
+
+    assertThat(guidOf(placeId)).isEqualTo(guidB);
+  }
+
+  @Test
+  void aLinkChangeWhileAnotherAdminChangesALink_waitsForIt() throws Exception {
+    SpaceStation gate = station("Krt Gate", targetId);
+
+    duringAnotherAdminsChange(() -> setStation(gate, targetId));
+
+    assertThat(linkOf(StarmapPlaceKind.SPACE_STATION, gate.getId())).isEqualTo(placeId);
+  }
+
+  /**
+   * Runs an admin's write while another thread holds the lock as another admin's change does, and
+   * ends that change once the write waits.
+   *
+   * @param write the write
+   */
+  private void duringAnotherAdminsChange(@NotNull Callable<StarmapPlaceLinkDto> write)
+      throws Exception {
+    Thread writer = Thread.currentThread();
+    CountDownLatch held = new CountDownLatch(1);
+    CountDownLatch ended = new CountDownLatch(1);
+    Thread other =
+        Thread.ofVirtual()
+            .start(() ->
+                syncCoordinator.runExclusively(
+                    "starmap link change",
+                    () -> {
+                      held.countDown();
+                      await()
+                          .atMost(Duration.ofSeconds(10))
+                          .until(() ->
+                              ended.getCount() == 0
+                                  || writer.getState() == Thread.State.TIMED_WAITING);
+                    }));
+    held.await();
+    try {
+      write.call();
+    } finally {
+      ended.countDown();
+      other.join();
+    }
+  }
+
   /**
    * Asserts that an admin's write is refused while another thread applies an import.
    *
@@ -490,7 +542,7 @@ class StoragePlaceRelinkTest {
     gone.setP4kDeletedAt(Instant.now());
     objectRepository.saveAndFlush(gone);
     object("Krt Lorville", "LandingZone", planet.getId());
-    P4kReviewCase reviewCase = protectedLinkCase();
+    P4kReviewCase reviewCase = linkCase(city, P4kReviewReason.STARMAP_LINK_PROTECTED);
 
     P4kReviewOptions options = workspaceService.detail(reviewCase.getId()).options();
     assertThat(options.storagePlace())
@@ -509,20 +561,33 @@ class StoragePlaceRelinkTest {
             .findFirst()
             .orElseThrow();
 
-    workspaceService.apply(
-        reviewCase.getId(),
-        new P4kReviewApplyRequest(
-            chosen.action(),
-            chosen.targetId(),
-            chosen.targetVersion(),
-            chosen.subjectVersion(),
-            reviewCase.getVersion()),
-        ADMIN);
+    apply(reviewCase, chosen);
 
     assertThat(guidOf(placeId)).isEqualTo(guidB);
     assertThat(caseRepository.findById(reviewCase.getId()).orElseThrow().getStatus())
         .isEqualTo(P4kReviewStatus.REVIEWED);
     assertThat(events(CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_RELINKED)).hasSize(1);
+  }
+
+  @Test
+  void aLinkCase_isAppliedUnderTheLockOfTheImports() throws Exception {
+    City area = fixtures.city("Krt Area", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    UUID areaObject = object("Krt Area", "LandingZone", planet.getId()).getId();
+    P4kReviewCase reviewCase = linkCase(area, P4kReviewReason.STARMAP_LINK_NOT_FOUND);
+    P4kReviewCandidate chosen =
+        workspaceService.detail(reviewCase.getId()).options().candidates().getFirst();
+    assertThat(chosen.action()).isEqualTo(P4kReviewAction.LINK_UEX_PLACE);
+    assertThat(chosen.targetId()).isEqualTo(areaObject);
+
+    assertRefusedWhileAnImportRuns(() -> apply(reviewCase, chosen));
+    assertThat(linkOf(StarmapPlaceKind.CITY, area.getId())).isNull();
+
+    apply(reviewCase, chosen);
+
+    assertThat(linkOf(StarmapPlaceKind.CITY, area.getId())).isEqualTo(areaObject);
+    assertThat(caseRepository.findById(reviewCase.getId()).orElseThrow().getStatus())
+        .isEqualTo(P4kReviewStatus.REVIEWED);
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET)).hasSize(1);
   }
 
   @Test
@@ -555,6 +620,38 @@ class StoragePlaceRelinkTest {
             StarmapObjectAdminDto::storagePlaceId,
             StarmapObjectAdminDto::storagePlaceName)
         .containsExactlyInAnyOrder(tuple(placeId, placeId, DEPOT), tuple(targetId, null, null));
+  }
+
+  @Test
+  void theObjectSearch_ignoresBlanks_onBothSides() {
+    UUID joined = object("KrtArea18", "LandingZone", planet.getId()).getId();
+
+    assertThat(found("Krt Area 18")).containsExactly(joined);
+    assertThat(found("krtlorville")).containsExactlyInAnyOrder(placeId, targetId);
+  }
+
+  @Test
+  void theLinkSearch_ignoresBlanks_onBothSides() {
+    UUID spaced = station("Krt Area 18", targetId).getId();
+    UUID joined = station("KrtArea18 Port", targetId).getId();
+
+    assertThat(stationsFound("krtarea18")).containsExactlyInAnyOrder(spaced, joined);
+    assertThat(stationsFound(" Krt Area 18 ")).containsExactlyInAnyOrder(spaced, joined);
+  }
+
+  private List<UUID> stationsFound(String query) {
+    return adminService
+        .places(StarmapPlaceKind.SPACE_STATION, query, false, PageRequest.of(0, 50))
+        .getContent()
+        .stream()
+        .map(StarmapPlaceLinkDto::id)
+        .toList();
+  }
+
+  private List<UUID> found(String query) {
+    return adminService.objects(null, null, query, PageRequest.of(0, 50)).getContent().stream()
+        .map(StarmapObjectAdminDto::id)
+        .toList();
   }
 
   @Test
@@ -783,12 +880,32 @@ class StoragePlaceRelinkTest {
   }
 
   /**
-   * Stores the case the import opens for the city's protected link.
+   * Applies a proposal of a review case.
    *
+   * @param reviewCase the case
+   * @param chosen the proposal
+   */
+  private void apply(@NotNull P4kReviewCase reviewCase, @NotNull P4kReviewCandidate chosen) {
+    workspaceService.apply(
+        reviewCase.getId(),
+        new P4kReviewApplyRequest(
+            chosen.action(),
+            chosen.targetId(),
+            chosen.targetVersion(),
+            chosen.subjectVersion(),
+            reviewCase.getVersion()),
+        ADMIN);
+  }
+
+  /**
+   * Stores the case the import opens for a city's link.
+   *
+   * @param subject the city
+   * @param reason the reason of the case
    * @return the open case
    */
   @NotNull
-  private P4kReviewCase protectedLinkCase() {
+  private P4kReviewCase linkCase(@NotNull City subject, @NotNull P4kReviewReason reason) {
     UUID run = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO p4k_import_run (id, channel, build_branch, build_version, change_number,"
@@ -798,8 +915,8 @@ class StoragePlaceRelinkTest {
         ADMIN);
     P4kReviewCase reviewCase = new P4kReviewCase();
     reviewCase.setKind(P4kKind.STARMAP_OBJECT);
-    reviewCase.setGuid(P4kStarmapLinker.caseGuid(StarmapPlaceKind.CITY, city.getId()));
-    reviewCase.setReason(P4kReviewReason.STARMAP_LINK_PROTECTED);
+    reviewCase.setGuid(P4kStarmapLinker.caseGuid(StarmapPlaceKind.CITY, subject.getId()));
+    reviewCase.setReason(reason);
     reviewCase.setStatus(P4kReviewStatus.OPEN);
     reviewCase.setFirstRunId(run);
     reviewCase.setLastRunId(run);
@@ -808,9 +925,9 @@ class StoragePlaceRelinkTest {
     report.setKind(P4kKind.STARMAP_OBJECT);
     report.setGuid(reviewCase.getGuid());
     report.setChangeType(P4kChangeType.REVIEW);
-    report.setFieldName(P4kReviewReason.STARMAP_LINK_PROTECTED.name());
+    report.setFieldName(reason.name());
     report.setClassName(StarmapPlaceKind.CITY.getTable());
-    report.setNameEn(city.getName());
+    report.setNameEn(subject.getName());
     changeRepository.saveAndFlush(report);
     return caseRepository.saveAndFlush(reviewCase);
   }

@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPort;
@@ -34,7 +33,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import lombok.With;
 import org.jetbrains.annotations.NotNull;
@@ -44,13 +42,19 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps {@code game_item_port} in step with the catalogue's {@code configurations.itemPorts}
  * (REQ-P4K-112). An item without a container loses its ports, one whose reading is unknown keeps
- * them but for those a correction changes. Every run reports the fields of an unknown reading.
+ * them. Every run reports the fields of an unknown reading.
  */
 @Component
-class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.Port> {
+class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPort, P4kItemPortReconciler.Port> {
 
-  /** The place a correction of an item's ports reaches. */
-  static final String PORTS = "ports.ports";
+  /** The ports of an item. */
+  private static final Table<P4kItemPort> TABLE =
+      new Table<>(
+          P4kCatalogue.ITEM_PORTS,
+          P4kCatalogue.ITEM_PORTS,
+          "ports.ports",
+          P4kItemPort.class,
+          false);
 
   /** Orders stored ports by container, then ordinal, the order a reading lists them in. */
   private static final Comparator<Port> ORDER =
@@ -67,7 +71,7 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.
    */
   P4kItemPortReconciler(
       @NotNull GameItemPortRepository portRepository, @NotNull EntityManager entityManager) {
-    super(entityManager, P4kCatalogue.ITEM_PORTS);
+    super(entityManager, TABLE);
     this.portRepository = portRepository;
     this.entityManager = entityManager;
   }
@@ -85,27 +89,43 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.
   }
 
   @Override
-  @NotNull
-  Listing<Port> listing(
-      @NotNull P4kItemDto item,
-      @NotNull List<Port> stored,
-      @NotNull P4kRecordCorrections corrections) {
+  @Nullable
+  List<Port> rows(@NotNull P4kItemDto item) {
     P4kItemPorts reading = item.ports();
-    boolean corrected = corrections.reach(PORTS);
     if (reading == null) {
-      return new Listing<>(List.of(), true, corrected);
+      return List.of();
     }
-    if (reading.isKnown()) {
-      return new Listing<>(reading.ports().stream().map(Port::of).toList(), true, corrected);
-    }
-    List<P4kItemPort> ports =
-        corrections.settle(
-            PORTS,
-            reading.ports(),
-            stored.stream().map(Port::stated).toList(),
-            P4kItemPort.class,
-            port -> key(Port.of(port)));
-    return new Listing<>(ordered(ports.stream().map(Port::of).toList()), false, corrected);
+    return reading.isKnown() ? reading.ports().stream().map(Port::of).toList() : null;
+  }
+
+  @Override
+  @NotNull
+  P4kItemPort entry(@NotNull Port row) {
+    return row.stated();
+  }
+
+  @Override
+  @NotNull
+  List<Port> unattestedRows(@NotNull List<P4kItemPort> entries) {
+    return entries.stream().map(Port::of).map(this::unattested).toList();
+  }
+
+  /**
+   * Counts the ports at the place of another one, since the table holds one port per container and
+   * ordinal.
+   *
+   * @param entries the ports
+   * @return the ports beyond the first of each place
+   */
+  @Override
+  int conflicts(@NotNull List<P4kItemPort> entries) {
+    return entries.size() - (int) entries.stream().map(this::key).distinct().count();
+  }
+
+  @Override
+  @NotNull
+  Object key(@NotNull P4kItemPort entry) {
+    return List.of(entry.container(), entry.ordinal());
   }
 
   @Override
@@ -113,11 +133,22 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.
   Map<UUID, List<Port>> storedRows() {
     Map<UUID, List<Port>> stored = new HashMap<>();
     for (GameItemPort row : portRepository.findAll()) {
-      entityManager.detach(row);
-      stored.computeIfAbsent(row.getGameItemId(), _ -> new ArrayList<>()).add(Port.of(row));
+      stored.computeIfAbsent(row.getGameItemId(), _ -> new ArrayList<>()).add(read(row));
     }
     stored.replaceAll((_, ports) -> ordered(ports));
     return stored;
+  }
+
+  @Override
+  @NotNull
+  List<Port> storedRows(@NotNull UUID itemId) {
+    return ordered(portRepository.findByGameItemId(itemId).stream().map(this::read).toList());
+  }
+
+  @NotNull
+  private Port read(@NotNull GameItemPort row) {
+    entityManager.detach(row);
+    return Port.of(row);
   }
 
   @Override
@@ -128,19 +159,13 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.
 
   @Override
   @NotNull
-  Object key(@NotNull Port row) {
-    return List.of(row.container(), row.ordinal());
-  }
-
-  @Override
-  @NotNull
   Port unattested(@NotNull Port row) {
     return row.withOrigin(null);
   }
 
   @Override
   @NotNull
-  Object entity(@NotNull UUID itemId, @NotNull Port row) {
+  Object entity(@NotNull UUID itemId, int position, @NotNull Port row) {
     return row.row(itemId);
   }
 
@@ -240,13 +265,13 @@ class P4kItemPortReconciler extends P4kItemListReconciler<P4kItemPortReconciler.
     }
 
     /**
-     * Returns the port as the catalogue states it, so a correction can change one of its values.
+     * Returns the values of the port as the catalogue states them, whatever their origin.
      *
-     * @return the catalogue port, of the strictest origin when the row is unattested
+     * @return the catalogue port, of the strictest origin
      */
     @NotNull
     private P4kItemPort stated() {
-      P4kValueOrigin stated = Objects.requireNonNullElse(origin, P4kValueOrigin.ENCRYPTED);
+      P4kValueOrigin stated = P4kValueOrigin.ENCRYPTED;
       boolean named = displayNameKey != null || displayNameEn != null || displayNameDe != null;
       return new P4kItemPort(
           container,

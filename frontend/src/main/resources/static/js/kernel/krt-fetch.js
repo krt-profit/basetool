@@ -381,7 +381,7 @@ function readSignal(options) {
  * re-authentication and terms gates (REQ-FE-031).
  *
  * @param {string} url the same-origin URL to read
- * @param {KrtReadOpts} [opts] accept, extra headers, signal and supersede key
+ * @param {KrtReadOpts} [opts] accept, extra headers, signal, supersede key and gate callback
  * @returns {Promise<Response | null>} the response, ok or not; null when a gate navigated away
  *     or the answer came through a redirect, which for a background read is a login or consent
  *     page rather than the resource
@@ -415,6 +415,7 @@ async function get(url, opts) {
     }
     krtMaintenance.observe(response);
     if (maybeReauthenticate(response) || maybeSessionGate(response)) {
+        if (options.onGate) options.onGate();
         return null;
     }
     if (response.redirected) {
@@ -459,9 +460,10 @@ function isJsonResponse(response) {
  * @param {number} status the HTTP status, 0 when there was no usable answer
  * @param {'refused' | 'status' | 'not-json'} reason why the answer was refused
  * @param {any} problem the parsed error body, or null
+ * @param {number | null} [retryAfter] the seconds to wait before another try, or null
  * @returns {KrtReadError} the error to reject with
  */
-function readError(url, status, reason, problem) {
+function readError(url, status, reason, problem, retryAfter = null) {
     const error = /** @type {KrtReadError} */ (
         new Error(`krtFetch.getJson ${reason} (${status}) for ${url}`)
     );
@@ -469,14 +471,27 @@ function readError(url, status, reason, problem) {
     error.status = status;
     error.reason = reason;
     error.problem = problem;
+    error.retryAfter = retryAfter;
     return error;
+}
+
+/**
+ * Reads how long a refused caller has to wait.
+ *
+ * @param {Response} response the refusal
+ * @returns {number | null} the seconds, or null when the answer names none
+ */
+function retryAfterOf(response) {
+    const seconds = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
+    return Number.isNaN(seconds) ? null : seconds;
 }
 
 /**
  * Reads JSON through {@link get}.
  *
  * @param {string} url the same-origin URL to read
- * @param {KrtReadOpts} [opts] extra headers, signal and supersede key; Accept is always JSON
+ * @param {KrtReadOpts} [opts] extra headers, signal, supersede key and onGate; Accept is
+ *     always JSON
  * @returns {Promise<any>} the parsed body of a 2xx JSON answer, or null for a 204; rejects with
  *     a KrtReadError for a gated, redirected, non-2xx or non-JSON answer, and with the browser's
  *     own error on a transport failure or an abort
@@ -506,7 +521,7 @@ async function getJson(url, opts) {
                 }
             }
             signal?.throwIfAborted();
-            throw readError(url, response.status, 'status', problem);
+            throw readError(url, response.status, 'status', problem, retryAfterOf(response));
         }
         if (response.status === 204) {
             return null;

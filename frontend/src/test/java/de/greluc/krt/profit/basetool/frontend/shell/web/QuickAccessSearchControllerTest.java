@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessHit;
+import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessHit.FoundBy;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessSearchContributor;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.QuickAccessSearchKind;
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
@@ -70,6 +71,8 @@ class QuickAccessSearchControllerTest {
     messages.addMessage("palette.kind.mission", Locale.ENGLISH, "Mission");
     messages.addMessage("palette.kind.operation", Locale.ENGLISH, "Operation");
     messages.addMessage("palette.kind.material", Locale.ENGLISH, "Material");
+    messages.addMessage("palette.kind.place", Locale.ENGLISH, "Place");
+    messages.addMessage("starmap.page.by.terminal", Locale.ENGLISH, "Terminal: {0}");
     messages.addMessage("mission.status.planned", Locale.ENGLISH, "PLANNED");
   }
 
@@ -104,11 +107,34 @@ class QuickAccessSearchControllerTest {
                 "/missions/1",
                 "Mining run",
                 "Mission",
+                null,
                 "clipboard-check",
                 "PLANNED",
                 start),
             new QuickAccessSearchItem(
-                "material", "/materials/2", "Mining laser", "Material", "swap", null, null));
+                "material", "/materials/2", "Mining laser", "Material", null, "swap", null, null));
+  }
+
+  /** A hit on a part of an entity names that part in the caller's language. */
+  @Test
+  void namesThePartThatWasFound() {
+    QuickAccessSearchController controller =
+        controller(
+            contributor(
+                QuickAccessSearchKind.PLACE,
+                (q, limit) ->
+                    List.of(
+                        new QuickAccessHit(
+                            "/starmap?object=1",
+                            "Lorville",
+                            new FoundBy("starmap.page.by.terminal", "TDD {1}"),
+                            null,
+                            null))));
+
+    assertThat(controller.search("tdd", null))
+        .singleElement()
+        .extracting(QuickAccessSearchItem::foundBy)
+        .isEqualTo("Terminal: TDD {1}");
   }
 
   /** The contributors run at the same time, not one after the other. */

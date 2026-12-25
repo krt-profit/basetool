@@ -1,9 +1,37 @@
 @layer base, components, page, utilities;
 
 @layer page {
-    .starmap-main {
+    .starmap-main,
+    body:has(.mobile-tabbar) .starmap-main {
         max-width: none;
-        padding: 0;
+        padding: 0 0 calc(var(--krt-footer-height, 0px) + var(--krt-tabbar-height));
+    }
+    .map-top__row:has(> .map-filter) {
+        position: relative;
+        align-self: stretch;
+    }
+    .map-filter {
+        position: static;
+    }
+    .map-filter > .map-menu__panel {
+        width: min(34rem, 100%);
+    }
+    .map-filter__good {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+    }
+    .map-filter__good > .form-group {
+        flex: 1 1 14rem;
+        margin: 0;
+    }
+    .map-filter__foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2);
+        margin-top: var(--space-4);
     }
     .map-page__panel > .tab-nav {
         padding-inline: var(--space-1);
@@ -24,6 +52,19 @@
     }
     .measure__fields .form-group {
         margin: 0;
+    }
+    .measure__fields .form-group > label {
+        display: block;
+    }
+    .measure__fields .form-group > select {
+        box-sizing: border-box;
+        width: 100%;
+    }
+    .measure .route-stop {
+        padding-inline: var(--space-3);
+    }
+    .measure .route-leg {
+        margin-left: calc(var(--space-3) + 12px);
     }
     .measure__fields .measure__note {
         padding: 0;
@@ -51,6 +92,9 @@
         gap: var(--space-2);
         padding: var(--space-2) var(--space-3) var(--space-3);
     }
+    .measure__actions:has(+ .measure__actions) {
+        padding-bottom: 0;
+    }
     .place-head__top > .place-head__measure {
         display: none;
     }
@@ -61,6 +105,36 @@
         .place-head__actions {
             display: none;
         }
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) {
+            --first-way-height: 13rem;
+
+            max-height: max(
+                100% - 2 * var(--touch-target),
+                min(100% - var(--touch-target), var(--first-way-height))
+            );
+            scroll-padding-bottom: calc(
+                2 * var(--touch-target) + 2 * var(--space-2) + var(--space-3)
+            );
+        }
+        .map-page__panel[data-sheet='half'][data-searching='true'] > .measure {
+            display: none;
+        }
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) > .place-list__title {
+            display: none;
+        }
+        .map-page__panel[data-sheet='half'] .measure__actions--chain {
+            position: sticky;
+            bottom: 0;
+            background-color: var(--surface-panel);
+        }
+        .map-page__panel[data-sheet='half']:not([data-searching='true'])
+            > .measure:has(.route-list)
+            ~ .map-page__head {
+            display: none;
+        }
+    }
+    .place-note:not(:empty) {
+        padding: var(--space-2) var(--space-3);
     }
     .place-facts {
         margin: 0;

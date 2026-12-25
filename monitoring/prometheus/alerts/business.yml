@@ -1010,6 +1010,19 @@ groups:
           summary: "UEX place without a storage place for >7d"
           description: "For more than 7 days a live UEX city or space station has had no storage place, so members cannot store there. Open /admin/starmap: a place under the proposals needs its storage place created or its proposal dismissed; a place under 'Wartet auf ein Kartenobjekt' links to no starmap object and needs a link by hand, or a P4K import that brings its object (REQ-OBS-022, REQ-P4K-086)."
 
+      - alert: StarmapObjectsMissing
+        expr: |
+          (sum(max by (kind) (basetool_starmap_objects{job="basetool-backend"})) == 0)
+            or (sum(max by (kind) (basetool_starmap_objects{job="basetool-backend"}))
+              < 0.8 * sum(max by (kind) (basetool_starmap_objects{job="basetool-backend"} offset 1d)))
+            or max(absent(basetool_starmap_objects{job="basetool-backend"}) and on() (max(up{job="basetool-backend"}) == 1))
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Starmap has lost its map objects"
+          description: "The starmap shows no map objects, or over 20 % fewer than the day before, for 15 minutes (REQ-MAP-036). Members see an empty map or miss places. Runbook: max by (kind) (basetool_starmap_objects) names the kinds that fell; compare them with the last P4K import and its report on /admin/p4k-import, and with the hidden objects on /admin/starmap."
+
       - alert: MailDeliveryFailing
         expr: sum(increase(basetool_mail_total{outcome="failed"}[1h])) > 2
         for: 10m

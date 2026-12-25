@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprint
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractScenarioDto;
@@ -538,6 +539,49 @@ class P4kReducedCatalogueReaderTest {
     assertThat(P4kLocalisedText.enOf(helmet.description())).isNull();
     assertThat(helmet.rewardItemGuid()).isEqualTo("6e0b78ef-3bab-49d1-abb0-aa8f092918de");
     assertThat(helmet.origin()).isEqualTo(UNENCRYPTED);
+  }
+
+  @Test
+  void aPerksOrigin_leavesOutAMissingReward_butNotOneItCannotRead() {
+    assertThat(wikelosPerkWithReward(encryptedCell("absent")))
+        .extracting(P4kReputationPerk::rewardItemGuid, P4kReputationPerk::origin)
+        .containsExactly(null, UNENCRYPTED);
+    assertThat(wikelosPerkWithReward(encryptedCell("unreadable")))
+        .extracting(P4kReputationPerk::rewardItemGuid, P4kReputationPerk::origin)
+        .containsExactly(null, P4kValueOrigin.ENCRYPTED);
+  }
+
+  /**
+   * Builds a cell without a value whose source is encrypted.
+   *
+   * @param state the cell's state
+   * @return the cell
+   */
+  private static ObjectNode encryptedCell(String state) {
+    return P4kCells.withState(state).put("containsEncryptedSource", true);
+  }
+
+  /**
+   * Reads the first perk of Wikelo's list with another reward cell.
+   *
+   * @param reward the reward cell
+   * @return the perk
+   */
+  private P4kReputationPerk wikelosPerkWithReward(ObjectNode reward) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode list =
+        P4kReducedRecords.row(
+            root, "definitions.reputationPerks", "className", "PerkReputationList_Wikelo");
+    ObjectNode entry =
+        (ObjectNode) P4kReducedRecords.value(P4kReducedRecords.value(list.get("perks")).get(0));
+    ((ObjectNode) P4kReducedRecords.value(entry.get("perk")).get("details"))
+        .set("rewardItem", reward);
+    return read(root).reputation().perkLists().stream()
+        .filter(perks -> "PerkReputationList_Wikelo".equals(perks.className()))
+        .findFirst()
+        .orElseThrow()
+        .perks()
+        .getFirst();
   }
 
   @Test

@@ -515,7 +515,7 @@
                             <tbody>
                                 <tr th:each="order : ${refineryOrders}">
                                     <td><a class="row-link" data-testid="row-link" th:href="@{/refinery-orders/{id}(id=${order.id})}"><span class="cell-title" th:text="${order.owner != null ? order.owner.effectiveName : '-'}">Nutzer</span></a></td>
-                                    <td th:attr="data-label=#{refinery.location}" th:text="${order.location != null ? order.location.name : '-'}">Standort</td>
+                                    <td th:attr="data-label=#{refinery.location}"><span th:replace="~{starmap/fragments/place-map :: name(${order.location?.id}, ${order.location?.name ?: '-'}, 'stock')}">Standort</span></td>
                                     <td th:attr="data-label=#{refinery.ends_at}">
                                         <span class="refinery-endsat-local"
                                               th:data-utc="${order.endsAt != null ? order.endsAt.toEpochMilli() : 'null'}"
@@ -563,7 +563,7 @@
                                               th:title="#{inventory.stolen.chip.title}" th:text="#{inventory.stolen.chip}">Gestohlen</span>
                                     </td>
                                     <td th:attr="data-label=#{inventory.user}" th:text="${item.user != null ? item.user.effectiveName : '-'}">Nutzer</td>
-                                    <td th:attr="data-label=#{inventory.location}" th:text="${item.location != null ? item.location.name : '-'}">Standort</td>
+                                    <td th:attr="data-label=#{inventory.location}"><span th:replace="~{starmap/fragments/place-map :: name(${item.location?.id}, ${item.location?.name ?: '-'}, 'stock')}">Standort</span></td>
                                     <td class="num" th:switch="${item.material?.quantityType}">
                                         <span th:case="'PIECE'" th:text="${item.amount != null} ? |${#numbers.formatInteger(item.amount, 1)} #{material.quantity.piece}| : '-'">10 St&uuml;ck</span>
                                         <span th:case="*" th:text="${item.amount != null} ? |${#numbers.formatDecimal(item.amount, 1, 'DEFAULT', 3, 'DEFAULT')} #{material.quantity.scu}| : '-'">10.500 SCU</span>

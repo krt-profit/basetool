@@ -156,8 +156,8 @@ function list(state) {
     assert.equal(turned.markup.match(/behind/g).length, 1);
     assert.equal(
         (system.markup.match(/<button type="button"/g) || []).length,
-        3,
-        'the body and both places are reachable by keyboard',
+        4,
+        'the system, the body and both places are reachable by keyboard',
     );
 }
 
@@ -182,18 +182,18 @@ function list(state) {
     const regions = { status: new FakeRegion(), alerts: new FakeRegion() };
     const states = { loading: ['pyro'], failed: ['stanton'] };
     const loader = { overview: 'ready', in: (state) => states[state] };
-    renderNotes(regions, loader, model());
+    renderNotes(regions, loader, model(), []);
     assert.match(regions.status.markup, /loadingPyro/);
     assert.match(regions.alerts.markup, /failedStanton.*data-map-retry="stanton"/s);
-    renderNotes(regions, loader, model());
+    renderNotes(regions, loader, model(), []);
     assert.equal(regions.status.writes, 1, 'an unchanged note is not announced again');
     assert.equal(regions.alerts.writes, 1);
     states.loading = [];
     states.failed = [];
-    renderNotes(regions, loader, model());
+    renderNotes(regions, loader, model(), []);
     assert.equal(regions.status.markup, '');
     assert.equal(regions.alerts.markup, '');
-    renderNotes(regions, { overview: 'failed', in: () => [] }, model());
+    renderNotes(regions, { overview: 'failed', in: () => [] }, model(), []);
     assert.match(regions.alerts.markup, /failedAll.*data-map-retry="all"/s);
 }
 

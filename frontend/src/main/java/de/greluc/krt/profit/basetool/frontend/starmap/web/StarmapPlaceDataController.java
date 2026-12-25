@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
-import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.withBackendStatus;
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.FreshAnswers.fresh;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.client.StarmapPageBackendClient;
@@ -30,11 +30,8 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
-import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,7 +39,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /** The reads of the place details on the starmap page (REQ-MAP-015). */
 @RestController
@@ -136,21 +132,5 @@ public class StarmapPlaceDataController {
       @RequestParam(defaultValue = "") @NotNull String query,
       @RequestParam(defaultValue = "0") int page) {
     return fresh(() -> starmapClient.shopItems(id, shopId, query, page));
-  }
-
-  /**
-   * Hands out an answer of the backend that no cache keeps.
-   *
-   * @param read reads it
-   * @return the answer
-   * @throws ResponseStatusException {@code 502} when the backend sent none
-   */
-  @NotNull
-  private static <T> ResponseEntity<T> fresh(@NotNull Supplier<T> read) {
-    T answer = withBackendStatus(read);
-    if (answer == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The backend sent no answer.");
-    }
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
   }
 }

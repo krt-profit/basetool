@@ -76,8 +76,16 @@ import org.jetbrains.annotations.Nullable;
  *     then the one per table of item values (REQ-P4K-119); {@code null} in a result stored before
  *     the sweep existed
  * @param massGuardPercent the share of a kind's live P4K-known rows above which the sweep holds the
- *     kind back unless the admin overrides it ({@link P4kSweeper#MASS_GUARD_PERCENT}, REQ-P4K-012);
- *     {@code null} in a result that names none
+ *     kind back unless the admin overrides it ({@link P4kMassGuard#PERCENT}, REQ-P4K-012); {@code
+ *     null} in a result that names none
+ * @param standingHolds what the mass guard holds back since an earlier run and this one leaves
+ *     standing, so the admin's box would end it (REQ-P4K-012); {@code null} in a result stored
+ *     without them
+ * @param basedOnRunId the newest applied run when this one was computed, {@code null} before the
+ *     first run and in a result stored without it; a preview whose run is no longer the newest is
+ *     outdated (REQ-P4K-012)
+ * @param massGuardIgnored why the ticked mass-guard box did not count, or not everywhere, {@code
+ *     null} when it counted or was not ticked
  */
 public record P4kImportResultDto(
     boolean dryRun,
@@ -107,7 +115,19 @@ public record P4kImportResultDto(
     int ingredientsResolved,
     @Nullable UUID runId,
     @Nullable List<Sweep> sweeps,
-    @Nullable Integer massGuardPercent) {
+    @Nullable Integer massGuardPercent,
+    @Nullable List<Hold> standingHolds,
+    @Nullable UUID basedOnRunId,
+    @Nullable P4kMassGuardIgnored massGuardIgnored) {
+
+  /**
+   * What the mass guard still holds back since an earlier run (REQ-P4K-012).
+   *
+   * @param kind the kind
+   * @param dataset the name of the table in the report, {@code null} for the kind itself
+   * @param known the rows there were before the held run, the base of the mass guard
+   */
+  public record Hold(P4kKind kind, @Nullable String dataset, int known) {}
 
   /**
    * What the sweep did, or in a preview would do, with one kind (REQ-P4K-011, REQ-P4K-012) or with
@@ -121,6 +141,8 @@ public record P4kImportResultDto(
    * @param toStamp the rows the sweep stamps, or would have stamped
    * @param vanished the rows the sweep stamped; in a preview the rows it would stamp
    * @param reappeared stamped rows the run matched again
+   * @param stored the rows stored when the run started, while {@code known} counts only those there
+   *     were before a run whose removal the mass guard still held back; else {@code null}
    */
   public record Sweep(
       P4kKind kind,
@@ -129,7 +151,8 @@ public record P4kImportResultDto(
       int known,
       int toStamp,
       int vanished,
-      int reappeared) {}
+      int reappeared,
+      @Nullable Integer stored) {}
 
   /**
    * The Build of the catalogue and the patch version derived from it (REQ-P4K-005).

@@ -24,19 +24,25 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { filterStep } from '/js/starmap/starmap-filter-actions.js';
+import { filterNote } from '/js/starmap/starmap-filter-note.js';
+import { offersHeading, renderOffers } from '/js/starmap/starmap-good-list.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { placeGroups } from '/js/starmap/starmap-place-groups.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
-import { objectRow, rowItem } from '/js/starmap/starmap-rows.js';
+import { objectRow, rowItem, systemRow } from '/js/starmap/starmap-rows.js';
 import { hitsInWords, renderHits } from '/js/starmap/starmap-search-list.js';
-import { mapText } from '/js/starmap/starmap-text.js';
+import { countText, mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
+/** @import { OffersState } from '/js/starmap/starmap-good-list.js' */
 /** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { RowSigns } from '/js/starmap/starmap-signs.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
+/** @import { ListRow } from '/js/starmap/starmap-rows.js' */
 
 /**
  * What the list shows.
@@ -47,9 +53,12 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {string | null} selected the chosen object
  * @property {LoadState} loading the loading state of the focused system, or of the overview
  * @property {(object: MapObject) => boolean} [visible] whether a member of the level is on screen
+ * @property {boolean} [grouped] whether it shows the places of an opened group alone
  * @property {Set<string>} [behind] the objects on the far side of the globe
  * @property {SearchState | null} [search] the search, whose hits replace the places
+ * @property {OffersState | null} [offers] the good of the filter, whose places replace the level
  * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
+ * @property {RowSigns} [signs] the stock signs of the layers
  */
 
 /**
@@ -65,8 +74,7 @@ function layerLists({ model, selected, lists = [] }) {
                 ({ id, name, detail }) => {
                     const object = model.objects.get(id);
                     const symbol = object && isPlace(object) ? symbolOf(object.kind) : 'body';
-                    const body = object !== undefined && !isPlace(object);
-                    return rowItem({ id, symbol, name, sub: detail, body }, selected);
+                    return rowItem({ id, symbol, name, sub: detail, body: object?.body }, selected);
                 },
             )}</ul>`,
     )}`;
@@ -75,23 +83,14 @@ function layerLists({ model, selected, lists = [] }) {
 /**
  * Renders the star systems.
  *
- * @param {StarmapModel} model the loaded objects
+ * @param {ListState} state what the list shows
  * @returns {KrtHtml} the list
  */
-function systemList(model) {
+function systemList({ model, signs }) {
     return krtHtml`<h3 class="place-list__title">${mapText('systems')}</h3><ul class="place-list">${[
         ...model.systems.values(),
     ].map((system) =>
-        rowItem(
-            {
-                id: system.id,
-                symbol: 'system',
-                name: system.name,
-                sub: mapText('body.SYSTEM'),
-                count: system.places,
-            },
-            null,
-        ),
+        rowItem({ ...systemRow(model, system.id), signs: signs?.get(system.id) }, null),
     )}</ul>`;
 }
 
@@ -105,26 +104,83 @@ function systemList(model) {
 function placeLists(state, focus) {
     const groups = placeGroups(state.model, focus, state.visible);
     if (groups.length === 0) {
+        if (nothingMatches(state.model, focus)) return krtHtml``;
         return krtHtml`<p class="empty-state">${mapText('empty')}</p>`;
     }
     return krtHtml`${groups.map((group) => {
         const rows = group.body ? [group.body, ...group.rows] : group.rows;
         return krtHtml`<h3 class="place-list__title">${
             group.body ? group.body.name : mapText('free')
-        }</h3><ul class="place-list">${rows.map((object) =>
-            rowItem(objectRow(state, object), state.selected),
-        )}</ul>`;
+        }</h3><ul class="place-list">${rows.map((object) => {
+            const row = objectRow(state, object);
+            return rowItem(object.id === focus ? aboutRow(row) : row, state.selected);
+        })}</ul>`;
     })}`;
+}
+
+/**
+ * Turns the row of the level on screen into the one that opens its details.
+ *
+ * @param {ListRow} row the row of the level
+ * @returns {ListRow} the row „Über …"
+ */
+function aboutRow(row) {
+    return { ...row, name: mapText('area.about', row.name) };
+}
+
+/**
+ * Renders the row that opens the details of the star system on screen.
+ *
+ * @param {ListState} state what the list shows
+ * @returns {KrtHtml} the list, empty for another level and for a group
+ */
+function aboutSystem({ model, focus, selected, grouped }) {
+    if (focus === null || grouped || !model.systems.has(focus)) return krtHtml``;
+    return krtHtml`<ul class="place-list">${rowItem(aboutRow(systemRow(model, focus)), selected)}</ul>`;
+}
+
+/**
+ * Whether the filters leave nothing of a level.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {string | null} focus the level on screen, or null for the overview
+ * @returns {boolean} true when a filter is set and no place there matches
+ */
+function nothingMatches(model, focus) {
+    return model.filter.narrows && focus !== null && model.placesOn(focus) === 0;
+}
+
+/**
+ * Says what the filters leave out: that nothing on the level matches, and how many matches are of a
+ * kind that is off.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {string | null} focus the level on screen, or null for the overview
+ * @returns {KrtHtml} the notes
+ */
+function filterNotes(model, focus) {
+    const hidden = model.hiddenMatches();
+    const kinds = [...new Set(hidden.map(({ kind }) => kind))];
+    return krtHtml`${nothingMatches(model, focus) ? krtHtml`<p class="empty-state">${mapText('filter.none')}</p>` : ''}${
+        hidden.length === 0
+            ? ''
+            : filterNote(
+                  countText('filter.offKind', 'filter.offKinds', hidden.length),
+                  mapText('filter.showKinds'),
+                  filterStep('show', ...kinds),
+              )
+    }`;
 }
 
 /**
  * Describes what the list shows, for its heading and the grip of the sheet.
  *
  * @param {ListState} state what the list shows
- * @returns {string} the number of hits, else the level
+ * @returns {string} the number of hits or of the places of a good, else the level
  */
 export function listHeading(state) {
-    return state.search ? hitsInWords(state.search.hits.length) : levelHeading(state);
+    if (state.search) return hitsInWords(state.search.hits.length);
+    return state.offers ? offersHeading(state.offers, state.model) : levelHeading(state);
 }
 
 /**
@@ -137,8 +193,8 @@ export function levelHeading(state) {
     const level = state.model.pathTo(state.focus).at(-1);
     if (state.focus === null || !level) return mapText('overview');
     const object = state.model.objects.get(state.focus);
-    const system = state.model.systems.get(state.focus);
-    const places = object ? state.model.placesOn(object.id) : (system?.places ?? 0);
+    const places = object ? state.model.placesOn(object.id) : state.model.placesIn(state.focus);
+    if (places === null) return level.name;
     return `${level.name} · ${places === 1 ? mapText('place') : mapText('places', places)}`;
 }
 
@@ -154,6 +210,13 @@ export function renderPlaceList(target, state) {
         if (updateRegion(target, renderHits(state.search, state))) applyTones(target);
         return;
     }
+    if (state.offers) {
+        target.setAttribute('aria-busy', String(state.offers.loading.length > 0));
+        const notes = filterNotes(state.model, null);
+        const markup = krtHtml`${notes}${renderOffers(state.offers, state)}`;
+        if (updateRegion(target, markup)) applyTones(target);
+        return;
+    }
     const { model, focus, loading } = state;
     target.setAttribute('aria-busy', String(loading !== 'ready' && loading !== 'failed'));
     if (loading !== 'ready') {
@@ -161,8 +224,9 @@ export function renderPlaceList(target, state) {
         updateRegion(target, missingNote(name ?? null, loading === 'failed'));
         return;
     }
-    const places = focus === null ? systemList(model) : placeLists(state, focus);
-    if (!updateRegion(target, krtHtml`${layerLists(state)}${places}`)) return;
+    const places = focus === null ? systemList(state) : placeLists(state, focus);
+    const markup = krtHtml`${layerLists(state)}${aboutSystem(state)}${filterNotes(model, focus)}${places}`;
+    if (!updateRegion(target, markup)) return;
     applyTones(target);
 }
 

@@ -21,10 +21,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapMatchFacts.Fact;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -156,6 +158,61 @@ class StarmapCandidatesTest {
             .build();
 
     assertThat(find(outpost, yela, crusader, stanton)).containsExactly(deakins);
+  }
+
+  @Test
+  void anExactMatch_isDoubtedByItsNamesakesOnly() {
+    UUID namesake = unread(builder.unplaced("Lorville", null, arcCorp), Fact.TYPE);
+    unread(builder.unplaced("Lorville Port", null, arcCorp), Fact.TYPE);
+    builder.add("Lorville", "LandingZone", arcCorp);
+
+    assertThat(doubtful(lorville(), arcCorp, stanton)).containsExactly(namesake);
+  }
+
+  @Test
+  void aMatchBySpelling_isDoubtedByTheOtherSpellings_belowTheNearestLinkedParent() {
+    builder.add("Lorville Landing", "LandingZone", arcCorp);
+    UUID other = unread(builder.unplaced("Lorville Port", null, arcCorp), Fact.TYPE);
+    unread(builder.unplaced("Lorville Port", null, crusader), Fact.TYPE);
+
+    assertThat(doubtful(lorville(), arcCorp, stanton)).containsExactly(other);
+  }
+
+  @Test
+  void aNamelessObject_isDoubtful_onlyWithAFittingTypeAndPlace() {
+    builder.add("Lorville", "LandingZone", arcCorp);
+    UUID pyro = builder.add("Pyro", "Star", null);
+    UUID fitting = unread(builder.unplaced(null, "LandingZone", arcCorp), Fact.NAME);
+    unread(builder.unplaced(null, "Moon", arcCorp), Fact.NAME);
+    unread(builder.unplaced(null, "LandingZone", pyro), Fact.NAME);
+
+    assertThat(doubtful(lorville(), arcCorp, stanton)).containsExactly(fitting);
+  }
+
+  @Test
+  void aNamesakeBelowAChainWithAnOpenEnd_isDoubtful() {
+    builder.add("Lorville", "LandingZone", arcCorp);
+    UUID open = unread(builder.unplaced("District", "Manmade", null), Fact.PARENT);
+    UUID level = builder.add("Level", "Manmade", open);
+    UUID namesake = builder.add("Lorville", "LandingZone", level);
+
+    assertThat(doubtful(lorville(), arcCorp, stanton)).containsExactly(namesake);
+  }
+
+  @NotNull
+  private static StarmapPlaceRow lorville() {
+    return StarmapPlaceRowBuilder.row(StarmapPlaceKind.CITY, "Lorville").build();
+  }
+
+  @NotNull
+  private UUID unread(@NotNull StarmapObject object, @NotNull Fact fact) {
+    builder.unread(object.getP4kUuid(), fact);
+    return object.getP4kUuid();
+  }
+
+  @NotNull
+  private Set<UUID> doubtful(@NotNull StarmapPlaceRow row, @NotNull UUID... scopes) {
+    return new StarmapCandidates(builder.build(), Set.of()).doubtful(row, List.of(scopes));
   }
 
   @Test

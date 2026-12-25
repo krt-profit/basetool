@@ -19,8 +19,8 @@
 
 /**
  * Regression tests for the tab strips: the current tab is scrolled into view when the page opens
- * and when a swap brings a strip in, a tab wider than its strip shows its beginning, and a strip
- * gets its scroll cues with one listener (REQ-UI-009).
+ * and when a swap brings a strip in, and a tab wider than its strip shows its beginning
+ * (REQ-UI-009).
  */
 
 import assert from 'node:assert/strict';
@@ -40,11 +40,6 @@ class HTMLElement {}
  */
 function strip(widths, current) {
     const element = new HTMLElement();
-    const classes = new Set();
-    element.classes = classes;
-    element.classList = {
-        toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
-    };
     element.clientWidth = 200;
     element.scrollWidth = 2 * PADDING + widths.reduce((sum, width) => sum + width, 0);
     element.position = 0;
@@ -57,8 +52,6 @@ function strip(widths, current) {
             );
         },
     });
-    element.listeners = [];
-    element.addEventListener = (type, fn) => element.listeners.push({ type, fn });
     element.getBoundingClientRect = () => ({ left: 50, right: 250, width: 200 });
     let start = PADDING;
     element.children = widths.map((width) => {
@@ -83,10 +76,7 @@ function strip(widths, current) {
  * @returns {{querySelectorAll(selector: string): HTMLElement[]}} the fake root
  */
 function root(strips) {
-    return {
-        querySelectorAll: (selector) =>
-            selector === '.tab-nav' ? strips : strips.map((it) => it.current),
-    };
+    return { querySelectorAll: () => strips.map((it) => it.current) };
 }
 
 /**
@@ -99,9 +89,6 @@ function open(strips) {
     let swapped = () => {};
     const context = vm.createContext({
         HTMLElement,
-        ResizeObserver: class {
-            observe() {}
-        },
         getComputedStyle: () => ({ paddingInlineStart: `${PADDING}px` }),
         document: {
             ...root(strips),
@@ -111,7 +98,7 @@ function open(strips) {
             },
         },
     });
-    vm.runInContext(`${flattenModule('kernel/krt-tab-strips.js')}\ntrackTabStrips();`, context);
+    vm.runInContext(`${flattenModule('kernel/krt-tab-strips.js')}\nrevealCurrentTabs();`, context);
     return (container) => swapped({ detail: { container } });
 }
 
@@ -124,17 +111,11 @@ function assertInside(it) {
 const opened = strip([100, 100, 100, 100], 3);
 const swap = open([opened]);
 assertInside(opened);
-assert.deepEqual([...opened.classes], ['is-clipped-start']);
 
 const brought = strip([100, 100, 100, 100], 1);
 brought.current = brought.children[2];
 swap(root([brought]));
 assertInside(brought);
-assert.deepEqual([...brought.classes].sort(), ['is-clipped-end', 'is-clipped-start']);
-assert.equal(brought.listeners.length, 1);
-
-swap(root([brought]));
-assert.equal(brought.listeners.length, 1, 'a strip that stays keeps its one listener');
 
 const wide = strip([100, 100, 600], 2);
 swap(root([wide]));
@@ -143,7 +124,6 @@ assert.equal(wide.current.getBoundingClientRect().left, 50 + PADDING);
 const visible = strip([100, 80, 100], 0);
 swap(root([visible]));
 assert.equal(visible.position, 0);
-assert.deepEqual([...visible.classes], ['is-clipped-end']);
 
 swap(null);
 

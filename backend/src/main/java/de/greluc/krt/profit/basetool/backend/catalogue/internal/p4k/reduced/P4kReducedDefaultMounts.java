@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kVehicleMounts;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -72,8 +74,9 @@ final class P4kReducedDefaultMounts {
    * Reads the cell.
    *
    * @param cell the {@value P4kDefaultMounts#FIELD} cell, or {@code null}
-   * @return the mounts, unreadable when the cell or one below it is, or {@code null} when the
-   *     catalogue states none
+   * @return the mounts, unreadable when the cell or one below it is, a count is no number or a
+   *     vehicle has no GUID, which leaves no vehicle its place; or {@code null} when the catalogue
+   *     states none
    */
   @Nullable
   static P4kDefaultMounts read(@Nullable JsonNode cell) {
@@ -83,12 +86,13 @@ final class P4kReducedDefaultMounts {
       return null;
     }
     List<P4kVehicleMounts> vehicles = new ArrayList<>();
+    boolean placed = true;
     for (JsonNode row : P4kReducedCells.list(value.get(BY_VEHICLE))) {
+      String vehicle = P4kReducedCells.text(row.get(VEHICLE_GUID));
+      placed &= P4kGuids.parse(vehicle) != null;
+      unreadable |= isNoNumber(row.get(EDITABLE)) || isNoNumber(row.get(UNEDITABLE));
       vehicles.add(
-          new P4kVehicleMounts(
-              P4kReducedCells.text(row.get(VEHICLE_GUID)),
-              count(row.get(EDITABLE)),
-              count(row.get(UNEDITABLE))));
+          new P4kVehicleMounts(vehicle, count(row.get(EDITABLE)), count(row.get(UNEDITABLE))));
     }
     Set<String> unknownStates = new HashSet<>();
     for (Map.Entry<String, JsonNode> field : value.properties()) {
@@ -97,7 +101,14 @@ final class P4kReducedDefaultMounts {
       }
     }
     return new P4kDefaultMounts(
-        vehicles, unknownStates, unreadable, P4kReducedCells.strictest(cell));
+        placed ? vehicles : List.of(),
+        unknownStates,
+        unreadable || !placed,
+        P4kReducedCells.strictest(cell));
+  }
+
+  private static boolean isNoNumber(@Nullable JsonNode node) {
+    return P4kReducedCells.integer(node) == null && P4kReducedCells.gap(node) == P4kGap.UNREADABLE;
   }
 
   /**

@@ -4,7 +4,7 @@
 |----------------|--------|
 | **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e` · `smoke` (`AccessibilitySmokeE2eTest`) · `e2e` (alle übrigen) |
-| **Testklasse** | [`AccessibilitySmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AccessibilitySmokeE2eTest.java) · [`TouchClassLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TouchClassLayoutE2eTest.java) · [`FilterPopoverBottomSheetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterPopoverBottomSheetE2eTest.java) · [`OverflowMenuViewportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OverflowMenuViewportE2eTest.java) · [`DialogA11yE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DialogA11yE2eTest.java) · [`RowLinkHitAreaE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RowLinkHitAreaE2eTest.java) · [`FilterResetTouchTargetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterResetTouchTargetE2eTest.java) · [`SiteChromeScrollPaddingE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SiteChromeScrollPaddingE2eTest.java) |
+| **Testklasse** | [`AccessibilitySmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AccessibilitySmokeE2eTest.java) · [`TouchClassLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TouchClassLayoutE2eTest.java) · [`FilterPopoverBottomSheetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterPopoverBottomSheetE2eTest.java) · [`OverflowMenuViewportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OverflowMenuViewportE2eTest.java) · [`DialogA11yE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DialogA11yE2eTest.java) · [`RowLinkHitAreaE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RowLinkHitAreaE2eTest.java) · [`WrapActionsLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/WrapActionsLayoutE2eTest.java) · [`FilterResetTouchTargetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterResetTouchTargetE2eTest.java) · [`SiteChromeScrollPaddingE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SiteChromeScrollPaddingE2eTest.java) |
 | **Spec**       | [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-009, REQ-UI-013, REQ-UI-020, REQ-UI-027, REQ-UI-041) · [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · [ADR-0177](../adr/0177-the-app-has-exactly-one-dialog-shape.md) · [ADR-0239](../adr/0239-the-browser-baseline-is-baseline-2025-and-trusted-types-follow.md) |
 
 ## Akteur
@@ -49,15 +49,19 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 
 9. Ohne Stack eine Fixture-Listentabelle mit den echten Stylesheets laden, je Geräteklasse Punkte jeder Zeile außerhalb ihrer Bedienelemente anklicken, das Überlaufmenü über einer Nachbarzeile öffnen und die Zeile per Maus und Tastatur fokussieren.
 
+### Listen mit mehreren Aktionen je Zeile (`WrapActionsLayoutE2eTest`, REQ-UI-027)
+
+10. Ohne Stack zwei Fixture-Listentabellen der Sternenkarten-Verwaltung mit langem Namen, langem Klassennamen und einer leeren Zelle in 375, 810 und 1280 px laden, die Lage jeder Aktion und Einstellung messen und ein abgelehntes Feld fokussieren.
+
 ### Zurücksetzen der Filter-Chips (`FilterResetTouchTargetE2eTest`, REQ-UI-009)
 
-10. Ohne Stack die echte Chip-Leiste in einer Fixture-Seite je Geräteklasse vermessen und ihren Zurücksetzen-Knopf (`data-filter-chips-reset`) antippen.
+11. Ohne Stack die echte Chip-Leiste in einer Fixture-Seite je Geräteklasse vermessen und ihren Zurücksetzen-Knopf (`data-filter-chips-reset`) antippen.
 
 ### Kopfleiste, Footer, Tab-Leiste und Speichern-Leiste verdecken nichts (`SiteChromeScrollPaddingE2eTest`, REQ-UI-041)
 
-11. `/profile` in 1280×720 und in 375×812 mit Touch öffnen. Die Checkbox der Blaupausen-Verfügbarkeit (`#shareBlueprintsGlobally`) vom Seitenende aus mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen, dann von beiden Seitenenden aus fokussieren.
-12. Dasselbe in beiden Größen noch einmal, nachdem eine Änderung der Profilbeschreibung (`#description`) die angeheftete Speichern-Leiste (`profile-save-bar`) eingeblendet hat.
-13. In beiden Größen auf `/profile` den Abschnittslink „Auszahlung" und auf `/privacy` den Inhaltslink zu Abschnitt 10 anklicken.
+12. `/profile` in 1280×720 und in 375×812 mit Touch öffnen. Die Checkbox der Blaupausen-Verfügbarkeit (`#shareBlueprintsGlobally`) vom Seitenende aus mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen, dann von beiden Seitenenden aus fokussieren.
+13. Dasselbe in beiden Größen noch einmal, nachdem eine Änderung der Profilbeschreibung (`#description`) die angeheftete Speichern-Leiste (`profile-save-bar`) eingeblendet hat.
+14. In beiden Größen auf `/profile` den Abschnittslink „Auszahlung" und auf `/privacy` den Inhaltslink zu Abschnitt 10 anklicken.
 
 ## Erwartetes Ergebnis
 
@@ -74,6 +78,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 - **Überlaufmenü:** Das Panel öffnet unter seinem Knopf und überragt keinen der beiden Bildschirmränder.
 - **Dialoge:** Jeder Dialog öffnet modal, hält den Fokus in sich, macht den Hintergrund `inert` und schließt mit Escape und ✕; der Fokus kehrt zum Auslöser zurück. Jede deklarierte `modalId` ist geprüft oder in `UNREACHED` gelistet, und keine Trusted-Types-Verletzung ist aufgetreten — eine absichtlich ausgelöste auf der ersten Seite beweist, dass der Mitschnitt sie hört. Alle Befunde scheitern gesammelt am Ende.
 - **Zeilenlinks:** Jeder Punkt außerhalb eines Bedienelements öffnet den Link der eigenen Zeile; Knopf, Menü-Schalter und jeder Eintrag des offenen Menüs fangen ihre eigenen Klicks. Chevron und Titel leuchten bei Zeilen-Hover und Tastaturfokus orange, in Ruhe und beim Hover über ein Bedienelement nicht.
+- **Mehrere Aktionen je Zeile:** Jede Aktion und jede Einstellung liegt in jeder Breite ganz im Kasten der Tabelle, umgebrochene Aktionen berühren sich nicht, die leere Zelle nimmt auf dem Smartphone keinen Platz ein, und ein abgelehntes Feld hat mit und ohne Fokus den roten Rand.
 - **Filter-Chips:** Zurücksetzen- und Hinzufügen-Knopf (`.filter-add`) sind auf den Touch-Klassen 44 px und auf dem Desktop 32 px hoch, ein Eintrag des Überlaufmenüs 44 bzw. 40 px; der Klick leert den aktiven Filter und blendet die Chip-Leiste aus.
 - **Kopfleiste, Footer, Tab-Leiste und Speichern-Leiste:** Nach jeder Bewegung gehören beide Kanten der Checkbox ihr selbst, nicht der Kopfleiste, dem Footer, der Tab-Leiste oder der eingeblendeten Speichern-Leiste (Treffertest mit `elementFromPoint`). Ein Sprungziel liegt genau um seinen eigenen `scroll-margin-top` unter der Unterkante der Kopfleiste (± 2 px): nicht verdeckt und nicht um die Kopfleiste doppelt verschoben.
 

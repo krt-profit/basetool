@@ -20,6 +20,7 @@
 /** The menu on the map with view, layers and star field (REQ-MAP-031). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { bindPopover } from '/js/starmap/starmap-popover.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
@@ -81,29 +82,13 @@ export function renderMenu(menu, { views, view, layers, stars }) {
 }
 
 /**
- * Binds the menu: the button opens and closes it, a click outside or Escape closes it, a choice leaves
- * it open.
+ * Binds the menu. A choice leaves it open.
  *
  * @param {HTMLElement} menu the menu
  * @param {MenuHandlers} handlers hears the choices
  */
 export function bindMenu(menu, { onView, onLayer, onStars }) {
-    const button = /** @type {HTMLElement} */ (menu.querySelector('[aria-controls]'));
-    const panel = /** @type {HTMLElement} */ (menu.querySelector('.map-menu__panel'));
-    const show = (/** @type {boolean} */ open) => {
-        panel.hidden = !open;
-        button.setAttribute('aria-expanded', String(open));
-    };
-    button.addEventListener('click', () => show(panel.hidden !== false));
-    document.addEventListener('pointerdown', (event) => {
-        if (!menu.contains(/** @type {Node} */ (event.target))) show(false);
-    });
-    menu.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape' || panel.hidden) return;
-        event.preventDefault();
-        show(false);
-        button.focus();
-    });
+    const { panel } = bindPopover(menu);
     panel.addEventListener('click', (event) => {
         const choice = /** @type {Element} */ (event.target).closest('[data-map-view]');
         if (choice instanceof HTMLElement && choice.dataset.mapView) onView(choice.dataset.mapView);

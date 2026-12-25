@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.PYRO;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.STANTON;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -42,20 +43,28 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockCount;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringDrivesDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringShipsDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOfferDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapRedirectDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
+import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +83,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.filter.ShallowEtagHeaderFilter;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 /**
  * MVC test of the starmap page and its reads (REQ-MAP-013, REQ-MAP-032, REQ-MAP-035): every
@@ -87,6 +97,9 @@ class StarmapControllersMvcTest {
   private static final String PLACE = "/starmap/places/{id}";
   private static final String BACKEND_PLACE = "/api/v1/starmap/places/{id}";
   private static final String BACKEND_MEASUREMENTS = "/api/v1/starmap/measurements";
+  private static final String STOCK_PLACES = "/starmap/matches/stock";
+  private static final String OBJECT = "/starmap/objects/{id}";
+  private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
 
   @Autowired private WebApplicationContext context;
 
@@ -135,6 +148,28 @@ class StarmapControllersMvcTest {
         .contains("map-page__panel--list", "map-page__stage", "map-page__grip")
         .contains("id=\"krt-map-landing\"")
         .contains("/css/kernel/starmap");
+  }
+
+  @Test
+  void aListLearnsWhichOfItsPlacesTheMapShows() throws Exception {
+    mockMvc
+        .perform(
+            get("/starmap/shown")
+                .param("id", LORVILLE.toString(), UUID.randomUUID().toString())
+                .with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0]").value(LORVILLE.toString()));
+    mockMvc
+        .perform(
+            get("/starmap/shown")
+                .param(
+                    "id",
+                    Collections.nCopies(
+                            StarmapDataController.SHOWN_PER_READ + 1, LORVILLE.toString())
+                        .toArray(String[]::new))
+                .with(oidcLogin()))
+        .andExpect(status().isBadRequest());
   }
 
   @Test
@@ -190,6 +225,50 @@ class StarmapControllersMvcTest {
         .andReturn()
         .getResponse()
         .getHeader(HttpHeaders.ETAG);
+  }
+
+  @Test
+  void aLinkFindsItsObjectAlsoByAFormerId() throws Exception {
+    UUID formerId = UUID.randomUUID();
+    when(backendApiClient.get(REDIRECT, StarmapRedirectDto.class, formerId))
+        .thenReturn(new StarmapRedirectDto(LORVILLE));
+
+    for (UUID id : List.of(LORVILLE, formerId)) {
+      mockMvc
+          .perform(get(OBJECT, id).with(oidcLogin()))
+          .andExpect(status().isOk())
+          .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+          .andExpect(jsonPath("$.id").value(LORVILLE.toString()))
+          .andExpect(jsonPath("$.systemId").value(STANTON.toString()));
+    }
+    mockMvc
+        .perform(get(OBJECT, PYRO).with(oidcLogin()))
+        .andExpect(jsonPath("$.systemId").value(PYRO.toString()));
+  }
+
+  @Test
+  void aLinkToNothingIsNotFound() throws Exception {
+    UUID unknown = UUID.randomUUID();
+    UUID hidden = UUID.randomUUID();
+    when(backendApiClient.get(REDIRECT, StarmapRedirectDto.class, unknown))
+        .thenThrow(new BackendServiceException("missing", null, 404));
+    when(backendApiClient.get(REDIRECT, StarmapRedirectDto.class, hidden))
+        .thenReturn(new StarmapRedirectDto(UUID.randomUUID()));
+
+    mockMvc.perform(get(OBJECT, unknown).with(oidcLogin())).andExpect(status().isNotFound());
+    mockMvc.perform(get(OBJECT, hidden).with(oidcLogin())).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(OBJECT, LORVILLE).accept(MediaType.TEXT_HTML))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void thePageHearsOfTheCallersOwnShips() throws Exception {
+    String caller = UUID.randomUUID().toString();
+
+    mockMvc
+        .perform(get("/starmap").with(oidcLogin().idToken(token -> token.subject(caller))))
+        .andExpect(content().string(containsString("data-hangar-topic=\"hangar:" + caller + "\"")));
   }
 
   @Test
@@ -333,7 +412,7 @@ class StarmapControllersMvcTest {
     when(backendApiClient.get(BACKEND_PLACE + "/shops", StarmapShopsDto.class, LORVILLE))
         .thenReturn(
             new StarmapShopsDto(
-                List.of(new StarmapShopDto(HURSTON, "Arms desk", "ARMOR", "ITEM", 1_000))));
+                List.of(new StarmapShopDto(HURSTON, "Arms desk", "ARMOR", "ITEM", 1_000, 1))));
 
     mockMvc
         .perform(get(PLACE + "/shops", LORVILLE).with(oidcLogin()))
@@ -400,6 +479,72 @@ class StarmapControllersMvcTest {
   }
 
   @Test
+  void thePlacesWithStockAreReadFresh() throws Exception {
+    String backendPath = "/api/v1/starmap/matches/stock?block={block}";
+    when(backendApiClient.get(backendPath, StarmapStockPlacesDto.class, "OWN"))
+        .thenReturn(
+            new StarmapStockPlacesDto(
+                List.of(
+                    new StarmapStockPlacesSectionDto(
+                        "OWN_LAGER", List.of(new MapStockCount(LORVILLE, 3))))));
+    when(backendApiClient.get(backendPath, StarmapStockPlacesDto.class, "UNIT"))
+        .thenThrow(new BackendServiceException("too many", overTheBudget(), 429));
+
+    mockMvc
+        .perform(get(STOCK_PLACES).param("block", "OWN").with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.sections[0].places[0].placeId").value(LORVILLE.toString()))
+        .andExpect(jsonPath("$.sections[0].places[0].entries").value(3));
+    mockMvc
+        .perform(
+            get(STOCK_PLACES)
+                .param("block", "UNIT")
+                .accept(MediaType.APPLICATION_JSON)
+                .with(oidcLogin()))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "42"));
+    mockMvc
+        .perform(get(STOCK_PLACES).param("block", "OWN").accept(MediaType.TEXT_HTML))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void theOffersOfAGoodAreReadFresh() throws Exception {
+    StarmapOffersDto offers =
+        new StarmapOffersDto(
+            "Gold",
+            null,
+            List.of(new StarmapOfferDto(LORVILLE, new BigDecimal("12.5"), null, "EXPIRED")));
+    when(backendApiClient.get(
+            "/api/v1/starmap/matches/commodity?id={id}&side={side}",
+            StarmapOffersDto.class,
+            LORVILLE,
+            "SELL"))
+        .thenReturn(offers);
+    when(backendApiClient.get(
+            "/api/v1/starmap/matches/item?id={id}", StarmapOffersDto.class, LORVILLE))
+        .thenThrow(new BackendServiceException("gone", null, 404));
+
+    mockMvc
+        .perform(
+            get("/starmap/matches/commodity")
+                .param("id", LORVILLE.toString())
+                .param("side", "SELL")
+                .with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.offers[0].price").value(12.5));
+    mockMvc
+        .perform(
+            get("/starmap/matches/item")
+                .param("id", LORVILLE.toString())
+                .accept(MediaType.APPLICATION_JSON)
+                .with(oidcLogin()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   void aPlaceTheBackendDoesNotKnowIsNotFound() throws Exception {
     when(backendApiClient.get(BACKEND_PLACE, StarmapPlaceDto.class, LORVILLE))
         .thenThrow(new BackendServiceException("missing", null, 404));
@@ -414,5 +559,12 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get("/starmap/overview").with(oidcLogin()).accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadGateway());
+  }
+
+  /** The backend's refusal of a read over the budget. */
+  private static WebClientResponseException overTheBudget() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "42");
+    return WebClientResponseException.create(429, "Too Many Requests", headers, new byte[0], null);
   }
 }

@@ -645,20 +645,27 @@ The coverage list holds the **Katalog** area
     run, label the Build version, details `branch`, `change`, `createItemsAndShips`, the counts per
     kind, `ingredientsResolved`, `conceptMarksPending`, the concept marks it left for its
     settlement, and `unmatchedRowsDropped`, the earlier runs' `UNMATCHED` report rows its own
-    list replaced, REQ-P4K-014). The background job acts under the enqueuing admin's authentication, so the APPLY
-    names that admin as actor. `CATALOGUE_P4K_LOANERS_SETTLED` records the settlement of those marks
+    list replaced, REQ-P4K-014; `massGuardIgnored` names why a ticked mass-guard box did not
+    count, or not everywhere, REQ-P4K-012). The background job acts under the enqueuing admin's
+    authentication, so the APPLY names that admin as actor. `CATALOGUE_P4K_LOANERS_SETTLED` records the
+    settlement of those marks
     and of the members' loaners in its own transaction after the APPLY's commit (REQ-HANGAR-036,
     ADR-0421 amendment 1): subject the run, label its Build version, details `settledBy` (`APPLY`
     under the APPLY's admin, `REPAIR` as `system` when the daily loaner repair run makes up for a
     failed settlement, then naming the newest run it settles), `marks` (the concept marks it moved)
     and the loaner totals `members`, `loanersAdded` and `loanersRemoved`;
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
-    marking anyway" override, with the kind, the rows to stamp and their share in percent (for the
+    marking anyway" override, with the kind, the rows the admin confirmed and their share in percent
+    and, when some of them took a new object over instead of being stamped (REQ-P4K-116), their number
+    as `moved` (for the
     pledge dataset `SHIP_PLEDGE`, the marks it removes and their share of the marks in force,
-    REQ-P4K-087); `CATALOGUE_P4K_BUILD_REAPPLIED`, one event per APPLY that ran on the admin's
-    override although the newest applied run carries the same Build, with subject the new run, label
-    its Build version and details `branch` and `change` (REQ-P4K-107); and the
-    resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
+    REQ-P4K-087), and one per earlier hold the applied preview named and that override ended
+    although the run did not judge every row, with the kind, the `dataset` of a table and
+    `endedHoldOf`, the rows it measured against (REQ-P4K-012);
+    `CATALOGUE_P4K_BUILD_REAPPLIED`, one event per APPLY that ran on the admin's override although
+    the newest applied run carries the same Build, with subject the new run, label its Build version
+    and details `branch` and `change` (REQ-P4K-107); and the resolution of a review
+    case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
     material without a resource group, `CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED` (with `groupId`,
     REQ-P4K-025), or, for a resource that joins no single commodity,
     `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024), or, for a correction's case, the

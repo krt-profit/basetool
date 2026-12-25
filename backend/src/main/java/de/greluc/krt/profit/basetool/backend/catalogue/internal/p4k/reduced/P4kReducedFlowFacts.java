@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -45,6 +46,30 @@ final class P4kReducedFlowFacts {
 
   /** The state of a quantum drive while it travels. */
   static final String TRAVELLING = "Travelling";
+
+  /** The field of a resource component holding its states. */
+  static final String STATES = "states";
+
+  /** The paths that tell the states apart. */
+  private static final Set<String> STATE_KEYS = Set.of(STATES, STATES + ".name");
+
+  /** The paths that tell which resource a state generates. */
+  private static final Set<String> GENERATION_KEYS =
+      Set.of(
+          STATES,
+          STATES + ".deltas",
+          STATES + ".deltas.generation",
+          STATES + ".deltas.generation.resource");
+
+  /** The paths that tell which resource a state consumes. */
+  private static final Set<String> CONSUMPTION_KEYS =
+      Set.of(
+          STATES,
+          STATES + ".name",
+          STATES + ".deltas",
+          STATES + ".deltas.kind",
+          STATES + ".deltas.consumption",
+          STATES + ".deltas.consumption.resource");
 
   /** The power resource. */
   static final String POWER = "Power";
@@ -140,7 +165,7 @@ final class P4kReducedFlowFacts {
   static Map<GameItemFact, Double> read(@NotNull JsonNode row) {
     Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
     Set<String> seen = new HashSet<>();
-    for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
+    for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
       String name = P4kReducedCells.text(state.get("name"));
       if (name == null || !(ONLINE.equals(name) || TRAVELLING.equals(name)) || !seen.add(name)) {
         continue;
@@ -173,16 +198,20 @@ final class P4kReducedFlowFacts {
   /**
    * Tells whether a component draws a resource without a readable amount while online: its online
    * state consumes it in a form the import does not read, or it has no online state and another
-   * state consumes it.
+   * state consumes it. A component whose states or consumed resources cannot be read counts as
+   * drawing it.
    *
    * @param row the {@code configurations.resourceComponents} row
    * @param resource the resource, e.g. {@code Power}
    * @return {@code false} for a component that states its draw or draws nothing
    */
   static boolean drawsUnstated(@NotNull JsonNode row, @NotNull String resource) {
+    if (!unread(row, CONSUMPTION_KEYS).isEmpty()) {
+      return true;
+    }
     boolean online = false;
     boolean drawnElsewhere = false;
-    for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
+    for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
       boolean consumed =
           P4kReducedCells.list(state.get("deltas")).stream()
               .anyMatch(delta -> consumes(delta, resource));
@@ -214,6 +243,40 @@ final class P4kReducedFlowFacts {
   }
 
   /**
+   * Lists what keeps the import from telling the states of a resource component apart.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the paths that cannot be read
+   */
+  @NotNull
+  static Set<String> unreadStates(@NotNull JsonNode row) {
+    return unread(row, STATE_KEYS);
+  }
+
+  /**
+   * Lists what keeps the import from telling which resources a component generates.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the paths that cannot be read
+   */
+  @NotNull
+  static Set<String> unreadGeneration(@NotNull JsonNode row) {
+    return unread(row, GENERATION_KEYS);
+  }
+
+  @NotNull
+  private static Set<String> unread(@NotNull JsonNode row, @NotNull Set<String> keys) {
+    JsonNode states = row.get(STATES);
+    Set<String> paths = P4kReducedCells.unreadable(states, STATES);
+    paths.retainAll(keys);
+    if (!P4kReducedCells.value(states).isArray()
+        && P4kReducedCells.gap(states) != P4kGap.UNSTATED) {
+      paths.add(STATES);
+    }
+    return paths;
+  }
+
+  /**
    * Finds the first generation flow of one resource.
    *
    * @param row the {@code configurations.resourceComponents} row
@@ -223,7 +286,7 @@ final class P4kReducedFlowFacts {
    */
   @Nullable
   static JsonNode generated(@NotNull JsonNode row, @NotNull String resource) {
-    for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
+    for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
       for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
         JsonNode generation = P4kReducedCells.field(delta, "generation");
         if (resource.equals(P4kReducedCells.text(generation.get("resource")))) {

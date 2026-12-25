@@ -42,9 +42,12 @@ const shownMarkup = new WeakMap();
  *
  * @param {HTMLElement} region the region after the change
  * @param {HeldEntry} held the replaced entry
- * @returns {HTMLElement | undefined} the same entry, else the current one, else the first
+ * @param {(() => HTMLElement) | undefined} nameHeir names the element that takes the focus of an entry
+ *     that is gone
+ * @returns {HTMLElement | undefined} the same entry, else the named one, else the current one, else
+ *     the first
  */
-function heirOf(region, { data, waited }) {
+function heirOf(region, { data, waited }, nameHeir) {
     const entries = /** @type {HTMLElement[]} */ ([
         ...region.querySelectorAll('button, a[href], [tabindex]'),
     ]);
@@ -56,6 +59,7 @@ function heirOf(region, { data, waited }) {
         (waited && entries.find(isNew)) ||
         entries.find(same) ||
         (waited && region.hasAttribute('tabindex') && region) ||
+        nameHeir?.() ||
         entries.find((entry) => entry.hasAttribute('aria-current')) ||
         entries[0]
     );
@@ -87,9 +91,11 @@ function restoreFields(region) {
  *
  * @param {HTMLElement} region the region
  * @param {KrtHtml} markup the markup
+ * @param {() => HTMLElement} [nameHeir] names, after the change, the element that takes the focus of an
+ *     entry that is gone
  * @returns {boolean} whether the region changed
  */
-export function updateRegion(region, markup) {
+export function updateRegion(region, markup, nameHeir) {
     const text = String(markup);
     if (shownMarkup.get(region) === text) {
         restoreFields(region);
@@ -105,6 +111,6 @@ export function updateRegion(region, markup) {
             : null;
     shownMarkup.set(region, text);
     krtHtml.set(region, markup);
-    if (held) heirOf(region, held)?.focus({ preventScroll: true });
+    if (held) heirOf(region, held, nameHeir)?.focus({ preventScroll: true });
     return true;
 }

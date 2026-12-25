@@ -1,7 +1,8 @@
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHooks } from '/js/kernel/krt-hooks.js';
-import { trackTabStrips } from '/js/kernel/krt-tab-strips.js';
+import { revealCurrentTabs } from '/js/kernel/krt-tab-strips.js';
+import { initScrollCues } from '/js/kernel/krt-scroll-cue.js';
 import { initHintBubbles } from '/js/kernel/krt-hint-bubble.js';
 import { trackStickyActionsHeight } from '/js/kernel/krt-sticky-actions.js';
 
@@ -177,7 +178,8 @@ function initCommonHandlers() {
         krtModal.close(id);
     });
 
-    trackTabStrips();
+    revealCurrentTabs();
+    initScrollCues();
     trackStackLineEnds();
 }
 

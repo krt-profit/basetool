@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -46,7 +47,7 @@ import org.springframework.stereotype.Repository;
 /** Spring Data repository for Ship. */
 @Repository
 public interface ShipRepository
-    extends JpaRepository<Ship, UUID>, ShipRepositoryAssignmentLockFragment {
+    extends JpaRepository<Ship, UUID>, ShipRepositoryAssignmentLockFragment, HeldShipQueries {
 
   /** The JPQL constructor of a {@link ShipTypeCounts} row. */
   String SHIP_TYPE_COUNTS =
@@ -115,28 +116,6 @@ public interface ShipRepository
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + NOT_LOANER)
   Optional<Ship> lockOwnedById(@Param("id") UUID id, @Param("owner") UUID owner);
-
-  /**
-   * Finds an entry of a member's hangar, own ship or loaner; another member's is not returned.
-   *
-   * @param id the ship's id
-   * @param owner the member
-   * @return the ship, if it exists and the member holds it
-   */
-  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
-  Optional<Ship> findHeldBy(@Param("id") UUID id, @Param("owner") UUID owner);
-
-  /**
-   * Locks an entry of a member's hangar, own ship or loaner, so that writes of what belongs to the
-   * ship queue; another member's is neither returned nor locked.
-   *
-   * @param id the ship's id
-   * @param owner the member
-   * @return the ship, locked for this transaction, if it exists and the member holds it
-   */
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
-  Optional<Ship> lockHeldBy(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
    * Whether an id names one of a member's loaners, for the exchange's refusal {@code IS_LOANER}
@@ -734,6 +713,25 @@ public interface ShipRepository
           + MY_SHIPS_VISIBILITY_FILTER
           + " ORDER BY l.name, l.id")
   List<LocationReferenceDto> findLocationsByOwnerId(
+      @Param("ownerId") UUID ownerId, @Param("hidden") @Nullable Boolean hidden);
+
+  /**
+   * Counts one user's ships and loaners by the storage place they lie at (REQ-MAP-021).
+   *
+   * @param ownerId the owning user id
+   * @param hidden optional visibility filter, as in {@link #findLocationsByOwnerId}
+   * @return each place with a ship once
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount(
+        s.location.id, COUNT(s))
+      FROM Ship s
+      WHERE s.owner.id = :ownerId AND s.location IS NOT NULL
+      """
+          + MY_SHIPS_VISIBILITY_FILTER
+          + " GROUP BY s.location.id")
+  List<MapStockCount> countByLocation(
       @Param("ownerId") UUID ownerId, @Param("hidden") @Nullable Boolean hidden);
 
   /**
