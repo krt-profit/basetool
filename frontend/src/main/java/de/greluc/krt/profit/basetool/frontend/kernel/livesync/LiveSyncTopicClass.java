@@ -667,15 +667,20 @@ public enum LiveSyncTopicClass {
   }
 
   /**
-   * Returns the keys of {@link #allowedSections} that only the server may publish. The relay drops
-   * them from a browser's {@code changed} frame, because a page acts on them beyond a re-fetch
-   * (ADR-0094); the server and the fan-out still forward them.
+   * Returns the keys of {@link #allowedSections} that only the server may publish: those a page
+   * acts on beyond a re-fetch (ADR-0094), and every key of a room only the backend announces. The
+   * relay drops them from a browser's {@code changed} frame; the server and the fan-out still
+   * forward them.
    *
    * @return the immutable server-only section keys, empty for most classes
    */
   @NotNull
   public Set<String> serverOnlySections() {
-    return this == REFINERY_ORDER ? REFINERY_ORDER_SERVER_ONLY : Set.of();
+    return switch (this) {
+      case REFINERY_ORDER -> REFINERY_ORDER_SERVER_ONLY;
+      case TRADE_ROUTES_DATA, TRADE_ROUTES_ADMIN -> allowedSections;
+      default -> Set.of();
+    };
   }
 
   /**

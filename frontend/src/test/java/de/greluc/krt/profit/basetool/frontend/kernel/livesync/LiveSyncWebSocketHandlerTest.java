@@ -1126,6 +1126,16 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
+  void multiplexedChanged_tradeRoutesDataRoom_dropsABrowsersDataSection() throws Exception {
+    onlyTheServerPublishes("traderoutes-data", "data");
+  }
+
+  @Test
+  void multiplexedChanged_tradeRoutesAdminRoom_dropsABrowsersSwitchSection() throws Exception {
+    onlyTheServerPublishes("traderoutes-admin", "switch");
+  }
+
+  @Test
   void serverAndFanoutSignals_refineryOrderRoom_relayTheDeletedSection() throws Exception {
     String topic = "refinery-order:" + UUID.randomUUID();
     FakeSession subscriber = openSubscribed(topic, oidcUser("user-2", "Bob"));
@@ -1973,6 +1983,21 @@ class LiveSyncWebSocketHandlerTest {
 
     assertThat(handler.admitsSockets()).isTrue();
     assertThat(session.closeStatus).isNull();
+  }
+
+  private void onlyTheServerPublishes(String topic, String section) throws Exception {
+    FakeSession subscriber = openSubscribed(topic, oidcUser("user-2", "Bob"));
+    subscriber.sent.clear();
+    FakeSession publisher = openMultiplexedSession(oidcUser("user-1", "Alice"));
+
+    handler.handleTextMessage(publisher, changedFrame(topic, section));
+
+    assertThat(subscriber.sent).isEmpty();
+    assertThat(fanout.publishedTopics).isEmpty();
+
+    handler.publishFromServer(topic, List.of(section));
+
+    assertThat(sectionsOf(lastBroadcast(subscriber))).containsExactly(section);
   }
 
   private void subscribe(FakeSession session, String topic) throws Exception {
