@@ -283,6 +283,9 @@ public class P4kItemReconciler {
             Map.entry("mass", item.mass()))
         .filter(cell -> cell.getValue().gap() == P4kGap.UNREADABLE)
         .forEach(cell -> context.getReport().unreadable(P4kKind.ITEM, item, cell.getKey()));
+    if (P4kLocalisedText.isUnreadable(item.name())) {
+      context.getReport().unreadable(P4kKind.ITEM, item, P4kReportColumns.NAME);
+    }
   }
 
   /**

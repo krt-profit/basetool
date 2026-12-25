@@ -199,7 +199,7 @@ final class P4kReducedItems {
               definition.mass(),
               definition.manufacturerGuid(),
               item.playability(),
-              item.guid() == null ? null : stats.build(item.guid(), definition.type().value()),
+              item.guid() == null ? null : stats.build(item.guid(), definition.type()),
               item.defaultMounts(),
               item.guid() == null ? null : fuelTanks.capacity(item.guid()),
               definition.tags(),
@@ -221,28 +221,50 @@ final class P4kReducedItems {
   private static Definition definition(@NotNull JsonNode row) {
     JsonNode attachment = null;
     JsonNode physics = null;
-    for (JsonNode component : P4kReducedCells.list(row.get("components"))) {
+    JsonNode components = row.get("components");
+    boolean untold = P4kReducedCells.isNoList(components);
+    for (JsonNode component : P4kReducedCells.list(components)) {
       String kind = P4kReducedCells.text(component.get("kind"));
       if (attachment == null && "attachment".equals(kind)) {
         attachment = component.get("value");
       } else if (physics == null && "physics".equals(kind)) {
         physics = component.get("value");
       }
+      untold = untold || kind == null;
     }
-    JsonNode localization = P4kReducedCells.field(attachment, "localization");
+    if (attachment == null && untold) {
+      return Definition.missing(P4kGap.UNREADABLE);
+    }
+    JsonNode localization = P4kReducedCells.child(attachment, "localization");
     return new Definition(
-        P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "itemType")),
-        P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "itemSubtype")),
-        P4kReducedCells.sourcedInteger(P4kReducedCells.child(attachment, "size")),
-        P4kReducedCells.sourcedInteger(P4kReducedCells.child(attachment, "grade")),
-        P4kReducedCells.sourcedLink(P4kReducedCells.child(attachment, "manufacturer")),
-        P4kReducedCells.sourcedText(localization.get("name")),
-        P4kReducedCells.sourcedText(localization.get("description")),
-        P4kReducedCells.sourcedNumber(P4kReducedCells.child(physics, "mass")),
+        P4kReducedCells.sourcedIn(attachment, "itemType", P4kReducedCells::sourcedText),
+        P4kReducedCells.sourcedIn(attachment, "itemSubtype", P4kReducedCells::sourcedText),
+        P4kReducedCells.sourcedIn(attachment, "size", P4kReducedCells::sourcedInteger),
+        P4kReducedCells.sourcedIn(attachment, "grade", P4kReducedCells::sourcedInteger),
+        P4kReducedCells.sourcedIn(attachment, "manufacturer", P4kReducedCells::sourcedLink),
+        text(attachment, localization, "name"),
+        text(attachment, localization, "description"),
+        P4kReducedCells.sourcedIn(physics, "mass", P4kReducedCells::sourcedNumber),
         tags(
             P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "tags")),
             P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "requiredTags"))),
         occupancy(attachment));
+  }
+
+  /**
+   * Reads the id of a text an attachment names.
+   *
+   * @param attachment the attachment's cell, or {@code null}
+   * @param localization the cell of its texts
+   * @param name the text's field
+   * @return the id; without one, the gap of the first cell on the way that holds none
+   */
+  @NotNull
+  private static P4kSourced<String> text(
+      @Nullable JsonNode attachment, @NotNull JsonNode localization, @NotNull String name) {
+    return P4kReducedCells.value(attachment).isObject()
+        ? P4kReducedCells.sourcedIn(localization, name, P4kReducedCells::sourcedText)
+        : P4kSourced.missing(P4kReducedCells.gap(attachment));
   }
 
   /**

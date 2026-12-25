@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedItemStats.Paths;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -114,7 +115,7 @@ final class P4kReducedWeaponPlaces {
     if (type == null) {
       lack(owner, MODEL, modelCell);
     }
-    Set<String> unread = P4kReducedCells.unreadable(row, BASES);
+    Set<String> unread = P4kReducedStatForms.unusable(Paths.COMBAT_BASES, row);
     boolean unreadValue = unread.removeIf(path -> isValue(path, type));
     if (!unread.isEmpty()) {
       unplaced.add(owner);
@@ -137,7 +138,7 @@ final class P4kReducedWeaponPlaces {
    * @param row the row
    */
   void acceptSelection(@NotNull String owner, @NotNull JsonNode row) {
-    if (!P4kReducedCells.unreadable(row, "").isEmpty()) {
+    if (!P4kReducedStatForms.unusable(Paths.AMMO_SELECTIONS, row).isEmpty()) {
       unplaced.add(owner);
     }
   }
@@ -149,7 +150,7 @@ final class P4kReducedWeaponPlaces {
    * @param row the row
    */
   void acceptActions(@NotNull String owner, @NotNull JsonNode row) {
-    if (!P4kReducedCells.unreadable(row, "").isEmpty()) {
+    if (!P4kReducedStatForms.unusable(Paths.WEAPON_ACTIONS, row).isEmpty()) {
       unreadActions.add(owner);
     }
     if (!P4kReducedWeaponActions.isPlaced(row)) {

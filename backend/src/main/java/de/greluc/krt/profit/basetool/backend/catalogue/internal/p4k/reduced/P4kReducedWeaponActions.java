@@ -193,7 +193,7 @@ final class P4kReducedWeaponActions {
    * @return {@code false} when a cell other than a value of one action cannot be read
    */
   static boolean isPlaced(@NotNull JsonNode row) {
-    return P4kReducedCells.unreadable(row, "weaponActions").stream()
+    return P4kReducedStatForms.unusable(P4kReducedItemStats.Paths.WEAPON_ACTIONS, row).stream()
         .allMatch(path ->
             !path.equals(PAYLOAD)
                 && P4kReducedCells.isWithin(path, PAYLOAD)

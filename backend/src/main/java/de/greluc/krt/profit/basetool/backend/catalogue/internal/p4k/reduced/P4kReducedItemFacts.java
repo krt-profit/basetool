@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedItemStats.Paths;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedStatEvidence.Evidence;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -31,8 +32,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -257,6 +261,12 @@ final class P4kReducedItemFacts {
           deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_BIOCHEMICAL, "biochemical"),
           deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_STUN, "stun"));
 
+  /** The field of a vehicle armour row holding its damage. */
+  private static final String DAMAGE_MULTIPLIER = "damageMultiplier";
+
+  /** The field of a vehicle armour's damage holding its total. */
+  private static final String DAMAGE_TOTAL = "damageTotal";
+
   /** The kind of a vehicle armour's damage that states a multiplier per damage type. */
   private static final String DAMAGE_INFO = "info";
 
@@ -302,6 +312,41 @@ final class P4kReducedItemFacts {
     Read() {
       this(new EnumMap<>(GameItemFact.class), EnumSet.noneOf(GameItemFact.class));
     }
+  }
+
+  /**
+   * Lists the numbers the facts are read from.
+   *
+   * @return the field paths by dataset path, the entries of a list named by {@code []}
+   */
+  @NotNull
+  @Unmodifiable
+  static Map<String, List<String>> numberPaths() {
+    return Map.of(
+        Paths.SHIELDS,
+        Stream.concat(
+                paths("", SHIELD_FIELDS),
+                Stream.of(RESISTANCE, ABSORPTION)
+                    .flatMap(
+                        ranges -> Stream.of(ranges.name() + "[].min", ranges.name() + "[].max")))
+            .toList(),
+        Paths.QUANTUM_DRIVES,
+        paths("", QUANTUM_FIELDS).toList(),
+        Paths.RESISTANCE_MACROS,
+        Stream.concat(paths("", ARMOR_FIELDS), paths("", ARMOR_MITIGATIONS)).toList(),
+        Paths.VEHICLE_ARMOR,
+        Stream.of(
+                paths("", VEHICLE_ARMOR_SIGNALS),
+                paths("", VEHICLE_ARMOR_FIELDS),
+                paths(DAMAGE_MULTIPLIER + ".", VEHICLE_ARMOR_DAMAGE_MULTIPLIERS),
+                Stream.of(DAMAGE_MULTIPLIER + "." + DAMAGE_TOTAL))
+            .flatMap(Function.identity())
+            .toList());
+  }
+
+  @NotNull
+  private static Stream<String> paths(@NotNull String prefix, @NotNull List<Field> fields) {
+    return fields.stream().map(field -> prefix + String.join(".", field.path()));
   }
 
   /**
@@ -482,7 +527,7 @@ final class P4kReducedItemFacts {
     Read read = new Read();
     readFields(row, VEHICLE_ARMOR_SIGNALS, read);
     readFields(row, VEHICLE_ARMOR_FIELDS, read);
-    JsonNode damage = P4kReducedCells.field(row, "damageMultiplier");
+    JsonNode damage = P4kReducedCells.field(row, DAMAGE_MULTIPLIER);
     String kind = P4kReducedCells.text(damage.get("kind"));
     if (DAMAGE_INFO.equals(kind)) {
       readFields(damage, VEHICLE_ARMOR_DAMAGE_MULTIPLIERS, read);
@@ -490,7 +535,7 @@ final class P4kReducedItemFacts {
       putIfFinite(
           read,
           GameItemFact.VEHICLE_ARMOR_DAMAGE_TOTAL,
-          P4kReducedCells.field(damage, "damageTotal"));
+          P4kReducedCells.field(damage, DAMAGE_TOTAL));
     }
     return read;
   }

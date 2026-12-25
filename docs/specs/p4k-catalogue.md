@@ -163,7 +163,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 
 ### REQ-P4K-003 — the import reads the contract's additive rules and nothing of the old formats
 
-- **Unknown kinds and fields are ignored**, as the contract's additive rule allows.
+- **Unknown kinds and fields are ignored**, as the contract's additive rule allows. This speaks of
+  whole record kinds and of additional fields, never of a part of a list that is read whole: an
+  entry of a kind the import does not know is a part it cannot read.
 - **An unknown value of a closed value set reads as `null`** (a new `playability`, `itemClass`,
   `vehicleKind`, shop `kind`, …). For an item or a ship that means the review list (REQ-P4K-009),
   never seeding. The change report counts the unknown values per field.
@@ -175,22 +177,40 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   none; `unreadable`, `unsupported` and `invalid` say that it states one the catalogue cannot give.
   In every kind such a cell keeps the stored value and is one `UNKNOWN_VALUE` row with the new value
   `unreadable`, in a preview and for a new row too. A text id the text tables do not hold is such a
-  cell. A field its row lacks says nothing: the stored value stays, unreported. So do, without a
-  row of the report, the cells of a commodity, a manufacturer and a blueprint category and the names
-  and descriptions of an item, a ship and a starmap object. A title, description, mission type or
+  cell. A field its row lacks says nothing: the stored value stays, unreported, except the default
+  mounts of an item, which are then reported as unreadable. So stay, without a row of the report, the
+  cells of a commodity, a manufacturer and a blueprint category, the name and description of a ship and
+  a starmap object and the description of an item. A title, description, mission type or
   contractor of a contract stated as absent keeps the stored text too. A record link whose text is no GUID is
   an unreadable cell as well, and a ship whose base record is such a link is taken neither for a base
-  nor for a variant of its own. A loadout holding a port whose item cannot be read leaves its owner's
-  stored tree as it is.
-- **A number its column cannot hold** is one the import cannot read, as the cargo of a ship beyond seven
-  digits before the point; one such cell never ends the run.
+  nor for a variant of its own. A loadout is read whole or not at all: one port with a value nobody can
+  read, be it its item, its sizes, types, flags, tags or its own ports, leaves its owner's stored tree
+  as it is, and the report names the first such field once. The fuel capacities worked out from such a
+  loadout stay as well.
+- **A value its column cannot hold** is one the import cannot read, as the cargo of a ship beyond seven
+  digits before the point or a shop's star system longer than 64 characters. The column's mapping
+  tells the limit (`P4kColumnLimits`). A number is read without losing a digit: a fraction or a
+  number out of range is unread where a whole number is expected, and so is `NaN`. One such cell
+  never ends the run.
 - **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
   the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
-  read. A text id the text tables do not hold and a GUID that is none make an entry unreadable too.
+  read. A text id the text tables do not hold, a GUID that is none, a value of another type and an
+  entry that is no object make an entry unreadable too. An entry that only lacks a field leaves the
+  stored list as it is, unreported.
+- **A stat value of another form is unread.** An item's stats, facts and fire modes come from rows whose
+  fields each have one form: a number, a whole number, a text, a flag, a list, an object or a link
+  (`P4kReducedStatForms`). A value of another form, a plain `null` in place of a list's entry and a
+  linked ammunition or resistance macro the catalogue does not list leave every value of that source as
+  it is stored, and the report names the field. A typed number that says it is not finite states no
+  value, and an entry whose cell states none is an empty place, as the free slot of a multi-tool.
+- **Not covered** are two cases p4kx rules out: a field missing altogether inside a nested value, which
+  can read as a value the source leaves out, and a link to a manufacturer or a commodity whose own GUID
+  cannot be read, which reads as a link to no record. Only a field missing from a row itself, or from an
+  entry of a list or a recipe that is read whole, keeps the stored value.
 - **A recipe is read whole or not at all.** A value of the tier's costs that cannot be read or used, as
   a number that is not finite, a fraction of a unit or a number out of range, a cost the tier names but
-  no row states, a line without a kind, one without the GUID of its resource or item, or one whose
+  no row states, a line without a kind, one of a kind the import does not know, one without the GUID of its resource or item, or one whose
   quantity times its multiplier, slot or place its column cannot hold keeps the
   stored recipe and dismantle returns and reports both columns. So does a field its row lacks: every
   part of the tier has to state the fields of its kind, a selection its count, name and options, a
@@ -243,6 +263,15 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   their cell cannot be read, and preview and APPLY report the column; a value and a list the source
   leaves out are cleared.
 - [x] A contract or a ship the run creates reports the cells it cannot read.
+- [x] From one valid catalogue with a row in every dataset the reader maps, every place the reader
+  reads is changed in turn: a field of a row left out, `null`, unreadable, of another type, a fraction,
+  `1e30`, beyond a `long`, `NaN`, negative, an unknown word, a text of 5,000 characters, a list with one
+  bad entry. After the import of the valid catalogue each run ends, its preview reports what its APPLY
+  reports, and a value the import cannot use replaces no stored value and is no reason to write one
+  without a report row.
+- [x] A blueprint with a cost line or a modifier range of an unknown kind keeps its recipe and
+  dismantle returns, and preview and APPLY name the blueprint; a new blueprint with one stays without a
+  recipe.
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The reduced
@@ -252,8 +281,9 @@ output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableValueImportTest`,
-`P4kUnreadableCellImportTest`,
-`P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
+`P4kUnreadableCellImportTest`, `P4kGeneratedFaultImportTest`, `P4kReducedEntryTest`,
+`P4kReducedStatFormsTest`,
+`P4kColumnLimitsTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
 
 ### REQ-P4K-082 — the reduced Basetool catalogue fills the import's model
