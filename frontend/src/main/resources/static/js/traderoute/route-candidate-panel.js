@@ -193,6 +193,12 @@ export class CandidatePanel {
         if (!asked?.appended || !found || found.withOnwardFlight) return null;
         if (asked.request.roundTrip) return routeText('candidate.one.roundTrip');
         return routeText(
+    /** @returns {string | null} the end terminal the new stop comes right before, or null for none */
+    target() {
+        const { appended, request } = this.asked ?? {};
+        return (appended && this.choices.terminal(request?.endTerminalId)?.name) || null;
+    }
+
             asked.request.endTerminalId ? 'candidate.one.end' : 'candidate.one.limit',
             this.choices.limits.routeStops,
         );
@@ -289,3 +295,4 @@ export class CandidatePanel {
         );
     }
 }
+                          target: this.target(),

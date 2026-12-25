@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TravelLegTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ExtraTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.OnwardHop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.StopSuggestion;
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,7 @@ class StopChoices {
   private final RouteDescriber describer;
   private final RouteDiffer differ;
   private final TradeCatalogueLabels labels;
+  private final Clock clock;
 
   /**
    * Describes the terminals for a further stop (REQ-TRADE-053 to REQ-TRADE-055, REQ-TRADE-061).
@@ -81,11 +83,13 @@ class StopChoices {
             found.stream().map(stop -> ComputedRoute.of(stop.route(), legs)).toList(),
             edit.request());
     RouteNames names = namesOf(found);
+    Set<UUID> expired = edit.request().data().expiredTerminalsAt(clock.instant());
     List<Choice> choices =
         IntStream.range(0, found.size())
             .mapToObj(index ->
                 new Choice(
-                    found.get(index), candidate(found.get(index), routes.get(index), edit, names)))
+                    found.get(index),
+                    candidate(found.get(index), routes.get(index), edit, names, expired)))
             .toList();
     return new TradeRouteCandidates(
         now,
@@ -163,7 +167,8 @@ class StopChoices {
       @NotNull StopSuggestion suggestion,
       @NotNull TradeRoute route,
       @NotNull PreparedEdit edit,
-      @NotNull RouteNames names) {
+      @NotNull RouteNames names,
+      @NotNull Set<UUID> expired) {
     TradeRouteStop stop = route.stops().get(Objects.requireNonNull(edit.inputs().position()));
     List<TradeRouteChangeLine> lines = changes(route, edit);
     return new TradeRouteCandidate(
@@ -175,7 +180,8 @@ class StopChoices {
         suggestion.onward() == null ? null : describe(suggestion.onward(), names),
         soldAt(stop, lines, line -> wasLoaded(line, lines)),
         soldAt(stop, lines, line -> !wasLoaded(line, lines)),
-        (int) lines.stream().filter(StopChoices::isChangedPurchase).count());
+        (int) lines.stream().filter(StopChoices::isChangedPurchase).count(),
+        expired.contains(stop.terminalId()));
   }
 
   /** Compares the cargo with the one before; without a base nothing counts as changed. */

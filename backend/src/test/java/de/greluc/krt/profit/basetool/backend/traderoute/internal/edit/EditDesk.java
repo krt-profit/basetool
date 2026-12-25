@@ -50,6 +50,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -87,7 +89,8 @@ final class EditDesk {
                 new RouteComputation(properties),
                 describer,
                 differ,
-                new StopChoices(describer, differ, world)),
+                new StopChoices(
+                    describer, differ, world, Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC))),
             jobs);
   }
 

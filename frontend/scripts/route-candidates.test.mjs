@@ -55,6 +55,7 @@ function list(candidates, extra = {}) {
             taken: new Set(),
             verb: 'candidate.append',
             holding: false,
+            target: null,
             ...extra,
         }),
     );
@@ -133,11 +134,59 @@ test('the marks of a line name what the member should know', () => {
     for (const mark of [
         'candidate.overTime',
         'candidate.reachesMinimum',
-        'marker.stale',
+        'marker.staleDays',
         'violation.TERMINAL_EXCLUDED',
     ]) {
         assert.ok(text.includes(mark), mark);
     }
+});
+
+/** Builds a ranking of one terminal with these trades. */
+const trading = (trades, extra = {}) =>
+    found({ upToHere: [candidate('a', { stop: stop('a', trades), ...extra })] });
+
+/** Names the instant some days and an hour ago. */
+const daysAgo = (days) => new Date(Date.now() - (days * 24 + 1) * 3_600_000).toISOString();
+
+test('an outdated price names the days of the oldest one', () => {
+    const stale = (days) => trade('SALE', { age: 'STALE', reportedAt: daysAgo(days) });
+
+    const text = list(trading([stale(9), stale(12), trade('PURCHASE')]));
+
+    assert.match(text, /marker\.staleDays&lt;12\|/);
+    assert.doesNotMatch(text, /marker\.staleDays&lt;9/);
+    assert.doesNotMatch(list(trading([trade('SALE')])), /marker\.stale/);
+});
+
+test('a terminal whose prices all expired says so', () => {
+    const forced = [candidate('a', { stop: stop('a', []), pricesExpired: true })];
+
+    assert.match(list(found({ forced })), /marker\.expired/);
+    assert.doesNotMatch(list(found()), /marker\.expired/);
+});
+
+test('a commodity below 75 percent availability is marked and its lines name the value', () => {
+    const rated = (value, extra = {}) => ({ value, members: 4, conclusive: true, ...extra });
+
+    const low = list(trading([trade('SALE', { availability: rated(74.4) })]));
+    const enough = list(trading([trade('SALE', { availability: rated(75) })]));
+    const few = list(
+        trading([trade('SALE', { availability: rated(20, { members: 1, conclusive: false }) })]),
+    );
+
+    assert.match(low, /marker\.availability&lt;74\|Gold/);
+    assert.match(low, /candidate\.sells.*rating\.availability&lt;74.*rating\.members&lt;4/s);
+    assert.doesNotMatch(enough, /marker\.availability/);
+    assert.match(enough, /rating\.availability&lt;75/);
+    assert.match(few, /marker\.availability&lt;20\|Gold.*marker\.fewReports.*candidate\.reasons/s);
+    assert.doesNotMatch(list(trading([trade('SALE')])), /availability/);
+});
+
+test('with an end terminal the purchases name what they are for', () => {
+    const buying = trading([trade('PURCHASE')]);
+
+    assert.match(list(buying, { target: 'Terminal c' }), /candidate\.buysFor&lt;Terminal c\|/);
+    assert.match(list(buying), /candidate\.buys&lt;/);
 });
 
 test('held cargo names what moves, cargo planned anew how many lines change', () => {

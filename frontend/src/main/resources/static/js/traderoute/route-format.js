@@ -25,6 +25,7 @@ export const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 export const HOURS_PER_DAY = 24;
 const MILLIS_PER_MINUTE = 60_000;
+export const MILLIS_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR * MILLIS_PER_MINUTE;
 const METRES_PER_KILOMETRE = 1_000;
 const METRES_PER_GIGAMETRE = 1_000_000_000;
 /** From this distance on a way is written in Gm. */
@@ -138,4 +139,15 @@ export function age(instant, now = Date.now()) {
     return hours < HOURS_PER_DAY
         ? routeText('age.hours', hours)
         : routeText('age.days', Math.floor(hours / HOURS_PER_DAY));
+}
+
+/**
+ * Counts the whole days since something was.
+ *
+ * @param {string} instant the ISO instant
+ * @param {number} [now] the current time in milliseconds
+ * @returns {number} the days, none for a time to come
+ */
+export function daysSince(instant, now = Date.now()) {
+    return Math.max(0, Math.floor((now - Date.parse(instant)) / MILLIS_PER_DAY));
 }

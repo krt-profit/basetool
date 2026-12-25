@@ -134348,6 +134348,9 @@
           "stop" : {
             "$ref" : "#/components/schemas/TradeRouteStop"
           }
+          "pricesExpired" : {
+            "type" : "boolean"
+          },
         }
       },
       "TradeRouteCandidates" : {

@@ -1343,7 +1343,10 @@ need the plan itself, so they wait until the route is planned anew.
   lohnender Weiterflug"), Δ Gewinn, Δ Dauer, aUEC/h (Gewinn where the rank value is already aUEC/h),
   danger and bugs as means ("?" below the minimum count), "Anhängen" and an expand toggle.
 - Marks: erzwungen, verletzt Filter, über Zeitlimit, erreicht Mindestgewinn, "Preis veraltet · n
-  Tage" or "Preis abgelaufen", "Verfügbarkeit n % · Ware" below 75 %.
+  Tage" with the age of the oldest stale price, "Preis abgelaufen", "Verfügbarkeit n % · Ware" below
+  75 %, with "wenige Meldungen" below the minimum count. An expired price never enters a route
+  (REQ-TRADE-004), so "Preis abgelaufen" stands at a missing forced terminal whose every price is
+  expired.
 - Expanded:
   - **"Verkauft hier":** each commodity from the hold the plan sells there, with SCU, price,
     revenue, "Nachfrage unbekannt" and availability;
@@ -1357,7 +1360,12 @@ need the plan itself, so they wait until the route is planned anew.
 
 **Acceptance**
 
-- [ ] The onward hop is marked as an estimate; the reasons match the cargo plan the choice yields.
+- [x] The onward hop is marked as an estimate; the reasons match the cargo plan the choice yields.
+- [x] An outdated price names its days, an availability below 75 % its commodity, and a forced
+  terminal with nothing but expired prices says so.
+
+**Enforced by:** `RouteChoicesTest`, `:frontend:testRouteCandidatesJs`,
+`:frontend:testRouteAddStopJs`
 
 #### REQ-TRADE-056 — Appending holds the earlier cargo by default
 

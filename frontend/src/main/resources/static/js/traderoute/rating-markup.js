@@ -20,13 +20,11 @@
 /** Draws what members say about places, terminals and commodities (REQ-TRADE-124 to REQ-TRADE-127). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { decimal } from '/js/traderoute/route-format.js';
+import { decimal, MILLIS_PER_DAY } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { OwnReport, RatingAggregate, RatingScale } from '/js/traderoute/rating-objects.js' */
-
-const MILLIS_PER_DAY = 86_400_000;
 
 /**
  * The tone of each reported availability in percent.
@@ -99,6 +97,19 @@ export function rated(scale, rating) {
  */
 export function aggregateText(rating) {
     return krtHtml`<strong>${valueOf(rating)}</strong> <span class="text-muted">(${basisOf(rating)})</span>${
+        rating.conclusive ? '' : krtHtml` ${marker('fewReports')}`
+    }`;
+}
+
+/**
+ * Renders how reliable members found a stock or demand.
+ *
+ * @param {RatingAggregate | null | undefined} rating the aggregate
+ * @returns {KrtHtml | null} the percentage with its members, or null without a report
+ */
+export function availabilityText(rating) {
+    if (!rating) return null;
+    return krtHtml`<span>${routeText('rating.availability', decimal(rating.value ?? 0))} (${countText('rating.members', rating.members ?? 0)})</span>${
         rating.conclusive ? '' : krtHtml` ${marker('fewReports')}`
     }`;
 }

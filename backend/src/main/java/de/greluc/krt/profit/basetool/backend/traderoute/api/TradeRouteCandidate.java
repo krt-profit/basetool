@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param movedSales the sales that move to it from an earlier stop
  * @param addedPurchases what earlier stops load in addition for it
  * @param changedLines how many purchases with their sales change before it
+ * @param pricesExpired whether every price of the terminal is too old for a route (REQ-TRADE-004)
  */
 public record TradeRouteCandidate(
     @NotNull TradeRouteStop stop,
@@ -48,7 +49,8 @@ public record TradeRouteCandidate(
     @Nullable TradeRouteOnwardHop onward,
     @NotNull @Unmodifiable List<TradeRouteChangeLine> movedSales,
     @NotNull @Unmodifiable List<TradeRouteChangeLine> addedPurchases,
-    int changedLines) {
+    int changedLines,
+    boolean pricesExpired) {
 
   /** Copies the lists. */
   public TradeRouteCandidate {

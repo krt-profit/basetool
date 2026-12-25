@@ -29,6 +29,7 @@ const TINTS = {
     estimated: 'info',
     demandUnknown: 'info',
     stale: 'warning',
+    expired: 'danger',
     violates: 'warning',
     fewReports: 'muted',
     own: 'info',
