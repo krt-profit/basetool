@@ -36,8 +36,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class StarmapObjectMoverColumnsTest {
 
   /** The columns that belong to the row itself. */
-  private static final List<String> ROW_COLUMNS =
-      List.of("id", "version", "created_at", "updated_at");
+  private static final List<String> ROW_COLUMNS = List.of("id", "version", "updated_at");
 
   @Autowired private JdbcTemplate jdbc;
 

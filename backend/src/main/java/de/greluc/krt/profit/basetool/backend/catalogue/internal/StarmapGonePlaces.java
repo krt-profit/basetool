@@ -23,12 +23,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.St
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
@@ -83,18 +81,29 @@ final class StarmapGonePlaces {
     if (place == null) {
       return false;
     }
-    Held entry =
-        held.computeIfAbsent(
-            place.getLocationId(),
-            _ -> new Held(place, new ArrayList<>(), new TreeSet<>(), new HashSet<>()));
-    entry.rows().add(row);
-    if (!row.manual()) {
-      run.decide(row).found().stream()
-          .filter(guid -> !gone.contains(guid))
-          .forEach(entry.matches()::add);
-      entry.doubtful().addAll(run.doubtful(row));
-    }
+    held.computeIfAbsent(place.getLocationId(), _ -> new Held(place, new ArrayList<>()))
+        .matches()
+        .add(match(row, run));
     return true;
+  }
+
+  /**
+   * Matches a row that is held back.
+   *
+   * @param row the row
+   * @param run decides the objects the row matches
+   * @return the match; the link of a row an admin linked stays the admin's
+   */
+  @NotNull
+  private Match match(@NotNull StarmapPlaceRow row, @NotNull StarmapLinkRun run) {
+    if (row.manual()) {
+      return new Match(row, Set.of(), null);
+    }
+    Set<UUID> found =
+        run.decide(row).found().stream()
+            .filter(guid -> !gone.contains(guid))
+            .collect(Collectors.toUnmodifiableSet());
+    return new Match(row, found, run.certain(row));
   }
 
   /**
@@ -109,68 +118,91 @@ final class StarmapGonePlaces {
   }
 
   /**
-   * Finds the new object each place follows its station to: the only one its rows match, when it
-   * carries no storage place, no other place matches it and no other object may match the rows by a
-   * fact the catalogue does not give.
+   * Finds the object each place may follow its station to: the one every row of the place matches
+   * beyond doubt, when it carries no storage place, no other place matches it and no other row of
+   * the same tables links to it.
    *
    * @param carriers the GUIDs of the objects a storage place sits on
-   * @return the new object's GUID by place
+   * @param run the run, with the other cities and space stations recorded
+   * @return the object's GUID by place
    */
   @NotNull
   @Unmodifiable
-  Map<UUID, UUID> successors(@NotNull Set<UUID> carriers) {
+  Map<UUID, UUID> successors(@NotNull Set<UUID> carriers, @NotNull StarmapLinkRun run) {
     Map<UUID, Long> claims =
         held.values().stream()
-            .flatMap(entry -> entry.matches().stream())
+            .flatMap(entry ->
+                entry.matches().stream().flatMap(match -> match.found().stream()).distinct())
             .collect(Collectors.groupingBy(guid -> guid, Collectors.counting()));
     Map<UUID, UUID> successors = new HashMap<>();
     held.forEach((place, entry) -> {
-      UUID match = entry.onlyMatch();
-      if (match != null && claims.getOrDefault(match, 0L) == 1L && !carriers.contains(match)) {
-        successors.put(place, match);
+      UUID agreed = entry.agreed();
+      if (agreed != null
+          && claims.getOrDefault(agreed, 0L) == 1L
+          && !carriers.contains(agreed)
+          && entry.rows().stream().noneMatch(row -> run.isLinked(row.kind(), agreed))) {
+        successors.put(place, agreed);
       }
     });
     return Map.copyOf(successors);
   }
 
   /**
+   * What a row held back matches.
+   *
+   * @param row the row
+   * @param found the GUIDs of the objects it matches
+   * @param certain the GUID of the one that is the row's beyond doubt, or {@code null}
+   */
+  record Match(
+      @NotNull StarmapPlaceRow row,
+      @NotNull @Unmodifiable Set<UUID> found,
+      @Nullable UUID certain) {}
+
+  /**
    * A place without its object.
    *
    * @param place the place
-   * @param rows its city and space-station rows, the city first
-   * @param matches the GUIDs of the objects the rows match
-   * @param doubtful the GUIDs of the objects that may match by a fact the catalogue does not give
+   * @param matches what its city and space-station rows match, the city first
    */
-  record Held(
-      @NotNull StationStoragePlaceRow place,
-      @NotNull List<StarmapPlaceRow> rows,
-      @NotNull Set<UUID> matches,
-      @NotNull Set<UUID> doubtful) {
+  record Held(@NotNull StationStoragePlaceRow place, @NotNull List<Match> matches) {
 
     /**
-     * Returns the object the rows agree on; the link of a row an admin linked stays the admin's.
+     * Returns the rows of the place.
      *
-     * @return the only match, or {@code null}
+     * @return the rows, the city first
+     */
+    @NotNull
+    @Unmodifiable
+    List<StarmapPlaceRow> rows() {
+      return matches.stream().map(Match::row).toList();
+    }
+
+    /**
+     * Returns the object that is every row's beyond doubt.
+     *
+     * @return its GUID, or {@code null} when a row has none or another one
      */
     @Nullable
-    private UUID onlyMatch() {
-      return matches.size() == 1
-              && matches.containsAll(doubtful)
-              && rows.stream().noneMatch(StarmapPlaceRow::manual)
-          ? matches.iterator().next()
+    private UUID agreed() {
+      UUID first = matches.getFirst().certain();
+      return first != null && matches.stream().allMatch(match -> first.equals(match.certain()))
+          ? first
           : null;
     }
 
     /**
-     * Returns the row whose review case offers the matches.
+     * Returns the row whose review case offers the objects it matches.
      *
-     * @return the first row the import owns, or {@code null} without a match
+     * @return the first row that matches any, or {@code null} without a match
      */
     @Nullable
     StarmapPlaceRow reviewRow() {
-      return matches.isEmpty()
-          ? null
-          : rows.stream().filter(row -> !row.manual()).findFirst().orElse(null);
+      return matches.stream()
+          .filter(match -> !match.found().isEmpty())
+          .map(Match::row)
+          .findFirst()
+          .orElse(null);
     }
   }
 }

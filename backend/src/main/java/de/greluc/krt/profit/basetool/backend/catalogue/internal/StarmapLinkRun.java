@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +51,10 @@ final class StarmapLinkRun {
 
   /** The links of the rows decided so far, by row. */
   private final Map<UUID, UUID> linkByRow = new HashMap<>();
+
+  /** The objects the rows decided so far link to, by table. */
+  private final Map<StarmapPlaceKind, Set<UUID>> linkedObjects =
+      new EnumMap<>(StarmapPlaceKind.class);
 
   /**
    * Starts a run.
@@ -104,19 +110,18 @@ final class StarmapLinkRun {
   }
 
   /**
-   * Returns the objects that may be further candidates of a row but lack a fact the catalogue may
-   * state.
+   * Finds the object that is a row's beyond doubt ({@link StarmapCandidates#certain}).
    *
    * @param row a city or space station; the rows of the kinds before it must be recorded
-   * @return their GUIDs, none for a row whose star system links to no object
+   * @return the object's GUID, or {@code null} for none and for a row whose star system links to no
+   *     object
    */
-  @NotNull
-  @Unmodifiable
-  Set<UUID> doubtful(@NotNull StarmapPlaceRow row) {
+  @Nullable
+  UUID certain(@NotNull StarmapPlaceRow row) {
     Map<StarmapPlaceKind, Map<String, UUID>> links = linked.byKind();
     return row.starSystemLink(links) == null
-        ? Set.of()
-        : candidates.doubtful(row, row.linkedParents(links));
+        ? null
+        : candidates.certain(row, row.linkedParents(links));
   }
 
   /**
@@ -129,7 +134,19 @@ final class StarmapLinkRun {
     if (link != null) {
       linked.put(row, link);
       linkByRow.put(row.id(), link);
+      linkedObjects.computeIfAbsent(row.kind(), _ -> new HashSet<>()).add(link);
     }
+  }
+
+  /**
+   * Whether a row of a table decided so far links to an object.
+   *
+   * @param kind the table
+   * @param guid the object
+   * @return {@code true} when the object is taken in the table
+   */
+  boolean isLinked(@NotNull StarmapPlaceKind kind, @NotNull UUID guid) {
+    return linkedObjects.getOrDefault(kind, Set.of()).contains(guid);
   }
 
   /**

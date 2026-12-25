@@ -178,6 +178,7 @@ class StoragePlaceRelinkTest {
     objectRepository.saveAndFlush(facts);
     jdbc.update(
         "INSERT INTO starmap_storage_proposal_dismissal (starmap_object_id) VALUES (?)", targetId);
+    jdbc.update("UPDATE starmap_object SET created_at = TO_TIMESTAMP(0) WHERE id = ?", targetId);
 
     relink();
 
@@ -185,6 +186,7 @@ class StoragePlaceRelinkTest {
         .satisfies(moved -> {
           assertThat(moved.getAmenities()).containsExactly("Refinery");
           assertThat(moved.getDescription()).isEqualTo("Krt description");
+          assertThat(moved.getCreatedAt()).isEqualTo(Instant.EPOCH);
           assertThat(moved.getLargestShipSize()).isEqualTo(JumpTunnelSize.L);
           assertThat(moved.getBodyRadius()).isEqualTo(1000.0);
         });

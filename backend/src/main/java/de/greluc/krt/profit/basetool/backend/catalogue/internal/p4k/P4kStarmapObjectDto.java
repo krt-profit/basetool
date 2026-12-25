@@ -73,7 +73,7 @@ public record P4kStarmapObjectDto(
     implements P4kRecord {
 
   /** The number of coordinates of a position. */
-  private static final int AXES = 3;
+  public static final int AXES = 3;
 
   /**
    * Returns no name: the starmap name is a game text and stays out of every report row.
@@ -92,7 +92,7 @@ public record P4kStarmapObjectDto(
    * @return {@code true} for a name it states and cannot read or whose text it lacks
    */
   public boolean isNameUnread() {
-    return nameGap != null && nameGap.keepsStored();
+    return nameGap != null && nameGap.keepsStored() && P4kLocalisedText.enOf(name) == null;
   }
 
   /**

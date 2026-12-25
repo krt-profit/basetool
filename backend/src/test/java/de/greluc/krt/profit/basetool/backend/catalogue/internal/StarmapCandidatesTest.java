@@ -27,8 +27,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The keys a UEX location row finds its starmap object by, on the LIVE names the analysis of the
@@ -170,12 +173,40 @@ class StarmapCandidatesTest {
   }
 
   @Test
-  void aMatchBySpelling_isDoubtedByTheOtherSpellings_belowTheNearestLinkedParent() {
-    builder.add("Lorville Landing", "LandingZone", arcCorp);
-    UUID other = unread(builder.unplaced("Lorville Port", null, arcCorp), Fact.TYPE);
-    unread(builder.unplaced("Lorville Port", null, crusader), Fact.TYPE);
+  void onlyATypedMatchByOneOfTheRowsNames_isCertain() {
+    UUID landing = builder.add("Lorville Landing", "LandingZone", arcCorp);
+    assertThat(find(lorville(), arcCorp, stanton)).containsExactly(landing);
+    assertThat(certain(lorville(), arcCorp, stanton)).isNull();
 
-    assertThat(doubtful(lorville(), arcCorp, stanton)).containsExactly(other);
+    UUID moon = builder.add("Lorville", "Moon", arcCorp);
+    assertThat(find(lorville(), arcCorp, stanton)).containsExactly(moon);
+    assertThat(certain(lorville(), arcCorp, stanton)).isNull();
+
+    UUID lorville = builder.add("Lorville", "LandingZone", arcCorp);
+    assertThat(certain(lorville(), arcCorp, stanton)).isEqualTo(lorville);
+
+    builder.add("Lorville", "LandingZone", arcCorp);
+    assertThat(certain(lorville(), arcCorp, stanton)).isNull();
+  }
+
+  @ParameterizedTest
+  @EnumSource(Fact.class)
+  void aMatchWithAnUnconfirmedFact_isNotCertain(Fact fact) {
+    UUID lorville = builder.add("Lorville", "LandingZone", arcCorp);
+    builder.unread(lorville, fact);
+
+    assertThat(find(lorville(), arcCorp, stanton)).containsExactly(lorville);
+    assertThat(certain(lorville(), arcCorp, stanton)).isNull();
+  }
+
+  @Test
+  void aMatchBelowAnObjectTheRunDoesNotList_isNotCertain() {
+    UUID district = builder.add("District", "Manmade", arcCorp);
+    builder.unlisted(district);
+    UUID lorville = builder.add("Lorville", "LandingZone", district);
+
+    assertThat(find(lorville(), arcCorp, stanton)).containsExactly(lorville);
+    assertThat(certain(lorville(), arcCorp, stanton)).isNull();
   }
 
   @Test
@@ -208,6 +239,11 @@ class StarmapCandidatesTest {
   private UUID unread(@NotNull StarmapObject object, @NotNull Fact fact) {
     builder.unread(object.getP4kUuid(), fact);
     return object.getP4kUuid();
+  }
+
+  @Nullable
+  private UUID certain(@NotNull StarmapPlaceRow row, @NotNull UUID... scopes) {
+    return new StarmapCandidates(builder.build(), Set.of()).certain(row, List.of(scopes));
   }
 
   @NotNull

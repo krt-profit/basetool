@@ -69,6 +69,14 @@ public interface P4kImportRunRepository extends JpaRepository<P4kImportRun, UUID
   Optional<P4kImportRun> findFirstByOrderByAppliedAtDesc();
 
   /**
+   * Returns the first run applied after a time.
+   *
+   * @param appliedAt the time, itself excluded
+   * @return the run, empty when none followed
+   */
+  Optional<P4kImportRun> findFirstByAppliedAtAfterOrderByAppliedAt(Instant appliedAt);
+
+  /**
    * Returns the run applied last among those whose patch version is known, the comparison basis of
    * "P4K import due" (REQ-OBS-022).
    *

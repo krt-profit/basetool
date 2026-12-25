@@ -181,23 +181,39 @@ record P4kStarmapTree(
   }
 
   /**
-   * Whether an object's parent chain ends at an object whose parent the run could not find, so the
-   * object may lie below any other one.
+   * Tells whether an object lies below another one, as far as the run confirms the parents between
+   * them.
    *
    * @param guid the object
-   * @return {@code true} for a chain with an open end
+   * @param ancestor the presumed ancestor
+   * @return the object's place; {@link Reach#OPEN} when the parent chain passes an object whose
+   *     parent the run does not confirm, or runs in a circle
    */
-  boolean isDetached(@NotNull UUID guid) {
+  @NotNull
+  Reach reach(@NotNull UUID guid, @NotNull UUID ancestor) {
     Set<UUID> visited = new HashSet<>();
     UUID current = guid;
-    while (visited.add(current)) {
+    while (!current.equals(ancestor)) {
+      StarmapMatchFacts object = facts.get(current);
+      if (!visited.add(current) || object == null || object.lacks(StarmapMatchFacts.Fact.PARENT)) {
+        return Reach.OPEN;
+      }
       UUID parent = parents.get(current);
       if (parent == null) {
-        StarmapMatchFacts root = facts.get(current);
-        return root != null && root.lacks(StarmapMatchFacts.Fact.PARENT);
+        return Reach.ELSEWHERE;
       }
       current = parent;
     }
-    return false;
+    return Reach.BELOW;
+  }
+
+  /** Where an object lies relative to a presumed ancestor. */
+  enum Reach {
+    /** Below the ancestor, or the ancestor itself. */
+    BELOW,
+    /** Below another root. */
+    ELSEWHERE,
+    /** Below the ancestor or elsewhere; the run does not confirm which. */
+    OPEN
   }
 }

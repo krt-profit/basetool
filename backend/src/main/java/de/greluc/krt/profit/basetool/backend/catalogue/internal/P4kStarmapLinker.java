@@ -71,6 +71,7 @@ public class P4kStarmapLinker {
   private final LocationRepository locationRepository;
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final P4kRunResolvedCases runResolvedCases;
+  private final StarmapNewcomers newcomers;
 
   /**
    * What the run's links mean for the storage places.
@@ -144,7 +145,7 @@ public class P4kStarmapLinker {
         }
       }
       if (kind == StarmapPlaceKind.SPACE_STATION) {
-        outcome = settle(gone, absence.marked() ? gone.successors(carriers) : Map.of(), pass);
+        outcome = settle(gone, successors(gone, carriers, pass), pass);
       }
     }
     if (context.isApply()) {
@@ -160,6 +161,28 @@ public class P4kStarmapLinker {
         outcome.moves(),
         outcome.reviewed(),
         uexStoragePlaceRows.newReferences(row -> placeByGuid.get(run.linkOf(row.id()))));
+  }
+
+  /**
+   * Finds the new object each place without its object follows its station to.
+   *
+   * @param gone the places and their rows
+   * @param carriers the GUIDs of the objects a storage place sits on
+   * @param pass the run's state, with every city and space station decided
+   * @return the object's GUID by place, none unless the run marks the vanished objects
+   */
+  @NotNull
+  private Map<UUID, UUID> successors(
+      @NotNull StarmapGonePlaces gone, @NotNull Set<UUID> carriers, @NotNull LinkPass pass) {
+    if (!pass.absence().marked()) {
+      return Map.of();
+    }
+    Map<UUID, UUID> successors = new HashMap<>(gone.successors(carriers, pass.run()));
+    successors
+        .entrySet()
+        .removeIf(entry ->
+            !newcomers.isNew(pass.tree(), entry.getValue(), pass.guidById().get(entry.getKey())));
+    return Map.copyOf(successors);
   }
 
   /**

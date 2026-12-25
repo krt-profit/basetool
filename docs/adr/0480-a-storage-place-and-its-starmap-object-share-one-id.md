@@ -34,6 +34,9 @@ unlinked, none shared its object and none was marked `reference_only`.
 3. **The place follows its station when the game changes the GUID.** When the old object is gone from
    a complete import and the UEX row matches exactly one new object without a place, the import puts
    the new GUID and game data on the place's row and keeps the id. Any other case is a review case.
+   Stock at the wrong place is the worst outcome, so the match must be beyond doubt: by one of the
+   row's names and its type, new against the vanished object, the same for the place's city and space
+   station, free, and confirmed by the catalogue in every fact (REQ-P4K-116).
 4. **An import neither clears nor moves the link of a place.** An administrator who relinks a station
    moves the place with it, after a confirmation.
 5. **`reference_only` is removed**, and with it `location.starmap_object_id`. Both columns go in the
@@ -44,7 +47,9 @@ unlinked, none shared its object and none was marked `reference_only`.
 ## Consequences
 
 - The map, a jump and a stock row name a place by one id, and a place always has an object to show.
-- Stock survives a GUID change of its station without an administrator, when the match is unique.
+- Stock survives a GUID change of its station without an administrator, when the match is beyond
+  doubt. A station that returns renamed, or beside an object the catalogue does not fully give, waits
+  for an administrator.
 - Nobody can store goods at a station UEX lists before the P4K import knows it. The owner accepted
   this; today it works at once. A warning fires when a live city or station has had no place for more
   than seven days.
