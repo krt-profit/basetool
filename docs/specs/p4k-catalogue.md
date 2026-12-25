@@ -225,7 +225,7 @@ An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts i
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.7.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableCellImportTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
@@ -3277,7 +3277,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.6`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.7`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*

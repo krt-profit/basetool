@@ -37,7 +37,7 @@ import tools.jackson.databind.node.ObjectNode;
  * The trimmed reduced LIVE catalogue the P4K import tests share, and ways to vary and compress it.
  *
  * <p>{@code p4k/catalogue-reduced-import-trimmed.json} is a subset of a real reduced LIVE export
- * (change 13220821) in the profile of p4kx 0.5.6 ({@code p4k/README.md}): the records the import
+ * (change 13220821) in the profile of p4kx 0.5.7 ({@code p4k/README.md}): the records the import
  * tests vary, with every row they are built from. Its loadouts are the player ship's with four of
  * its ports and the special ship's with one unresolved port; its one paint is an Avenger paint
  * whose item is not among its items; its four shops are described in {@link P4kShopFixtures}. Its
@@ -60,7 +60,7 @@ public final class P4kTestCatalogues {
 
   /**
    * The reduced fixture's classpath location: a trimmed reduced LIVE export in the profile of p4kx
-   * 0.5.6 that validates against {@code p4k/basetool-catalog-reduced.schema.json}.
+   * 0.5.7 that validates against {@code p4k/basetool-catalog-reduced.schema.json}.
    */
   public static final String REDUCED_FIXTURE = "/p4k/catalogue-reduced-live-trimmed.json";
 
