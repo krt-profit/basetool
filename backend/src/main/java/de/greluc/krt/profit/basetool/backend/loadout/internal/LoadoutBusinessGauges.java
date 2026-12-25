@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.BusinessGaugeSource;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.concurrent.atomic.AtomicLong;
@@ -35,8 +37,10 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
   private final LoadoutRepository loadouts;
   private final ActiveLoadoutRepository activeLoadouts;
   private final LoadoutConditionCounts conditionCounts;
+  private final ShareCodes shareCodes;
   private final AtomicLong total = new AtomicLong();
   private final AtomicLong active = new AtomicLong();
+  private final AtomicLong shared = new AtomicLong();
   private final AtomicLong stale = new AtomicLong();
   private final AtomicLong dormant = new AtomicLong();
 
@@ -44,6 +48,7 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
   public void register(@NotNull MeterRegistry registry) {
     registerState(registry, LoadoutMetricNames.STATE_TOTAL, total);
     registerState(registry, LoadoutMetricNames.STATE_ACTIVE, active);
+    registerState(registry, LoadoutMetricNames.STATE_SHARED, shared);
     registerState(registry, LoadoutMetricNames.STATE_STALE, stale);
     registerState(registry, LoadoutMetricNames.STATE_DORMANT, dormant);
   }
@@ -52,6 +57,7 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
   public void sample() {
     total.set(loadouts.count());
     active.set(activeLoadouts.countByLoadoutIdNotNull());
+    shared.set(shareCodes.count(ShareKind.LOADOUT));
     LoadoutConditionCounts.Counts counts = conditionCounts.current();
     stale.set(counts.stale());
     dormant.set(counts.dormant());

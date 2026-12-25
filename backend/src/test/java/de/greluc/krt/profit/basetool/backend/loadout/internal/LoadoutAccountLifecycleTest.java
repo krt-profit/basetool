@@ -148,7 +148,7 @@ class LoadoutAccountLifecycleTest {
     assertThat(rows).hasSize(before + 1);
     assertThat(rows.getLast())
         .containsEntry("event_type", "LOADOUTS_PURGED_ON_USER_DELETION")
-        .containsEntry("details", "loadouts=2");
+        .containsEntry("details", "loadouts=2 shares=0");
   }
 
   @Test

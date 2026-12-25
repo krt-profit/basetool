@@ -137,7 +137,7 @@ class ShipLoadoutEffectsTest {
         .singleElement()
         .asString()
         .contains("shipType")
-        .endsWith("loadouts=2 activeMarks=1");
+        .endsWith("loadouts=2 activeMarks=1 shares=0");
   }
 
   @Test
@@ -229,7 +229,7 @@ class ShipLoadoutEffectsTest {
     assertThat(details("HANGAR_SHIP_UPDATED"))
         .singleElement()
         .asString()
-        .endsWith("cause=CONCEPT_MARK loadouts=2 activeMarks=1");
+        .endsWith("cause=CONCEPT_MARK loadouts=2 activeMarks=1 shares=0");
   }
 
   @Test
@@ -252,7 +252,7 @@ class ShipLoadoutEffectsTest {
 
     assertGone(ship, active);
     assertThat(details("HANGAR_SHIP_DELETED"))
-        .containsExactly("detachedUnits=0 loadouts=2 activeMarks=1");
+        .containsExactly("detachedUnits=0 loadouts=2 activeMarks=1 shares=0");
     assertThat(fixtures.audits(member.getId())).hasSize(rows);
   }
 
@@ -276,7 +276,7 @@ class ShipLoadoutEffectsTest {
     assertGone(ship, active);
     assertGone(second, other);
     assertThat(details("HANGAR_EMPTIED"))
-        .containsExactly("ships=2 detachedUnits=0 loadouts=3 activeMarks=2");
+        .containsExactly("ships=2 detachedUnits=0 loadouts=3 activeMarks=2 shares=0");
   }
 
   @Test
@@ -300,7 +300,7 @@ class ShipLoadoutEffectsTest {
                     + " AND subject_id = ?",
                 String.class,
                 patchChange))
-        .endsWith("loadouts=1 activeMarks=1");
+        .endsWith("loadouts=1 activeMarks=1 shares=0");
   }
 
   @Test
@@ -330,7 +330,7 @@ class ShipLoadoutEffectsTest {
                 pledger.getId()))
         .last()
         .asString()
-        .endsWith("loadouts=1 activeMarks=1");
+        .endsWith("loadouts=1 activeMarks=1 shares=0");
 
     hangarService.addShip(pledger.getId(), request(null, concept, null));
     assertThat(service.view(pledger.getId(), loanerOf(pledger).getId()).loadouts()).isEmpty();

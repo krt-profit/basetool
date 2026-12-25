@@ -24,17 +24,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCode;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
+import de.greluc.krt.profit.basetool.backend.sharing.api.SharingBans;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -49,6 +55,8 @@ class ShareCodeServiceTest {
   @Autowired private ShareCodes shareCodes;
   @Autowired private ShareRepository shares;
   @Autowired private SharingBanRepository bans;
+  @Autowired private SharingBans sharingBans;
+  @Autowired private EntityManager entityManager;
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
 
@@ -96,6 +104,60 @@ class ShareCodeServiceTest {
     assertThat(shareCodes.codeOf(loadout)).isEmpty();
     assertThat(shareCodes.end(loadout)).isFalse();
     assertThat(shareCodes.share(loadout, owner)).isNotEqualTo(first);
+  }
+
+  @Test
+  void aShareHasAnIdOfItsOwn_thatEndsWithIt() {
+    ShareTarget route = new ShareTarget(ShareKind.ROUTE, UUID.randomUUID());
+    shareCodes.share(loadout, owner);
+    shareCodes.share(route, owner);
+
+    Map<UUID, UUID> first = shareCodes.shareIdsOf(ShareKind.LOADOUT, owner);
+    assertThat(first).containsOnlyKeys(loadout.id());
+    UUID id = first.get(loadout.id());
+    assertThat(id).isNotEqualTo(loadout.id());
+    assertThat(shareCodes.shareIdsOf(ShareKind.LOADOUT, List.of(loadout.id(), route.id())))
+        .isEqualTo(first);
+    assertThat(shareCodes.shareIdsOf(ShareKind.LOADOUT, List.of())).isEmpty();
+    assertThat(shareCodes.runs(ShareKind.LOADOUT, id)).isTrue();
+    assertThat(shareCodes.runs(ShareKind.ROUTE, id)).isFalse();
+
+    shareCodes.end(loadout);
+    shareCodes.share(loadout, owner);
+
+    assertThat(shareCodes.runs(ShareKind.LOADOUT, id)).isFalse();
+    assertThat(shareCodes.shareIdsOf(ShareKind.LOADOUT, owner)).doesNotContainValue(id);
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void noStatementOfThisModule_detachesTheEntitiesOfItsCaller(ShareKind kind) {
+    HangarFixtures hangar = HangarFixtures.of(context).withTag("ShareManaged" + kind);
+    User member = hangar.user("member");
+    Ship held = hangar.ship(member, hangar.shipType("Gladius", true));
+    UUID id = member.getId();
+    ShareTarget target = new ShareTarget(kind, UUID.randomUUID());
+    List<Runnable> writes =
+        List.of(
+            () -> shareCodes.end(target),
+            () -> shareCodes.endAll(kind, List.of(target.id())),
+            () -> shareCodes.endAll(kind, id),
+            () -> sharingBans.ban(id),
+            () -> sharingBans.lift(id));
+
+    for (Runnable write : writes) {
+      if (!shareCodes.isBanned(id)) {
+        shareCodes.share(target, id);
+      }
+      write.run();
+      assertThat(entityManager.contains(held)).isTrue();
+    }
+
+    held.setName("Written later");
+    entityManager.flush();
+    assertThat(
+            jdbc.queryForObject("SELECT name FROM ship WHERE id = ?", String.class, held.getId()))
+        .isEqualTo("Written later");
   }
 
   @Test

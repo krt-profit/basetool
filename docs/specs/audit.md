@@ -988,7 +988,7 @@ exhaustive domain switches carry the new case.
 > **Status: in progress** ([`hangar-loadouts.md`](hangar-loadouts.md), REQ-LOADOUT-045,
 > REQ-LOADOUT-046). Recorded today: `LOADOUT_CREATED`, `LOADOUT_DELETED`, `LOADOUT_LABEL_CHANGED`,
 > `LOADOUT_EQUIPMENT_CHANGED`, `LOADOUT_ACTIVE_CHANGED`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH` (`ships`, `members`, `patchChange`),
-> `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
+> `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` (`endedBy`: `OWNER` or `BAN`), `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
 > write it records.
 
 The coverage list gains the **Loadouts** area and entries in three existing areas:
@@ -1000,9 +1000,9 @@ The coverage list gains the **Loadouts** area and entries in three existing area
 - **Missionen**: the owner's choice of a loadout for a mission (`MISSION_UNIT_LOADOUT_CHOSEN`).
 - **Handelsrouten**: `SHARED_ROUTE_REVOKED` names a sharing ban as its cause.
 - **Hangar**: events that change, delete or end a ship or loaner carry the numbers of loadouts, active
-  marks and shares concerned: `loadouts` and `activeMarks` on `HANGAR_SHIP_UPDATED` (a type change or a
+  marks and shares concerned: `loadouts`, `activeMarks` and `shares` on `HANGAR_SHIP_UPDATED` (a type change or a
   concept mark), `HANGAR_SHIP_DELETED`, `HANGAR_EMPTIED`, `HANGAR_SHIPS_WIPED_BY_PATCH` and
-  `HANGAR_LOANERS_RECONCILED`, only when a loadout is concerned; the shares join with sharing.
+  `HANGAR_LOANERS_RECONCILED`, only when a loadout is concerned.
 
 **Deliberately not audited** (REQ-LOADOUT-046): writes of private notes (`LoadoutNoteService`), since a row would tell admins
 that they exist; making a report, since a row would outlive it with the reporter's name; an

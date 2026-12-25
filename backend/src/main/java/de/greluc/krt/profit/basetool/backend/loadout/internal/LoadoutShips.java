@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -59,6 +60,17 @@ class LoadoutShips {
   @NotNull
   Ship held(@NotNull UUID userId, @NotNull UUID shipId) {
     return Entities.require(ships.findHeldBy(shipId, userId), SHIP_NOT_FOUND);
+  }
+
+  /**
+   * Reads the ship of a loadout whoever holds it, for a reader its share code admits.
+   *
+   * @param loadout the loadout
+   * @return the ship, or nothing when it is gone
+   */
+  @NotNull
+  Optional<Ship> shared(@NotNull Loadout loadout) {
+    return ships.findById(loadout.getShipId());
   }
 
   /**

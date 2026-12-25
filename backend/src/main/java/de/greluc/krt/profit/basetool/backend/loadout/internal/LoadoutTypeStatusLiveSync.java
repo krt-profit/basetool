@@ -34,7 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Tells the open loadout pages of everyone who holds a ship of a type that became a concept ship or
- * stopped being one (REQ-LOADOUT-048): its loadouts start or stop to be dormant.
+ * stopped being one, and the open pages of its shared loadouts (REQ-LOADOUT-048): its loadouts
+ * start or stop to be dormant.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,6 +43,7 @@ public class LoadoutTypeStatusLiveSync implements ShipTypeStatusObserver {
 
   private final LoadoutRepository loadouts;
   private final LoadoutLiveSync liveSync;
+  private final LoadoutShares shares;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -54,6 +56,7 @@ public class LoadoutTypeStatusLiveSync implements ShipTypeStatusObserver {
             .toList();
     if (!moved.isEmpty()) {
       loadouts.findOwnersOfTypes(moved).forEach(liveSync::loadoutsChanged);
+      shares.changed(loadouts.findIdsOfTypes(moved));
     }
     return Map.of();
   }

@@ -89,6 +89,19 @@ record LoadoutEquipment(
     return new LoadoutEquipment(replacement, assignments, paintItemId);
   }
 
+  /**
+   * Forgets how the parts were obtained and crafted.
+   *
+   * @return the equipment with every part as if nothing were stated about it
+   */
+  @NotNull
+  LoadoutEquipment withoutProvenance() {
+    Map<String, SlotEntry> bare = new TreeMap<>();
+    entries.forEach((key, entry) ->
+        bare.put(key, entry.provenance() == null ? entry : entry.with(Provenance.UNKNOWN)));
+    return withEntries(bare);
+  }
+
   private static <T extends SlotSetting<T>> @NotNull Map<String, T> byKey(
       @NotNull Collection<T> settings) {
     Map<String, T> byKey = new TreeMap<>();

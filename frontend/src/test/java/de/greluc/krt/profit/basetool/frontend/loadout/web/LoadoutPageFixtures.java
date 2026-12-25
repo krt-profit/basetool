@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFlowsDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutResourcesDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSharingDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotGroup;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSumDto;
@@ -133,7 +134,8 @@ final class LoadoutPageFixtures {
                 "https://www.erkul.games/loadout/abc",
                 2L,
                 Instant.parse("2026-12-14T17:30:00Z"))),
-        List.of());
+        List.of(),
+        new LoadoutSharingDto(false, List.of()));
   }
 
   /** The values of a part that states none. */

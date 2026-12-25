@@ -272,6 +272,20 @@ public enum LiveSyncTopicClass {
       "loadouts", true, Set.of("loadouts"), false, "loadouts_own", null, null, null, null, true),
 
   /**
+   * Per-share room of a shared loadout with the section {@code share}, keyed by the share's own id,
+   * which is random, never the code, and told only by a read with the code; authorized by a read
+   * that answers while the share runs (REQ-LOADOUT-048).
+   */
+  LOADOUT_SHARE(
+      "loadout-share",
+      true,
+      Set.of("share"),
+      false,
+      "loadout_share",
+      "/api/v1/loadouts/shared/{id}/access",
+      null),
+
+  /**
    * Global admin room of the page „Loadout-Meldungen" with the section {@code bans}, authorized
    * locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend publishes into it when a
    * sharing ban was set or lifted (REQ-LOADOUT-048).

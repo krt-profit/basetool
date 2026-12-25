@@ -116,7 +116,7 @@ class HangarPatchWipeServiceTest {
     when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner.getId()));
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(ships);
     when(shipRemoval.remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS))
-        .thenReturn(new RemovedShips(1, new ShipLoadoutCount(3, 2)));
+        .thenReturn(new RemovedShips(1, new ShipLoadoutCount(3, 2, 1)));
 
     ShipWipeCount wiped = service.wipe(LIVE_AT, PATCH_CHANGE, "4.4");
 
@@ -136,7 +136,7 @@ class HangarPatchWipeServiceTest {
                 details.toString().contains("ships=2")
                     && details.toString().contains("owners=1")
                     && details.toString().contains("detachedUnits=1")
-                    && details.toString().endsWith("loadouts=3 activeMarks=2")));
+                    && details.toString().endsWith("loadouts=3 activeMarks=2 shares=1")));
     verify(liveSyncPublisher)
         .publishAfterCommit(
             LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner.getId()), List.of("ships"));

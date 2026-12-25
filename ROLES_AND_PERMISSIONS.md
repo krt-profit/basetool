@@ -1319,7 +1319,11 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 > [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, equips,
 > copies, renames, links, activates, calculates and deletes the loadouts of an own ship, moves its parts between slots and writes private notes on them
 > (`/api/v1/loadouts/**`, the page `/hangar/ships/{shipId}/loadouts`, `isAuthenticated()`,
-> the caller from the token); another member's ship or loadout answers `404`. Every signed-in member looks
+> the caller from the token); another member's ship or loadout answers `404`. The owner shares an own
+> loadout by code and ends the share (`/api/v1/loadouts/{loadoutId}/share`, `isAuthenticated()`), and an
+> admin lists, sets and lifts sharing bans (`/api/v1/loadouts/sharing-bans`, `ADMIN`). Every signed-in member with the code reads a shared loadout
+> and takes it over onto an own ship of the same type (`/api/v1/loadouts/shared`, `isAuthenticated()`);
+> only an admin reads the owner there. Every signed-in member looks
 > up a share code (`/api/v1/share-codes/lookup`, `isAuthenticated()`, 30 a minute per member,
 > REQ-TRADE-090). The other rows are the
 > target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,

@@ -70,6 +70,32 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<ShipLoadoutMark> findMarksHeldBy(
       @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
 
+  /** One row per loadout aliased {@code l} with its ship. */
+  String WITH_SHIP =
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutOfShip(
+        l.id, s.id, s.shipType.name)
+      FROM Loadout l JOIN Ship s ON s.id = l.shipId
+      """;
+
+  /**
+   * Lists the loadouts of some ships.
+   *
+   * @param shipIds the ships
+   * @return their loadouts
+   */
+  @Query(WITH_SHIP + " WHERE s.id IN :shipIds")
+  List<LoadoutOfShip> findLoadoutsOfShips(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Reads some loadouts with their ships.
+   *
+   * @param loadoutIds the loadouts
+   * @return those that exist
+   */
+  @Query(WITH_SHIP + " WHERE l.id IN :loadoutIds")
+  List<LoadoutOfShip> findLoadoutsWithShip(@Param("loadoutIds") Collection<UUID> loadoutIds);
+
   /**
    * Lists who holds some ships.
    *
@@ -87,6 +113,43 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
    */
   @Query("SELECT DISTINCT s.owner.id FROM Ship s WHERE s.shipType.id IN :shipTypeIds")
   List<UUID> findOwnersOfTypes(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
+
+  /**
+   * Reads the counter of a loadout's equipment as it is committed at present.
+   *
+   * @param loadoutId the loadout
+   * @return the counter, or nothing when the loadout is gone
+   */
+  @Query("SELECT l.equipmentVersion FROM Loadout l WHERE l.id = :loadoutId")
+  Optional<Long> findEquipmentVersion(@Param("loadoutId") UUID loadoutId);
+
+  /**
+   * Lists a member's ships of one type, loaners included, with their number of loadouts.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipTypeId the ship type
+   * @return the ships by name
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.TakeOverShipDto(
+        s.id, s.name, (SELECT count(l) FROM Loadout l WHERE l.shipId = s.id))
+      FROM Ship s WHERE s.owner.id = :ownerId AND s.shipType.id = :shipTypeId
+      ORDER BY s.name NULLS LAST, s.id
+      """)
+  List<TakeOverShipDto> findTakeOverShips(
+      @Param("ownerId") UUID ownerId, @Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Lists the loadouts on ships of some types.
+   *
+   * @param shipTypeIds the ship types
+   * @return the ids of the loadouts
+   */
+  @Query(
+      "SELECT l.id FROM Loadout l JOIN Ship s ON s.id = l.shipId"
+          + " WHERE s.shipType.id IN :shipTypeIds")
+  List<UUID> findIdsOfTypes(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
   /** One header per loadout aliased {@code l} on a ship aliased {@code s}. */
   String HEADERS =

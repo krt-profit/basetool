@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param loadouts the ship's loadouts, oldest first
  * @param needAttention the loadouts with a stale entry, a stale paint or a flagged quality, in the
  *     order of {@code loadouts} (REQ-LOADOUT-022)
+ * @param sharing which loadouts the owner shares by code (REQ-LOADOUT-037)
  */
 @DtoMirror
 public record ShipLoadoutsDto(
@@ -47,7 +48,8 @@ public record ShipLoadoutsDto(
     boolean carriesLoadouts,
     @NotNull ActiveLoadoutDto active,
     @NotNull @Unmodifiable List<LoadoutDto> loadouts,
-    @NotNull @Unmodifiable List<UUID> needAttention) {
+    @NotNull @Unmodifiable List<UUID> needAttention,
+    @NotNull LoadoutSharingDto sharing) {
 
   /**
    * Copies the lists.
@@ -59,6 +61,7 @@ public record ShipLoadoutsDto(
    * @param active which of them is active
    * @param loadouts the ship's loadouts
    * @param needAttention the loadouts with a stale entry
+   * @param sharing which loadouts are shared
    */
   public ShipLoadoutsDto {
     loadouts = List.copyOf(loadouts);

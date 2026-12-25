@@ -318,7 +318,7 @@ class LoadoutEquipmentServiceTest {
         .containsExactly("origin=CREATED entries=0", "origin=COPIED entries=2");
     assertThat(audits("LOADOUT_DELETED"))
         .extracting(row -> row.get("details"))
-        .containsExactly("entries=2");
+        .containsExactly("entries=2 shared=false");
     assertThat(view()).isEqualTo(source);
   }
 

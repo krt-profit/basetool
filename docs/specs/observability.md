@@ -2813,7 +2813,7 @@ counters carry a bounded `topic_class` label (one of the `LiveSyncTopicClass` la
 `materialboard`, `inventory_all`, since #1235 `missions_list`, `refinery_queue`, `members_roster`,
 the role tab's `member`,
 `org_structure`, since #1238 `refinery_order`, and since WP 4.4 of the exchange epic the personal
-`hangar_own` and `blueprints_own`, the personal loadouts room `loadouts_own` (REQ-LOADOUT-048), the personal standings room `reputation_own` (REQ-REP-006), the unit standings room `reputation_units` (REQ-REP-007), the unit template room `mission_templates` (REQ-MISSION-035),
+`hangar_own` and `blueprints_own`, the personal loadouts room `loadouts_own`, the room of a shared loadout `loadout_share` and the admin room `loadout_admin` (REQ-LOADOUT-048), the personal standings room `reputation_own` (REQ-REP-006), the unit standings room `reputation_units` (REQ-REP-007), the unit template room `mission_templates` (REQ-MISSION-035),
 and the unit hangar rooms `hangar_unit` and `hangar_units`,
 ADR-0260, the admin dashboard room `admin_dashboard`, ADR-0328, the member catalogue room
 `catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, and the admin patch-change room `patch_change` of REQ-PATCH-008), and
@@ -5493,8 +5493,8 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
 
-> [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `stale` and `dormant` is
-> sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
+> [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `shared`, `stale` and
+> `dormant` is sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
 > `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
 > `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`, and `basetool_sharing_bans` is
 > sampled by `SharingBusinessGauges`. The operations dashboard shows the loadouts, the lookups and the

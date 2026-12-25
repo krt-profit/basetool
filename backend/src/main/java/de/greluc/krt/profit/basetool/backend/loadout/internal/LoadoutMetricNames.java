@@ -43,6 +43,9 @@ public final class LoadoutMetricNames {
   /** The state label that counts the loadouts marked active. */
   public static final String STATE_ACTIVE = "active";
 
+  /** Value of {@link #TAG_STATE}: the loadouts their owners share by code. */
+  public static final String STATE_SHARED = "shared";
+
   /** The state label that counts the loadouts with an entry or a paint that no longer holds. */
   public static final String STATE_STALE = "stale";
 

@@ -300,6 +300,8 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `hangar.api.HangarProblemCode` (`HANGAR_LOANER_WRITE_REFUSED`, REQ-HANGAR-035;
   `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036),
   `sharing.api.SharingProblemCode` (`SHARING_BANNED`, `409`, REQ-LOADOUT-042),
+  `loadout.api.LoadoutTakeOverProblemCode` (`LOADOUT_SHARE_OF_OTHER_SHIP_TYPE` and
+  `LOADOUT_SHARE_STALE`, `409`, REQ-LOADOUT-039),
   `loadout.api.LoadoutProblemCode` (`LOADOUT_LIMIT_REACHED`, `LOADOUT_NAME_TAKEN`, REQ-LOADOUT-001;
   `LOADOUT_SHIP_TYPE_CARRIES_NONE`, REQ-LOADOUT-014; the limits `LOADOUT_NAME_NOT_ALLOWED`,
   `LOADOUT_LINK_NOT_ALLOWED`, `LOADOUT_NOTE_NOT_ALLOWED`, `LOADOUT_VERSION_MISSING`,

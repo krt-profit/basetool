@@ -75,7 +75,7 @@ public interface SharingBanRepository extends JpaRepository<SharingBanRow, UUID>
    * @param userId the member
    * @return {@code 1} when the ban was stored, {@code 0} when the member was banned already
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Modifying(flushAutomatically = true)
   @Query(
       value = "INSERT INTO sharing_ban (user_id) VALUES (:userId) ON CONFLICT (user_id) DO NOTHING",
       nativeQuery = true)
@@ -87,7 +87,7 @@ public interface SharingBanRepository extends JpaRepository<SharingBanRow, UUID>
    * @param userId the member
    * @return {@code 1} when the member was banned, {@code 0} otherwise
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Modifying(flushAutomatically = true)
   @Query("DELETE FROM SharingBanRow b WHERE b.userId = :userId")
   int deleteOf(@Param("userId") UUID userId);
 

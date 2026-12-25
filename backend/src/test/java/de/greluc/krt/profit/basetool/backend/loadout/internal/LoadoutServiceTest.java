@@ -332,7 +332,7 @@ class LoadoutServiceTest {
             tuple("LOADOUT_CREATED", "origin=CREATED entries=0"),
             tuple("LOADOUT_CREATED", "origin=COPIED entries=0"),
             tuple("LOADOUT_LABEL_CHANGED", "nameChanged=true erkulLinkChanged=false"),
-            tuple("LOADOUT_DELETED", "entries=0"));
+            tuple("LOADOUT_DELETED", "entries=0 shared=false"));
     assertThat(rows)
         .allSatisfy(row -> {
           assertThat(row.get("subject_label")).isEqualTo(type.getName());

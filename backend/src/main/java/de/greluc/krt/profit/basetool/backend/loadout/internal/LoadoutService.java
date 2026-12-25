@@ -75,6 +75,7 @@ public class LoadoutService {
   private final LoadoutItemHold itemHold;
   private final LoadoutNoteStore notes;
   private final LoadoutConditions conditions;
+  private final LoadoutShares shares;
   private final AuditRecorder auditRecorder;
 
   /**
@@ -82,8 +83,8 @@ public class LoadoutService {
    *
    * @param userId the member's {@code app_user.id}
    * @param shipId the ship
-   * @return the ship's loadouts, which of them is active, which need attention and whether its type
-   *     carries any
+   * @return the ship's loadouts, which of them is active, which need attention, which are shared
+   *     and whether its type carries any
    * @throws NotFoundException when the member has no such ship
    */
   @Transactional(readOnly = true)
@@ -105,7 +106,8 @@ public class LoadoutService {
         ships.carriesLoadouts(ship),
         activeLoadouts.of(shipId),
         listed,
-        listed.stream().map(LoadoutDto::id).filter(flagged::contains).toList());
+        listed.stream().map(LoadoutDto::id).filter(flagged::contains).toList(),
+        shares.of(userId, listed.stream().map(LoadoutDto::id).toList()));
   }
 
   /**
@@ -122,7 +124,7 @@ public class LoadoutService {
   public @NotNull LoadoutDto create(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
     Ship ship = ships.lockCarrying(userId, shipId);
-    return add(ship, request.name(), request.erkulUrl(), null);
+    return add(ship, request.name(), request.erkulUrl(), LoadoutContent.EMPTY);
   }
 
   /**
@@ -147,9 +149,29 @@ public class LoadoutService {
       @NotNull NotesAccess access) {
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Loadout source = loadout(loadoutId);
-    LoadoutDto copy = add(ship, request.name(), source.getErkulUrl(), source);
+    LoadoutContent content =
+        new LoadoutContent(equipment.of(source), source.getBuildVersion(), LoadoutOrigin.COPIED);
+    itemHold.holdAll(content.sets().itemIds(), loadoutId);
+    LoadoutDto copy = add(ship, request.name(), source.getErkulUrl(), content);
     int copiedNotes = notes.copy(loadoutId, copy.id());
     return new LoadoutCopied(copy, access == NotesAccess.GRANTED ? copiedNotes : null);
+  }
+
+  /**
+   * Stores what a member took over from a share as an own loadout; a taken name gets a number.
+   *
+   * @param ship the member's ship, locked by the caller
+   * @param name the name the member wants
+   * @param content what the share sets, its items held by the caller
+   * @return the new loadout, which is not active
+   * @throws LoadoutRefusedException when the ship already holds ten loadouts
+   */
+  @NotNull
+  LoadoutDto takeOver(@NotNull Ship ship, @NotNull String name, @NotNull LoadoutContent content) {
+    String free =
+        LoadoutNames.free(
+            name, wished -> loadouts.findIdByShipIdAndName(ship.getId(), wished).isPresent());
+    return add(ship, free, null, content);
   }
 
   /**
@@ -188,11 +210,15 @@ public class LoadoutService {
         shipTypeName,
         userId,
         AuditDetails.of("nameChanged", nameChanged).with("erkulLinkChanged", erkulUrlChanged));
+    if (nameChanged) {
+      shares.changed(List.of(loadoutId));
+    }
     return LoadoutDtos.loadout(loadout(loadoutId));
   }
 
   /**
-   * Deletes a loadout, a dormant one included; none is active when it was the active one.
+   * Deletes a loadout, a dormant one included; none is active when it was the active one, and its
+   * share ends.
    *
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout
@@ -211,13 +237,14 @@ public class LoadoutService {
     }
     long entries = equipment.count(loadoutId);
     activeLoadouts.release(ship.getId(), loadoutId);
+    boolean shared = shares.end(loadoutId);
     loadouts.delete(loadout);
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_DELETED,
         loadoutId,
         ship.getShipType().getName(),
         userId,
-        AuditDetails.of(LoadoutOrigin.ENTRIES, entries));
+        AuditDetails.of(LoadoutOrigin.ENTRIES, entries).with("shared", shared));
   }
 
   /**
@@ -226,15 +253,14 @@ public class LoadoutService {
    * @param ship the locked ship
    * @param name the name
    * @param erkulUrl the Erkul link, or {@code null}
-   * @param source the loadout whose slots, paint and Build it takes along, or {@code null} for an
-   *     empty one
+   * @param content what it starts with
    * @return the stored loadout
    */
   private @NotNull LoadoutDto add(
       @NotNull Ship ship,
       @NotNull String name,
       @Nullable String erkulUrl,
-      @Nullable Loadout source) {
+      @NotNull LoadoutContent content) {
     int place = freePlace(ship.getId());
     requireFreeName(ship.getId(), name, null);
     Loadout loadout = new Loadout();
@@ -242,36 +268,18 @@ public class LoadoutService {
     loadout.setPlace(place);
     loadout.setName(name);
     loadout.setErkulUrl(erkulUrl);
-    LoadoutEquipment sets = source == null ? LoadoutEquipment.NONE : held(source);
-    if (source != null) {
-      loadout.setPaintItemId(sets.paintItemId());
-      loadout.setBuildVersion(source.getBuildVersion());
-    }
+    LoadoutEquipment sets = content.sets();
+    loadout.setPaintItemId(sets.paintItemId());
+    loadout.setBuildVersion(content.buildVersion());
     Loadout saved = loadouts.saveAndFlush(loadout);
-    if (source != null) {
-      equipment.write(saved.getId(), LoadoutEquipmentChange.between(LoadoutEquipment.NONE, sets));
-    }
+    equipment.write(saved.getId(), LoadoutEquipmentChange.between(LoadoutEquipment.NONE, sets));
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_CREATED,
         saved.getId(),
         ship.getShipType().getName(),
         ship.getOwner().getId(),
-        (source == null ? LoadoutOrigin.CREATED : LoadoutOrigin.COPIED)
-            .details(sets.entries().size()));
+        content.origin().details(sets.entries().size()));
     return LoadoutDtos.loadout(saved);
-  }
-
-  /**
-   * Reads what a loadout sets and holds its items against a merge.
-   *
-   * @param source the loadout
-   * @return its entries, its weapon assignments and its paint
-   * @throws ObjectOptimisticLockingFailureException when a merge retired one of its items since
-   */
-  private @NotNull LoadoutEquipment held(@NotNull Loadout source) {
-    LoadoutEquipment sets = equipment.of(source);
-    itemHold.holdAll(sets.itemIds(), source.getId());
-    return sets;
   }
 
   /**

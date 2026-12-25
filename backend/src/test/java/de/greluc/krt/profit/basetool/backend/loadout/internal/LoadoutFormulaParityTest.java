@@ -70,7 +70,7 @@ class LoadoutFormulaParityTest {
   @Test
   void theAnswer_namesTheVersionOfTheVectors() {
     assertThat(SECOND.document().path("formulaVersion").intValue())
-        .isEqualTo(LoadoutCalculationService.FORMULA_VERSION);
+        .isEqualTo(LoadoutCalculator.FORMULA_VERSION);
   }
 
   @TestFactory

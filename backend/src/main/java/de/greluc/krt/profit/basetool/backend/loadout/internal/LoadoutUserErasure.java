@@ -32,9 +32,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Records how many loadouts go when an account's deletion removes the member's ships
- * (REQ-LOADOUT-021, REQ-LOADOUT-045). It runs before the hangar deletes the ships, whose rows take
- * their loadouts along.
+ * Ends the member's shares and records how many loadouts and shares go when an account's deletion
+ * removes the member's ships (REQ-LOADOUT-021, REQ-LOADOUT-045). It runs before the hangar deletes
+ * the ships, whose rows take their loadouts along.
  */
 @Component
 @RequiredArgsConstructor
@@ -44,6 +44,7 @@ public class LoadoutUserErasure implements UserErasureParticipant {
   static final int POSITION = 25;
 
   private final LoadoutRepository loadouts;
+  private final LoadoutShares shares;
   private final AuditRecorder auditRecorder;
 
   @Override
@@ -67,12 +68,13 @@ public class LoadoutUserErasure implements UserErasureParticipant {
   public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
     long held = loadouts.countByOwnerId(userId);
     if (held > 0) {
+      int ended = shares.endOfOwner(userId).size();
       auditRecorder.record(
           LoadoutAuditEventType.LOADOUTS_PURGED_ON_USER_DELETION,
           null,
           null,
           userId,
-          AuditDetails.of("loadouts", held));
+          AuditDetails.of("loadouts", held).with("shares", ended));
     }
     return Map.of();
   }

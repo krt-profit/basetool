@@ -31,6 +31,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.UUID;
 import java.util.function.Function;
@@ -38,6 +41,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -68,9 +72,11 @@ class LoadoutAccessMvcTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private LoadoutService loadouts;
+  @Autowired private ShareCodes shareCodes;
 
   private MockMvc mockMvc;
   private User stranger;
+  private User owner;
   private UUID ship;
   private UUID loadout;
   private UUID strangersShip;
@@ -80,7 +86,7 @@ class LoadoutAccessMvcTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     HangarFixtures hangar = HangarFixtures.of(context).withTag("LoadoutAccess");
     ShipType type = LoadoutFixtures.of(context).withPorts(hangar.shipType("Gladius", true));
-    User owner = hangar.user("owner");
+    owner = hangar.user("owner");
     stranger = hangar.user("stranger");
     ship = hangar.ship(owner, type).getId();
     strangersShip = hangar.ship(stranger, type).getId();
@@ -129,6 +135,8 @@ class LoadoutAccessMvcTest {
                 json(
                     post(LOADOUTS + "/moves", id),
                     "{\"equipmentVersion\":0,\"from\":\"nose\",\"to\":\"tail\",\"replace\":false}")),
+        request("share", id -> put(LOADOUTS + "/share", id)),
+        request("end share", id -> delete(LOADOUTS + "/share", id)),
         request("delete", id -> delete(LOADOUTS, id)));
   }
 
@@ -174,6 +182,18 @@ class LoadoutAccessMvcTest {
       String endpoint, Function<UUID, Function<UUID, MockHttpServletRequestBuilder>> request)
       throws Exception {
     assertAnsweredAlike(request.apply(strangersShip), loadout);
+  }
+
+  @Test
+  void anotherMembersShip_isNoPlaceToTakeAShareOverTo_likeAnUnknownOne() throws Exception {
+    String code =
+        shareCodes.share(new ShareTarget(ShareKind.LOADOUT, loadout), owner.getId()).value();
+    assertAnsweredAlike(
+        id ->
+            json(
+                post("/api/v1/loadouts/shared/take-over"),
+                "{\"code\":\"" + code + "\",\"shipId\":\"" + id + "\",\"name\":\"Other\"}"),
+        ship);
   }
 
   /**

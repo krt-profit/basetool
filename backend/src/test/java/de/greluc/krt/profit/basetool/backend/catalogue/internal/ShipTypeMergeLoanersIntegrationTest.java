@@ -165,7 +165,7 @@ class ShipTypeMergeLoanersIntegrationTest {
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Integer.class, dropped))
         .isZero();
-    assertThat(reconciled(ada)).last().asString().endsWith(" loadouts=1 activeMarks=1");
+    assertThat(reconciled(ada)).last().asString().endsWith(" loadouts=1 activeMarks=1 shares=0");
     assertThat(LostLoadouts.told(events))
         .containsExactly(LostLoadouts.notice(ada.getId(), polaris.getName(), 1));
   }

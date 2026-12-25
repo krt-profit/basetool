@@ -28,7 +28,7 @@ import org.springframework.data.domain.Pageable;
 /**
  * Bans members from sharing by code (REQ-LOADOUT-042). A ban covers every {@link ShareKind}; {@link
  * ShareCodes#share} refuses a banned member. The caller has checked that it may ban, and audits
- * what it does.
+ * what it does. No method detaches the entities of the caller's transaction.
  */
 public interface SharingBans {
 

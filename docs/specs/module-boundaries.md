@@ -146,8 +146,8 @@ The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup, its 
 sharing ban. It depends on `identity` and lower ranks and knows a target by kind and id
 only: a module whose targets members share implements `sharing.api.ShareKindOwner`, which says whether a
 target opens for a member and ends a member's shares (REQ-TRADE-088 to REQ-TRADE-090,
-REQ-LOADOUT-042). No module implements it yet, so every lookup answers that the code is unknown;
-`loadout` and `traderoute` will.
+REQ-LOADOUT-042). `loadout` implements it; `traderoute` will, and until then a
+route's code is unknown to every lookup.
 
 A violation is reported once per class edge, folded onto source types, as
 `<from-module> -> <to-module>: <FromClass> -> <ToClass>`. Simple names keep a reported edge stable

@@ -29,8 +29,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells open pages about a change of loadouts no page of the member made and about the sharing bans
- * (REQ-LOADOUT-048): one frame to the room after the commit. A page announces its own writes.
+ * Tells open pages about a change of loadouts no page of the member made, about shared loadouts and
+ * about the sharing bans (REQ-LOADOUT-048): one frame to the room after the commit. A page
+ * announces its own writes to its member's room.
  */
 @Component
 @RequiredArgsConstructor
@@ -38,6 +39,7 @@ class LoadoutLiveSync {
 
   private static final List<String> LOADOUTS = List.of("loadouts");
   private static final List<String> BANS = List.of("bans");
+  private static final List<String> SHARE = List.of("share");
 
   private final LiveSyncPublisher publisher;
 
@@ -49,6 +51,16 @@ class LoadoutLiveSync {
   void loadoutsChanged(@NotNull UUID member) {
     publisher.publishAfterCommit(
         LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, member), LOADOUTS);
+  }
+
+  /**
+   * Announces that a shared loadout reads differently or is no longer shared.
+   *
+   * @param shareId the share's id
+   */
+  void shareChanged(@NotNull UUID shareId) {
+    publisher.publishAfterCommit(
+        LiveSyncTopic.of(LiveSyncTopicClass.LOADOUT_SHARE, shareId), SHARE);
   }
 
   /** Announces to the administrators that a sharing ban was set or lifted. */

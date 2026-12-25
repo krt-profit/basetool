@@ -87,6 +87,9 @@ import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepo
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSharingRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
+import de.greluc.krt.profit.basetool.backend.sharing.internal.SharingBanRepository;
+import de.greluc.krt.profit.basetool.backend.sharing.internal.SharingBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapResponse;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapService;
@@ -121,6 +124,8 @@ class BusinessMetricsCollectorTest {
   @Mock private LoadoutRepository loadouts;
   @Mock private ActiveLoadoutRepository activeLoadouts;
   @Mock private LoadoutConditionCounts loadoutConditions;
+  @Mock private ShareCodes shareCodes;
+  @Mock private SharingBanRepository sharingBans;
   @Mock private MemberReputationRepository memberReputations;
   @Mock private MemberReputationSharingRepository memberReputationSharings;
   @Mock private BankBookingRequestRepository bankBookingRequestRepository;
@@ -164,7 +169,8 @@ class BusinessMetricsCollectorTest {
                 new IdentityBusinessGauges(userRepository, erasedAccountRepository),
                 new DeletionRequestBusinessGauges(deletionRequestRepository),
                 new BlueprintAliasBusinessGauges(blueprintAliases),
-                new LoadoutBusinessGauges(loadouts, activeLoadouts, loadoutConditions),
+                new LoadoutBusinessGauges(loadouts, activeLoadouts, loadoutConditions, shareCodes),
+                new SharingBusinessGauges(sharingBans),
                 new ReputationBusinessGauges(memberReputations, memberReputationSharings),
                 new BankBusinessGauges(bankBookingRequestRepository),
                 new JobOrderBusinessGauges(jobOrderRepository),

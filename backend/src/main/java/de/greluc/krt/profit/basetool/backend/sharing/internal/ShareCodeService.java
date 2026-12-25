@@ -104,14 +104,57 @@ class ShareCodeService implements ShareCodes {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Map<UUID, UUID> shareIdsOf(
+      @NotNull ShareKind kind, @NotNull Collection<UUID> targetIds) {
+    return targetIds.isEmpty()
+        ? Map.of()
+        : idsByTarget(shares.findByKindAndTargetIdIn(kind, targetIds));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Map<UUID, UUID> shareIdsOf(
+      @NotNull ShareKind kind, @NotNull UUID ownerId) {
+    return idsByTarget(shares.findByKindAndOwnerId(kind, ownerId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public boolean runs(@NotNull ShareKind kind, @NotNull UUID shareId) {
+    return shares.existsByIdAndKind(shareId, kind);
+  }
+
+  @Override
   @Transactional
   public boolean end(@NotNull ShareTarget target) {
-    return shares.deleteByTarget(target.kind(), target.id()) > 0;
+    return !endAll(target.kind(), List.of(target.id())).isEmpty();
+  }
+
+  @Override
+  @Transactional
+  public @NotNull @Unmodifiable List<UUID> endAll(
+      @NotNull ShareKind kind, @NotNull Collection<UUID> targetIds) {
+    return targetIds.isEmpty()
+        ? List.of()
+        : List.copyOf(shares.deleteByTargets(kind.name(), targetIds));
   }
 
   @Override
   @Transactional
   public @NotNull @Unmodifiable List<UUID> endAll(@NotNull ShareKind kind, @NotNull UUID ownerId) {
     return List.copyOf(shares.deleteByOwner(kind.name(), ownerId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public long count(@NotNull ShareKind kind) {
+    return shares.countByKind(kind);
+  }
+
+  private static @NotNull @Unmodifiable Map<UUID, UUID> idsByTarget(@NotNull List<Share> running) {
+    return running.stream()
+        .collect(
+            Collectors.toUnmodifiableMap(share -> share.opened().target().id(), Share::shareId));
   }
 }

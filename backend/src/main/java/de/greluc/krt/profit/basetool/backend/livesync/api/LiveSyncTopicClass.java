@@ -100,6 +100,13 @@ public enum LiveSyncTopicClass {
   LOADOUTS_OWN("loadouts", true, "loadouts_own"),
 
   /**
+   * A shared loadout, keyed by the share's own id, which is random, never the code and told only by
+   * a read with it; the backend pokes {@code share} when the loadout reads differently or its share
+   * ended (REQ-LOADOUT-048).
+   */
+  LOADOUT_SHARE("loadout-share", true, "loadout_share"),
+
+  /**
    * Global admin room of the page „Loadout-Meldungen": the backend pokes {@code bans} when a
    * sharing ban was set or lifted; only administrators may listen (REQ-LOADOUT-048).
    */
@@ -244,6 +251,7 @@ public enum LiveSyncTopicClass {
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case LOADOUTS_OWN -> LOADOUTS_OWN_SECTIONS;
+      case LOADOUT_SHARE -> Set.of("share");
       case LOADOUT_ADMIN -> Set.of("bans");
       case MISSION_TEMPLATES -> Set.of("list");
       case MISSION -> Set.of("crew", "finance");

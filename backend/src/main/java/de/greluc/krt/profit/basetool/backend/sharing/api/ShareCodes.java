@@ -29,7 +29,8 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Starts and ends shares for the modules that own the shared things. The caller has checked that
- * the member may share the target, and audits what it does.
+ * the member may share the target, and audits what it does. No method detaches the entities of the
+ * caller's transaction.
  */
 public interface ShareCodes {
 
@@ -73,12 +74,56 @@ public interface ShareCodes {
   Map<UUID, ShareCode> codesOf(@NotNull ShareKind kind, @NotNull Collection<UUID> targetIds);
 
   /**
+   * Finds the ids of the running shares of many targets of one kind with one query. A share's id is
+   * random, a new share of the target gets another one, and only who opened the share learns it, so
+   * it may name a live room where the code may not.
+   *
+   * @param kind the targets' kind
+   * @param targetIds the targets
+   * @return the shares' ids by target; one that is not shared is absent
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, UUID> shareIdsOf(@NotNull ShareKind kind, @NotNull Collection<UUID> targetIds);
+
+  /**
+   * Finds the ids of every share of one kind that a member runs.
+   *
+   * @param kind the kind
+   * @param ownerId the member, an {@code app_user.id}
+   * @return the shares' ids by target
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, UUID> shareIdsOf(@NotNull ShareKind kind, @NotNull UUID ownerId);
+
+  /**
+   * Tells whether a share of one kind runs.
+   *
+   * @param kind the kind
+   * @param shareId the share's id
+   * @return {@code false} for an ended share, one of another kind and an unknown id alike
+   */
+  boolean runs(@NotNull ShareKind kind, @NotNull UUID shareId);
+
+  /**
    * Ends the share of a target. Its code opens nothing from then on and is never used again.
    *
    * @param target the target
    * @return {@code true} when a running share ended
    */
   boolean end(@NotNull ShareTarget target);
+
+  /**
+   * Ends the shares of many targets of one kind.
+   *
+   * @param kind the targets' kind
+   * @param targetIds the targets
+   * @return the ids of those that were shared, in no particular order
+   */
+  @NotNull
+  @Unmodifiable
+  List<UUID> endAll(@NotNull ShareKind kind, @NotNull Collection<UUID> targetIds);
 
   /**
    * Ends every share of one kind that a member runs.
@@ -90,4 +135,12 @@ public interface ShareCodes {
   @NotNull
   @Unmodifiable
   List<UUID> endAll(@NotNull ShareKind kind, @NotNull UUID ownerId);
+
+  /**
+   * Counts the running shares of one kind.
+   *
+   * @param kind the kind
+   * @return their number
+   */
+  long count(@NotNull ShareKind kind);
 }

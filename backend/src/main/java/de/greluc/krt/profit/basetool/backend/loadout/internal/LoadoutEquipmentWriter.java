@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -34,8 +35,9 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 /**
- * Writes a judged change of a loadout's equipment: raises its counter, stamps the Build and records
- * one audit row (REQ-LOADOUT-013, REQ-LOADOUT-015, REQ-LOADOUT-045).
+ * Writes a judged change of a loadout's equipment: raises its counter, stamps the Build, records
+ * one audit row and announces it to an open share (REQ-LOADOUT-013, REQ-LOADOUT-015,
+ * REQ-LOADOUT-045, REQ-LOADOUT-048).
  */
 @Component
 @RequiredArgsConstructor
@@ -46,6 +48,7 @@ class LoadoutEquipmentWriter {
   private final LoadoutEquipmentStore store;
   private final CatalogueFreshnessReader catalogueFreshness;
   private final AuditRecorder auditRecorder;
+  private final LoadoutShares shares;
 
   /**
    * Writes a change that is not empty.
@@ -66,7 +69,7 @@ class LoadoutEquipmentWriter {
       long seen,
       @NotNull LoadoutEquipmentChange change) {
     itemHold.holdAll(change.writtenItems(), loadoutId);
-    String shipTypeName = ship.getShipType().getName();
+    final String shipTypeName = ship.getShipType().getName();
     String build =
         catalogueFreshness.latestApplied().map(CatalogueFreshness::buildVersion).orElse(null);
     if (loadouts.changeEquipmentIfVersionMatches(
@@ -75,6 +78,7 @@ class LoadoutEquipmentWriter {
       throw new ObjectOptimisticLockingFailureException(Loadout.class, loadoutId);
     }
     store.write(loadoutId, change);
+    shares.changed(List.of(loadoutId));
     Loadout saved =
         Entities.require(loadouts.findById(loadoutId), LoadoutService.LOADOUT_NOT_FOUND);
     auditRecorder.record(

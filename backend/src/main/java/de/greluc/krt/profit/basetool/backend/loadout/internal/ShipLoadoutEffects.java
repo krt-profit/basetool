@@ -39,6 +39,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * What a change of a hangar ship does to its loadouts (REQ-LOADOUT-019). A type change and a
  * concept mark clear the active mark and keep the loadouts; a deleted ship's row takes them along.
+ * A share ends with a type change and with the ship (REQ-LOADOUT-040).
  */
 @Component
 @RequiredArgsConstructor
@@ -49,13 +50,15 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   private final ActiveLoadoutRepository marks;
   private final LoadoutMementos mementos;
   private final LoadoutLiveSync liveSync;
+  private final LoadoutShares shares;
 
   @Override
   public @NotNull ShipLoadoutCount typeChanged(@NotNull UUID shipId) {
     List<UUID> ship = List.of(shipId);
-    Map<UUID, ShipLoadoutCount> counts = clearMarks(ship);
+    ShipLoadoutCount cleared = clearMarks(ship).getOrDefault(shipId, ShipLoadoutCount.NONE);
+    long ended = shares.endOfShips(ship).getOrDefault(shipId, 0L);
     loadouts.findOwnersOf(ship).forEach(liveSync::loadoutsChanged);
-    return counts.getOrDefault(shipId, ShipLoadoutCount.NONE);
+    return new ShipLoadoutCount(cleared.loadouts(), cleared.activeMarks(), ended);
   }
 
   @Override
@@ -70,12 +73,16 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
     if (shipIds.isEmpty()) {
       return Map.of();
     }
+    Map<UUID, Long> ended = shares.endOfShips(shipIds);
     return loadouts.findMarksOf(shipIds).stream()
         .collect(
             Collectors.toUnmodifiableMap(
                 ShipLoadoutMark::shipId,
                 ship ->
-                    new ShipLoadoutCount(ship.loadouts(), ship.activeLoadoutId() == null ? 0 : 1)));
+                    new ShipLoadoutCount(
+                        ship.loadouts(),
+                        ship.activeLoadoutId() == null ? 0 : 1,
+                        ended.getOrDefault(ship.shipId(), 0L))));
   }
 
   @Override
@@ -98,13 +105,13 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
       @NotNull Collection<UUID> shipIds) {
     Map<UUID, ShipLoadoutCount> counts = new HashMap<>();
     for (ShipLoadoutMark ship : loadouts.findMarksOf(shipIds)) {
-      counts.put(ship.shipId(), new ShipLoadoutCount(ship.loadouts(), 0));
+      counts.put(ship.shipId(), new ShipLoadoutCount(ship.loadouts(), 0, 0));
     }
     List<ActiveLoadout> cleared = marks.lockMarkedOf(shipIds);
     for (ActiveLoadout mark : cleared) {
       mark.clear();
       counts.computeIfPresent(
-          mark.getId(), (_, count) -> new ShipLoadoutCount(count.loadouts(), 1));
+          mark.getId(), (_, count) -> new ShipLoadoutCount(count.loadouts(), 1, 0));
     }
     marks.saveAllAndFlush(cleared);
     return Map.copyOf(counts);

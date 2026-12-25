@@ -19,8 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -31,7 +29,6 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,13 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class LoadoutCalculationService {
 
-  /** The version of p4kx's formula contract every value follows (REQ-LCALC-002). */
-  static final int FORMULA_VERSION = 2;
-
   private final LoadoutShips ships;
-  private final LoadoutEquipmentRules rules;
-  private final CountedParts countedParts;
-  private final CatalogueFreshnessReader catalogueFreshness;
+  private final ShipLoadoutReader reader;
+  private final LoadoutCalculator calculator;
   private final LoadoutCalculationMetrics metrics;
 
   /**
@@ -72,30 +65,29 @@ public class LoadoutCalculationService {
       ShipType type = ship.getShipType();
       if (!ships.carriesLoadouts(ship)) {
         return new LoadoutCalculationDto(
-            shipId, type.getId(), build(), FORMULA_VERSION, true, List.of(), List.of(), null);
+            shipId,
+            type.getId(),
+            calculator.build(),
+            LoadoutCalculator.FORMULA_VERSION,
+            true,
+            List.of(),
+            List.of(),
+            null);
       }
       LoadoutEquipment equipment =
           LoadoutRequests.assembled(request.entries(), request.assignments(), null);
-      ResolvedLoadout resolved =
-          LoadoutResolver.resolve(
-              type.getId(), equipment, rules.catalogueOf(type.getId(), equipment));
-      List<CountedPart> parts = countedParts.of(resolved);
-      List<WeaponGroups.FiredMount> mounts =
-          WeaponGroups.of(resolved, type.getCrewMax(), equipment.assignments(), parts);
+      ResolvedLoadout resolved = reader.read(type, equipment).resolved();
+      List<CountedPart> parts = calculator.parts(resolved);
       return new LoadoutCalculationDto(
           shipId,
           type.getId(),
-          build(),
-          FORMULA_VERSION,
+          calculator.build(),
+          LoadoutCalculator.FORMULA_VERSION,
           false,
           standIns(resolved),
           parts.stream().filter(CountedPart::blueprintUnknown).map(CountedPart::named).toList(),
-          LoadoutValuesDto.of(parts, mounts, type.getHealth(), type.getPowerPools()));
+          calculator.values(type, equipment, resolved, parts));
     });
-  }
-
-  private @Nullable String build() {
-    return catalogueFreshness.latestApplied().map(CatalogueFreshness::buildVersion).orElse(null);
   }
 
   /**

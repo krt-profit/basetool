@@ -33,7 +33,10 @@ public enum LoadoutAuditEventType implements AuditEventType {
    * its owner, the details say whether it was created empty or copied and how many slots it sets.
    */
   LOADOUT_CREATED,
-  /** A loadout was deleted; the details carry how many slots it set. */
+  /**
+   * A loadout was deleted; the details carry how many slots it set and whether it was shared, which
+   * ends the share.
+   */
   LOADOUT_DELETED,
   /** A loadout's name or Erkul link changed; the details say which of the two. */
   LOADOUT_LABEL_CHANGED,
@@ -52,6 +55,13 @@ public enum LoadoutAuditEventType implements AuditEventType {
    * whose subject is the patch change, with the ships and members affected.
    */
   LOADOUT_ACTIVE_CLEARED_BY_PATCH,
+  /** The owner shared a loadout by code (REQ-LOADOUT-037); the row never names the code. */
+  LOADOUT_SHARED,
+  /**
+   * The share of a loadout ended while the loadout stays; the details say who ended it, the owner
+   * or a sharing ban.
+   */
+  LOADOUT_SHARE_ENDED,
   /**
    * An administrator banned a member from sharing by code (REQ-LOADOUT-042); the subject and target
    * are the member, the details carry how many loadout and route shares ended.
@@ -61,7 +71,7 @@ public enum LoadoutAuditEventType implements AuditEventType {
   SHARING_BAN_LIFTED,
   /**
    * An account's deletion removed the member's loadouts with their ships; one summary, the details
-   * carry the number.
+   * carry the numbers of loadouts and of shares.
    */
   LOADOUTS_PURGED_ON_USER_DELETION,
   /** The loadout audit log was exported (REQ-AUDIT-003). */

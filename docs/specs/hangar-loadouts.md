@@ -898,9 +898,15 @@ REQ-TRADE-090.
 
 **Acceptance**
 
-- [ ] Sharing a shared loadout again gives the same code; after ending it, a new one.
+- [x] Sharing a shared loadout again gives the same code; after ending it, a new one.
 - [ ] Every member with the code reads the loadout; a visitor without a login signs in first.
 - [ ] A change by the owner shows on an open share page without a reload.
+
+**Tests:** `LoadoutShareServiceTest`, `LoadoutShareControllerTest`, `LoadoutAccessMvcTest`
+
+> Built: the owner's side, `PUT` and `DELETE /api/v1/loadouts/{loadoutId}/share`. The answer of
+> `GET /api/v1/loadouts/ships/{shipId}` carries the running shares and whether the owner is banned. The
+> page of a share and the controls of the editor are open.
 
 #### REQ-LOADOUT-038 — A share shows the build, not how the owner got it
 
@@ -919,9 +925,15 @@ REQ-TRADE-090.
 
 **Acceptance**
 
-- [ ] The answer has no field for a quality, an acquisition, a link, a note or, but for an admin, the
+- [x] The answer has no field for a quality, an acquisition, a link, a note or, but for an admin, the
   owner.
 - [ ] The hint stands on a share whose loadout has no quality.
+
+**Tests:** `SharedLoadoutServiceTest`
+
+> Built: `POST /api/v1/loadouts/shared` with the code in the body, at one lookup of the budget per read.
+> The provenance is dropped before anything is resolved or calculated. A dormant loadout answers with
+> `dormant` and without slots, paint and values. The page and the comparison are open.
 
 #### REQ-LOADOUT-039 — A recipient takes a shared loadout over as an own one
 
@@ -930,15 +942,23 @@ included. Without such a ship the member can only view the share.
 
 - It copies parts, empty slots, paint and weapon assignment as they are at that moment. Every part
   starts with the acquisition `unknown`; an unverified part comes along with its mark. It is
-  independent of the share and stays when that ends.
-- The name is prefilled and editable; on a clash it gets „(2)".
+  independent of the share and stays when that ends. Neither the Erkul link nor the notes come along.
+- The name is prefilled and editable; on a clash it gets „(2)", or the next free number, and is cut so
+  that the number fits.
 - **All or nothing.** It is blocked while an entry or the paint is stale, and when the ship holds ten
   loadouts; the page says why.
 
 **Acceptance**
 
-- [ ] A share changed between opening and taking over is copied in its current state.
-- [ ] A share with a stale entry, a ship of another type and a ship with ten loadouts are refused.
+- [x] A share changed between opening and taking over is copied in its current state.
+- [x] A share with a stale entry, a ship of another type and a ship with ten loadouts are refused.
+- [x] A save of the owner at the same moment never leaves a mixture of two states.
+
+**Tests:** `LoadoutTakeOverServiceTest`, `LoadoutNamesTest`
+
+> Built: `POST /api/v1/loadouts/shared/take-over`, which answers `409` with
+> `LOADOUT_SHARE_OF_OTHER_SHIP_TYPE`, `LOADOUT_SHARE_STALE` or `LOADOUT_LIMIT_REACHED`, and
+> `GET /api/v1/loadouts/shared/ships` with the own ships of a type. The page is open.
 
 #### REQ-LOADOUT-040 — A share lasts until something ends it
 
@@ -957,6 +977,10 @@ is never used again.
 
 - [ ] Each row of the table holds.
 - [ ] An open share page turns into „Signal verloren" when the share ends.
+
+**Tests:** `LoadoutShareServiceTest`
+
+> Built: every row but an admin's ending of a share. The confirmation of a type change is open.
 
 #### REQ-LOADOUT-041 — A member can report a shared loadout
 
@@ -1042,7 +1066,7 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 - **In other areas:** the owner's choice for a mission is `MISSION_UNIT_LOADOUT_CHOSEN` in `MISSION`. A
   route share ended by a ban is `SHARED_ROUTE_REVOKED` in `TRADE_ROUTE` with the ban as cause. Where a
   ship or loaner changes, is deleted or ends, the hangar's event gains the numbers of loadouts, active
-  marks and shares concerned (`loadouts`, `activeMarks`), when it concerns a loadout.
+  marks and shares concerned (`loadouts`, `activeMarks`, `shares`), when it concerns a loadout.
 - The area is exempt from `AuditDomainSilenceAnomaly`.
 
 **Acceptance**
@@ -1113,7 +1137,11 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 - `mission-loadouts:{missionId}` is authorized by a check of its own for managers and participants. The
   re-check of REQ-FE-015 repeats it at most every two minutes, so a participant who leaves the roster
   stops hearing the room. The read itself refuses at once.
-- The id in `loadout-share:{id}` is random and never the code.
+- The id in `loadout-share:{id}` is the share's own: random, never the code, and told only by a read with
+  the code. The room is authorized by a check that answers while the share runs. An ended share, the id
+  of a loadout and an unknown id are refused alike.
+- The end of a share is the last signal in its room. A new share of the loadout has another id, so a page
+  that stayed open hears nothing of it; the re-check of REQ-FE-015 then evicts the page.
 - A client's write, an import and a patch change announce like a web write. An import announces to every
   member with a loadout that it made stale, healed, put to rest or woke up, or whose stored quality it
   flagged or cleared. A type change announces to the ship's owner, and a concept mark to every owner of a
@@ -1123,6 +1151,10 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 
 - [ ] An admin's subscribe to `loadouts:{userId}` of another member is refused.
 - [ ] A note write sends nothing to `hangar:{userId}`.
+- [x] Only the id a read with the code gave admits to `loadout-share:{id}`; an ended share, the loadout's
+  id and an unknown id get the same answer.
+- [x] After the end by the owner, a deletion or a ban, the room of the ended share carries no signal of a
+  later share.
 - [ ] A participant who left the roster is evicted from the mission's room by the next re-check.
 
 ### Data protection

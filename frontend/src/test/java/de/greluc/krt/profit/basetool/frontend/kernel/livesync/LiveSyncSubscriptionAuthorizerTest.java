@@ -116,6 +116,24 @@ class LiveSyncSubscriptionAuthorizerTest {
   }
 
   @Test
+  void theRoomOfASharedLoadout_asksWhetherTheShareRuns_andIsClosedWithoutAnAnswer()
+      throws Exception {
+    UUID share = UUID.randomUUID();
+    LiveSyncTopic topic = LiveSyncTopic.parse("loadout-share:" + share);
+    server.enqueue(new MockResponse().setResponseCode(204));
+    server.enqueue(new MockResponse().setResponseCode(404));
+    server.enqueue(new MockResponse().setResponseCode(503));
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY_INDETERMINATE);
+
+    RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/loadouts/shared/" + share + "/access");
+  }
+
+  @Test
   void theAdminDashboardRoomAdmitsOnlyAnAdminWithoutAskingTheBackend() {
     LiveSyncTopic topic = LiveSyncTopic.parse("admin-dashboard");
 
