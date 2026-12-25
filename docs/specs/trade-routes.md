@@ -2925,7 +2925,9 @@ and channel shows the same state. The decision is recorded in
 
 - A **flight** holds the request, the stops, the cargo plan per ship, the key figures and the data
   version of the route it follows, plus its **progress**: the position, the loading-job rows, the
-  marks and the edits. A source changed or deleted later leaves it as it is.
+  marks and the edits. A source changed or deleted later leaves it as it is. It keeps no comparison
+  with the route it was edited from: those figures may come from a hangar ship or a loadout the
+  flight does not name (REQ-TXCH-002).
 - It remembers its **source** (kind and id) only for the write-back offers (REQ-TRADE-148).
 - A **personal flight** belongs to one member; a **mission flight** to one mission route
   (REQ-TRADE-136).

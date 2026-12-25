@@ -102,9 +102,9 @@ The guiding rules:
   read, to change, to delete, to open, to save or fly from, and as the base of a step, also when the
   client sends ships of its own, since the answer shows the stored figures beside the new ones. A job
   computed from such a route keeps the mark through every further step, so ships named later open
-  nothing. The
-  lists of saved routes and ended flights show such an entry with its stops and ship types and
-  withhold its figures. One class of the backend hands out what is held, after this check.
+  nothing. A saved route and a flight keep no comparison with the route they were edited from, and so
+  no figures of a ship they do not name. The lists of saved routes and ended flights show such an
+  entry with its stops and ship types and withhold its figures. One class of the backend hands out what is held, after this check.
 - No client is granted a trade-route scope before its approval amendment in
   `docs/legal/approved-clients.md` (REQ-TXCH-019). The one exception is `sandbox-client` of the
   sandbox realm: it is nobody's approved client, runs only on a developer's own machine and holds

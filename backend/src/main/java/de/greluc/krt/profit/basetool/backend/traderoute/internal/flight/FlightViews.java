@@ -82,7 +82,7 @@ class FlightViews {
         flight.getRouteCounter(),
         plan.getRequest(),
         flight.getShips(),
-        plan.getRoute().withChange(null),
+        plan.getRoute(),
         plan.getDataVersion(),
         !data.current().version().equals(plan.getDataVersion()),
         loaded.loadings().stream()
