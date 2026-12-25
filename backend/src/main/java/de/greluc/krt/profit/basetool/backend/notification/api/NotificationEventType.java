@@ -528,6 +528,18 @@ public enum NotificationEventType {
   SHARING_BAN_LIFTED,
 
   /**
+   * A shared loadout got its first open report (REQ-LOADOUT-041). The default rule notifies the
+   * admins, the actor included.
+   */
+  LOADOUT_SHARE_REPORTED,
+
+  /**
+   * An administrator ended the share of a member's loadout (REQ-LOADOUT-041). The default rule
+   * notifies that member, the actor included.
+   */
+  LOADOUT_SHARE_ENDED_BY_ADMIN,
+
+  /**
    * A kept revision of the loaner matrix started waiting for text confirmations or for an
    * administrator to apply it past the half-rows threshold (REQ-HANGAR-033). The default rule
    * notifies the admins; the event clears the earlier waiting notice.

@@ -39,6 +39,7 @@ class LoadoutLiveSync {
 
   private static final List<String> LOADOUTS = List.of("loadouts");
   private static final List<String> BANS = List.of("bans");
+  private static final List<String> REPORTS = List.of("reports");
   private static final List<String> SHARE = List.of("share");
 
   private final LiveSyncPublisher publisher;
@@ -61,6 +62,13 @@ class LoadoutLiveSync {
   void shareChanged(@NotNull UUID shareId) {
     publisher.publishAfterCommit(
         LiveSyncTopic.of(LiveSyncTopicClass.LOADOUT_SHARE, shareId), SHARE);
+  }
+
+  /**
+   * Announces to the administrators that a report came or was closed, or a reported share ended.
+   */
+  void reportsChanged() {
+    publisher.publishAfterCommit(LiveSyncTopic.global(LiveSyncTopicClass.LOADOUT_ADMIN), REPORTS);
   }
 
   /** Announces to the administrators that a sharing ban was set or lifted. */

@@ -34,7 +34,7 @@ public final class LoadoutMetricNames {
    */
   public static final String CALCULATION = "basetool.loadout.calculation";
 
-  /** Tag key of {@link #LOADOUTS}: a bounded enumeration of states. */
+  /** Tag key of {@link #LOADOUTS} and {@link #REPORTS}: a bounded enumeration of states. */
   public static final String TAG_STATE = "state";
 
   /** The state label that counts every stored loadout. */
@@ -51,6 +51,27 @@ public final class LoadoutMetricNames {
 
   /** The state label that counts the loadouts whose ship type carries none at present. */
   public static final String STATE_DORMANT = "dormant";
+
+  /**
+   * Gauge {@code basetool_loadout_reports{kind,state}} — the stored reports by {@link
+   * LoadoutReportKind} and by whether they are open.
+   */
+  public static final String REPORTS = "basetool.loadout.reports";
+
+  /**
+   * Gauge {@code basetool_loadout_report_oldest_open_seconds} — the age of the oldest open report,
+   * {@code 0} without one.
+   */
+  public static final String OLDEST_REPORT = "basetool.loadout.report.oldest.open";
+
+  /** Tag key of {@link #REPORTS}: what the reports are about. */
+  public static final String TAG_KIND = "kind";
+
+  /** Value of {@link #TAG_STATE} on {@link #REPORTS}: not closed. */
+  public static final String OPEN = "open";
+
+  /** Value of {@link #TAG_STATE} on {@link #REPORTS}: closed and still kept. */
+  public static final String CLOSED = "closed";
 
   private LoadoutMetricNames() {}
 }

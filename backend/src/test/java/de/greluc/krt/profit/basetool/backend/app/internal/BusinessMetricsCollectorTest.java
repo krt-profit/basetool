@@ -68,6 +68,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutRepos
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutConditionCounts;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportRepository;
 import de.greluc.krt.profit.basetool.backend.materialexchange.api.MaterialExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeOfferRepository;
@@ -123,6 +124,7 @@ class BusinessMetricsCollectorTest {
   @Mock private BlueprintExternalAliasRepository blueprintAliases;
   @Mock private LoadoutRepository loadouts;
   @Mock private ActiveLoadoutRepository activeLoadouts;
+  @Mock private LoadoutShareReportRepository loadoutShareReports;
   @Mock private LoadoutConditionCounts loadoutConditions;
   @Mock private ShareCodes shareCodes;
   @Mock private SharingBanRepository sharingBans;
@@ -169,7 +171,13 @@ class BusinessMetricsCollectorTest {
                 new IdentityBusinessGauges(userRepository, erasedAccountRepository),
                 new DeletionRequestBusinessGauges(deletionRequestRepository),
                 new BlueprintAliasBusinessGauges(blueprintAliases),
-                new LoadoutBusinessGauges(loadouts, activeLoadouts, loadoutConditions, shareCodes),
+                new LoadoutBusinessGauges(
+                    loadouts,
+                    activeLoadouts,
+                    loadoutConditions,
+                    shareCodes,
+                    loadoutShareReports,
+                    Clock.systemUTC()),
                 new SharingBusinessGauges(sharingBans),
                 new ReputationBusinessGauges(memberReputations, memberReputationSharings),
                 new BankBusinessGauges(bankBookingRequestRepository),

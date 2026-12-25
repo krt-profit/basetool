@@ -980,7 +980,7 @@ is never used again.
 
 **Tests:** `LoadoutShareServiceTest`
 
-> Built: every row but an admin's ending of a share. The confirmation of a type change is open.
+> Built: every row. The confirmation of a type change is open.
 
 #### REQ-LOADOUT-041 — A member can report a shared loadout
 
@@ -998,9 +998,17 @@ is never used again.
 
 **Acceptance**
 
-- [ ] A second report by the same member on the same share is refused while the first is open.
-- [ ] A renamed loadout's report still shows the reported name, beside today's.
-- [ ] No answer to the owner tells of a report.
+- [x] A second report by the same member on the same share is refused while the first is open.
+- [x] A renamed loadout's report still shows the reported name, beside today's.
+- [x] No answer to the owner tells of a report.
+
+**Tests:** `LoadoutShareReportServiceTest`, `LoadoutShareReportControllerTest`,
+`LoadoutShareReportRaceTest`
+
+> Built: the endpoints. A member reports with `POST /api/v1/loadouts/shared/reports`; an admin lists
+> `GET /api/v1/loadouts/reported-shares`, closes with `POST …/{loadoutId}/close` and ends a share with
+> `DELETE …/{loadoutId}/share`. Closing names the number of open reports the admin saw and answers `409`
+> when another one came. „Melden" and the admin page are open.
 
 #### REQ-LOADOUT-042 — An admin can ban a member from sharing
 
@@ -1113,12 +1121,14 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 > and loadouts (`LoadoutPatchResetServiceTest`, `LoadoutConditionsTest`,
 > `SeededNotificationRulesIntegrationTest`), and `HANGAR_LOADOUTS_LOST` of REQ-LOADOUT-055, which the
 > hangar sends, and the notices of a sharing ban, `SHARING_BAN_SET` and `SHARING_BAN_LIFTED`
-> (`SharingBanControllerTest`). The other three come with what they report.
+> (`SharingBanControllerTest`), and those of a reported share and of a share an admin ended,
+> `LOADOUT_SHARE_REPORTED` and `LOADOUT_SHARE_ENDED_BY_ADMIN`. The other two come with what they report.
 
 **Acceptance**
 
 - [ ] Muting one of the first two is refused (REQ-NOTIF-027).
-- [ ] A second report on the same share sends no notice while the first is open.
+- [x] A second report on the same share sends no notice while the first is open
+  (`LoadoutShareReportServiceTest`).
 
 #### REQ-LOADOUT-048 — Live-update rooms reach only those who may see the loadout
 
@@ -1169,7 +1179,11 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 **Acceptance**
 
 - [ ] The eleventh report within an hour is refused, whatever the mix of kinds.
-- [ ] The job deletes a report closed 91 days ago and no open one.
+- [x] The job deletes a report closed 91 days ago and no open one.
+
+**Tests:** `LoadoutReportRetentionTest`, `LoadoutShareReportServiceTest`
+
+> Built: the limit and the cleanup for reports about shares; those about values join them.
 
 #### REQ-LOADOUT-050 — Export, account deletion and merge cover loadouts, shares, reports and the ban
 
@@ -1186,8 +1200,10 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 
 **Acceptance**
 
-- [ ] The export of a reported member names neither the reporter nor the text.
-- [ ] After a deletion, no row names the member, and an open report on another's share is still there.
+- [x] The export of a reported member names neither the reporter nor the text
+  (`LoadoutReportPersonalDataTest`).
+- [x] After a deletion, no row names the member, and an open report on another's share is still there
+  (`LoadoutReportPersonalDataTest`).
 - [x] Merging a banned account into a free one bans the survivor and ends its shares
   (`SharingBanServiceTest`).
 

@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -77,6 +78,18 @@ class LoadoutShares {
   @NotNull
   Optional<ShareCode> codeOf(@NotNull UUID loadoutId) {
     return shareCodes.codeOf(target(loadoutId));
+  }
+
+  /**
+   * Finds the shared ones among some loadouts.
+   *
+   * @param loadoutIds the loadouts
+   * @return those that are shared
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> sharedAmong(@NotNull Collection<UUID> loadoutIds) {
+    return shareCodes.codesOf(ShareKind.LOADOUT, loadoutIds).keySet();
   }
 
   /**

@@ -25,6 +25,9 @@ enum LoadoutShareEnd {
   /** The loadout's owner. */
   OWNER,
 
+  /** An administrator. */
+  ADMIN,
+
   /** The sharing ban of the owner. */
   BAN
 }

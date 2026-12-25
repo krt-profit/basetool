@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.web;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutTakeOverRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutTakeOverService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.SharedLoadoutDto;
@@ -63,6 +65,7 @@ public class SharedLoadoutController {
 
   private final SharedLoadoutService service;
   private final LoadoutTakeOverService takeOver;
+  private final LoadoutShareReportService reports;
   private final AuthHelperService authHelperService;
 
   /**
@@ -114,6 +117,35 @@ public class SharedLoadoutController {
   })
   public void checkSharedLoadoutAccess(@PathVariable UUID shareId) {
     service.requireRunning(shareId);
+  }
+
+  /**
+   * Reports a shared loadout to the administrators.
+   *
+   * @param request the code and an optional sentence
+   * @param userId the caller, from the token
+   */
+  @PostMapping("/reports")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(
+      summary = "Report a shared loadout to the administrators.",
+      description =
+          "Costs one token of the budget for lookups and one report of the hour's. The owner never"
+              + " learns of it.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "The report is stored."),
+    @ApiResponse(responseCode = "400", description = "LOADOUT_REPORT_TEXT_NOT_ALLOWED."),
+    @ApiResponse(responseCode = "404", description = "The code opens no loadout."),
+    @ApiResponse(
+        responseCode = "409",
+        description = "LOADOUT_SHARE_ALREADY_REPORTED: the caller's report is still open."),
+    @ApiResponse(
+        responseCode = "429",
+        description = "A budget is spent; Retry-After says when it is back.")
+  })
+  public void reportSharedLoadout(
+      @Valid @RequestBody LoadoutShareReportRequest request, @CurrentUserId UUID userId) {
+    reports.report(userId, request);
   }
 
   /**

@@ -183,7 +183,7 @@ class SharedLoadoutServiceTest {
     SharedLoadoutDto shared = service.read(code, reader, true);
 
     assertThat(shared.owner())
-        .isEqualTo(new SharedLoadoutOwnerDto(member.getId(), member.getEffectiveName()));
+        .isEqualTo(new SharedLoadoutOwnerDto(member.getId(), member.getEffectiveName(), 0));
     assertThat(read().owner()).isNull();
   }
 

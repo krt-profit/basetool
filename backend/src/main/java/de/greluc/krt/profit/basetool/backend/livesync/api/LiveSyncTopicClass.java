@@ -252,7 +252,7 @@ public enum LiveSyncTopicClass {
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case LOADOUTS_OWN -> LOADOUTS_OWN_SECTIONS;
       case LOADOUT_SHARE -> Set.of("share");
-      case LOADOUT_ADMIN -> Set.of("bans");
+      case LOADOUT_ADMIN -> Set.of("bans", "reports");
       case MISSION_TEMPLATES -> Set.of("list");
       case MISSION -> Set.of("crew", "finance");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;

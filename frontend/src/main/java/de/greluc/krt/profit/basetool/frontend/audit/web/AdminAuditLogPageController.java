@@ -611,6 +611,8 @@ public class AdminAuditLogPageController {
                   "LOADOUT_ACTIVE_CLEARED_BY_PATCH",
                   "LOADOUT_SHARED",
                   "LOADOUT_SHARE_ENDED",
+                  "LOADOUT_REPORTS_CLOSED",
+                  "LOADOUT_REPORT_CLEANUP_FINISHED",
                   "SHARING_BAN_SET",
                   "SHARING_BAN_LIFTED",
                   "LOADOUTS_PURGED_ON_USER_DELETION",

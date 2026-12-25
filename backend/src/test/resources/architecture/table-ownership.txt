@@ -132,6 +132,7 @@ loaner_matrix_text catalogue
 loaner_matrix_text_ship_type catalogue
 loaner_pair_override catalogue
 loadout_factory_part catalogue
+loadout_share_report loadout
 location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue

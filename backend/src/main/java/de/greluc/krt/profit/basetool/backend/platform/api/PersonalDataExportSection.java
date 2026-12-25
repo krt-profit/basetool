@@ -132,6 +132,8 @@ public interface PersonalDataExportSection {
     /** Kept without limit; the link to the member ends with the account (REQ-PUR-022). */
     PURCHASING_PERMANENT,
 
+    /** Until an administrator closes the report, then 90 days (REQ-LOADOUT-049). */
+    LOADOUT_REPORT,
     /** 90 days (REQ-XCH-013, REQ-XCH-022, REQ-XCH-034). */
     EXCHANGE_NINETY_DAYS,
 

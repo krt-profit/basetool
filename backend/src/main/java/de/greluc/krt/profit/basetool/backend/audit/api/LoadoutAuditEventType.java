@@ -58,10 +58,17 @@ public enum LoadoutAuditEventType implements AuditEventType {
   /** The owner shared a loadout by code (REQ-LOADOUT-037); the row never names the code. */
   LOADOUT_SHARED,
   /**
-   * The share of a loadout ended while the loadout stays; the details say who ended it, the owner
-   * or a sharing ban.
+   * The share of a loadout ended while the loadout stays; the details say who ended it, the owner,
+   * an administrator or a sharing ban.
    */
   LOADOUT_SHARE_ENDED,
+  /**
+   * An administrator closed the open reports on a loadout (REQ-LOADOUT-041); the details carry
+   * their kind, the outcome and their number, never a reporter or a text.
+   */
+  LOADOUT_REPORTS_CLOSED,
+  /** The daily cleanup deleted closed reports (REQ-LOADOUT-049); the details carry their number. */
+  LOADOUT_REPORT_CLEANUP_FINISHED,
   /**
    * An administrator banned a member from sharing by code (REQ-LOADOUT-042); the subject and target
    * are the member, the details carry how many loadout and route shares ended.

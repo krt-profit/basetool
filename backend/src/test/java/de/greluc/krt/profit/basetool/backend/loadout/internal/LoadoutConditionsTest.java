@@ -88,6 +88,7 @@ class LoadoutConditionsTest {
   @Autowired private LoadoutRepository repository;
   @Autowired private ActiveLoadoutRepository activeMarks;
   @Autowired private ShareCodes shareCodes;
+  @Autowired private LoadoutShareReportRepository shareReports;
   @Autowired private ApplicationContext context;
   @Autowired private ApplicationEvents events;
   @Autowired private EntityManager entityManager;
@@ -389,7 +390,9 @@ class LoadoutConditionsTest {
             repository,
             activeMarks,
             new LoadoutConditionCounts(conditions, time.withZone(ZoneOffset.UTC)),
-            shareCodes);
+            shareCodes,
+            shareReports,
+            time.withZone(ZoneOffset.UTC));
     gauges.register(registry);
     assertThat(gauge(registry, LoadoutMetricNames.STATE_STALE)).isZero();
     gauges.sample();

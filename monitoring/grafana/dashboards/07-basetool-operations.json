@@ -5699,6 +5699,104 @@
         }
       ],
       "description": "Members an administrator banned from sharing by code (REQ-LOADOUT-042, REQ-LOADOUT-053); not an alert."
+    },
+    {
+      "id": 120,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 408
+      },
+      "type": "timeseries",
+      "title": "Reports about loadouts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max by (kind, state) (basetool_loadout_reports)",
+          "refId": "A",
+          "legendFormat": "{{kind}} {{state}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Reports members made about shared loadouts, open and closed; closed ones go after 90 days (REQ-LOADOUT-049, REQ-LOADOUT-053)."
+    },
+    {
+      "id": 121,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 408
+      },
+      "type": "timeseries",
+      "title": "Oldest open loadout report",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max(basetool_loadout_report_oldest_open_seconds)",
+          "refId": "A",
+          "legendFormat": "oldest open",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "How long the oldest open report about a loadout waits; LoadoutReportWaiting fires after 7 days (REQ-LOADOUT-054)."
     }
   ]
 }

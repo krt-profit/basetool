@@ -87,6 +87,11 @@ requires it and duplicating it into further files spreads personal data for no g
   `sharing_ban` (that an administrator banned the member from sharing by code, and since when; admins
   see it with the member's name, the member is told; exported, erased with the account,
   REQ-LOADOUT-042),
+  `loadout_share_report` (a member's report about a shared loadout: the loadout's name and ship type at
+  that moment, its owner, the reporter and an optional sentence, free text; admins alone read it, the
+  owner is not told who reported or that a report exists; both see their part in the export, the owner
+  without the reporter and the sentence; Art. 6(1)(f), the interest in stopping abusive shares, weighed
+  by hiding the reporter from the owner and by the deletion period; REQ-LOADOUT-041, REQ-LOADOUT-050),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
@@ -478,6 +483,7 @@ The single table every other statement about retention must agree with.
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
 | Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
 | Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
+| Report about a shared loadout           | Until an admin closes it, then **90 days**; at most the life of the owner's account. When the reporter's account goes, an open report stays without name and sentence | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from the owner's `app_user` | `app.loadouts.report-retention.max-age` |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |
 | Unread notifications                    | **180 days** after being raised                                                | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.unread-max-age`            |

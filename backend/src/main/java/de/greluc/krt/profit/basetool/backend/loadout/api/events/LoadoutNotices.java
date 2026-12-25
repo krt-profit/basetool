@@ -35,6 +35,11 @@ public final class LoadoutNotices {
   /** Loose entity-type tag of a member's loadouts; the entity id is the member. */
   public static final String LOADOUTS_ENTITY_TYPE = "LOADOUTS";
 
+  /** Loose entity-type tag of a reported loadout; the entity id is the loadout. */
+  public static final String REPORTED_ENTITY_TYPE = "LOADOUT_REPORT";
+
+  private static final String SHIP_TYPE = "shipType";
+
   private LoadoutNotices() {}
 
   /**
@@ -102,6 +107,42 @@ public final class LoadoutNotices {
   @NotNull
   public static NoticeEvent sharingBanLifted(@NotNull UUID memberId) {
     return sharingBan(NotificationEventType.SHARING_BAN_LIFTED, memberId);
+  }
+
+  /**
+   * A shared loadout got its first open report (REQ-LOADOUT-041). The rule tells the
+   * administrators.
+   *
+   * @param loadoutId the reported loadout
+   * @param shipType the name of its ship's type
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent shareReported(@NotNull UUID loadoutId, @NotNull String shipType) {
+    return NoticeEvent.builder()
+        .eventType(NotificationEventType.LOADOUT_SHARE_REPORTED)
+        .entityType(REPORTED_ENTITY_TYPE)
+        .entityId(loadoutId)
+        .renderParams(Map.of(SHIP_TYPE, shipType))
+        .build();
+  }
+
+  /**
+   * An administrator ended the share of a member's loadout (REQ-LOADOUT-041).
+   *
+   * @param memberId the loadout's owner, the single recipient
+   * @param shipType the name of the ship's type
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent shareEndedByAdmin(@NotNull UUID memberId, @NotNull String shipType) {
+    return NoticeEvent.builder()
+        .eventType(NotificationEventType.LOADOUT_SHARE_ENDED_BY_ADMIN)
+        .entityType(LOADOUTS_ENTITY_TYPE)
+        .entityId(memberId)
+        .contextRecipientUserId(memberId)
+        .renderParams(Map.of(SHIP_TYPE, shipType))
+        .build();
   }
 
   @NotNull

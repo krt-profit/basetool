@@ -1682,12 +1682,12 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-two wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-three wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`, `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
-  `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
+  `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`, `loadout_report_cleanup`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
   every member (REQ-XCH-034) — records the same executions, duration and items (members processed)
   but publishes no enabled or last-success staleness signal, since it only runs when an admin starts
@@ -1714,7 +1714,8 @@ reports.
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
-  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync`, > 26 h),
+  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync` /
+  `loadout_report_cleanup`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -5497,8 +5498,10 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 > `dormant` is sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
 > `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
 > `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`, and `basetool_sharing_bans` is
-> sampled by `SharingBusinessGauges`. The operations dashboard shows the loadouts, the lookups and the
-> bans. The other states and metrics, the alerts and the dashboard of their
+> sampled by `SharingBusinessGauges`. `LoadoutBusinessGauges` also samples `basetool_loadout_reports` of
+> the kind `share` with the states `open` and `closed`, and the age of the oldest open report;
+> `LoadoutReportWaiting` watches it. The operations dashboard shows the loadouts, the lookups, the bans
+> and the reports. The other states and metrics, the alerts and the dashboard of their
 > own are specified, not implemented. The rules are in
 > [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.

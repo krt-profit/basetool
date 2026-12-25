@@ -84,6 +84,7 @@ final class NotificationTargets {
   static final Set<String> UNLINKED_TYPES =
       Set.of(
           "MISSION_DELETED",
+          "LOADOUT_SHARE_REPORTED",
           "BANK_GRANT_REVOKED",
           "BANK_PAYOUT_RECEIVED",
           "BANK_HOLDER_TRANSFER_RECEIVED");
@@ -204,6 +205,7 @@ final class NotificationTargets {
           Map.entry("LOADOUT_STALE_AFTER_IMPORT", page(HANGAR)),
           Map.entry("SHARING_BAN_SET", page(HANGAR)),
           Map.entry("SHARING_BAN_LIFTED", page(HANGAR)),
+          Map.entry("LOADOUT_SHARE_ENDED_BY_ADMIN", page(HANGAR)),
           Map.entry("HANGAR_LOADOUTS_LOST", page(HANGAR)),
           Map.entry(
               "LOANER_MATRIX_REVISION_WAITING",

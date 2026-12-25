@@ -28,4 +28,5 @@ import org.jetbrains.annotations.NotNull;
  * @param memberId the owner's {@code app_user.id}
  * @param memberName the owner's name
  */
-public record SharedLoadoutOwnerDto(@NotNull UUID memberId, @NotNull String memberName) {}
+public record SharedLoadoutOwnerDto(
+    @NotNull UUID memberId, @NotNull String memberName, long openReports) {}

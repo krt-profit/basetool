@@ -130,6 +130,18 @@ class LoadoutShips {
   }
 
   /**
+   * Locks the ship of a loadout whoever holds it, for an administrator.
+   *
+   * @param loadoutId the loadout
+   * @return the locked ship
+   * @throws NotFoundException when there is no such loadout
+   */
+  @NotNull
+  Ship lockOfAnyone(@NotNull UUID loadoutId) {
+    return Entities.require(loadouts.lockShipOf(loadoutId), LoadoutService.LOADOUT_NOT_FOUND);
+  }
+
+  /**
    * Locks the ship of one of the member's loadouts for a write that a dormant loadout refuses.
    *
    * @param userId the member

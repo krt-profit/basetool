@@ -447,6 +447,18 @@ public enum NotificationType {
   SHARING_BAN_LIFTED,
 
   /**
+   * A shared loadout got its first open report (REQ-LOADOUT-041), rendered with the name of the
+   * ship's type {@code shipType}.
+   */
+  LOADOUT_SHARE_REPORTED,
+
+  /**
+   * An administrator ended the share of the recipient's loadout (REQ-LOADOUT-041), rendered with
+   * the name of the ship's type {@code shipType}.
+   */
+  LOADOUT_SHARE_ENDED_BY_ADMIN,
+
+  /**
    * A revision of the loaner matrix waits (REQ-HANGAR-033), rendered with its stamp {@code
    * revision} and the number {@code open} of its open texts; its {@code reasonCode} picks the text.
    */
@@ -611,6 +623,7 @@ public enum NotificationType {
           PURCHASING_DELEGATE_REVOKED,
           SHARING_BAN_SET,
           SHARING_BAN_LIFTED,
+          LOADOUT_SHARE_ENDED_BY_ADMIN,
           USER_ROLE_CHANGED ->
           false;
       case JOB_ORDER_CREATED,
@@ -622,6 +635,7 @@ public enum NotificationType {
           BANK_BOOKING_REQUEST_RESPONSIBLE_CONFIRMED,
           BANK_BOOKING_REQUEST_RESPONSIBLE_REJECTED,
           DISCORD_REGISTRATION_PENDING,
+          LOADOUT_SHARE_REPORTED,
           MATERIAL_EXCHANGE_INTEREST_REGISTERED,
           MATERIAL_REQUEST_FULFILLMENT_SIGNALLED,
           EXCHANGE_BULK_UNDO_APPLIED,

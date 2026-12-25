@@ -286,14 +286,14 @@ public enum LiveSyncTopicClass {
       null),
 
   /**
-   * Global admin room of the page „Loadout-Meldungen" with the section {@code bans}, authorized
-   * locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend publishes into it when a
-   * sharing ban was set or lifted (REQ-LOADOUT-048).
+   * Global admin room of the page „Loadout-Meldungen" with the sections {@code bans} and {@code
+   * reports}, authorized locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend
+   * publishes into it when a ban or a report changed (REQ-LOADOUT-048).
    */
   LOADOUT_ADMIN(
       "loadout-admin",
       false,
-      Set.of("bans"),
+      Set.of("bans", "reports"),
       false,
       "loadout_admin",
       null,

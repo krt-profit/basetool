@@ -32,9 +32,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ends the member's shares and records how many loadouts and shares go when an account's deletion
- * removes the member's ships (REQ-LOADOUT-021, REQ-LOADOUT-045). It runs before the hangar deletes
- * the ships, whose rows take their loadouts along.
+ * Ends the member's shares, removes the reports about them (REQ-LOADOUT-050) and records how many
+ * loadouts and shares go when an account's deletion removes the member's ships (REQ-LOADOUT-021,
+ * REQ-LOADOUT-045). It runs before the hangar deletes the ships, whose rows take their loadouts
+ * along.
  */
 @Component
 @RequiredArgsConstructor
@@ -45,6 +46,7 @@ public class LoadoutUserErasure implements UserErasureParticipant {
 
   private final LoadoutRepository loadouts;
   private final LoadoutShares shares;
+  private final LoadoutShareReportRepository reports;
   private final AuditRecorder auditRecorder;
 
   @Override
@@ -58,7 +60,8 @@ public class LoadoutUserErasure implements UserErasureParticipant {
   }
 
   /**
-   * Records one summary event when the member has loadouts.
+   * Records one summary event when the member has loadouts. An open report the member made on
+   * another's share stays without reporter and text.
    *
    * @param userId the departing member's {@code app_user.id}
    * @param fallbackAdminId unused
@@ -66,6 +69,8 @@ public class LoadoutUserErasure implements UserErasureParticipant {
    */
   @Override
   public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
+    reports.deleteAboutAndClosedBy(userId);
+    reports.anonymizeBy(userId);
     long held = loadouts.countByOwnerId(userId);
     if (held > 0) {
       int ended = shares.endOfOwner(userId).size();

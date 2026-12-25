@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.ErkulLink;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutReportProblemCode;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutReportRefusedException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.util.List;
@@ -95,7 +97,7 @@ final class LoadoutLimitChecks {
    */
   static void requireNote(@Nullable String text) {
     require(
-        isText(text, LoadoutLimits.MAX_NOTE, sign -> LAYOUT.indexOf(sign) >= 0),
+        isText(text, LoadoutLimits.MAX_NOTE, LoadoutLimitChecks::isLayout),
         LoadoutProblemCode.LOADOUT_NOTE_NOT_ALLOWED);
   }
 
@@ -129,6 +131,21 @@ final class LoadoutLimitChecks {
       }
     }
     undecided.throwIfAny();
+  }
+
+  /**
+   * Refuses the text of a report out of its bounds.
+   *
+   * @param text the stripped text, or {@code null} for none
+   * @throws LoadoutReportRefusedException when it is too long or holds a control character but line
+   *     breaks and tabs
+   */
+  static void requireReportText(@Nullable String text) {
+    if (text != null
+        && !isText(text, LoadoutShareReportRequest.MAX_TEXT, LoadoutLimitChecks::isLayout)) {
+      throw new LoadoutReportRefusedException(
+          LoadoutReportProblemCode.LOADOUT_REPORT_TEXT_NOT_ALLOWED);
+    }
   }
 
   /**
@@ -167,6 +184,10 @@ final class LoadoutLimitChecks {
     return settings == null
         ? null
         : settings.stream().map(setting -> setting == null ? null : path.apply(setting)).toList();
+  }
+
+  private static boolean isLayout(int sign) {
+    return LAYOUT.indexOf(sign) >= 0;
   }
 
   private static boolean isText(

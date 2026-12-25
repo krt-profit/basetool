@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15;
 import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15_20;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
@@ -28,10 +29,13 @@ import org.springframework.stereotype.Component;
 
 /**
  * The loadout module's part of the Art. 15 / Art. 20 data export: the loadouts of the member's
- * ships (REQ-SEC-058, REQ-LOADOUT-050).
+ * ships, the member's reports and those about the member's shares (REQ-SEC-058, REQ-LOADOUT-050).
  */
 @Component
 public class LoadoutExportSections implements PersonalDataExportSection {
+
+  private static final int OWN_REPORTS_POSITION = 121;
+  private static final int REPORTS_ABOUT_POSITION = 122;
 
   @Override
   public @NotNull List<Section> sections() {
@@ -107,6 +111,33 @@ public class LoadoutExportSections implements PersonalDataExportSection {
                 """)
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("loadout")
-            .keeping("slot_path", "The port names of the hull from the synced catalogue."));
+            .keeping("slot_path", "The port names of the hull from the synced catalogue."),
+        new Section(
+                OWN_REPORTS_POSITION,
+                "loadoutReportsMade",
+                ART_15_20,
+                "Made by the member about a loadout another member shared.",
+                """
+                SELECT ship_type_name AS ship_type, reported_name, report_text, reported_at
+                FROM loadout_share_report
+                WHERE reporter_id = :userId ORDER BY reported_at, id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.LOADOUT_REPORT, Source.MEMBER)
+            .scrubbing("reported_name", "report_text")
+            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue."),
+        new Section(
+                REPORTS_ABOUT_POSITION,
+                "loadoutReportsAbout",
+                ART_15,
+                "Made by another member about a loadout the member shared; who reported it and what"
+                    + " they wrote is left out to protect them.",
+                """
+                SELECT ship_type_name AS ship_type, reported_name, reported_at, closed_at, outcome
+                FROM loadout_share_report
+                WHERE owner_id = :userId ORDER BY reported_at, id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.LOADOUT_REPORT, Source.OTHER_MEMBERS)
+            .scrubbing("reported_name")
+            .keeping("ship_type", "ship_type.name: a hull from the synced catalogue."));
   }
 }

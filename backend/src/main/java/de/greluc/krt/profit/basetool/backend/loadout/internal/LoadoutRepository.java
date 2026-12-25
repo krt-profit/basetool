@@ -225,6 +225,16 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   Optional<Ship> lockShipOf(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
 
   /**
+   * Locks the ship a loadout belongs to, whoever holds it.
+   *
+   * @param id the loadout
+   * @return the ship, locked for this transaction, if there is such a loadout
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT s FROM Ship s WHERE s.id = (SELECT l.shipId FROM Loadout l WHERE l.id = :id)")
+  Optional<Ship> lockShipOf(@Param("id") UUID id);
+
+  /**
    * Finds a loadout of a ship whose name differs from the given one at most in case, by the
    * database's own lower case, which the unique index uses as well.
    *

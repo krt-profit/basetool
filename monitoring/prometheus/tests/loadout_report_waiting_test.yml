@@ -1,0 +1,33 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 10m
+
+tests:
+  - name: fires - a report about a loadout has been open more than 7 days
+    interval: 5m
+    input_series:
+      - series: 'basetool_loadout_report_oldest_open_seconds{job="basetool-backend"}'
+        values: "604800+300x36"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: LoadoutReportWaiting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Loadout report waiting >7d"
+              description: "A report about a loadout has been open for more than 7 days (REQ-LOADOUT-054). Until an administrator closes it, the reported share runs on. An administrator reads the open reports and confirms or rejects them, and ends the share where that is right."
+
+  - name: silent - the oldest open report is younger than 7 days, or none is open
+    interval: 5m
+    input_series:
+      - series: 'basetool_loadout_report_oldest_open_seconds{job="basetool-backend"}'
+        values: "500000+300x24 0x36"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: LoadoutReportWaiting
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: LoadoutReportWaiting
+        exp_alerts: []

@@ -49,6 +49,7 @@ public class SharedLoadoutService {
   private final ShipLoadoutReader reader;
   private final LoadoutCalculator calculator;
   private final LoadoutCalculationMetrics metrics;
+  private final LoadoutShareReportRepository reports;
 
   /**
    * Reads the loadout as it is now.
@@ -80,7 +81,7 @@ public class SharedLoadoutService {
         slots(loadout, equipment),
         dormant ? 0 : resolved.withoutSlot().size(),
         dormant ? null : calculated(type, equipment, resolved),
-        administrator ? owner(shared.ship().getOwner()) : null);
+        administrator ? owner(shared) : null);
   }
 
   /**
@@ -112,7 +113,11 @@ public class SharedLoadoutService {
             calculator.values(type, equipment, resolved, calculator.parts(resolved))));
   }
 
-  private static @NotNull SharedLoadoutOwnerDto owner(@NotNull User owner) {
-    return new SharedLoadoutOwnerDto(owner.getId(), owner.getEffectiveName());
+  private @NotNull SharedLoadoutOwnerDto owner(@NotNull SharedLoadout shared) {
+    User owner = shared.ship().getOwner();
+    return new SharedLoadoutOwnerDto(
+        owner.getId(),
+        owner.getEffectiveName(),
+        reports.countByLoadoutIdAndClosedAtIsNull(shared.loadout().getId()));
   }
 }

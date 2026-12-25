@@ -27,13 +27,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * The loadouts' part of the person search: the name and the Erkul link, both typed by the member,
- * and the private notes, whose text no hit shows (REQ-SEC-060, REQ-LOADOUT-051).
+ * the name and the text of a report about a share, and the private notes, whose text no hit shows
+ * (REQ-SEC-060, REQ-LOADOUT-051).
  */
 @Component
 public class LoadoutMentionSource implements PersonMentionSource {
 
   private static final String AREA = "LOADOUT";
   private static final String TABLE = "ship_loadout";
+  private static final String REPORT_TABLE = "loadout_share_report";
 
   /** The table of the private notes. */
   static final String NOTE_TABLE = "ship_loadout_note";
@@ -43,12 +45,18 @@ public class LoadoutMentionSource implements PersonMentionSource {
     return List.of(
         new Target(AREA, TABLE, "name", "id", null),
         new Target(AREA, TABLE, "erkul_url", "id", null),
-        Target.withheld(AREA, NOTE_TABLE, "note", "id"));
+        Target.withheld(AREA, NOTE_TABLE, "note", "id"),
+        new Target(AREA, REPORT_TABLE, "reported_name", "id", null),
+        new Target(AREA, REPORT_TABLE, "report_text", "id", null));
   }
 
   @Override
   public @NotNull Set<String> exemptColumns() {
-    return Set.of("ship_loadout.build_version", "ship_loadout_note.slot_path");
+    return Set.of(
+        "ship_loadout.build_version",
+        "ship_loadout_note.slot_path",
+        "loadout_share_report.ship_type_name",
+        "loadout_share_report.outcome");
   }
 
   /**
