@@ -28,7 +28,7 @@ import { placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
 import { placeOverlay } from '/js/starmap/starmap-overlay.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
-/** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
+/** @import { KeptSpots, MapLabel, NameState } from '/js/starmap/starmap-labels.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { MapOverlay } from '/js/starmap/starmap-overlay.js' */
@@ -48,6 +48,7 @@ import { placeOverlay } from '/js/starmap/starmap-overlay.js';
  * @typedef {object} MapScene
  * @property {MapNode[]} nodes the nodes on screen
  * @property {MapLabel[]} labels their names
+ * @property {KeptSpots} kept where the names stand beside their objects, for the next drawing
  * @property {MapFrame['lines']} lines the lines
  * @property {MapFrame['orbits']} orbits the rings of planets and moons
  * @property {MapFrame['equator']} equator the equator of the own body
@@ -79,9 +80,16 @@ function onScreen({ own, x, y }, { width, height }) {
  * @param {Pick<SceneState, 'selected' | 'cursor'>} chosen what the member chose
  * @param {{ layers: LayerView, model: StarmapModel }} over the data of the layers and the loaded
  *     objects
+ * @param {NameState} [names] the names of the drawing before; without it every name looks for a spot
  * @returns {MapScene} the scene
  */
-export function composeScene(frame, size, { selected, cursor }, { layers, model }) {
+export function composeScene(
+    frame,
+    size,
+    { selected, cursor },
+    { layers, model },
+    names = { kept: null, moving: false },
+) {
     const { front } = layers;
     const single = new Set([...layers.single, ...(selected === null ? [] : [selected])]);
     const seen = frame.nodes.filter((node) => onScreen(node, size));
@@ -91,12 +99,22 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
     const { overlay, signBoxes } = placeOverlay(layers, nodes, model, (rows) =>
         placeNodeSigns(rows, nodes, size, { selected, cursor }, arranged),
     );
+    const { labels, kept } =
+        frame.nameWidth === null
+            ? placeLabels(nodes, size, { selected, cursor, single, front }, signBoxes, names)
+            : {
+                  labels: placeRowLabels(
+                      nodes,
+                      frame.nameWidth,
+                      { selected, cursor, front },
+                      signBoxes,
+                  ),
+                  kept: new Map(),
+              };
     return {
         nodes,
-        labels:
-            frame.nameWidth === null
-                ? placeLabels(nodes, size, { selected, cursor, single, front }, signBoxes)
-                : placeRowLabels(nodes, frame.nameWidth, { selected, cursor, front }, signBoxes),
+        labels,
+        kept,
         lines: frame.lines,
         orbits: frame.orbits,
         equator: frame.equator,

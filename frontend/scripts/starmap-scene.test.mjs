@@ -924,7 +924,8 @@ for (const size of [PHONE, MOUSE]) {
             MOUSE,
             { ...NOTHING, single: new Set(), front: null },
             new Map(),
-        )[0].x - planet.x;
+            { kept: null, moving: false },
+        ).labels[0].x - planet.x;
     near(nameOf(20), 25, 'a small body is its disc');
     near(nameOf(26), 35, 'a painted body has a light edge');
 }

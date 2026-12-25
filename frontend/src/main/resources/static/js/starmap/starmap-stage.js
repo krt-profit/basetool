@@ -23,6 +23,7 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { NameMemory } from '/js/starmap/starmap-name-memory.js';
 import { SurfacePainter } from '/js/starmap/starmap-painter.js';
 import { composeScene, shownIn } from '/js/starmap/starmap-scene.js';
 import { starfieldMarkup } from '/js/starmap/starmap-starfield.js';
@@ -107,6 +108,7 @@ export class MapStage {
         this.globe = null;
         this.starry = true;
         this.queued = false;
+        this.names = new NameMemory(() => this.redraw());
         new ResizeObserver(() => {
             this.scatter();
             if (hasRoom(this.size())) onResize();
@@ -157,6 +159,23 @@ export class MapStage {
         });
     }
 
+    /** Asks for a drawing of a step of a movement by hand. */
+    move() {
+        this.names.moved();
+        this.redraw();
+    }
+
+    /**
+     * Draws a step of a movement.
+     *
+     * @param {boolean} moving false when the view has reached its place in one step
+     */
+    step(moving) {
+        if (moving) this.names.moved();
+        else this.names.settled();
+        this.draw();
+    }
+
     /** Forgets what is on screen, because another level or other objects are to be drawn. */
     forget() {
         this.shown = null;
@@ -193,7 +212,9 @@ export class MapStage {
             size,
             { selected, cursor },
             { layers, model },
+            this.names.before(this.view, focus),
         );
+        this.names.keep(this.scene.kept);
         krtHtml.set(this.drawing, sceneMarkup(this.scene));
         applyTones(this.drawing);
         this.painter.provide(this.scene.nodes);

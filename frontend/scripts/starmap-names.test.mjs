@@ -337,6 +337,129 @@ for (const { window, size } of SIZES) {
     }
 }
 
+/** Where each name stands relative to its object, by the object's id, in tenths of a pixel. */
+function spotsOf({ nodes, labels }) {
+    const rounded = (value) => Math.round(value * 10) / 10;
+    return new Map(
+        labels.map((label) => {
+            const { x, y } = nodes.find(({ id }) => id === label.id);
+            return [label.id, [rounded(label.x - x), rounded(label.y - y)]];
+        }),
+    );
+}
+
+/** How far a name in a drawing stands from the outermost ring of its object. */
+const gapOf = ({ across, down, outer }) => Math.hypot(across, down) - outer;
+
+/** From where on a name has jumped, in pixels relative to its object. */
+const JUMP = 5;
+
+/** The movements that are checked: a full turn, a zoom in and out again, and drags over the map. */
+const MOVEMENTS = [
+    {
+        named: 'turn',
+        View: GlobeView,
+        steps: Array.from({ length: 360 }, (_, step) => ({ yaw: step * TURN, scale: 1 })),
+    },
+    ...Object.values({ TopView, GlobeView }).map((View) => ({
+        named: `zoom of ${View.name}`,
+        View,
+        steps: Array.from({ length: 80 }, (_, step) => ({
+            yaw: 0,
+            scale: 1.03 ** (40 - Math.abs(40 - step)),
+        })),
+    })),
+    {
+        named: 'zoom of a turned view',
+        View: GlobeView,
+        steps: Array.from({ length: 11 }, (_, step) => ({
+            yaw: 45 * TURN,
+            scale: 1.25 * 1.04 ** step,
+        })),
+    },
+    ...[1, 1.5, 2, 2.5].map((scale) => ({
+        named: `drag at ${scale}`,
+        View: TopView,
+        steps: Array.from({ length: 60 }, (_, step) => ({
+            yaw: 0,
+            scale,
+            x: (step - 30) / 60,
+            y: (30 - step) / 90,
+        })),
+    })),
+];
+
+for (const { window, size } of SIZES) {
+    for (const { named, View, steps } of MOVEMENTS) {
+        for (const selected of [null, 'Bloom']) {
+            const view = new View();
+            const chosen = { selected, cursor: null };
+            const look = ({ yaw, scale, x = 0, y = 0 }) =>
+                view.lookAt({ centre: { x, y, yaw, pitch: 0.6 }, scale });
+            look(steps[0]);
+            let scene = draw(view, pyro, 'pyro', size, chosen);
+            for (const [step, at] of steps.entries()) {
+                const [before, { kept }] = [spotsOf(scene), scene];
+                look(at);
+                globalThis.triedSpots = 0;
+                scene = draw(view, pyro, 'pyro', size, chosen, { kept: scene.kept, moving: true });
+                const tried = globalThis.triedSpots;
+                const where = `${window}, ${named}, ${selected}, step ${step}`;
+                assert.ok(
+                    tried <= before.size,
+                    `${where}: ${tried} spots for ${before.size} names`,
+                );
+                for (const [id, [x, y]] of spotsOf(scene)) {
+                    const last = before.get(id);
+                    assert.ok(last, `${where}: ${id} appears before the movement has ended`);
+                    const moved = Math.hypot(x - last[0], y - last[1]);
+                    const drift = Math.abs(gapOf(scene.kept.get(id)) - gapOf(kept.get(id)));
+                    assert.ok(id === selected || drift < 0.01, `${where}: ${id} drifts away`);
+                    assert.ok(moved < JUMP, `${where}: ${id} jumps ${moved} px`);
+                }
+                assertLeadersLead(scene, size, where);
+                if (selected === null) assertNamesStandFree(scene, size, where);
+                else if (scene.nodes.some(({ id }) => id === selected)) {
+                    assert.ok(spotsOf(scene).has(selected), `${where}: the chosen name shows`);
+                }
+            }
+            const rest = draw(view, pyro, 'pyro', size, chosen, {
+                kept: scene.kept,
+                moving: false,
+            });
+            assertLeadersLead(rest, size, `${window}, ${named}, at rest`);
+            for (const { id, text, leader, body } of selected === null ? scene.labels : []) {
+                if (leader !== null || text !== id || !body) continue;
+                const [now, last] = [rest, scene].map((one) => spotsOf(one).get(id));
+                assert.deepEqual(now, last, `${window}, ${named}: ${id} has no reason to move`);
+            }
+            const again = draw(view, pyro, 'pyro', size, chosen, {
+                kept: rest.kept,
+                moving: false,
+            });
+            assert.deepEqual(
+                spotsOf(again),
+                spotsOf(rest),
+                `${window}, ${named}: names stay at rest`,
+            );
+            assert.ok(rest.labels.length >= scene.labels.length, 'names come back at rest');
+        }
+    }
+}
+
+{
+    const signs = ['stock-own', 'stock-unit'].flatMap((sign) => PYRO.map(([on]) => ({ on, sign })));
+    const layers = { ...new LayerRegistry().collect(pyro), signs };
+    const { size } = SIZES.find(({ window }) => window === '1280x800');
+    const view = new TopView();
+    const show = (names) =>
+        composeScene(view.frame(pyro, 'pyro', size), size, NOTHING, { layers, model: pyro }, names);
+    const opened = show({ kept: null, moving: false });
+    const moved = show({ kept: opened.kept, moving: true });
+    assert.ok(opened.labels.length > 0);
+    assert.deepEqual(moved.labels, opened.labels, 'a name beyond its own signs stays as it is');
+}
+
 /** How many of the seven bodies of Pyro have a name at least, among all its stations. */
 const NAMED_BODIES = {
     '375x812': { TopView: 5, GlobeView: 5 },

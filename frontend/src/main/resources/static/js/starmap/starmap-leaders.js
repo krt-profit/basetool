@@ -134,7 +134,7 @@ export function leaderTo(node, outer, letters) {
  * begins on the map and keeps clear of everything else there. The line of a place may run over the
  * level's own body, on which the place stands.
  *
- * @param {MapLeader | null} leader the line
+ * @param {MapLeader} leader the line
  * @param {MapNode} node the node of the name
  * @param {ScreenBox} letters the box of the letters
  * @param {Surroundings} around what is on the map
@@ -148,9 +148,9 @@ export function leadsHome(leader, node, letters, { nodes, boxes, lines, state, s
             !isMarker(other) &&
             nearestOf(other, letters).distance <= other.r + BESIDE_BODY,
     );
-    if (isBeside || !leader) return !isBeside;
     const [[x, y]] = leader;
     return (
+        !isBeside &&
         x >= 0 &&
         y >= 0 &&
         x <= size.width &&

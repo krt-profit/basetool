@@ -254,6 +254,7 @@ async function open({
     };
     const rooms = new Map();
     const waiting = { frames: [], timers: new Map(), started: 0 };
+    const motion = { reduced: true };
     /** @type {string[]} */
     const asked = [];
     Object.assign(globals.window, {
@@ -286,7 +287,7 @@ async function open({
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
         getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
-        matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
+        matchMedia: (query) => ({ matches: motion.reduced && query.includes('reduced-motion') }),
         setTimeout: (run, delay = 0) => {
             waiting.started += 1;
             waiting.timers.set(waiting.started, { run, delay });
@@ -359,6 +360,11 @@ async function open({
         await rest();
     };
     const click = (id, dataset) => clickOn(element(id), dataset);
+    const spin = (deltaY, [clientX, clientY]) => {
+        clock.now += 1000;
+        canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
+        for (const step of waiting.frames.splice(0)) step(clock.now);
+    };
     /** Gives the map area another size, as the browser does when a panel opens beside it. */
     const resize = async (width, height) => {
         [canvas.clientWidth, canvas.clientHeight] = [width, height];
@@ -510,11 +516,33 @@ async function open({
             canvas.fire('keydown', { key, repeat: false });
             await rest();
         },
-        wheel: async (deltaY, [clientX, clientY]) => {
-            clock.now += 1000;
-            canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
+        /** Moves the map with the pointer held and draws one frame, without a rest after it. */
+        haul: (dx, dy) => {
+            const at = { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 };
+            canvas.fire('pointerdown', at);
+            canvas.fire('pointermove', { ...at, clientX: dx, clientY: dy });
+            for (const step of waiting.frames.splice(0)) step(clock.now);
+        },
+        /** Presses a key and draws one frame, without a rest after it. */
+        keyDown: (key) => {
+            canvas.fire('keydown', { key, repeat: false });
+            for (const step of waiting.frames.splice(0)) step(clock.now);
+        },
+        /** Lets the member have smooth movements. */
+        allowMovement: () => {
+            motion.reduced = false;
+        },
+        /** Lets the timers of a time run out and draws what they ask for. */
+        drawAfter: (milliseconds) => {
+            elapse(milliseconds);
+            for (const step of waiting.frames.splice(0)) step(clock.now);
+        },
+        wheel: async (deltaY, at) => {
+            spin(deltaY, at);
             await rest();
         },
+        /** Turns the wheel and draws one frame, without a rest after it. */
+        spin,
     };
 }
 
@@ -2175,4 +2203,53 @@ for (const view of ['top', 'schema', 'globe']) {
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.match(page.row('lorville'), /aria-current="true"/, view);
     assert.match(page.drawing.markup, /is-selected[^]*krt-map-station/, `${view} marks the choice`);
+}
+
+/** How long the map rests before its names look for new spots, in milliseconds. */
+const SETTLE = 200;
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    /** Which side of the planet its name stands on, or undefined without a name. */
+    const side = () => /text-anchor="(\w+)">hurston/.exec(page.drawing.markup)?.[1];
+    assert.equal(side(), 'start', 'the name stands to the right of the planet');
+    page.haul(100, 0);
+    assert.equal(side(), 'start', 'a name that still fits stays while the map moves');
+    page.haul(130, 0);
+    assert.equal(side(), undefined, 'one that no longer fits is left out, not moved elsewhere');
+    page.drawAfter(SETTLE - 1);
+    assert.equal(side(), undefined, 'the movement may go on');
+    page.haul(5, 0);
+    assert.equal(page.timersOf(SETTLE), 1, 'every step of a movement starts the wait anew');
+    page.drawAfter(SETTLE);
+    assert.ok(side() && side() !== 'start', 'at rest it finds another spot');
+
+    page.spin(-10, [500, 400]);
+    assert.equal(page.timersOf(SETTLE), 1, 'the wheel moves the map as well');
+    await page.rest();
+
+    page.haul(5, 0);
+    assert.equal(page.timersOf(SETTLE), 1);
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(page.timersOf(SETTLE), 0, 'another level does not wait');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.keyDown('+');
+    assert.equal(page.timersOf(SETTLE), 0, 'without a movement the names are placed at once');
+    page.allowMovement();
+    page.keyDown('-');
+    assert.equal(page.timersOf(SETTLE), 1, 'after a smooth movement they wait');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const level = page.crumbs();
+    for (let turn = 0; turn < 40 && page.crumbs() === level; turn++) page.spin(-240, [732, 400]);
+    assert.equal(page.timersOf(SETTLE), 1, 'the wheel is still turning');
+    assert.match(page.drawing.markup, /lorville<\/text>/, 'a new level has its names at once');
 }

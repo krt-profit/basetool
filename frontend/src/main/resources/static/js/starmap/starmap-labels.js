@@ -49,6 +49,28 @@ import { roomCost } from '/js/starmap/starmap-room.js';
  */
 
 /**
+ * Where a name stood in a drawing, relative to the middle of its object.
+ *
+ * @typedef {object} KeptSpot
+ * @property {string} text the name, or its short form
+ * @property {MapLabel['anchor']} anchor the end of the text at its point
+ * @property {number} across the point of the text to the right, in pixels
+ * @property {number} down the point of the text down, in pixels
+ * @property {number} outer the radius of the object with its rings
+ * @property {boolean} apart whether it stood apart, joined by a line
+ */
+
+/** @typedef {Map<string, KeptSpot>} KeptSpots the spots of the names in a drawing, by object */
+
+/**
+ * What the names of a level go by from one drawing to the next.
+ *
+ * @typedef {object} NameState
+ * @property {KeptSpots | null} kept the spots of the drawing before, or null for the first of a level
+ * @property {boolean} moving whether the level is being moved, so that no name looks for a spot
+ */
+
+/**
  * A spot a name may take, with the box of its letters and the room it takes.
  *
  * @typedef {Pick<MapLabel, 'x' | 'y' | 'anchor' | 'text' | 'leader'> & { letters: ScreenBox, box: ScreenBox }} LabelSpot
@@ -163,8 +185,7 @@ function spotsAround(node, text, fontSize, outer, signs) {
 }
 
 /**
- * Lists the spots of a name apart from its node, each with the line that joins them where one is
- * needed.
+ * Lists the spots of a name apart from its node, each with the line that joins them.
  *
  * @param {MapNode} node the node
  * @param {string} text the name
@@ -174,10 +195,34 @@ function spotsAround(node, text, fontSize, outer, signs) {
  */
 function spotsWithLeader(node, text, fontSize, outer) {
     const room = roomOf(node, text, fontSize);
-    return spotsApart(node, outer, room).map(({ x, y, anchor, from }) => {
-        const boxes = boxesOf(from, y, room);
-        return { x, y, anchor, text, ...boxes, leader: leaderTo(node, outer, boxes.letters) };
-    });
+    return spotsApart(node, outer, room)
+        .map(({ x, y, anchor, from }) => {
+            const boxes = boxesOf(from, y, room);
+            return { x, y, anchor, text, ...boxes, leader: leaderTo(node, outer, boxes.letters) };
+        })
+        .filter(({ leader }) => leader !== null);
+}
+
+/**
+ * Finds the spot a name had in the drawing before. It keeps its direction and its distance from the
+ * outermost ring.
+ *
+ * @param {MapNode} node the node
+ * @param {KeptSpot} last where the name stood
+ * @param {number} fontSize its font size
+ * @param {number} outer the radius of the node with its rings
+ * @returns {LabelSpot} the spot
+ */
+function sameSpot(node, last, fontSize, outer) {
+    const { text, anchor, across, down, apart } = last;
+    const reach = Math.hypot(across, down);
+    const share = (reach + outer - last.outer) / reach;
+    const [x, y] = [node.x + across * share, node.y + down * share];
+    const room = roomOf(node, text, fontSize);
+    const from = x - { start: 0, middle: room.width / 2, end: room.width }[anchor];
+    const boxes = boxesOf(from, y, room);
+    const leader = apart ? leaderTo(node, outer, boxes.letters) : null;
+    return { x, y, anchor, text, ...boxes, leader };
 }
 
 /**
@@ -230,19 +275,50 @@ function cheapest(spots, costOf) {
 }
 
 /**
+ * Chooses the spot of a name. While the level is moved it is the one the name had, or none; at rest it
+ * is a free one beside the object, else the one it had, else a free one apart. The chosen object's name
+ * always gets one.
+ *
+ * @param {{ same: LabelSpot | null, beside: () => LabelSpot[], apart: () => LabelSpot[] }} spots the
+ *     spot of the drawing before, and those beside the object and apart from it
+ * @param {{ isGood: (spot: LabelSpot) => boolean, costOf: (spot: LabelSpot) => number }} rules whether
+ *     a spot is free with a clear line, and what one costs that is not
+ * @param {{ still: boolean, isChosen: boolean, name: string }} state whether the level rests, whether
+ *     the object is the chosen one, and its whole name
+ * @returns {LabelSpot | null} the spot, or null for no name
+ */
+function chooseSpot({ same, beside, apart }, { isGood, costOf }, { still, isChosen, name }) {
+    const stays = same && isGood(same) ? same : null;
+    if (!still) {
+        if (stays || !isChosen) return stays;
+        return same ?? cheapest(beside(), costOf);
+    }
+    if (stays && !stays.leader && stays.text === name) return stays;
+    const near = beside();
+    const free = near.find(isGood) ?? stays;
+    if (free) return free;
+    const far = apart();
+    return far.find(isGood) ?? (isChosen ? cheapest([...near, ...far], costOf) : null);
+}
+
+/**
  * Places the names of a level: the chosen object's first, then those of the bodies, of the places that
  * stay single and of the others. When nothing beside it is free, the name of a body or of the chosen
  * object stands apart, joined by a line. A name without a free spot is shortened or left out. Only the
  * chosen object's always shows, else where it covers least.
+ *
+ * While the level is moved, a name stays where it stands beside its object, or is left out once it no
+ * longer fits there; none looks for another spot.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
  * @param {SceneState & { single: Set<string> }} state the chosen object, the node the keyboard stands
  *     on, the only places that show a name, and the objects that must stay single
  * @param {SignBoxes} signs the boxes of the signs
- * @returns {MapLabel[]} the names
+ * @param {NameState} before the names of the drawing before
+ * @returns {{ labels: MapLabel[], kept: KeptSpots }} the names and their spots
  */
-export function placeLabels(nodes, size, { selected, cursor, single, front }, signs) {
+export function placeLabels(nodes, size, { selected, cursor, single, front }, signs, before) {
     const taken = [
         ...nodes.filter(({ own }) => !own).map((node) => nodeBox(node, { selected, cursor })),
         ...signs.values(),
@@ -259,6 +335,10 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
     const around = { nodes, boxes, lines, state: { selected, cursor }, size };
     /** @type {MapLabel[]} */
     const labels = [];
+    /** @type {KeptSpots} */
+    const kept = new Map();
+    const still = !before.moving || before.kept === null;
+    const wasShown = (/** @type {MapNode} */ { id }) => Number(before.kept?.has(id) ?? false);
     const isFree = (/** @type {LabelSpot} */ { box }) =>
         fit(box) < 1 && !lines.some((line) => runsThrough(line, box));
     const named = nodes.filter(
@@ -269,33 +349,45 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             !stepsBack(node, front, selected) &&
             (node.id === selected || isSeen(node, { selected, cursor }, size)),
     );
-    for (const node of named.sort((a, b) => orderOf(a) - orderOf(b))) {
+    named.sort((a, b) => orderOf(a) - orderOf(b) || wasShown(b) - wasShown(a));
+    for (const node of named) {
         const body = !isMarker(node);
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
         const isChosen = node.id === selected;
         const texts = [...new Set([node.name, shortName(node.name)])];
-        const beside = texts.flatMap((text) =>
-            spotsAround(node, text, fontSize, outer, signs.get(node)),
-        );
-        const besideIt = beside.find(isFree);
-        const apart =
-            !besideIt && (body || isChosen)
-                ? texts.flatMap((text) => spotsWithLeader(node, text, fontSize, outer))
-                : [];
+        const mayStandApart = body || isChosen;
         const isClear = (/** @type {LabelSpot} */ { leader, letters }) =>
-            leadsHome(leader, node, letters, around);
-        const costOf = (/** @type {LabelSpot} */ one) =>
-            fit(one.box) + (one.leader && !isClear(one) ? LINE_OVER : 0);
-        const spot =
-            besideIt ??
-            apart.find((one) => isFree(one) && isClear(one)) ??
-            (isChosen ? cheapest([...beside, ...apart], costOf) : null);
+            !leader || (mayStandApart && leadsHome(leader, node, letters, around));
+        const last = before.kept?.get(node.id);
+        const spot = chooseSpot(
+            {
+                same:
+                    last && texts.includes(last.text)
+                        ? sameSpot(node, last, fontSize, outer)
+                        : null,
+                beside: () =>
+                    texts.flatMap((text) =>
+                        spotsAround(node, text, fontSize, outer, signs.get(node)),
+                    ),
+                apart: () =>
+                    mayStandApart
+                        ? texts.flatMap((text) => spotsWithLeader(node, text, fontSize, outer))
+                        : [],
+            },
+            {
+                isGood: (one) => isFree(one) && isClear(one),
+                costOf: (one) => fit(one.box) + (isClear(one) ? 0 : LINE_OVER),
+            },
+            { still, isChosen, name: node.name },
+        );
         if (!spot) continue;
         taken.push(spot.box);
         boxes.push(spot.box);
         if (spot.leader) lines.push(spot.leader);
         const { x, y, anchor, text, leader } = spot;
+        const [across, down] = [x - node.x, y - node.y];
+        kept.set(node.id, { text, anchor, across, down, outer, apart: leader !== null });
         labels.push({
             id: node.id,
             x,
@@ -308,5 +400,5 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             leader,
         });
     }
-    return labels;
+    return { labels, kept };
 }
