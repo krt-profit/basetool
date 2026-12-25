@@ -100,7 +100,7 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 """
                 SELECT o.name AS org_unit, r.name, r.note, r.title, r.request::text AS request,
                        r.stop_count, r.ship_count, r.profit, r.seconds, r.profit_per_hour,
-                       r.created_at, r.snapshot_at
+                       r.created_at, r.updated_at, r.snapshot_at
                 FROM trade_route_unit r
                 JOIN org_unit o ON o.id = r.owning_org_unit_id
                 WHERE r.contributor_id = :userId
