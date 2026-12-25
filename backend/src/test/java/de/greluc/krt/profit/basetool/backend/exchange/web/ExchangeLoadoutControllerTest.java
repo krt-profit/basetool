@@ -284,13 +284,13 @@ class ExchangeLoadoutControllerTest {
     UUID wiped = stage.ship(member, false);
     UUID taken = loadout(member, wiped, "Taken");
     String cursor = cursor(get(LOADOUTS));
-    UUID patchChange = UUID.randomUUID();
+    UUID patchChange = stage.patchChange();
 
     transactions.executeWithoutResult(_ -> {
       jdbc.queryForObject(
           "SELECT set_config('basetool.change_source', ?, TRUE)",
           String.class,
-          "system|||" + patchChange);
+          "patch|" + patchChange);
       jdbc.update(
           "UPDATE ship_active_loadout SET loadout_id = NULL, marked_at = NULL,"
               + " version = version + 1 WHERE ship_id = ?",
@@ -389,7 +389,7 @@ class ExchangeLoadoutControllerTest {
                 new SlotEntryRequest(NOSE, stage.gun, Acquisition.PLEDGE, null, null),
                 new SlotEntryRequest(TAIL, stage.otherGun, null, null, null)),
             stage.paint,
-            List.of(new SlotAssignmentDto(TAIL, WeaponAssignment.OWN_GROUP))));
+            List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP))));
     jdbc.update("UPDATE game_item SET p4k_hidden_at = now() WHERE id = ?", stage.otherGun);
 
     String body =
@@ -451,9 +451,7 @@ class ExchangeLoadoutControllerTest {
                 "standIn",
                 "PART_RETIRED"));
     assertThat(JsonPath.<List<Map<String, Object>>>read(body, "$.weaponGroups"))
-        .containsExactly(
-            Map.of("firedBy", "PILOT", "slots", List.of(NOSE)),
-            Map.of("firedBy", "OWN_GROUP", "slots", List.of(TAIL)));
+        .containsExactly(Map.of("firedBy", "OWN_GROUP", "slots", List.of(NOSE)));
   }
 
   @Test

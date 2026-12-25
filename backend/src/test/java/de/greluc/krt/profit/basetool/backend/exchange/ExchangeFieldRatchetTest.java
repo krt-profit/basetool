@@ -132,6 +132,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOr
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNotesChange;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
@@ -481,7 +482,9 @@ class ExchangeFieldRatchetTest {
   private static final Map<Class<?>, String> UNPUBLISHED =
       Map.of(
           ExchangeRevocationRow.class,
-          "a row of the revocation mirror the backend writes to Redis for the gateway");
+          "a row of the revocation mirror the backend writes to Redis for the gateway",
+          ExchangeLoadoutNotesChange.class,
+          "the change set the gateway stages for the member's confirmation");
 
   @Test
   void everyPublishedLeafPropertyIsListed() throws IOException {

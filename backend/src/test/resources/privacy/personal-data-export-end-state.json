@@ -58,6 +58,7 @@
       "CONNECTION" : "Solange die Verbindung besteht; nach der Trennung 90 Tage.",
       "EXCHANGE_NINETY_DAYS" : "90 Tage.",
       "SHIP_LINK" : "Bis das Schiff gelöscht wird, spätestens mit deinem Konto.",
+      "LOADOUT_LINK" : "Bis das Loadout gelöscht wird, spätestens mit deinem Konto.",
       "CLIENT_ORDER_KEY" : "Solange der Raffinerieauftrag besteht, danach bis kein Änderungsprotokoll mehr darauf verweist, höchstens 90 Tage länger.",
       "UNLINKED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach ohne Bezug zu dir erhalten.",
       "NOTIFICATION_WINDOWS" : "Gelesen 90 Tage nach dem Lesen, ungelesen 180 Tage nach der Erstellung.",
@@ -499,6 +500,33 @@
       "changed_at" : "<instant>"
     }, {
       "resource" : "BANK_REQUEST",
+      "entity_key" : "<uuid>",
+      "org_unit" : null,
+      "source_channel" : "system",
+      "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
+      "changed_at" : "<instant>"
+    }, {
+      "resource" : "LOADOUT",
+      "entity_key" : "<uuid>",
+      "org_unit" : null,
+      "source_channel" : "system",
+      "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
+      "changed_at" : "<instant>"
+    }, {
+      "resource" : "LOADOUT_NOTE",
+      "entity_key" : "<uuid>",
+      "org_unit" : null,
+      "source_channel" : "system",
+      "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
+      "changed_at" : "<instant>"
+    }, {
+      "resource" : "LOADOUT",
       "entity_key" : "<uuid>",
       "org_unit" : null,
       "source_channel" : "system",

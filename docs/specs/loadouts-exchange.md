@@ -51,7 +51,8 @@ It is no field of the ship. Paths are below `/exchange/v1`:
 **Acceptance**
 
 - [ ] Every route is listed in `ExchangeRoutes` and the frozen seam with its method and scope.
-- [ ] An id of another member's loadout or ship answers like an unknown one, and its row is never locked.
+- [x] An id of another member's loadout or ship answers like an unknown one, and its row is never locked.
+  *`ExchangeLoadoutControllerTest`, `ExchangeLoadoutWriteControllerTest`*
 
 #### REQ-LXCH-002 — Four scopes, each with its consent line
 
@@ -146,8 +147,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 **Acceptance**
 
-- [ ] A write to a port is refused with `SLOT_NOT_OFFERED` exactly when the catalogue gives it no
-  `slotKind`.
+- [x] A write to a port is refused with `SLOT_NOT_OFFERED` exactly when the catalogue gives it no
+  `slotKind`. *`ExchangeLoadoutWriteControllerTest`*
 
 ### Writing
 
@@ -177,8 +178,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - A first sync links before it creates, as for ships (REQ-XCH-017). It may span several sets, and then
   links across all of them before it creates. It never sets the active mark.
 - Creating a loadout again that a wipe took needs `override`, like one deleted elsewhere.
-- A set holds at most 100 ops and 2,000 slot changes, and costs one unit of the daily quota. Both numbers
-  are estimates; a load test before the release checks them.
+- A set holds at most 100 ops and 2,000 slot changes, and costs one unit of the daily quota. A set of
+  that size takes about 25 SQL statements per op, however many slots an op changes, and four such sets at
+  once each finish within the gateway's 30 s read timeout (`ExchangeLoadoutLimitsTest`).
 
 **Acceptance**
 

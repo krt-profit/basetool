@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ConnectedAppMassChangeRequestDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
@@ -41,12 +42,17 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +67,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -80,6 +87,7 @@ class ExchangeLoadoutWriteControllerTest {
   @Autowired private LoadoutCommands commands;
   @Autowired private ExchangeMassChangeService massChangeService;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private TransactionTemplate transactions;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
@@ -270,15 +278,21 @@ class ExchangeLoadoutWriteControllerTest {
         slots(
             1,
             """
-            "slots":[{"slot":"tail"}],"resetSlots":["nose"],"paint":{"itemBt":"%s"},
+            "slots":[{"slot":"tail"}],"paint":{"itemBt":"%s"},
             "assignments":[{"slot":"nose","assignment":"PILOT"}]
             """
                 .formatted(stage.paint)));
-    assertThat(slots(escort)).containsExactly(TAIL + "=null");
+    assertThat(slots(escort)).containsExactly(NOSE + "=" + stage.gun, TAIL + "=null");
     assertThat(row(escort)).containsEntry("paint_item_id", stage.paint);
     assertThat(count("ship_loadout_weapon_assignment WHERE loadout_id = ?", escort)).isOne();
 
-    applied(slots(2, "\"resetAssignments\":[\"nose\"],\"paint\":{\"itemBt\":null}"));
+    applied(
+        slots(
+            2,
+            """
+            "resetSlots":["nose"],"resetAssignments":["nose"],"paint":{"itemBt":null}
+            """));
+    assertThat(slots(escort)).containsExactly(TAIL + "=null");
     assertThat(row(escort)).containsEntry("paint_item_id", null);
     assertThat(count("ship_loadout_weapon_assignment WHERE loadout_id = ?", escort)).isZero();
 
@@ -471,6 +485,54 @@ class ExchangeLoadoutWriteControllerTest {
         "rejected",
         "LOADOUT_DORMANT");
     applied(delete(escort, 0, 0));
+  }
+
+  @Test
+  void aSlot_isOfferedExactlyWhenTheCatalogueGivesItsPortAKind() throws Exception {
+    List<String> types =
+        Stream.concat(
+                Arrays.stream(LoadoutSlotKind.values()).map(LoadoutSlotKind::getPortType),
+                Stream.of("Display", "HoloEmitter", "MainThruster"))
+            .toList();
+    types.forEach(type -> stage.port("port_" + type, type));
+
+    for (String type : types) {
+      String body =
+          send(slots(0, "\"slots\":[{\"slot\":\"port_%s\"}]".formatted(type)), true)
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      assertThat(JsonPath.<List<String>>read(body, "$.results[*].reason"))
+          .as(type)
+          .isEqualTo(
+              LoadoutSlotKind.ofPort(List.of(type), null) == null
+                  ? List.of("SLOT_NOT_OFFERED")
+                  : List.of());
+    }
+  }
+
+  @Test
+  void aForeignLoadout_isAnsweredWhileItsRowsAreLocked() {
+    UUID foreignShip = stage.ship(other, false);
+    UUID foreign = loadout(other, foreignShip, "Foreign");
+    String ops =
+        delete(foreign, 0, 0)
+            + ",{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":0,\"name\":\"X\"}"
+                .formatted(foreign)
+            + ","
+            + create("a", "shipId", foreignShip, "New");
+
+    try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      transactions.executeWithoutResult(_ -> {
+        jdbc.queryForList("SELECT id FROM app_user WHERE id = ? FOR UPDATE", other);
+        jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", foreignShip);
+        jdbc.queryForList("SELECT id FROM ship_loadout WHERE id = ? FOR UPDATE", foreign);
+        assertThat(pool.submit(() -> send(ops, false)))
+            .succeedsWithin(Duration.ofSeconds(20))
+            .satisfies(answer -> answer.andExpect(jsonPath("$.notApplied").value(3)));
+      });
+    }
   }
 
   @Test

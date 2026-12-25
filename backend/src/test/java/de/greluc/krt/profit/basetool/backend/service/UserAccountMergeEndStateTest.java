@@ -309,7 +309,7 @@ class UserAccountMergeEndStateTest {
   }
 
   private String expectedDetails(UUID source, Map<Followed, Integer> sourceBefore) {
-    StringBuilder details = new StringBuilder("fromUser=" + source + " rows=33");
+    StringBuilder details = new StringBuilder("fromUser=" + source + " rows=34");
     for (Followed column : Followed.values()) {
       details.append(' ').append(column.label).append('=').append(column.moved);
       int dropped = sourceBefore.get(column) - column.moved;

@@ -293,7 +293,7 @@ class ExchangeRelaySeamParityTest {
         }
       }
     }
-    assertThat(owners).as("the exchange controllers").hasSize(21);
+    assertThat(owners).as("the exchange controllers").hasSize(22);
     assertThat(served).isEqualTo(expected);
   }
 

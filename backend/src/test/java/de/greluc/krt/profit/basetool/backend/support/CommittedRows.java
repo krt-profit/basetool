@@ -236,6 +236,17 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
+   * Records a committed patch change; its wipe exceptions and relocations go with it.
+   *
+   * @param id the patch change's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID patchChange(@NotNull UUID id) {
+    return record(Table.PATCH_CHANGE, id);
+  }
+
+  /**
    * Removes every recorded row with the rows that refer to it, then forgets them.
    *
    * @param context the finished test's context, which holds its Spring application context
@@ -354,7 +365,8 @@ public final class CommittedRows implements AfterEachCallback {
     BANK_ACCOUNT("bank_account"),
     BANK_HOLDER("bank_holder"),
     BLUEPRINT("blueprint"),
-    PURCHASING_PARTNER("purchasing_partner");
+    PURCHASING_PARTNER("purchasing_partner"),
+    PATCH_CHANGE("patch_change");
 
     /** The table's name in the schema. */
     private final String sqlName;

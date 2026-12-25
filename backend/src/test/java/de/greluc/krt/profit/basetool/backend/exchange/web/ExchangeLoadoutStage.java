@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,8 +105,7 @@ final class ExchangeLoadoutStage {
     otherGun = item("WeaponGun", 2);
     paint = item("Paints", 1);
     type = shipType();
-    port(NOSE);
-    port(TAIL);
+    slots(List.of(NOSE, TAIL));
     jdbc.update(
         "INSERT INTO ship_type_paint (game_item_id, ship_type_id) VALUES (?, ?)", paint, type);
   }
@@ -134,18 +134,25 @@ final class ExchangeLoadoutStage {
     return committed.shipType(id);
   }
 
-  private void port(@NotNull String name) {
+  /**
+   * Gives the seeded ship type a port of size 2.
+   *
+   * @param name the port's name
+   * @param portType what it takes, as the game files spell it
+   */
+  void port(@NotNull String name, @NotNull String portType) {
     jdbc.update(
         """
         INSERT INTO ship_type_loadout_port (id, ship_type_id, parent_id, position, name, min_size,
           max_size, types, flags, port_tags, required_tags, game_item_id)
         VALUES (?, ?, NULL, (SELECT count(*) FROM ship_type_loadout_port WHERE ship_type_id = ?), ?,
-          2, 2, ARRAY['WeaponGun'], '{}', '{}', '{}', NULL)
+          2, 2, ARRAY[?], '{}', '{}', '{}', NULL)
         """,
         UUID.randomUUID(),
         type,
         type,
-        name);
+        name,
+        portType);
   }
 
   /**
@@ -154,7 +161,7 @@ final class ExchangeLoadoutStage {
    * @param names the slots' names
    */
   void slots(@NotNull List<String> names) {
-    names.forEach(this::port);
+    names.forEach(name -> port(name, "WeaponGun"));
   }
 
   /**
@@ -199,6 +206,25 @@ final class ExchangeLoadoutStage {
         owner,
         loaner ? "LOANER" : "PLEDGE");
     return id;
+  }
+
+  /**
+   * Records a patch change that lies before every other one.
+   *
+   * @return its id
+   */
+  @NotNull
+  UUID patchChange() {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO patch_change (id, version, label, kind, live_at, triggered_at,
+          cancel_refinery_orders, currency_wipe, home_location_prompt)
+        VALUES (?, 0, ?, 'REBUILD', to_timestamp(0), to_timestamp(0), FALSE, FALSE, FALSE)
+        """,
+        id,
+        "0." + ThreadLocalRandom.current().nextInt(1, 1_000_000_000));
+    return committed.patchChange(id);
   }
 
   /**
@@ -292,8 +318,8 @@ final class ExchangeLoadoutStage {
   void installation(@NotNull UUID member) {
     jdbc.update(
         "INSERT INTO exchange_installation (id, exchange_client_id, user_id, key_thumbprint,"
-            + " first_seen_at, last_seen_at) SELECT ?, id, ?, ?, now(), now() FROM exchange_client"
-            + " WHERE client_id = ?",
+            + " first_seen_at, last_seen_at, created_at) SELECT ?, id, ?, ?, now(), now(), now()"
+            + " FROM exchange_client WHERE client_id = ?",
         UUID.randomUUID(),
         member,
         KEY,

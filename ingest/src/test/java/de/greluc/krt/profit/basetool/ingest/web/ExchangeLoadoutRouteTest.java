@@ -97,9 +97,9 @@ class ExchangeLoadoutRouteTest {
                 "basetool-ingest",
                 ExchangeTestSupport.thumbprint(key),
                 UUID.randomUUID().toString(),
-                "exchange.connect exchange.loadouts.read",
+                "exchange.connect exchange.loadouts.read exchange.loadouts.notes",
                 Instant.now().minusSeconds(30)));
-    grant(Set.of("exchange.connect", "exchange.loadouts.read"));
+    grant(Set.of("exchange.connect", "exchange.loadouts.read", "exchange.loadouts.notes"));
     when(revocationReader.isDenied(anyString())).thenReturn(false);
   }
 

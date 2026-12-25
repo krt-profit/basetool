@@ -134,8 +134,12 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.POST, "/exchange/v1/me/ships/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/loaners/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/loadouts/changes"),
-          new Call(HttpMethod.GET, "/exchange/v1/me/loadouts/1/notes"),
-          new Call(HttpMethod.POST, "/exchange/v1/me/loadouts/1/notes/changes"),
+          new Call(
+              HttpMethod.GET,
+              "/exchange/v1/me/loadouts/00000000-0000-4000-8000-000000000000/notes"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/me/loadouts/00000000-0000-4000-8000-000000000000/notes/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/refinery-orders/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/patch-change/home-location"),
           new Call(HttpMethod.POST, "/exchange/v1/me/drafts/blueprints"),
