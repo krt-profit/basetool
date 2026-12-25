@@ -562,7 +562,10 @@ interface KrtPresenceEditor {
 interface KrtLiveSyncApi {
     /** Builds a receiver that applies inbound peer changes to the local DOM. */
     createReceiver(config: KrtReceiverConfig): KrtReceiver;
-    /** Subscribes to a topic room and returns the subscription handle. */
+    /**
+     * Joins a topic room and returns the way out. Several listeners of a page share a room; the last
+     * one that leaves frees it.
+     */
     subscribe(
         topic: string,
         handlers: KrtLiveSyncHandlers,
