@@ -238,6 +238,37 @@ class StarmapMeasuringE2eTest {
     });
   }
 
+  /**
+   * On a tablet the measurement fades where it is cut, and the fade gives way to the open list of
+   * ships, which reaches beyond it (REQ-MAP-032).
+   */
+  @Test
+  void theMeasurementFadesWhereItIsCutButNotOverTheOpenShips() {
+    onTheMap(page -> {
+      page.setViewportSize(TABLET_WIDTH, TABLET_HEIGHT);
+      row(page, SYSTEM).click();
+      page.locator("#starmap-measure-toggle").click();
+      for (String place : List.of(WEST, EAST, NORTH)) {
+        row(page, place).click();
+      }
+
+      Locator measurement = page.locator("#starmap-measure");
+      assertThat(measurement).hasClass(Pattern.compile("is-clipped-end"));
+      assertThat(measurement).hasCSS("mask-image", Pattern.compile("linear-gradient"));
+
+      Locator ship = page.locator(".krt-combobox:has(#starmap-measure-ship) .krt-combobox__input");
+      ship.click();
+      assertThat(ship).hasAttribute("aria-expanded", "true");
+      assertThat(measurement).hasCSS("mask-image", "none");
+      ship.press("Escape");
+      assertThat(ship).hasAttribute("aria-expanded", "false");
+
+      measurement.evaluate("section => { section.scrollTop = section.scrollHeight; }");
+      assertThat(measurement).not().hasClass(Pattern.compile("is-clipped-end"));
+      assertThat(measurement).hasClass(Pattern.compile("is-clipped-start"));
+    });
+  }
+
   /** The search raises the lowest sheet and keeps its field until a hit became a point. */
   @Test
   void onAPhoneTheSearchKeepsItsFieldWhileMeasuring() {

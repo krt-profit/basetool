@@ -169,6 +169,21 @@ class StarmapPatternsTest {
             rule -> assertThat(CssRules.declares(rule, "text-overflow", "ellipsis")).isTrue());
   }
 
+  @Test
+  void theMeasurementFadesAtACutEdgeButNeverOverAnOpenList()
+      throws IOException, URISyntaxException {
+    assertThat(CssRules.read(STARMAP_PAGE_CSS))
+        .filteredOn(rule -> rule.body().contains("mask-image"))
+        .singleElement()
+        .satisfies(rule -> {
+          assertThat(rule.selector())
+              .isEqualTo(
+                  ".measure:is(.is-clipped-start, .is-clipped-end)"
+                      + ":not(:has([aria-expanded='true']))");
+          assertThat(rule.body()).contains("to bottom");
+        });
+  }
+
   private static @NotNull String sprite() throws IOException, URISyntaxException {
     return resource("templates/kernel/fragments/map-symbols.html");
   }

@@ -943,7 +943,8 @@ design-system walk of every page on all six device classes):
   centred, transparent, positioned `::before` of `--touch-target`.
 - **A scrolling tab strip shows that it scrolls.** A `.tab-nav` whose tabs do not fit fades the edge
   behind which tabs are hidden (`mask-image`, `--space-8` wide) and drops the fade at the scroll end.
-  The filter chips on the starmap fade the same way (REQ-MAP-012).
+  The filter chips on the starmap fade the same way (REQ-MAP-012), and its measurement does at its upper
+  and lower edge (REQ-MAP-032).
   `kernel/krt-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position,
   a `ResizeObserver` and the parts that come and go; a scroll-driven animation would need no script
   but is not in Safari 18.4 or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
