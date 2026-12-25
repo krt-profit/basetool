@@ -901,6 +901,7 @@ GET /api/v1/trade-routes/stop-overheads | StopOverheadsController#readStopOverhe
 PUT /api/v1/trade-routes/stop-overheads | StopOverheadsController#replaceStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/unit | UnitRoutesController#listUnitRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/unit | UnitRoutesController#addUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/unit/reach | UnitRoutesController#readUnitRouteReach | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/unit/targets | UnitRoutesController#listUnitRouteTargets | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 DELETE /api/v1/trade-routes/unit/{routeId} | UnitRoutesController#deleteUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/unit/{routeId}/content | UnitRoutesController#replaceUnitRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
