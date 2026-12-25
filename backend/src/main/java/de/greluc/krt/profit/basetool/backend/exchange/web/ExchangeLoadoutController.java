@@ -142,7 +142,9 @@ public class ExchangeLoadoutController {
       description = "An op lacks a field, names a slot twice, or the set is too large")
   @ApiResponse(
       responseCode = "409",
-      description = "The mass-change guard holds the batch back; nothing was written")
+      description =
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a catalogue"
+              + " update holds the member's loaners and nothing was written (HANGAR_LOANERS_BUSY)")
   public ResponseEntity<ExchangeChangeResultDto> loadoutChanges(
       @NotNull @Valid @RequestBody ExchangeLoadoutChangeSet changeSet,
       @NotNull Authentication authentication) {
@@ -190,7 +192,9 @@ public class ExchangeLoadoutController {
   @ApiResponse(responseCode = "404", description = "Unknown or another member's (NOT_FOUND)")
   @ApiResponse(
       responseCode = "409",
-      description = "The mass-change guard holds the batch back; nothing was written")
+      description =
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a catalogue"
+              + " update holds the member's loaners and nothing was written (HANGAR_LOANERS_BUSY)")
   public ResponseEntity<ExchangeChangeResultDto> loadoutNoteChanges(
       @NotNull @PathVariable UUID id,
       @NotNull @Valid @RequestBody ExchangeLoadoutNoteChangeSet changeSet,

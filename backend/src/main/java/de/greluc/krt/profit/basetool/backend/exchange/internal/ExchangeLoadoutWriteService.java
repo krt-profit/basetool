@@ -23,15 +23,15 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChang
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet.Kind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet.Op;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCounters;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -56,6 +56,7 @@ public class ExchangeLoadoutWriteService
   private final MemberLoadoutReader loadouts;
   private final LoadoutStateReader states;
   private final ExchangeLoadoutRuns runs;
+  private final ShipCommands shipCommands;
   private final ExchangeMassChangeGuard guard;
   private final ExchangeChangeSetRunner runner;
 
@@ -109,7 +110,9 @@ public class ExchangeLoadoutWriteService
   }
 
   /**
-   * Checks that every op is complete; the ops themselves are decided when they run.
+   * Checks that every op is complete; the ops themselves are decided when they run. A set that
+   * creates or deletes takes the member's loaner locks, as every write of a ship does first, so two
+   * of them count and check one after the other (REQ-LXCH-006).
    *
    * @param caller the client, installation and member
    * @param changeSet the changes
@@ -125,12 +128,15 @@ public class ExchangeLoadoutWriteService
     if (!changeSet.ops().stream().allMatch(ExchangeLoadoutWriteService::isComplete)) {
       throw new BadRequestException("A loadout op lacks a field its kind needs");
     }
+    if (changeSet.ops().stream().anyMatch(ExchangeLoadoutWriteService::needsMemberLock)) {
+      shipCommands.lockLoaners(caller.member());
+    }
     return changeSet.ops().stream().map(ExchangeChangeSetAdapter::write).toList();
   }
 
   /**
-   * Counts the deletes that would apply against the member's loadouts; no other op is a removal
-   * (REQ-LXCH-008).
+   * Counts the stored loadouts the set names for a delete against the member's loadouts, whatever
+   * the counters of the delete; no other op is a removal (REQ-LXCH-008).
    *
    * @param caller the client, installation and member
    * @param changeSet the changes
@@ -142,28 +148,22 @@ public class ExchangeLoadoutWriteService
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeLoadoutChangeSet changeSet,
       @NotNull List<Planned<Op>> plan) {
-    Map<UUID, Op> deletes = new HashMap<>();
-    for (Op op : changeSet.ops()) {
-      UUID id = op.kind() == Kind.DELETE ? ExchangeIds.parse(op.loadoutId()) : null;
-      if (id != null) {
-        deletes.put(id, op);
-      }
-    }
+    Set<UUID> deletes =
+        changeSet.ops().stream()
+            .filter(op -> op.kind() == Kind.DELETE)
+            .map(op -> ExchangeIds.parse(op.loadoutId()))
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
     if (deletes.isEmpty()) {
       return false;
     }
-    long removals =
-        states.of(caller.member(), deletes.keySet()).values().stream()
-            .filter(loadout ->
-                isCurrent(Objects.requireNonNull(deletes.get(loadout.id())), loadout.counters()))
-            .count();
+    long removals = states.of(caller.member(), deletes).size();
     return guard.requiresConfirmation(
         caller, ExchangeResource.LOADOUT, loadouts.count(caller.member()), removals);
   }
 
-  private static boolean isCurrent(@NotNull Op delete, @NotNull LoadoutCounters stored) {
-    return Objects.equals(delete.version(), stored.label())
-        && Objects.equals(delete.slotsVersion(), stored.equipment());
+  private static boolean needsMemberLock(@NotNull Op op) {
+    return op.kind() == Kind.DELETE || op.kind() == Kind.CREATE;
   }
 
   @Override

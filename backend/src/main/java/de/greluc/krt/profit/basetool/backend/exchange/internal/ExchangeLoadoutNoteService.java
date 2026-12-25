@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChang
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteChangeSet.Op;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNotesChange;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
@@ -33,8 +34,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,7 @@ public class ExchangeLoadoutNoteService
   private final LoadoutNoteCommands notes;
   private final LoadoutBatch batch;
   private final LoadoutStateReader states;
+  private final ShipCommands shipCommands;
   private final MemberLoadoutReader loadouts;
   private final ExchangeMassChangeGuard guard;
   private final ExchangeJournalService journal;
@@ -138,12 +140,24 @@ public class ExchangeLoadoutNoteService
     return changes.ops().get(index).opId();
   }
 
+  /**
+   * Takes the member's loaner locks, as every write of a ship does first, so two sets of notes
+   * count and check one after the other, then checks that the ops are complete and the loadout is
+   * the member's (REQ-LXCH-007).
+   *
+   * @param caller the client, installation and member
+   * @param changes the loadout and the ops
+   * @return one write per op
+   * @throws NotFoundException for an unknown loadout and another member's
+   * @throws BadRequestException when an op lacks a field its kind needs
+   */
   @Override
   public @NotNull List<Planned<NoteWrite>> plan(
       @NotNull ExchangeCaller caller, @NotNull ExchangeLoadoutNotesChange changes) {
     if (!changes.ops().stream().allMatch(Op::complete)) {
       throw new BadRequestException("A note op lacks a field its kind needs");
     }
+    shipCommands.lockLoaners(caller.member());
     LoadoutState loadout =
         states.of(caller.member(), List.of(changes.loadoutId())).get(changes.loadoutId());
     if (loadout == null) {
@@ -156,8 +170,8 @@ public class ExchangeLoadoutNoteService
   }
 
   /**
-   * Counts the deletes that would apply against all of the member's notes; a changed text is no
-   * removal (REQ-LXCH-008).
+   * Counts the stored notes the set names for a delete against all of the member's notes, whatever
+   * the counter of the delete; a changed text is no removal (REQ-LXCH-008).
    *
    * @param caller the client, installation and member
    * @param changes the loadout and the ops
@@ -172,15 +186,16 @@ public class ExchangeLoadoutNoteService
     if (changes.ops().stream().noneMatch(Op::deletes)) {
       return false;
     }
-    Map<UUID, Long> stored =
-        notes.view(caller.member(), changes.loadoutId()).notes().stream()
-            .collect(Collectors.toMap(LoadoutNoteDto::id, LoadoutNoteDto::version));
-    long removals =
+    Set<UUID> named =
         changes.ops().stream()
             .filter(Op::deletes)
-            .filter(op -> Objects.equals(op.version(), stored.get(op.noteId())))
             .map(Op::noteId)
-            .distinct()
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    long removals =
+        notes.view(caller.member(), changes.loadoutId()).notes().stream()
+            .map(LoadoutNoteDto::id)
+            .filter(named::contains)
             .count();
     return guard.requiresConfirmation(
         caller, ExchangeResource.LOADOUT_NOTE, loadouts.countNotes(caller.member()), removals);

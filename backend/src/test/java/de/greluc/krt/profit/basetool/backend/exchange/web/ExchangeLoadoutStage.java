@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.context.ApplicationContext;
@@ -63,6 +64,7 @@ final class ExchangeLoadoutStage {
       EnumSet.of(
           ExchangeCapability.CONNECT,
           ExchangeCapability.HANGAR_READ,
+          ExchangeCapability.HANGAR_WRITE,
           ExchangeCapability.LOADOUTS_READ,
           ExchangeCapability.LOADOUTS_WRITE,
           ExchangeCapability.LOADOUTS_NOTES,
@@ -206,6 +208,41 @@ final class ExchangeLoadoutStage {
         owner,
         loaner ? "LOANER" : "PLEDGE");
     return id;
+  }
+
+  /**
+   * Stores an empty loadout under an id of the test's choice, past the loadout module.
+   *
+   * @param id its id
+   * @param ship the ship
+   * @param name its name
+   */
+  void loadout(@NotNull UUID id, @NotNull UUID ship, @NotNull String name) {
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?,"
+            + " (SELECT count(*) + 1 FROM ship_loadout WHERE ship_id = ?), ?)",
+        id,
+        ship,
+        ship,
+        name);
+  }
+
+  /**
+   * Stores empty loadouts on a ship.
+   *
+   * @param ship the ship
+   * @param count how many
+   * @return their ids
+   */
+  @NotNull
+  List<UUID> loadouts(@NotNull UUID ship, int count) {
+    return IntStream.range(0, count)
+        .mapToObj(number -> {
+          UUID id = UUID.randomUUID();
+          loadout(id, ship, "Loadout " + number);
+          return id;
+        })
+        .toList();
   }
 
   /**

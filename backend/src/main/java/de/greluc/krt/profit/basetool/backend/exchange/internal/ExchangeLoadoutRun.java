@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeSet
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeSetAdapter.Outcome;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet.Op;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatchChangeRefDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutAttempt;
@@ -49,7 +48,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -60,16 +58,12 @@ import org.jetbrains.annotations.Nullable;
  */
 final class ExchangeLoadoutRun implements Execution<Op> {
 
-  private static final Outcome UNMATCHED =
-      new Outcome(ExchangeOps.UNMATCHED, ExchangeReasons.UNMATCHED);
-
   private final ExchangeLoadoutRuns with;
   private final ExchangeCaller caller;
   private final UUID batchId;
   private final boolean dryRun;
 
-  /** The locked ships the set names, each with whether it is a loaner. */
-  private final Map<UUID, Boolean> ships;
+  private final ExchangeLoadoutRefusals refusals;
 
   /** The loadouts the set names, as the earlier ops left them. */
   private final Map<UUID, LoadoutState> loadouts;
@@ -95,7 +89,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
     this.caller = caller;
     this.batchId = batchId;
     this.dryRun = dryRun;
-    this.ships = ships;
+    this.refusals = new ExchangeLoadoutRefusals(with, caller, ships);
     this.loadouts = new HashMap<>(loadouts);
   }
 
@@ -124,7 +118,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
   private @NotNull Outcome link(@NotNull Op op) {
     LoadoutState loadout = named(op);
     if (loadout == null) {
-      return UNMATCHED;
+      return ExchangeLoadoutRefusals.UNMATCHED;
     }
     String externalId = Objects.requireNonNull(op.externalId());
     String linked = with.links.externalOf(caller, loadout.id());
@@ -143,9 +137,9 @@ final class ExchangeLoadoutRun implements Execution<Op> {
   }
 
   private @NotNull Outcome create(@NotNull Op op) {
-    Outcome refusal = shipRefusal(op);
+    Outcome refusal = refusals.ofShip(op);
     if (refusal == null) {
-      refusal = formerRefusal(op);
+      refusal = refusals.ofFormer(op, named(op) != null);
     }
     if (refusal != null) {
       return refusal;
@@ -154,7 +148,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
     if (with.links.loadoutOf(caller, externalId) != null) {
       return Outcome.versionConflict(null);
     }
-    UUID shipId = shipId(op);
+    UUID shipId = ExchangeLoadoutRefusals.shipId(op);
     LoadoutCreateRequest label =
         new LoadoutCreateRequest(
             Objects.requireNonNullElse(op.name(), ""),
@@ -165,7 +159,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
     LoadoutAttempt<LoadoutDto> attempt =
         with.batch.attempt(commands -> commands.createFilled(caller.member(), shipId, draft));
     if (!(attempt instanceof Stored<LoadoutDto>(LoadoutDto created))) {
-      return refused(attempt, null, shipId, label.name());
+      return refusals.ofAttempt(attempt, null, shipId, label.name());
     }
     UUID id = Objects.requireNonNull(created).id();
     with.links.attach(caller, externalId, id);
@@ -177,7 +171,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
   private @NotNull Outcome update(@NotNull Op op) {
     LoadoutState before = named(op);
     if (before == null) {
-      return UNMATCHED;
+      return ExchangeLoadoutRefusals.UNMATCHED;
     }
     long seen = Objects.requireNonNull(op.version());
     LoadoutLabelRequest label =
@@ -188,7 +182,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
     LoadoutAttempt<LoadoutDto> attempt =
         with.batch.attempt(commands -> commands.changeLabel(caller.member(), before.id(), label));
     if (!(attempt instanceof Stored<LoadoutDto>(LoadoutDto after))) {
-      return refused(attempt, before.id(), before.shipId(), label.name());
+      return refusals.ofAttempt(attempt, before.id(), before.shipId(), label.name());
     }
     return changed(
         ExchangeJournalAction.LOADOUT_UPDATE,
@@ -199,7 +193,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
   private @NotNull Outcome slots(@NotNull Op op) {
     LoadoutState before = named(op);
     if (before == null) {
-      return UNMATCHED;
+      return ExchangeLoadoutRefusals.UNMATCHED;
     }
     long seen = Objects.requireNonNull(op.slotsVersion());
     LoadoutSlotsRequest request =
@@ -213,7 +207,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
     LoadoutAttempt<LoadoutEquipmentDto> attempt =
         with.batch.attempt(commands -> commands.changeSlots(caller.member(), before.id(), request));
     if (!(attempt instanceof Stored<LoadoutEquipmentDto>(LoadoutEquipmentDto after))) {
-      return refused(attempt, before.id(), before.shipId(), before.name());
+      return refusals.ofAttempt(attempt, before.id(), before.shipId(), before.name());
     }
     return changed(
         ExchangeJournalAction.LOADOUT_SLOTS,
@@ -222,15 +216,15 @@ final class ExchangeLoadoutRun implements Execution<Op> {
   }
 
   private @NotNull Outcome activate(@NotNull Op op) {
-    Outcome refusal = shipRefusal(op);
+    Outcome refusal = refusals.ofShip(op);
     if (refusal != null) {
       return refusal;
     }
     LoadoutState wanted = named(op);
     if (wanted == null && op.loadoutId() != null) {
-      return UNMATCHED;
+      return ExchangeLoadoutRefusals.UNMATCHED;
     }
-    UUID shipId = shipId(op);
+    UUID shipId = ExchangeLoadoutRefusals.shipId(op);
     UUID wantedId = wanted == null ? null : wanted.id();
     long seen = Objects.requireNonNull(op.activeVersion());
     final ActiveLoadoutDto before = with.states.activeOf(caller.member(), shipId);
@@ -239,7 +233,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
             commands.changeActive(
                 caller.member(), shipId, new ActiveLoadoutRequest(wantedId, seen)));
     if (!(attempt instanceof Stored<ActiveLoadoutDto>(ActiveLoadoutDto after))) {
-      return refused(attempt, wantedId, shipId, "");
+      return refusals.ofAttempt(attempt, wantedId, shipId, "");
     }
     if (Objects.requireNonNull(after).activeVersion() == seen) {
       return UNCHANGED;
@@ -260,7 +254,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
   private @NotNull Outcome delete(@NotNull Op op) {
     LoadoutState before = named(op);
     if (before == null) {
-      return latestChange(ExchangeIds.parse(op.loadoutId())).isPresent() ? UNCHANGED : UNMATCHED;
+      return refusals.isKnown(op) ? UNCHANGED : ExchangeLoadoutRefusals.UNMATCHED;
     }
     LoadoutSeen seen =
         new LoadoutSeen(
@@ -271,7 +265,7 @@ final class ExchangeLoadoutRun implements Execution<Op> {
           return before;
         });
     if (!(attempt instanceof Stored<LoadoutState>)) {
-      return refused(attempt, before.id(), before.shipId(), before.name());
+      return refusals.ofAttempt(attempt, before.id(), before.shipId(), before.name());
     }
     loadouts.remove(before.id());
     record(ExchangeJournalAction.LOADOUT_DELETE, before.id().toString(), before, null);
@@ -294,85 +288,6 @@ final class ExchangeLoadoutRun implements Execution<Op> {
     refresh(List.of(before.id()));
     record(action, before.id().toString(), before, loadouts.get(before.id()));
     return APPLIED;
-  }
-
-  /**
-   * Checks the ship or loaner an op names.
-   *
-   * @param op the op
-   * @return the refusal, or {@code null} when the member holds it and it is of the kind named
-   */
-  private @Nullable Outcome shipRefusal(@NotNull Op op) {
-    UUID shipId = ExchangeIds.parse(shipField(op));
-    Boolean loaner = shipId == null ? null : ships.get(shipId);
-    if (loaner == null) {
-      return UNMATCHED;
-    }
-    if (loaner == (op.loanerId() != null)) {
-      return null;
-    }
-    return Outcome.rejected(loaner ? ExchangeReasons.IS_LOANER : ExchangeReasons.IS_SHIP);
-  }
-
-  /**
-   * Checks the id a create names as the loadout's former one: it must be gone, and one that was
-   * deleted elsewhere needs the member's consent.
-   *
-   * @param op the create
-   * @return the refusal, or {@code null} when it names none or may come back
-   */
-  private @Nullable Outcome formerRefusal(@NotNull Op op) {
-    if (op.loadoutId() == null) {
-      return null;
-    }
-    if (named(op) != null) {
-      return Outcome.versionConflict(null);
-    }
-    Optional<ExchangeChange> change = latestChange(ExchangeIds.parse(op.loadoutId()));
-    if (change.isEmpty()) {
-      return UNMATCHED;
-    }
-    if (Boolean.TRUE.equals(op.override()) || change.get().isWrittenBy(caller)) {
-      return null;
-    }
-    ExchangePatchChangeRefDto patchChange = with.patchRemovals.patchChangeOf(change.get());
-    return patchChange == null
-        ? Outcome.rejected(ExchangeReasons.REMOVED_ELSEWHERE)
-        : Outcome.removedByPatch(patchChange);
-  }
-
-  /**
-   * Translates an attempt that stored nothing.
-   *
-   * @param attempt the attempt
-   * @param loadoutId the loadout the op names, or {@code null}
-   * @param shipId its ship
-   * @param name the name the op gives the loadout
-   * @return the refusal
-   */
-  private @NotNull Outcome refused(
-      @NotNull LoadoutAttempt<?> attempt,
-      @Nullable UUID loadoutId,
-      @NotNull UUID shipId,
-      @NotNull String name) {
-    return switch (attempt) {
-      case LoadoutAttempt.Missing<?> _ -> UNMATCHED;
-      case LoadoutAttempt.Stale<?> _ ->
-          Outcome.versionConflict(
-              loadoutId == null
-                  ? null
-                  : with.patchRemovals.latestPatchChangeOf(
-                      caller.member(), ExchangeFeedResource.LOADOUT, loadoutId.toString()));
-      case LoadoutAttempt.Refused<?> refused -> {
-        String reason = ExchangeLoadoutReasons.of(refused.code());
-        yield ExchangeLoadoutReasons.NAME_TAKEN.equals(reason)
-            ? Outcome.taken(
-                reason,
-                with.states.idNamed(caller.member(), shipId, name).map(UUID::toString).orElse(null))
-            : Outcome.rejectedSlots(reason, refused.slots());
-      }
-      case Stored<?> _ -> throw new IllegalArgumentException("The attempt stored its write");
-    };
   }
 
   private void refresh(@NotNull Collection<UUID> ids) {
@@ -399,21 +314,6 @@ final class ExchangeLoadoutRun implements Execution<Op> {
 
   private @Nullable LoadoutState named(@NotNull Op op) {
     return loadouts.get(ExchangeIds.parse(op.loadoutId()));
-  }
-
-  private @NotNull Optional<ExchangeChange> latestChange(@Nullable UUID loadoutId) {
-    return loadoutId == null
-        ? Optional.empty()
-        : with.changes.findLatestForKey(
-            caller.member(), ExchangeFeedResource.LOADOUT.name(), loadoutId.toString());
-  }
-
-  private static @Nullable String shipField(@NotNull Op op) {
-    return op.loanerId() == null ? op.shipId() : op.loanerId();
-  }
-
-  private static @NotNull UUID shipId(@NotNull Op op) {
-    return Objects.requireNonNull(ExchangeIds.parse(shipField(op)));
   }
 
   private static @NotNull List<SlotEntryRequest> entries(@NotNull Op op) {
