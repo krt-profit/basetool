@@ -204,17 +204,19 @@ final class P4kLaidCorrections {
    * @return {@code true} when the run leaves the correction out
    */
   private boolean leavesCostsUnread(@NotNull P4kPlannedCorrection correction) {
-    if (P4kTierCosts.storable(withEveryTier(applied), correction)) {
+    if (storesTier(withEveryTier(applied), correction)) {
       return false;
     }
     List<P4kPlannedCorrection> causing =
-        select(applied, other -> P4kTierCosts.storable(withEveryTier(without(other)), correction));
-    if (causing.isEmpty() && P4kTierCosts.storable((Record) raw, correction)) {
-      causing =
-          select(
-              applied, other -> !P4kTierCosts.storable(withEveryTier(List.of(other)), correction));
+        select(applied, other -> storesTier(withEveryTier(without(other)), correction));
+    if (causing.isEmpty() && storesTier((Record) raw, correction)) {
+      causing = select(applied, other -> !storesTier(withEveryTier(List.of(other)), correction));
     }
     return causing.isEmpty() || causing.contains(correction);
+  }
+
+  private boolean storesTier(@NotNull Record record, @NotNull P4kPlannedCorrection correction) {
+    return P4kTierCosts.storable((Record) raw, record, correction);
   }
 
   /**

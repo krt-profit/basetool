@@ -38,18 +38,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
-import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * Reads and replaces the value a correction path reaches in a parsed P4K record (REQ-P4K-091): it
  * walks the record components by name, sees through a {@link P4kSourced} component or list entry to
  * its value, narrows a list to the entry a selector names, and rebuilds every record on the way
- * through its canonical constructor, so the records stay immutable. A {@link P4kSourced} keeps its
- * origin when its value is replaced.
+ * through its canonical constructor, so the records stay immutable. What {@link
+ * P4kCorrectedOrigins} says decides the origin of a replaced value and of what encloses it.
  */
 final class P4kRecordPaths {
 
@@ -212,9 +210,18 @@ final class P4kRecordPaths {
       @NotNull P4kCorrectionPath path,
       @Nullable Integer index,
       @Nullable Object value) {
-    UnaryOperator<Object> leaf =
-        index == null ? _ -> value : list -> edited((List<?>) list, index, value, false);
-    return rebuild(root, path.segments(), 0, leaf);
+    Leaf leaf =
+        index == null
+            ? (existing, sourced) -> replaced(value, existing, sourced)
+            : (list, _) -> {
+              List<?> entries = (List<?>) Objects.requireNonNull(list);
+              Object entry = entries.get(index);
+              return edited(
+                  entries,
+                  index,
+                  replaced(value, unwrapValue(entry), entry instanceof P4kSourced<?>));
+            };
+    return (Record) Objects.requireNonNull(rebuild(root, path.segments(), 0, leaf).value());
   }
 
   /**
@@ -227,7 +234,43 @@ final class P4kRecordPaths {
    */
   @NotNull
   static Record remove(@NotNull Record root, @NotNull P4kCorrectionPath path, int index) {
-    return rebuild(root, path.segments(), 0, list -> edited((List<?>) list, index, null, true));
+    Leaf leaf =
+        (list, _) -> {
+          List<Object> rest = new ArrayList<>((List<?>) Objects.requireNonNull(list));
+          rest.remove(index);
+          return new Change(Collections.unmodifiableList(rest), false);
+        };
+    return (Record) Objects.requireNonNull(rebuild(root, path.segments(), 0, leaf).value());
+  }
+
+  /**
+   * A changed value.
+   *
+   * @param value the value
+   * @param uncovered whether the origin of what encloses it no longer covers it
+   */
+  private record Change(@Nullable Object value, boolean uncovered) {}
+
+  /** Turns the value a path ends at into its replacement. */
+  @FunctionalInterface
+  private interface Leaf {
+
+    /**
+     * Replaces the value.
+     *
+     * @param existing the value
+     * @param sourced whether a {@link P4kSourced} holds it
+     * @return the change
+     */
+    @NotNull
+    Change apply(@Nullable Object existing, boolean sourced);
+  }
+
+  @NotNull
+  private static Change replaced(
+      @Nullable Object value, @Nullable Object existing, boolean sourced) {
+    Object carried = P4kCorrectedOrigins.carry(value, existing);
+    return new Change(carried, P4kCorrectedOrigins.uncovered(carried, existing, sourced));
   }
 
   /**
@@ -307,72 +350,80 @@ final class P4kRecordPaths {
    * @return the rebuilt record
    */
   @NotNull
-  private static Record rebuild(
+  private static Change rebuild(
       @NotNull Record node,
       @NotNull List<P4kCorrectionPath.Segment> segments,
       int i,
-      @NotNull UnaryOperator<Object> leaf) {
+      @NotNull Leaf leaf) {
     P4kCorrectionPath.Segment segment = segments.get(i);
     RecordComponent component = component(node.getClass(), segment.component());
     Object stored = get(node, component);
     Object value = unwrapValue(stored);
     boolean last = i == segments.size() - 1;
-    Object replaced;
+    Change change;
     if (segment.selector() == null) {
-      replaced =
+      change =
           last
-              ? leaf.apply(value)
+              ? leaf.apply(value, stored instanceof P4kSourced<?>)
               : rebuild((Record) Objects.requireNonNull(value), segments, i + 1, leaf);
     } else {
       List<?> list = (List<?>) Objects.requireNonNull(value);
       int position = position(list, segment.selector());
       Object entry = unwrapValue(list.get(position));
-      Object entryReplaced =
-          last
-              ? leaf.apply(entry)
-              : rebuild((Record) Objects.requireNonNull(entry), segments, i + 1, leaf);
-      replaced = edited(list, position, entryReplaced, false);
+      change =
+          edited(
+              list,
+              position,
+              last
+                  ? leaf.apply(entry, list.get(position) instanceof P4kSourced<?>)
+                  : rebuild((Record) Objects.requireNonNull(entry), segments, i + 1, leaf));
     }
     Map<String, Object> changes = new HashMap<>();
     changes.put(
         component.getName(),
-        stored instanceof P4kSourced<?> sourced
-            ? new P4kSourced<>(replaced, sourced.origin())
-            : replaced);
+        stored instanceof P4kSourced<?> sourced ? sourced(change, sourced) : change.value());
+    if (change.uncovered() && P4kCorrectedOrigins.hasOrigin(node)) {
+      changes.put(P4kCorrectedOrigins.ORIGIN, P4kValueOrigin.ENCRYPTED);
+    }
     boolean whole = last && segment.selector() == null && !(value instanceof List<?>);
     if (whole && node instanceof P4kPartlyRead part) {
       Set<String> unread = new HashSet<>(part.unread());
       unread.remove(component.getName());
       changes.put(P4kPartlyRead.UNREAD, unread);
     }
-    return with(node, changes);
+    return new Change(with(node, changes), change.uncovered());
   }
 
   /**
-   * Copies a list with one entry replaced or removed; a replaced {@link P4kSourced} entry keeps its
-   * origin.
+   * Puts a changed value into the cell that held the old one.
+   *
+   * @param change the change
+   * @param held the old cell
+   * @return the cell with its origin, {@link P4kValueOrigin#ENCRYPTED} for a value it does not
+   *     cover
+   */
+  @NotNull
+  private static P4kSourced<Object> sourced(@NotNull Change change, @NotNull P4kSourced<?> held) {
+    return new P4kSourced<>(
+        change.value(), change.uncovered() ? P4kValueOrigin.ENCRYPTED : held.origin());
+  }
+
+  /**
+   * Copies a list with one entry changed.
    *
    * @param list the list
    * @param index the entry
-   * @param value the replacement value, ignored on a removal
-   * @param remove whether the entry is removed
-   * @return the unmodifiable copy, which may hold {@code null} entries as the original did
+   * @param change the entry's change
+   * @return the change of the list, whose unmodifiable copy may hold {@code null} entries as the
+   *     original did
    */
   @NotNull
-  @UnmodifiableView
-  private static List<Object> edited(
-      @NotNull List<?> list, int index, @Nullable Object value, boolean remove) {
+  private static Change edited(@NotNull List<?> list, int index, @NotNull Change change) {
     List<Object> copy = new ArrayList<>(list);
-    if (remove) {
-      copy.remove(index);
-    } else {
-      copy.set(
-          index,
-          copy.get(index) instanceof P4kSourced<?> sourced
-              ? new P4kSourced<>(value, sourced.origin())
-              : value);
-    }
-    return Collections.unmodifiableList(copy);
+    copy.set(
+        index,
+        copy.get(index) instanceof P4kSourced<?> held ? sourced(change, held) : change.value());
+    return new Change(Collections.unmodifiableList(copy), change.uncovered());
   }
 
   /**
@@ -423,7 +474,7 @@ final class P4kRecordPaths {
    * @throws IllegalArgumentException when the record cannot hold the value
    */
   @NotNull
-  private static Record with(@NotNull Record node, @NotNull Map<String, Object> changes) {
+  static Record with(@NotNull Record node, @NotNull Map<String, Object> changes) {
     RecordComponent[] components = node.getClass().getRecordComponents();
     Class<?>[] types = new Class<?>[components.length];
     Object[] values = new Object[components.length];
@@ -456,7 +507,7 @@ final class P4kRecordPaths {
    * @throws IllegalArgumentException when the record has no such component
    */
   @NotNull
-  private static RecordComponent component(@NotNull Class<?> type, @NotNull String name) {
+  static RecordComponent component(@NotNull Class<?> type, @NotNull String name) {
     for (RecordComponent component : type.getRecordComponents()) {
       if (component.getName().equals(name)) {
         return component;
@@ -473,7 +524,7 @@ final class P4kRecordPaths {
    * @return its value
    */
   @Nullable
-  private static Object get(@NotNull Record node, @NotNull RecordComponent component) {
+  static Object get(@NotNull Record node, @NotNull RecordComponent component) {
     try {
       return component.getAccessor().invoke(node);
     } catch (ReflectiveOperationException e) {
