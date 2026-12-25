@@ -99,7 +99,9 @@ The guiding rules:
 - **What the Basetool holds counts like what a client sends.** A job, a saved route, a flight and a
   history entry with a hangar ship or a counting loadout are closed without the further scope: to
   read, to change, to delete, to open, to save or fly from, and as the base of a step, also when the
-  client sends ships of its own, since the answer shows the stored figures beside the new ones. The
+  client sends ships of its own, since the answer shows the stored figures beside the new ones. A job
+  computed from such a route keeps the mark through every further step, so ships named later open
+  nothing. The
   lists of saved routes and ended flights show such an entry with its stops and ship types and
   withhold its figures. One class of the backend hands out what is held, after this check.
 - No client is granted a trade-route scope before its approval amendment in
@@ -349,8 +351,9 @@ the shown request cannot carry; a client never sends such values.
   (`.plan`) carries a share code. Each starts a re-plan-cargo job on the stored stops with current
   data (fast lane), with the deviations against the stored snapshot marked, as the web opens them.
 - An optional ship list replaces the stored one ("compute with my ship"); it changes no stop.
-- A job the client may not read is stopped, and the route does not count as opened and keeps its
-  snapshot.
+- The scopes are checked before a job starts: a refused opening leaves no job, and the route does not
+  count as opened and keeps its snapshot. A route whose content was replaced between that check and
+  the opening is refused with `409 VERSION_CONFLICT`.
 - A saved route in which a stored loadout counts needs `exchange.loadouts.read` (REQ-LXCH-010), one
   with a hangar ship `exchange.hangar.read`, with a replaced ship list as well (REQ-TXCH-002).
 - Opening a saved route refreshes its snapshot and "last opened" with the conditional write-back of

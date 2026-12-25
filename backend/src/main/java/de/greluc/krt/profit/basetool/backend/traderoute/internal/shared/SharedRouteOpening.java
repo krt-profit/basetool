@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.OtherShips;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -82,7 +83,7 @@ public class SharedRouteOpening {
         route.name(),
         share.code().value(),
         route.sharedAt(),
-        reopening.reopen(on(route.stored(), ships, recipient), recipient, _ -> {}).job());
+        reopening.reopen(on(route.stored(), ships, recipient), recipient, RouteEcho.FULL).job());
   }
 
   @NotNull

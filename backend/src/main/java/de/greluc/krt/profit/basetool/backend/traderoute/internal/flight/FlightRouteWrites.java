@@ -90,16 +90,21 @@ class FlightRouteWrites implements FlightRoutes {
               TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED));
     }
     steps.keep(now.flight());
-    flights.write(
-        flights.replacePlan(now, new FlightPlan(request, route, result.dataVersion())), owner);
+    FlightPlan plan = new FlightPlan(request, route, result.dataVersion(), edited.openStop());
+    flights.write(flights.replacePlan(now, plan), owner);
     return Optional.of(result);
   }
 
-  /** Whether nothing the edited route changes was changed since the edit read the flight. */
+  /**
+   * Whether nothing the edited route changes was changed since the edit read the flight. The convoy
+   * may be further on, but not back at a stop the edit took as done.
+   */
   private static boolean isUntouched(
       @NotNull LoadedFlight now, @NotNull EditedFlight edited, @NotNull TradeRoute route) {
     List<UUID> terminals = route.stops().stream().map(TradeRouteStop::terminalId).toList();
-    if (now.flight().getRouteCounter() != edited.routeCounter() || !now.agreesUpToHere(terminals)) {
+    if (now.flight().getRouteCounter() != edited.routeCounter()
+        || now.position().openStop() < edited.openStop()
+        || !now.agreesUpToHere(terminals)) {
       return false;
     }
     Map<FlownTrade.Key, FlownTrade> before = byKey(edited.jobs());

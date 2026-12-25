@@ -163,6 +163,13 @@ final class FlightWorld {
     return now;
   }
 
+  /** Turns the convoy back to the stop it left last. */
+  @NotNull
+  MemberFlight back(@NotNull MemberFlight flight) {
+    return progress.step(
+        owner, flight.id(), new FlightStepRequest(flight.step(), flight.step() - 1));
+  }
+
   @NotNull
   static FlightLoadingJob job(
       @NotNull MemberFlight flight, int stop, @NotNull UUID commodity, @NotNull TradeSide side) {

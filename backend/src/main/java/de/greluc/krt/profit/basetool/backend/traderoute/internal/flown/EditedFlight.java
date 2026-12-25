@@ -29,10 +29,14 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param flightId the flight
  * @param routeCounter the counter of its stops, its plan and its marks as the edit found it
+ * @param openStop its first stop that was not done then
  * @param jobs its loading jobs as the edit found them
  */
 public record EditedFlight(
-    @NotNull UUID flightId, long routeCounter, @NotNull @Unmodifiable List<FlownTrade> jobs) {
+    @NotNull UUID flightId,
+    long routeCounter,
+    int openStop,
+    @NotNull @Unmodifiable List<FlownTrade> jobs) {
 
   /** Copies the loading jobs. */
   public EditedFlight {
@@ -47,6 +51,10 @@ public record EditedFlight(
    */
   @NotNull
   public static EditedFlight of(@NotNull FlightBase base) {
-    return new EditedFlight(base.flightId(), base.routeCounter(), base.state().jobs());
+    return new EditedFlight(
+        base.flightId(),
+        base.routeCounter(),
+        base.state().position().openStop(),
+        base.state().jobs());
   }
 }

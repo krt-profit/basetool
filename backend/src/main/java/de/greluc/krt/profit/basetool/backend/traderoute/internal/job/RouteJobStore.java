@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -54,6 +53,8 @@ class RouteJobStore {
   private static final String HOLDERS = "holders:";
   private static final String LEASED = "lease:";
   private static final String ENDED_BY = "end:";
+  private static final String DECIDED = "decided:";
+  private static final String WRITING = "writing:";
   private static final String FINGERPRINT = "fingerprint:";
   private static final String SEARCH = "search:";
   private static final String KEPT = "kept:";
@@ -160,8 +161,7 @@ class RouteJobStore {
           if (run.status().isEnded()) {
             return run;
           }
-          RouteRun aborted =
-              run.ended(RouteJobStatus.ABORTED, clock.instant(), null, run.currentUntil());
+          RouteRun aborted = run.aborted(clock.instant());
           if (takesEffect(runId, UUID.randomUUID())) {
             save(aborted);
           }
@@ -193,6 +193,7 @@ class RouteJobStore {
     store.remove(RUN + runId);
     store.remove(LEASED + runId);
     store.remove(HOLDERS + runId);
+    store.remove(WRITING + runId);
   }
 
   /**
@@ -202,6 +203,54 @@ class RouteJobStore {
    */
   void forget(@NotNull JobTicket ticket) {
     store.remove(JOB + ticket.id());
+  }
+
+  /**
+   * Decides once which computation gives a job its end: the one it waits for or the one split off
+   * for it. The first call decides for every replica. It binds nobody longer than that computation
+   * is alive, since a dead one gives the end aborted.
+   *
+   * @param jobId the job
+   * @param runId the computation that wants to give the end
+   * @return the computation that gives it
+   */
+  @NotNull
+  UUID decide(@NotNull UUID jobId, @NotNull UUID runId) {
+    String key = DECIDED + jobId;
+    return store.claim(key, runId.toString(), UNFINISHED)
+        ? runId
+        : store.read(key).map(UUID::fromString).orElse(runId);
+  }
+
+  /**
+   * Finds the computation a job shows.
+   *
+   * @param ticket the job
+   * @return the one that gives its end once that is decided, else the one it was started with
+   */
+  @NotNull
+  UUID currentRunOf(@NotNull JobTicket ticket) {
+    return store.read(DECIDED + ticket.id()).map(UUID::fromString).orElse(ticket.runId());
+  }
+
+  /**
+   * Notes that a computation is about to write its result, so that no job leaves it any more, not
+   * even one that joins now.
+   *
+   * @param runId the computation
+   */
+  void beginWriting(@NotNull UUID runId) {
+    store.write(WRITING + runId, "", UNFINISHED);
+  }
+
+  /**
+   * Whether a computation writes its result or has written it.
+   *
+   * @param runId the computation
+   * @return {@code true} from the moment its result counts for every job that waits
+   */
+  boolean isWriting(@NotNull UUID runId) {
+    return store.read(WRITING + runId).isPresent();
   }
 
   /**

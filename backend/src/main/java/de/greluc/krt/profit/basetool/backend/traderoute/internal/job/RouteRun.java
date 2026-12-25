@@ -50,7 +50,7 @@ public record RouteRun(
     @NotNull Instant currentUntil,
     @With int ahead,
     int improvements,
-    @With @Nullable TradeRouteResult result) {
+    @Nullable TradeRouteResult result) {
 
   /** How long a finished result answers equal requests (REQ-TRADE-040). */
   static final Duration REUSED = Duration.ofMinutes(10);
@@ -104,17 +104,26 @@ public record RouteRun(
   }
 
   /**
+   * Ends the computation without a result.
+   *
+   * @param now when
+   * @return the aborted computation, which no equal request gets
+   */
+  @NotNull
+  RouteRun aborted(@NotNull Instant now) {
+    return ended(RouteJobStatus.ABORTED, now, null, Instant.MIN);
+  }
+
+  /**
    * Splits off what a member has who leaves the computation: the best so far, as a computation of
    * its own.
    *
-   * @param how why the member leaves
-   * @param now when
-   * @return the ended copy
+   * @return the copy, in the same state
    */
   @NotNull
-  RouteRun leftBy(@NotNull RouteJobStatus how, @NotNull Instant now) {
+  RouteRun splitOff() {
     return new RouteRun(
-        UUID.randomUUID(), how, startedAt, now, currentUntil, 0, improvements, result);
+        UUID.randomUUID(), status, startedAt, null, currentUntil, 0, improvements, result);
   }
 
   /**

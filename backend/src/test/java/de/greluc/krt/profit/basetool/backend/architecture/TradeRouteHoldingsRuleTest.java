@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.architecture;
 
-import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
+import static com.tngtech.archunit.core.domain.JavaAccess.Predicates.target;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.type;
 import static com.tngtech.archunit.core.domain.properties.HasName.AndFullName.Predicates.fullNameMatching;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
@@ -28,13 +28,17 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaCall;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberSavedRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -70,9 +74,18 @@ class TradeRouteHoldingsRuleTest {
                 .allSatisfy(found -> assertThat(found).contains("TradeRouteHoldings")));
   }
 
+  @Test
+  void aMethodReferenceCountsAsARead() {
+    assertThat(
+            noClasses()
+                .should()
+                .accessTargetWhere(reads(HELD.getFirst()))
+                .evaluate(new ClassFileImporter().importClasses(ByReference.class))
+                .hasViolation())
+        .isTrue();
+  }
+
   private static ArchRule readsOutside(String allowed, Held held) {
-    DescribedPredicate<JavaCall<?>> reads =
-        target(owner(type(held.port()))).and(target(nameMatching(held.methods())));
     DescribedPredicate<JavaClass> others =
         DescribedPredicate.not(fullNameMatching(allowed)).forSubtype();
     return noClasses()
@@ -80,7 +93,27 @@ class TradeRouteHoldingsRuleTest {
         .resideInAPackage("..exchange..")
         .and(others)
         .should()
-        .callMethodWhere(reads);
+        .accessTargetWhere(reads(held));
+  }
+
+  /** Matches calls and method references. */
+  private static DescribedPredicate<JavaAccess<?>> reads(Held held) {
+    return target(owner(type(held.port()))).and(target(nameMatching(held.methods())));
+  }
+
+  /** Reads a job without calling the method itself. */
+  private static final class ByReference {
+
+    private Object reading(RoutePlanning planning) {
+      Reading reading = planning::read;
+      return reading;
+    }
+  }
+
+  /** The shape of {@link RoutePlanning#read}. */
+  private interface Reading {
+
+    RouteJob read(UUID memberId, RouteJobChannel channel, UUID jobId);
   }
 
   /**

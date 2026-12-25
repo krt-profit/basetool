@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -30,4 +31,31 @@ import org.jetbrains.annotations.NotNull;
  * @param contentVersion the counter of its content
  * @param content the content
  */
-public record StoredRoute(@NotNull UUID id, long contentVersion, @NotNull RouteContent content) {}
+public record StoredRoute(
+    @NotNull UUID id,
+    long contentVersion,
+    @NotNull RouteContent content,
+    @NotNull MemberHoldings basedOn) {
+
+  /**
+   * Takes a route as it is stored.
+   *
+   * @param id the route
+   * @param contentVersion the counter of its content
+   * @param content the content
+   */
+  public StoredRoute(@NotNull UUID id, long contentVersion, @NotNull RouteContent content) {
+    this(id, contentVersion, content, content.holdings());
+  }
+
+  /**
+   * Computes the route with something else, still compared with what is stored.
+   *
+   * @param other the content to compute
+   * @return the route
+   */
+  @NotNull
+  public StoredRoute computedAs(@NotNull RouteContent other) {
+    return new StoredRoute(id, contentVersion, other, basedOn);
+  }
+}

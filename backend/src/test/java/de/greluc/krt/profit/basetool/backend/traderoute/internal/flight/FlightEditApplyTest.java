@@ -117,6 +117,18 @@ class FlightEditApplyTest {
   }
 
   @Test
+  void aStepBackBeforeTheStopItPlannedFromStopsIt() {
+    MemberFlight towards = world.on(flight, 1);
+    seen = routes.read(FlightWorld.baseOf(towards), world.owner);
+    MemberFlight back = world.back(towards);
+
+    TradeRouteResult refused = apply(edited);
+
+    assertThat(refused.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
+    assertThat(changes.show(world.member())).isEqualTo(back);
+  }
+
+  @Test
   void anEditNobodyWaitsForChangesNothing() {
     assertThat(routes.apply(EditedFlight.of(seen), world.owner, request, edited, () -> false))
         .isEmpty();

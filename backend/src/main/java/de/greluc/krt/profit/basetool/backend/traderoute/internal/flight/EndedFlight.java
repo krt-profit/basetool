@@ -23,8 +23,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -99,8 +100,18 @@ class EndedFlight {
   @Column(nullable = false)
   private List<RouteJobShip> ships;
 
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false)
+  private RouteRequest request;
+
   /** The final route without any time. */
-  @Embedded private FlightPlan plan;
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false)
+  private TradeRoute route;
+
+  /** The data the final route was planned on. */
+  @Column(name = "data_version", nullable = false)
+  private String dataVersion;
 
   /** The loading jobs with what was traded. */
   @JdbcTypeCode(SqlTypes.JSON)

@@ -19,16 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.jetbrains.annotations.NotNull;
 
 /** A route of a flight, its marks included, with the request it answers. */
 @Embeddable
@@ -48,4 +51,14 @@ class FlightPlan {
   /** The data the route was planned on. */
   @Column(name = "data_version", nullable = false)
   private String dataVersion;
+
+  /** The first stop whose trades it plans; before it the route holds only what was done. */
+  @Column(name = "planned_from_stop", nullable = false)
+  private int plannedFromStop;
+
+  /** Keeps everything but the marks. */
+  @NotNull
+  FlightPlan withMarks(@NotNull List<RouteMark> marks) {
+    return new FlightPlan(request, route.withMarks(marks), dataVersion, plannedFromStop);
+  }
 }

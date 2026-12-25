@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
@@ -274,12 +275,15 @@ class EditPreparation {
     if (edit.base().isFlight()) {
       FlightBase flight = flights.read(edit.base(), owner);
       FlightState state = flight.state();
-      EditDraft draft = EditDraft.of(edit, state.request(), state.route()).withFlight(flight);
+      EditDraft draft =
+          EditDraft.of(edit, state.request(), state.route())
+              .withFlight(flight)
+              .withBasedOn(MemberHoldings.of(state.request(), state.ships()));
       new FlightCut(state).requireDoneUnchanged(draft);
       return draft;
     }
     JobRoute base = routes.read(edit.base(), owner);
-    return EditDraft.of(edit, base.request(), base.route());
+    return EditDraft.of(edit, base.request(), base.route()).withBasedOn(base.holdings());
   }
 
   @Nullable
@@ -315,7 +319,8 @@ class EditPreparation {
         draft.marks(),
         draft.removed(),
         draft.base(),
-        draft.flight());
+        draft.flight(),
+        draft.basedOn());
   }
 
   @NotNull
@@ -371,9 +376,12 @@ class EditPreparation {
             stop.onward(),
             EditInputs.AskedStops.of(resolved.request()));
     return cut == null || draft.flight() == null
-        ? new PreparedEdit(resolved, inputs, null)
+        ? new PreparedEdit(resolved, inputs, null, draft.basedOn())
         : new PreparedEdit(
-            cut.loaded(resolved), inputs, new FlightEdit(draft.flight(), cut, draft));
+            cut.loaded(resolved),
+            inputs,
+            new FlightEdit(draft.flight(), cut, draft),
+            draft.basedOn());
   }
 
   /** Leaves out the terminals the data does not hold. */

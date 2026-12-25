@@ -3052,6 +3052,8 @@ and channel shows the same state. The decision is recorded in
   fast lane) with the frozen part, the cargo aboard and the cash at hand fixed, and shows the diff.
 - The tick and its re-plan are one step: unticking at the stop takes both back. When another loading
   job changed since, unticking plans the rest anew instead, so that no cargo aboard loses its sale.
+- A tick at a stop the convoy went back to, of which the route in force plans nothing any more, plans
+  the rest anew also without a difference, so that what it loads gets a sale.
 - A purchase below the plan also offers "Ausverkauft markieren" with its alternatives
   (REQ-TRADE-059).
 
@@ -3150,10 +3152,36 @@ Einkaufswert" beside it.
   shared store after the flight is locked; when the store does not answer, it does not write. Of two
   equal edits that share a computation each is judged on its own: once one is stopped and applied, the
   other finds the flight changed.
+- **Each job gets one end.** Its computation, about to write, and the call that takes the job off it
+  both try to decide the job's end in the shared store; the first one decides for every replica. The
+  decision never replaces the questions asked under the flight lock. It binds no longer than the
+  deciding computation gives signs of life: the job of a dead one shows as aborted.
+- **States.** The store's steps are atomic one by one and need no lock; the flight lock is the row
+  lock on the flight.
+
+  | What | State | Goes to | Who changes it | Under |
+  | --- | --- | --- | --- | --- |
+  | Job | undecided: shows the computation it was started with | decided for that computation | its worker, just before it writes | flight lock, first decision in the store |
+  | Job | undecided | decided for a computation of its own | the first stop or replacement | first decision in the store |
+  | Job | decided | nothing else; a further stop answers with what it shows | nobody | – |
+  | Computation | waiting, running | running | its worker | lease in the store |
+  | Computation | running | writing: no job leaves it any more | its worker, still leased and not cancelled | flight lock |
+  | Computation | writing | completed or deadline; aborted when no job was decided for it or its writer refuses | its worker | lease, first end in the store |
+  | Computation | waiting, running, writing | aborted | whoever reads it after its lease ran out | first end in the store |
+  | Computation of a stopped edit | running with its own lease | stopped with what the write answered; aborted when it fails or the lease runs out before the write | the stop that split it off | flight lock for the write, first end in the store |
+  | Holder | on a computation | also on the job's own computation | the stop, before the decision | – |
+  | Holder | on both | only on the decided one | the stop, after the decision | – |
+  | Flight | running | changed, route counter one higher | a route write, or a computation that is asked for and leased | flight lock, counter compared |
+  | Flight | running | ended | finish, abandon, a confirmed new start, expiry, account merge | flight lock; start, merge and account deletion take the member's start lock before it |
+
+- An edit's result is also refused when the convoy went back before the stop the edit planned from.
+  Going on, a mark, undo and redo never remove an open loading job of a stop that the route in force
+  no longer plans: the job stays until it is ticked or the stop is planned anew.
 - **The flight is the truth, the job is not:** a device reads the flight again after every end of an
-  edit. Two windows are accepted. The computation can write just before a stop takes its job off, and
-  the stop then shows that the flight changed. A replica can fail between the write and the stored
-  end, and the job then shows as aborted.
+  edit. A stop that comes while the result is written changes nothing; the job then ends with that
+  result, and until then the stop answers a job that still runs. One window is accepted: a replica or
+  the store can fail between the write and the stored end, and the job then shows as aborted. The
+  result of a refused write is given to no later request.
 
 **Acceptance**
 
@@ -3167,18 +3195,27 @@ Einkaufswert" beside it.
   *`RouteJobTargetTest`.*
 - [x] A computation that lost its job or its lease to another replica writes nothing.
   *`RouteJobTargetTest`, `FlightEditApplyTest`.*
+- [x] Of two stops of one edit the second answers what the first stored; a stop during the write
+  leaves the write's result; a failing write ends the job aborted, as does one whose process died.
+  *`RouteJobTargetTest`.*
+- [x] An edit is refused once the convoy went back before the stop it planned from, and no open
+  loading job disappears without a tick.
+  *`FlightEditApplyTest`, `FlightsTest`.*
+- [x] Starting or ending a flight beside an account merge or deletion of its member never deadlocks.
+  *`FlightAccountLocksTest`.*
 
 #### REQ-TRADE-147 — Undo in a flight lives on the server until the next tick
 
 - The flight keeps the edit steps since the last tick, at most 50 (a named constant).
   "Rückgängig" and "Wiederholen" work from any device and, in a mission flight, for every fleet crew;
   each is a route write on the route counter.
-- A tick clears the history; unticking does not restore it.
+- A tick clears the history; unticking does not restore it. Unticking that plans the rest anew clears
+  it as well, since the kept routes count on what was ticked.
 
 **Acceptance**
 
 - [ ] An edit made on the desktop is undone from the phone.
-- [x] After a tick, "Rückgängig" has nothing to undo.
+- [x] After a tick, and after an untick that plans the rest anew, "Rückgängig" has nothing to undo.
   *`FlightsTest`.*
 
 #### REQ-TRADE-148 — Write-back from a flight takes its content from the flight

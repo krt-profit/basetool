@@ -24,7 +24,6 @@ import java.time.Instant;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import lombok.With;
 import org.jetbrains.annotations.NotNull;
 
 /** What a route job computes, on one thread. */
@@ -50,5 +49,18 @@ public interface RouteWork {
    * @param currentUntil when the first price it uses changes its age band
    */
   record Outcome(
-      @With @NotNull TradeRouteResult result, boolean complete, @NotNull Instant currentUntil) {}
+      @NotNull TradeRouteResult result, boolean complete, @NotNull Instant currentUntil) {
+
+    /**
+     * Answers something else than was found. That is said to the jobs that wait and never to a
+     * later request, for which it need not hold.
+     *
+     * @param answer what the jobs get
+     * @return the outcome no equal request gets
+     */
+    @NotNull
+    Outcome answeredBy(@NotNull TradeRouteResult answer) {
+      return new Outcome(answer, complete, Instant.MIN);
+    }
+  }
 }

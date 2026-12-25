@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteOpenDto.ExchangeTradeRouteOpenSavedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteOpenDto.ExchangeTradeRouteOpenSharedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipEntryDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
@@ -72,7 +73,9 @@ public class ExchangeTradeRouteOpeningService {
                     TradeRouteChannel.of(caller),
                     route.id(),
                     ships.value(),
-                    job -> holdings.requireReadableJob(job, authentication)))));
+                    new RouteAdmission(
+                        route.contentVersion(),
+                        held -> holdings.requireFigures(held, authentication))))));
   }
 
   /**

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -40,9 +41,13 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param request the working request on the current data, scoped to the edit's stops
  * @param inputs what the edit changes
  * @param flight the flight it edits, or {@code null} outside a flight
+ * @param basedOn what counts in the route it starts from
  */
 record PreparedEdit(
-    @NotNull ResolvedRequest request, @NotNull EditInputs inputs, @Nullable FlightEdit flight) {
+    @NotNull ResolvedRequest request,
+    @NotNull EditInputs inputs,
+    @Nullable FlightEdit flight,
+    @NotNull MemberHoldings basedOn) {
 
   @NotNull
   StopSequence sequence() {

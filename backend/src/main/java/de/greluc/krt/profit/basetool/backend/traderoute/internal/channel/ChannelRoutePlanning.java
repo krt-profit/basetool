@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.channel;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
@@ -38,7 +39,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteOpening;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
@@ -71,33 +71,12 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull RouteJobChannel channel,
       @NotNull UUID routeId,
       @NotNull List<RouteShipEntry> ships,
-      @NotNull Consumer<RouteJob> admission) {
+      @NotNull RouteAdmission admission) {
     JobOwner owner = new JobOwner(memberId, channel);
-    Consumer<RouteJob> stopping = job -> admit(job, owner, admission);
     return (ships.isEmpty()
-            ? savedRoutes.open(owner, routeId, stopping)
-            : savedRoutes.openWith(owner, routeId, ships, stopping))
+            ? savedRoutes.open(owner, routeId, admission)
+            : savedRoutes.openWith(owner, routeId, ships, admission))
         .job();
-  }
-
-  private void admit(
-      @NotNull RouteJob job, @NotNull JobOwner owner, @NotNull Consumer<RouteJob> admission) {
-    try {
-      admission.accept(job);
-    } catch (RuntimeException refused) {
-      giveUp(job, owner, refused);
-      throw refused;
-    }
-  }
-
-  /** Stops a refused job; that it cannot be stopped does not hide the refusal. */
-  private void giveUp(
-      @NotNull RouteJob job, @NotNull JobOwner owner, @NotNull RuntimeException refused) {
-    try {
-      jobs.stop(job.id(), owner);
-    } catch (RuntimeException e) {
-      refused.addSuppressed(e);
-    }
   }
 
   @NotNull

@@ -130,7 +130,8 @@ class RunningFlights {
 
   /**
    * Replaces the route of a flight. A loading job keeps its row as long as its trade stays; its
-   * version moves when the planned quantity or price changes.
+   * version moves when the planned quantity or price changes. Jobs of a stop the new route does not
+   * plan any more stay as they are, also when the convoy went back there.
    *
    * @param loaded the flight
    * @param plan the new route, equal to the current one in what is done
@@ -138,11 +139,11 @@ class RunningFlights {
    */
   @NotNull
   LoadedFlight replacePlan(@NotNull LoadedFlight loaded, @NotNull FlightPlan plan) {
-    int openStop = loaded.position().openStop();
+    int firstPlanned = Math.max(loaded.position().openStop(), plan.getPlannedFromStop());
     Map<FlownTrade.Key, FlownTrade> wanted =
         new FlownRoute(loaded.state())
             .jobsOf(plan.getRoute().stops()).stream()
-                .filter(job -> !job.isTicked())
+                .filter(job -> !job.isTicked() && job.key().stop() >= firstPlanned)
                 .collect(Collectors.toMap(FlownTrade::key, Function.identity()));
     List<FlightLoading> kept = new ArrayList<>();
     List<FlightLoading> dropped = new ArrayList<>();
@@ -151,7 +152,7 @@ class RunningFlights {
       if (planned != null) {
         row.plan(planned);
       }
-      boolean settled = row.isTicked() || row.getStopIndex() < openStop;
+      boolean settled = row.isTicked() || row.getStopIndex() < firstPlanned;
       (planned != null || settled ? kept : dropped).add(row);
     }
     UUID flightId = loaded.flight().getId();

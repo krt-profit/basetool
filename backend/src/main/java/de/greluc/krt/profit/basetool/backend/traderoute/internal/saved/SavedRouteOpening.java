@@ -19,7 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.OtherShips;
@@ -30,8 +31,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -59,35 +58,30 @@ public class SavedRouteOpening {
    */
   @NotNull
   public SavedRouteOpened open(@NotNull JobOwner owner, @NotNull UUID routeId) {
-    return open(owner, routeId, _ -> {});
+    return open(owner, routeId, RouteAdmission.ANY);
   }
 
   /**
-   * Computes a saved route anew on its stops for a caller that may refuse the job.
+   * Computes a saved route anew on its stops for a caller that may refuse it.
    *
    * @param owner the member and the channel the job is started through
    * @param routeId the saved route
-   * @param admission looks at the job; when it throws, the route does not count as opened and keeps
-   *     its snapshot
+   * @param admission what the route may be opened as; a refused one does not count as opened and
+   *     starts no job
    * @return the saved route and the job
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the content is not
+   *     the admitted one any more
    * @throws TradeRouteProblemException when the member's budget is used up or the fast lane has no
    *     room; the route then does not count as opened
    */
   @NotNull
   public SavedRouteOpened open(
-      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull Consumer<RouteJob> admission) {
+      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull RouteAdmission admission) {
     UUID memberId = owner.memberId();
-    StoredRoute stored = routes.read(memberId, routeId);
-    CompletableFuture<Void> admitted = new CompletableFuture<>();
+    StoredRoute stored = admitted(memberId, routeId, admission);
     ReopenedRoute reopened =
         reopening.reopen(
-            stored,
-            owner,
-            today -> {
-              CompletableFuture<Void> _ = admitted.thenRun(() -> refresh(memberId, stored, today));
-            });
-    admission.accept(reopened.job());
-    admitted.complete(null);
+            stored, owner, admission.check(), today -> refresh(memberId, stored, today));
     return new SavedRouteOpened(
         routes.markOpened(memberId, stored, reopened.state()), reopened.job());
   }
@@ -99,8 +93,11 @@ public class SavedRouteOpening {
    * @param owner the member and the channel the job is started through
    * @param routeId the saved route
    * @param ships the ships to count with
-   * @param admission looks at the job; when it throws, the route does not count as opened
+   * @param admission what the route may be opened as; a refused one does not count as opened and
+   *     starts no job
    * @return the saved route and the job
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the content is not
+   *     the admitted one any more
    * @throws TradeRouteProblemException when a ship names nothing the member may use, the member's
    *     budget is used up or the fast lane has no room
    */
@@ -109,15 +106,28 @@ public class SavedRouteOpening {
       @NotNull JobOwner owner,
       @NotNull UUID routeId,
       @NotNull List<RouteShipEntry> ships,
-      @NotNull Consumer<RouteJob> admission) {
+      @NotNull RouteAdmission admission) {
     UUID memberId = owner.memberId();
-    StoredRoute stored = routes.read(memberId, routeId);
-    StoredRoute flown =
-        new StoredRoute(
-            stored.id(), stored.contentVersion(), otherShips.on(stored.content(), ships, memberId));
-    ReopenedRoute reopened = reopening.reopen(flown, owner, _ -> {});
-    admission.accept(reopened.job());
+    StoredRoute stored = admitted(memberId, routeId, admission);
+    ReopenedRoute reopened =
+        reopening.reopen(
+            stored.computedAs(otherShips.on(stored.content(), ships, memberId)),
+            owner,
+            admission.check(),
+            _ -> {});
     return new SavedRouteOpened(routes.markOpened(memberId, stored, null), reopened.job());
+  }
+
+  /** Reads the route and refuses one whose content changed since the caller checked it. */
+  @NotNull
+  private StoredRoute admitted(
+      @NotNull UUID memberId, @NotNull UUID routeId, @NotNull RouteAdmission admission) {
+    StoredRoute stored = routes.read(memberId, routeId);
+    if (admission.contentVersion() != null) {
+      OptimisticLock.checkRequired(
+          stored.contentVersion(), admission.contentVersion(), SavedRoute.class, routeId);
+    }
+    return stored;
   }
 
   /** Keeps the computed route readable when only its snapshot could not be stored. */

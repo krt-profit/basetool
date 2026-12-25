@@ -96,7 +96,8 @@ public class FlightProgress {
 
   /**
    * Ticks or unticks a loading job at the stop the convoy is at. A quantity or price other than
-   * planned plans the rest anew; unticking takes that back, or plans the rest once more when
+   * planned plans the rest anew, and so does a tick at a stop the route does not plan any more
+   * because the convoy went back; unticking takes that back, or plans the rest once more when
    * another job changed since.
    *
    * @param owner who ticks it
@@ -125,15 +126,18 @@ public class FlightProgress {
     if (Objects.equals(actual, loading.job().actual())) {
       return views.of(loaded, null);
     }
-    final boolean stale = loading.job().isDeviating() && !isUntickable(loaded.flight(), loadingId);
+    final boolean stale = loading.job().isDeviating() && !isUntickable(loaded, loadingId);
     plans.deleteByFlightIdAndLoadingIdNotNullAndLoadingIdNot(flightId, loadingId);
     LoadedFlight reverted = untick(loaded, loading);
     loading.setActual(actual);
     FlightBounds.requireFits(reverted.state(), loading.key());
-    if (request.ticked()) {
+    if (request.ticked() || stale) {
       steps.clear(reverted.flight());
     }
-    boolean replans = stale || loading.job().isDeviating();
+    boolean replans =
+        stale
+            || loading.job().isDeviating()
+            || (request.ticked() && isPlannedPast(reverted.flight().getPlan(), reverted));
     Replanned after =
         replans
             ? replan(reverted, actual == null ? null : loadingId, owner)
@@ -150,19 +154,28 @@ public class FlightProgress {
     }
   }
 
-  /** Whether the route before the job's tick can still come back, since nothing replaced it. */
-  private boolean isUntickable(@NotNull Flight flight, @NotNull UUID loadingId) {
+  /**
+   * Whether the route before the job's tick can still come back, since nothing replaced it and it
+   * plans the stop.
+   */
+  private boolean isUntickable(@NotNull LoadedFlight loaded, @NotNull UUID loadingId) {
     return plans
         .findByLoadingId(loadingId)
-        .filter(before -> before.getRouteCounter() == flight.getRouteCounter())
+        .filter(before -> before.getRouteCounter() == loaded.flight().getRouteCounter())
+        .filter(before -> !isPlannedPast(before.getPlan(), loaded))
         .isPresent();
+  }
+
+  /** Whether a route takes the stop the convoy is at as done. */
+  private static boolean isPlannedPast(@NotNull FlightPlan plan, @NotNull LoadedFlight loaded) {
+    return plan.getPlannedFromStop() > loaded.position().openStop();
   }
 
   /** Unticks a job; the route before its tick comes back when nothing else changed it since. */
   @NotNull
   private LoadedFlight untick(@NotNull LoadedFlight loaded, @NotNull FlightLoading loading) {
     Optional<EarlierPlan> before = plans.findByLoadingId(loading.getId());
-    boolean returns = isUntickable(loaded.flight(), loading.getId());
+    boolean returns = isUntickable(loaded, loading.getId());
     loading.setActual(null);
     before.ifPresent(plan -> {
       plans.delete(plan);
@@ -187,7 +200,10 @@ public class FlightProgress {
           }
           FlightPlan plan =
               new FlightPlan(
-                  flight.getPlan().getRequest(), result.routes().getFirst(), result.dataVersion());
+                  flight.getPlan().getRequest(),
+                  result.routes().getFirst(),
+                  result.dataVersion(),
+                  loaded.position().openStop());
           return new Replanned(
               flights.replacePlan(loaded, plan), result.routes().getFirst().change());
         })

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
@@ -105,6 +106,16 @@ public class RouteContent {
     this.profit = route.profit();
     this.seconds = route.seconds();
     this.profitPerHour = route.profitPerHour();
+  }
+
+  /**
+   * Tells which of the member's own things its figures come from.
+   *
+   * @return what counts in it
+   */
+  @NotNull
+  public MemberHoldings holdings() {
+    return MemberHoldings.of(request, ships);
   }
 
   /**

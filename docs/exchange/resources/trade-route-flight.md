@@ -75,14 +75,15 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
   `400 TRADE_ROUTE_POSITION_INVALID`.
 - A tick without `actualScu` and `actualPrice` takes the plan. A price equal to the shown
   `plannedPrice` counts as planned. `actualScu: 0` says the trade did not happen.
-- A tick that differs from the plan plans the rest anew, and so may unticking it. That costs one unit
-  of the member's job budget; once it is used up, the tick is `429 RATE_LIMITED` with `Retry-After`
-  and nothing is recorded. The answer's `change` then names what it
-  altered. A quantity or price the ship cannot trade is `400 TRADE_ROUTE_TICK_OUT_OF_BOUNDS`.
+- A tick that differs from the plan plans the rest anew. So may unticking it, and a tick at a stop
+  the convoy went back to. That costs one unit of the member's job budget; once it is used up, the
+  tick is `429 TRADE_ROUTE_BUDGET_EXCEEDED` with `Retry-After` and nothing is recorded. The answer's
+  `change` then names what it altered. A quantity or price the ship cannot trade is
+  `400 TRADE_ROUTE_TICK_OUT_OF_BOUNDS`.
 - A mark list replaces every mark of the flight. It counts in the next plan; start a re-plan to use
   it at once.
-- Undo reaches back to the last tick. With `undoSteps` or `redoSteps` at 0 the write changes
-  nothing.
+- Undo reaches back to the last tick, or to the last unticking that planned the rest anew. With
+  `undoSteps` or `redoSteps` at 0 the write changes nothing.
 - `finish` works at the last stop, `abandon` at any step.
 - `version` and `routeCounter` are separate: a tick on one device never conflicts with an edit on
   another. A stale one is `409 VERSION_CONFLICT`; read the flight again and let the member decide.
@@ -105,8 +106,8 @@ not:
 | `FLIGHT_CHANGED` | was changed by something else and keeps that change |
 | `ABORTED` | as a rule unchanged; the server failed, in the worst case just after the change |
 
-A stop that comes in the moment the job ends can answer `FLIGHT_CHANGED` although the change is the
-job's own result.
+A stop that comes while the result is applied does not take it back: it answers the job, which may
+still be `RUNNING`, and the job then ends with that result. Go on reading it until it has ended.
 
 A counter that is not the current one is `409 TRADE_ROUTE_BASE_NOT_USABLE`. When the flight changes
 while the job runs, the job ends with status `FLIGHT_CHANGED` and applies nothing; read the flight

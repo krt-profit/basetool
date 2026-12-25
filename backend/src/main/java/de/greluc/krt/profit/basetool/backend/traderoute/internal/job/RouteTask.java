@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
@@ -43,6 +44,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param work the computation
  * @param target what its result is written to, in the words of the {@link ResultWriter}, or {@code
  *     null} when it is only shown
+ * @param basedOn what counts in the route its result is compared with
  */
 public record RouteTask(
     @NotNull RouteJobKind kind,
@@ -53,7 +55,8 @@ public record RouteTask(
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     int vanished,
     @NotNull RouteWork work,
-    @With @Nullable String target) {
+    @With @Nullable String target,
+    @With @NotNull MemberHoldings basedOn) {
 
   /** Copies the ships. */
   public RouteTask {
@@ -81,6 +84,26 @@ public record RouteTask(
       @NotNull @Unmodifiable List<RouteJobShip> ships,
       int vanished,
       @NotNull RouteWork work) {
-    this(kind, stops, fingerprint, currentUntil, request, ships, vanished, work, null);
+    this(
+        kind,
+        stops,
+        fingerprint,
+        currentUntil,
+        request,
+        ships,
+        vanished,
+        work,
+        null,
+        MemberHoldings.NONE);
+  }
+
+  /**
+   * Tells which of the member's own things its answer shows figures of.
+   *
+   * @return what counts in it and in its base
+   */
+  @NotNull
+  public MemberHoldings holdings() {
+    return MemberHoldings.of(request, ships).and(basedOn);
   }
 }

@@ -139,7 +139,10 @@ that says why, and `unknownReferenceBt` the id that names nothing any more, if t
 - A saved route in which one of the member's stored loadouts counts is `403 SCOPE_MISSING`, with
   other ships as well. One that flies a hangar ship needs scope `exchange.hangar.read` too, also
   when `ships` replaces its ships, since the job shows the stored figures beside the new ones. A
-  refused opening leaves no job and the route as it was.
+  refused opening leaves no job and the route as it was. What is computed from such a route stays
+  under the same scopes, whatever ships a later step names.
+- When the saved route is replaced while it is opened: `409 VERSION_CONFLICT`, with no
+  job. Send the opening again.
 - The ships of a shared route are its owner's: they keep the hold, drive and box sizes they were
   shared with, and `frozenShipValues` in the job is `true` ([the result](#the-result)).
 - Every use of a code costs one of the member's code lookups, which the web shares. Once they are

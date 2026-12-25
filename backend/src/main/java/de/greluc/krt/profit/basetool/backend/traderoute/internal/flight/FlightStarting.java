@@ -97,7 +97,7 @@ public class FlightStarting {
     flight.setSourceId(request.savedRouteId());
     flight.setStartedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
     flight.setShips(found.ships());
-    flight.setPlan(new FlightPlan(found.request(), found.route(), found.dataVersion()));
+    flight.setPlan(new FlightPlan(found.request(), found.route(), found.dataVersion(), 0));
     flight.setPlannedProfit(found.route().profit());
     return flight;
   }

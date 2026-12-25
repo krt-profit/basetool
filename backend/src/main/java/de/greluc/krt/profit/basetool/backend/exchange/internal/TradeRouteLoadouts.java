@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadoutCounting;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
@@ -99,20 +100,17 @@ class TradeRouteLoadouts {
   }
 
   /**
-   * Refuses a job in which a stored loadout counts, such as one activated while a saved route was
-   * opened.
+   * Refuses a job in which a stored loadout counts, such as one activated since the route was
+   * saved.
    *
-   * @param job the started job
-   * @return the same job
+   * @param held what counts in the job
    * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when the
    *     client may not read the loadout
    */
-  @NotNull
-  RouteJob requireShowable(@NotNull RouteJob job) {
-    if (!isDefaultsOnly(job)) {
+  void requireShowable(@NotNull MemberHoldings held) {
+    if (held.loadout()) {
       throw gate.furtherScopeMissing();
     }
-    return job;
   }
 
   /**
@@ -150,7 +148,6 @@ class TradeRouteLoadouts {
    * @return {@code true} when every hangar ship counts with its default loadout
    */
   static boolean isDefaultsOnly(@NotNull RouteJob job) {
-    return job.ships().stream()
-        .allMatch(ship -> ship.loadout() == null || ship.loadout().loadoutId() == null);
+    return !job.holdings().loadout();
   }
 }

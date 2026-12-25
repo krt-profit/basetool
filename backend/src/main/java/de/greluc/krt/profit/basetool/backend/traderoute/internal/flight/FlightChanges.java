@@ -108,14 +108,7 @@ public class FlightChanges {
       return views.of(loaded, null);
     }
     steps.keep(loaded.flight());
-    return written(
-        flights.replacePlan(
-            loaded,
-            new FlightPlan(
-                plan.getRequest(),
-                plan.getRoute().withMarks(request.marks()),
-                plan.getDataVersion())),
-        owner);
+    return written(flights.replacePlan(loaded, plan.withMarks(request.marks())), owner);
   }
 
   /**
@@ -175,7 +168,10 @@ public class FlightChanges {
         flights.replacePlan(
             loaded,
             new FlightPlan(
-                flight.getPlan().getRequest(), result.routes().getFirst(), result.dataVersion()));
+                flight.getPlan().getRequest(),
+                result.routes().getFirst(),
+                result.dataVersion(),
+                loaded.position().openStop()));
     flights.write(replanned, owner);
     return views.of(replanned, result.routes().getFirst().change());
   }

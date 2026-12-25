@@ -303,6 +303,44 @@ class FlightsTest {
   }
 
   @Test
+  void goingBackLosesNoOpenLoadingJob_andTickingOneGivesItsCargoASale() {
+    MemberFlight flight = world.flying(a, c);
+    FlightLoadingJob open = job(flight, 0, ore, TradeSide.PURCHASE);
+    MemberFlight towards = world.on(flight, 1);
+    assertThat(world.edited(towards, a, c, d).result().refusal()).isNull();
+    MemberFlight back = world.back(changes.show(world.member()));
+    assertThat(job(back, 0, ore, TradeSide.PURCHASE)).isEqualTo(open);
+
+    MemberFlight marked = mark(back, List.of(new RouteMark(c, gas, TradeSide.SALE, 0)));
+    assertThat(job(marked, 0, ore, TradeSide.PURCHASE)).isEqualTo(open);
+    MemberFlight undone = changes.undo(world.owner, flight.id(), marked.routeCounter());
+    assertThat(job(undone, 0, ore, TradeSide.PURCHASE)).isEqualTo(open);
+    MemberFlight redone = changes.redo(world.owner, flight.id(), undone.routeCounter());
+    assertThat(job(redone, 0, ore, TradeSide.PURCHASE)).isEqualTo(open);
+
+    MemberFlight ticked = world.tick(redone, open);
+
+    assertThat(soldScu(ticked, ore)).isEqualTo(100);
+    MemberFlight unticked = world.untick(ticked, job(ticked, 0, ore, TradeSide.PURCHASE));
+    assertThat(job(unticked, 0, ore, TradeSide.PURCHASE).actualScu()).isNull();
+  }
+
+  @Test
+  void untickingThatPlansAnewForgetsTheEditsThatCountOnTheTick() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight less = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE), 60, "100");
+    world.edited(less, a, b, c);
+    MemberFlight edited = changes.show(world.member());
+    assertThat(edited.undoSteps()).isEqualTo(1);
+
+    MemberFlight unticked = world.untick(edited, job(edited, 0, ore, TradeSide.PURCHASE));
+
+    assertThat(unticked.routeCounter()).isGreaterThan(edited.routeCounter());
+    assertThat(unticked.undoSteps()).isZero();
+    assertThat(unticked.redoSteps()).isZero();
+  }
+
+  @Test
   void aFlightIsFinishedAtItsLastStopOnly_andTellsNoTime() {
     MemberFlight flight = world.flying(a, c);
     MemberFlight bought = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE));
@@ -649,6 +687,13 @@ class FlightsTest {
   private static FlightLoadingJob job(
       MemberFlight flight, int stop, UUID commodity, TradeSide side) {
     return FlightWorld.job(flight, stop, commodity, side);
+  }
+
+  private static int soldScu(MemberFlight flight, UUID commodity) {
+    return flight.loadingJobs().stream()
+        .filter(job -> job.commodityId().equals(commodity) && job.side() == TradeSide.SALE)
+        .mapToInt(FlightLoadingJob::plannedScu)
+        .sum();
   }
 
   /** Moves a time of the member's rows some days back. */

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.EndedFlightView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadoutCounting;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberSavedRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -79,9 +80,19 @@ class TradeRouteHoldings {
    */
   @NotNull
   RouteJob requireReadableJob(@NotNull RouteJob job, @NotNull Authentication authentication) {
-    loadouts.requireShowable(job);
-    requireShips(job.request(), job.ships(), authentication);
+    requireFigures(job.holdings(), authentication);
     return job;
+  }
+
+  /**
+   * Refuses figures that come from something of the member the client may not read.
+   *
+   * @param held what counts in them
+   * @param authentication the caller with its capabilities
+   */
+  void requireFigures(@NotNull MemberHoldings held, @NotNull Authentication authentication) {
+    loadouts.requireShowable(held);
+    requireShips(held, authentication);
   }
 
   /**
@@ -150,7 +161,7 @@ class TradeRouteHoldings {
     boolean hangar = readsHangar(authentication);
     return listed(
         savedRoutes.list(caller.member()),
-        route -> hangar || !hasHangarShip(route.request(), route.ships()));
+        route -> hangar || !MemberHoldings.of(route.request(), route.ships()).hangarShip());
   }
 
   /**
@@ -222,7 +233,10 @@ class TradeRouteHoldings {
     boolean hangar = readsHangar(authentication);
     return listed(
         flights.history(caller.member()),
-        ended -> hangar || !hasHangarShip(ended.flight().request(), ended.flight().ships()));
+        ended ->
+            hangar
+                || !MemberHoldings.of(ended.flight().request(), ended.flight().ships())
+                    .hangarShip());
   }
 
   @NotNull
@@ -238,28 +252,18 @@ class TradeRouteHoldings {
       @NotNull List<RouteJobShip> ships,
       @NotNull Authentication authentication) {
     loadouts.requireShowable(held);
-    requireShips(request, ships, authentication);
+    requireShips(MemberHoldings.of(request, ships), authentication);
     return held;
   }
 
-  private void requireShips(
-      @NotNull RouteRequest request,
-      @NotNull List<RouteJobShip> ships,
-      @NotNull Authentication authentication) {
-    if (hasHangarShip(request, ships)) {
+  private void requireShips(@NotNull MemberHoldings held, @NotNull Authentication authentication) {
+    if (held.hangarShip()) {
       gate.requireFurther(ExchangeCapability.HANGAR_READ, authentication);
     }
   }
 
   private boolean readsHangar(@NotNull Authentication authentication) {
     return gate.holds(ExchangeCapability.HANGAR_READ, authentication);
-  }
-
-  /** A route opened after its ship was given away names the ship only in what it counts with. */
-  private static boolean hasHangarShip(
-      @NotNull RouteRequest request, @NotNull List<RouteJobShip> ships) {
-    return request.ships().stream().anyMatch(ship -> ship.hangarShipId() != null)
-        || ships.stream().anyMatch(ship -> ship.hangarShipId() != null);
   }
 
   @NotNull

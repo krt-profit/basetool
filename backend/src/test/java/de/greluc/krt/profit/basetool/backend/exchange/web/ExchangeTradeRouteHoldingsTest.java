@@ -190,6 +190,28 @@ class ExchangeTradeRouteHoldingsTest {
   }
 
   @Test
+  void aJobComputedWithOtherShipsStaysClosedWithTheHangarShipItIsComparedWith() throws Exception {
+    Held held = held(Closed.HANGAR_SHIP);
+    String body =
+        "{\"savedRouteId\":\"%s\",\"ships\":[{\"shipType\":{\"bt\":\"%s\"}}]}"
+            .formatted(held.savedRoute(), held.shipType());
+    String job =
+        "/jobs/"
+            + assertAnswers(world.send("/jobs/open-saved", body, WITH_HANGAR), 202)
+                .path("id")
+                .asString();
+
+    for (String path : List.of(job + "/stop", job)) {
+      MockHttpServletResponse refused =
+          path.endsWith("/stop")
+              ? world.send(path, "", WITHOUT_HANGAR)
+              : world.read(path, WITHOUT_HANGAR);
+      assertThat(answer(refused)).as(path).isEqualTo(REFUSED);
+    }
+    assertAnswers(world.read(job, WITH_HANGAR), 200);
+  }
+
+  @Test
   void everyOperationOfTheFamilyIsSortedInHere() {
     Set<String> family =
         ExchangeSeam.OPERATIONS.stream()

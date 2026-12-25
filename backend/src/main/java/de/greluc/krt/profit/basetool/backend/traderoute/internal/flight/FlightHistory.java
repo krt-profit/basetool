@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -109,10 +110,10 @@ public class FlightHistory {
             entry.getEarnedProfit(),
             entry.getPlannedProfit(),
             entry.getEndedAt()),
-        entry.getPlan().getRequest(),
+        entry.getRequest(),
         entry.getShips(),
-        entry.getPlan().getRoute(),
-        entry.getPlan().getDataVersion(),
+        entry.getRoute(),
+        entry.getDataVersion(),
         entry.getTrades());
   }
 
@@ -140,7 +141,9 @@ public class FlightHistory {
   public RouteJob planAgain(@NotNull JobOwner owner, @NotNull UUID entryId) {
     return reopening
         .reopen(
-            new StoredRoute(entryId, 0, contentOf(own(owner.memberId(), entryId))), owner, _ -> {})
+            new StoredRoute(entryId, 0, contentOf(own(owner.memberId(), entryId))),
+            owner,
+            RouteEcho.FULL)
         .job();
   }
 
@@ -166,11 +169,10 @@ public class FlightHistory {
 
   @NotNull
   private static RouteContent contentOf(@NotNull EndedFlight entry) {
-    FlightPlan plan = entry.getPlan();
     return new RouteContent(
-        plan.getRequest().withStopTimes(null),
+        entry.getRequest().withStopTimes(null),
         entry.getShips(),
-        plan.getRoute(),
-        plan.getDataVersion());
+        entry.getRoute(),
+        entry.getDataVersion());
   }
 }

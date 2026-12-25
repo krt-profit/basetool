@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEditStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
@@ -51,6 +52,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param removed the terminals the member took off the route and did not ask for again
  * @param base the route the edit starts from, or {@code null} without one
  * @param flight the flight whose route that is, or {@code null} outside a flight
+ * @param basedOn what counts in the route the edit starts from
  */
 record EditDraft(
     @NotNull RouteRequest request,
@@ -58,7 +60,8 @@ record EditDraft(
     @NotNull @Unmodifiable List<RouteMark> marks,
     @NotNull @Unmodifiable Set<UUID> removed,
     @Nullable TradeRoute base,
-    @With @Nullable FlightBase flight) {
+    @With @Nullable FlightBase flight,
+    @With @NotNull MemberHoldings basedOn) {
 
   /** Copies the lists. */
   EditDraft {
@@ -87,7 +90,8 @@ record EditDraft(
         givenMarks(edit, stops),
         staysOff(Objects.requireNonNullElse(edit.removedTerminalIds(), Set.of()), request, stops),
         null,
-        null);
+        null,
+        MemberHoldings.NONE);
   }
 
   /**
@@ -122,13 +126,14 @@ record EditDraft(
         new HashSet<>(
             Objects.requireNonNullElse(edit.removedTerminalIds(), base.removedTerminalIds()));
     removed.addAll(before.keySet());
-    return new EditDraft(changed, stops, marks, staysOff(removed, changed, stops), base, null);
+    return new EditDraft(
+        changed, stops, marks, staysOff(removed, changed, stops), base, null, MemberHoldings.NONE);
   }
 
   /** Puts the same edit on other stops under another request. */
   @NotNull
   EditDraft on(@NotNull RouteRequest other, @NotNull List<EditedStop> others) {
-    return new EditDraft(other, others, marks, removed, base, flight);
+    return new EditDraft(other, others, marks, removed, base, flight, basedOn);
   }
 
   /** Leaves out what is a stop again or what the request names. */

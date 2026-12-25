@@ -165,13 +165,14 @@ public class RouteEdits {
       @NotNull RouteWork work) {
     ResolvedRequest request = edit.request();
     return new RouteTask(
-        kind,
-        request.query().maxStops(),
-        RouteFingerprint.of(kind, request, 0, inputs).digest(),
-        request.data().currentUntil(request.snapshot().offers().stream()),
-        edit.shownRequest(),
-        edit.shownShips(),
-        request.vanished(),
-        work);
+            kind,
+            request.query().maxStops(),
+            RouteFingerprint.of(kind, request, 0, inputs).digest(),
+            request.data().currentUntil(request.snapshot().offers().stream()),
+            edit.shownRequest(),
+            edit.shownShips(),
+            request.vanished(),
+            work)
+        .withBasedOn(edit.basedOn());
   }
 }

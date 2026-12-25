@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
@@ -91,6 +93,8 @@ public class RouteReopening {
    *
    * @param stored the stored route
    * @param owner who asks
+   * @param admission looks at what counts in the job before it starts; what it throws reaches the
+   *     caller and no job starts
    * @param refreshed takes the stored request with today's route once the computation ran to its
    *     end, on the thread that computed it
    * @return the job
@@ -101,8 +105,9 @@ public class RouteReopening {
   public ReopenedRoute reopen(
       @NotNull StoredRoute stored,
       @NotNull JobOwner owner,
+      @NotNull Consumer<MemberHoldings> admission,
       @NotNull Consumer<RouteContent> refreshed) {
-    return reopen(stored, owner, RouteEcho.FULL, refreshed);
+    return reopen(stored, owner, RouteEcho.FULL, admission, refreshed);
   }
 
   /**
@@ -118,7 +123,7 @@ public class RouteReopening {
   @NotNull
   public ReopenedRoute reopen(
       @NotNull StoredRoute stored, @NotNull JobOwner owner, @NotNull RouteEcho echo) {
-    return reopen(stored, owner, echo, _ -> {});
+    return reopen(stored, owner, echo, _ -> {}, _ -> {});
   }
 
   @NotNull
@@ -126,6 +131,7 @@ public class RouteReopening {
       @NotNull StoredRoute stored,
       @NotNull JobOwner owner,
       @NotNull RouteEcho echo,
+      @NotNull Consumer<MemberHoldings> admission,
       @NotNull Consumer<RouteContent> refreshed) {
     budget.spend(owner.memberId());
     RouteContent content = stored.content();
@@ -141,7 +147,10 @@ public class RouteReopening {
     try {
       edit = preparation.recheck(request, content.getRoute(), standIns, owner);
     } catch (TradeRouteProblemException refused) {
-      return notComputable(stored, request, gone, refused, owner, echo);
+      return new ReopenedRoute(
+          started(
+              notComputable(stored, request, gone, refused, owner), stored, owner, echo, admission),
+          ReopenedRoute.State.NOT_COMPUTABLE);
     }
     Inputs inputs =
         new Inputs(
@@ -161,7 +170,7 @@ public class RouteReopening {
             inputs,
             (_, stopped) -> compute(edit, inputs, content.getRequest(), refreshed, stopped));
     return new ReopenedRoute(
-        jobs.start(echo.of(task), owner),
+        started(task, stored, owner, echo, admission),
         gone.isEmpty() ? ReopenedRoute.State.COMPUTABLE : ReopenedRoute.State.SHIP_AS_TYPE);
   }
 
@@ -194,13 +203,12 @@ public class RouteReopening {
   }
 
   @NotNull
-  private ReopenedRoute notComputable(
+  private RouteTask notComputable(
       @NotNull StoredRoute stored,
       @NotNull RouteRequest request,
       @NotNull Set<Integer> gone,
       @NotNull TradeRouteProblemException refused,
-      @NotNull JobOwner owner,
-      @NotNull RouteEcho echo) {
+      @NotNull JobOwner owner) {
     RouteContent content = stored.content();
     RouteBaseline baseline = baselineOf(content);
     RouteData data = source.current();
@@ -227,27 +235,38 @@ public class RouteReopening {
                 found),
             true,
             currentUntil);
-    RouteTask task =
-        new RouteTask(
-            RouteJobKind.REPLAN,
-            content.getStopCount(),
-            HexFormat.of()
-                .formatHex(
-                    CanonicalDigest.of(
-                        new Refused(
-                            stored.id(),
-                            stored.contentVersion(),
-                            data.version(),
-                            baseline,
-                            refusal,
-                            refused.getUnknownReference(),
-                            found))),
-            currentUntil,
-            request,
-            content.getShips(),
-            0,
-            (_, _) -> outcome);
-    return new ReopenedRoute(jobs.start(echo.of(task), owner), ReopenedRoute.State.NOT_COMPUTABLE);
+    return new RouteTask(
+        RouteJobKind.REPLAN,
+        content.getStopCount(),
+        HexFormat.of()
+            .formatHex(
+                CanonicalDigest.of(
+                    new Refused(
+                        stored.id(),
+                        stored.contentVersion(),
+                        data.version(),
+                        baseline,
+                        refusal,
+                        refused.getUnknownReference(),
+                        found))),
+        currentUntil,
+        request,
+        content.getShips(),
+        0,
+        (_, _) -> outcome);
+  }
+
+  /** Starts the job once it is admitted, so that a refused one leaves no computation behind. */
+  @NotNull
+  private RouteJob started(
+      @NotNull RouteTask task,
+      @NotNull StoredRoute stored,
+      @NotNull JobOwner owner,
+      @NotNull RouteEcho echo,
+      @NotNull Consumer<MemberHoldings> admission) {
+    RouteTask told = echo.of(task.withBasedOn(stored.basedOn()));
+    admission.accept(told.holdings());
+    return jobs.start(told, owner);
   }
 
   @NotNull

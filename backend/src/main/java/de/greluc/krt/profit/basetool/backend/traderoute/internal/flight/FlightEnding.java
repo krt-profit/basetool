@@ -144,8 +144,9 @@ public class FlightEnding {
     entry.setPlannedProfit(flight.getPlannedProfit());
     entry.setEndedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
     entry.setShips(flight.getShips());
-    entry.setPlan(
-        new FlightPlan(plan.getRequest(), UntimedRoute.of(plan.getRoute()), plan.getDataVersion()));
+    entry.setRequest(plan.getRequest());
+    entry.setRoute(UntimedRoute.of(plan.getRoute()));
+    entry.setDataVersion(plan.getDataVersion());
     entry.setTrades(tradesOf(state));
     return entry;
   }

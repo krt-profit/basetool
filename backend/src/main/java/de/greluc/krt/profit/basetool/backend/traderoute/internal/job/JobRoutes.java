@@ -64,7 +64,8 @@ public class JobRoutes {
         job.request(),
         job.ships(),
         result.routes().get(base.routeIndex()),
-        result.dataVersion());
+        result.dataVersion(),
+        job.holdings());
   }
 
   /**

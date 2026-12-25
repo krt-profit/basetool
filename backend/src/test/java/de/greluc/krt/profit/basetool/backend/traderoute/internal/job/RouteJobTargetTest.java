@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -122,6 +124,93 @@ class RouteJobTargetTest {
     assertThat(stopped.result()).isEqualTo(CountedTarget.CHANGED);
     assertThat(here.jobs.read(job.id(), MEMBER)).isEqualTo(stopped);
     assertThat(target.written).isEmpty();
+  }
+
+  @Test
+  void aStopThatComesWhileAnotherOneWritesAnswersTheSameJob() {
+    Held held = new Held();
+    RouteJob job = here.jobs.start(edit("a", held), MEMBER);
+    improve(held, "best");
+    beat();
+    AtomicReference<RouteJob> second = new AtomicReference<>();
+    target.beforeTheWrite(() -> second.set(there.jobs.stop(job.id(), MEMBER)));
+
+    RouteJob first = here.jobs.stop(job.id(), MEMBER);
+
+    assertThat(second.get().result()).isEqualTo(TestTasks.result("best"));
+    assertThat(first.status()).isEqualTo(RouteJobStatus.STOPPED);
+    assertThat(first.result()).isEqualTo(TestTasks.result("best"));
+    assertThat(there.jobs.read(job.id(), MEMBER)).isEqualTo(first);
+    assertThat(target.asked).isEqualTo(1);
+    assertThat(target.written).containsExactly(TestTasks.result("best"));
+  }
+
+  @Test
+  void aStopWhoseWriteFailsEndsTheJobAsAborted() {
+    Held held = new Held();
+    RouteJob job = here.jobs.start(edit("a", held), MEMBER);
+    improve(held, "best");
+    target.beforeTheWrite(() -> {
+      throw new IllegalStateException("the database is away");
+    });
+
+    RouteJob stopped = here.jobs.stop(job.id(), MEMBER);
+
+    assertThat(stopped.status()).isEqualTo(RouteJobStatus.ABORTED);
+    assertThat(stopped.result()).isNull();
+    assertThat(here.jobs.read(job.id(), MEMBER)).isEqualTo(stopped);
+    assertThat(target.written).isEmpty();
+  }
+
+  @Test
+  void aStopThatDiesBeforeItsWriteLeavesNoJobRunningForEver() {
+    Held held = new Held();
+    RouteJob job = here.jobs.start(edit("a", held), MEMBER);
+    improve(held, "best");
+    Error death = new Error("the process dies");
+    target.beforeTheWrite(() -> {
+      throw death;
+    });
+    assertThatThrownBy(() -> here.jobs.stop(job.id(), MEMBER)).isSameAs(death);
+    assertThat(there.jobs.read(job.id(), MEMBER).status()).isEqualTo(RouteJobStatus.RUNNING);
+    beat();
+
+    clock.pass(RouteJobStore.LEASE);
+    beat();
+
+    assertThat(there.jobs.read(job.id(), MEMBER).status()).isEqualTo(RouteJobStatus.ABORTED);
+    assertThat(target.written).isEmpty();
+  }
+
+  @Test
+  void aStopWhileTheResultIsWrittenLeavesTheJobToThatResult() {
+    Held held = new Held();
+    RouteJob job = here.jobs.start(edit("a", held), MEMBER);
+    improve(held, "best");
+    beat();
+    AtomicReference<RouteJob> stopped = new AtomicReference<>();
+    target.onceWanted(() -> stopped.set(there.jobs.stop(job.id(), MEMBER)));
+
+    held.letGo.set(true);
+
+    RouteJob ended = awaitEnd(job);
+    assertThat(stopped.get().status()).isEqualTo(RouteJobStatus.RUNNING);
+    assertThat(ended.status()).isEqualTo(RouteJobStatus.COMPLETED);
+    assertThat(target.written).containsExactly(ended.result());
+  }
+
+  @Test
+  void aRefusedResultIsGivenToNoLaterRequest() {
+    Held held = new Held();
+    RouteTask before = edit("a", held);
+    RouteJob refused = here.jobs.start(before, MEMBER);
+    target.counter++;
+    held.letGo.set(true);
+    assertThat(awaitEnd(refused).result()).isEqualTo(CountedTarget.CHANGED);
+
+    RouteJob again = here.jobs.start(edit("a", TestTasks.answers("v2", TestTasks.NEVER)), MEMBER);
+
+    assertThat(awaitEnd(again).result()).isEqualTo(TestTasks.result("v2"));
   }
 
   @Test
@@ -246,12 +335,30 @@ class RouteJobTargetTest {
     private final List<TradeRouteResult> written = new ArrayList<>();
     private volatile long counter;
     private volatile int asked;
+    private Runnable before = () -> {};
+    private Runnable wantedOnce = () -> {};
+
+    /** Runs something once before the next write asks whether it is wanted. */
+    private void beforeTheWrite(Runnable step) {
+      before = step;
+    }
+
+    /** Runs something once after the next write was told that it is wanted. */
+    private void onceWanted(Runnable step) {
+      wantedOnce = step;
+    }
 
     @Override
     public synchronized Optional<TradeRouteResult> write(
         JobTicket ticket, TradeRouteResult found, BooleanSupplier wanted) {
+      Runnable first = before;
+      before = () -> {};
+      first.run();
       boolean isWanted = wanted.getAsBoolean();
       asked++;
+      Runnable then = wantedOnce;
+      wantedOnce = () -> {};
+      then.run();
       if (!isWanted) {
         return Optional.empty();
       }
