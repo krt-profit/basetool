@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -124,7 +125,8 @@ public class SharedRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   Shared read(@NotNull UUID routeId) {
     SharedRoute route = routes.findById(routeId).orElseThrow(SharedRouteService::missing);
-    return new Shared(route.getName(), new StoredRoute(routeId, 0, route.getContent()));
+    return new Shared(
+        route.getName(), route.getCreatedAt(), new StoredRoute(routeId, 0, route.getContent()));
   }
 
   /**
@@ -214,7 +216,8 @@ public class SharedRouteService implements MemberRoutes {
    * A shared route as a recipient gets it.
    *
    * @param name its name
+   * @param sharedAt when it was shared
    * @param stored its content
    */
-  record Shared(@NotNull String name, @NotNull StoredRoute stored) {}
+  record Shared(@NotNull String name, @NotNull Instant sharedAt, @NotNull StoredRoute stored) {}
 }

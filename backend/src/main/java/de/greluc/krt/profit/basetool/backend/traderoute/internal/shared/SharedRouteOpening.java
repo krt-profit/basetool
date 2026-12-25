@@ -59,6 +59,7 @@ public class SharedRouteOpening {
     return new SharedRouteOpened(
         route.name(),
         share.code().value(),
+        route.sharedAt(),
         reopening.reopen(route.stored(), recipient, _ -> {}).job());
   }
 

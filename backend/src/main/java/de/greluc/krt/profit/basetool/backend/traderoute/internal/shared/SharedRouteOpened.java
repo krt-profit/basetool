@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.shared;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -28,12 +29,14 @@ import org.jetbrains.annotations.NotNull;
  *
  * @param name what the route is called
  * @param code its share code
+ * @param sharedAt when it was shared
  * @param job the job that computes it anew and finds the deviations
  */
 public record SharedRouteOpened(
     @NotNull String name,
     @Schema(description = "The code without hyphens, as a link to the share carries it.") @NotNull
         String code,
+    @NotNull Instant sharedAt,
     @NotNull RouteJob job) {
 
   /**

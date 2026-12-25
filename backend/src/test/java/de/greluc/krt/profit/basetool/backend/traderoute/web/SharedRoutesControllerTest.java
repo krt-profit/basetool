@@ -126,6 +126,7 @@ class SharedRoutesControllerTest {
             .andExpect(status().isAccepted())
             .andExpect(jsonPath("$.name").value("Ore run"))
             .andExpect(jsonPath("$.code").value(code))
+            .andExpect(jsonPath("$.sharedAt").value((String) JsonPath.read(shared, "$.sharedAt")))
             .andExpect(jsonPath("$.job.kind").value("REPLAN"))
             .andReturn()
             .getResponse()
@@ -145,7 +146,7 @@ class SharedRoutesControllerTest {
         .singleElement()
         .extracting(TradeRoute::title)
         .isEqualTo(JsonPath.read(shared, "$.title"));
-    assertThat(opened).doesNotContain(member.toString(), "sharer", "sharedAt", "note");
+    assertThat(opened).doesNotContain(member.toString(), "sharer", "note");
     entityManager.flush();
     assertThat(jdbc.queryForList("SELECT * FROM trade_route_shared"))
         .usingRecursiveComparison()
