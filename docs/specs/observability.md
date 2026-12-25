@@ -1682,10 +1682,10 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-two wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-three wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`, `loaner_matrix_sync`,
-  `loaner_reconcile`, `business_metrics`,
+  `loaner_reconcile`, `loadout_status_recheck`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
@@ -5511,6 +5511,11 @@ Every label is a fixed enumeration (REQ-OBS-006).
 - `basetool_loadouts{state}` with `total`, `active`, `shared`, `stale`, `dormant`.
 - `basetool_loadout_reports{kind,state}`, `basetool_loadout_report_oldest_open_seconds` and
   `basetool_loadout_disputed_values`.
+- `basetool_loadout_status_recheck_oldest_age_seconds` (implemented, `LoadoutBusinessGauges`): how long the
+  oldest catalogue change waits for its loadouts to be compared once more, `0` when none waits. The job
+  `loadout_status_recheck` (every five minutes) reports through `TaskMetrics`; its failed runs reach
+  `ScheduledJobFailureStreak`, and `LoadoutStatusRecheckWaiting` fires above 30 minutes, whether a note keeps
+  failing or the job stands still (REQ-LXCH-003). Panel „Loadout status rechecks" of the Exchange dashboard.
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
 - `basetool_catalogue_weapons_several_fire_modes`.

@@ -102,8 +102,15 @@ changes with an import, and when the catalogue starts or stops offering an item 
 hides it or offers it again, a review or a merge decides, or an SC Wiki or UEX sync drops it or lists it
 again. Each such change names a loadout once and refreshes its owner's open pages.
 
-A loadout saved while such a change is open is compared again after the commit, in a transaction of its
-own. A failure there never touches the change; the entry then comes with the next change of the loadout.
+**A loadout saved while such a change is open is compared again after the commit.** The change cannot see
+it, and does not lock every loadout for it. It notes in its own transaction what it judged
+(`loadout_status_recheck`): the slot counter of each loadout, and the items concerned unless it was an
+import. Right after the commit `LoadoutStatusRechecks` compares in a transaction of its own, writes the
+feed entries and removes the note in the same one. A failure never touches the change and leaves the note.
+The job `loadout_status_recheck` repeats it every five minutes
+(`app.loadouts.status-recheck.interval`), each note on its own. A note is claimed with `SKIP LOCKED`, so
+two instances never do the same one. `LoadoutStatusRecheckWaiting` fires when a note has waited longer than
+30 minutes (REQ-OBS-030).
 
 **A patch change that clears an active mark leaves the loadout.** A ship that a wipe takes takes its
 loadouts along (REQ-LOADOUT-019); their tombstones name the patch change, and a client may keep a
@@ -115,6 +122,9 @@ copy of its own.
   *`LoadoutConditionsTest`, `ExchangeLoadoutControllerTest`*
 - [x] A loadout saved while an import runs is announced. *`LoadoutConditionsTest`,
   `LoadoutImportWindowTest`*
+- [x] A comparison that failed is made up for by the next run, writes its feed entry once and removes the note
+  with it; a note that keeps failing stays, holds no other back and makes the run a failure.
+  *`LoadoutImportWindowTest`*
 - [x] An item that starts or stops being offered outside an import names every loadout that holds it, once,
   and no other. *`LoadoutItemSelectabilityTest`, `LoadoutItemSyncTest`*
 - [x] A patch change that clears an active mark brings the loadout into the feed, and the tombstone of
@@ -173,7 +183,11 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   `unchanged`, and so is the `delete` of a loadout of the member that is already gone. A dry run writes
   as well and is rolled back, so it answers what the write would.
 - A malformed op, such as one that names a slot twice, refuses the whole set with `400`.
-- The set locks every ship it touches first, in ascending order of the ids.
+- **The lock order is that of a ship's writes** (REQ-HANGAR-036): the loaner-grants lock, shared and waited
+  for at most 1.5 s, then the member's loaner lock, then the ships the set touches in ascending order of the
+  ids. A set with a `create` or a `delete` takes the first two before the mass-change guard counts and
+  before a `create` looks for its `externalId`, so two such sets of a member run one after the other. Past
+  the 1.5 s it answers `409 HANGAR_LOANERS_BUSY`. Any other set takes the ships alone.
 - Moving an entry has no op: a client sets the target and resets the source.
 - A first sync links before it creates, as for ships (REQ-XCH-017). It may span several sets, and then
   links across all of them before it creates. It never sets the active mark.
@@ -189,12 +203,15 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] An op with two refused slots names both and writes nothing; the rest of the set still applies.
   *`ExchangeLoadoutWriteControllerTest`*
 - [x] A first sync against existing loadouts creates no duplicate. *`ExchangeLoadoutWriteControllerTest`*
+- [x] Two sets at once that create under one `externalId` refuse one op, not its set.
+  *`ExchangeLoadoutGuardTest`*
 
 #### REQ-LXCH-007 — Notes are read and written on their own
 
 - `GET …/notes` answers the notes of one loadout, those of gone slots included, each with its version.
   `POST …/notes/changes` sets and deletes them, version-checked, for slots without an entry as well.
-  A set holds at most 100 ops and costs one unit of the daily quota.
+  A set holds at most 100 ops and costs one unit of the daily quota. Every set takes the locks of
+  REQ-LXCH-006 before the guard counts.
 - A note's text never enters the journal, the audit or a log. A note write leaves no audit row
   (REQ-LOADOUT-046).
 - **Accepted risk:** a client with `.notes` can overwrite every note, and nothing brings the text back.
@@ -208,13 +225,25 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 - Loadout writes are journaled for 90 days as resource `LOADOUT` and undone as REQ-XCH-022 says, deletes
   included. A deleted loadout comes back without its notes and its share.
-- The active mark of a ship is journaled on its own and set back first. An undo puts a loadout back as it
-  was, stale entries included and without an item the catalogue lost. It skips as `CHANGED_AFTERWARDS` a
-  loadout whose name, link, slots, paint or assignment changed since, whose name or place on the ship is
-  taken, and a mark set since; as `GONE` one whose ship is gone.
+- An undo puts a loadout back as it was, stale entries included and without an item the catalogue lost. It
+  skips as `CHANGED_AFTERWARDS` a loadout whose name, link, slots, paint or assignment changed since, whose
+  name or place on the ship is taken, and a mark set since; as `GONE` one whose ship is gone or whose state
+  the journal cannot read.
+- **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
+  reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
+  A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
+- **The active mark is journaled on its own and set back last,** to the recreated loadout when the marked
+  one was deleted. The client's own delete of the active loadout is no change by someone else.
+- **A ship the client deleted returns with its loadouts as they were before the client's first write.** The
+  ship's journal state keeps the id and the counters of each loadout. A row without them brings the
+  loadouts back as they were when the ship went, and skips each other write to them.
+- An undo is one transaction: when a part of it fails unexpectedly, nothing is taken back.
 - Note writes are journaled as resource `LOADOUT_NOTE` without their text, since the mass-change guard
   counts from the journal. The undo leaves them alone and does not mention them.
 - **The guard counts deletes only** (REQ-XCH-021), of loadouts and of notes, each against its own number.
+  Every stored loadout or note of the member that a delete names counts once, whatever counters the delete
+  sends, since an earlier op of the set can make them right. The locks of REQ-LXCH-006 let two sets at once
+  count one after the other.
 - **Undoing a client's writes ends the shares it created** in that span, for the member's undo and the
   admin's. A share stores the client that made it. Disconnecting a client ends none, but names their
   number.
@@ -225,6 +254,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 - [x] A deleted loadout returns with entries and active mark, without notes and share.
   *`ExchangeLoadoutUndoTest`*
+- [x] Replaced and renamed loadouts, swapped names and the marks return whatever order their ids have, on a
+  full ship as well; a name the member took since stays. *`ExchangeLoadoutUndoTogetherTest`*
+- [x] A deleted ship returns with its loadouts as they were before the client's first write; a journal row
+  without their ids brings them back as they were when the ship went. *`ExchangeLoadoutUndoTogetherTest`*
+- [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.
+  *`ExchangeLoadoutGuardTest`*
 - [x] A client whose only writes were notes does not appear in the admin's preview or picker.
   *`ExchangeLoadoutNoteControllerTest`*
 - [x] Deleting 26 loadouts in a day is held for confirmation; emptying their slots is not.
@@ -289,7 +324,7 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 | `BLUEPRINT_MISMATCH` | the blueprint does not produce the item, or one of several must be named |
 | `ASSIGNMENT_NOT_ALLOWED` | an assignment on a slot that is no top mount, or on point defence |
 | `LINK_NOT_ALLOWED` | a link outside `erkul.games` |
-| `NOTE_TOO_LONG` | a note over 2000 characters |
+| `NOTE_TOO_LONG` | a note that is empty, over 2,000 characters, or with a control character other than a line break or tab |
 | `SHARING_BANNED` | the member may not share |
 | `SHARE_NOT_FOUND` | an unknown or ended code |
 | `SHIP_TYPE_MISMATCH` | taking over onto a ship of another type |

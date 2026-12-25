@@ -210,12 +210,14 @@ A slot named twice in one op, by whatever case, is a malformed request: `400 SCH
 nothing of the set is written.
 
 **Mass changes.** A `delete` counts as a removal for the
-[mass-change guard](../sync-guide.md#the-mass-change-guard), against the member's loadouts; emptying
-or resetting slots never does. `dryRun: true` decides every op and writes nothing, without asking the
-guard.
+[mass-change guard](../sync-guide.md#the-mass-change-guard), against the member's loadouts, once
+per stored loadout it names, whatever counters it sends; emptying or resetting slots never does.
+`dryRun: true` decides every op and writes nothing, without asking the guard.
 
 **Undo.** The member can undo your loadout writes under *Connected applications*. A deleted loadout
 comes back under a new `loadoutId` with its slots and its active mark, without its notes and its share.
+Loadouts you created go, and names you gave from one loadout to another go back. A ship you deleted
+returns with its loadouts as they were before your first write to them.
 
 ## Private notes — `GET` and `POST /exchange/v1/me/loadouts/{id}/notes`
 
@@ -260,12 +262,12 @@ each on its own.
 | A `noteId` this loadout does not have | `unmatched` | `UNMATCHED` |
 | A `version` the note no longer has, or a new note for a slot that has one | `rejected` | `VERSION_CONFLICT` |
 | A slot the ship does not offer | `rejected` | `SLOT_NOT_OFFERED` |
-| A text over 2,000 characters, or with a control character | `rejected` | `NOTE_TOO_LONG` |
+| A text that is empty, over 2,000 characters, or with a control character other than a line break or tab | `rejected` | `NOTE_TOO_LONG` |
 
 **A note you overwrite or delete is gone.** The Basetool keeps no copy of its text, and the member's
 undo leaves notes alone. A `delete` counts as a removal for the
 [mass-change guard](../sync-guide.md#the-mass-change-guard), against the member's notes on all
-loadouts.
+loadouts, once per stored note it names, whatever `version` it sends.
 
 ## Errors
 
@@ -276,6 +278,7 @@ loadouts.
 | `404 NOT_FOUND` | The member has no loadout with this id. |
 | `409 LOADOUT_DORMANT` | The ship's type carries no loadouts at present, so there is no resolved view. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The guard holds the change set back until the member confirms it. |
+| `409 HANGAR_LOANERS_BUSY` | A catalogue update holds the member's loaners while a change set creates or deletes loadouts or changes notes; nothing is written. Retry the same request under the same key after a few seconds. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 | `413 BATCH_TOO_LARGE` | A change set has more than 100 ops, or one of loadouts more than 2,000 slot changes. |
 

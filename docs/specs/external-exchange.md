@@ -1812,7 +1812,8 @@ member and resource in the last 24 hours plus the batch's, a batch trips above 2
 is at least 5 and more than a fifth of the current count plus the window's removals. Each resource's
 write service decides what in its batch is a removal.
 
-A stock lot counts as removed when it is set to 0 or cut to at most a tenth of what it held when the
+A stock lot is judged once per batch, by what it held before the batch and what the batch leaves it with. It
+counts as removed when it is set to 0 or cut to at most a tenth of what it held when the
 client's window opened, taken from the lot's first journal entry in the window. A fall is a move and
 does not count when the batch's rises of the same material or item still cover all of it, the falls
 taken in the batch's order — a single piece added elsewhere does not hide an emptied lot (owner

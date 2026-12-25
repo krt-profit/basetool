@@ -3,6 +3,13 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-25
+
+- **Fixed: the mass-change guard judges a stock lot by what the batch leaves it with.** Several ops
+  on one lot count once, by the lot's quantity before the batch and after its last op, so a cut in
+  steps counts like one cut and a rise the batch takes back covers no other lot's fall
+  ([the mass-change guard](sync-guide.md#the-mass-change-guard)). No schema changes.
+
 ## 2026-12-24
 
 - **New: the loadout feed.** `GET /exchange/v1/me/loadouts` answers the member's loadouts as a
@@ -20,13 +27,15 @@ the one narrowing on a transition named in [versioning](versioning.md).
   activates and deletes loadouts under `exchange.loadouts.write`, at most 100 ops and 2,000 slot
   changes a set. An op names only what it changes; one refused slot refuses the op, and the result
   item names every slot concerned in the new optional field `slots`. Deletes count for the
-  mass-change guard. Additive: a new route, the change set `loadoutChangeSet`, one optional result
-  field and twelve per-op reasons ([changing loadouts](resources/loadouts.md#changing-loadouts--post-exchangev1meloadoutschanges)).
+  mass-change guard. A set that creates or deletes can answer `409 HANGAR_LOANERS_BUSY`. Additive: a
+  new route, the change set `loadoutChangeSet`, one optional result field and twelve per-op reasons
+  ([changing loadouts](resources/loadouts.md#changing-loadouts--post-exchangev1meloadoutschanges)).
 - **New: private notes on loadouts.** `GET /exchange/v1/me/loadouts/{id}/notes` answers the notes of
   one loadout, and `POST /exchange/v1/me/loadouts/{id}/notes/changes` sets and deletes them, at most
   100 ops a set, both under `exchange.loadouts.notes`. Deletes count for the mass-change guard; no
-  undo brings a text back. Additive: two routes, the schema `loadout-notes`, the change set
-  `loadoutNoteChangeSet` and the reason `NOTE_TOO_LONG` ([loadouts](resources/loadouts.md)).
+  undo brings a text back. A change set can answer `409 HANGAR_LOANERS_BUSY`. Additive: two
+  routes, the schema `loadout-notes`, the change set `loadoutNoteChangeSet` and the reason
+  `NOTE_TOO_LONG` ([loadouts](resources/loadouts.md)).
 - **New: four scopes for the member's loadouts.** `exchange.loadouts.read`, granted only with
   `exchange.hangar.read`, and `exchange.loadouts.write`, `.notes` and `.share`, each granted
   only with `exchange.loadouts.read` ([capabilities](README.md#capabilities)). No client has

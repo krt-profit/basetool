@@ -67,7 +67,7 @@ codes, whichever side refuses it.
 | `BANK_REQUEST_NOT_PENDING` | 409 | backend | The bank request was decided or cancelled already. | Read the own requests again; do not retry. |
 | `BANK_REQUEST_ALREADY_APPROVED` | 409 | backend | The bank request was approved and can no longer be corrected. | Cancel it and raise a new one, if the member wants. |
 | `PESSIMISTIC_LOCK` | 409 | backend | Another write held an entry the change set needs, so the set could not start; nothing was applied. Never cached for its `Idempotency-Key`. | Retry the same change set under the same key after a short wait. |
-| `HANGAR_LOANERS_BUSY` | 409 | backend | A ship or loaner change set while a catalogue update holds the member's loaners for longer than the Basetool waits (1.5 seconds); nothing was written. Never cached for its `Idempotency-Key`. | Retry the same request under the same key after a few seconds; back off if it repeats. |
+| `HANGAR_LOANERS_BUSY` | 409 | backend | A ship or loaner change set, or one that creates or deletes loadouts or changes their notes, while a catalogue update holds the member's loaners for longer than the Basetool waits (1.5 seconds); nothing was written. Never cached for its `Idempotency-Key`. | Retry the same request under the same key after a few seconds; back off if it repeats. |
 | `LOADOUT_DORMANT` | 409 | backend | The [resolved view](resources/loadouts.md) of a loadout whose ship type carries no loadouts at present. | Keep the loadout as the feed carries it; it comes again once `dormant` ends. |
 | `MASS_CHANGE_CONFIRMATION_REQUIRED` | 409 | backend | The batch exceeds the mass-change guard; it is staged. An identical resend while it waits gets the same `confirmationUrl`. | Show the member `confirmationUrl`; do not retry the batch. |
 | `RELOCATION_PENDING` | 409 | backend | A patch change asks the member for a new home location, and the change set writes a stock lot, ship or loaner from before the patch's live time whose holder has not chosen yet: the member's own, or a pool lot another member holds. Nothing was written. Reads and new stock still work. Never cached for its `Idempotency-Key`. | Pause the stock and ship sync, keep the local changes and ask the member to choose the home location in the Basetool; then pull and retry, under the same key if the change set is unchanged ([patch changes](sync-guide.md#patch-changes)). |
@@ -146,7 +146,7 @@ codes, whichever side refuses it.
 | `BLUEPRINT_MISMATCH` | The blueprint of a crafted loadout part does not make it, or several do and none is named. | Let the member pick the blueprint. |
 | `ASSIGNMENT_NOT_ALLOWED` | A loadout op assigns a slot that is no top mount, or point defence. | Assign top mounts only. |
 | `TOO_MANY_SLOTS` | The op would leave a loadout with more than 500 entries or more than 500 assignments. | Reset slots the loadout does not need. |
-| `NOTE_TOO_LONG` | A private note is empty, over 2000 characters, or holds a control character. | Shorten the note. |
+| `NOTE_TOO_LONG` | A private note is empty, over 2,000 characters, or with a control character other than a line break or tab. | Shorten or correct the note. |
 | `JOB_ORDER_INVALID` | A store line's job order is unknown, not open or in progress, outside the member's view, or does not need the line's material. | Read the [job orders](resources/store-choices.md#job-orders) for the material again. |
 
 ## Warnings

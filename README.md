@@ -527,6 +527,17 @@ commit failed; that fires `P4kLoanerSettlementMissed`.
 | `app.hangar.loaner-reconcile.cron` | `0 30 3 * * *` | When the run starts, in UTC. |
 | `app.hangar.loaner-reconcile.enabled` | `true` | `false` switches the run off; `ScheduledJobStale` then stays silent for it. |
 
+### Loadout status recheck
+
+Compares loadouts saved while a P4K import or another catalogue change was open once more, when the
+comparison right after the change failed ([`loadouts-exchange.md`](docs/specs/loadouts-exchange.md),
+REQ-LXCH-003). A note that waits longer than 30 minutes fires `LoadoutStatusRecheckWaiting`.
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `app.loadouts.status-recheck.interval` | `PT5M` | Pause between two runs. |
+| `app.loadouts.status-recheck.enabled` | `true` | `false` switches the run off; waiting notes then reach the alert. |
+
 ### scmdb corrections read
 
 Before every P4K APPLY the backend reads scmdb's LIVE list of known errors in the game data for the

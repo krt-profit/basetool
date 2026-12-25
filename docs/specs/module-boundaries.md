@@ -132,7 +132,8 @@ ranks. An applied P4K import calls `catalogue.api.CatalogueApplyObserver` (`@Obs
 writes and after its last write; `LoadoutImportObserver` compares the loadouts with it
 (REQ-LOADOUT-022). Every other catalogue write that starts or stops offering an item calls
 `catalogue.api.ItemSelectabilityObserver` (`@ObserverSpi`) once with those items in its transaction, and
-`LoadoutItemSelectability` finds the loadouts that hold them. Both publish
+`LoadoutItemSelectability` finds the loadouts that hold them; `LoadoutStatusRechecks` follows up after the
+commit. All three publish
 `loadout.api.events.LoadoutStatusesChanged`, which the exchange's `ExchangeLoadoutStatusFeed` turns into
 feed entries (REQ-LXCH-003). The exchange (rank 12) reads loadouts through `loadout.api` alone:
 `MemberLoadoutReader` for the pages, `ResolvedLoadoutReader` for one resolved loadout,
