@@ -110,7 +110,8 @@ public class TradeRouteLiveSync {
   }
 
   /**
-   * Announces that an org unit's route list changed, once the transaction is committed.
+   * Announces that an org unit's route list changed, to the unit's room and to the readers of every
+   * unit, once the transaction is committed.
    *
    * @param orgUnitId the org unit
    */
@@ -118,6 +119,8 @@ public class TradeRouteLiveSync {
     if (tool.isEnabled()) {
       publisher.publishAfterCommit(
           LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_UNIT, orgUnitId), List.of(LIST));
+      publisher.publishAfterCommit(
+          LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_UNITS), List.of(LIST));
     }
   }
 

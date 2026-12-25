@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteR
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -94,6 +96,12 @@ public class UnitRouteService implements MemberRoutes {
     return routes.countByContributorId(memberId);
   }
 
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockOf(@NotNull Collection<UUID> memberIds) {
+    routes.lockAllOf(memberIds);
+  }
+
   /**
    * Lists the unit routes the caller reads.
    *
@@ -116,6 +124,21 @@ public class UnitRouteService implements MemberRoutes {
         .stream()
         .map(line -> summary(line, rights))
         .toList();
+  }
+
+  /**
+   * Tells how wide the caller reads.
+   *
+   * @return whether the caller reads the routes of every unit that is active or keeps a route
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public UnitRouteReach reach() {
+    ScopePredicate scope = access.readable();
+    return new UnitRouteReach(
+        scope.adminAllScope()
+            || (scope.memberOrgUnitIds().containsAll(orgUnits.findAllActiveOrgUnitIds())
+                && scope.memberOrgUnitIds().containsAll(routes.findOwningOrgUnitIds())));
   }
 
   /**
@@ -251,14 +274,16 @@ public class UnitRouteService implements MemberRoutes {
    *
    * @param memberId the caller
    * @param routeId the unit route
-   * @return its line and its content
+   * @return its line and its content; the line is never newer than the content, so an update based
+   *     on the line's counter cannot overwrite a change the caller did not see
    */
   @NotNull
   @Transactional(readOnly = true)
   Read read(@NotNull UUID memberId, @NotNull UUID routeId) {
+    UnitRouteLine line = line(routeId);
     UnitRoute route = requireReadable(routes.findById(routeId).orElse(null));
     return new Read(
-        summary(line(routeId), access.rightsOf(memberId)),
+        summary(line, access.rightsOf(memberId)),
         new StoredRoute(routeId, route.getContentVersion(), route.getContent()));
   }
 

@@ -215,6 +215,20 @@ class UnitRoutesControllerTest {
   }
 
   @Test
+  void onlyWhoReadsEveryUnitIsToldSo() throws Exception {
+    add(contributor, unit).andExpect(status().isCreated());
+    SimpleGrantedAuthority admin = new SimpleGrantedAuthority(Roles.authority(Roles.ADMIN));
+
+    perform(as(contributor), get(PATH + "/reach"), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.everyUnit").value(false));
+    perform(as(contributor, admin), get(PATH + "/reach"), "")
+        .andExpect(jsonPath("$.everyUnit").value(true));
+    perform(as(contributor, admin), get(PATH + "/reach").header(PIN, unit.getId()), "")
+        .andExpect(jsonPath("$.everyUnit").value(false));
+  }
+
+  @Test
   void thePinnedUnitNarrowsTheListAndTheTargets() throws Exception {
     memberships.saveAndFlush(membership(contributor, sibling, MembershipRole.MEMBER));
     add(contributor, unit).andExpect(status().isCreated());
