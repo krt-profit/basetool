@@ -46,7 +46,9 @@ export function initScrollCues() {
         for (const scroller of root.querySelectorAll(SCROLLERS)) {
             if (!(scroller instanceof HTMLElement) || followed.has(scroller)) continue;
             followed.add(scroller);
-            scroller.addEventListener('scroll', () => markClippedEdges(scroller), { passive: true });
+            scroller.addEventListener('scroll', () => markClippedEdges(scroller), {
+                passive: true,
+            });
             sizes.observe(scroller);
             parts.observe(scroller, { childList: true });
             for (const part of scroller.children) sizes.observe(part);

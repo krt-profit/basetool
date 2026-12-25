@@ -90,8 +90,7 @@ class Column extends Row {
 /** The document, or a container, that holds rows. */
 function root(rows) {
     return {
-        querySelectorAll: (selector) =>
-            rows.filter((row) => row.matches(selector)),
+        querySelectorAll: (selector) => rows.filter((row) => row.matches(selector)),
     };
 }
 
