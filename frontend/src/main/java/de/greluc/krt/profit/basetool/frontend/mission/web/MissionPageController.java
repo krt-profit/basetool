@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.mission.web;
 
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.propagateBackendError;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.JobTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
@@ -399,7 +400,11 @@ public class MissionPageController {
       model.addAttribute("error", "error.mission.details.load");
       return "redirect:/missions?error=error.mission.details.load";
     }
-    model.addAttribute("authUserId", CurrentUser.userIdText(principal));
+    String memberId = CurrentUser.userIdText(principal);
+    model.addAttribute("authUserId", memberId);
+    model.addAttribute(
+        "routesLiveSyncTopic",
+        memberId == null ? null : LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(memberId));
     if (fragment != null) {
       return switch (fragment.toLowerCase(Locale.ROOT)) {
         case "crew-board" -> "mission/mission-detail :: crewBoard";
