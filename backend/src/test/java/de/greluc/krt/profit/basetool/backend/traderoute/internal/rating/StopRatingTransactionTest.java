@@ -19,9 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
@@ -39,9 +44,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** A report holds no database connection while the route data is read. */
+/**
+ * A report holds no database connection while the route data is read, and counts as stored only
+ * once its transaction has committed.
+ */
 class StopRatingTransactionTest {
 
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
@@ -63,9 +72,42 @@ class StopRatingTransactionTest {
     order.verify(transactions).getTransaction(any());
   }
 
+  @Test
+  void aReportCountsAsStoredOnceItsTransactionHasCommitted() {
+    doAnswer(
+            _ -> {
+              assertThat(storedReports()).isZero();
+              return null;
+            })
+        .when(transactions)
+        .commit(any());
+
+    report();
+
+    verify(transactions).commit(any());
+    assertThat(storedReports()).isEqualTo(1);
+  }
+
+  @Test
+  void aReportWhoseCommitFailsIsNotCountedAsStored() {
+    doThrow(new TransactionSystemException("commit")).when(transactions).commit(any());
+
+    assertThatThrownBy(this::report).isInstanceOf(TransactionSystemException.class);
+
+    assertThat(storedReports()).isZero();
+  }
+
   private void report() {
     service.report(
         UUID.randomUUID(), new StopRatingRequest(RatingObject.bugs(RouteWorld.id("A")), 3));
+  }
+
+  private double storedReports() {
+    return meters
+        .get("basetool.traderoute.stop.reports")
+        .tags("scale", "bugs", "outcome", "stored")
+        .counter()
+        .count();
   }
 
   private StopRatingService service() {

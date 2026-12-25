@@ -2565,8 +2565,9 @@ spec).
   it `429` with `Retry-After`. A report that is refused, for example for an unknown object, counts
   against that budget as well. A client's reports count against the exchange write quota.
 - `basetool_traderoute_stop_reports_total{scale,outcome}` counts the web's reports, `scale` = `danger`,
-  `bugs`, `availability`, `outcome` = `stored` (a replacement included), `budget` (refused by the hourly budget); every pair exists at zero. A report that is
-  refused as invalid is not counted.
+  `bugs`, `availability`, `outcome` = `stored` (a replacement included, counted once its transaction
+  has committed), `budget` (refused by the hourly budget); every pair exists at zero. A report that is
+  refused as invalid or could not be stored is not counted.
 - Reports go with the account (`ON DELETE CASCADE` to `app_user`, REQ-DATA-008) and with their
   object: a deleted place, terminal or commodity takes its reports with it. A hidden terminal keeps
   its reports until they end.

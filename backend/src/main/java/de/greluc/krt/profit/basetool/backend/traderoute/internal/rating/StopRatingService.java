@@ -109,6 +109,7 @@ public class StopRatingService {
     budget.spend(memberId, scale);
     new StopRatingRules(data.current().catalogue()).require(request.object());
     transaction.executeWithoutResult(_ -> store(memberId, request));
+    metrics.count(scale, StopReportOutcome.STORED);
   }
 
   private void store(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
@@ -129,7 +130,6 @@ public class StopRatingService {
         null,
         null,
         RatingLife.lastFullHour(now));
-    metrics.count(object.scale(), StopReportOutcome.STORED);
     liveSync.reportsChanged(memberId);
   }
 
