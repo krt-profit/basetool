@@ -141,8 +141,15 @@ class ExchangeTradeRouteReadsTest {
         .isEqualTo(403);
   }
 
+  @Test
+  void aPathNoRouteServesIsUnknownWhileTheToolIsOn() throws Exception {
+    assertThat(world.read("/nothing", PLAN).getStatus()).isEqualTo(404);
+    assertThat(ExchangeTradeRouteWorld.json(world.read("/nothing", PLAN)).path("code").asString())
+        .isNotEqualTo("TRADE_ROUTES_DISABLED");
+  }
+
   @ParameterizedTest
-  @ValueSource(strings = {CATALOG, SETTINGS})
+  @ValueSource(strings = {CATALOG, SETTINGS, "", "/nothing", "/jobs/nothing/at-all"})
   void aSwitchedOffToolHasNoRoutes(String path) throws Exception {
     world.switchTool(false);
 
