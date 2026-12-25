@@ -32,6 +32,9 @@ const MAX_FAILED = 20;
 /** The time the poll waits for an unconfirmed job, in ms. */
 const WAIT_MS = 120_000;
 
+/** The size of the uploaded catalogue, in bytes. */
+const SIZE = 700;
+
 const RUNNING = { id: 'a-1', kind: 'APPLY', status: 'RUNNING', previewJobId: 'p-1' };
 const DONE = { ...RUNNING, status: 'SUCCEEDED' };
 
@@ -42,6 +45,7 @@ class Page {
         this.lists = [];
         this.applied = 0;
         this.ends = [];
+        this.settled = [];
         this.time = 0;
         this.armed = null;
         globalThis.window = {
@@ -61,6 +65,7 @@ class Page {
                 this.applied += 1;
             },
             onEnd: (end) => this.ends.push(end),
+            onSettled: (attempt) => this.settled.push(attempt),
             now: () => this.time,
         });
     }
@@ -223,9 +228,9 @@ test('a job ends the wait of one attempt of its preview only, also in later list
 
 test('the wait for an unconfirmed upload ends with a new preview, not with a listed one or an APPLY', async () => {
     const page = new Page();
-    const earlier = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' };
+    const earlier = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED', fileSizeBytes: SIZE };
     await page.list([earlier]);
-    page.poll.awaitUnconfirmed(page.poll.uploadAttempt());
+    page.poll.awaitUnconfirmed(page.poll.uploadAttempt(SIZE));
     await page.answer([DONE, earlier]);
     assert.equal(page.poll.state(), 'awaiting');
     assert.equal(page.poll.waitFor('PREVIEW'), 'open');
@@ -237,23 +242,58 @@ test('the wait for an unconfirmed upload ends with a new preview, not with a lis
     assert.deepEqual(page.ends, []);
 });
 
-test('a preview of a list asked for before the upload is known, also when the list comes late', async () => {
-    const earlier = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' };
+test('only a preview of the size of the uploaded file ends the wait, also in the first list', async () => {
+    const page = new Page();
+    page.poll.refresh();
+    await page.answer(null);
+    page.poll.awaitUnconfirmed(page.poll.uploadAttempt(SIZE));
+    const others = [
+        { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED', fileSizeBytes: SIZE + 1 },
+        { id: 'p-2', kind: 'PREVIEW', status: 'SUCCEEDED', fileSizeBytes: null },
+    ];
+    await page.answer(others);
+    assert.equal(page.poll.waitFor('PREVIEW'), 'open');
+    page.tick();
+    await page.answer([{ ...others[0], id: 'p-3', fileSizeBytes: SIZE }, ...others]);
+    assert.equal(page.poll.waitFor('PREVIEW'), 'none');
+});
+
+test('a list asked for before the upload but received after it can hold its preview', async () => {
+    const job = { id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED', fileSizeBytes: SIZE };
     for (const lost of [false, true]) {
         const page = new Page();
         page.poll.refresh();
-        const attempt = page.poll.uploadAttempt();
-        if (!lost) await page.answer([earlier]);
+        const attempt = page.poll.uploadAttempt(SIZE);
+        if (!lost) await page.answer([job]);
         page.poll.awaitUnconfirmed(attempt);
-        if (lost) await page.answer([earlier]);
-        await page.answer([earlier]);
-        assert.equal(page.poll.waitFor('PREVIEW'), 'open');
+        if (lost) await page.answer([job]);
+        await page.answer([job]);
+        assert.equal(page.poll.waitFor('PREVIEW'), 'none');
+        assert.deepEqual(page.ends, []);
     }
+});
+
+test('each attempt is told once its job is listed, and before the end of another one', async () => {
+    const page = new Page();
+    const told = [];
+    page.settled.push = (attempt) => told.push(attempt);
+    page.ends.push = (end) => told.push(end);
+    const apply = page.poll.attempt('p-1');
+    const upload = page.poll.uploadAttempt(SIZE);
+    page.poll.awaitUnconfirmed(apply);
+    await page.answer([]);
+    page.time = 1;
+    page.poll.awaitUnconfirmed(upload);
+    page.time = WAIT_MS;
+    await page.answer([{ id: 'p-2', kind: 'PREVIEW', status: 'SUCCEEDED', fileSizeBytes: SIZE }]);
+    assert.equal(told.length, 2);
+    assert.ok(told[0] === upload);
+    assert.equal(told[1], 'UNCONFIRMED');
 });
 
 test('an expired wait is overdue until it is told', async () => {
     const page = new Page();
-    page.poll.awaitUnconfirmed(page.poll.uploadAttempt());
+    page.poll.awaitUnconfirmed(page.poll.uploadAttempt(SIZE));
     await page.answer([RUNNING]);
     page.time = WAIT_MS;
     assert.equal(page.poll.waitFor('PREVIEW'), 'overdue');

@@ -61,24 +61,24 @@ let gated = false;
 let uploading = false;
 
 /**
- * The file of an upload without an answer while its job is awaited.
+ * The files of the uploads without an answer while their jobs are awaited.
  *
- * @type {File | null}
+ * @type {Map<JobAttempt, File>}
  */
-let unconfirmedFile = null;
+const unconfirmedFiles = new Map();
 
 const jobPoll = createJobPoll({
     read: () => readJobs(jobsUrl()),
     onJobs(jobs) {
         lastJobs = jobs;
         renderJobs(jobs);
-        if (unconfirmedFile && jobPoll.waitFor('PREVIEW') === 'none') uploadArrived();
         syncWaits();
         if (jobPoll.state() !== 'idle') showPollEnd(null);
     },
     onApplied: refreshAfterApply,
+    onSettled: dropArrivedFile,
     onEnd(end) {
-        unconfirmedFile = null;
+        unconfirmedFiles.clear();
         syncWaits();
         showPollEnd(end);
     },
@@ -247,10 +247,14 @@ function showWait(id, kind) {
     if (note) note.hidden = jobPoll.waitFor(kind) === 'none';
 }
 
-/** Drops the file of an upload without an answer whose job appeared, unless another is chosen. */
-function uploadArrived() {
-    if (selectedFile() === unconfirmedFile) resetFile();
-    unconfirmedFile = null;
+/**
+ * Drops the file of an upload without an answer whose job appeared, unless another is chosen.
+ *
+ * @param {JobAttempt} attempt the upload, or an APPLY, which has no file
+ */
+function dropArrivedFile(attempt) {
+    if (unconfirmedFiles.get(attempt) === selectedFile()) resetFile();
+    unconfirmedFiles.delete(attempt);
 }
 
 function resetFile() {
@@ -286,7 +290,7 @@ function upload() {
         return;
     }
 
-    const attempt = jobPoll.uploadAttempt();
+    const attempt = jobPoll.uploadAttempt(file.size);
     showPollEnd(null);
     setUploading(true);
     const fd = new FormData();
@@ -314,7 +318,7 @@ function upload() {
         })
         .then((result) => {
             if (unconfirmed) {
-                unconfirmedFile = file;
+                unconfirmedFiles.set(attempt, file);
                 awaitJob(attempt);
             }
             setUploading(false);

@@ -608,8 +608,8 @@ do next:
   the preview job, so the frontend waits up to 80 seconds for its answer instead of the ordinary
   call budget, inside the edge's 90-second proxy read timeout.
 - **An upload without an answer** (504, 502 or none) may have created its preview job, too. The page
-  says so and waits like for an APPLY, here for a preview that no list asked for before the upload
-  held; choosing a file reads the list for that. Until the job is listed or the two minutes are
+  says so and waits like for an APPLY, here for a preview of a file of the same size that no list
+  received before the upload held; choosing a file reads the list for that. Until the job is listed or the two minutes are
   over, the upload button stays off and the name of the sent file stays visible. The file is
   dropped once its job is listed, and can be sent again once the time is over. While an upload is
   under way, neither the button nor the file picker can be used.

@@ -34,6 +34,9 @@ const JOBS_URL = '/admin/p4k-import/jobs';
 /** The time the page looks for a job whose request got no answer, in ms. */
 const WAIT_MS = 120_000;
 
+/** The size of the sent file, in bytes. */
+const SIZE = 700;
+
 /** The answers that leave open whether the job was created; null is a transport failure. */
 const LOST_ANSWERS = [502, 504, null];
 
@@ -186,7 +189,7 @@ class Page {
 
     /** Chooses a file as the browser does. */
     async choose(name) {
-        this.input.files = [{ name }];
+        this.input.files = [{ name, size: SIZE }];
         this.input.listeners.change();
         await settle();
     }
@@ -213,7 +216,7 @@ class Page {
     }
 }
 
-const EARLIER = { id: 'p-0', kind: 'PREVIEW', status: 'SUCCEEDED' };
+const EARLIER = { id: 'p-0', kind: 'PREVIEW', status: 'SUCCEEDED', fileSizeBytes: SIZE };
 
 /** Opens the page and sends a chosen catalogue. */
 async function uploadPage() {
@@ -279,6 +282,25 @@ test('when the two minutes are over the page says so, and the same file can be s
     assert.equal(page.element('poll-note').hidden, false);
     assert.equal(page.element('filename').textContent, 'sent.json.zst');
     assert.equal(page.element('upload-btn').disabled, false);
+});
+
+test('an arrived upload drops its file also when a lost APPLY is told in the same moment', async () => {
+    const page = new Page();
+    page.jobs = [EARLIER];
+    page.run('jobPoll.refresh(); applyTargetId = "p-0"; confirmApply()');
+    await settle();
+    await page.answer(504);
+    await page.choose('sent.json.zst');
+    page.run('upload()');
+    await settle();
+    page.time = WAIT_MS - 1;
+    await page.answer(504);
+    page.jobs = [{ ...EARLIER, id: 'p-1' }, EARLIER];
+    await page.pass(1);
+
+    assert.equal(page.element('filename').textContent, '');
+    assert.equal(page.element('upload-btn').disabled, true);
+    assert.equal(page.element('poll-note').hidden, false, 'the APPLY is still missing');
 });
 
 test('a refused upload shows its reason as a toast and may be sent again at once', async () => {
