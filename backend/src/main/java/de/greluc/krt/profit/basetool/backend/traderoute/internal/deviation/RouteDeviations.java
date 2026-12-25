@@ -157,7 +157,7 @@ public class RouteDeviations {
       @NotNull MarketToday market) {
     UUID terminal = route.stops().get(stop).terminalId();
     RouteOffer offer = market.find(terminal, planned.commodityId(), planned.side());
-    Set<TradeRouteTradeDeviation.Kind> kinds = kindsOf(planned, offer);
+    Set<TradeRouteTradeDeviation.Kind> kinds = kindsOf(planned, offer, market);
     if (planned.side() == TradeSide.PURCHASE
         && route.lots().stream()
             .filter(lot -> lot.buyStop() == stop && lot.commodityId().equals(planned.commodityId()))
@@ -173,14 +173,14 @@ public class RouteDeviations {
         planned.side(),
         kinds,
         planned.scu(),
-        offer == null ? Integer.valueOf(0) : offer.scu(),
+        offer == null ? Integer.valueOf(0) : market.scuPerRun(offer),
         price,
         price.isAtLeast(properties.deviation().priceChangePercent()));
   }
 
   @NotNull
   private static Set<TradeRouteTradeDeviation.Kind> kindsOf(
-      @NotNull TradeRouteTrade planned, @Nullable RouteOffer offer) {
+      @NotNull TradeRouteTrade planned, @Nullable RouteOffer offer, @NotNull MarketToday market) {
     Set<TradeRouteTradeDeviation.Kind> kinds = EnumSet.noneOf(TradeRouteTradeDeviation.Kind.class);
     if (offer == null) {
       kinds.add(
@@ -190,7 +190,11 @@ public class RouteDeviations {
           });
       return kinds;
     }
-    if (offer.scu() != null && offer.scu() < planned.scu()) {
+    if (!market.admits(offer)) {
+      kinds.add(TradeRouteTradeDeviation.Kind.FILTERED_OUT);
+    }
+    Integer available = market.scuPerRun(offer);
+    if (available != null && available < planned.scu()) {
       kinds.add(TradeRouteTradeDeviation.Kind.AMOUNT_SHORT);
     }
     switch (offer.age()) {
@@ -207,7 +211,7 @@ public class RouteDeviations {
     RouteOffer sale =
         market.find(
             route.stops().get(lot.sellStop()).terminalId(), lot.commodityId(), TradeSide.SALE);
-    return sale != null && sale.age() != TradePriceAge.EXPIRED;
+    return sale != null && sale.age() != TradePriceAge.EXPIRED && market.admits(sale);
   }
 
   @NotNull
@@ -229,6 +233,8 @@ public class RouteDeviations {
     }
     if (today.withoutCargo().contains(position)) {
       kinds.add(TradeRouteShipDeviation.Kind.NO_CARGO_SPACE);
+    } else if (today.refused().contains(position)) {
+      kinds.add(TradeRouteShipDeviation.Kind.NOT_USABLE);
     }
     if (now != null) {
       kinds.addAll(ofLoadout(before, now));

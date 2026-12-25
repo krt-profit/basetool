@@ -68,14 +68,14 @@ public record StopCandidate(
             .sorted(Map.Entry.comparingByKey())
             .map(row ->
                 new StopOffers.Purchase(
-                    row.getKey(), row.getValue().price(), perRun(row.getValue(), runs)))
+                    row.getKey(), row.getValue().price(), unitsPerRun(row.getValue(), runs)))
             .toList();
     List<StopOffers.Sale> sold =
         sales.entrySet().stream()
             .sorted(Map.Entry.comparingByKey())
             .map(row ->
                 new StopOffers.Sale(
-                    row.getKey(), row.getValue().price(), perRun(row.getValue(), runs)))
+                    row.getKey(), row.getValue().price(), unitsPerRun(row.getValue(), runs)))
             .toList();
     return new StopCandidate(terminal, purchases, sales, new StopOffers(bought, sold));
   }
@@ -109,8 +109,8 @@ public record StopCandidate(
    * @param runs how often the route is to be flown
    * @return the SCU, {@link StopOffers#UNKNOWN_DEMAND} for a row that states none
    */
-  static int perRun(@NotNull RouteOffer offer, int runs) {
-    Integer scu = offer.scu();
-    return scu == null ? StopOffers.UNKNOWN_DEMAND : scu / runs;
+  static int unitsPerRun(@NotNull RouteOffer offer, int runs) {
+    Integer scu = offer.scuPerRun(runs);
+    return scu == null ? StopOffers.UNKNOWN_DEMAND : scu;
   }
 }
