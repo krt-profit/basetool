@@ -162,7 +162,7 @@ function stopButtons(route, index, locked) {
         )}" title="${routeText(`edit.${action}`, name)}"${
             locked || !possible ? krtHtml` disabled` : ''
         }>${sign}</button>`;
-    return krtHtml`<div class="route-bar trade-stop__tools"><button type="button" class="route-toggle" data-route-edit="pin" data-stop="${index}" data-terminal="${terminalId}" aria-pressed="${pinned}" aria-label="${routeText(
+    return krtHtml`<div class="route-bar trade-stop__tools"><button type="button" class="krt-toggle" data-route-edit="pin" data-stop="${index}" data-terminal="${terminalId}" aria-pressed="${pinned}" aria-label="${routeText(
         'edit.pin',
         name,
     )}"${locked ? krtHtml` disabled` : ''}>${routeText('pin')}</button>${tool(

@@ -199,7 +199,6 @@
         border: 0;
     }
 
-    .route-toggles,
     .route-marks,
     .route-chips,
     .route-symbols,
@@ -215,39 +214,10 @@
         margin-top: var(--space-2);
     }
 
-    .route-toggle {
-        min-height: var(--touch-target);
-        padding: 0 var(--space-3);
-        color: var(--control-fg);
-        background: var(--control-bg);
-        border: 1px solid var(--control-border);
-        border-radius: var(--radius-control);
-        font: inherit;
-        font-size: var(--fs-sm);
-        cursor: pointer;
-    }
-
-    .route-toggle:hover {
-        color: var(--color-white);
-        background: var(--control-bg-hover);
-    }
-
-    .route-toggle:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-    }
-
-    .route-toggle:focus-visible,
     .route-index__chip:focus-visible,
     .trade-stop:focus-visible {
         outline: 2px solid var(--color-primary);
         outline-offset: 2px;
-    }
-
-    .route-toggle[aria-pressed='true'] {
-        color: var(--control-selected-fg);
-        background: var(--control-selected-bg);
-        border-color: var(--control-selected-border);
     }
 
     .route-ship {

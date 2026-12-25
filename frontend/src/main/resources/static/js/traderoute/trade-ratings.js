@@ -86,7 +86,7 @@ function renderSystems() {
         ratingPart('rating-systems'),
         krtHtml`${(data?.systems ?? []).map(
             ({ id = '', name }) =>
-                krtHtml`<button type="button" class="route-toggle" aria-pressed="${wanted.systems.has(id)}" data-rating-system="${id}">${name}</button>`,
+                krtHtml`<button type="button" class="krt-toggle" aria-pressed="${wanted.systems.has(id)}" data-rating-system="${id}">${name}</button>`,
         )}`,
     );
 }

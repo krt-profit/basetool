@@ -168,7 +168,7 @@ export class RouteForm {
             /** @type {string | undefined} */ id,
             /** @type {string | undefined} */ label,
         ) =>
-            krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="${path}" data-value="${id}">${label}</button>`;
+            krtHtml`<button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="${path}" data-value="${id}">${label}</button>`;
         for (const place of this.form.querySelectorAll('[data-route-systems]')) {
             const path = place.getAttribute('data-route-systems') ?? '';
             krtHtml.set(
@@ -180,7 +180,7 @@ export class RouteForm {
             this.part('[data-route-connections]'),
             this.choices.connections.map(
                 ({ starSystemName, otherStarSystemName }, index) =>
-                    krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-connection="${index}">${starSystemName} – ${otherStarSystemName}</button>`,
+                    krtHtml`<button type="button" class="krt-toggle" aria-pressed="false" data-route-connection="${index}">${starSystemName} – ${otherStarSystemName}</button>`,
             ),
         );
         krtHtml.set(
