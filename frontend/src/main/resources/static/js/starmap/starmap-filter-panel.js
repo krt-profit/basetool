@@ -103,6 +103,24 @@ function chipRow(chips, added) {
 }
 
 /**
+ * Prepares who takes the focus when the chip that has it is taken away: the chip that moves up to its
+ * place, else the last one, else the filter button. The reset hands it to the filter button.
+ *
+ * @param {HTMLElement} row the row of the chips before the change
+ * @param {HTMLElement} button the filter button
+ * @returns {() => HTMLElement} names the heir after the change
+ */
+function chipHeir(row, button) {
+    const removes = () =>
+        /** @type {HTMLElement[]} */ ([...row.querySelectorAll('.filter-chip__remove')]);
+    const at = removes().findIndex((remove) => remove === document.activeElement);
+    return () => {
+        const left = removes();
+        return left[Math.min(at, left.length - 1)] ?? button;
+    };
+}
+
+/**
  * Counts objects.
  *
  * @param {MapObject[]} objects the objects
@@ -135,8 +153,8 @@ export function renderFilter({ menu, chips: row }, filter, model, system, stockL
     const badge = find('[data-map-filter-count]');
     badge.hidden = chips.length === 0;
     badge.textContent = String(chips.length);
+    updateRegion(row, chipRow(chips, added), chipHeir(row, button));
     row.hidden = chips.length === 0;
-    updateRegion(row, chipRow(chips, added));
     for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
         menu.querySelectorAll('[data-map-layer]')
     )) {

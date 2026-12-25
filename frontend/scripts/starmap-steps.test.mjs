@@ -853,7 +853,8 @@ const loadGlobe = () =>
     assert.match(chips.markup, /filter\.onlykinds\.OUTPOST/);
     assert.ok(!listed().includes('lorville'));
     const focused = button.focused;
-    await page.click('starmap-chips', { mapFilter: 'kinds' });
+    chips.press('kinds');
+    await page.rest();
     assert.deepEqual(listed(), everything);
     assert.equal(chips.markup, '');
     assert.equal(button.focused, focused + 1, 'the last chip hands its focus to the filter');
@@ -1829,9 +1830,12 @@ for (const view of ['top', 'schema', 'globe']) {
 
     await page.step('equipment:CLINIC');
     await page.step('equipment:REFUEL');
-    const remove = async (mapFilter) => {
-        await page.click('starmap-chips', { mapFilter });
-        return row.focusedChips.splice(0).map((name) => name.replace('{0}', ''));
+    const remove = async (step, focuses) => {
+        row.focusedChips = [];
+        row.press(step, focuses);
+        await page.rest();
+        const heirs = focuses === false ? row.focusedChips.slice(1) : row.focusedChips;
+        return heirs.map((name) => name.replace('{0}', ''));
     };
     const button = page.filter['[aria-controls]'];
     const { focused } = button;
@@ -1849,4 +1853,37 @@ for (const view of ['top', 'schema', 'globe']) {
     assert.match(row.markup, /filter\.resetAll/);
     assert.deepEqual(await remove('reset'), []);
     assert.equal(button.focused, focused + 2, 'so does the reset');
+
+    for (const step of ['CLINIC', 'REFUEL', 'REFINERY']) await page.step(`equipment:${step}`);
+    assert.deepEqual(
+        await remove('equipment:CLINIC', false),
+        ['equipment.REFUEL'],
+        'also where a browser gives a tapped button no focus',
+    );
+}
+
+{
+    const page = await open();
+    const row = page.element('starmap-chips');
+    const names = () => row.seen.splice(0).map(({ name }) => name.replace('{0}', ''));
+    const showRow = async (shown) => {
+        row.clientWidth = shown ? 400 : 0;
+        await page.resize(400, 400);
+        return names();
+    };
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(names(), ['equipment.CLINIC']);
+
+    assert.deepEqual(await showRow(false), []);
+    await page.step('equipment:REFUEL');
+    await page.step('kind:OUTPOST');
+    await page.step('kind:OUTPOST');
+    assert.deepEqual(names(), [], 'a full sheet hides the row');
+    assert.deepEqual(await showRow(true), ['equipment.REFUEL'], 'the chip shows with the row');
+    assert.deepEqual(await showRow(true), [], 'once');
+
+    await showRow(false);
+    await page.step('equipment:REFUEL');
+    await page.step('equipment:REFUEL');
+    assert.deepEqual(await showRow(true), ['equipment.REFUEL'], 'also one that was there before');
 }

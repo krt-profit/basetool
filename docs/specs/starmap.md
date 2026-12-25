@@ -114,9 +114,10 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   chips may lie over it.
 - Below 768 px of the page's width or 520 px of its height the filter chips are one row that scrolls
   sideways beside the buttons and fades at a cut edge; on a larger page they wrap. A chip wider than the
-  row ends in an ellipsis and has its full text in `title`. An added chip comes into view, and so does
-  one with the keyboard focus. When a chip is taken away, the focus goes to the button of the next one,
-  else of the one before it, else to the filter button.
+  row ends in an ellipsis and has its full text in `title`. An added chip comes into view, one added
+  under a full sheet once the sheet is lower, and so does one with the keyboard focus. When a chip is
+  taken away, the focus goes to the button of the next one, else of the one before it, else to the
+  filter button.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A

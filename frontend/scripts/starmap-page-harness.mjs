@@ -145,20 +145,77 @@ class SelectPart extends PagePart {
     }
 }
 
-/** The row of filter chips, which remembers what was scrolled into view. */
+/** A button in the row of filter chips. */
+class ChipButton extends PagePart {
+    constructor(row, name, mapFilter) {
+        super(name);
+        this.row = row;
+        this.dataset = { mapFilter };
+    }
+
+    focus() {
+        if (this.row.document.activeElement === this) return;
+        this.row.document.activeElement = this;
+        this.row.focusedChips.push(this.id);
+    }
+
+    hasAttribute() {
+        return false;
+    }
+
+    closest() {
+        return this;
+    }
+}
+
+/**
+ * The row of filter chips, which remembers what was scrolled into view and which buttons took the
+ * focus. New markup makes new buttons, and a replaced one loses the focus.
+ */
 class ChipsPart extends PagePart {
     /** @type {{ name: string, where: object }[]} */
     seen = [];
 
-    /** The chips whose button took the focus. */
+    /** The names of the buttons that took the focus. */
     focusedChips = [];
+
+    /** @type {ChipButton[]} */
+    buttons = [];
+
+    constructor(id, document) {
+        super(id);
+        this.document = document;
+    }
+
+    set innerHTML(value) {
+        this.markup = String(value);
+        if (this.contains(this.document.activeElement)) this.document.activeElement = null;
+        const names = this.children.map(({ name }) => name);
+        this.buttons = [...this.markup.matchAll(/<button[^>]* data-map-filter="([^"]*)"/g)].map(
+            ([, step], at) => new ChipButton(this, names[at] ?? 'reset', step),
+        );
+    }
+
+    contains(element) {
+        return this.buttons.includes(element);
+    }
+
+    querySelectorAll(selector) {
+        return selector === '.filter-chip__remove'
+            ? this.buttons.slice(0, this.children.length)
+            : this.buttons;
+    }
+
+    /** Clicks the button of a step, which takes the focus first unless the browser gives it none. */
+    press(step, focuses = true) {
+        const target = this.buttons.find(({ dataset }) => dataset.mapFilter === step);
+        this.document.activeElement = focuses ? target : null;
+        this.fire('click', { target });
+    }
 
     /** Makes a part of the row by its name. */
     partOf(name) {
-        return {
-            scrollIntoView: (where) => this.seen.push({ name, where }),
-            querySelector: () => ({ focus: () => this.focusedChips.push(name) }),
-        };
+        return { name, scrollIntoView: (where) => this.seen.push({ name, where }) };
     }
 
     get children() {
@@ -299,7 +356,7 @@ export async function open({
     const observers = [];
     const elements = {
         'starmap-voice': new VoicePart('starmap-voice'),
-        'starmap-chips': new ChipsPart('starmap-chips'),
+        'starmap-chips': new ChipsPart('starmap-chips', document),
         'starmap-measure-ship': new SelectPart('starmap-measure-ship'),
         'starmap-measure-drive': new SelectPart('starmap-measure-drive'),
         'starmap-menu': new PagePart('starmap-menu', menu),

@@ -130,7 +130,7 @@ export class MapFiltering {
         /** Whether both stock blocks are needed, whatever layers are on. */
         this.watched = false;
         /**
-         * The names on the chips as last rendered, or null before the first time.
+         * The names on the chips a member could see so far, or null before the first rendering.
          *
          * @type {string[] | null}
          */
@@ -171,12 +171,15 @@ export class MapFiltering {
         this.showNewChip();
     }
 
-    /** Brings the first chip that was not there at the last rendering into view. */
+    /** Brings the first new chip into view. While a full sheet hides the row, it stays new. */
     showNewChip() {
+        const { chips } = this.parts;
         const names = chipsOf(this.filter).map(({ text }) => text);
-        const added = names.findIndex((name) => !(this.rendered ?? names).includes(name));
-        this.rendered = names;
-        if (added >= 0) bringIntoView(this.parts.chips.children[added]);
+        const known = names.filter((name) => (this.rendered ?? names).includes(name));
+        const added = names.findIndex((name) => !known.includes(name));
+        const waits = added >= 0 && chips.clientWidth === 0;
+        this.rendered = waits ? known : names;
+        if (added >= 0 && !waits) bringIntoView(chips.children[added]);
     }
 
     /**
@@ -386,21 +389,6 @@ export class MapFiltering {
         this.told = answered;
     }
 
-    /**
-     * Hands the focus to the button of a chip, or of the last one before it. Without a chip the filter
-     * button takes it.
-     *
-     * @param {number} at the place of the chip in the row, -1 for none
-     */
-    focusChip(at) {
-        const last = chipsOf(this.filter).length - 1;
-        const chip = this.parts.chips.children[Math.min(at, last)];
-        const remove = /** @type {HTMLElement | null | undefined} */ (
-            chip?.querySelector('.filter-chip__remove')
-        );
-        (remove ?? this.button).focus({ preventScroll: true });
-    }
-
     /** Binds panel and chips. */
     bind() {
         const { panel, close } = bindPopover(this.parts.menu);
@@ -419,11 +407,14 @@ export class MapFiltering {
             }
         });
         this.parts.chips.addEventListener('click', (event) => {
-            const target = /** @type {Element} */ (event.target).closest('[data-map-filter]');
-            const pressed = target instanceof HTMLElement ? target.dataset.mapFilter : null;
-            const at = chipsOf(this.filter).findIndex(({ step }) => step === pressed);
-            if (this.step(event)) this.focusChip(at);
+            const pressed = /** @type {Element} */ (event.target).closest('[data-map-filter]');
+            // Safari gives a clicked button no focus, and only a focus can be handed on.
+            if (pressed instanceof HTMLElement) pressed.focus({ preventScroll: true });
+            this.step(event);
         });
+        new ResizeObserver(() => {
+            if (this.rendered !== null) this.showNewChip();
+        }).observe(this.parts.chips);
         this.parts.chips.addEventListener('focusin', (event) => {
             const target = /** @type {Element} */ (event.target);
             if (!target.matches(':focus-visible')) return;
