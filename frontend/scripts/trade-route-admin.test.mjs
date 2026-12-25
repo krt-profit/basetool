@@ -98,6 +98,29 @@ function open({ stored, confirms = true, answer }) {
 }
 
 /**
+ * Clicks the switch to a position.
+ *
+ * @param {{ checkbox: object }} opened the page
+ * @param {boolean} chosen the position
+ */
+function choose({ checkbox }, chosen) {
+    checkbox.checked = chosen;
+    checkbox.fire('change');
+}
+
+/**
+ * Presses „Speichern".
+ *
+ * @param {{ ui: object, form: object }} opened the page
+ * @returns {Promise<object[]>} every payload written so far
+ */
+async function submit({ ui, form }) {
+    form.fire('submit');
+    await new Promise((resolve) => setImmediate(resolve));
+    return plain(ui.writes);
+}
+
+/**
  * Chooses a switch position and saves it.
  *
  * @param {{ stored: boolean, chosen: boolean, confirms?: boolean, answer?: object }} choice the
@@ -107,9 +130,8 @@ function open({ stored, confirms = true, answer }) {
  */
 async function save({ chosen, ...stored }) {
     const opened = open(stored);
-    opened.checkbox.checked = chosen;
-    opened.form.fire('submit');
-    await new Promise((resolve) => setImmediate(resolve));
+    choose(opened, chosen);
+    await submit(opened);
     return opened;
 }
 
@@ -182,7 +204,7 @@ await test('a refused save keeps the choice and the seen version', async () => {
 
 await test("another admin's flip shows on an untouched page and the next save echoes it", async () => {
     const opened = open({ stored: false });
-    const { ui, form, checkbox } = opened;
+    const { ui, checkbox } = opened;
     const live = ui.sections.TRADE_ROUTES_ADMIN;
     assert.equal(live.topic, 'traderoutes-admin');
     assert.deepEqual(plain(live.sections), {
@@ -195,36 +217,64 @@ await test("another admin's flip shows on an untouched page and the next save ec
     await flipByAnother(opened, true);
 
     assert.equal(checkbox.checked, true);
-    checkbox.checked = false;
-    form.fire('submit');
-    await new Promise((resolve) => setImmediate(resolve));
+    choose(opened, false);
+    assert.deepEqual(await submit(opened), [{ enabled: false, version: 5 }]);
     assert.equal(ui.questions, 1);
-    assert.deepEqual(plain(ui.writes), [{ enabled: false, version: 5 }]);
 });
 
 await test('an edit in progress holds the update back until it is undone', async () => {
-    const { ui, checkbox } = open({ stored: false });
+    const opened = open({ stored: false });
+    const { ui } = opened;
     const { busyTest } = ui.sections.TRADE_ROUTES_ADMIN.receiver;
 
-    checkbox.checked = true;
-    checkbox.fire('change');
+    choose(opened, true);
     assert.equal(busyTest(), true);
     assert.equal(ui.released, 0);
 
-    checkbox.checked = false;
-    checkbox.fire('change');
+    choose(opened, false);
     assert.equal(busyTest(), false);
     assert.equal(ui.released, 1);
 });
 
-await test('an edit made while the update loads stays', async () => {
+await test('an edit made while the update loads stays and saves the version it began on', async () => {
     const opened = open({ stored: false });
 
-    await flipByAnother(opened, false, () => {
-        opened.checkbox.checked = true;
-    });
+    await flipByAnother(opened, false, () => choose(opened, true));
 
     assert.equal(opened.checkbox.checked, true);
+    assert.deepEqual(await submit(opened), [{ enabled: true, version: 4 }]);
+});
+
+await test('an edit undone after the update begins anew on the loaded version', async () => {
+    const opened = open({ stored: false });
+    await flipByAnother(opened, false, () => choose(opened, true));
+
+    choose(opened, false);
+    choose(opened, true);
+
+    assert.deepEqual(await submit(opened), [{ enabled: true, version: 5 }]);
+});
+
+await test('an update that stores the edited choice ends the edit', async () => {
+    const opened = open({ stored: false });
+
+    await flipByAnother(opened, true, () => choose(opened, true));
+
+    assert.equal(opened.ui.sections.TRADE_ROUTES_ADMIN.receiver.busyTest(), false);
+    assert.deepEqual(await submit(opened), [{ enabled: true, version: 5 }]);
+});
+
+await test('a saved edit is over, so the next one begins on the saved version', async () => {
+    const opened = open({ stored: false, answer: { enabled: true, version: 5 } });
+    choose(opened, true);
+    await submit(opened);
+
+    choose(opened, false);
+
+    assert.deepEqual(await submit(opened), [
+        { enabled: true, version: 4 },
+        { enabled: false, version: 5 },
+    ]);
 });
 
 await test('a finished sync run reloads the card of the data jobs from this page', async () => {

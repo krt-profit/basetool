@@ -25,6 +25,13 @@ import { UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-marks.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 
 /**
+ * The version of the stored switch the edit in progress began on; null while none is.
+ *
+ * @type {string | null}
+ */
+let editBeganOn = null;
+
+/**
  * Reads an attribute of the stored switch, which a live update replaces.
  *
  * @param {string} name the attribute
@@ -74,14 +81,18 @@ function confirmSwitchOff() {
 }
 
 /**
- * Lets a live update that waited for the edit through once the switch shows the stored state again.
+ * Notes the version an edit begins on. Once the switch shows the stored state again the edit is
+ * over, and a live update that waited for it goes through.
  *
  * @param {HTMLInputElement} checkbox the switch
  */
-function releaseWaitingUpdate(checkbox) {
-    if (checkbox.checked === storedEnabled()) {
-        document.dispatchEvent(new CustomEvent(UNSAVED_CLEARED_EVENT, { detail: {} }));
+function followEdit(checkbox) {
+    if (checkbox.checked !== storedEnabled()) {
+        editBeganOn ??= storedAttribute('data-version');
+        return;
     }
+    editBeganOn = null;
+    document.dispatchEvent(new CustomEvent(UNSAVED_CLEARED_EVENT, { detail: {} }));
 }
 
 /**
@@ -109,6 +120,7 @@ function followStoredSwitch(checkbox) {
                 const before = storedEnabled();
                 await run(keys);
                 if (checkbox.checked === before) checkbox.checked = storedEnabled();
+                if (checkbox.checked === storedEnabled()) editBeganOn = null;
             },
         },
     });
@@ -125,7 +137,7 @@ function initTradeRouteSettings() {
     if (!form || !checkbox) return;
 
     followStoredSwitch(checkbox);
-    checkbox.addEventListener('change', () => releaseWaitingUpdate(checkbox));
+    checkbox.addEventListener('change', () => followEdit(checkbox));
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -133,13 +145,16 @@ function initTradeRouteSettings() {
         const switchesOff = storedEnabled() && !enabled;
         if (switchesOff && !(await confirmSwitchOff())) {
             checkbox.checked = true;
-            releaseWaitingUpdate(checkbox);
+            followEdit(checkbox);
             return;
         }
         await krtFetch.write({
             method: 'PUT',
             url: '/api/proxy/trade-routes/admin/settings',
-            payload: { enabled, version: Number(storedAttribute('data-version')) },
+            payload: {
+                enabled,
+                version: Number(editBeganOn ?? storedAttribute('data-version')),
+            },
             successMessage: tradeRouteAdminI18n.saved,
             errorMessage: tradeRouteAdminI18n.error,
             conflict: tradeRouteAdminConflict,
@@ -150,7 +165,7 @@ function initTradeRouteSettings() {
             onSuccess(body) {
                 if (body) {
                     showStored(checkbox, body);
-                    releaseWaitingUpdate(checkbox);
+                    followEdit(checkbox);
                 }
             },
         });
