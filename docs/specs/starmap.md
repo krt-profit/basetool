@@ -131,8 +131,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   least.
 - The text of a way stands beside its line and on no name, marker, badge, sign, button or other text:
   above or below a point of the line, or left or right of it, at most 30 px away, in all three views.
-  On a steep line a text above or below a point may lie across the line. Without such a spot it is
-  left out; the panel has the number. The mark where a way leaves the level stands whole on the map,
+  On a steep line a text above or below a point may lie across the line. No other way may lie nearer
+  to a text than its own, so a number never seems to belong to the wrong way. Without such a spot it
+  is left out; the panel has the number. The mark where a way leaves the level stands whole on the map,
   at the nearest free spot around its place.
 
 **Acceptance**
@@ -149,6 +150,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
 - [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
   level lie on no name, marker, badge or button (`starmap-ways.test.mjs`).
+- [x] In all three views no other way lies nearer to the text of a way than its own
+  (`starmap-ways.test.mjs`).
 - [x] In all three views a way runs through no name that has another free spot, and a name lies over the
   ways, the names of the systems in the overview too (`starmap-ways.test.mjs`).
 - [x] No button lies on a marker or name of a level as it opens, and no filter chip while enough room

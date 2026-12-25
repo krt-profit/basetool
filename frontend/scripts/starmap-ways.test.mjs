@@ -606,6 +606,9 @@ const LOW_PHONE = {
 /** How far a text stands off its line at most, in pixels, with a pixel for rounding. */
 const MOST_GAP = 31;
 
+/** How far the sampled gap to a line may be off, in pixels. */
+const ROUNDING = 1;
+
 /** How many of two texts find a free spot in Stanton on that part. */
 const LOW_PHONE_TEXTS = { top: 1, schema: 2, globe: 0 };
 
@@ -696,6 +699,13 @@ for (const [name, View] of Object.entries(VIEWS)) {
                 gap <= MOST_GAP,
                 `${name}, ${size.width}: ${label.text} lies ${gap} px off its line`,
             );
+            for (const other of drawn.overlay.paths.filter((path) => path.runs !== runs)) {
+                const near = Math.min(...other.runs.map((run) => gapTo(label.box, run.points)));
+                assert.ok(
+                    near >= gap - ROUNDING,
+                    `${name}, ${size.width}: ${label.text} lies nearer to another way`,
+                );
+            }
         }
 
         const leaving = {
@@ -711,6 +721,34 @@ for (const [name, View] of Object.entries(VIEWS)) {
     }
 }
 
+for (const [name, View] of Object.entries(VIEWS)) {
+    const label = '\u2248 95,7 Gm · 5:37 min';
+    for (const angle of [0.2, 0.4, 0.6, 0.8]) {
+        const model = twoSystems();
+        const arm = (id, turn) =>
+            object(id, 'STATION', [2e7 * Math.sin(turn), 2e7 * Math.cos(turn), 0]);
+        const [sun, tip] = [model.objects.get('sun'), object('tip', 'STATION', [0, -2e7, 0])];
+        const objects = [sun, tip, arm('right', angle), arm('left', -angle)];
+        model.setSystem({ id: 'stanton', checksum: 'narrow', tones: {}, objects });
+        const paths = [
+            way(['right', 'tip'], { label, look: 'measure' }),
+            way(['tip', 'left'], { label, look: 'measure' }),
+        ];
+        const { overlay } = draw(model, 'stanton', { paths }, { view: new View(), size: PHONE });
+        const [there, back] = overlay.paths;
+        for (const [own, other] of [
+            [there, back],
+            [back, there],
+        ]) {
+            if (own.label === null) continue;
+            const [near, far] = [own, other].map(({ runs }) =>
+                Math.min(...runs.map((run) => gapTo(own.label.box, run.points))),
+            );
+            assert.ok(near <= far + ROUNDING, `${name}, ${angle}: a text at the wrong way`);
+        }
+        if (name === 'top') assert.ok(there.label && back.label, `${angle}: both have room`);
+    }
+}
 {
     const rows = ['Aberdeen', 'Arial', 'Ita', 'Magda', 'everus', 'lorville'];
     const label = '\u2248 31,9 Mm · 3:44 min · 2 Umwege';
