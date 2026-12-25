@@ -672,6 +672,25 @@
         }
     }
 
+    @media (768px < width <= 1024px) {
+        .mission-route__fleet :is(th, td) {
+            padding-inline: var(--space-2);
+            white-space: normal;
+        }
+
+        .mission-route__fleet [data-fleet-field='startingCapital'] {
+            width: 7rem;
+        }
+
+        .mission-route__fleet [data-fleet-field='reservedScu'] {
+            width: 4.5rem;
+        }
+
+        .mission-route__fleet [data-fleet-drive] {
+            min-width: 9.5rem;
+        }
+    }
+
     @media (width <= 768px) {
         .route-figures {
             grid-template-columns: repeat(2, minmax(0, 1fr));
