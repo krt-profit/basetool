@@ -186,10 +186,12 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
   the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
   read. A text id the text tables do not hold and a GUID that is none make an entry unreadable too.
-- **A recipe is read whole or not at all.** A cell of the tier's costs that cannot be read, a cost the
+- **A recipe is read whole or not at all.** A value of the tier's costs that cannot be read, a cost the
   tier names but no row states, or a line without the GUID of its resource or item keeps the stored
   recipe and dismantle returns and reports both columns. The returns also need the dismantle link, the
-  process's efficiency and every GUID of the excluded resources.
+  process's efficiency and every GUID of the excluded resources. The import remembers which values are
+  unread and judges the tier with its corrections, so one that supplies the last of them makes the
+  recipe readable (REQ-P4K-092). A cell that feeds no value of the recipe holds nothing back.
 - **An item's list is written as a whole or not at all.** The fire modes, default mounts and
   declared ports of an item are lists. An APPLY writes such a list when the catalogue gives every
   row, key and value of it and the list's dataset is complete. Otherwise the stored list stays as it
@@ -399,10 +401,18 @@ states:
   origins of all its ports and its digest, so the next APPLY that lists it writes it anew. A kept
   list a correction changes (REQ-P4K-092) has none either. A row of a kind the run neither lists nor
   stamps, because the kind is empty, partial, repeats a GUID or is held by the mass guard, loses every
-  attestation of its columns and of its list entries; so does a row whose listed record has a GUID but
-  no readable class name. The value stays in the Basetool, counts as `ENCRYPTED` and so leaves
+  attestation of its columns and of its list entries. So does a row whose listed record has a GUID but
+  no readable class name, in the kinds the GUID alone identifies: blueprint pools, cargo
+  loading rules, contracts, contract scenarios, factions, faction reputations, reputation standings,
+  scopes, contexts and perk lists, and resource types. A row without an origin is not written again.
+  The value stays in the Basetool, counts as `ENCRYPTED` and so leaves
   the public exchange until an APPLY confirms it. A row of a dataset that is not complete keeps its
   origin while the catalogue states the same values with the same origin.
+- **A stamped row keeps its own origins**, those of its columns and list entries, whichever way the
+  run fails to confirm it: it is out of the game and shown as such. The rows other tables hold for an
+  item or a shop — stats, fire modes, facts, mounts, ports, value tables, shop items — follow the
+  catalogue instead: once it does not list their owner they have no origin, whether the owner is
+  stamped or not.
 - **Blueprint stat base values** keep, per value, in `game_item_stat.p4k_value_origin` the
   strictest origin of the rows the value is read from: the item's own row of the dataset the
   value's stat field lives in, joined with the ammunition record its selections link for a
@@ -950,7 +960,8 @@ next APPLY of the same catalogue. A hold is per kind and per table below, and it
 **The rows of a stamped owner do not count.** Item values, fire modes and the item rows of a shop stay
 when the sweep stamps their item or shop. As stamped rows do for a kind, they count neither for the
 share nor as rows a run must judge, so they keep no hold standing. They count again once the catalogue
-lists the owner again.
+lists the owner again, also when its record matches no row because it is held for review; the run then
+writes them like those of any listed owner.
 
 An APPLY judges every row of a kind when it can sweep the kind: not partial, not empty, no repeated
 and no unreadable GUID. It judges every row of a table when it keeps none for another reason than the
@@ -2266,7 +2277,8 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
 - **Pools:** `blueprintPools` become the blueprint pools (REQ-P4K-106).
 - **Unreadable cells** of the produced item, the category, the craft time, `defaultAvailable` and the
   dismantle keep the stored values and their `p4k_*` mirrors (REQ-P4K-003). A recipe and the dismantle
-  returns are kept whole and reported when one of their cells cannot be read.
+  returns are kept whole and reported when one of their cells cannot be read and no correction
+  supplies it.
 - **Not imported:** `qualityDistributions`, `qualityQuantizations` and `crafters`.
 
 **Acceptance**
@@ -4566,6 +4578,11 @@ nothing:
   every other entry can be read; until then the stored list stays and the correction opens its case.
   An item a correction takes off the list and a ship a correction states is no variant go without
   the box of the mass guard (REQ-P4K-012).
+- **The costs of a blueprint's tier** are judged on the tier with all its corrections, as a recipe is
+  stored whole or not at all (REQ-P4K-003). A correction supplies an unread value by replacing it, its
+  line or the entry the export does not give, or by removing that entry. Once no value stays unread
+  the recipe is stored; while one does, every correction in the tier's costs opens its case. A
+  correction that spoils readable costs is left out alone. The craft time of a tier is no cost.
 - **The stored item** a list belongs to is the one that holds the record's GUID or moves to it in
   this run (REQ-P4K-055), so a correction reaches its entry in the run of the move. A list whose
   stored item is not the only one is left as it is.
@@ -4598,15 +4615,18 @@ reports the corrections and stores nothing of them.
   in one that stays, and the preview reports the same.
 - [x] A correction that puts a port at a taken place opens the case, and the run stores the list
   without it.
+- [x] A correction of the only unread value of a recipe, one for each of two unread values, one of the
+  line that holds it and one that removes the cost no row states are stored; a correction of one of
+  two unread values or of a value beside one opens the case and the stored recipe stays.
 - [x] A correction in the kept list of an item whose GUID moves to another row applies in that run,
   to that row.
 - [x] A stored `null` at the place of a list entry opens the case, and the run goes on.
 
-**Enforced by:** `P4kCorrectionImportTest`, `P4kCorrectedStatImportTest`,
+**Enforced by:** `P4kCorrectionImportTest`, `P4kCorrectedRecipeImportTest`, `P4kCorrectedStatImportTest`,
 `P4kUnreadableCellImportTest`, `P4kWeaponModeImportTest`, `P4kDefaultMountImportTest`,
 `P4kItemPortImportTest`, `P4kMovedItemListImportTest`, `P4kRecordPathsTest` ·
 **Code:** `P4kCorrectionOverlay`, `P4kLaidCorrections`, `P4kRecordCorrections`, `P4kKeptEntries`,
-`P4kRecordLists`, `P4kUnreadStats`, `P4kItemListReconciler`, `P4kImportService`, `P4kImportReport` ·
+`P4kRecordLists`, `P4kUnreadStats`, `P4kTierCosts`, `P4kPartlyRead`, `P4kItemListReconciler`, `P4kImportService`, `P4kImportReport` ·
 **ADR:**
 [ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
 
