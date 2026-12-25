@@ -161,7 +161,7 @@ final class P4kReducedBlueprints {
         if (global == null) {
           global =
               new P4kCraftingGlobalDto(
-                  P4kReducedCells.sourcedLinks(row.get("dismantleBlacklistResources")));
+                  P4kReducedLists.links(row.get("dismantleBlacklistResources")));
         }
       }
       default -> throw new IllegalArgumentException("Not a blueprint dataset: " + path);
@@ -238,14 +238,16 @@ final class P4kReducedBlueprints {
    */
   @NotNull
   private static P4kSourced<P4kBlueprintDto.Dismantle> dismantle(@Nullable JsonNode cell) {
-    JsonNode dismantle = P4kReducedCells.value(cell);
-    return dismantle.isObject() && P4kReducedCells.unreadable(cell, "").isEmpty()
-        ? new P4kSourced<>(
-            new P4kBlueprintDto.Dismantle(
-                P4kReducedCells.text(dismantle.get("processGuid")),
-                P4kReducedCells.integer(dismantle.get("tier"))),
-            P4kReducedCells.origin(cell))
-        : P4kSourced.missing(P4kReducedCells.gap(cell));
+    if (cell == null || !P4kReducedCells.value(cell).isObject()) {
+      return P4kSourced.missing(P4kReducedCells.gap(cell));
+    }
+    P4kReducedEntry link = P4kReducedEntry.of(cell);
+    P4kBlueprintDto.Dismantle dismantle =
+        new P4kBlueprintDto.Dismantle(link.text("processGuid"), link.integer("tier"));
+    P4kGap gap = P4kReducedCells.unreadable(cell, "").isEmpty() ? link.gap() : P4kGap.UNREADABLE;
+    return gap == null
+        ? new P4kSourced<>(dismantle, P4kReducedCells.origin(cell))
+        : P4kSourced.missing(gap);
   }
 
   /**

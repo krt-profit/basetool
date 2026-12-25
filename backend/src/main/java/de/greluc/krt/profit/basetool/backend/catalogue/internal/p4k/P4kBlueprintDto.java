@@ -117,7 +117,8 @@ public record P4kBlueprintDto(
   /**
    * One cost line of a tier: a selection, a resource line or an item line.
    *
-   * @param kind {@code select}, {@code resource} or {@code item}; an unknown value maps to nothing
+   * @param kind {@code select}, {@code resource} or {@code item}; a tier with another one gives no
+   *     recipe
    * @param count {@code select}: how many options the player chooses
    * @param slot {@code select}: the selection's debug name, e.g. {@code CASING}
    * @param options {@code select}: the options in stored order
@@ -165,6 +166,15 @@ public record P4kBlueprintDto(
     }
 
     /**
+     * Whether the Basetool knows what the line is.
+     *
+     * @return {@code false} without a kind and for one it does not know
+     */
+    public boolean isKindKnown() {
+      return SELECT.equals(kind) || RESOURCE.equals(kind) || ITEM.equals(kind);
+    }
+
+    /**
      * Returns what a craft takes of a resource.
      *
      * @return the quantity in SCU with its multiplier, or {@code null} without one and for one
@@ -191,18 +201,17 @@ public record P4kBlueprintDto(
     }
 
     /**
-     * Whether the line and those below it are all there, each has a kind and each resource and item
-     * line the GUID of what it costs, and a column can hold each value.
+     * Whether the line and those below it are all there, each has a known kind and each resource
+     * and item line the GUID of what it costs, and a column can hold each value.
      *
-     * @return {@code false} when a value of one of them is unread
+     * @return {@code false} when a value of one of them is unread or a kind is unknown
      */
     private boolean whole() {
       boolean named =
           switch (kind) {
-            case null -> false;
             case RESOURCE -> P4kGuids.parse(resourceGuid) != null;
             case ITEM -> P4kGuids.parse(itemGuid) != null;
-            default -> true;
+            case null, default -> isKindKnown();
           };
       boolean fits =
           (slot == null || slot.length() <= SLOT_LENGTH)
@@ -238,8 +247,18 @@ public record P4kBlueprintDto(
     /** The {@code root} of an optional cost. */
     public static final String OPTIONAL = "optional";
 
+    /**
+     * Whether the Basetool knows the kind of the root cost.
+     *
+     * @return {@code false} for a kind it does not know
+     */
+    public boolean isRootKnown() {
+      return root == null || MANDATORY.equals(root) || OPTIONAL.equals(root);
+    }
+
     private boolean isPlace() {
-      return isIndex(tierIndex)
+      return isRootKnown()
+          && isIndex(tierIndex)
           && isIndex(rootIndex)
           && (options == null || options.stream().allMatch(Position::isIndex));
     }
@@ -268,14 +287,14 @@ public record P4kBlueprintDto(
     }
 
     private boolean whole() {
-      return unread.isEmpty() && P4kBlueprintDto.whole(ranges, range -> range.unread().isEmpty());
+      return unread.isEmpty() && P4kBlueprintDto.whole(ranges, Range::whole);
     }
   }
 
   /**
    * One value range of a modifier.
    *
-   * @param kind {@code multiplier} or {@code additive}; an unknown value maps to nothing
+   * @param kind {@code multiplier} or {@code additive}; a tier with another one gives no recipe
    * @param startQuality the quality the range starts at
    * @param endQuality the quality the range ends at
    * @param atStart the value at the start quality
@@ -300,6 +319,19 @@ public record P4kBlueprintDto(
     /** Takes the unread values as they are; a part read from a correction has none. */
     public Range {
       unread = Set.copyOf(Objects.requireNonNullElse(unread, Set.of()));
+    }
+
+    /**
+     * Whether the Basetool knows what the values of the range do.
+     *
+     * @return {@code false} for a kind it does not know
+     */
+    public boolean isKindKnown() {
+      return kind == null || MULTIPLIER.equals(kind) || ADDITIVE.equals(kind);
+    }
+
+    private boolean whole() {
+      return unread.isEmpty() && isKindKnown();
     }
   }
 

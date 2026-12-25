@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
@@ -60,6 +61,10 @@ class P4kUnreadableValueImportTest {
 
   private static final String GUID = "guid";
   private static final String UNREADABLE = "unreadable";
+
+  /** A kind of cost and of range no recipe of the Basetool knows. */
+  private static final String UNKNOWN_KIND = "currency";
+
   private static final String CONTRACTS = "projections.contracts";
   private static final UUID BATTAGLIA = UUID.fromString("b74ed677-1f03-4e8e-abed-8896d3bc0e2d");
   private static final UUID VAUGHN = UUID.fromString("6876ee7a-114b-4414-9af1-bfdcdd303204");
@@ -366,6 +371,21 @@ class P4kUnreadableValueImportTest {
   }
 
   @Test
+  void aShopKeepsItsBrand_whenTheColumnCannotHoldTheNewOne() {
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+    ObjectNode root = P4kTestCatalogues.tree();
+    UUID guid = P4kShopFixtures.guid(root, P4kShopFixtures.CUBBY_BLAST);
+    Column brand = new Column("shop", "brand", guid);
+    final String before = brand.value();
+    P4kShopFixtures.shop(root, P4kShopFixtures.CUBBY_BLAST).put("brand", "x".repeat(65));
+
+    assertReported(root, guid, "brand");
+
+    assertThat(brand.value()).isNotNull().isEqualTo(before);
+    assertThat(brand.isAttested()).isFalse();
+  }
+
+  @Test
   void aShipKeepsItsValues_whenTheirCellsCannotBeRead() {
     ShipType titan = new ShipType();
     titan.setName("Avenger Titan");
@@ -596,6 +616,12 @@ class P4kUnreadableValueImportTest {
           ObjectNode casing = casing(root);
           P4kReducedRecords.costs(tier(root)).removeIf(cost -> cost == casing);
         }),
+    UNKNOWN_COST_KIND(
+        List.of("requirement_groups", "dismantle_returns"),
+        root -> P4kReducedRecords.meaning(casing(root)).put("type", UNKNOWN_KIND)),
+    UNKNOWN_RANGE_KIND(
+        List.of("requirement_groups", "dismantle_returns"),
+        root -> lastRange(root).put("kind", UNKNOWN_KIND)),
     EXCLUSION_LIST(
         List.of("dismantle_returns"),
         root -> setState(globals(root), "dismantleBlacklistResources", UNREADABLE)),
@@ -621,6 +647,29 @@ class P4kUnreadableValueImportTest {
     @NotNull
     private static ObjectNode casing(@NotNull ObjectNode root) {
       return P4kReducedRecords.cost(tier(root), 0, 0);
+    }
+
+    /**
+     * Finds the last range of the first modifier of the blueprint, after a copy of it.
+     *
+     * @param root the catalogue tree
+     * @return the mutable range
+     */
+    @NotNull
+    private static ObjectNode lastRange(@NotNull ObjectNode root) {
+      ArrayNode ranges =
+          P4kReducedRecords.costs(tier(root))
+              .valueStream()
+              .map(cost -> P4kReducedRecords.value(cost.get("context")).get("modifiers"))
+              .flatMap(modifiers -> P4kReducedRecords.value(modifiers).valueStream())
+              .map(modifier -> P4kReducedRecords.value(modifier).get("ranges"))
+              .map(P4kReducedRecords::value)
+              .filter(list -> !list.isEmpty())
+              .map(ArrayNode.class::cast)
+              .findFirst()
+              .orElseThrow();
+      ranges.add(ranges.get(0).deepCopy());
+      return (ObjectNode) P4kReducedRecords.value(ranges.get(ranges.size() - 1));
     }
 
     @NotNull
@@ -651,6 +700,75 @@ class P4kUnreadableValueImportTest {
     assertThat(P4kBlueprintRecipe.storedReturns(blueprint)).isEqualTo(returns);
     assertThat(gap.columns.stream().map(column -> new Column("blueprint", column, ARMS)))
         .noneMatch(Column::isAttested);
+  }
+
+  @Test
+  void aKindOfCostTheBasetoolDoesNotKnow_isNamedWithItsBlueprint_andGivesANewOneNoRecipe() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    RecipeGap.UNKNOWN_COST_KIND.change.accept(root);
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+    List<P4kImportChange> previewed = runs.previewWithReport(catalogue).changes();
+
+    UUID runId = runs.apply(catalogue, true).runId();
+
+    for (List<P4kImportChange> report :
+        List.of(previewed, P4kImportRuns.report(changeRepository, runId))) {
+      assertThat(report)
+          .filteredOn(change -> UNKNOWN_KIND.equals(change.getNewValue()))
+          .extracting(P4kImportChange::getGuid, P4kImportChange::getFieldName)
+          .containsExactly(tuple(ARMS, P4kBlueprintRecipeReader.COST_KIND_FIELD));
+      assertThat(unreadable(report, ARMS))
+          .containsExactlyInAnyOrder("requirement_groups", "dismantle_returns");
+    }
+    assertThat(new Column("blueprint", "produced_item_guid", ARMS).value()).isNotNull();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM blueprint_requirement_group g"
+                    + " JOIN blueprint b ON b.id = g.blueprint_id WHERE b.p4k_uuid = ?",
+                Long.class,
+                ARMS))
+        .isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, reputationGains, amount, '\"a\"',"
+        + " game_contract, reputation_gains, game_contract_reputation_gain, contract_id",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, standingRequirements, exclude,"
+        + " 5, game_contract, standing_requirements, game_contract_standing_requirement,"
+        + " contract_id",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, pickupPlaces, objectType, 5,"
+        + " game_contract, pickup_places, game_contract_pickup_place, contract_id",
+    "contractScenarios, 197edd18-dfd6-4ad4-b061-88cf56632e3c, factionRewardTiers,"
+        + " pointsAsPercent, 5, game_contract_scenario, tiers, game_contract_scenario_tier,"
+        + " scenario_id",
+    "definitions.reputationPerks, 3d1543be-bfb7-471e-b985-ef34a7a711b0, perks, perk, 5,"
+        + " reputation_perk_list, perks, reputation_perk, reputation_perk_list_id",
+    "definitions.blueprintPools, 6876ee7a-114b-4414-9af1-bfdcdd303204, blueprintRewards, weight,"
+        + " true, blueprint_pool, slots, blueprint_pool_slot, pool_id"
+  })
+  void theStoredEntriesStayUnattested_andAreReported_whenAValueOfOneIsOfAnotherType(
+      @NotNull String dataset,
+      @NotNull UUID guid,
+      @NotNull String list,
+      @NotNull String field,
+      @NotNull String value,
+      @NotNull String table,
+      @NotNull String column,
+      @NotNull String entryTable,
+      @NotNull String owner) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    final List<String> before = entries(table, guid, entryTable, owner);
+    assertThat(attestedEntries(table, guid, entryTable, owner)).isPositive();
+    ObjectNode row = P4kReducedRecords.row(root, dataset, GUID, guid.toString());
+    ((ObjectNode) TextList.first(row.get(list)))
+        .set(field, JsonMapper.shared().readTree(P4kCells.cell(value)));
+
+    assertReported(root, guid, column);
+
+    assertThat(entries(table, guid, entryTable, owner)).isNotEmpty().isEqualTo(before);
+    assertThat(attestedEntries(table, guid, entryTable, owner)).isZero();
   }
 
   /**

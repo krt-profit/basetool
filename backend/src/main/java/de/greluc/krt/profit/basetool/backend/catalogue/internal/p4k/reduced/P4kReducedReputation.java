@@ -215,7 +215,7 @@ final class P4kReducedReputation {
         P4kReducedCells.sourcedIn(map, "reputationCeiling", P4kReducedCells::sourcedWhole)
             .and(mapOrigin);
     P4kSourced<List<String>> standingGuids =
-        P4kReducedCells.sourcedIn(map, "standings", P4kReducedCells::sourcedLinks).and(mapOrigin);
+        P4kReducedCells.sourcedIn(map, "standings", P4kReducedLists::links).and(mapOrigin);
     return texts ->
         new P4kReputationScopeDto(
             guid,
@@ -246,9 +246,7 @@ final class P4kReducedReputation {
         P4kReducedCells.sourcedText(row.get("sortOrderScope")),
         P4kReducedCells.sourcedIn(primary, SCOPE, P4kReducedCells::sourcedLink)
             .and(P4kReducedCells.strictest(primary)),
-        P4kReducedCells.sourcedList(
-            row.get("scopeContextList"),
-            entry -> P4kReducedCells.link(P4kReducedCells.child(entry, SCOPE))));
+        P4kReducedEntry.readList(row.get("scopeContextList"), entry -> entry.link(SCOPE)));
   }
 
   /**
@@ -327,12 +325,11 @@ final class P4kReducedReputation {
     P4kSourced<Boolean> npc = P4kReducedCells.sourcedBool(row.get("isNpc"));
     P4kSourced<String> contextGuid =
         P4kReducedCells.sourcedLink(row.get("reputationContextPropertiesUi"));
-    P4kSourced<List<String>> allies = P4kReducedCells.sourcedLinks(row.get("allies"));
-    P4kSourced<List<String>> enemies = P4kReducedCells.sourcedLinks(row.get("enemies"));
+    P4kSourced<List<String>> allies = P4kReducedLists.links(row.get("allies"));
+    P4kSourced<List<String>> enemies = P4kReducedLists.links(row.get("enemies"));
     P4kSourced<P4kStandingRule> hostility = rule(row.get("hostilityParams"));
     P4kSourced<P4kStandingRule> allied = rule(row.get("alliedParams"));
-    P4kSourced<List<String>> perkLists =
-        P4kReducedCells.sourcedLinks(row.get("perkReputationRewardList"));
+    P4kSourced<List<String>> perkLists = P4kReducedLists.links(row.get("perkReputationRewardList"));
     return texts ->
         new P4kFactionReputationDto(
             guid,
@@ -388,7 +385,7 @@ final class P4kReducedReputation {
    *
    * @param node the rule's cell, or {@code null}
    * @return the rule with the strictest origin of its cells, {@link P4kStandingRule#NONE} when the
-   *     source leaves it out; {@link P4kGap#UNREADABLE} when a cell of it cannot be read
+   *     source leaves it out; {@link P4kGap#UNREADABLE} when a cell of it cannot be used
    */
   @NotNull
   private static P4kSourced<P4kStandingRule> rule(@Nullable JsonNode node) {
@@ -400,15 +397,11 @@ final class P4kReducedReputation {
           ? new P4kSourced<>(P4kStandingRule.NONE, origin)
           : P4kSourced.missing(gap);
     }
-    if (!P4kReducedCells.unreadable(node, "").isEmpty()) {
-      return P4kSourced.missing(P4kGap.UNREADABLE);
-    }
-    return new P4kSourced<>(
-        new P4kStandingRule(
-            P4kReducedCells.text(rule.get("sourceType")),
-            P4kReducedCells.link(rule.get(SCOPE)),
-            P4kReducedCells.link(rule.get("standing"))),
-        origin);
+    P4kReducedEntry fields = P4kReducedEntry.of(rule);
+    P4kStandingRule read =
+        new P4kStandingRule(fields.text("sourceType"), fields.link(SCOPE), fields.link("standing"));
+    P4kGap gap = P4kReducedCells.unreadable(node, "").isEmpty() ? fields.gap() : P4kGap.UNREADABLE;
+    return gap == null ? new P4kSourced<>(read, origin) : P4kSourced.missing(gap);
   }
 
   /**

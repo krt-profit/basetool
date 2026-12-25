@@ -60,8 +60,8 @@ final class P4kReducedGameFactions {
     P4kSourced<Boolean> policesCriminality =
         P4kReducedCells.sourcedBool(row.get("policesCriminality"));
     P4kSourced<Boolean> noLegalRights = P4kReducedCells.sourcedBool(row.get("noLegalRights"));
-    P4kSourced<List<String>> allies = P4kReducedCells.sourcedLinks(row.get("alliedFactions"));
-    P4kSourced<List<String>> enemies = P4kReducedCells.sourcedLinks(row.get("enemyFactions"));
+    P4kSourced<List<String>> allies = P4kReducedLists.links(row.get("alliedFactions"));
+    P4kSourced<List<String>> enemies = P4kReducedLists.links(row.get("enemyFactions"));
     P4kSourced<List<P4kFriendlyFireOverride>> friendlyFire =
         friendlyFire(row.get("friendlyFireBehaviorOverrides"));
     P4kSourced<String> reputation = P4kReducedCells.sourcedLink(row.get("factionReputationRef"));
@@ -105,12 +105,12 @@ final class P4kReducedGameFactions {
   @NotNull
   private static P4kSourced<List<P4kFriendlyFireOverride>> friendlyFire(@Nullable JsonNode node) {
     P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
-    return P4kReducedCells.sourcedList(
+    return P4kReducedEntry.readList(
         node,
-        cell ->
+        entry ->
             new P4kFriendlyFireOverride(
-                P4kReducedCells.text(P4kReducedCells.child(cell, "reactionType")),
-                P4kReducedCells.bool(P4kReducedCells.child(cell, "shouldAllowFriendlyFire")),
-                listOrigin.and(P4kReducedCells.strictest(cell))));
+                entry.text("reactionType"),
+                entry.bool("shouldAllowFriendlyFire"),
+                listOrigin.and(entry.strictest())));
   }
 }

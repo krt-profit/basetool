@@ -24,10 +24,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDt
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kMountFlags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortTypeDto;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -52,6 +52,12 @@ final class P4kReducedLoadouts {
   /** The field holding nested ports. */
   private static final String PORTS = "ports";
 
+  /** What leads to a field of a port at any depth. */
+  private static final Pattern NESTING = Pattern.compile("^(ports\\.)+");
+
+  /** The field holding the localisation key of the port's display name. */
+  private static final String DISPLAY_NAME_KEY = "displayNameKey";
+
   /** The port's sourced cells the import stores; {@code source} is no sourced cell. */
   private static final List<String> STORED_CELLS =
       List.of(
@@ -63,7 +69,7 @@ final class P4kReducedLoadouts {
           "mountFlags",
           "portTags",
           "requiredTags",
-          "displayNameKey",
+          DISPLAY_NAME_KEY,
           "itemGuid");
 
   /** Non-instantiable holder of static helpers. */
@@ -77,71 +83,63 @@ final class P4kReducedLoadouts {
    */
   @NotNull
   static P4kLoadoutDto loadout(@NotNull JsonNode row) {
+    P4kReducedEntry loadout = P4kReducedEntry.of(row);
+    List<P4kLoadoutPortDto> ports = loadout.list(PORTS, P4kReducedLoadouts::port);
     return new P4kLoadoutDto(
         P4kReducedCells.guid(row.get("entityGuid")),
         P4kReducedCells.text(row.get("entityKind")),
-        P4kReducedCells.texts(row.get("issues")),
-        ports(row.get(PORTS)));
+        P4kReducedLists.texts(row.get("issues")).value(),
+        ports,
+        loadout.gap(),
+        loadout.unreadable().stream()
+            .map(path -> NESTING.matcher(path).replaceFirst(PORTS + "."))
+            .distinct()
+            .sorted()
+            .toList());
   }
 
   /**
-   * Reads sibling ports with their nested ports.
+   * Reads one port with its nested ports.
    *
-   * @param node the ports array, or {@code null}
-   * @return the ports in stored order
-   */
-  @NotNull
-  private static List<P4kLoadoutPortDto> ports(@Nullable JsonNode node) {
-    List<P4kLoadoutPortDto> out = new ArrayList<>();
-    P4kReducedCells.list(node).forEach(port -> out.add(port(port)));
-    return out;
-  }
-
-  /**
-   * Reads one port.
-   *
-   * @param port the port object
+   * @param port the port
    * @return the port
    */
   @NotNull
-  private static P4kLoadoutPortDto port(@NotNull JsonNode port) {
+  private static P4kLoadoutPortDto port(@NotNull P4kReducedEntry port) {
     return new P4kLoadoutPortDto(
-        P4kReducedCells.text(port.get("name")),
-        P4kReducedCells.text(port.get("source")),
-        P4kReducedCells.integer(port.get("minSize")),
-        P4kReducedCells.integer(port.get("maxSize")),
-        types(port.get("types")),
-        orEmpty(P4kReducedCells.texts(port.get("flags"))),
-        mountFlags(port.get("mountFlags")),
-        P4kReducedCells.sourcedText(port.get("visibility")),
-        orEmpty(P4kReducedCells.texts(port.get("portTags"))),
-        orEmpty(P4kReducedCells.texts(port.get("requiredTags"))),
-        displayNameKey(port.get("displayNameKey")),
-        P4kReducedCells.sourcedGuid(port.get("itemGuid")),
-        P4kReducedCells.text(port.get("unresolved")),
-        ports(port.get(PORTS)),
-        origin(port));
+        port.text("name"),
+        port.text("source"),
+        port.integer("minSize"),
+        port.integer("maxSize"),
+        port.list("types", type -> new P4kPortTypeDto(type.text("type"), type.texts("subTypes"))),
+        port.texts("flags"),
+        mountFlags(port.in("mountFlags")),
+        port.sourced("visibility", P4kReducedCells::sourcedText),
+        port.texts("portTags"),
+        port.texts("requiredTags"),
+        displayNameKey(port),
+        port.sourced("itemGuid", P4kReducedCells::sourcedGuid),
+        port.text("unresolved"),
+        port.list(PORTS, P4kReducedLoadouts::port),
+        origin(port.cell()));
   }
 
   /**
    * Reads what a port's flags say about mounting an item.
    *
-   * @param node the {@code mountFlags} cell, or {@code null}
+   * @param flags the {@code mountFlags}
    * @return the mount flags, or {@code null} when the port states no flags
    */
   @Nullable
-  private static P4kMountFlags mountFlags(@Nullable JsonNode node) {
-    JsonNode flags = P4kReducedCells.value(node);
-    if (!flags.isObject()) {
-      return null;
-    }
-    return new P4kMountFlags(
-        P4kReducedCells.text(flags.get("editability")),
-        P4kReducedCells.bool(flags.get("swapOnly")),
-        P4kReducedCells.list(flags.get("unknownWords")).stream()
-            .map(word -> P4kReducedCells.text(word.get("word")))
-            .filter(Objects::nonNull)
-            .toList());
+  private static P4kMountFlags mountFlags(@NotNull P4kReducedEntry flags) {
+    return flags.isObject()
+        ? new P4kMountFlags(
+            flags.text("editability"),
+            flags.bool("swapOnly"),
+            flags.list("unknownWords", word -> word.text("word")).stream()
+                .filter(Objects::nonNull)
+                .toList())
+        : null;
   }
 
   /**
@@ -155,51 +153,24 @@ final class P4kReducedLoadouts {
   private static P4kValueOrigin origin(@NotNull JsonNode port) {
     P4kValueOrigin origin = P4kValueOrigin.UNENCRYPTED;
     for (String cell : STORED_CELLS) {
-      origin = origin.and(P4kReducedCells.strictest(port.get(cell)));
+      origin = origin.and(P4kReducedCells.strictest(P4kReducedCells.child(port, cell)));
     }
     return origin;
   }
 
   /**
-   * Reads the accepted item types of a port with their subtypes.
-   *
-   * @param node the {@code types} cell, or {@code null}
-   * @return the types in stored order, empty when the port states none
-   */
-  @NotNull
-  private static List<P4kPortTypeDto> types(@Nullable JsonNode node) {
-    List<P4kPortTypeDto> out = new ArrayList<>();
-    for (JsonNode type : P4kReducedCells.list(node)) {
-      out.add(
-          new P4kPortTypeDto(
-              P4kReducedCells.text(type.get("type")),
-              orEmpty(P4kReducedCells.texts(type.get("subTypes")))));
-    }
-    return out;
-  }
-
-  /**
-   * Turns an absent list into an empty one, as a port lists no flag, tag or subtype.
-   *
-   * @param values the list, or {@code null}
-   * @return the list, or an empty list for {@code null}
-   */
-  @NotNull
-  private static List<String> orEmpty(@Nullable List<String> values) {
-    return values == null ? List.of() : values;
-  }
-
-  /**
    * Reads the localisation key of a port's definition.
    *
-   * @param node the {@code displayNameKey} cell, or {@code null}
+   * @param port the port
    * @return the key, or {@code null} for none, a placeholder and a value of a vehicle
    *     implementation
    */
   @Nullable
-  private static String displayNameKey(@Nullable JsonNode node) {
-    String key = P4kReducedCells.text(node);
-    if (key == null || P4kReducedCells.encrypted(node) || !key.startsWith(KEY_PREFIX)) {
+  private static String displayNameKey(@NotNull P4kReducedEntry port) {
+    String key = port.text(DISPLAY_NAME_KEY);
+    if (key == null
+        || P4kReducedCells.encrypted(P4kReducedCells.child(port.cell(), DISPLAY_NAME_KEY))
+        || !key.startsWith(KEY_PREFIX)) {
       return null;
     }
     return key.toLowerCase(Locale.ROOT).startsWith(PLACEHOLDER_PREFIX) ? null : key;

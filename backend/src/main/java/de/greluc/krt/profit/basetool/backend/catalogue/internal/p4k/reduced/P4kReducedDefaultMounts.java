@@ -21,13 +21,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kVehicleMounts;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
@@ -74,41 +73,50 @@ final class P4kReducedDefaultMounts {
    * Reads the cell.
    *
    * @param cell the {@value P4kDefaultMounts#FIELD} cell, or {@code null}
-   * @return the mounts, unreadable when the cell or one below it is, a count is no number or a
-   *     vehicle has no GUID, which leaves no vehicle its place; or {@code null} when the catalogue
-   *     states none
+   * @return the mounts, unreadable when the row lacks the cell, the cell or one below it cannot be
+   *     read, a count is no natural number or a vehicle has no GUID, which leaves no vehicle its
+   *     place; or {@code null} when the catalogue states that there are none
    */
   @Nullable
   static P4kDefaultMounts read(@Nullable JsonNode cell) {
     JsonNode value = P4kReducedCells.value(cell);
-    boolean unreadable = !P4kReducedCells.unreadable(cell, P4kDefaultMounts.FIELD).isEmpty();
-    if (!value.isObject() && !unreadable) {
+    if (P4kReducedCells.gap(cell) == P4kGap.UNSTATED) {
       return null;
     }
-    List<P4kVehicleMounts> vehicles = new ArrayList<>();
-    boolean placed = true;
-    for (JsonNode row : P4kReducedCells.list(value.get(BY_VEHICLE))) {
-      String vehicle = P4kReducedCells.text(row.get(VEHICLE_GUID));
-      placed &= P4kGuids.parse(vehicle) != null;
-      unreadable |= isNoNumber(row.get(EDITABLE)) || isNoNumber(row.get(UNEDITABLE));
-      vehicles.add(
-          new P4kVehicleMounts(vehicle, count(row.get(EDITABLE)), count(row.get(UNEDITABLE))));
-    }
+    P4kReducedEntry mounts = P4kReducedEntry.of(value);
+    List<P4kVehicleMounts> vehicles =
+        mounts.list(
+            BY_VEHICLE,
+            row ->
+                new P4kVehicleMounts(
+                    row.sourced(VEHICLE_GUID, P4kReducedCells::sourcedGuid).value(),
+                    count(row, EDITABLE),
+                    count(row, UNEDITABLE)));
     Set<String> unknownStates = new HashSet<>();
     for (Map.Entry<String, JsonNode> field : value.properties()) {
       if (!KNOWN_FIELDS.contains(field.getKey()) && count(field.getValue()) > 0) {
         unknownStates.add(field.getKey());
       }
     }
+    boolean placed = vehicles.stream().allMatch(vehicle -> vehicle.vehicleGuid() != null);
     return new P4kDefaultMounts(
         placed ? vehicles : List.of(),
         unknownStates,
-        unreadable || !placed,
+        !value.isObject()
+            || !placed
+            || mounts.gap() != null
+            || !P4kReducedCells.unreadable(cell, P4kDefaultMounts.FIELD).isEmpty(),
         P4kReducedCells.strictest(cell));
   }
 
-  private static boolean isNoNumber(@Nullable JsonNode node) {
-    return P4kReducedCells.integer(node) == null && P4kReducedCells.gap(node) == P4kGap.UNREADABLE;
+  private static int count(@NotNull P4kReducedEntry row, @NotNull String field) {
+    Integer count =
+        row.sourced(
+                field,
+                node ->
+                    P4kReducedCells.sourcedInteger(node).map(mounts -> mounts < 0 ? null : mounts))
+            .value();
+    return count == null ? 0 : count;
   }
 
   /**

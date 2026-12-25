@@ -72,15 +72,17 @@ class P4kReducedDefaultMountsTest {
     assertThat(mounts.unknownStates()).isEmpty();
   }
 
-  @Test
-  void aNegativeOrFractionalCount_readsAsNoMount() {
+  @ParameterizedTest
+  @ValueSource(strings = {"'editable':-2,", "'editable':1.5,", ""})
+  void aCountThatIsNoNaturalNumberOrMissing_isUnreadable(@NotNull String count) {
     P4kDefaultMounts mounts =
         P4kReducedDefaultMounts.read(
             present(
-                "{'byVehicle':[{'vehicleGuid':'" + HORNET + "','editable':-2,'uneditable':1.5}]}"));
+                "{'byVehicle':[{'vehicleGuid':'" + HORNET + "'," + count + "'uneditable':2}]}"));
 
     assertThat(mounts).isNotNull();
-    assertThat(mounts.vehicles()).containsExactly(new P4kVehicleMounts(HORNET, 0, 0));
+    assertThat(mounts.unreadable()).isTrue();
+    assertThat(mounts.vehicles()).containsExactly(new P4kVehicleMounts(HORNET, 0, 2));
   }
 
   @Test
@@ -131,7 +133,13 @@ class P4kReducedDefaultMountsTest {
                 + "','editable':1}]},'containsEncryptedSource':false}");
 
     assertThat(P4kReducedDefaultMounts.read(cell)).isNull();
-    assertThat(P4kReducedDefaultMounts.read(null)).isNull();
+  }
+
+  @Test
+  void aRowWithoutTheCell_leavesTheMountsUnreadable() {
+    assertThat(P4kReducedDefaultMounts.read(null))
+        .isNotNull()
+        .satisfies(mounts -> assertThat(mounts.unreadable()).isTrue());
   }
 
   @ParameterizedTest

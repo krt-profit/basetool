@@ -203,20 +203,19 @@ final class P4kReducedContracts {
     P4kSourced<List<PendingPlace>> offeredPlaces =
         P4kReducedCells.sourcedIn(offer, "locations", P4kReducedContracts::places);
     P4kSourced<List<String>> localityGuids =
-        P4kReducedCells.sourcedIn(offer, "localityGuids", P4kReducedCells::sourcedGuidList);
+        P4kReducedCells.sourcedIn(offer, "localityGuids", P4kReducedLists::guids);
     P4kSourced<Boolean> brokerFallback =
         P4kReducedCells.sourcedIn(offer, "brokerFallback", P4kReducedCells::sourcedBool);
     P4kSourced<List<PendingPlace>> pickupPlaces = places(row.get("pickupPlaces"));
     P4kSourced<List<BlueprintReward>> blueprintRewards =
-        P4kReducedCells.sourcedList(
-            row.get("blueprintRewards"), P4kReducedContracts::blueprintReward);
+        P4kReducedEntry.readList(row.get("blueprintRewards"), P4kReducedContracts::blueprintReward);
     P4kSourced<List<ReputationGain>> reputationGains = reputationGains(row.get("reputationGains"));
     P4kSourced<List<StandingRequirement>> standingRequirements = standingRequirements(row);
     P4kSourced<List<FixedReward>> fixedRewards = fixedRewards(row.get("fixedRewards"));
     P4kSourced<List<LocationQuery>> locationQueries =
-        P4kReducedCells.sourcedList(row.get("locationQueries"), P4kReducedContracts::locationQuery);
+        P4kReducedEntry.readList(row.get("locationQueries"), P4kReducedContracts::locationQuery);
     P4kSourced<List<LocationPrerequisite>> locationPrerequisites =
-        P4kReducedCells.sourcedList(
+        P4kReducedEntry.readList(
             row.get("locationPrerequisites"), P4kReducedContracts::locationPrerequisite);
     P4kSourced<String> handler = fieldText(row, "handler");
     P4kSourced<String> generatorGuid = P4kReducedCells.sourcedText(row.get("generatorGuid"));
@@ -391,31 +390,25 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static P4kSourced<List<PendingPlace>> places(@Nullable JsonNode node) {
-    return P4kReducedCells.sourcedList(
+    return P4kReducedEntry.readList(
         node,
-        cell -> {
-          JsonNode place = P4kReducedCells.value(cell);
-          return new PendingPlace(
-              P4kReducedCells.text(place.get("starmapObjectGuid")),
-              P4kReducedCells.text(place.get("objectType")),
-              P4kReducedCells.sourcedText(place.get("place")));
-        });
+        place ->
+            new PendingPlace(
+                place.text("starmapObjectGuid"),
+                place.text("objectType"),
+                place.sourced("place", P4kReducedCells::sourcedText)));
   }
 
   /**
    * Reads a blueprint reward, plain values without a marker.
    *
-   * @param cell the reward's cell
+   * @param reward the reward
    * @return the reward
    */
   @NotNull
-  private static BlueprintReward blueprintReward(@NotNull JsonNode cell) {
-    JsonNode reward = P4kReducedCells.value(cell);
+  private static BlueprintReward blueprintReward(@NotNull P4kReducedEntry reward) {
     return new BlueprintReward(
-        P4kReducedCells.text(reward.get("poolGuid")),
-        P4kReducedCells.text(reward.get("source")),
-        P4kReducedCells.number(reward.get("chance")),
-        UNMARKED);
+        reward.text("poolGuid"), reward.text("source"), reward.number("chance"), UNMARKED);
   }
 
   /**
@@ -427,16 +420,14 @@ final class P4kReducedContracts {
   @NotNull
   private static P4kSourced<List<ReputationGain>> reputationGains(@Nullable JsonNode node) {
     P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
-    return P4kReducedCells.sourcedList(
+    return P4kReducedEntry.readList(
         node,
-        cell -> {
-          JsonNode gain = P4kReducedCells.value(cell);
-          return new ReputationGain(
-              P4kReducedCells.text(gain.get("factionReputationGuid")),
-              P4kReducedCells.text(gain.get("scopeGuid")),
-              P4kReducedCells.whole(gain.get("amount")),
-              P4kReducedCells.strictest(cell).and(listOrigin));
-        });
+        gain ->
+            new ReputationGain(
+                gain.text("factionReputationGuid"),
+                gain.text("scopeGuid"),
+                gain.whole("amount"),
+                gain.strictest().and(listOrigin)));
   }
 
   /**
@@ -447,48 +438,43 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static P4kSourced<List<StandingRequirement>> standingRequirements(@NotNull JsonNode row) {
-    return P4kReducedCells.sourcedList(row.get("standingRequirements"), P4kReducedCells::value)
-        .map(entries -> standingRequirements(row, entries));
+    return P4kReducedEntry.readList(
+        row.get("standingRequirements"), entry -> standingRequirement(row, entry));
   }
 
   /**
-   * Reads the entries of the standing requirements.
+   * Reads one standing requirement.
    *
    * @param row the contract row
-   * @param entries the entries
-   * @return the requirements in the catalogue's order
+   * @param entry the requirement
+   * @return the requirement
    */
   @NotNull
-  private static List<StandingRequirement> standingRequirements(
-      @NotNull JsonNode row, @NotNull List<JsonNode> entries) {
-    List<StandingRequirement> requirements = new ArrayList<>(entries.size());
-    for (int index = 0; index < entries.size(); index++) {
-      JsonNode entry = entries.get(index);
-      P4kValueOrigin origin = P4kReducedCells.fieldOrigin(row, "/standingRequirements");
-      for (String field :
-          List.of(
-              LEVEL,
-              "exclude",
-              "includePrerequisiteWhenSharing",
-              "factionReputationGuid",
-              "scopeGuid",
-              "minStandingGuid",
-              "maxStandingGuid")) {
-        origin =
-            origin.and(P4kReducedCells.fieldOrigin(row, STANDING_POINTER + index + "/" + field));
-      }
-      requirements.add(
-          new StandingRequirement(
-              P4kReducedCells.text(entry.get(LEVEL)),
-              P4kReducedCells.bool(entry.get("exclude")),
-              P4kReducedCells.bool(entry.get("includePrerequisiteWhenSharing")),
-              P4kReducedCells.text(entry.get("factionReputationGuid")),
-              P4kReducedCells.text(entry.get("scopeGuid")),
-              P4kReducedCells.text(entry.get("minStandingGuid")),
-              P4kReducedCells.text(entry.get("maxStandingGuid")),
-              origin));
+  private static StandingRequirement standingRequirement(
+      @NotNull JsonNode row, @NotNull P4kReducedEntry entry) {
+    P4kValueOrigin origin = P4kReducedCells.fieldOrigin(row, "/standingRequirements");
+    for (String field :
+        List.of(
+            LEVEL,
+            "exclude",
+            "includePrerequisiteWhenSharing",
+            "factionReputationGuid",
+            "scopeGuid",
+            "minStandingGuid",
+            "maxStandingGuid")) {
+      origin =
+          origin.and(
+              P4kReducedCells.fieldOrigin(row, STANDING_POINTER + entry.place() + "/" + field));
     }
-    return requirements;
+    return new StandingRequirement(
+        entry.text(LEVEL),
+        entry.bool("exclude"),
+        entry.bool("includePrerequisiteWhenSharing"),
+        entry.text("factionReputationGuid"),
+        entry.text("scopeGuid"),
+        entry.text("minStandingGuid"),
+        entry.text("maxStandingGuid"),
+        origin);
   }
 
   /**
@@ -500,53 +486,49 @@ final class P4kReducedContracts {
   @NotNull
   private static P4kSourced<List<FixedReward>> fixedRewards(@Nullable JsonNode node) {
     P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
-    return P4kReducedCells.sourcedList(
+    return P4kReducedEntry.readList(
         node,
-        cell -> {
-          JsonNode reward = P4kReducedCells.value(cell);
-          return new FixedReward(
-              P4kReducedCells.text(reward.get("currency")),
-              P4kReducedCells.whole(reward.get("amount")),
-              P4kReducedCells.whole(reward.get("max")),
-              P4kReducedCells.bool(reward.get("plusBonuses")),
-              P4kReducedCells.strictest(cell).and(listOrigin));
-        });
+        reward ->
+            new FixedReward(
+                reward.text("currency"),
+                reward.whole("amount"),
+                reward.whole("max"),
+                reward.bool("plusBonuses"),
+                reward.strictest().and(listOrigin)));
   }
 
   /**
    * Reads a location query, an opaque link, with the strictest origin of its cells; an entry
    * written as plain JSON has none and reads as encrypted.
    *
-   * @param cell the query's cell
+   * @param query the query
    * @return the query
    */
   @NotNull
-  private static LocationQuery locationQuery(@NotNull JsonNode cell) {
-    JsonNode query = P4kReducedCells.value(cell);
+  private static LocationQuery locationQuery(@NotNull P4kReducedEntry query) {
     return new LocationQuery(
-        P4kReducedCells.text(query.get(VARIABLE)),
-        P4kReducedCells.text(query.get(TOKEN)),
-        P4kReducedCells.text(query.get(LEVEL)),
-        P4kReducedCells.text(query.get("queryGuid")),
-        P4kReducedCells.strictest(cell));
+        query.text(VARIABLE),
+        query.text(TOKEN),
+        query.text(LEVEL),
+        query.text("queryGuid"),
+        query.strictest());
   }
 
   /**
    * Reads a location prerequisite, an opaque link, with the strictest origin of its cells; an entry
    * written as plain JSON has none and reads as encrypted.
    *
-   * @param cell the prerequisite's cell
+   * @param prerequisite the prerequisite
    * @return the prerequisite
    */
   @NotNull
-  private static LocationPrerequisite locationPrerequisite(@NotNull JsonNode cell) {
-    JsonNode prerequisite = P4kReducedCells.value(cell);
+  private static LocationPrerequisite locationPrerequisite(@NotNull P4kReducedEntry prerequisite) {
     return new LocationPrerequisite(
-        P4kReducedCells.text(prerequisite.get(VARIABLE)),
-        P4kReducedCells.text(prerequisite.get(TOKEN)),
-        P4kReducedCells.text(prerequisite.get(LEVEL)),
-        P4kReducedCells.text(prerequisite.get("locationLevelType")),
-        P4kReducedCells.strictest(cell));
+        prerequisite.text(VARIABLE),
+        prerequisite.text(TOKEN),
+        prerequisite.text(LEVEL),
+        prerequisite.text("locationLevelType"),
+        prerequisite.strictest());
   }
 
   /**

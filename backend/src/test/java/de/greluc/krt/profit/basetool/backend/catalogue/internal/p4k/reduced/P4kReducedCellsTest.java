@@ -25,7 +25,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
-import java.util.Arrays;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -69,7 +68,7 @@ class P4kReducedCellsTest {
     assertThat(P4kReducedCells.text(absent)).isNull();
     assertThat(P4kReducedCells.number(absent)).isNull();
     assertThat(P4kReducedCells.list(absent)).isEmpty();
-    assertThat(P4kReducedCells.texts(absent)).isNull();
+    assertThat(P4kReducedLists.texts(absent).value()).isNull();
   }
 
   @ParameterizedTest
@@ -149,14 +148,17 @@ class P4kReducedCellsTest {
                 + GUID
                 + "'}]");
 
-    assertThat(P4kReducedCells.sourcedLinks(links).value()).containsExactly(GUID, null, GUID);
-    assertThat(P4kReducedCells.sourcedLinks(json("'" + GUID + "'")).value()).isNull();
+    assertThat(P4kReducedLists.links(links).value()).containsExactly(GUID, null, GUID);
+    assertThat(P4kReducedLists.links(json("'" + GUID + "'")).value()).isNull();
   }
 
   @Test
-  void aListOfTexts_readsANonTextElementAsNull() {
-    assertThat(P4kReducedCells.texts(json("['editable',3," + cell("'uneditable'", false) + "]")))
-        .containsExactlyElementsOf(Arrays.asList("editable", null, "uneditable"));
+  void aListOfTextsWithAnEntryThatIsNone_cannotBeRead() {
+    assertThat(
+            P4kReducedLists.texts(json("['editable'," + cell("'uneditable'", false) + "]")).value())
+        .containsExactly("editable", "uneditable");
+    assertThat(P4kReducedLists.texts(json("['editable',3]")).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedLists.texts(json("['editable',null]")).gap()).isEqualTo(P4kGap.UNREADABLE);
   }
 
   @Test
@@ -235,7 +237,7 @@ class P4kReducedCellsTest {
       assertThat(P4kReducedCells.sourcedLink(json(link)))
           .as(link)
           .isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
-      assertThat(P4kReducedCells.sourcedLinks(json("['" + GUID + "'," + link + "]")).gap())
+      assertThat(P4kReducedLists.links(json("['" + GUID + "'," + link + "]")).gap())
           .as(link)
           .isEqualTo(P4kGap.UNREADABLE);
     }
@@ -299,19 +301,18 @@ class P4kReducedCellsTest {
   void aListOfLinksOrGuidsHoldingATextThatIsNoGuid_isUnreadableAsAWhole() {
     String guid = "'0f000000-0000-4000-8000-00000000b001'";
 
-    assertThat(P4kReducedCells.sourcedGuidList(json("[" + guid + "]")).value()).hasSize(1);
-    assertThat(P4kReducedCells.sourcedGuidList(json("[]")).value()).isEmpty();
-    assertThat(P4kReducedCells.sourcedGuidList(json("[" + guid + ",'Aurora']")).gap())
+    assertThat(P4kReducedLists.guids(json("[" + guid + "]")).value()).hasSize(1);
+    assertThat(P4kReducedLists.guids(json("[]")).value()).isEmpty();
+    assertThat(P4kReducedLists.guids(json("[" + guid + ",'Aurora']")).gap())
         .isEqualTo(P4kGap.UNREADABLE);
-    assertThat(P4kReducedCells.sourcedGuidList(json("[" + guid + ",3]")).gap())
-        .isEqualTo(P4kGap.UNREADABLE);
-    assertThat(P4kReducedCells.sourcedLinks(json("[" + guid + "]")).value()).hasSize(1);
-    assertThat(P4kReducedCells.sourcedLinks(json("[" + guid + ",'Aurora']")).gap())
+    assertThat(P4kReducedLists.guids(json("[" + guid + ",3]")).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedLists.links(json("[" + guid + "]")).value()).hasSize(1);
+    assertThat(P4kReducedLists.links(json("[" + guid + ",'Aurora']")).gap())
         .isEqualTo(P4kGap.UNREADABLE);
   }
 
   @Test
-  void aSourcedListOfGuids_tellsPerEntryWhatCannotBeRead() {
+  void aSourcedListOfGuids_isUnreadableAsAWhole() {
     String unreadable = "{'state':'unreadable','value':null,'" + MARKER + "':false}";
     String first = "11111111-2222-4333-8444-555555555555";
     String second = "99999999-2222-4333-8444-555555555555";
@@ -320,19 +321,17 @@ class P4kReducedCellsTest {
     String broken =
         cell("[" + entry + "," + unreadable + "," + cell("'Aurora'", false) + "]", false);
 
-    assertThat(P4kReducedCells.sourcedGuids(json(readable)).value())
+    assertThat(P4kReducedLists.sourcedGuids(json(readable)).value())
         .extracting(P4kSourced::value)
         .containsExactly(first, second);
-    assertThat(P4kReducedCells.sourcedGuids(json(broken)).value())
-        .extracting(P4kSourced::gap)
-        .containsExactly(null, P4kGap.UNREADABLE, P4kGap.UNREADABLE);
-    assertThat(P4kReducedCells.sourcedGuids(json(unreadable)).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedLists.sourcedGuids(json(broken)).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedLists.sourcedGuids(json(unreadable)).gap()).isEqualTo(P4kGap.UNREADABLE);
     assertThat(
-            P4kReducedCells.sourcedGuids(
+            P4kReducedLists.sourcedGuids(
                     json("{'state':'null','value':null,'" + MARKER + "':false}"))
                 .gap())
         .isEqualTo(P4kGap.UNSTATED);
-    assertThat(P4kReducedCells.sourcedGuids(null).gap()).isEqualTo(P4kGap.UNKNOWN);
+    assertThat(P4kReducedLists.sourcedGuids(null).gap()).isEqualTo(P4kGap.UNKNOWN);
   }
 
   private static P4kGap gapOf(String state) {

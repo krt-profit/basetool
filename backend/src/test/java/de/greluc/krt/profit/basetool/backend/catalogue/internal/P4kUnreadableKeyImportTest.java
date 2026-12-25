@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
@@ -39,13 +40,18 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -189,19 +195,21 @@ class P4kUnreadableKeyImportTest {
     assertPortTreeStays(loadout -> loadout.put("entityGuid", "Aurora"));
   }
 
-  @Test
-  void aShipsPortTreeStaysWithoutItsOrigins_whenAnItemOfItsLoadoutIsNoGuid() {
+  @ParameterizedTest
+  @MethodSource("unusablePortValues")
+  void aShipsPortTreeStaysWithoutItsOrigins_whenAValueOfAPortCannotBeUsed(
+      @NotNull String field, @NotNull String value) {
     ShipType titan = storedTitan();
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     final long ports = ports(titan);
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.addPort(P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP), "krt")
-        .put("itemGuid", "Aurora");
+        .set(field, JsonMapper.shared().readTree(value));
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), true);
 
     assertThat(P4kImportRuns.report(changeRepository, result.runId()))
-        .filteredOn(change -> "ports.itemGuid".equals(change.getFieldName()))
+        .filteredOn(change -> ("ports." + field).equals(change.getFieldName()))
         .singleElement()
         .extracting(P4kImportChange::getKind, P4kImportChange::getNewValue)
         .containsExactly(P4kKind.SHIP, "unreadable");
@@ -213,6 +221,16 @@ class P4kUnreadableKeyImportTest {
 
     assertThat(ports(titan)).isEqualTo(ports);
     assertThat(attestedPorts(titan)).isEqualTo(ports);
+  }
+
+  @NotNull
+  private static Stream<Arguments> unusablePortValues() {
+    return Stream.of(
+        arguments("itemGuid", "\"Aurora\""),
+        arguments("minSize", "\"big\""),
+        arguments("types", "5"),
+        arguments("flags", "[5]"),
+        arguments("name", '"' + "x".repeat(256) + '"'));
   }
 
   private long attestedPorts(@NotNull ShipType ship) {

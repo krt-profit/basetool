@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kQuantitie
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.Quality;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -113,6 +114,7 @@ final class P4kBlueprintRecipeReader {
   @NotNull
   P4kSourced<P4kBlueprintRecipe> recipe() {
     P4kBlueprintDto.Tier tier = tier(0);
+    reportUnknown(tier);
     if (tier == null || !tier.givesRecipe()) {
       return P4kSourced.missing(gap(tier));
     }
@@ -162,12 +164,15 @@ final class P4kBlueprintRecipeReader {
     P4kBlueprintDto.Dismantle link = blueprint.dismantle().value();
     Integer tierIndex = link == null ? null : link.tierIndex();
     P4kBlueprintDto.Tier tier = tierIndex == null ? null : tier(tierIndex);
+    if (tierIndex != null && tierIndex > 0) {
+      reportUnknown(tier);
+    }
     if (tier == null || !tier.givesRecipe()) {
       return P4kSourced.missing(gap(tier));
     }
     P4kSourced<Set<UUID>> exclusion = crafting.dismantleExcludedResources();
-    if (exclusion.gap() == P4kGap.UNREADABLE) {
-      return P4kSourced.missing(P4kGap.UNREADABLE);
+    if (exclusion.keepsStored()) {
+      return P4kSourced.missing(Objects.requireNonNull(exclusion.gap()));
     }
     Set<UUID> excluded = Objects.requireNonNullElse(exclusion.value(), Set.of());
     List<CostLine> leaves = new ArrayList<>();
@@ -230,8 +235,8 @@ final class P4kBlueprintRecipeReader {
    * Tells why a tier gives no recipe.
    *
    * @param tier the tier, or {@code null}
-   * @return {@link P4kGap#UNREADABLE} when the catalogue names a cost it does not give, {@link
-   *     P4kGap#UNKNOWN} without the tier or its mandatory cost
+   * @return {@link P4kGap#UNREADABLE} when the catalogue names a cost it does not give or one the
+   *     Basetool does not know, {@link P4kGap#UNKNOWN} without the tier or its mandatory cost
    */
   @NotNull
   private static P4kGap gap(P4kBlueprintDto.@Nullable Tier tier) {
@@ -259,9 +264,6 @@ final class P4kBlueprintRecipeReader {
    */
   private void addGroup(
       @NotNull List<P4kBlueprintRecipe.Group> groups, @NotNull CostLine line, boolean optional) {
-    if (!known(line)) {
-      return;
-    }
     List<CostLine> modifierHolders = new ArrayList<>();
     List<CostLine> leaves = new ArrayList<>();
     collect(line, modifierHolders, leaves);
@@ -292,11 +294,7 @@ final class P4kBlueprintRecipeReader {
       modifierHolders.add(line);
     }
     if (CostLine.SELECT.equals(line.kind())) {
-      for (CostLine option : options(line)) {
-        if (known(option)) {
-          collect(option, modifierHolders, leaves);
-        }
-      }
+      options(line).forEach(option -> collect(option, modifierHolders, leaves));
     } else {
       leaves.add(line);
     }
@@ -317,24 +315,55 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
-   * Whether a cost line has a kind the Basetool knows; an unknown one is reported and maps to
-   * nothing.
+   * Reports what the Basetool does not know about the costs of a tier, which therefore gives no
+   * recipe (REQ-P4K-003).
    *
-   * @param line the cost line
-   * @return {@code true} for a selection, a resource line or an item line
+   * @param tier the tier, or {@code null}
    */
-  private boolean known(@NotNull CostLine line) {
-    String kind = line.kind();
-    if (CostLine.SELECT.equals(kind)
-        || CostLine.RESOURCE.equals(kind)
-        || CostLine.ITEM.equals(kind)) {
-      return true;
+  private void reportUnknown(P4kBlueprintDto.@Nullable Tier tier) {
+    if (tier == null) {
+      return;
     }
-    context
-        .getReport()
-        .unknownValue(P4kKind.BLUEPRINT, blueprint, COST_KIND_FIELD, String.valueOf(kind));
-    return false;
+    Set<UnknownWord> words = new LinkedHashSet<>();
+    collectUnknown(tier.mandatory(), words);
+    if (tier.optional() != null) {
+      tier.optional().forEach(line -> collectUnknown(line, words));
+    }
+    words.forEach(word ->
+        context.getReport().unknownValue(P4kKind.BLUEPRINT, blueprint, word.field(), word.value()));
   }
+
+  private static void collectUnknown(@Nullable CostLine line, @NotNull Set<UnknownWord> words) {
+    if (line == null) {
+      return;
+    }
+    if (line.kind() != null && !line.isKindKnown()) {
+      words.add(new UnknownWord(COST_KIND_FIELD, line.kind()));
+    }
+    P4kBlueprintDto.Position position = line.position();
+    if (position != null && position.root() != null && !position.isRootKnown()) {
+      words.add(new UnknownWord(POSITION_ROOT_FIELD, position.root()));
+    }
+    if (line.modifiers() != null) {
+      line.modifiers().stream()
+          .filter(Objects::nonNull)
+          .map(P4kBlueprintDto.Modifier::ranges)
+          .filter(Objects::nonNull)
+          .flatMap(List::stream)
+          .filter(range -> range != null && !range.isKindKnown())
+          .forEach(
+              range -> words.add(new UnknownWord(RANGE_KIND_FIELD, String.valueOf(range.kind()))));
+    }
+    options(line).forEach(option -> collectUnknown(option, words));
+  }
+
+  /**
+   * A word of a closed set the Basetool does not know.
+   *
+   * @param field the {@code field_name} in the change report
+   * @param value the word
+   */
+  private record UnknownWord(@NotNull String field, @NotNull String value) {}
 
   /**
    * Returns the options of a selection.
@@ -411,8 +440,7 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
-   * Reads the position of a cost line; an unknown root is reported, and a position the catalogue
-   * states incompletely reads as none.
+   * Reads the position of a cost line; one the catalogue states incompletely reads as none.
    *
    * @param line the cost line
    * @return the position, or {@code null}
@@ -428,17 +456,10 @@ final class P4kBlueprintRecipeReader {
       return null;
     }
     BlueprintCostRoot root =
-        switch (position.root()) {
-          case P4kBlueprintDto.Position.MANDATORY -> BlueprintCostRoot.MANDATORY;
-          case P4kBlueprintDto.Position.OPTIONAL -> BlueprintCostRoot.OPTIONAL;
-          default -> {
-            context
-                .getReport()
-                .unknownValue(P4kKind.BLUEPRINT, blueprint, POSITION_ROOT_FIELD, position.root());
-            yield null;
-          }
-        };
-    if (root == null || (root == BlueprintCostRoot.OPTIONAL) != (position.rootIndex() != null)) {
+        P4kBlueprintDto.Position.OPTIONAL.equals(position.root())
+            ? BlueprintCostRoot.OPTIONAL
+            : BlueprintCostRoot.MANDATORY;
+    if ((root == BlueprintCostRoot.OPTIONAL) != (position.rootIndex() != null)) {
       return null;
     }
     return new BlueprintRecipePosition(
@@ -479,7 +500,7 @@ final class P4kBlueprintRecipeReader {
         propertyGuid,
         property == null ? null : propertyKey(property.className()),
         property == null ? null : P4kLocalisedText.enOf(property.name()),
-        first == null ? null : valueKind(first.kind()),
+        first == null || first.kind() == null ? null : valueKind(first.kind()),
         first == null ? null : quality(first.startQuality()),
         last == null ? null : quality(last.endQuality()),
         first == null ? null : first.atStart(),
@@ -488,25 +509,11 @@ final class P4kBlueprintRecipeReader {
         position);
   }
 
-  /**
-   * Maps a range kind; an unknown one is reported and reads as {@code null}.
-   *
-   * @param raw the catalogue's kind
-   * @return the value kind, or {@code null}
-   */
-  @Nullable
-  private BlueprintModifierValueKind valueKind(@Nullable String raw) {
-    if (raw == null) {
-      return null;
-    }
-    return switch (raw) {
-      case Range.MULTIPLIER -> BlueprintModifierValueKind.MULTIPLIER;
-      case Range.ADDITIVE -> BlueprintModifierValueKind.ADDITIVE;
-      default -> {
-        context.getReport().unknownValue(P4kKind.BLUEPRINT, blueprint, RANGE_KIND_FIELD, raw);
-        yield null;
-      }
-    };
+  @NotNull
+  private static BlueprintModifierValueKind valueKind(@NotNull String known) {
+    return Range.ADDITIVE.equals(known)
+        ? BlueprintModifierValueKind.ADDITIVE
+        : BlueprintModifierValueKind.MULTIPLIER;
   }
 
   /**
