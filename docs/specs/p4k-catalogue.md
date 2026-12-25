@@ -16,7 +16,7 @@ the SC Wiki fills gaps and cross-checks, and disagreements are reported, never o
 silence (REQ-DATA-015's `external_sync_report`).
 
 The catalogue's shape is its contract, read and not restated here. The import reads one format
-(ADR-0446): the reduced Basetool catalogue p4kx 0.5.6 and later write with `p4kx catalog
+(ADR-0446): the reduced Basetool catalogue p4kx 0.5.7 and later write with `p4kx catalog
 basetool`, an envelope `{format: "p4kx-basetool-catalog", formatVersion: 1, catalog}` whose
 `catalog` is `schemaVersion` 3 and holds only the datasets the Basetool reads. Field names below
 name the import's model; REQ-P4K-082 says which datasets of the reduced catalogue fill it.
@@ -50,15 +50,15 @@ the page-walking syncs stays REQ-DATA-014; the P4K sweep has its own rule here (
 
 ## Upload and import runs
 
-### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.6 or later that names its Build
+### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.7 or later that names its Build
 
 The upload endpoint reads only the head of the file with a streaming parser and answers `400`
 problem+json, creating no job and storing no payload, when the head is no reduced Basetool
 catalogue (`format` `p4kx-basetool-catalog` and `formatVersion` `1` ahead of `catalog`, whose
 `schemaVersion` is `3`, then its `source` and `exportHealth`), when `source.channel` is not
-`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.6 or later
-wrote it: `source.toolVersion` is a semantic version not older than `0.5.6`, a pre-release of
-0.5.6 counting as older, and `exportHealth.scope` lists the dataset
+`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.7 or later
+wrote it: `source.toolVersion` is a semantic version not older than `0.5.7`, a pre-release of
+0.5.7 counting as older, and `exportHealth.scope` lists the dataset
 `placements.locationInventories`, which marks the reduced profile. A reduced catalogue of an
 older p4kx, or one that names no version, is refused as `schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
 catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
@@ -81,8 +81,8 @@ REQ-OBS-022 and REQ-OBS-023).
   `catalog.schemaVersion` 2 or 4 is a `400` `schema_version`.
 - [x] A reduced catalogue whose `exportHealth.scope` does not list `placements.locationInventories`,
   or that has no scope, is a `400` `schema_version`.
-- [x] A reduced catalogue whose `source.toolVersion` is `0.5.5`, a pre-release of `0.5.6`, no
-  semantic version or absent is a `400` `schema_version`; one of `0.5.7`, `0.6.0` or `1.0.0` is
+- [x] A reduced catalogue whose `source.toolVersion` is `0.5.6`, a pre-release of `0.5.7`, no
+  semantic version or absent is a `400` `schema_version`; one of `0.5.7`, `0.5.8`, `0.6.0` or `1.0.0` is
   accepted.
 - [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
   export health other than `complete` is a `400` `incomplete_export`.
@@ -248,7 +248,7 @@ An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts i
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.7.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableValueImportTest`,
@@ -3419,7 +3419,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.6`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.7`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*

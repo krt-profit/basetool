@@ -64,14 +64,14 @@ class P4kToolVersionTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.6", "0.5.10", "0.6.0", "1.0.0", "0.5.7-rc.1", "0.5.6+local"})
-  void aVersionFrom056On_isRead(String text) {
+  @ValueSource(strings = {"0.5.7", "0.5.10", "0.6.0", "1.0.0", "0.5.8-rc.1", "0.5.7+local"})
+  void aVersionFrom057On_isRead(String text) {
     assertThat(P4kToolVersion.isRead(text)).isTrue();
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.5", "0.5.6-rc.2", "0.4.99", "0.0.0"})
-  void aVersionBefore056_isNotRead(String text) {
+  @ValueSource(strings = {"0.5.6", "0.5.7-rc.2", "0.4.99", "0.0.0"})
+  void aVersionBefore057_isNotRead(String text) {
     assertThat(P4kToolVersion.isRead(text)).isFalse();
   }
 }

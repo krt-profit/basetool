@@ -16,7 +16,7 @@
    "archiveModified": "2026-12-02T14:50:13Z",
    "archiveKey": "given",
    "encryptedEntriesUnread": 0,
-   "toolVersion": "0.5.6",
+   "toolVersion": "0.5.7",
    "exportedAt": "2026-12-14T05:28:42Z"
   },
   "exportHealth": {
@@ -27,6 +27,7 @@
     "configurations.ammoContainers",
     "configurations.attachableModifiers",
     "configurations.blueprintTiers",
+    "configurations.bombs",
     "configurations.cargoLoadingGlobals",
     "configurations.clothing",
     "configurations.craftingGlobal",
@@ -70,6 +71,7 @@
     "definitions.factions",
     "definitions.gameplayProperties",
     "definitions.items",
+    "definitions.jurisdictions",
     "definitions.manufacturers",
     "definitions.missionLocalities",
     "definitions.reputationContexts",
@@ -6762,6 +6764,11 @@
     "selection": "all"
    },
    {
+    "path": "configurations.bombs",
+    "rows": 0,
+    "selection": "bombItems"
+   },
+   {
     "path": "configurations.cargoLoadingGlobals",
     "rows": 1,
     "selection": "all"
@@ -6965,6 +6972,11 @@
     "path": "definitions.items",
     "rows": 16,
     "selection": "all"
+   },
+   {
+    "path": "definitions.jurisdictions",
+    "rows": 0,
+    "selection": "starmapObjectJurisdictions"
    },
    {
     "path": "definitions.manufacturers",
@@ -16582,6 +16594,10 @@
       ]
      }
     ]
+   },
+   "bombs": {
+    "availability": "available",
+    "rows": []
    },
    "cargoLoadingGlobals": {
     "availability": "available",
@@ -28834,6 +28850,10 @@
      }
     ]
    },
+   "jurisdictions": {
+    "availability": "available",
+    "rows": []
+   },
    "manufacturers": {
     "availability": "available",
     "rows": [
@@ -38387,6 +38407,22 @@
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38419,6 +38455,22 @@
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38451,6 +38503,22 @@
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38498,11 +38566,32 @@
           "state": "present",
           "value": 4.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": false
          }
         }
        ],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": 4.0,
         "scu": 4.0,
+        "complete": true,
+        "containsEncryptedSource": null
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": null
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null
        }

@@ -8999,10 +8999,59 @@
               "values": {
                 "allOf": [
                   {
-                    "properties": {
-                      "actionSourceValueOrdinal": {
-                        "anyOf": [
-                          {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "actionSourceValueOrdinal": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "else": {
+                                  "properties": {
+                                    "value": {
+                                      "type": "null"
+                                    }
+                                  }
+                                },
+                                "if": {
+                                  "properties": {
+                                    "state": {
+                                      "const": "present"
+                                    }
+                                  }
+                                },
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "$ref": "#/$defs/SourceValueState"
+                                  },
+                                  "value": true
+                                },
+                                "required": [
+                                  "state",
+                                  "value",
+                                  "containsEncryptedSource"
+                                ],
+                                "then": {
+                                  "properties": {
+                                    "value": {
+                                      "$ref": "#/$defs/DecimalU64"
+                                    }
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "weaponAction": {
                             "additionalProperties": false,
                             "else": {
                               "properties": {
@@ -9038,67 +9087,24 @@
                             "then": {
                               "properties": {
                                 "value": {
-                                  "$ref": "#/$defs/DecimalU64"
+                                  "maximum": 4294967295,
+                                  "minimum": 0,
+                                  "type": "integer"
                                 }
                               }
                             },
                             "type": "object"
-                          },
-                          {
-                            "type": "null"
                           }
-                        ]
-                      },
-                      "weaponAction": {
-                        "additionalProperties": false,
-                        "else": {
-                          "properties": {
-                            "value": {
-                              "type": "null"
-                            }
-                          }
-                        },
-                        "if": {
-                          "properties": {
-                            "state": {
-                              "const": "present"
-                            }
-                          }
-                        },
-                        "properties": {
-                          "containsEncryptedSource": {
-                            "type": [
-                              "boolean",
-                              "null"
-                            ]
-                          },
-                          "state": {
-                            "$ref": "#/$defs/SourceValueState"
-                          },
-                          "value": true
                         },
                         "required": [
-                          "state",
-                          "value",
-                          "containsEncryptedSource"
+                          "weaponAction"
                         ],
-                        "then": {
-                          "properties": {
-                            "value": {
-                              "maximum": 4294967295,
-                              "minimum": 0,
-                              "type": "integer"
-                            }
-                          }
-                        },
                         "type": "object"
                       }
-                    },
-                    "required": [
-                      "weaponAction",
-                      "actionSourceValueOrdinal"
                     ],
-                    "type": "object"
+                    "required": [
+                      "actionSourceValueOrdinal"
+                    ]
                   }
                 ],
                 "properties": {
@@ -9570,10 +9576,59 @@
                             "then": {
                               "properties": {
                                 "value": {
-                                  "properties": {
-                                    "actionSourceValueOrdinal": {
-                                      "anyOf": [
-                                        {
+                                  "allOf": [
+                                    {
+                                      "properties": {
+                                        "actionSourceValueOrdinal": {
+                                          "anyOf": [
+                                            {
+                                              "additionalProperties": false,
+                                              "else": {
+                                                "properties": {
+                                                  "value": {
+                                                    "type": "null"
+                                                  }
+                                                }
+                                              },
+                                              "if": {
+                                                "properties": {
+                                                  "state": {
+                                                    "const": "present"
+                                                  }
+                                                }
+                                              },
+                                              "properties": {
+                                                "containsEncryptedSource": {
+                                                  "type": [
+                                                    "boolean",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "state": {
+                                                  "$ref": "#/$defs/SourceValueState"
+                                                },
+                                                "value": true
+                                              },
+                                              "required": [
+                                                "state",
+                                                "value",
+                                                "containsEncryptedSource"
+                                              ],
+                                              "then": {
+                                                "properties": {
+                                                  "value": {
+                                                    "$ref": "#/$defs/DecimalU64"
+                                                  }
+                                                }
+                                              },
+                                              "type": "object"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "weaponAction": {
                                           "additionalProperties": false,
                                           "else": {
                                             "properties": {
@@ -9609,67 +9664,24 @@
                                           "then": {
                                             "properties": {
                                               "value": {
-                                                "$ref": "#/$defs/DecimalU64"
+                                                "maximum": 4294967295,
+                                                "minimum": 0,
+                                                "type": "integer"
                                               }
                                             }
                                           },
                                           "type": "object"
-                                        },
-                                        {
-                                          "type": "null"
                                         }
-                                      ]
-                                    },
-                                    "weaponAction": {
-                                      "additionalProperties": false,
-                                      "else": {
-                                        "properties": {
-                                          "value": {
-                                            "type": "null"
-                                          }
-                                        }
-                                      },
-                                      "if": {
-                                        "properties": {
-                                          "state": {
-                                            "const": "present"
-                                          }
-                                        }
-                                      },
-                                      "properties": {
-                                        "containsEncryptedSource": {
-                                          "type": [
-                                            "boolean",
-                                            "null"
-                                          ]
-                                        },
-                                        "state": {
-                                          "$ref": "#/$defs/SourceValueState"
-                                        },
-                                        "value": true
                                       },
                                       "required": [
-                                        "state",
-                                        "value",
-                                        "containsEncryptedSource"
+                                        "weaponAction"
                                       ],
-                                      "then": {
-                                        "properties": {
-                                          "value": {
-                                            "maximum": 4294967295,
-                                            "minimum": 0,
-                                            "type": "integer"
-                                          }
-                                        }
-                                      },
                                       "type": "object"
                                     }
-                                  },
-                                  "required": [
-                                    "weaponAction",
-                                    "actionSourceValueOrdinal"
                                   ],
-                                  "type": "object"
+                                  "required": [
+                                    "actionSourceValueOrdinal"
+                                  ]
                                 }
                               }
                             },
@@ -11427,6 +11439,425 @@
         }
       }
     },
+    "BasetoolSequenceInputs": {
+      "properties": {
+        "mode": {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "const": "present"
+              }
+            }
+          },
+          "properties": {
+            "containsEncryptedSource": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "state": {
+              "$ref": "#/$defs/SourceValueState"
+            },
+            "value": true
+          },
+          "required": [
+            "state",
+            "value",
+            "containsEncryptedSource"
+          ],
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          "type": "object"
+        },
+        "sequenceEntries": {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "const": "present"
+              }
+            }
+          },
+          "properties": {
+            "containsEncryptedSource": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "state": {
+              "$ref": "#/$defs/SourceValueState"
+            },
+            "value": true
+          },
+          "required": [
+            "state",
+            "value",
+            "containsEncryptedSource"
+          ],
+          "then": {
+            "properties": {
+              "value": {
+                "items": {
+                  "additionalProperties": false,
+                  "else": {
+                    "properties": {
+                      "value": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "properties": {
+                    "containsEncryptedSource": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "$ref": "#/$defs/SourceValueState"
+                    },
+                    "value": true
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ],
+                  "then": {
+                    "properties": {
+                      "value": {
+                        "allOf": [
+                          {
+                            "properties": {
+                              "actionSourceValueOrdinal": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": true
+                                    },
+                                    "required": [
+                                      "state",
+                                      "value",
+                                      "containsEncryptedSource"
+                                    ],
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "$ref": "#/$defs/DecimalU64"
+                                        }
+                                      }
+                                    },
+                                    "type": "object"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "weaponAction": {
+                                "additionalProperties": false,
+                                "else": {
+                                  "properties": {
+                                    "value": {
+                                      "type": "null"
+                                    }
+                                  }
+                                },
+                                "if": {
+                                  "properties": {
+                                    "state": {
+                                      "const": "present"
+                                    }
+                                  }
+                                },
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "$ref": "#/$defs/SourceValueState"
+                                  },
+                                  "value": true
+                                },
+                                "required": [
+                                  "state",
+                                  "value",
+                                  "containsEncryptedSource"
+                                ],
+                                "then": {
+                                  "properties": {
+                                    "value": {
+                                      "maximum": 4294967295,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  }
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "weaponAction"
+                            ],
+                            "type": "object"
+                          }
+                        ],
+                        "dependentRequired": {
+                          "delay": [
+                            "unit",
+                            "repetitions",
+                            "actionSourceValueOrdinal"
+                          ],
+                          "repetitions": [
+                            "delay",
+                            "unit"
+                          ],
+                          "unit": [
+                            "delay",
+                            "repetitions"
+                          ]
+                        },
+                        "properties": {
+                          "delay": {
+                            "additionalProperties": false,
+                            "else": {
+                              "properties": {
+                                "value": {
+                                  "type": "null"
+                                }
+                              }
+                            },
+                            "if": {
+                              "properties": {
+                                "state": {
+                                  "const": "present"
+                                }
+                              }
+                            },
+                            "properties": {
+                              "containsEncryptedSource": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "$ref": "#/$defs/SourceValueState"
+                              },
+                              "value": true
+                            },
+                            "required": [
+                              "state",
+                              "value",
+                              "containsEncryptedSource"
+                            ],
+                            "then": {
+                              "properties": {
+                                "value": {
+                                  "else": {
+                                    "not": {
+                                      "required": [
+                                        "nonFinite"
+                                      ]
+                                    }
+                                  },
+                                  "if": {
+                                    "properties": {
+                                      "finite": {
+                                        "type": "null"
+                                      }
+                                    }
+                                  },
+                                  "properties": {
+                                    "finite": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "nonFinite": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "const": "f32"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "finite"
+                                  ],
+                                  "then": {
+                                    "required": [
+                                      "nonFinite"
+                                    ]
+                                  },
+                                  "type": "object"
+                                }
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "repetitions": {
+                            "additionalProperties": false,
+                            "else": {
+                              "properties": {
+                                "value": {
+                                  "type": "null"
+                                }
+                              }
+                            },
+                            "if": {
+                              "properties": {
+                                "state": {
+                                  "const": "present"
+                                }
+                              }
+                            },
+                            "properties": {
+                              "containsEncryptedSource": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "$ref": "#/$defs/SourceValueState"
+                              },
+                              "value": true
+                            },
+                            "required": [
+                              "state",
+                              "value",
+                              "containsEncryptedSource"
+                            ],
+                            "then": {
+                              "properties": {
+                                "value": {
+                                  "maximum": 2147483647,
+                                  "minimum": -2147483648,
+                                  "type": "integer"
+                                }
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "unit": {
+                            "additionalProperties": false,
+                            "else": {
+                              "properties": {
+                                "value": {
+                                  "type": "null"
+                                }
+                              }
+                            },
+                            "if": {
+                              "properties": {
+                                "state": {
+                                  "const": "present"
+                                }
+                              }
+                            },
+                            "properties": {
+                              "containsEncryptedSource": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "$ref": "#/$defs/SourceValueState"
+                              },
+                              "value": true
+                            },
+                            "required": [
+                              "state",
+                              "value",
+                              "containsEncryptedSource"
+                            ],
+                            "then": {
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "mode",
+        "sequenceEntries"
+      ],
+      "type": "object"
+    },
     "BuildSource": {
       "description": "The Build of the Archive.",
       "properties": {
@@ -12050,6 +12481,1153 @@
           "oneOf": [
             {
               "allOf": [
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "bombs": true
+                      },
+                      "required": [
+                        "bombs"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "definitions": {
+                      "properties": {
+                        "jurisdictions": true
+                      },
+                      "required": [
+                        "jurisdictions"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "definitions"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "ifcs": true
+                      },
+                      "required": [
+                        "ifcs"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "thrusters": true
+                      },
+                      "required": [
+                        "thrusters"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "turretHealth": true
+                      },
+                      "required": [
+                        "turretHealth"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "declarations": {
+                      "properties": {
+                        "resourceNetworkLinks": true
+                      },
+                      "required": [
+                        "resourceNetworkLinks"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "declarations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "definitions": {
+                      "properties": {
+                        "resourceNetworkGlobals": true
+                      },
+                      "required": [
+                        "resourceNetworkGlobals"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "definitions"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "ammoContainers": true
+                      },
+                      "required": [
+                        "ammoContainers"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "miningLasers": true
+                      },
+                      "required": [
+                        "miningLasers"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "explosives": true
+                      },
+                      "required": [
+                        "explosives"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "missileConfigurations": true
+                      },
+                      "required": [
+                        "missileConfigurations"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "configurations": {
+                      "properties": {
+                        "resourceContainers": true
+                      },
+                      "required": [
+                        "resourceContainers"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configurations"
+                  ]
+                },
+                {
+                  "properties": {
+                    "definitions": {
+                      "properties": {
+                        "missionLocalities": true
+                      },
+                      "required": [
+                        "missionLocalities"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "definitions"
+                  ]
+                },
+                {
+                  "properties": {
+                    "placements": {
+                      "properties": {
+                        "locationInventories": true
+                      },
+                      "required": [
+                        "locationInventories"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "placements"
+                  ]
+                }
+              ],
+              "properties": {
+                "completeness": {
+                  "items": false,
+                  "minItems": 79,
+                  "prefixItems": [
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.ammoContainers"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.attachableModifiers"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.blueprintTiers"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.bombs"
+                        },
+                        "selection": {
+                          "const": "bombItems"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.cargoLoadingGlobals"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.clothing"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.craftingGlobal"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.durability"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.explosives"
+                        },
+                        "selection": {
+                          "const": "missileItems"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.facilities"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.ifcs"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.itemAttachmentConstraints"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.itemPorts"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.itemRadars"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.jumpPointConfigurations"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.miningLasers"
+                        },
+                        "selection": {
+                          "const": "miningLaserItems"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.missileConfigurations"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.missionBoards"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.quantumDrives"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.resourceComponents"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.resourceContainers"
+                        },
+                        "selection": {
+                          "const": "fuelTankOwners"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.shieldGenerators"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.shopCommodityGlobals"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.suitArmor"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.thrusters"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.turretHealth"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.vehicleArmor"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "configurations.weaponActions"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "contractScenarios"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "declarations.blueprintRewardSources"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "declarations.resourceGroupMembers"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "declarations.resourceNetworkLinks"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "declarations.shopInventoryResolution"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.ammoDefinitions"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.blueprintCategories"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.blueprintPools"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.blueprints"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.commodities"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.contractScopes"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.damageResistanceMacros"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.dismantleProcesses"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.factionReputations"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.factions"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.gameplayProperties"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.items"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.jurisdictions"
+                        },
+                        "selection": {
+                          "const": "starmapObjectJurisdictions"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.manufacturers"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.missionLocalities"
+                        },
+                        "selection": {
+                          "const": "contractLocalities"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.reputationContexts"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.reputationPerks"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.reputationScopes"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.reputationStandings"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.resourceGroups"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.resourceNetworkGlobals"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.resourceTypes"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.shopInventories"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.starmapAmenities"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.starmapObjects"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "definitions.starmapTypes"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "items"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "loadouts"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "paints"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "placements.facilityInstances"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "placements.jumpEndpoints"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "placements.locationInventories"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "placements.starmapPlacements"
+                        },
+                        "selection": {
+                          "const": "boundStarmapObjects"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.blueprintPoolWeights"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.blueprintPresentation"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.commodityPresentation"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.contracts"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.jumpConnections"
+                        },
+                        "rows": {
+                          "const": 0
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.missionTitles"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.resourceGroupParents"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.shipBaseFacts"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.weaponCombatBases"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "projections.weaponProjectileAmmoSelections"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "shipStoreSlugs"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "ships"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "path": {
+                          "const": "shops"
+                        },
+                        "selection": {
+                          "const": "all"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "exportHealth": {
+                  "properties": {
+                    "scope": {
+                      "const": [
+                        "completeness",
+                        "configurations",
+                        "configurations.ammoContainers",
+                        "configurations.attachableModifiers",
+                        "configurations.blueprintTiers",
+                        "configurations.bombs",
+                        "configurations.cargoLoadingGlobals",
+                        "configurations.clothing",
+                        "configurations.craftingGlobal",
+                        "configurations.durability",
+                        "configurations.explosives",
+                        "configurations.facilities",
+                        "configurations.ifcs",
+                        "configurations.itemAttachmentConstraints",
+                        "configurations.itemPorts",
+                        "configurations.itemRadars",
+                        "configurations.jumpPointConfigurations",
+                        "configurations.miningLasers",
+                        "configurations.missileConfigurations",
+                        "configurations.missionBoards",
+                        "configurations.quantumDrives",
+                        "configurations.resourceComponents",
+                        "configurations.resourceContainers",
+                        "configurations.shieldGenerators",
+                        "configurations.shopCommodityGlobals",
+                        "configurations.suitArmor",
+                        "configurations.thrusters",
+                        "configurations.turretHealth",
+                        "configurations.vehicleArmor",
+                        "configurations.weaponActions",
+                        "contractScenarios",
+                        "declarations",
+                        "declarations.blueprintRewardSources",
+                        "declarations.resourceGroupMembers",
+                        "declarations.resourceNetworkLinks",
+                        "declarations.shopInventoryResolution",
+                        "definitions",
+                        "definitions.ammoDefinitions",
+                        "definitions.blueprintCategories",
+                        "definitions.blueprintPools",
+                        "definitions.blueprints",
+                        "definitions.commodities",
+                        "definitions.contractScopes",
+                        "definitions.damageResistanceMacros",
+                        "definitions.dismantleProcesses",
+                        "definitions.factionReputations",
+                        "definitions.factions",
+                        "definitions.gameplayProperties",
+                        "definitions.items",
+                        "definitions.jurisdictions",
+                        "definitions.manufacturers",
+                        "definitions.missionLocalities",
+                        "definitions.reputationContexts",
+                        "definitions.reputationPerks",
+                        "definitions.reputationScopes",
+                        "definitions.reputationStandings",
+                        "definitions.resourceGroups",
+                        "definitions.resourceNetworkGlobals",
+                        "definitions.resourceTypes",
+                        "definitions.shopInventories",
+                        "definitions.starmapAmenities",
+                        "definitions.starmapObjects",
+                        "definitions.starmapTypes",
+                        "exportHealth",
+                        "items",
+                        "loadouts",
+                        "paints",
+                        "placements",
+                        "placements.facilityInstances",
+                        "placements.jumpEndpoints",
+                        "placements.locationInventories",
+                        "placements.starmapPlacements",
+                        "projections",
+                        "projections.blueprintPoolWeights",
+                        "projections.blueprintPresentation",
+                        "projections.commodityPresentation",
+                        "projections.contracts",
+                        "projections.jumpConnections",
+                        "projections.missionTitles",
+                        "projections.resourceGroupParents",
+                        "projections.shipBaseFacts",
+                        "projections.weaponCombatBases",
+                        "projections.weaponProjectileAmmoSelections",
+                        "schemaVersion",
+                        "shipStorePledges",
+                        "shipStoreSlugs",
+                        "ships",
+                        "shops",
+                        "source",
+                        "texts"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "allOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "configurations": {
+                        "properties": {
+                          "bombs": true
+                        },
+                        "required": [
+                          "bombs"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "configurations"
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "definitions": {
+                        "properties": {
+                          "jurisdictions": true
+                        },
+                        "required": [
+                          "jurisdictions"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "definitions"
+                    ]
+                  }
+                },
                 {
                   "properties": {
                     "configurations": {
@@ -13116,6 +14694,40 @@
                     "properties": {
                       "configurations": {
                         "properties": {
+                          "bombs": true
+                        },
+                        "required": [
+                          "bombs"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "configurations"
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "definitions": {
+                        "properties": {
+                          "jurisdictions": true
+                        },
+                        "required": [
+                          "jurisdictions"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "definitions"
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "configurations": {
+                        "properties": {
                           "ifcs": true
                         },
                         "required": [
@@ -14132,6 +15744,40 @@
                     "properties": {
                       "configurations": {
                         "properties": {
+                          "bombs": true
+                        },
+                        "required": [
+                          "bombs"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "configurations"
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "definitions": {
+                        "properties": {
+                          "jurisdictions": true
+                        },
+                        "required": [
+                          "jurisdictions"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "definitions"
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "configurations": {
+                        "properties": {
                           "ifcs": true
                         },
                         "required": [
@@ -15089,6 +16735,40 @@
             },
             {
               "allOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "configurations": {
+                        "properties": {
+                          "bombs": true
+                        },
+                        "required": [
+                          "bombs"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "configurations"
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "definitions": {
+                        "properties": {
+                          "jurisdictions": true
+                        },
+                        "required": [
+                          "jurisdictions"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "definitions"
+                    ]
+                  }
+                },
                 {
                   "not": {
                     "properties": {
@@ -16121,6 +17801,9 @@
             "blueprintTiers": {
               "$ref": "#/$defs/BasetoolDatasetTable"
             },
+            "bombs": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
             "cargoLoadingGlobals": {
               "$ref": "#/$defs/BasetoolDatasetTable"
             },
@@ -16217,27 +17900,54 @@
                             "items": {
                               "properties": {
                                 "kind": {
-                                  "if": {
-                                    "properties": {
-                                      "type": {
-                                        "const": "beam"
+                                  "allOf": [
+                                    {
+                                      "if": {
+                                        "properties": {
+                                          "type": {
+                                            "const": "beam"
+                                          }
+                                        },
+                                        "required": [
+                                          "type"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "then": {
+                                        "properties": {
+                                          "value": {
+                                            "$ref": "#/$defs/BasetoolBeamInputs"
+                                          }
+                                        },
+                                        "required": [
+                                          "value"
+                                        ]
                                       }
                                     },
-                                    "required": [
-                                      "type"
-                                    ],
-                                    "type": "object"
-                                  },
-                                  "then": {
-                                    "properties": {
-                                      "value": {
-                                        "$ref": "#/$defs/BasetoolBeamInputs"
+                                    {
+                                      "if": {
+                                        "properties": {
+                                          "type": {
+                                            "const": "sequence"
+                                          }
+                                        },
+                                        "required": [
+                                          "type"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "then": {
+                                        "properties": {
+                                          "value": {
+                                            "$ref": "#/$defs/BasetoolSequenceInputs"
+                                          }
+                                        },
+                                        "required": [
+                                          "value"
+                                        ]
                                       }
-                                    },
-                                    "required": [
-                                      "value"
-                                    ]
-                                  }
+                                    }
+                                  ]
                                 }
                               }
                             },
@@ -16593,6 +18303,9 @@
                   }
                 }
               ]
+            },
+            "jurisdictions": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
             },
             "manufacturers": {
               "$ref": "#/$defs/BasetoolDatasetTable"
