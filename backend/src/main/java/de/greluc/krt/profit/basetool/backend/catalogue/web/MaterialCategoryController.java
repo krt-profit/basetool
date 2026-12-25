@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategoryDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryService;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryService;
 import java.util.List;
 import java.util.UUID;

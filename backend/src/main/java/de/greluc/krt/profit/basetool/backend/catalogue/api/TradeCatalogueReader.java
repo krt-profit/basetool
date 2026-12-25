@@ -87,6 +87,16 @@ public interface TradeCatalogueReader {
   Set<UUID> resourceGroupIds();
 
   /**
+   * Reads the groups a member picks commodities by: those with a commodity a visible terminal
+   * trades, in the group itself or in a subgroup.
+   *
+   * @return the groups, each followed by its subgroups
+   */
+  @NotNull
+  @Unmodifiable
+  List<TradingCategoryDto> tradingCategories();
+
+  /**
    * Reads every commodity the pickers offer.
    *
    * @return the commodities, in no particular order

@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategoryDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryService;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryService;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.MaterialCategoryController;
 import java.util.Arrays;

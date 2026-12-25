@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
@@ -104,7 +105,9 @@ public final class RandomRoutes {
         random.nextDouble(900),
         random.nextDouble(900),
         random.nextDouble(900),
-        Set.of(StopEstimate.values()[0]));
+        Set.of(StopEstimate.values()[0]),
+        Set.of(LoadingMode.values()[0]),
+        random.nextLong(100_000));
   }
 
   private TradeRouteTrade trade() {
@@ -130,7 +133,7 @@ public final class RandomRoutes {
         true,
         3,
         object.scale().steps().stream()
-            .map(step -> new RatingShare(step, new BigDecimal("20.0")))
+            .map(step -> new RatingShare(step, new BigDecimal("20")))
             .toList());
   }
 
