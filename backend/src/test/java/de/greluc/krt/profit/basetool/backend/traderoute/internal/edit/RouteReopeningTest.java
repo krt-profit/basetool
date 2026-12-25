@@ -256,7 +256,11 @@ class RouteReopeningTest {
     return new RouteReopening(
             budget,
             fleet,
-            new EditPreparation(new JobRoutes(jobs), today.resolver(properties, fleet), properties),
+            new EditPreparation(
+                new JobRoutes(jobs),
+                new FlightOnDesk(),
+                today.resolver(properties, fleet),
+                properties),
             new RouteEditComputation(
                 new RouteComputation(properties),
                 describer,

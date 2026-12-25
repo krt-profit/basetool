@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TerminalRules;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -72,6 +73,9 @@ final class StopViolations {
   @NotNull
   private Set<StopViolation> brokenAt(int position, @NotNull List<UUID> stops) {
     UUID terminal = stops.get(position);
+    if (terminal.equals(Underway.ABOARD)) {
+      return Set.of();
+    }
     Set<StopViolation> broken =
         rules.brokenBy(Objects.requireNonNull(terminals.get(terminal), "a stop is a terminal"));
     if (request.excludedTerminalIds().contains(terminal)) {

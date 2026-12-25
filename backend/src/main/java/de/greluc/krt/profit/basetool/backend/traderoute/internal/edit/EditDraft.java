@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -48,13 +50,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param marks what the member found sold out or unwanted on them
  * @param removed the terminals the member took off the route and did not ask for again
  * @param base the route the edit starts from, or {@code null} without one
+ * @param flight the flight whose route that is, or {@code null} outside a flight
  */
 record EditDraft(
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<EditedStop> stops,
     @NotNull @Unmodifiable List<RouteMark> marks,
     @NotNull @Unmodifiable Set<UUID> removed,
-    @Nullable TradeRoute base) {
+    @Nullable TradeRoute base,
+    @With @Nullable FlightBase flight) {
 
   /** Copies the lists. */
   EditDraft {
@@ -82,6 +86,7 @@ record EditDraft(
         stops,
         givenMarks(edit, stops),
         staysOff(Objects.requireNonNullElse(edit.removedTerminalIds(), Set.of()), request, stops),
+        null,
         null);
   }
 
@@ -117,7 +122,13 @@ record EditDraft(
         new HashSet<>(
             Objects.requireNonNullElse(edit.removedTerminalIds(), base.removedTerminalIds()));
     removed.addAll(before.keySet());
-    return new EditDraft(changed, stops, marks, staysOff(removed, changed, stops), base);
+    return new EditDraft(changed, stops, marks, staysOff(removed, changed, stops), base, null);
+  }
+
+  /** Puts the same edit on other stops under another request. */
+  @NotNull
+  EditDraft on(@NotNull RouteRequest other, @NotNull List<EditedStop> others) {
+    return new EditDraft(other, others, marks, removed, base, flight);
   }
 
   /** Leaves out what is a stop again or what the request names. */

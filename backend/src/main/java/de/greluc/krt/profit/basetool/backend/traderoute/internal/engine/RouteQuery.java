@@ -62,7 +62,7 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 public record RouteQuery(
     @NotNull @Unmodifiable List<RouteShip> ships,
-    int maxStops,
+    @With int maxStops,
     boolean roundTrip,
     @Nullable UUID startTerminalId,
     @Nullable UUID endTerminalId,

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopSequenceText;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -37,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRat
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.PlannedStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
@@ -68,9 +70,46 @@ import org.springframework.stereotype.Component;
 public class RouteDescriber {
 
   private static final int CENTS = 2;
+  private static final long HUNDREDTHS = 100;
   private static final BigDecimal SECONDS_PER_HOUR = BigDecimal.valueOf(3_600);
 
+  /** The landing that hands over the cargo aboard; the join with the done stops drops it. */
+  private static final TradeRouteStop ABOARD =
+      new TradeRouteStop(
+          Underway.ABOARD,
+          "",
+          null,
+          null,
+          null,
+          null,
+          LocationKind.OTHER,
+          null,
+          null,
+          Set.of(),
+          false,
+          false,
+          List.of(),
+          0,
+          0,
+          0,
+          Set.of());
+
   private final TradeCatalogueLabels labels;
+
+  /**
+   * Writes the stops of a route as its title.
+   *
+   * @param stops the stops, a round trip's return included
+   * @return the title
+   */
+  @NotNull
+  public static String titleOf(@NotNull List<TradeRouteStop> stops) {
+    return StopSequenceText.of(
+        stops.stream()
+            .map(stop -> Objects.requireNonNullElse(stop.placeName(), stop.terminalName()))
+            .toList(),
+        StopSequenceText.DISPLAY_BUDGET);
+  }
 
   /**
    * Describes some routes.
@@ -108,11 +147,7 @@ public class RouteDescriber {
     OptionalDouble duration = plan.seconds();
     Double seconds = duration.isPresent() ? duration.getAsDouble() : null;
     return new TradeRoute(
-        StopSequenceText.of(
-            stops.stream()
-                .map(stop -> Objects.requireNonNullElse(stop.placeName(), stop.terminalName()))
-                .toList(),
-            StopSequenceText.DISPLAY_BUDGET),
+        titleOf(stops),
         money(plan.profit()),
         seconds,
         perHour(plan.profit(), seconds),
@@ -138,6 +173,9 @@ public class RouteDescriber {
       @NotNull Set<StopViolation> violations,
       @NotNull RouteSnapshot snapshot,
       @NotNull RouteNames names) {
+    if (stop.terminalId().equals(Underway.ABOARD)) {
+      return ABOARD;
+    }
     TradeTerminalLabel label = names.terminal(stop.terminalId());
     RouteTerminal terminal = Objects.requireNonNull(snapshot.terminals().get(stop.terminalId()));
     RouteRatings ratings = snapshot.ratings();
@@ -307,6 +345,36 @@ public class RouteDescriber {
   }
 
   /**
+   * Turns an amount in aUEC into hundredths.
+   *
+   * @param amount the amount, exact to the hundredth
+   * @return the hundredths of an aUEC
+   */
+  public static long hundredths(@NotNull BigDecimal amount) {
+    return amount.movePointRight(CENTS).longValueExact();
+  }
+
+  /**
+   * Turns whole aUEC into hundredths.
+   *
+   * @param amount the aUEC
+   * @return the hundredths of an aUEC
+   */
+  public static long hundredths(long amount) {
+    return Math.multiplyExact(amount, HUNDREDTHS);
+  }
+
+  /**
+   * Rounds down to whole aUEC.
+   *
+   * @param hundredths hundredths of an aUEC
+   * @return the aUEC
+   */
+  public static long wholeAuec(long hundredths) {
+    return Math.floorDiv(hundredths, HUNDREDTHS);
+  }
+
+  /**
    * Divides a profit by the hours it takes.
    *
    * @param hundredths the profit in hundredths of an aUEC
@@ -314,7 +382,7 @@ public class RouteDescriber {
    * @return aUEC per hour, or {@code null} without a duration
    */
   @Nullable
-  static BigDecimal perHour(long hundredths, @Nullable Double seconds) {
+  public static BigDecimal perHour(long hundredths, @Nullable Double seconds) {
     if (seconds == null || seconds <= 0) {
       return null;
     }

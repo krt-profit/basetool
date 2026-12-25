@@ -32,16 +32,19 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputatio
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputationResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TravelLegTimes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.CandidateQuestion;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.CandidateSearch;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ExtraTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.HeldLots;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.PlannedStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteEditor;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.StopSuggestion;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.WantedLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -114,22 +117,40 @@ class RouteEditComputation {
       @NotNull Consumer<Supplier<TradeRouteResult>> improved,
       @NotNull BooleanSupplier stopped) {
     List<UUID> stops = edit.inputs().terminalIds();
+    TravelLegTimes legs = TravelLegTimes.of(edit.request());
     RouteComputationResult found =
         computation.optimise(
             edit.request(),
             stops,
-            route -> improved.accept(() -> resultOf(edit, List.of(route))),
+            route -> improved.accept(() -> resultOf(edit, List.of(returned(edit, route, legs)))),
             stopped);
     if (!found.routes().isEmpty()) {
-      return outcomeOf(edit, found.routes(), found.complete());
+      return outcomeOf(
+          edit,
+          found.routes().stream().map(route -> returned(edit, route, legs)).toList(),
+          found.complete());
     }
-    TravelLegTimes legs = TravelLegTimes.of(edit.request());
     return outcomeOf(
         edit,
         edit.sequence().isOpen(legs)
             ? List.of(ComputedRoute.of(editorOf(edit, legs, stops).replan(), legs))
             : List.of(),
         found.complete());
+  }
+
+  /** Lets a found route return to its first stop when the search had to leave that out. */
+  @NotNull
+  private static ComputedRoute returned(
+      @NotNull PreparedEdit edit, @NotNull ComputedRoute found, @NotNull TravelLegTimes legs) {
+    if (!edit.returnsApart()) {
+      return found;
+    }
+    List<UUID> stops =
+        found.plan().stops().stream()
+            .map(PlannedStop::terminalId)
+            .collect(Collectors.toCollection(ArrayList::new));
+    stops.add(stops.get(Underway.NEXT_LANDING));
+    return ComputedRoute.of(editorOf(edit, legs, stops).replan(), legs);
   }
 
   /**
@@ -183,7 +204,7 @@ class RouteEditComputation {
             edit.request().data().version(),
             List.of(),
             null,
-            choices.describe(found, sequence),
+            choices.describe(found, edit),
             null,
             null),
         !stopped.getAsBoolean(),
@@ -212,7 +233,8 @@ class RouteEditComputation {
     }
     RoutePlan plan = editorOf(edit, legs, inputs.terminalIds()).replan();
     return TradeRouteFigures.of(
-        describer.describe(List.of(ComputedRoute.of(plan, legs)), edit.request()).getFirst());
+        edit.shown(
+            describer.describe(List.of(ComputedRoute.of(plan, legs)), edit.request()).getFirst()));
   }
 
   @NotNull
@@ -236,10 +258,11 @@ class RouteEditComputation {
 
   /** Marks what the member did to the stops and compares the cargo with the one before. */
   @NotNull
-  private TradeRoute withEdits(@NotNull TradeRoute route, @NotNull PreparedEdit edit) {
+  private TradeRoute withEdits(@NotNull TradeRoute computed, @NotNull PreparedEdit edit) {
     EditInputs inputs = edit.inputs();
+    TradeRoute route = edit.shown(computed);
     Map<UUID, EditedStop> edited =
-        inputs.stops().stream()
+        edit.shownStops().stream()
             .collect(Collectors.toMap(EditedStop::terminalId, Function.identity()));
     int own = route.ownStops().size();
     List<TradeRouteStop> stops =
@@ -258,26 +281,30 @@ class RouteEditComputation {
         .withMarks(
             inputs.marks().stream().filter(mark -> present.contains(mark.terminalId())).toList())
         .withRemovedTerminalIds(inputs.removed())
-        .withChange(changeOf(route, edit));
+        .withChange(changeOf(route, computed, edit));
   }
 
   @Nullable
-  private TradeRouteChange changeOf(@NotNull TradeRoute route, @NotNull PreparedEdit edit) {
+  private TradeRouteChange changeOf(
+      @NotNull TradeRoute shown, @NotNull TradeRoute computed, @NotNull PreparedEdit edit) {
     EditInputs inputs = edit.inputs();
     if (inputs.before() == null) {
       return null;
     }
-    StopSequence sequence = StopSequence.of(route);
+    StopSequence sequence = StopSequence.of(computed);
     RouteEditor editor = editorOf(edit, TravelLegTimes.of(edit.request()), sequence.terminalIds());
     boolean kept = inputs.mode() == RouteCargoMode.KEEP;
     return new TradeRouteChange(
         kept,
         inputs.before(),
         differ.compare(
-            inputs.planned(),
-            PlannedTrade.of(route),
+            edit.shownPlanned(),
+            PlannedTrade.of(shown),
             kept,
-            trade -> sequence.place(trade).filter(editor::isOffered).isPresent()));
+            trade ->
+                edit.computed(trade)
+                    .flatMap(planned -> sequence.place(planned).stream())
+                    .anyMatch(editor::isOffered)));
   }
 
   @NotNull

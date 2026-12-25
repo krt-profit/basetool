@@ -46,16 +46,24 @@ public class JobRoutes {
    */
   @NotNull
   public JobRoute read(@NotNull RouteBase base, @NotNull JobOwner owner) {
+    if (base.jobId() == null || base.routeIndex() == null) {
+      throw notUsable();
+    }
     RouteJob job = jobs.read(base.jobId(), owner);
     TradeRouteResult result = job.result();
     if (!job.kind().yieldsRoutes()
         || !job.status().isEnded()
         || result == null
         || base.routeIndex() >= result.routes().size()) {
-      throw new TradeRouteProblemException(
-          TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.edit.base");
+      throw notUsable();
     }
     return new JobRoute(
         job.request(), job.ships(), result.routes().get(base.routeIndex()), result.dataVersion());
+  }
+
+  @NotNull
+  private static TradeRouteProblemException notUsable() {
+    return new TradeRouteProblemException(
+        TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.edit.base");
   }
 }

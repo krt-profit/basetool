@@ -80,7 +80,16 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_HOLD_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
 
   /** The member keeps as many saved routes as a member may. */
-  TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT);
+  TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT),
+
+  /** The member flies no route (REQ-TRADE-135). */
+  TRADE_ROUTE_NO_FLIGHT(HttpStatus.NOT_FOUND),
+
+  /** The member flies another route already (REQ-TRADE-135). */
+  TRADE_ROUTE_FLIGHT_RUNNING(HttpStatus.CONFLICT),
+
+  /** The flight changed while an edit of it was computed (REQ-TRADE-146). */
+  TRADE_ROUTE_FLIGHT_CHANGED(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

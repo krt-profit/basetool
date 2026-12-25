@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputatio
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
@@ -70,10 +71,18 @@ final class EditDesk {
   private boolean stopping;
 
   EditDesk(RouteWorld world) {
-    this(world, BoundProperties.defaults(TradeRouteProperties.class));
+    this(world, new FlightOnDesk());
+  }
+
+  EditDesk(RouteWorld world, FlightRoutes flights) {
+    this(world, flights, BoundProperties.defaults(TradeRouteProperties.class));
   }
 
   EditDesk(RouteWorld world, TradeRouteProperties properties) {
+    this(world, new FlightOnDesk(), properties);
+  }
+
+  private EditDesk(RouteWorld world, FlightRoutes flights, TradeRouteProperties properties) {
     RouteJobs jobs = mock(RouteJobs.class);
     when(jobs.read(any(), any())).thenAnswer(call -> read(call.getArgument(0)));
     when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
@@ -82,12 +91,14 @@ final class EditDesk {
     edits =
         new RouteEdits(
             mock(JobBudget.class),
-            new EditPreparation(new JobRoutes(jobs), world.resolver(properties), properties),
+            new EditPreparation(
+                new JobRoutes(jobs), flights, world.resolver(properties), properties),
             new RouteEditComputation(
                 new RouteComputation(properties),
                 describer,
                 differ,
                 new StopChoices(describer, differ, world)),
+            flights,
             jobs);
   }
 
@@ -160,8 +171,12 @@ final class EditDesk {
 
   /** Adds alternatives to the cargo. */
   RouteJob take(RouteJob base, RouteTakenTrade... taken) {
-    return edits.replan(
-        new RouteReplanRequest(onto(base), RouteCargoMode.ADD, List.of(taken)), OWNER);
+    return take(onto(base), taken);
+  }
+
+  /** Adds alternatives to the cargo of an edit's route. */
+  RouteJob take(RouteEdit edit, RouteTakenTrade... taken) {
+    return edits.replan(new RouteReplanRequest(edit, RouteCargoMode.ADD, List.of(taken)), OWNER);
   }
 
   /** Searches better stops around the pinned ones. */

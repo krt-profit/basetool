@@ -61,4 +61,37 @@ public record TradeRouteTrade(
   public TradeRouteTrade {
     scuPerShip = List.copyOf(scuPerShip);
   }
+
+  /**
+   * Replaces how much is traded at which price.
+   *
+   * @param perShip how much each ship trades
+   * @param paid the price per SCU
+   * @return the trade with these amounts
+   */
+  @NotNull
+  public TradeRouteTrade withAmounts(@NotNull List<Integer> perShip, @NotNull BigDecimal paid) {
+    return new TradeRouteTrade(
+        commodityId,
+        commodityName,
+        side,
+        perShip.stream().mapToInt(Integer::intValue).sum(),
+        perShip,
+        paid,
+        offeredScu,
+        age,
+        reportedAt,
+        likely,
+        availability);
+  }
+
+  /**
+   * Compares what is traded.
+   *
+   * @param other another trade at the same stop
+   * @return whether both buy or both sell the same commodity
+   */
+  public boolean isLike(@NotNull TradeRouteTrade other) {
+    return side == other.side && commodityId.equals(other.commodityId);
+  }
 }

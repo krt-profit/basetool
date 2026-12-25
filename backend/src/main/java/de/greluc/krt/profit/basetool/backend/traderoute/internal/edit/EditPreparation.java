@@ -40,6 +40,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestRes
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteScope;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
@@ -65,6 +69,7 @@ class EditPreparation {
   private static final RouteEdit UNCHANGED = new RouteEdit(null, null, null, null, null);
 
   private final JobRoutes routes;
+  private final FlightRoutes flights;
   private final RouteRequestResolver resolver;
   private final TradeRouteProperties properties;
 
@@ -135,12 +140,16 @@ class EditPreparation {
     requireBase(draft);
     int maxStops = Math.max(resolver.stopsOf(draft.request()), draft.stops().size());
     resolver.requireSearchable(maxStops);
+    FlightCut cut = cutOf(draft);
+    EditDraft searched = cut == null ? draft : cut.searched(draft);
+    int mostStops = cut == null ? maxStops : cut.mostStops(maxStops, draft);
     ResolvedRequest resolved =
         resolver.resolve(
-            draft.request(),
+            searched.request(),
             owner.memberId(),
-            known -> PinnedStops.of(draft, known).scope(maxStops));
-    return prepared(draft, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
+            known -> FlightCut.named(PinnedStops.of(searched, known).scope(mostStops)));
+    return prepared(
+        draft, searched, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
   }
 
   /**
@@ -156,7 +165,7 @@ class EditPreparation {
   PreparedEdit candidates(@NotNull RouteCandidatesRequest asked, @NotNull JobOwner owner) {
     EditDraft draft = started(draft(asked.edit(), owner));
     requireStops(draft, 1, properties.limits().route() - 1);
-    if (asked.position() > draft.stops().size()) {
+    if (asked.position() < firstOpenPosition(draft) || asked.position() > draft.stops().size()) {
       throw invalidPosition();
     }
     if (draft.request().forcedTerminalIds().size() > properties.limits().route()) {
@@ -193,7 +202,7 @@ class EditPreparation {
     EditDraft draft = draft(asked.edit(), owner);
     requireRoute(draft);
     requireBase(draft);
-    if (asked.stop() >= draft.stops().size()) {
+    if (asked.stop() < firstOpenStop(draft) || asked.stop() >= draft.stops().size()) {
       throw invalidPosition();
     }
     return prepared(
@@ -217,7 +226,8 @@ class EditPreparation {
             .map(offer -> new Offered(offer.terminalId(), offer.commodityId(), offer.side()))
             .collect(Collectors.toSet());
     for (RouteTakenTrade trade : edit.inputs().taken()) {
-      if (trade.buyStop() >= trade.sellStop()
+      if (trade.buyStop() < 0
+          || trade.buyStop() >= trade.sellStop()
           || trade.sellStop() >= landings.size()
           || !offered.contains(
               new Offered(landings.get(trade.buyStop()), trade.commodityId(), TradeSide.PURCHASE))
@@ -234,8 +244,30 @@ class EditPreparation {
     if (edit.base() == null) {
       return EditDraft.without(edit);
     }
+    if (edit.base().isFlight()) {
+      FlightBase flight = flights.read(edit.base(), owner);
+      FlightState state = flight.state();
+      EditDraft draft = EditDraft.of(edit, state.request(), state.route()).withFlight(flight);
+      new FlightCut(state).requireDoneUnchanged(draft);
+      return draft;
+    }
     JobRoute base = routes.read(edit.base(), owner);
     return EditDraft.of(edit, base.request(), base.route());
+  }
+
+  @Nullable
+  private static FlightCut cutOf(@NotNull EditDraft draft) {
+    return draft.flight() == null ? null : new FlightCut(draft.flight().state());
+  }
+
+  /** Returns the first stop whose cargo can change. */
+  private static int firstOpenStop(@NotNull EditDraft draft) {
+    return draft.flight() == null ? 0 : draft.flight().state().position().openStop();
+  }
+
+  /** Returns the first position a new stop can take; a flight's next stop stays the next one. */
+  private static int firstOpenPosition(@NotNull EditDraft draft) {
+    return draft.flight() == null ? 0 : firstOpenStop(draft) + 1;
   }
 
   /** Builds a route from the request's start terminal when nothing is there yet. */
@@ -255,7 +287,8 @@ class EditPreparation {
         List.of(new EditedStop(start, false, false)),
         draft.marks(),
         draft.removed(),
-        draft.base());
+        draft.base(),
+        draft.flight());
   }
 
   @NotNull
@@ -266,18 +299,22 @@ class EditPreparation {
       @NotNull List<RouteTakenTrade> taken,
       @NotNull StopAsked stop,
       @NotNull UnaryOperator<RouteScope> scoping) {
-    Set<UUID> stops = Set.copyOf(terminalsOf(draft.stops()));
+    FlightCut cut = cutOf(draft);
+    EditDraft planned = cut == null ? draft : cut.rest(draft);
+    Set<UUID> stops = new HashSet<>(terminalsOf(planned.stops()));
+    stops.remove(Underway.ABOARD);
     ResolvedRequest resolved =
         resolver.resolve(
-            draft.request(),
+            planned.request(),
             owner.memberId(),
             _ -> scoping.apply(RouteScope.ofStops(stops, draft.marks())));
-    return prepared(draft, resolved, mode, taken, stop);
+    return prepared(draft, planned, resolved, mode, taken, stop);
   }
 
   @NotNull
   private static PreparedEdit prepared(
       @NotNull EditDraft draft,
+      @NotNull EditDraft planned,
       @NotNull ResolvedRequest resolved,
       @NotNull RouteCargoMode mode,
       @NotNull List<RouteTakenTrade> taken,
@@ -289,20 +326,26 @@ class EditPreparation {
       throw unusableBase("error.traderoute.edit.otherShips");
     }
     boolean kept = mode == RouteCargoMode.KEEP;
-    return new PreparedEdit(
-        resolved,
+    FlightCut cut = cutOf(draft);
+    EditInputs inputs =
         new EditInputs(
-            draft.stops(),
+            planned.stops(),
             draft.marks(),
             known(draft.removed(), resolved.snapshot()),
             mode,
-            plannedBefore(base, kept),
+            cut == null ? plannedBefore(base, kept) : cut.planned(),
             figuresBefore(base, kept),
-            taken,
-            stop.position(),
+            cut == null ? taken : taken.stream().map(cut::landed).toList(),
+            cut == null || stop.position() == null
+                ? stop.position()
+                : (Integer) cut.landingOf(stop.position()),
             stop.soldCommodityId(),
             stop.onward(),
-            EditInputs.AskedStops.of(resolved.request())));
+            EditInputs.AskedStops.of(resolved.request()));
+    return cut == null || draft.flight() == null
+        ? new PreparedEdit(resolved, inputs, null)
+        : new PreparedEdit(
+            cut.loaded(resolved), inputs, new FlightEdit(draft.flight(), cut, draft));
   }
 
   /** Leaves out the terminals the data does not hold. */

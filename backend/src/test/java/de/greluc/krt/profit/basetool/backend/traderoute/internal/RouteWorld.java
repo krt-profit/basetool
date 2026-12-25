@@ -255,14 +255,36 @@ public final class RouteWorld implements TradeCatalogueLabels {
   }
 
   /**
-   * Makes a resolver of ship lists that always answers with this world's ships.
+   * Makes a resolver of ship lists that always answers with this world's ships; entries with frozen
+   * values fly with those and their own cash.
    *
    * @return the resolver, a mock
    */
   public RouteShipResolver fleet() {
     RouteShipResolver fleet = mock(RouteShipResolver.class);
-    lenient().when(fleet.resolve(any(), any())).thenAnswer(_ -> List.copyOf(ships));
+    lenient().when(fleet.resolve(any(), any())).thenAnswer(call -> flying(call.getArgument(0)));
     return fleet;
+  }
+
+  private List<FlyingShip> flying(List<RouteShipEntry> entries) {
+    return entries.stream().allMatch(entry -> entry.values() != null)
+        ? entries.stream().map(RouteWorld::frozen).toList()
+        : List.copyOf(ships);
+  }
+
+  private static FlyingShip frozen(RouteShipEntry entry) {
+    return new FlyingShip(
+        new RouteShip(
+            entry.shipTypeId(),
+            entry.values().scu() - entry.reservedScu(),
+            entry.startingCapital(),
+            true,
+            List.of()),
+        null,
+        ShipHold.of(entry.values()),
+        TestDrives.known(TestDrives.TS_2),
+        null,
+        null);
   }
 
   /**
