@@ -23,10 +23,13 @@
 
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
+import { leaderTo, leadsHome, spotsApart } from '/js/starmap/starmap-leaders.js';
+import { runsThrough } from '/js/starmap/starmap-lines.js';
 import { nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
 import { roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapLeader } from '/js/starmap/starmap-leaders.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
@@ -42,6 +45,13 @@ import { roomCost } from '/js/starmap/starmap-room.js';
  * @property {number | null} count how many places the body holds, shown after the name
  * @property {boolean} body whether it names a star, planet or moon
  * @property {boolean} selected whether it names the chosen object
+ * @property {MapLeader | null} leader the line to its object when it stands apart, else null
+ */
+
+/**
+ * A spot a name may take, with the box of its letters and the room it takes.
+ *
+ * @typedef {Pick<MapLabel, 'x' | 'y' | 'anchor' | 'text' | 'leader'> & { letters: ScreenBox, box: ScreenBox }} LabelSpot
  */
 
 /** The font sizes of the names in pixels. */
@@ -58,9 +68,6 @@ const LABEL_GAP = 5;
 
 /** The room at both ends of a name, so that a wide one does not touch what is beside it, in pixels. */
 const END_ROOM = 4;
-
-/** How far the name of the chosen object moves away from it to find a free spot, in pixels. */
-const CHOSEN_STEPS = [0, 8, 16, 24, 32, 40, 48];
 
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
@@ -81,6 +88,36 @@ export function shortName(name) {
 /** @typedef {Map<MapNode, ScreenBox>} SignBoxes the boxes of the signs beside their nodes */
 
 /**
+ * Measures a name with the number after it.
+ *
+ * @param {MapNode} node the node
+ * @param {string} text the name
+ * @param {number} fontSize its font size
+ * @returns {{ width: number, half: number }} its width and half its height in pixels
+ */
+function roomOf(node, text, fontSize) {
+    return {
+        width: text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH),
+        half: fontSize * 0.62,
+    };
+}
+
+/**
+ * Boxes a name.
+ *
+ * @param {number} from its left edge
+ * @param {number} y its middle line
+ * @param {{ width: number, half: number }} room its width and half its height in pixels
+ * @returns {{ letters: ScreenBox, box: ScreenBox }} the box of its letters and the room it takes
+ */
+function boxesOf(from, y, { width, half }) {
+    return {
+        letters: [from, y - half, from + width, y + half],
+        box: [from - END_ROOM, y - half, from + width + END_ROOM, y + half],
+    };
+}
+
+/**
  * Lists the spots of a name around its node. One that the signs of the node are in the way of
  * lies beyond them.
  *
@@ -89,12 +126,10 @@ export function shortName(name) {
  * @param {number} fontSize its font size
  * @param {number} outer the radius of the node with its rings
  * @param {ScreenBox} [signs] the box of its signs
- * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: ScreenBox }[]} right,
- *     left, below and above, then below and above to either side
+ * @returns {LabelSpot[]} right, left, below and above, then below and above to either side
  */
 function spotsAround(node, text, fontSize, outer, signs) {
-    const width = text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH);
-    const half = fontSize * 0.62;
+    const { width, half } = roomOf(node, text, fontSize);
     const { x: middle, y: line } = node;
     const inLine = signs && signs[1] < line + half && signs[3] > line - half;
     const inColumn = signs && signs[0] < middle + width / 2 && signs[2] > middle - width / 2;
@@ -119,8 +154,27 @@ function spotsAround(node, text, fontSize, outer, signs) {
         y,
         anchor,
         text,
-        box: [from - END_ROOM, y - half, from + width + END_ROOM, y + half],
+        ...boxesOf(from, y, { width, half }),
+        leader: null,
     }));
+}
+
+/**
+ * Lists the spots of a name apart from its node, each with the line that joins them where one is
+ * needed.
+ *
+ * @param {MapNode} node the node
+ * @param {string} text the name
+ * @param {number} fontSize its font size
+ * @param {number} outer the radius of the node with its rings
+ * @returns {LabelSpot[]} the nearest first
+ */
+function spotsWithLeader(node, text, fontSize, outer) {
+    const room = roomOf(node, text, fontSize);
+    return spotsApart(node, outer, room).map(({ x, y, anchor, from }) => {
+        const boxes = boxesOf(from, y, room);
+        return { x, y, anchor, text, ...boxes, leader: leaderTo(node, outer, boxes.letters) };
+    });
 }
 
 /**
@@ -155,14 +209,16 @@ export function placeRowLabels(nodes, width, { selected, cursor, front }, signs)
                 count: node.count,
                 body,
                 selected: node.id === selected,
+                leader: null,
             };
         });
 }
 
 /**
  * Places the names of a level: the chosen object's first, then those of the bodies, of the places that
- * stay single and of the others. A name without a free spot is shortened or left out. Only the chosen
- * object's always shows: farther away from it when nothing nearer is free, else where it covers least.
+ * stay single and of the others. When nothing beside it is free, the name of a body or of the chosen
+ * object stands apart, joined by a line. A name without a free spot is shortened or left out. Only the
+ * chosen object's always shows, else where it covers least.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
@@ -182,9 +238,14 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
         return staysSingle(node, single) ? ORDER.single : ORDER.other;
     };
     const fit = roomCost(size, taken);
-    const cost = (/** @type {{ box: ScreenBox }} */ { box }) => fit(box);
+    const boxes = [...signs.values(), ...(size.covered ?? [])];
+    /** @type {MapLeader[]} */
+    const lines = [];
+    const around = { nodes, boxes, lines, state: { selected, cursor } };
     /** @type {MapLabel[]} */
     const labels = [];
+    const isFree = (/** @type {LabelSpot} */ { box }) =>
+        fit(box) < 1 && !lines.some((line) => runsThrough(line, box));
     const named = nodes.filter(
         (node) =>
             !node.own &&
@@ -197,17 +258,24 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
         const isChosen = node.id === selected;
-        const spots = (isChosen ? CHOSEN_STEPS : [0]).flatMap((step) =>
-            [node.name, shortName(node.name)].flatMap((text) =>
-                spotsAround(node, text, fontSize, outer + step, signs.get(node)),
-            ),
+        const texts = [node.name, shortName(node.name)];
+        const beside = texts.flatMap((text) =>
+            spotsAround(node, text, fontSize, outer, signs.get(node)),
         );
+        const apart = () => texts.flatMap((text) => spotsWithLeader(node, text, fontSize, outer));
+        const isClear = (/** @type {LabelSpot} */ { leader, letters }) =>
+            leadsHome(leader, node, letters, around);
         const spot =
-            spots.find((one) => cost(one) < 1) ||
-            (isChosen ? spots.reduce((a, b) => (cost(b) < cost(a) ? b : a)) : null);
+            beside.find(isFree) ??
+            (body || isChosen ? apart().find((one) => isFree(one) && isClear(one)) : null) ??
+            (isChosen
+                ? [...beside, ...apart()].reduce((a, b) => (fit(b.box) < fit(a.box) ? b : a))
+                : null);
         if (!spot) continue;
         taken.push(spot.box);
-        const { x, y, anchor, text } = spot;
+        boxes.push(spot.box);
+        if (spot.leader) lines.push(spot.leader);
+        const { x, y, anchor, text, leader } = spot;
         labels.push({
             id: node.id,
             x,
@@ -217,6 +285,7 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             count: node.count,
             body,
             selected: isChosen,
+            leader,
         });
     }
     return labels;

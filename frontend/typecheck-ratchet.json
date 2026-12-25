@@ -397,6 +397,8 @@
       "starmap/starmap-labels.js",
       "starmap/starmap-layers.js",
       "starmap/starmap-layout.js",
+      "starmap/starmap-leaders.js",
+      "starmap/starmap-lines.js",
       "starmap/starmap-list.js",
       "starmap/starmap-live-rooms.js",
       "starmap/starmap-live-rows.js",

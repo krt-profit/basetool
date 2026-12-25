@@ -81,6 +81,17 @@ function line(className, from, to) {
 }
 
 /**
+ * Draws the thin line between an object and what was set aside from it, with a dot at the object.
+ *
+ * @param {[number, number]} from the end at the object
+ * @param {[number, number]} to the other end
+ * @returns {KrtHtml} the line and its dot
+ */
+function leaderMark(from, to) {
+    return krtHtml`${line('map-leader', from, to)}${circle('map-leader__dot', 1.6, from[0], from[1])}`;
+}
+
+/**
  * Names the tone of a body for `applyTones`.
  *
  * @param {string | null} tone the planet tone
@@ -175,24 +186,17 @@ function nodeMark(node, { selected, cursor, front }) {
             : node.type === 'place' || node.type === 'group'
               ? placeMark(node)
               : bodyMark(node);
-    return krtHtml`${
-        node.from
-            ? [
-                  line('map-leader', node.from, [node.x, node.y]),
-                  circle('map-leader__dot', 1.6, node.from[0], node.from[1]),
-              ]
-            : ''
-    }<g class="${classes.join(' ')}" transform="translate(${px(node.x)} ${px(node.y)})">${mark}${circle(
+    return krtHtml`${node.from ? leaderMark(node.from, [node.x, node.y]) : ''}<g class="${classes.join(' ')}" transform="translate(${px(node.x)} ${px(node.y)})">${mark}${circle(
         'map-marker__cursor',
         node.r + CURSOR_GAP,
     )}</g>`;
 }
 
 /**
- * Draws a name.
+ * Draws a name, with the line to its object when it stands apart.
  *
  * @param {MapLabel} label the name
- * @returns {KrtHtml} the text
+ * @returns {KrtHtml} the line and the text
  */
 function labelMark(label) {
     const text = krtHtml`<text class="map-label${label.body ? ' map-label--body' : ''}" x="${px(
@@ -202,7 +206,9 @@ function labelMark(label) {
             ? ''
             : krtHtml`<tspan class="map-label__count" dx="5">${label.count}</tspan>`
     }</text>`;
-    return label.selected ? krtHtml`<g class="is-selected">${text}</g>` : text;
+    return krtHtml`${label.leader ? leaderMark(...label.leader) : ''}${
+        label.selected ? krtHtml`<g class="is-selected">${text}</g>` : text
+    }`;
 }
 
 /**

@@ -105,7 +105,13 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
   that would overlap is pushed aside with a thin line to its true spot.
 - No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
-  shows: up to 48 px farther away when nothing beside it is free, else where it covers least.
+  shows, else where it covers least.
+- In the top view and in 3D the name of a celestial body or of the chosen object may stand up to 48 px
+  from its outermost ring when nothing beside it is free (owner decision 2026-12-25). A thin line with
+  a dot at the object then joins them; a name within 10 px has none.
+- That line covers no other name, no body, no button and no symbol of a place and crosses no other
+  name's line, and the name stands more than 10 px from every other body. Where that cannot be kept,
+  the name is left out. Only the name of the chosen object shows even then.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons on the map, on a phone too.
@@ -121,6 +127,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] With the figures of an export, no name of the crowded levels Pyro and Hurston lies on another
   name, a marker or a button, in the top view and in 3D, on a phone, in a low window and on a desktop;
   the chosen object always has its name (`starmap-names.test.mjs`).
+- [x] With the same figures, a name that stands apart has a line that leads from its own ring to it and
+  covers nothing, no name is farther than 48 px away, and a name beside its mark has no line. Checked
+  on a phone upright and sideways, in a low window and on a desktop (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
   views (`starmap-names.test.mjs`).
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
