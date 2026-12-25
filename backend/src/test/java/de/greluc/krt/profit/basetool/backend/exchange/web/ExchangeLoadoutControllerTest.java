@@ -356,7 +356,7 @@ class ExchangeLoadoutControllerTest {
     read(get(LOADOUTS));
     long one = StatementCounter.preparedBy(() -> read(get(LOADOUTS)));
     for (int i = 0; i < 5; i++) {
-      loadout(member, stage.ship(member, i % 2 == 0), "More");
+      loadout(member, stage.ship(member, i == 0), "More");
     }
 
     assertThat(StatementCounter.preparedBy(() -> read(get(LOADOUTS)))).isEqualTo(one);
