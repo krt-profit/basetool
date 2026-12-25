@@ -1079,6 +1079,8 @@ interface Window {
     krtStarmapI18n?: KrtI18nDict;
     /** Labels of the starmap page, from `starmap/starmap.html`. */
     krtMapI18n?: KrtI18nDict;
+    /** Texts of the route pages, from `traderoute/fragments/route-i18n.html`. */
+    krtRouteI18n?: KrtI18nDict;
     /** Labels of the admin shops page, from `shops.html`. */
     krtShopsI18n?: KrtI18nDict;
     /** Labels of the admin factions page, from `factions.html`. */
