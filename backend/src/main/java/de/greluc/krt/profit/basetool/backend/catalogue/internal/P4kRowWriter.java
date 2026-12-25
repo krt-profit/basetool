@@ -118,6 +118,9 @@ final class P4kRowWriter {
       @Nullable V incoming,
       @NotNull Consumer<V> setter,
       @NotNull Function<V, String> label) {
+    if (refuses(column, incoming)) {
+      return;
+    }
     if (P4kFields.fillIfNull(current, incoming, setter, context.isApply())) {
       log(column, null, label.apply(incoming));
     }
@@ -142,6 +145,9 @@ final class P4kRowWriter {
       @NotNull Function<T, String> stored,
       @Nullable String incoming,
       @NotNull Consumer<String> setter) {
+    if (refuses(column, incoming)) {
+      return;
+    }
     if (P4kFields.fillIfNull(
         context.key(kind, row, key, stored), incoming, setter, context.isApply())) {
       log(column, null, incoming);
@@ -162,6 +168,9 @@ final class P4kRowWriter {
       @Nullable String current,
       @Nullable String incoming,
       @NotNull Consumer<String> setter) {
+    if (refuses(column, incoming)) {
+      return;
+    }
     if (P4kFields.fillIfNull(current, incoming, setter, context.isApply())) {
       log(column, null, null);
     }
@@ -180,6 +189,9 @@ final class P4kRowWriter {
       @Nullable String current,
       @Nullable String incoming,
       @NotNull Consumer<String> setter) {
+    if (refuses(column, incoming)) {
+      return;
+    }
     if (P4kFields.replaceIfPresent(current, incoming, setter, context.isApply())) {
       log(column, null, null);
     }
@@ -291,6 +303,9 @@ final class P4kRowWriter {
       @Nullable V incoming,
       @NotNull Consumer<V> setter,
       @NotNull Function<V, String> label) {
+    if (refuses(column, incoming)) {
+      return;
+    }
     if (P4kFields.leads(current, incoming)) {
       write(column, current, incoming, setter, label);
     }
@@ -339,6 +354,9 @@ final class P4kRowWriter {
       @NotNull Function<T, String> stored,
       @Nullable String incoming,
       @NotNull Consumer<String> setter) {
+    if (refuses(column, incoming)) {
+      return;
+    }
     String current = context.key(kind, row, key, stored);
     if (P4kFields.leads(current, incoming)) {
       write(column, current, incoming, setter, Function.identity());
@@ -380,6 +398,9 @@ final class P4kRowWriter {
       @Nullable V incoming,
       @NotNull Consumer<V> setter,
       @NotNull Function<V, String> label) {
+    if (refuses(column, incoming)) {
+      return;
+    }
     if (!P4kFields.sameValue(current, incoming)) {
       write(column, current, incoming, setter, label);
     }
@@ -408,6 +429,22 @@ final class P4kRowWriter {
     } else if (incoming.gap() == P4kGap.UNREADABLE) {
       context.getReport().unreadable(kind, record, column);
     }
+  }
+
+  /**
+   * Refuses a value its column does not hold: the stored one stays, and it is reported as
+   * unreadable.
+   *
+   * @param column the column
+   * @param incoming the catalogue's value
+   * @return whether the value is not written
+   */
+  private boolean refuses(@NotNull String column, @Nullable Object incoming) {
+    if (P4kColumnLimits.of(kind).holds(column, incoming)) {
+      return false;
+    }
+    context.getReport().unreadable(kind, record, column);
+    return true;
   }
 
   /**
