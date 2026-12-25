@@ -21,8 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.CommodityAdmission;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RatingAdmission;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.OfferAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
@@ -234,21 +233,17 @@ public record RouteMarket(
             .filter(stop -> !stop.loadingModes().isEmpty())
             .map(RouteTerminal::id)
             .collect(Collectors.toSet());
-    CommodityAdmission admission = new CommodityAdmission(query.commodities());
-    RatingAdmission thresholds = new RatingAdmission(query.offers());
-    Set<UUID> commodities =
-        snapshot.commodities().values().stream()
-            .filter(commodity -> admission.judge(commodity).isAdmitted())
-            .map(RouteCommodity::id)
-            .collect(Collectors.toSet());
+    OfferAdmission admission =
+        new OfferAdmission(
+            query.commodities(),
+            query.offers(),
+            snapshot.commodities().values(),
+            aboard,
+            snapshot.ratings());
     return snapshot.offers().stream()
-        .filter(row ->
-            commodities.contains(row.commodityId())
-                || (row.side() == TradeSide.SALE && aboard.contains(row.commodityId())))
         .filter(row -> trading.contains(row.terminalId()))
-        .filter(row -> row.likely() || !query.offers().probablyAvailableOnly())
-        .filter(row -> thresholds.admitsAvailability(snapshot.ratings().availabilityOf(row)))
-        .filter(row -> StopCandidate.perRun(row, query.plannedRuns()) > 0)
+        .filter(admission::admits)
+        .filter(row -> StopCandidate.unitsPerRun(row, query.plannedRuns()) > 0)
         .toList();
   }
 

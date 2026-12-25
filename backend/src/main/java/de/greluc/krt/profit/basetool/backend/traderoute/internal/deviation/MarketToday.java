@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.OfferAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import java.time.Instant;
 import java.util.List;
@@ -38,6 +40,8 @@ public final class MarketToday {
 
   private final Set<UUID> terminals;
   private final Map<Place, RouteOffer> offers;
+  private final OfferAdmission admission;
+  private final int runs;
 
   /**
    * Reads the market.
@@ -45,9 +49,21 @@ public final class MarketToday {
    * @param data today's data
    * @param now the time to judge the prices by
    * @param marks what the member found sold out or unwanted
+   * @param request the route's request, for its filters and planned runs
    */
   public MarketToday(
-      @NotNull RouteData data, @NotNull Instant now, @NotNull List<RouteMark> marks) {
+      @NotNull RouteData data,
+      @NotNull Instant now,
+      @NotNull List<RouteMark> marks,
+      @NotNull RouteRequest request) {
+    admission =
+        new OfferAdmission(
+            request.commodities(),
+            request.offers(),
+            data.catalogue().commodities().values(),
+            Set.of(),
+            data.ratings());
+    runs = request.plannedRuns();
     terminals = data.catalogue().terminals().keySet();
     offers =
         data.everyOfferAt(now, marks).stream()
@@ -78,6 +94,27 @@ public final class MarketToday {
   @Nullable
   RouteOffer find(@NotNull UUID terminalId, @NotNull UUID commodityId, @NotNull TradeSide side) {
     return offers.get(new Place(terminalId, commodityId, side));
+  }
+
+  /**
+   * Whether the member's own filters let the route use an offer.
+   *
+   * @param offer an offer of this market
+   * @return {@code false} when a commodity or offer filter keeps it out
+   */
+  boolean admits(@NotNull RouteOffer offer) {
+    return admission.admits(offer);
+  }
+
+  /**
+   * Tells how much one run may trade.
+   *
+   * @param offer an offer of this market
+   * @return the SCU, or {@code null} when the demand is unknown
+   */
+  @Nullable
+  Integer scuPerRun(@NotNull RouteOffer offer) {
+    return offer.scuPerRun(runs);
   }
 
   private record Place(

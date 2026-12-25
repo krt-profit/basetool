@@ -40,6 +40,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param ships the member's ships, in the order of the result's ships
  * @param vanished how many avoided connections and systems there are no more; the request leaves
  *     them out
+ * @param ahead how many computations run or wait before it, 0 once it began
+ * @param improvements how many better results it published while it ran
  * @param result what it found, the best so far while it runs; {@code null} before the first find
  */
 public record RouteJob(
@@ -53,6 +55,8 @@ public record RouteJob(
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     int vanished,
+    int ahead,
+    int improvements,
     @Nullable TradeRouteResult result) {
 
   /** Copies the ships. */

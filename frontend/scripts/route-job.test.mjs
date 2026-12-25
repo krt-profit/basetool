@@ -1,0 +1,202 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of following a route job and its status line (REQ-TRADE-041, REQ-TRADE-074). */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { job, load } from './route-harness.mjs';
+
+const { ASK_AFTER, RouteJobs, jobStatus, openedStatus, refusalStatus } = load(
+    ['route-job', 'route-status'],
+    ['ASK_AFTER', 'RouteJobs', 'jobStatus', 'openedStatus', 'refusalStatus'],
+);
+
+/** Waits until every promise that is due has run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+const running = (extra = {}) => job([], { status: 'RUNNING', result: null, ...extra });
+
+/** A follower with its answers and what it said. */
+function follower({ write, reads = [] }) {
+    const did = { jobs: [], refused: [], lost: [], timers: [], asked: [] };
+    const jobs = new RouteJobs({
+        fetch: {
+            write: async (request) => {
+                did.asked.push(request.url);
+                return write(request);
+            },
+            getJson: async (url) => {
+                did.asked.push(url);
+                const answer = reads.shift();
+                if (answer instanceof Error) throw answer;
+                return answer;
+            },
+        },
+        later: (run, delay) => did.timers.push({ run, delay }),
+        cancel: (handle) => delete did.timers[handle - 1],
+        onJob: (state) => did.jobs.push(state.status),
+        onRefused: (refusal) => did.refused.push(refusal),
+        onLost: (id) => did.lost.push(id),
+    });
+    return { jobs, did };
+}
+
+const accepted = async () => ({ ok: true, status: 202, body: running() });
+
+/** An error of a read. */
+const failure = (status) => Object.assign(new Error('read'), { status });
+
+test('a started job is followed until it ends', async () => {
+    const { jobs, did } = follower({ write: accepted, reads: [running(), job([])] });
+
+    assert.equal(await jobs.start('search', {}), true);
+    jobs.signalled();
+    await settle();
+    jobs.signalled();
+    await settle();
+    jobs.signalled();
+    await settle();
+
+    assert.deepEqual(did.jobs, ['RUNNING', 'RUNNING', 'COMPLETED']);
+    assert.equal(did.asked.length, 3);
+    assert.equal(did.timers.filter(Boolean).length, 0);
+});
+
+test('without a signal the page asks by itself', async () => {
+    const { jobs, did } = follower({ write: accepted, reads: [job([])] });
+    await jobs.start('search', {});
+    const [timer] = did.timers.filter(Boolean);
+
+    assert.equal(timer.delay, ASK_AFTER);
+    timer.run();
+    await settle();
+    assert.deepEqual(did.jobs, ['RUNNING', 'COMPLETED']);
+});
+
+test('a refused job tells its reason and the wait from Retry-After', async () => {
+    const { jobs, did } = follower({
+        write: async ({ onError }) => {
+            const headers = new Headers({ 'Retry-After': '17' });
+            onError(503, { code: 'TRADE_ROUTE_LONG_SLOT_FULL', detail: 'busy' }, { headers });
+            return { ok: false, status: 503, body: null };
+        },
+    });
+
+    assert.equal(await jobs.start('search', {}), false);
+    assert.deepEqual(
+        { ...did.refused[0] },
+        {
+            status: 503,
+            code: 'TRADE_ROUTE_LONG_SLOT_FULL',
+            message: 'busy',
+            retryAfter: 17,
+        },
+    );
+    const text = String(refusalStatus(did.refused[0], 5));
+    assert.match(text, /status\.longFull&lt;.*status\.again&lt;17.*status\.longFull\.short&lt;5/);
+    assert.match(text, /data-route-retry/);
+});
+
+test('a job that is gone is lost at once, a failed read is asked again', async () => {
+    const { jobs, did } = follower({
+        write: accepted,
+        reads: [failure(502), running(), failure(404)],
+    });
+    await jobs.start('search', {});
+    for (let round = 0; round < 3; round += 1) {
+        did.timers.filter(Boolean).at(-1).run();
+        await settle();
+    }
+
+    assert.deepEqual(did.jobs, ['RUNNING', 'RUNNING']);
+    assert.deepEqual(did.lost, ['job']);
+});
+
+test('the answer of a job the page left is dropped', async () => {
+    let answer;
+    const { jobs, did } = follower({
+        write: () =>
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+    });
+    const started = jobs.start('search', {});
+    jobs.leave();
+    answer({ ok: true, status: 202, body: running() });
+
+    assert.equal(await started, false);
+    assert.deepEqual(did.jobs, []);
+});
+
+test('a waiting long search shows its place in the queue', () => {
+    const waiting = running({ status: 'QUEUED', ahead: 2, request: { maxStops: 6 } });
+    const text = String(jobStatus(waiting, 5, 0).markup);
+
+    assert.match(text, /status\.waitingLong/);
+    assert.match(text, /status\.ahead&lt;2/);
+    assert.match(text, /status\.cancel/);
+});
+
+test('a running search shows its phase, its time and its intermediate results', () => {
+    const startedAt = '2026-01-01T00:00:00Z';
+    const now = Date.parse(startedAt) + 12_400;
+    const first = String(jobStatus(running({ startedAt }), 5, now).markup);
+    const better = String(
+        jobStatus(running({ startedAt, improvements: 3, result: { routes: [{}] } }), 5, now).markup,
+    );
+
+    assert.match(first, /phase\.twoStops/);
+    assert.match(first, /12 s &#x2F; 60 s|12 s \/ 60 s/);
+    assert.match(first, /<progress[^>]*max="60" value="12"/);
+    assert.match(better, /phase\.improved/);
+    assert.match(better, /status\.improvements&lt;3/);
+});
+
+test('an ended search tells how it ended', () => {
+    const times = { startedAt: '2026-01-01T00:00:00Z', endedAt: '2026-01-01T00:00:03.500Z' };
+    const state = (status) => jobStatus(job([{}, {}], { ...times, status }), 5, 0);
+
+    assert.equal(state('COMPLETED').tint, 'success');
+    assert.match(
+        String(state('COMPLETED').markup),
+        /status\.COMPLETED&lt;3,5.*status\.routes&lt;2/,
+    );
+    assert.match(String(state('STOPPED').markup), /status\.STOPPED&lt;3,5/);
+    assert.match(String(state('DEADLINE').markup), /status\.DEADLINE&lt;60/);
+    assert.equal(state('ABORTED').tint, 'danger');
+    assert.match(String(state('ABORTED').markup), /data-route-retry/);
+});
+
+test('an opened route tells what happens to its snapshot', () => {
+    const opened = (computable) =>
+        job([{ stops: [{}, {}] }], {
+            result: { routes: [{ stops: [{}, {}] }], deviations: { computable } },
+        });
+
+    assert.match(
+        String(openedStatus(opened(true), 'saved').markup),
+        /opened\.planned&lt;2.*opened\.saved/,
+    );
+    assert.match(
+        String(openedStatus(opened(false), 'shared').markup),
+        /opened\.stored.*opened\.shared/,
+    );
+    assert.equal(openedStatus(opened(false), 'shared').tint, 'warning');
+});

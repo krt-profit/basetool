@@ -92,7 +92,9 @@ public class RouteDescriber {
           0,
           0,
           0,
-          Set.of());
+          Set.of(),
+          Set.of(),
+          null);
 
   private final TradeCatalogueLabels labels;
 
@@ -198,7 +200,9 @@ public class RouteDescriber {
         stop.loadingSeconds(),
         stop.ships().stream()
             .flatMap(ship -> ship.estimates().stream())
-            .collect(Collectors.toSet()));
+            .collect(Collectors.toSet()),
+        stop.loadingModes(),
+        stop.autoLoadFee());
   }
 
   @NotNull

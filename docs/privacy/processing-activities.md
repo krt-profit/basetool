@@ -106,8 +106,8 @@ requires it and duplicating it into further files spreads personal data for no g
   text that recipients read, without a hangar ship or a loadout; exported, deleted when the member
   ends the share or with the account, REQ-TRADE-087, REQ-TRADE-092),
   `trade_route_stop_rating` (the member's reports about the danger of a place, the bugs of a terminal
-  and the availability of a commodity, with time and origin, no free text; other members read only
-  aggregates; exported, erased with the account, else at the latest 120 days after the report,
+  and the availability of a commodity, with time and origin, no free text; a corrected report keeps the
+  value it replaced until it no longer counts; other members read only aggregates; exported, erased with the account, else at the latest 120 days after the report,
   REQ-TRADE-117, REQ-TRADE-118, REQ-TRADE-123),
   `material_exchange_*`, `material_claim`,
   `announcement`.

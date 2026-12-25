@@ -34,6 +34,39 @@ public enum TradeRouteProblemCode implements ProblemCode {
   /** An id names nothing the member may use. */
   TRADE_ROUTE_UNKNOWN_REFERENCE(HttpStatus.BAD_REQUEST),
 
+  /** The pickers no longer offer a ship type of the request. */
+  TRADE_ROUTE_SHIP_NOT_OFFERED(HttpStatus.BAD_REQUEST),
+
+  /** A vehicle of the request is no spaceship. */
+  TRADE_ROUTE_SHIP_NO_SPACESHIP(HttpStatus.BAD_REQUEST),
+
+  /** A ship type of the request has no quantum drive. */
+  TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE(HttpStatus.BAD_REQUEST),
+
+  /** The pickers no longer offer a chosen quantum drive. */
+  TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED(HttpStatus.BAD_REQUEST),
+
+  /** A chosen quantum drive does not fit its ship. */
+  TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING(HttpStatus.BAD_REQUEST),
+
+  /** Nothing states how much a ship of the request holds (REQ-TRADE-018). */
+  TRADE_ROUTE_SHIP_CARGO_UNKNOWN(HttpStatus.BAD_REQUEST),
+
+  /** A ship of the request has no cargo space, by its type or its loadout. */
+  TRADE_ROUTE_SHIP_NO_CARGO(HttpStatus.BAD_REQUEST),
+
+  /** A ship is to keep more SCU free than it holds. */
+  TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY(HttpStatus.BAD_REQUEST),
+
+  /** An objective or a time limit needs a quantum drive nothing tells (REQ-TRADE-012). */
+  TRADE_ROUTE_DRIVE_UNKNOWN(HttpStatus.BAD_REQUEST),
+
+  /** The start or the end terminal is excluded. */
+  TRADE_ROUTE_END_EXCLUDED(HttpStatus.BAD_REQUEST),
+
+  /** The start, the end and the forced terminals are more than the route has stops. */
+  TRADE_ROUTE_TOO_MANY_TERMINALS(HttpStatus.BAD_REQUEST),
+
   /** The request asks for more stops than a search plans (REQ-TRADE-033). */
   TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT(HttpStatus.BAD_REQUEST),
 

@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -29,6 +28,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,7 +36,8 @@ import org.springframework.data.repository.query.Param;
 interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
 
   /**
-   * Stores a report. It replaces the member's report on the same object of the same day.
+   * Stores a report. It replaces the member's report on the same object of the same day. What that
+   * one counted at the last full hour stays beside the new value (REQ-TRADE-127).
    *
    * @param id the report's id
    * @param userId the member
@@ -49,6 +50,9 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
    * @param reportedAt the time of the report
    * @param reportDay its UTC calendar day
    * @param origin through which client it came
+   * @param countedRating the value that counts until this one does, or {@code null}
+   * @param countedAt the time of that value, or {@code null}
+   * @param lastFullHour the time the current aggregates stand for
    */
   @Modifying(flushAutomatically = true)
   @Query(
@@ -56,13 +60,23 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
           """
           INSERT INTO trade_route_stop_rating
             (id, user_id, scale, place_id, terminal_id, commodity_id, side, rating, reported_at,
-             report_day, origin)
+             report_day, origin, counted_rating, counted_at)
           VALUES
             (:id, :userId, :scale, :placeId, :terminalId, :commodityId, :side, :rating,
-             :reportedAt, :reportDay, :origin)
+             :reportedAt, :reportDay, :origin, :countedRating, :countedAt)
           ON CONFLICT (user_id, rated_object, report_day) DO UPDATE
             SET id = excluded.id, rating = excluded.rating, reported_at = excluded.reported_at,
-                origin = excluded.origin
+                origin = excluded.origin,
+                counted_rating =
+                  CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
+                       THEN trade_route_stop_rating.rating
+                       ELSE coalesce(excluded.counted_rating,
+                                     trade_route_stop_rating.counted_rating) END,
+                counted_at =
+                  CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
+                       THEN trade_route_stop_rating.reported_at
+                       ELSE coalesce(excluded.counted_at,
+                                     trade_route_stop_rating.counted_at) END
           """,
       nativeQuery = true)
   void report(
@@ -76,17 +90,20 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
       @Param("rating") int rating,
       @Param("reportedAt") Instant reportedAt,
       @Param("reportDay") LocalDate reportDay,
-      @Param("origin") String origin);
+      @Param("origin") String origin,
+      @Param("countedRating") @Nullable Integer countedRating,
+      @Param("countedAt") @Nullable Instant countedAt,
+      @Param("lastFullHour") Instant lastFullHour);
 
   /**
-   * Finds every member's reports up to a time in a fixed order.
+   * Finds every member's reports with a value of up to a time in a fixed order.
    *
-   * @param until the latest time of a report
+   * @param until the latest time of the value
    * @return the reports
    */
   @Query(
       """
-      SELECT r FROM StopRating r WHERE r.reportedAt <= :until
+      SELECT r FROM StopRating r WHERE r.reportedAt <= :until OR r.countedAt <= :until
       ORDER BY r.userId, r.reportedAt, r.id
       """)
   List<StopRating> findReported(@Param("until") Instant until);
@@ -131,29 +148,31 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
       @Param("scales") Collection<RatingScale> scales, @Param("before") Instant before);
 
   /**
-   * Deletes every report about one object.
+   * Deletes every report about one object and names whose they were in the same statement.
    *
-   * @param scale the scale
+   * @param scale the name of the scale
    * @param placeId the place, or {@code null}
    * @param terminalId the terminal, or {@code null}
    * @param commodityId the commodity, or {@code null}
-   * @param side the side, or {@code null}
-   * @return how many were deleted
+   * @param side the name of the side, or {@code null}
+   * @return the member of each deleted report, once per report
    */
-  @Modifying
-  @Query(
+  @NativeQuery(
       """
-      DELETE FROM StopRating r
-      WHERE r.scale = :scale
-        AND r.placeId IS NOT DISTINCT FROM :placeId
-        AND r.terminalId IS NOT DISTINCT FROM :terminalId
-        AND r.commodityId IS NOT DISTINCT FROM :commodityId
-        AND r.side IS NOT DISTINCT FROM :side
+      WITH deleted AS (
+        DELETE FROM trade_route_stop_rating
+        WHERE scale = :scale
+          AND place_id IS NOT DISTINCT FROM CAST(:placeId AS uuid)
+          AND terminal_id IS NOT DISTINCT FROM CAST(:terminalId AS uuid)
+          AND commodity_id IS NOT DISTINCT FROM CAST(:commodityId AS uuid)
+          AND side IS NOT DISTINCT FROM CAST(:side AS varchar)
+        RETURNING user_id)
+      SELECT user_id FROM deleted
       """)
-  int deleteAbout(
-      @Param("scale") RatingScale scale,
+  List<UUID> deleteAbout(
+      @Param("scale") String scale,
       @Param("placeId") @Nullable UUID placeId,
       @Param("terminalId") @Nullable UUID terminalId,
       @Param("commodityId") @Nullable UUID commodityId,
-      @Param("side") @Nullable TradeSide side);
+      @Param("side") @Nullable String side);
 }

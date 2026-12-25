@@ -234,6 +234,7 @@
       "kernel/krt-reorder.js",
       "kernel/krt-route-avoidances.js",
       "kernel/krt-row-focus.js",
+      "kernel/krt-share-code.js",
       "kernel/krt-search.js",
       "kernel/krt-searchable-select.js",
       "kernel/krt-shortcuts.js",
@@ -439,7 +440,33 @@
       "supply/supply-stats.js"
     ],
     "traderoute": [
-      "traderoute/trade-route-admin.js"
+      "traderoute/route-choices.js",
+      "traderoute/route-deviations.js",
+      "traderoute/route-dialogs.js",
+      "traderoute/route-form.js",
+      "traderoute/route-format.js",
+      "traderoute/route-job.js",
+      "traderoute/route-live.js",
+      "traderoute/route-markers.js",
+      "traderoute/route-picks.js",
+      "traderoute/route-planner.js",
+      "traderoute/route-reads.js",
+      "traderoute/route-request.js",
+      "traderoute/route-result.js",
+      "traderoute/route-ships.js",
+      "traderoute/route-status.js",
+      "traderoute/route-stop-index.js",
+      "traderoute/route-stop-times.js",
+      "traderoute/route-summary.js",
+      "traderoute/route-text.js",
+      "traderoute/route-timeline.js",
+      "traderoute/route-view.js",
+      "traderoute/route-warnings.js",
+      "traderoute/route-work.js",
+      "traderoute/trade-route-admin.js",
+      "traderoute/trade-route-page.js",
+      "traderoute/trade-routes-list.js",
+      "traderoute/trade-routes-planner.js"
     ]
   }
 }

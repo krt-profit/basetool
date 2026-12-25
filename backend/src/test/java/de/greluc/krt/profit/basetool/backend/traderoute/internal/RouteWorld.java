@@ -30,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
@@ -40,6 +39,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
@@ -152,6 +153,8 @@ public final class RouteWorld implements TradeCatalogueLabels {
    * @return this world
    */
   public RouteWorld reports(TradeOfferFacts row) {
+    UUID commodity = row.commodityId();
+    commodities.putIfAbsent(commodity, new RouteCommodity(commodity, Set.of(), false, Set.of()));
     prices.add(row);
     return this;
   }
@@ -195,6 +198,27 @@ public final class RouteWorld implements TradeCatalogueLabels {
             TestDrives.known(TestDrives.TS_2),
             null,
             null));
+    return this;
+  }
+
+  /**
+   * Takes the known quantum drive from every ship.
+   *
+   * @return this world
+   */
+  public RouteWorld withoutDrives() {
+    ships.replaceAll(ship -> {
+      RouteShip known = ship.ship();
+      RouteShip slow =
+          new RouteShip(
+              known.shipTypeId(),
+              known.plannedScu(),
+              known.startingCapital(),
+              false,
+              known.containerSizes());
+      return new FlyingShip(
+          slow, ship.hangarShipId(), ship.hold(), null, ship.size(), ship.loadout());
+    });
     return this;
   }
 
@@ -262,7 +286,9 @@ public final class RouteWorld implements TradeCatalogueLabels {
    */
   public RouteShipResolver fleet() {
     RouteShipResolver fleet = mock(RouteShipResolver.class);
-    lenient().when(fleet.resolve(any(), any())).thenAnswer(call -> flying(call.getArgument(0)));
+    lenient()
+        .when(fleet.resolve(any(), any(), any()))
+        .thenAnswer(call -> flying(call.getArgument(0)));
     return fleet;
   }
 
@@ -295,7 +321,10 @@ public final class RouteWorld implements TradeCatalogueLabels {
    */
   public static RouteShipResolver fleetWithoutRoom(UUID ship) {
     RouteShipResolver fleet = mock(RouteShipResolver.class);
-    when(fleet.resolve(any(), any())).thenThrow(new BadRequestException("no room"));
+    when(fleet.resolve(any(), any(), any()))
+        .thenThrow(
+            TradeRouteProblemException.ship(
+                TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_CARGO, "no room", 0));
     when(fleet.ownedShips(any(), any())).thenReturn(Set.of(ship));
     when(fleet.shipsWithoutRoom(any(), any())).thenReturn(Set.of(ship));
     return fleet;

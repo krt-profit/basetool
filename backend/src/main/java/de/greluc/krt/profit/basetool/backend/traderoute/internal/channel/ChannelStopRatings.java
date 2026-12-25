@@ -30,7 +30,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 /** Serves the stop ratings to other modules through the service the web uses. */
@@ -56,7 +55,6 @@ class ChannelStopRatings implements MemberStopRatings {
 
   @NotNull
   @Override
-  @Transactional
   public OwnStopRating report(
       @NotNull UUID memberId, @NotNull String clientId, @NotNull StopRatingRequest request) {
     ratings.report(memberId, request, clientId);

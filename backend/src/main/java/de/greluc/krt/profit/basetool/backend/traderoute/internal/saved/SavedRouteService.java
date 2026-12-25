@@ -58,7 +58,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SavedRouteService implements MemberRoutes {
 
   /** How many routes a member keeps. */
-  static final int MAX_PER_MEMBER = 50;
+  public static final int MAX_PER_MEMBER = 50;
 
   private static final String NOT_FOUND = "Saved route not found";
 

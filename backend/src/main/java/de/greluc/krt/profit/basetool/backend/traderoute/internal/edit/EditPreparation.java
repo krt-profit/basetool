@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
@@ -104,24 +103,30 @@ class EditPreparation {
    *
    * @param request the stored request
    * @param stored the stored route
+   * @param standIns the entries whose type stands in for a hangar ship the member no longer has
    * @param owner who asks
    * @return the checked edit
    * @throws TradeRouteProblemException when the request names something that is gone, a stop is
-   *     missing or out of reach, or the route has more stops than today's limit
-   * @throws BadRequestException when a ship cannot fly the route any more
+   *     missing or out of reach, the route has more stops than today's limit, or a ship cannot fly
+   *     it any more
    */
   @NotNull
   PreparedEdit recheck(
-      @NotNull RouteRequest request, @NotNull TradeRoute stored, @NotNull JobOwner owner) {
+      @NotNull RouteRequest request,
+      @NotNull TradeRoute stored,
+      @NotNull Set<Integer> standIns,
+      @NotNull JobOwner owner) {
     EditDraft draft = EditDraft.of(UNCHANGED, request, stored);
     requireRoute(draft);
+    Set<UUID> stops = Set.copyOf(terminalsOf(draft.stops()));
+    ResolvedRequest resolved =
+        resolver.resolve(
+            draft.request(),
+            owner.memberId(),
+            standIns,
+            _ -> RouteScope.ofStops(stops, draft.marks()));
     return prepared(
-        draft,
-        owner,
-        RouteCargoMode.REPLAN,
-        List.of(),
-        new StopAsked(null),
-        UnaryOperator.identity());
+        draft, draft, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
   }
 
   /**
@@ -147,6 +152,7 @@ class EditPreparation {
         resolver.resolve(
             searched.request(),
             owner.memberId(),
+            Set.of(),
             known -> FlightCut.named(PinnedStops.of(searched, known).scope(mostStops)));
     return prepared(
         draft, searched, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
@@ -169,7 +175,9 @@ class EditPreparation {
       throw invalidPosition();
     }
     if (draft.request().forcedTerminalIds().size() > properties.limits().route()) {
-      throw new BadRequestException("error.traderoute.terminals.moreThanStops");
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_TOO_MANY_TERMINALS,
+          "error.traderoute.terminals.moreThanStops");
     }
     if (asked.holdEarlierCargo()) {
       requireBase(draft);
@@ -307,6 +315,7 @@ class EditPreparation {
         resolver.resolve(
             planned.request(),
             owner.memberId(),
+            Set.of(),
             _ -> scoping.apply(RouteScope.ofStops(stops, draft.marks())));
     return prepared(draft, planned, resolved, mode, taken, stop);
   }

@@ -80,7 +80,7 @@ public class StopRatingsController {
       summary = "Show the danger of all rated places and the bugs of all rated terminals.",
       description =
           "With terminalId also the availability of those terminals' commodities. The aggregates"
-              + " belong to the data version and follow the reports at most an hour later.")
+              + " belong to the data version and follow a report after up to about 1 h 16 min.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The aggregates."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),

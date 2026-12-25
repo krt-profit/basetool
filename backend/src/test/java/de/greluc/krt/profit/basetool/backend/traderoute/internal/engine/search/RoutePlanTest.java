@@ -77,6 +77,7 @@ class RoutePlanTest {
         .extracting(line -> line.offer().side(), line -> line.scu())
         .containsExactly(tuple(TradeSide.SALE, 20), tuple(TradeSide.PURCHASE, 20));
     assertThat(middle.loadingSeconds()).isEqualTo(240);
+    assertThat(middle.loadingModes()).containsExactly(AUTO);
     assertThat(plan.seconds()).hasValue(3 * OVERHEAD + 2 * LEG + 4 * 120);
   }
 

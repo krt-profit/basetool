@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import java.util.UUID;
@@ -169,12 +170,25 @@ final class LocalRun {
       }
       TradeRouteResult found = next.get();
       try {
-        return change(run -> run.withResult(found), store);
+        return change(run -> run.improvedTo(found), store);
       } catch (RouteJobsUnavailableException e) {
         improvement.compareAndSet(null, () -> found);
         throw e;
       }
     }
+  }
+
+  /**
+   * Stores how many computations are before this one while it waits, when that changed.
+   *
+   * @param store stores the new state and tells whether the computation still counts as alive
+   * @return whether it changed
+   */
+  synchronized boolean moveUp(@NotNull Predicate<RouteRun> store) {
+    int ahead = place.ahead();
+    return state.status() == RouteJobStatus.QUEUED
+        && state.ahead() != ahead
+        && change(run -> run.withAhead(ahead), store);
   }
 
   /** Ends the computation because every replica counts it as aborted. */

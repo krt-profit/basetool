@@ -38,6 +38,8 @@ import org.jetbrains.annotations.Nullable;
  * @param endedAt when it ended, or {@code null} before
  * @param currentUntil when the first price it may use changes its age band; from then on nobody may
  *     join it any more
+ * @param ahead how many computations run or wait before it, 0 once it began
+ * @param improvements how many better results it published while it ran
  * @param result what it found, the best so far while it runs; {@code null} before the first find
  */
 public record RouteRun(
@@ -46,7 +48,9 @@ public record RouteRun(
     @Nullable Instant startedAt,
     @Nullable Instant endedAt,
     @NotNull Instant currentUntil,
-    @With @Nullable TradeRouteResult result) {
+    @With int ahead,
+    int improvements,
+    @Nullable TradeRouteResult result) {
 
   /** How long a finished result answers equal requests (REQ-TRADE-040). */
   static final Duration REUSED = Duration.ofMinutes(10);
@@ -55,16 +59,30 @@ public record RouteRun(
    * Creates a computation that waits for its slot.
    *
    * @param currentUntil when the first price of its data changes its age band
+   * @param ahead how many computations run or wait before it
    * @return the computation
    */
   @NotNull
-  static RouteRun queued(@NotNull Instant currentUntil) {
-    return new RouteRun(UUID.randomUUID(), RouteJobStatus.QUEUED, null, null, currentUntil, null);
+  static RouteRun queued(@NotNull Instant currentUntil, int ahead) {
+    return new RouteRun(
+        UUID.randomUUID(), RouteJobStatus.QUEUED, null, null, currentUntil, ahead, 0, null);
   }
 
   @NotNull
   RouteRun started(@NotNull Instant now) {
-    return new RouteRun(id, RouteJobStatus.RUNNING, now, null, currentUntil, null);
+    return new RouteRun(id, RouteJobStatus.RUNNING, now, null, currentUntil, 0, 0, null);
+  }
+
+  /**
+   * Notes a better result while the computation goes on.
+   *
+   * @param found the best so far
+   * @return the computation with it
+   */
+  @NotNull
+  RouteRun improvedTo(@NotNull TradeRouteResult found) {
+    return new RouteRun(
+        id, status, startedAt, endedAt, currentUntil, ahead, improvements + 1, found);
   }
 
   /**
@@ -82,7 +100,7 @@ public record RouteRun(
       @NotNull Instant now,
       @Nullable TradeRouteResult found,
       @NotNull Instant until) {
-    return new RouteRun(id, how, startedAt, now, until, found);
+    return new RouteRun(id, how, startedAt, now, until, 0, improvements, found);
   }
 
   /**
@@ -95,7 +113,8 @@ public record RouteRun(
    */
   @NotNull
   RouteRun leftBy(@NotNull RouteJobStatus how, @NotNull Instant now) {
-    return new RouteRun(UUID.randomUUID(), how, startedAt, now, currentUntil, result);
+    return new RouteRun(
+        UUID.randomUUID(), how, startedAt, now, currentUntil, 0, improvements, result);
   }
 
   /**

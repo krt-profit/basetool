@@ -23,5 +23,6 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
  * What every page asks before it shows the route tool.
  *
  * @param enabled whether the route tool is switched on
+ * @param savedRouteLimit how many saved routes a member may keep
  */
-public record TradeRouteStateResponse(boolean enabled) {}
+public record TradeRouteStateResponse(boolean enabled, int savedRouteLimit) {}

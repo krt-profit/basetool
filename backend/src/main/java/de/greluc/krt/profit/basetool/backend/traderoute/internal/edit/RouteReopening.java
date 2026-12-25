@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -30,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
@@ -54,7 +54,9 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -67,6 +69,12 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class RouteReopening {
+
+  private static final Set<TradeRouteProblemCode> HOLD_REFUSALS =
+      Set.of(
+          TradeRouteProblemCode.TRADE_ROUTE_SHIP_CARGO_UNKNOWN,
+          TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_CARGO,
+          TradeRouteProblemCode.TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY);
 
   private final JobBudget budget;
   private final RouteShipResolver ships;
@@ -98,25 +106,24 @@ public class RouteReopening {
     RouteContent content = stored.content();
     List<RouteShipEntry> asked = content.getRequest().ships();
     Set<UUID> owned = ships.ownedShips(asked, owner.memberId());
-    Set<Integer> gone =
-        positionsOf(
+    Set<Integer> standIns =
+        entriesOf(
             asked, entry -> entry.hangarShipId() != null && !owned.contains(entry.hangarShipId()));
+    Set<Integer> gone = positionsOf(asked, standIns);
     RouteRequest request =
         content.getRequest().withShips(withoutGone(asked, owned, content.getShips()));
     PreparedEdit edit;
     try {
-      edit = preparation.recheck(request, content.getRoute(), owner);
+      edit = preparation.recheck(request, content.getRoute(), standIns, owner);
     } catch (TradeRouteProblemException refused) {
       return notComputable(stored, request, gone, refused, owner);
-    } catch (BadRequestException _) {
-      return notComputable(stored, request, gone, null, owner);
     }
     Inputs inputs =
         new Inputs(
             stored.id(),
             stored.contentVersion(),
             baselineOf(content),
-            new ShipsToday(edit.request().ships(), gone, Set.of()),
+            new ShipsToday(edit.request().ships(), gone, Set.of(), Set.of()),
             edit.inputs());
     RouteTask task =
         RouteEdits.taskOf(
@@ -143,7 +150,11 @@ public class RouteReopening {
         deviations.between(
             inputs.baseline(),
             route,
-            new MarketToday(edit.request().data(), clock.instant(), edit.inputs().marks()),
+            new MarketToday(
+                edit.request().data(),
+                clock.instant(),
+                edit.inputs().marks(),
+                edit.request().request()),
             inputs.ships());
     if (outcome.complete()) {
       refreshed.accept(
@@ -158,31 +169,32 @@ public class RouteReopening {
       @NotNull StoredRoute stored,
       @NotNull RouteRequest request,
       @NotNull Set<Integer> gone,
-      @Nullable TradeRouteProblemException refused,
+      @NotNull TradeRouteProblemException refused,
       @NotNull JobOwner owner) {
     RouteContent content = stored.content();
     RouteBaseline baseline = baselineOf(content);
     RouteData data = source.current();
     Instant now = clock.instant();
-    Set<UUID> full =
-        refused == null ? ships.shipsWithoutRoom(request.ships(), owner.memberId()) : Set.of();
+    TradeRouteProblemCode refusal = refused.getProblemCode();
     TradeRouteDeviations found =
         deviations.notComputable(
             baseline,
-            new MarketToday(data, now, List.of()),
+            new MarketToday(data, now, List.of(), request),
             new ShipsToday(
                 List.of(),
                 gone,
-                positionsOf(
-                    request.ships(),
-                    entry -> entry.hangarShipId() != null && full.contains(entry.hangarShipId()))),
-            refused == null ? Set.of() : Set.copyOf(refused.getUnreachableSystems()));
-    TradeRouteProblemCode refusal = refused == null ? null : refused.getProblemCode();
+                withoutRoom(request.ships(), refusal, owner),
+                positionsOf(request.ships(), refusedEntry(refused))),
+            Set.copyOf(refused.getUnreachableSystems()));
     Instant currentUntil = data.currentUntil(data.snapshotAt(now).offers().stream());
     RouteWork.Outcome outcome =
         new RouteWork.Outcome(
             TradeRouteResult.notComputable(
-                content.getDataVersion(), content.getRoute(), refusal, found),
+                content.getDataVersion(),
+                content.getRoute(),
+                refusal,
+                refused.getUnknownReference(),
+                found),
             true,
             currentUntil);
     RouteTask task =
@@ -198,6 +210,7 @@ public class RouteReopening {
                             data.version(),
                             baseline,
                             refusal,
+                            refused.getUnknownReference(),
                             found))),
             currentUntil,
             request,
@@ -231,17 +244,48 @@ public class RouteReopening {
     return kept;
   }
 
+  /** Finds the hangar ships without room for cargo, when a hold is what keeps the route back. */
+  @NotNull
+  private Set<Integer> withoutRoom(
+      @NotNull List<RouteShipEntry> entries,
+      @NotNull TradeRouteProblemCode refusal,
+      @NotNull JobOwner owner) {
+    if (!HOLD_REFUSALS.contains(refusal)) {
+      return Set.of();
+    }
+    Set<UUID> full = ships.shipsWithoutRoom(entries, owner.memberId());
+    return positionsOf(
+        entries,
+        entriesOf(
+            entries, entry -> entry.hangarShipId() != null && full.contains(entry.hangarShipId())));
+  }
+
+  @NotNull
+  private static Set<Integer> refusedEntry(@NotNull TradeRouteProblemException refused) {
+    return Stream.ofNullable(refused.getShipEntry()).collect(Collectors.toSet());
+  }
+
+  @NotNull
+  private static Set<Integer> entriesOf(
+      @NotNull List<RouteShipEntry> entries, @NotNull Predicate<RouteShipEntry> wanted) {
+    return IntStream.range(0, entries.size())
+        .filter(index -> wanted.test(entries.get(index)))
+        .boxed()
+        .collect(Collectors.toSet());
+  }
+
   /** Finds the ships of some entries, each entry standing for as many ships as it counts. */
   @NotNull
   private static Set<Integer> positionsOf(
-      @NotNull List<RouteShipEntry> entries, @NotNull Predicate<RouteShipEntry> wanted) {
+      @NotNull List<RouteShipEntry> entries, @NotNull Set<Integer> wanted) {
     Set<Integer> positions = new HashSet<>();
     int position = 0;
-    for (RouteShipEntry entry : entries) {
-      if (wanted.test(entry)) {
-        positions.addAll(IntStream.range(position, position + entry.ships()).boxed().toList());
+    for (int index = 0; index < entries.size(); index++) {
+      int next = position + entries.get(index).ships();
+      if (wanted.contains(index)) {
+        positions.addAll(IntStream.range(position, next).boxed().toList());
       }
-      position += entry.ships();
+      position = next;
     }
     return positions;
   }
@@ -271,6 +315,7 @@ public class RouteReopening {
    * @param dataVersion the data it was tried on
    * @param baseline the stored route
    * @param refusal why it cannot be computed
+   * @param unknownReference the id that names nothing any more, or {@code null}
    * @param deviations what became of it
    */
   public record Refused(
@@ -278,6 +323,7 @@ public class RouteReopening {
       long contentVersion,
       @NotNull String dataVersion,
       @NotNull RouteBaseline baseline,
-      @Nullable TradeRouteProblemCode refusal,
+      @NotNull TradeRouteProblemCode refusal,
+      @Nullable UnknownRouteReference unknownReference,
       @NotNull TradeRouteDeviations deviations) {}
 }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradingCategoryDto;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;

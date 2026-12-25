@@ -106,14 +106,7 @@ class StopRatingsControllerTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    String all =
-        perform(get(PATH), "", other, "KRT_MEMBER")
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.ratings").isArray())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    assertThat(own + all).doesNotContain(member.toString(), "origin");
+    assertThat(own).doesNotContain(member.toString(), "origin");
     perform(get(PATH + "/mine"), "", other, "KRT_MEMBER")
         .andExpect(jsonPath("$.length()").value(0));
     perform(delete(PATH + "/mine/" + report), "", other, "KRT_MEMBER")

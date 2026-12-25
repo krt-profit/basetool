@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,7 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   private final TerminalPlaceObjects terminalPlaces;
   private final StarSystemRepository starSystems;
   private final MaterialCategoryRepository categories;
+  private final TradingCategoryService tradingCategories;
   private final CatalogueCommodityFactsRepository commodityFacts;
   private final CargoLoadingRuleRepository loadingRules;
 
@@ -118,6 +120,13 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
         .stream()
         .map(MaterialCategory::getId)
         .collect(Collectors.toUnmodifiableSet());
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public List<TradingCategoryDto> tradingCategories() {
+    return List.copyOf(tradingCategories.findOptions());
   }
 
   @NotNull

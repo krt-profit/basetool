@@ -26,6 +26,6 @@ import org.jetbrains.annotations.NotNull;
  * How much of an aggregate's weight one value of its scale has.
  *
  * @param value the value
- * @param percent its share in percent with one decimal
+ * @param percent its share in whole percent
  */
 public record RatingShare(int value, @NotNull BigDecimal percent) {}

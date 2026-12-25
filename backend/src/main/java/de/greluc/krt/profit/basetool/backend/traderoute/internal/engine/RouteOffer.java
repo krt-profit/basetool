@@ -48,4 +48,16 @@ public record RouteOffer(
     @With @Nullable Integer scu,
     @NotNull TradePriceAge age,
     boolean likely,
-    @NotNull Instant reportedAt) {}
+    @NotNull Instant reportedAt) {
+
+  /**
+   * Returns what one run may trade (REQ-TRADE-036).
+   *
+   * @param runs how often the route is to be flown
+   * @return the SCU, or {@code null} when the demand is unknown
+   */
+  @Nullable
+  public Integer scuPerRun(int runs) {
+    return scu == null ? null : Integer.valueOf(scu / runs);
+  }
+}

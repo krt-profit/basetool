@@ -37,6 +37,8 @@ import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -151,6 +153,50 @@ class SharedRoutesControllerTest {
   }
 
   @Test
+  void aRecipientLearnsNoStartingCapital() throws Exception {
+    String secret = "8765432";
+    RouteRequest limited =
+        JobsForSaving.REQUEST.withShips(
+            List.of(
+                new RouteShipEntry(
+                    UUID.randomUUID(), null, null, null, 0, Long.valueOf(secret), null, null)));
+    RouteBase job =
+        JobsForSaving.ended(
+            jobs,
+            new JobOwner(member, RouteJobChannel.WEB),
+            new RandomRoutes().route(),
+            limited,
+            JobsForSaving.SHIPS);
+    String fromJob = "\"source\":{\"jobId\":\"%s\",\"routeIndex\":0}".formatted(job.jobId());
+    String saved =
+        perform(post("/api/v1/trade-routes/saved"), "{\"name\":\"mine\"," + fromJob + "}", member)
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String fromSaved = "\"savedRouteId\":\"" + JsonPath.read(saved, "$.id") + "\"";
+
+    for (String shareOf : List.of(fromJob, fromSaved)) {
+      String shared =
+          perform(post(PATH), "{\"name\":\"n\"," + shareOf + "}", member)
+              .andExpect(status().isCreated())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      String opened =
+          open(JsonPath.read(shared, "$.code"), recipient)
+              .andExpect(status().isAccepted())
+              .andExpect(jsonPath("$.job.request.ships.length()").value(1))
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+
+      assertThat(shared + opened + endedJob(JsonPath.read(opened, "$.job.id")))
+          .doesNotContain(secret);
+    }
+  }
+
+  @Test
   void aRevokedAnUnknownAndAMalformedCodeAnswerAlike() throws Exception {
     String shared = shareAs(member);
     String code = JsonPath.read(shared, "$.code");
@@ -199,6 +245,21 @@ class SharedRoutesControllerTest {
         .andExpect(status().isNotFound());
 
     perform(get(PATH), "", member).andExpect(jsonPath("$.length()").value(0));
+  }
+
+  /** Waits for the end of a job of the recipient and returns it as the web answers it. */
+  private String endedJob(String id) throws Exception {
+    await()
+        .pollInSameThread()
+        .until(() ->
+            jobs.read(UUID.fromString(id), new JobOwner(recipient, RouteJobChannel.WEB))
+                .status()
+                .isEnded());
+    return perform(get("/api/v1/trade-routes/jobs/" + id), "", recipient)
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private String shareAs(UUID sharer) throws Exception {

@@ -1981,7 +1981,8 @@ cannot exist in one locale only) · **Text:** `terms.list_4_1_5`, `terms.p_4_2` 
 > own catch arm, or through the shared AJAX relay `BackendErrorResponses`, the frontend discards
 > that gate's cached verdict and hands the browser to the gate's page; only the layout chrome
 > degrades instead: the layout context with the capabilities, the org units and the notification
-> badge, the squadron list, the navigation preferences and the supply and purchasing switches.
+> badge, the squadron list, the navigation preferences and the supply, purchasing and
+> trade-route switches.
 > Every catch arm of a domain package whose caught type can hold the refusal hands it off first or
 > catches more narrowly (`SessionGateHandOffArmTest`). The legal pages and the open-source licences
 > stay readable for a held member: `SessionGateFilter` marks them like a gate's page, so a page

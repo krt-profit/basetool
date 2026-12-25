@@ -33,7 +33,10 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param routes the routes, the best first; one for an edit, none for a list
  * @param candidates the terminals for a further stop, or {@code null} for any other job
  * @param alternatives what else a stop can load, or {@code null} for any other job
- * @param refusal why the edit could not be made, or {@code null} when it was
+ * @param refusal why the edit could not be made or the opened route not be computed, or {@code
+ *     null} when it was
+ * @param unknownReference the id of the stored request that names nothing any more, or {@code null}
+ *     for any other refusal
  * @param deviations what became of the stored route that was opened, or {@code null} for any other
  *     job (REQ-TRADE-085)
  */
@@ -43,6 +46,7 @@ public record TradeRouteResult(
     @Nullable TradeRouteCandidates candidates,
     @Nullable @Unmodifiable List<TradeRouteAlternative> alternatives,
     @Nullable TradeRouteProblemCode refusal,
+    @Nullable UnknownRouteReference unknownReference,
     @With @Nullable TradeRouteDeviations deviations) {
 
   /** Copies the lists. */
@@ -61,7 +65,7 @@ public record TradeRouteResult(
   @NotNull
   public static TradeRouteResult ofRoutes(
       @NotNull String dataVersion, @NotNull List<TradeRoute> routes) {
-    return new TradeRouteResult(dataVersion, routes, null, null, null, null);
+    return new TradeRouteResult(dataVersion, routes, null, null, null, null, null);
   }
 
   /**
@@ -74,7 +78,7 @@ public record TradeRouteResult(
   @NotNull
   public static TradeRouteResult refused(
       @NotNull String dataVersion, @NotNull TradeRouteProblemCode refusal) {
-    return new TradeRouteResult(dataVersion, List.of(), null, null, refusal, null);
+    return new TradeRouteResult(dataVersion, List.of(), null, null, refusal, null, null);
   }
 
   /**
@@ -82,7 +86,8 @@ public record TradeRouteResult(
    *
    * @param dataVersion the data it was tried on
    * @param stored the stored route
-   * @param refusal the reason, or {@code null} when the deviations or the request hold it
+   * @param refusal the reason
+   * @param unknownReference the id that names nothing any more, or {@code null} for another reason
    * @param deviations what became of the route
    * @return the result
    */
@@ -90,8 +95,10 @@ public record TradeRouteResult(
   public static TradeRouteResult notComputable(
       @NotNull String dataVersion,
       @NotNull TradeRoute stored,
-      @Nullable TradeRouteProblemCode refusal,
+      @NotNull TradeRouteProblemCode refusal,
+      @Nullable UnknownRouteReference unknownReference,
       @NotNull TradeRouteDeviations deviations) {
-    return new TradeRouteResult(dataVersion, List.of(stored), null, null, refusal, deviations);
+    return new TradeRouteResult(
+        dataVersion, List.of(stored), null, null, refusal, unknownReference, deviations);
   }
 }
