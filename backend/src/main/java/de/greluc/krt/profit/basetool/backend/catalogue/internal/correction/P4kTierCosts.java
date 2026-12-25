@@ -46,20 +46,36 @@ final class P4kTierCosts {
   }
 
   /**
-   * Whether the import can store the costs of the tier a correction reaches.
+   * Whether the first tier of a record gives a recipe.
+   *
+   * @param record the record with every correction
+   * @return {@code false} without a tier and for one whose costs the import cannot store
+   */
+  static boolean firstGivesRecipe(@NotNull Record record) {
+    return record instanceof P4kBlueprintDto blueprint
+        && blueprint.tiers() != null
+        && !blueprint.tiers().isEmpty()
+        && blueprint.tiers().getFirst() != null
+        && blueprint.tiers().getFirst().givesRecipe();
+  }
+
+  /**
+   * Whether the import can store what a correction changes in the tier it reaches.
    *
    * @param record a corrected record that still holds every tier
    * @param correction the correction
-   * @return {@code false} when the tier has no mandatory cost or leaves a value of one unread;
-   *     {@code true} for a correction of anything but a tier's costs
+   * @return {@code false} when the tier gives no recipe and for the craft time inside a tier, which
+   *     nothing reads; {@code true} for a correction outside the tiers and for the removal of one
    */
   static boolean storable(@NotNull Record record, @NotNull P4kPlannedCorrection correction) {
     List<P4kCorrectionPath.Segment> segments = correction.path().segments();
     if (!(record instanceof P4kBlueprintDto)
         || !segments.getFirst().component().equals(TIERS)
-        || removesTier(correction)
-        || correction.path().place().equals(TIERS + "." + CRAFT_TIME)) {
+        || removesTier(correction)) {
       return true;
+    }
+    if (correction.path().place().equals(TIERS + "." + CRAFT_TIME)) {
+      return false;
     }
     P4kRecordPaths.Located tier =
         P4kRecordPaths.read(
@@ -68,7 +84,6 @@ final class P4kTierCosts {
             segments.size() == 1 ? correction.index() : null);
     return tier != null
         && tier.value() instanceof P4kBlueprintDto.Tier costs
-        && costs.mandatory() != null
-        && costs.whole();
+        && costs.givesRecipe();
   }
 }

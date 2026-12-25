@@ -174,6 +174,9 @@ final class P4kLaidCorrections {
                 || leavesListUnread(correction)
                 || leavesCostsUnread(correction))
         .forEach(unfit::add);
+    if (unfit.isEmpty() && !P4kTierCosts.firstGivesRecipe(corrected)) {
+      applied.stream().filter(P4kTierCosts::removesTier).forEach(unfit::add);
+    }
     if (unfit.isEmpty()) {
       lists.forEach(list -> unfit.addAll(refused(list)));
     }

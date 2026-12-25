@@ -22,11 +22,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,6 +46,8 @@ class P4kReducedBlueprintsTest {
 
   /** Levels of a chain whose costs each offer the next twice: 2^13 - 1 costs to walk. */
   private static final int DOUBLINGS = 12;
+
+  private static final String GUID = "7f4599b0-a2b2-4178-8c7e-13292054ab20";
 
   @NotNull
   private static ObjectNode position(int option) {
@@ -119,6 +124,88 @@ class P4kReducedBlueprintsTest {
     assertThat(Objects.requireNonNull(read.getLast().ranges()).getFirst().unread())
         .containsExactly("atEnd");
     assertThat(tier.whole()).isFalse();
+  }
+
+  @Test
+  void aPresentValueTheImportCannotUse_isNamedInItsPart() {
+    ObjectNode cost = cost(0);
+    ObjectNode meaning = (ObjectNode) cost.get("meaning");
+    meaning.put("count", 3_000_000_000L).put("quantityUnits", 1.5).put("minQuality", "high");
+    meaning.putObject("quantityScu").put("type", "f32").putNull("finite");
+    meaning.putObject("debugName").put("type", "gameText").put("sourceText", 7);
+    ObjectNode context = (ObjectNode) cost.get("context");
+    context.put("quantityMultiplier", "twice");
+    context.putArray("modifiers").addObject().putArray("ranges").addObject().put("atEnd", true);
+
+    P4kBlueprintDto.Tier tier = firstTier(tier(cost));
+
+    P4kBlueprintDto.CostLine line = Objects.requireNonNull(tier.mandatory());
+    assertThat(line.unread())
+        .containsExactlyInAnyOrder(
+            "count", "quantityUnits", "minQuality", "quantityScu", "slot", "quantityMultiplier");
+    P4kBlueprintDto.Modifier modifier = Objects.requireNonNull(line.modifiers()).getFirst();
+    assertThat(Objects.requireNonNull(modifier.ranges()).getFirst().unread())
+        .containsExactly("atEnd");
+    assertThat(tier.whole()).isFalse();
+  }
+
+  @Test
+  void aValueTheSourceLeavesOut_isNotUnread() {
+    ObjectNode cost = cost(0);
+    ObjectNode meaning = (ObjectNode) cost.get("meaning");
+    meaning.putNull("quantityScu").set("minQuality", P4kCells.withState("absent"));
+    meaning.putObject("debugName").put("type", "gameText").putNull("sourceText");
+    ((ObjectNode) cost.get("context")).putNull("quantityMultiplier");
+
+    P4kBlueprintDto.Tier tier = firstTier(tier(cost));
+
+    assertThat(Objects.requireNonNull(tier.mandatory()).unread()).isEmpty();
+    assertThat(tier.whole()).isTrue();
+  }
+
+  @Test
+  void aLineWithoutAKindOrWithATextForAGuid_leavesTheTierUnread() {
+    ObjectNode kindless = cost(0);
+    ((ObjectNode) kindless.get("meaning")).remove("type");
+
+    assertThat(firstTier(tier(kindless)).whole()).isFalse();
+    assertThat(line("resource", "Aurora").whole()).isFalse();
+    assertThat(line("resource", GUID).whole()).isTrue();
+    assertThat(line("item", GUID).whole()).isFalse();
+  }
+
+  @Test
+  void aTierWithAnUnreadCost_countsAsEncrypted() {
+    ObjectNode whole = tier(cost(0));
+    whole.set("craftTimeSeconds", MAPPER.readTree(P4kCells.cell("10")));
+    ObjectNode dangling = whole.deepCopy();
+    ((ObjectNode) dangling.get("costs").get(0).get("meaning")).put("type", "resource");
+
+    assertThat(firstTier(whole).origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(firstTier(dangling).origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @NotNull
+  private static P4kBlueprintDto.Tier line(@NotNull String kind, @NotNull String resourceGuid) {
+    return new P4kBlueprintDto.Tier(
+        P4kSourced.absent(),
+        new P4kBlueprintDto.CostLine(
+            kind,
+            null,
+            null,
+            null,
+            resourceGuid,
+            null,
+            1.0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            Set.of()),
+        null,
+        P4kValueOrigin.UNENCRYPTED,
+        Set.of());
   }
 
   @Test

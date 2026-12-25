@@ -175,7 +175,13 @@ writes the tree again (ADR-0336 Amendment 4). The sweep decides this for every k
 A stamped row keeps the attestations of its columns and list entries, whether the sweep stamps it now
 or did so earlier and whatever the run lists: it is out of the game and shown as such. The rows another
 table holds for an item or a shop — stats, fire modes, facts, mounts, ports, value tables, shop items —
-have none while the catalogue does not list their owner, stamped or not.
+have none while the catalogue does not list their owner, stamped or not. When the catalogue lists a
+stamped item again but holds its record for review, only the fire modes are written and attested; stats
+and facts need a matched item and stay without an attestation.
+
+A recipe whose tier the export does not give whole is stored only with a correction that supplies the
+rest. It counts as `ENCRYPTED`, whatever the markers of its other cells say, so a value an admin
+entered never reaches the public exchange as one the export confirms.
 
 **Consequences.** An export of a selection, or one whose sweep the mass guard holds, hides the values
 of the rows it does not list from the public exchange until an APPLY lists them again.
