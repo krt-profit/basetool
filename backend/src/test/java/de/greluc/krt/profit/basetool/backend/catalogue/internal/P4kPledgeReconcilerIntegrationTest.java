@@ -1112,8 +1112,9 @@ class P4kPledgeReconcilerIntegrationTest {
     jdbc.update(
         "INSERT INTO p4k_import_run (id, channel, build_branch, build_version, change_number,"
             + " build_id, created_by, applied_at) VALUES (?, 'LIVE', 'sc-alpha-4.4', '4.4.0', 1,"
-            + " 'pledge-test', 'pledge-test', now())",
-        runId);
+            + " 'pledge-test', ?, now())",
+        runId,
+        UUID.randomUUID());
     return apply(catalogue, runId, true);
   }
 
