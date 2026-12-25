@@ -111760,7 +111760,7 @@
         "properties" : {
           "assumption" : {
             "type" : "string",
-            "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+            "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
           },
           "fact" : {
             "type" : "string",
@@ -112191,7 +112191,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "missing" : {
@@ -112216,7 +112216,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "missing" : {
@@ -112242,7 +112242,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "missing" : {
@@ -112417,7 +112417,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "flightDistance" : {
@@ -112429,6 +112429,13 @@
           },
           "nominalDps" : {
             "$ref" : "#/components/schemas/Channels"
+          },
+          "nominalDpsAssumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+            }
           },
           "part" : {
             "$ref" : "#/components/schemas/SlotPartDto"
@@ -121399,7 +121406,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "ingredients" : {
@@ -122445,7 +122452,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "base" : {
@@ -122496,7 +122503,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_STEP_RATE", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
             }
           },
           "fireRateState" : {
