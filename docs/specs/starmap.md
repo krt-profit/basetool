@@ -123,7 +123,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - Names lie over the ways of the layers and carry the canvas-coloured outline of the design system. Among
   the free spots around its node a name takes one that no way runs through, if there is one. In *Schema*
-  the ways run beside the names.- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
+  the ways run beside the names.
+- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
   its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
@@ -566,7 +567,10 @@ accepted this.
   Where it enters the level, a mark names the level it comes from in the same way. The mark stands at
   the gateway; in *Schema*, when the gateway is not shown, at the nearest object of the way that is.
 - A layer can keep objects shown whose kind is off, and say which places keep their names.
-- The first layers are the two of REQ-MAP-021; the measurement and the trade route follow.
+- The layers are the two of REQ-MAP-021, the measurement (REQ-MAP-008) and the trade route
+  (REQ-TRADE-189).
+- What another part of the app adds, such as the trade route, registers with the page before it starts
+  and brings its layer, its section of the panel and its part of the address. The map does not know it.
 - View, layers and star field share one menu on the map, whose button names the current view.
 
 **Acceptance**

@@ -19,10 +19,12 @@
 
 /** Supplies a measurement to the map as a layer (REQ-MAP-008, REQ-MAP-031). */
 
+import { courseOver } from '/js/kernel/krt-way-course.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { flightText, wayText } from '/js/starmap/starmap-travel-text.js';
 
-/** @import { LayerData, LayerPath, LayerSign, WayKind } from '/js/starmap/starmap-layers.js' */
+/** @import { WayKind } from '/js/kernel/krt-way-course.js' */
+/** @import { LayerData, LayerPath, LayerSign } from '/js/starmap/starmap-layers.js' */
 /** @import { MeasuredSection, MeasurementView, SectionState } from '/js/starmap/starmap-measurement.js' */
 
 /** From how many points on the other places of a narrow map lose their names. */
@@ -34,16 +36,8 @@ const LABELS = /** @type {Partial<Record<SectionState, string>>} */ ({
     unreachable: 'measure.unreachable',
 });
 
-/**
- * Tells how the map draws the way over some steps between two objects it has.
- *
- * @param {string[]} kinds the kinds of the steps
- * @returns {WayKind} through a tunnel if one of them is, over the body for a lone arc, else straight
- */
-function wayKind(kinds) {
-    if (kinds.includes('TUNNEL')) return 'tunnel';
-    return kinds.length === 1 && kinds[0] === 'ARC' ? 'arc' : 'line';
-}
+/** How the map draws a step of a section; any other kind goes straight. */
+const WAYS = /** @type {Partial<Record<string, WayKind>>} */ ({ TUNNEL: 'tunnel', ARC: 'arc' });
 
 /**
  * Finds the objects a known section passes. A point the map has no object for is left out.
@@ -53,20 +47,11 @@ function wayKind(kinds) {
  * @returns {Pick<LayerPath, 'points' | 'ways'>} the objects and the ways between them
  */
 function sectionCourse({ path = [], steps = [] }, ends) {
-    /** @type {string[]} */
-    const points = [];
-    /** @type {WayKind[]} */
-    const ways = [];
-    let from = 0;
-    path.forEach(({ starmapObjectId }, at) => {
-        if (!starmapObjectId) return;
-        if (points.length > 0) {
-            ways.push(wayKind(steps.slice(from, at).map(({ kind }) => kind ?? '')));
-        }
-        points.push(starmapObjectId);
-        from = at;
-    });
-    return points.length > 1 ? { points, ways } : { points: ends };
+    const course = courseOver(
+        path.map(({ starmapObjectId }) => starmapObjectId),
+        steps.map(({ kind }) => WAYS[kind ?? ''] ?? 'line'),
+    );
+    return course.points.length > 1 ? course : { points: ends };
 }
 
 /**

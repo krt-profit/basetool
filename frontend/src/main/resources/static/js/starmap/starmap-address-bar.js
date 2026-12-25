@@ -21,7 +21,7 @@
 
 import { readAddress, writeAddress } from '/js/starmap/starmap-address.js';
 
-/** @import { MapAddress } from '/js/starmap/starmap-address.js' */
+/** @import { MapAddress, WrittenAddress } from '/js/starmap/starmap-address.js' */
 
 /** The address bar. Another object is a step of the history, a tab or filter is none. */
 export class AddressBar {
@@ -57,7 +57,7 @@ export class AddressBar {
     /**
      * Writes where the member is.
      *
-     * @param {MapAddress} address where they are
+     * @param {WrittenAddress} address where they are
      */
     show(address) {
         const { pathname, search } = window.location;

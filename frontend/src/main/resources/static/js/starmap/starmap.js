@@ -30,6 +30,7 @@ import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { ChosenRow } from '/js/starmap/starmap-chosen-row.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
 import { FIRST_TAB, PlaceDetails } from '/js/starmap/starmap-details.js';
+import { MapExtensions } from '/js/starmap/starmap-extensions.js';
 import { MapFiltering } from '/js/starmap/starmap-filtering.js';
 import { LayerRegistry } from '/js/starmap/starmap-layers.js';
 import { levelHeading, listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
@@ -50,6 +51,8 @@ import {
     readStockPlaces,
     readSystem,
 } from '/js/starmap/starmap-reads.js';
+import { MapRead } from '/js/starmap/starmap-read.js';
+import { updateRegion } from '/js/starmap/starmap-region.js';
 import { findPlaces } from '/js/starmap/starmap-search.js';
 import { lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { ShopsTab } from '/js/starmap/starmap-shops-tab.js';
@@ -64,7 +67,7 @@ import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
 /** @import { Pending, SearchState } from '/js/starmap/starmap-search-list.js' */
-/** @import { MapAddress } from '/js/starmap/starmap-address.js' */
+/** @import { WrittenAddress } from '/js/starmap/starmap-address.js' */
 /** @import { MapOverview, MapSystemAnswer } from '/js/starmap/starmap-model.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
 /** @import { StockBlock } from '/js/starmap/starmap-stock-places.js' */
@@ -166,6 +169,8 @@ function initStarmap() {
     const addressBar = new AddressBar(({ object, tab }) => {
         if (object === null) byItself(() => map.go(null));
         else target.seek(object, tab);
+        extensions.arrive(window.location.search);
+        render();
     });
     const linked = addressBar.address;
     /** Whether the map moves without a step of the member. */
@@ -292,6 +297,23 @@ function initStarmap() {
             },
         },
     );
+    const extensions = new MapExtensions({
+        model,
+        addLayer: (layer) => layers.register(layer),
+        complete: () => loader.complete(),
+        measuring: () => measuring.active,
+        endMeasuring: () => measuring.end(),
+        enter: (level) => byItself(() => map.go(level)),
+        open: (id) => map.open(id),
+        look: (id) => map.look(id),
+        show: (text) => message.show(text),
+        say: (text) => map.say(text),
+        focus: () => pageElement('starmap-canvas').focus(),
+        render,
+        write: updateRegion,
+        join: joinRoom,
+        reading: (read, onState) => new MapRead(read, onState),
+    });
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refresh();
@@ -417,7 +439,7 @@ function initStarmap() {
         });
     }
 
-    /** @returns {MapAddress} what the address says about the map as it is */
+    /** @returns {WrittenAddress} what the address says about the map as it is */
     function address() {
         const { focus, selected } = map.place;
         const { choices: filters, good } = model.filter;
@@ -427,6 +449,7 @@ function initStarmap() {
             tab: selected === focus && selected !== null ? FIRST_TAB : tab,
             choices: filters,
             good,
+            added: extensions.address,
         };
     }
 
@@ -525,7 +548,9 @@ function initStarmap() {
         const state = listState();
         renderCrumbs(crumbs, model, focus);
         heading.textContent = listHeading(state);
-        grip.textContent = measuring.active ? measuring.heading() : heading.textContent;
+        grip.textContent = measuring.active
+            ? measuring.heading()
+            : (extensions.heading ?? heading.textContent);
         measuring.render();
         markSearching();
         renderPlaceList(list, state);
@@ -537,11 +562,13 @@ function initStarmap() {
             ...filtering.notes,
             ...target.notes,
             ...updates.notes,
+            ...extensions.notes,
         ]);
         const news = updates.waiting;
         if (news && hint.hidden) map.say(mapText('updates'));
         hint.hidden = !news;
         target.follow(model);
+        extensions.render();
         showAddress();
     }
 
@@ -555,6 +582,7 @@ function initStarmap() {
         if (!moves) {
             message.clear();
             target.forget();
+            extensions.moved();
         }
         openArea();
         const entered = focus !== before.focus;
@@ -652,7 +680,7 @@ function initStarmap() {
         else if (what === RETRY_GLOBE) map.loadGlobe();
         else if (what === RETRY_TARGET) target.again();
         else if (what === RETRY_UPDATES) updates.apply();
-        else if (!filtering.retry(what)) loader.retry(what);
+        else if (!filtering.retry(what) && !extensions.retry(what)) loader.retry(what);
         /** @type {HTMLElement | null} */ (crumbs.querySelector('[aria-current]'))?.focus();
     });
     bindMenu(menu, {
@@ -673,6 +701,7 @@ function initStarmap() {
     });
     if (linked.object !== null) target.seek(linked.object, linked.tab);
     filtering.arrive(linked);
+    extensions.arrive(window.location.search);
     applyChoices();
     wantGlobe();
     measuring.resume();

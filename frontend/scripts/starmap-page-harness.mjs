@@ -35,6 +35,7 @@ const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = window.offerGoods;',
     '/js/starmap/starmap-globe-loader.js':
         'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
+    '/js/kernel/krt-map-extensions.js': 'const mapStarters = () => window.mapExtensions;',
 });
 
 /** The map area of the page, in pixels. */
@@ -316,6 +317,9 @@ export async function open({
             ? Promise.resolve({ id, systemId: 'stanton' })
             : Promise.reject(Object.assign(new Error('missing'), { status: 404 })),
     overview = () => OVERVIEW,
+    extensions = [],
+    scripts = [],
+    readRoute = () => Promise.reject(new Error('no route')),
 } = {}) {
     const { document, globals } = fakePage({ path: '/starmap', search: address });
     const returning = new Map();
@@ -403,6 +407,7 @@ export async function open({
         ['trade_route_avoidances', JSON.stringify(avoided)],
     ]);
     Object.assign(globals.window, {
+        mapExtensions: extensions,
         krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
         krtFetch: {
@@ -418,6 +423,7 @@ export async function open({
             },
             getJson: (url) => {
                 asked.push(url);
+                if (url.startsWith('/api/proxy/')) return readRoute(url);
                 if (url.endsWith('/measurements/ships')) return readShips();
                 if (url.includes('/ship-types/')) return readDrives(url.split('/')[4]);
                 return url.endsWith('/overview')
@@ -440,7 +446,12 @@ export async function open({
             },
             replaceState: (_state, _title, url) => goTo(url),
         },
-        liveSync: { subscribe: (topic, handlers) => rooms.set(topic, handlers) },
+        liveSync: {
+            subscribe: (topic, handlers) => {
+                rooms.set(topic, handlers);
+                return { unsubscribe: () => rooms.delete(topic) };
+            },
+        },
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
         getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
@@ -497,6 +508,7 @@ export async function open({
             }
         },
     });
+    for (const script of scripts) vm.runInContext(script, context);
     vm.runInContext(`(() => { ${source} })()`, context);
     /** Runs the timers whose time comes within some milliseconds. */
     const elapse = (within) => {

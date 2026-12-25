@@ -40,6 +40,13 @@ import { ALL_KINDS } from '/js/starmap/starmap-kinds.js';
  */
 
 /**
+ * An address as the page writes it.
+ *
+ * @typedef {MapAddress & { added: Record<string, string> }} WrittenAddress `added` is what the
+ *     extensions of the page keep in it
+ */
+
+/**
  * Reads the commodity or item of an address.
  *
  * @param {URLSearchParams} params the query
@@ -84,10 +91,10 @@ export function readAddress(query) {
 /**
  * Writes an address.
  *
- * @param {MapAddress} address what it says
+ * @param {WrittenAddress} address what it says
  * @returns {string} the query string with its question mark, or an empty one
  */
-export function writeAddress({ object, tab, choices, good }) {
+export function writeAddress({ object, tab, choices, good, added }) {
     const { kinds = {}, equipment = [] } = choices ?? {};
     const switched = (/** @type {boolean} */ on) =>
         ALL_KINDS.filter((kind) => kinds[kind] === on).join(',');
@@ -100,6 +107,7 @@ export function writeAddress({ object, tab, choices, good }) {
         equipment: equipment.join(','),
         ...(good === null ? {} : { [good.type]: good.id }),
         side: sells ? 'SELL' : null,
+        ...added,
     }).flatMap(([name, value]) => (value ? [[name, value]] : []));
     return params.length === 0 ? '' : `?${new URLSearchParams(params)}`;
 }

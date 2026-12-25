@@ -34,9 +34,10 @@ import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
 import { EDGE, leastCovered, overlap, roomCost } from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
+/** @import { WayKind } from '/js/kernel/krt-way-course.js' */
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
 /** @import { MapFrame, MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
-/** @import { LayerPath, LayerSign, LayerState, WayKind } from '/js/starmap/starmap-layers.js' */
+/** @import { LayerPath, LayerSign, LayerState } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 

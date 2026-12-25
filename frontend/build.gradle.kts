@@ -2128,6 +2128,21 @@ val testStarmapMeasureJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testStarmapExtensionsJs =
+  registerNodeScriptTest(
+    "testStarmapExtensionsJs",
+    "Tests of what another part of the app adds to the starmap page: layer, panel, address and notes.",
+    "scripts/starmap-extensions.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapTextsJs =
   registerNodeScriptTest(
     "testStarmapTextsJs",
@@ -2547,6 +2562,7 @@ tasks.named("check").configure {
     testRouteSourceJs,
     testRouteStopsJs,
     testStarmapDataJs,
+    testStarmapExtensionsJs,
     testStarmapFilterJs,
     testStarmapGlobeJs,
     testStarmapLiveJs,
