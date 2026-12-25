@@ -41,12 +41,10 @@ import org.jetbrains.annotations.Nullable;
  * @param policesLawfulTrespass whether the faction acts on trespass in lawful space
  * @param policesCriminality whether the faction acts on a player's crime status
  * @param noLegalRights whether the faction's members have no legal rights
- * @param allyGuids the GUIDs of the allied factions; {@code null} when the catalogue states no list
- * @param alliesOrigin the strictest origin of the ally list and its entries
+ * @param allyGuids the GUIDs of the allied factions with the strictest origin of the list and its
+ *     entries
  * @param enemyGuids the GUIDs of the hostile factions, read like {@code allyGuids}
- * @param enemiesOrigin the strictest origin of the enemy list and its entries
- * @param friendlyFire the reactions to friendly fire, each with its origin; {@code null} when the
- *     catalogue states none
+ * @param friendlyFire the reactions to friendly fire, each with its origin
  * @param factionReputationGuid the GUID of the faction reputation; the absent value for none
  */
 public record P4kGameFactionDto(
@@ -61,10 +59,8 @@ public record P4kGameFactionDto(
     @NotNull P4kSourced<Boolean> policesLawfulTrespass,
     @NotNull P4kSourced<Boolean> policesCriminality,
     @NotNull P4kSourced<Boolean> noLegalRights,
-    @Nullable List<String> allyGuids,
-    @NotNull P4kValueOrigin alliesOrigin,
-    @Nullable List<String> enemyGuids,
-    @NotNull P4kValueOrigin enemiesOrigin,
-    @Nullable List<P4kFriendlyFireOverride> friendlyFire,
+    @NotNull P4kSourced<List<String>> allyGuids,
+    @NotNull P4kSourced<List<String>> enemyGuids,
+    @NotNull P4kSourced<List<P4kFriendlyFireOverride>> friendlyFire,
     @NotNull P4kSourced<String> factionReputationGuid)
     implements P4kRecord {}

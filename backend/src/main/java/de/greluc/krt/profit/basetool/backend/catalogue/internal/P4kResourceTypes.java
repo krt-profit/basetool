@@ -98,14 +98,14 @@ final class P4kResourceTypes {
       if (guid == null || byGuid.containsKey(guid)) {
         continue;
       }
-      List<String> groups = record.groupGuids();
+      List<String> groups = record.groupGuids().value();
       UUID group = groups != null && groups.size() == 1 ? P4kGuids.parse(groups.getFirst()) : null;
       Type type =
           new Type(
               guid,
               record.className(),
               group,
-              record.identityOrigin().and(record.groupsOrigin()),
+              record.identityOrigin().and(record.groupGuids().origin()),
               group != null && placeholders.contains(group));
       byGuid.put(guid, type);
       String name = reduce(record.nameEn());

@@ -237,7 +237,8 @@ public class ScWikiItemSyncService {
     final boolean isNew = item == null;
     if (item == null) {
       item = new GameItem();
-      item.setName(StringUtils.hasText(dto.name()) ? dto.name() : uuid.toString());
+      item.setName(
+          GameItemNamePrecedence.isUsableWikiName(dto.name()) ? dto.name() : uuid.toString());
       item.setKind(GameItemKind.GENERIC);
       item.setSourceSystems(GameItemSourceSystem.WIKI_ONLY);
     }

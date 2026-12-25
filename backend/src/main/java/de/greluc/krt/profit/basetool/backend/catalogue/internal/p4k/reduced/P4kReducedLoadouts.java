@@ -117,7 +117,7 @@ final class P4kReducedLoadouts {
         orEmpty(P4kReducedCells.texts(port.get("portTags"))),
         orEmpty(P4kReducedCells.texts(port.get("requiredTags"))),
         displayNameKey(port.get("displayNameKey")),
-        P4kReducedCells.text(port.get("itemGuid")),
+        P4kReducedCells.sourcedGuid(port.get("itemGuid")),
         P4kReducedCells.text(port.get("unresolved")),
         ports(port.get(PORTS)),
         origin(port));

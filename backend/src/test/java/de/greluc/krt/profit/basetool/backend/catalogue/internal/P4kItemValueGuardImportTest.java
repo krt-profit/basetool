@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.groups.Tuple;
@@ -141,6 +142,28 @@ class P4kItemValueGuardImportTest {
   }
 
   @Test
+  void theFireModesOfAStampedWeapon_doNotKeepTheHold() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    for (JsonNode row : P4kReducedRecords.rows(root, COMBAT_BASES)) {
+      ((ObjectNode) row).put(OWNER, UUID.randomUUID().toString());
+    }
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    gameItemRepository.findById(smg.getId()).orElseThrow().setP4kDeletedAt(Instant.EPOCH);
+    ObjectNode later = P4kTestCatalogues.tree();
+    P4kReducedRecords.unlistItem(later, SMG);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(later), false).runId();
+
+    assertThat(
+            P4kImportRuns.skippedSweeps(
+                P4kImportRuns.report(changeRepository, runId), P4kKind.ITEM, "weaponModes"))
+        .isEmpty();
+    assertThat(modeRepository.findByGameItemIdOrderByPosition(smg.getId())).hasSize(2);
+  }
+
+  @Test
   void factsPastTheMassGuard_stay_areReported_andLoseTheirAttestation() {
     GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
@@ -216,23 +239,18 @@ class P4kItemValueGuardImportTest {
       @NotNull ObjectNode root, @NotNull String table, @NotNull String toRemove) {
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
-    List<Tuple> preview = skipped(runs.previewWithReport(catalogue).changes(), table);
+    List<Tuple> preview =
+        P4kImportRuns.skippedSweeps(
+            runs.previewWithReport(catalogue).changes(), P4kKind.ITEM, table);
     UUID runId = runs.apply(catalogue, false).runId();
     entityManager.flush();
     entityManager.clear();
 
     assertThat(preview).containsExactly(tuple(HELD, toRemove));
-    assertThat(skipped(P4kImportRuns.report(changeRepository, runId), table)).isEqualTo(preview);
-  }
-
-  @NotNull
-  private static List<Tuple> skipped(
-      @NotNull List<P4kImportChange> changes, @NotNull String table) {
-    return changes.stream()
-        .filter(change -> change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
-        .filter(change -> change.getKind() == P4kKind.ITEM && table.equals(change.getClassName()))
-        .map(change -> tuple(change.getFieldName(), change.getNewValue()))
-        .toList();
+    assertThat(
+            P4kImportRuns.skippedSweeps(
+                P4kImportRuns.report(changeRepository, runId), P4kKind.ITEM, table))
+        .isEqualTo(preview);
   }
 
   @NotNull

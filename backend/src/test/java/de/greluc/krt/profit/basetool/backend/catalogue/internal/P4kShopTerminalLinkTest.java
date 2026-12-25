@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import jakarta.persistence.EntityManager;
@@ -36,6 +37,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -414,6 +417,19 @@ class P4kShopTerminalLinkTest {
 
     assertThat(resolution(P4kReviewReason.SHOP_LINK_NOT_FOUND))
         .isEqualTo(P4kReviewResolution.RESOLVED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"itemGuids", "starmapObjectGuid"})
+  void aRunThatCannotReadTheItemListOrThePlace_leavesTheCaseOpen(@NotNull String cell) {
+    terminal("Admin - Krt Area18");
+    runs.apply(catalogue(AREA18), false);
+    ObjectNode shop = cubby(AREA18);
+    shop.set(cell, P4kCells.withState("unreadable"));
+
+    runs.apply(catalogue(shop), false);
+
+    assertThat(openCase(P4kReviewReason.SHOP_LINK_NOT_FOUND)).isTrue();
   }
 
   /**

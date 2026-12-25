@@ -40,21 +40,17 @@ import org.jetbrains.annotations.Nullable;
  * @param npc whether the faction is an NPC faction
  * @param contextGuid the GUID of the reputation context; the absent value for none
  * @param allyGuids the GUIDs of the allied faction reputations, a dangling link read as {@code
- *     null}; {@code null} when the catalogue states no list
- * @param alliesOrigin the strictest origin of the ally list and its entries
+ *     null}, with the strictest origin of the list and its entries
  * @param enemyGuids the GUIDs of the hostile faction reputations, read like {@code allyGuids}
- * @param enemiesOrigin the strictest origin of the enemy list and its entries
- * @param hostility the standing at which the faction turns hostile
- * @param hostilityOrigin the strictest origin of the hostility rule's values
- * @param allied the standing at which the faction counts a player as allied
- * @param alliedOrigin the strictest origin of the allied rule's values
+ * @param hostility the standing at which the faction turns hostile, with the strictest origin of
+ *     the rule's values; {@link P4kStandingRule#NONE} for a rule the source leaves out
+ * @param allied the standing at which the faction counts a player as allied, read like {@code
+ *     hostility}
  * @param earnedScopeGuids the GUIDs of the scopes released contracts grant the faction's reputation
- *     in, in GUID order
- * @param earnedScopesOrigin the strictest origin of every reputation gain naming the faction and of
- *     its contract's release flags; {@link P4kValueOrigin#ENCRYPTED} when no gain names it
+ *     in, in GUID order, with the strictest origin of every reputation gain naming the faction and
+ *     of its contract's release flags; {@link P4kValueOrigin#ENCRYPTED} when no gain names it
  * @param perkListGuids the GUIDs of the perk lists the faction rewards from, read like {@code
  *     allyGuids}
- * @param perkListsOrigin the strictest origin of the perk-list links and their list
  */
 public record P4kFactionReputationDto(
     @Nullable String guid,
@@ -66,18 +62,12 @@ public record P4kFactionReputationDto(
     @NotNull P4kSourced<Boolean> lawful,
     @NotNull P4kSourced<Boolean> npc,
     @NotNull P4kSourced<String> contextGuid,
-    @Nullable List<String> allyGuids,
-    @NotNull P4kValueOrigin alliesOrigin,
-    @Nullable List<String> enemyGuids,
-    @NotNull P4kValueOrigin enemiesOrigin,
-    @NotNull P4kStandingRule hostility,
-    @NotNull P4kValueOrigin hostilityOrigin,
-    @NotNull P4kStandingRule allied,
-    @NotNull P4kValueOrigin alliedOrigin,
-    @NotNull List<String> earnedScopeGuids,
-    @NotNull P4kValueOrigin earnedScopesOrigin,
-    @Nullable List<String> perkListGuids,
-    @NotNull P4kValueOrigin perkListsOrigin)
+    @NotNull P4kSourced<List<String>> allyGuids,
+    @NotNull P4kSourced<List<String>> enemyGuids,
+    @NotNull P4kSourced<P4kStandingRule> hostility,
+    @NotNull P4kSourced<P4kStandingRule> allied,
+    @NotNull P4kSourced<List<String>> earnedScopeGuids,
+    @NotNull P4kSourced<List<String>> perkListGuids)
     implements P4kRecord {
 
   /**

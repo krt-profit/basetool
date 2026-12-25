@@ -36,7 +36,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import io.micrometer.core.instrument.Counter;
@@ -227,7 +226,7 @@ public class P4kItemReconciler {
   private static Set<UUID> obtainable(@NotNull P4kCatalogue catalogue) {
     Stream<String> sold =
         catalogue.shops().stream()
-            .map(P4kShopDto::itemGuids)
+            .map(shop -> shop.itemGuids().value())
             .filter(Objects::nonNull)
             .flatMap(List::stream)
             .map(P4kSourced::value);

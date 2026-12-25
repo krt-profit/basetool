@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import java.util.List;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -121,6 +122,36 @@ public record P4kSourced<T>(
     }
     V converted = conversion.apply(value);
     return converted == null ? missing(P4kGap.UNREADABLE) : new P4kSourced<>(converted, origin);
+  }
+
+  /**
+   * Converts the value into one the Basetool may not know, keeping its origin or its gap.
+   *
+   * @param conversion the conversion, {@code null} for a value the Basetool does not know
+   * @param <V> the converted type
+   * @return the converted value, {@link P4kGap#UNSTATED} when the conversion yields none
+   */
+  @NotNull
+  public <V> P4kSourced<V> resolve(@NotNull Function<T, @Nullable V> conversion) {
+    if (value == null) {
+      return map(conversion);
+    }
+    return of(conversion.apply(value), origin);
+  }
+
+  /**
+   * Reads a list the source leaves out as an empty one.
+   *
+   * @param list the list
+   * @param <T> the entry type
+   * @return the list, an empty one of the origin {@link P4kValueOrigin#ENCRYPTED} for one the
+   *     source leaves out
+   */
+  @NotNull
+  public static <T> P4kSourced<List<T>> orEmpty(@NotNull P4kSourced<List<T>> list) {
+    return list.gap() == P4kGap.UNSTATED
+        ? new P4kSourced<>(List.of(), P4kValueOrigin.ENCRYPTED)
+        : list;
   }
 
   /**

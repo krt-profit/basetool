@@ -305,7 +305,8 @@ class P4kItemLoadoutImportTest {
     runs.apply(
         P4kTestCatalogues.bytes(
             P4kTestCatalogues.withSelection(coolerOnly, P4kReducedRecords.LOADOUTS, "all")),
-        false);
+        false,
+        true);
 
     assertThat(ports(shield)).isEmpty();
     assertThat(digestRepository.existsById(shield.getId())).isFalse();

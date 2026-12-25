@@ -71,7 +71,8 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param completeness the completeness key of the lists
    * @param place the place of the list in the catalogue's item, its components joined by {@code .}
    * @param entry the entries' class
-   * @param outlivesItem whether the rows of an item a complete catalogue does not list stay
+   * @param outlivesItem whether the rows of an item a complete catalogue does not list stay; those
+   *     of a stamped item then do not count for the mass guard
    * @param <E> the entry type
    */
   record Table<E extends Record>(
@@ -106,12 +107,16 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    */
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     catalogue.items().forEach(item -> report(item, context));
+    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     Map<UUID, List<R>> stored = storedRows();
-    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    if (table.outlivesItem()) {
+      stored.keySet().removeIf(items::isRetired);
+    }
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     P4kSweepOutcome unlistedKept =
         sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
     List<Change<R>> changes =
-        changes(catalogue, stored, unlistedKept == null && !table.outlivesItem(), context);
+        changes(catalogue, stored, items, unlistedKept == null && !table.outlivesItem(), context);
     boolean complete = isComplete(catalogue.head());
     int known = stored.values().stream().mapToInt(List::size).sum();
     int vanished = changes.stream().mapToInt(change -> change.vanished().size()).sum();
@@ -135,6 +140,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    *
    * @param catalogue the catalogue
    * @param stored the stored rows by item
+   * @param items the items by GUID
    * @param unlistedGo whether the rows of an item the catalogue does not list are gone
    * @param context the run
    * @return one change per listed item and per item with rows the catalogue does not list
@@ -143,9 +149,9 @@ abstract class P4kItemListReconciler<E extends Record, R> {
   private List<Change<R>> changes(
       @NotNull P4kCatalogue catalogue,
       @NotNull Map<UUID, List<R>> stored,
+      @NotNull P4kRowIds items,
       boolean unlistedGo,
       @NotNull P4kImportContext context) {
-    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     List<Change<R>> changes = new ArrayList<>();
     Set<UUID> listed = new HashSet<>();
     for (P4kItemDto item : catalogue.items()) {

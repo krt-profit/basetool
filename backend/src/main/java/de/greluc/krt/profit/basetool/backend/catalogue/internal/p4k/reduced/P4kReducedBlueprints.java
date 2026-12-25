@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingG
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -163,10 +165,9 @@ final class P4kReducedBlueprints {
       case PROCESSES -> processes.add(process(row));
       case GLOBAL -> {
         if (global == null) {
-          JsonNode excluded = row.get("dismantleBlacklistResources");
           global =
               new P4kCraftingGlobalDto(
-                  P4kReducedCells.links(excluded), P4kReducedCells.strictest(excluded));
+                  P4kReducedCells.sourcedLinks(row.get("dismantleBlacklistResources")));
         }
       }
       default -> throw new IllegalArgumentException("Not a blueprint dataset: " + path);
@@ -177,10 +178,11 @@ final class P4kReducedBlueprints {
    * Builds the blueprints in the order of {@code definitions.blueprints}.
    *
    * @param texts the text tables
+   * @param complete whether the catalogue lists every blueprint row
    * @return the blueprints
    */
   @NotNull
-  List<P4kBlueprintDto> blueprints(@NotNull P4kReducedTexts texts) {
+  List<P4kBlueprintDto> blueprints(@NotNull P4kReducedTexts texts, boolean complete) {
     List<P4kBlueprintDto> out = new ArrayList<>(blueprints.size());
     for (Identity blueprint : blueprints) {
       List<ReadTier> read =
@@ -195,8 +197,6 @@ final class P4kReducedBlueprints {
           P4kReducedCells.value(
               blueprint.recordIndex() == null ? null : presentations.get(blueprint.recordIndex()));
       List<P4kBlueprintDto.Tier> blueprintTiers = read.stream().map(ReadTier::tier).toList();
-      JsonNode dismantleCell = presentation.get("dismantle");
-      JsonNode dismantle = P4kReducedCells.value(dismantleCell);
       out.add(
           new P4kBlueprintDto(
               blueprint.guid(),
@@ -208,19 +208,32 @@ final class P4kReducedBlueprints {
               P4kReducedCells.sourcedLink(presentation.get("category")),
               P4kReducedCells.sourcedLink(presentation.get("producedItem")),
               blueprintTiers.isEmpty()
-                  ? P4kSourced.absent()
+                  ? P4kSourced.missing(complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN)
                   : blueprintTiers.getFirst().craftTimeSeconds(),
               ingredients(presentation, read),
               blueprintTiers,
               P4kReducedCells.sourcedBool(presentation.get("defaultAvailable")),
-              dismantle.isObject()
-                  ? new P4kBlueprintDto.Dismantle(
-                      P4kReducedCells.text(dismantle.get("processGuid")),
-                      P4kReducedCells.integer(dismantle.get("tier")),
-                      P4kReducedCells.origin(dismantleCell))
-                  : null));
+              dismantle(presentation.get("dismantle"))));
     }
     return out;
+  }
+
+  /**
+   * Reads the dismantle link of a blueprint.
+   *
+   * @param cell the cell of the link, or {@code null}
+   * @return the link
+   */
+  @NotNull
+  private static P4kSourced<P4kBlueprintDto.Dismantle> dismantle(@Nullable JsonNode cell) {
+    JsonNode dismantle = P4kReducedCells.value(cell);
+    return dismantle.isObject() && P4kReducedCells.unreadable(cell, "").isEmpty()
+        ? new P4kSourced<>(
+            new P4kBlueprintDto.Dismantle(
+                P4kReducedCells.text(dismantle.get("processGuid")),
+                P4kReducedCells.integer(dismantle.get("tier"))),
+            P4kReducedCells.origin(cell))
+        : P4kSourced.missing(P4kReducedCells.gap(cell));
   }
 
   /**
@@ -294,14 +307,44 @@ final class P4kReducedBlueprints {
     List<P4kBlueprintDto.CostLine> optional = new ArrayList<>();
     P4kReducedCells.list(row.get("optional"))
         .forEach(position -> optional.add(costLine(position, costs, walk)));
+    JsonNode mandatoryPosition = P4kReducedCells.value(row.get("mandatory"));
+    P4kBlueprintDto.CostLine mandatory = costLine(mandatoryPosition, costs, walk);
+    boolean readable =
+        Stream.of("costs", "mandatory", "optional")
+                .allMatch(cell -> P4kReducedCells.unreadable(row.get(cell), "").isEmpty())
+            && (!mandatoryPosition.isObject() || isWhole(mandatory))
+            && optional.stream().allMatch(P4kReducedBlueprints::isWhole);
     return new ReadTier(
         P4kReducedCells.whole(row.get("tierIndex")),
         new P4kBlueprintDto.Tier(
             P4kReducedCells.sourcedInteger(row.get("craftTimeSeconds")),
-            costLine(P4kReducedCells.value(row.get("mandatory")), costs, walk),
+            mandatory,
             optional,
-            P4kReducedCells.strictest(row)),
+            P4kReducedCells.strictest(row),
+            readable),
         resources);
+  }
+
+  /**
+   * Whether a cost line and those below it are all there and each resource and item line names what
+   * it costs.
+   *
+   * @param line the cost line, or {@code null} for a position without one
+   * @return {@code false} when the tier states a cost the catalogue does not give
+   */
+  private static boolean isWhole(@Nullable P4kBlueprintDto.CostLine line) {
+    if (line == null) {
+      return false;
+    }
+    boolean named =
+        switch (line.kind()) {
+          case "resource" -> line.resourceGuid() != null;
+          case "item" -> line.itemGuid() != null;
+          case null, default -> true;
+        };
+    return named
+        && (line.options() == null
+            || line.options().stream().allMatch(P4kReducedBlueprints::isWhole));
   }
 
   /**
@@ -443,7 +486,7 @@ final class P4kReducedBlueprints {
    * @return the index, or {@code null}
    */
   @Nullable
-  private static Long blueprintIndex(@NotNull JsonNode row) {
+  static Long blueprintIndex(@NotNull JsonNode row) {
     return P4kReducedCells.whole(P4kReducedCells.value(row.get(BLUEPRINT)).get(RECORD_INDEX));
   }
 }

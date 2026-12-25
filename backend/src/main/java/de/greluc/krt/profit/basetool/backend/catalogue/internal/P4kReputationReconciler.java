@@ -19,18 +19,22 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kMirroredFacts.Fact;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationContextDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationScopeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationStandingDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStandingRule;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -112,6 +116,95 @@ public class P4kReputationReconciler {
   /** The report and origin column of a faction reputation's perk lists. */
   private static final String PERK_LIST_IDS = "perk_list_ids";
 
+  /** The report column of a standing's perk description. */
+  private static final String PERK_DESCRIPTION = "perk_description";
+
+  /** The mirrored columns of a standing. */
+  private static final P4kMirroredFacts<P4kReputationStandingDto, ReputationStanding>
+      STANDING_FACTS =
+          new P4kMirroredFacts<>(
+              List.of(
+                  Fact.className(
+                      ReputationStanding::getClassName, ReputationStanding::setClassName),
+                  new Fact<>(
+                      RECORD_NAME,
+                      ReputationStanding::getRecordName,
+                      ReputationStanding::setRecordName,
+                      P4kReputationStandingDto::recordName),
+                  new Fact<>(
+                      MIN_REPUTATION,
+                      ReputationStanding::getMinReputation,
+                      ReputationStanding::setMinReputation,
+                      P4kReputationStandingDto::minReputation),
+                  new Fact<>(
+                      GATED,
+                      ReputationStanding::getGated,
+                      ReputationStanding::setGated,
+                      P4kReputationStandingDto::gated),
+                  new Fact<>(
+                      DRIFT_REPUTATION,
+                      ReputationStanding::getDriftReputation,
+                      ReputationStanding::setDriftReputation,
+                      P4kReputationStandingDto::driftReputation),
+                  new Fact<>(
+                      DRIFT_TIME_HOURS,
+                      ReputationStanding::getDriftTimeHours,
+                      ReputationStanding::setDriftTimeHours,
+                      P4kReputationStandingDto::driftTimeHours)));
+
+  /** The mirrored columns of a scope that name no other row. */
+  private static final P4kMirroredFacts<P4kReputationScopeDto, ReputationScope> SCOPE_FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              Fact.className(ReputationScope::getClassName, ReputationScope::setClassName),
+              new Fact<>(
+                  SCOPE_NAME,
+                  ReputationScope::getScopeName,
+                  ReputationScope::setScopeName,
+                  P4kReputationScopeDto::scopeName),
+              new Fact<>(
+                  INITIAL_REPUTATION,
+                  ReputationScope::getInitialReputation,
+                  ReputationScope::setInitialReputation,
+                  P4kReputationScopeDto::initialReputation),
+              new Fact<>(
+                  REPUTATION_CEILING,
+                  ReputationScope::getReputationCeiling,
+                  ReputationScope::setReputationCeiling,
+                  P4kReputationScopeDto::reputationCeiling)));
+
+  /** The mirrored columns of a context that name no other row. */
+  private static final P4kMirroredFacts<P4kReputationContextDto, ReputationContext> CONTEXT_FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              Fact.className(ReputationContext::getClassName, ReputationContext::setClassName),
+              new Fact<>(
+                  SORT_ORDER_SCOPE,
+                  ReputationContext::getSortOrderScope,
+                  ReputationContext::setSortOrderScope,
+                  P4kReputationContextDto::sortOrderScope)));
+
+  /** The mirrored columns of a faction reputation that name no other row. */
+  private static final P4kMirroredFacts<P4kFactionReputationDto, FactionReputation> FACTION_FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              Fact.className(FactionReputation::getClassName, FactionReputation::setClassName),
+              new Fact<>(
+                  RECORD_NAME,
+                  FactionReputation::getRecordName,
+                  FactionReputation::setRecordName,
+                  P4kFactionReputationDto::recordName),
+              new Fact<>(
+                  LAWFUL,
+                  FactionReputation::getLawful,
+                  FactionReputation::setLawful,
+                  P4kFactionReputationDto::lawful),
+              new Fact<>(
+                  NPC,
+                  FactionReputation::getNpc,
+                  FactionReputation::setNpc,
+                  P4kFactionReputationDto::npc)));
+
   private final ReputationStandingRepository standingRepository;
   private final ReputationScopeRepository scopeRepository;
   private final ReputationContextRepository contextRepository;
@@ -138,43 +231,105 @@ public class P4kReputationReconciler {
         catalogue.standings(),
         ReputationStanding::new,
         P4kReputationReconciler::writeStanding,
-        P4kReputationReconciler::attestStanding,
+        pending -> pending.attest(STANDING_FACTS),
         context);
-    P4kGuidRows<ReputationScope> scopes =
-        new P4kGuidRows<>(P4kKind.REPUTATION_SCOPE, scopeRepository);
-    scopes.reconcile(
-        catalogue.scopes(),
-        ReputationScope::new,
-        P4kReputationReconciler::writeScope,
-        pending -> linkLadder(pending, standings),
-        context);
+    P4kGuidRows<ReputationScope> scopes = reconcileScopes(catalogue.scopes(), standings, context);
     P4kGuidRows<ReputationContext> contexts =
-        new P4kGuidRows<>(P4kKind.REPUTATION_CONTEXT, contextRepository);
-    contexts.reconcile(
-        catalogue.contexts(),
-        ReputationContext::new,
-        P4kReputationReconciler::writeContext,
-        pending -> linkContextScopes(pending, scopes),
-        context);
+        reconcileContexts(catalogue.contexts(), scopes, context);
     P4kGuidRows<ReputationPerkList> perkLists =
         perkListReconciler.reconcile(catalogue.perkLists(), standings, scopes, context);
     P4kGuidRows<FactionReputation> factions =
         new P4kGuidRows<>(P4kKind.FACTION_REPUTATION, factionRepository);
+    P4kMirroredFacts<P4kFactionReputationDto, FactionReputation> links =
+        new Targets(standings, scopes, contexts, perkLists, factions).links(earnedScopesStated);
     List<P4kFactionLinker.Reputation> reputations = new ArrayList<>();
     factions.reconcile(
         catalogue.factionReputations(),
         FactionReputation::new,
         P4kReputationReconciler::writeFaction,
         pending -> {
-          linkFaction(
-              pending,
-              new Targets(standings, scopes, contexts, perkLists, factions),
-              earnedScopesStated);
+          pending.attest(FACTION_FACTS);
+          pending.mirror(links);
           reputations.add(new P4kFactionLinker.Reputation(pending.record(), pending.row()));
         },
         context);
     gameFactionReconciler.reconcile(catalogue.gameFactions(), factions, context);
     factionLinker.link(reputations, catalogue.gameFactions(), context);
+  }
+
+  /**
+   * Reconciles the scopes with their ladders.
+   *
+   * @param records the catalogue's scopes
+   * @param standings the standings of the run
+   * @param context the run
+   * @return the scopes of the run
+   */
+  @NotNull
+  private P4kGuidRows<ReputationScope> reconcileScopes(
+      @NotNull List<P4kReputationScopeDto> records,
+      @NotNull P4kGuidRows<ReputationStanding> standings,
+      @NotNull P4kImportContext context) {
+    P4kGuidRows<ReputationScope> scopes =
+        new P4kGuidRows<>(P4kKind.REPUTATION_SCOPE, scopeRepository);
+    P4kMirroredFacts<P4kReputationScopeDto, ReputationScope> links =
+        new P4kMirroredFacts<>(
+            List.of(
+                standings.links(
+                    STANDING_IDS,
+                    ReputationScope::getStandingIds,
+                    ReputationScope::setStandingIds,
+                    P4kReputationScopeDto::standingGuids)));
+    scopes.reconcile(
+        records,
+        ReputationScope::new,
+        P4kReputationReconciler::writeScope,
+        pending -> {
+          pending.attest(SCOPE_FACTS);
+          pending.mirror(links);
+        },
+        context);
+    return scopes;
+  }
+
+  /**
+   * Reconciles the contexts with their scopes.
+   *
+   * @param records the catalogue's contexts
+   * @param scopes the scopes of the run
+   * @param context the run
+   * @return the contexts of the run
+   */
+  @NotNull
+  private P4kGuidRows<ReputationContext> reconcileContexts(
+      @NotNull List<P4kReputationContextDto> records,
+      @NotNull P4kGuidRows<ReputationScope> scopes,
+      @NotNull P4kImportContext context) {
+    P4kGuidRows<ReputationContext> contexts =
+        new P4kGuidRows<>(P4kKind.REPUTATION_CONTEXT, contextRepository);
+    P4kMirroredFacts<P4kReputationContextDto, ReputationContext> links =
+        new P4kMirroredFacts<>(
+            List.of(
+                scopes.link(
+                    PRIMARY_SCOPE_ID,
+                    ReputationContext::getPrimaryScopeId,
+                    ReputationContext::setPrimaryScopeId,
+                    P4kReputationContextDto::primaryScopeGuid),
+                scopes.links(
+                    SCOPE_IDS,
+                    ReputationContext::getScopeIds,
+                    ReputationContext::setScopeIds,
+                    P4kReputationContextDto::scopeGuids)));
+    contexts.reconcile(
+        records,
+        ReputationContext::new,
+        CONTEXT_FACTS::mirror,
+        pending -> {
+          pending.attest(CONTEXT_FACTS);
+          pending.mirror(links);
+        },
+        context);
+    return contexts;
   }
 
   /**
@@ -188,14 +343,11 @@ public class P4kReputationReconciler {
       @NotNull P4kReputationStandingDto record,
       @NotNull ReputationStanding row,
       @NotNull P4kRowWriter writer) {
-    writer.mirror(
-        P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
-    writer.mirror(
-        RECORD_NAME, row.getRecordName(), record.recordName().value(), row::setRecordName);
+    STANDING_FACTS.mirror(record, row, writer);
     writer.leadGameNames(
         record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe);
     writer.leadGameText(
-        "perk_description",
+        PERK_DESCRIPTION,
         row.getPerkDescription(),
         P4kLocalisedText.enOf(record.perkDescription()),
         row::setPerkDescription);
@@ -204,64 +356,7 @@ public class P4kReputationReconciler {
         row.getPerkDescriptionDe(),
         P4kFields.germanName(record.perkDescription()),
         row::setPerkDescriptionDe);
-    writer.mirror(
-        MIN_REPUTATION,
-        row.getMinReputation(),
-        record.minReputation().value(),
-        row::setMinReputation);
-    writer.mirror(GATED, row.getGated(), record.gated().value(), row::setGated);
-    writer.mirror(
-        DRIFT_REPUTATION,
-        row.getDriftReputation(),
-        record.driftReputation().value(),
-        row::setDriftReputation);
-    writer.mirror(
-        DRIFT_TIME_HOURS,
-        row.getDriftTimeHours(),
-        record.driftTimeHours().value(),
-        row::setDriftTimeHours);
-  }
-
-  /**
-   * Attests, in an APPLY, the origins of a standing's columns.
-   *
-   * @param pending the standing of the run
-   */
-  private static void attestStanding(
-      @NotNull P4kGuidRows.Pending<P4kReputationStandingDto, ReputationStanding> pending) {
-    if (!pending.context().isApply()) {
-      return;
-    }
-    ReputationStanding row = pending.row();
-    P4kReputationStandingDto record = pending.record();
-    row.setP4kValueOrigins(
-        row.getP4kValueOrigins()
-            .confirm(
-                P4kReportColumns.CLASS_NAME,
-                row.getClassName(),
-                record.className(),
-                record.identityOrigin())
-            .confirm(
-                RECORD_NAME,
-                row.getRecordName(),
-                record.recordName().value(),
-                record.recordName().origin())
-            .confirm(
-                MIN_REPUTATION,
-                row.getMinReputation(),
-                record.minReputation().value(),
-                record.minReputation().origin())
-            .confirm(GATED, row.getGated(), record.gated().value(), record.gated().origin())
-            .confirm(
-                DRIFT_REPUTATION,
-                row.getDriftReputation(),
-                record.driftReputation().value(),
-                record.driftReputation().origin())
-            .confirm(
-                DRIFT_TIME_HOURS,
-                row.getDriftTimeHours(),
-                record.driftTimeHours().value(),
-                record.driftTimeHours().origin()));
+    writer.reportUnreadable(PERK_DESCRIPTION, record.perkDescription());
   }
 
   /**
@@ -275,41 +370,9 @@ public class P4kReputationReconciler {
       @NotNull P4kReputationScopeDto record,
       @NotNull ReputationScope row,
       @NotNull P4kRowWriter writer) {
-    writer.mirror(
-        P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
-    writer.mirror(SCOPE_NAME, row.getScopeName(), record.scopeName().value(), row::setScopeName);
+    SCOPE_FACTS.mirror(record, row, writer);
     writer.leadGameNames(
         record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe);
-    writer.mirror(
-        INITIAL_REPUTATION,
-        row.getInitialReputation(),
-        record.initialReputation().value(),
-        row::setInitialReputation);
-    writer.mirror(
-        REPUTATION_CEILING,
-        row.getReputationCeiling(),
-        record.reputationCeiling().value(),
-        row::setReputationCeiling);
-  }
-
-  /**
-   * Writes a context's own columns.
-   *
-   * @param record the record
-   * @param row the row
-   * @param writer writes and logs each column
-   */
-  private static void writeContext(
-      @NotNull P4kReputationContextDto record,
-      @NotNull ReputationContext row,
-      @NotNull P4kRowWriter writer) {
-    writer.mirror(
-        P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
-    writer.mirror(
-        SORT_ORDER_SCOPE,
-        row.getSortOrderScope(),
-        record.sortOrderScope().value(),
-        row::setSortOrderScope);
   }
 
   /**
@@ -323,302 +386,9 @@ public class P4kReputationReconciler {
       @NotNull P4kFactionReputationDto record,
       @NotNull FactionReputation row,
       @NotNull P4kRowWriter writer) {
-    writer.mirror(
-        P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
-    writer.mirror(
-        RECORD_NAME, row.getRecordName(), record.recordName().value(), row::setRecordName);
+    FACTION_FACTS.mirror(record, row, writer);
     writer.leadGameNames(
         record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe);
-    writer.mirror(LAWFUL, row.getLawful(), record.lawful().value(), row::setLawful);
-    writer.mirror(NPC, row.getNpc(), record.npc().value(), row::setNpc);
-  }
-
-  /**
-   * Sets a scope's ladder and, in an APPLY, attests the origins of its columns.
-   *
-   * @param pending the scope of the run
-   * @param standings the standings of the run
-   */
-  private static void linkLadder(
-      @NotNull P4kGuidRows.Pending<P4kReputationScopeDto, ReputationScope> pending,
-      @NotNull P4kGuidRows<ReputationStanding> standings) {
-    ReputationScope row = pending.row();
-    P4kReputationScopeDto record = pending.record();
-    List<UUID> ladder = known(standings, record.standingGuids());
-    pending.links(
-        STANDING_IDS,
-        standings.guidsOf(row.getStandingIds()),
-        ladder,
-        guids -> row.setStandingIds(standings.idsOf(guids)));
-    if (!pending.context().isApply()) {
-      return;
-    }
-    row.setP4kValueOrigins(
-        row.getP4kValueOrigins()
-            .confirm(
-                P4kReportColumns.CLASS_NAME,
-                row.getClassName(),
-                record.className(),
-                record.identityOrigin())
-            .confirm(
-                SCOPE_NAME,
-                row.getScopeName(),
-                record.scopeName().value(),
-                record.scopeName().origin())
-            .confirm(
-                INITIAL_REPUTATION,
-                row.getInitialReputation(),
-                record.initialReputation().value(),
-                record.initialReputation().origin())
-            .confirm(
-                REPUTATION_CEILING,
-                row.getReputationCeiling(),
-                record.reputationCeiling().value(),
-                record.reputationCeiling().origin())
-            .confirm(
-                STANDING_IDS,
-                row.getStandingIds(),
-                idsOf(standings, ladder),
-                record.standingsOrigin()));
-  }
-
-  /**
-   * Sets a context's primary scope and its scope list and, in an APPLY, attests the origins of its
-   * columns.
-   *
-   * @param pending the context of the run
-   * @param scopes the scopes of the run
-   */
-  private static void linkContextScopes(
-      @NotNull P4kGuidRows.Pending<P4kReputationContextDto, ReputationContext> pending,
-      @NotNull P4kGuidRows<ReputationScope> scopes) {
-    ReputationContext row = pending.row();
-    P4kReputationContextDto record = pending.record();
-    UUID primary = scopes.known(record.primaryScopeGuid().value());
-    pending.link(
-        PRIMARY_SCOPE_ID,
-        scopes.guidOf(row.getPrimaryScopeId()),
-        primary,
-        guid -> row.setPrimaryScopeId(scopes.idOf(guid)));
-    List<UUID> listed = known(scopes, record.scopeGuids());
-    pending.links(
-        SCOPE_IDS,
-        scopes.guidsOf(row.getScopeIds()),
-        listed,
-        guids -> row.setScopeIds(scopes.idsOf(guids)));
-    if (!pending.context().isApply()) {
-      return;
-    }
-    row.setP4kValueOrigins(
-        row.getP4kValueOrigins()
-            .confirm(
-                P4kReportColumns.CLASS_NAME,
-                row.getClassName(),
-                record.className(),
-                record.identityOrigin())
-            .confirm(
-                SORT_ORDER_SCOPE,
-                row.getSortOrderScope(),
-                record.sortOrderScope().value(),
-                record.sortOrderScope().origin())
-            .confirm(
-                PRIMARY_SCOPE_ID,
-                row.getPrimaryScopeId(),
-                scopes.idOf(primary),
-                record.primaryScopeGuid().origin())
-            .confirm(SCOPE_IDS, row.getScopeIds(), idsOf(scopes, listed), record.scopesOrigin()));
-  }
-
-  /**
-   * Sets a faction reputation's context, thresholds, allies, enemies, earned scopes and perk lists
-   * and, in an APPLY, attests the origins of its columns.
-   *
-   * @param pending the faction reputation of the run
-   * @param targets the rows of the run it links to
-   * @param earnedScopesStated whether the catalogue states the earned scopes
-   */
-  private static void linkFaction(
-      @NotNull P4kGuidRows.Pending<P4kFactionReputationDto, FactionReputation> pending,
-      @NotNull Targets targets,
-      boolean earnedScopesStated) {
-    FactionReputation row = pending.row();
-    Stated stated = Stated.of(pending.record(), targets, earnedScopesStated);
-    P4kGuidRows<ReputationContext> contexts = targets.contexts();
-    pending.link(
-        CONTEXT_ID,
-        contexts.guidOf(row.getContextId()),
-        stated.context(),
-        guid -> row.setContextId(contexts.idOf(guid)));
-    pending.link(
-        HOSTILITY,
-        targets.stored(row.getHostility()),
-        stated.hostility(),
-        rule -> row.setHostility(targets.toRow(rule)));
-    pending.link(
-        ALLIED,
-        targets.stored(row.getAllied()),
-        stated.allied(),
-        rule -> row.setAllied(targets.toRow(rule)));
-    P4kGuidRows<FactionReputation> factions = targets.factions();
-    pending.links(
-        ALLY_IDS,
-        factions.guidsOf(row.getAllyIds()),
-        stated.allies(),
-        guids -> row.setAllyIds(factions.idsOf(guids)));
-    pending.links(
-        ENEMY_IDS,
-        factions.guidsOf(row.getEnemyIds()),
-        stated.enemies(),
-        guids -> row.setEnemyIds(factions.idsOf(guids)));
-    P4kGuidRows<ReputationScope> scopes = targets.scopes();
-    pending.links(
-        EARNED_SCOPE_IDS,
-        scopes.guidsOf(row.getEarnedScopeIds()),
-        stated.earnedScopes(),
-        guids -> row.setEarnedScopeIds(scopes.idsOf(guids)));
-    P4kGuidRows<ReputationPerkList> perkLists = targets.perkLists();
-    pending.links(
-        PERK_LIST_IDS,
-        perkLists.guidsOf(row.getPerkListIds()),
-        stated.perkLists(),
-        guids -> row.setPerkListIds(perkLists.idsOf(guids)));
-    if (pending.context().isApply()) {
-      attestFaction(row, pending.record(), targets, stated);
-    }
-  }
-
-  /**
-   * Attests the origins of a faction reputation's columns; call it in an APPLY only, after the
-   * links are set.
-   *
-   * @param row the row
-   * @param record the record
-   * @param targets the rows of the run it links to
-   * @param stated the links the record states, by GUID
-   */
-  private static void attestFaction(
-      @NotNull FactionReputation row,
-      @NotNull P4kFactionReputationDto record,
-      @NotNull Targets targets,
-      @NotNull Stated stated) {
-    row.setP4kValueOrigins(
-        row.getP4kValueOrigins()
-            .confirm(
-                P4kReportColumns.CLASS_NAME,
-                row.getClassName(),
-                record.className(),
-                record.identityOrigin())
-            .confirm(
-                RECORD_NAME,
-                row.getRecordName(),
-                record.recordName().value(),
-                record.recordName().origin())
-            .confirm(LAWFUL, row.getLawful(), record.lawful().value(), record.lawful().origin())
-            .confirm(NPC, row.getNpc(), record.npc().value(), record.npc().origin())
-            .confirm(
-                CONTEXT_ID,
-                row.getContextId(),
-                targets.contexts().idOf(stated.context()),
-                record.contextGuid().origin())
-            .confirm(
-                HOSTILITY,
-                row.getHostility(),
-                targets.toRow(stated.hostility()),
-                record.hostilityOrigin())
-            .confirm(ALLIED, row.getAllied(), targets.toRow(stated.allied()), record.alliedOrigin())
-            .confirm(
-                ALLY_IDS,
-                row.getAllyIds(),
-                idsOf(targets.factions(), stated.allies()),
-                record.alliesOrigin())
-            .confirm(
-                ENEMY_IDS,
-                row.getEnemyIds(),
-                idsOf(targets.factions(), stated.enemies()),
-                record.enemiesOrigin())
-            .confirm(
-                EARNED_SCOPE_IDS,
-                row.getEarnedScopeIds(),
-                idsOf(targets.scopes(), stated.earnedScopes()),
-                record.earnedScopesOrigin())
-            .confirm(
-                PERK_LIST_IDS,
-                row.getPerkListIds(),
-                idsOf(targets.perkLists(), stated.perkLists()),
-                record.perkListsOrigin()));
-  }
-
-  /**
-   * Keeps the GUIDs of a catalogue list that name rows of the run.
-   *
-   * @param rows the rows of the run
-   * @param guids the catalogue's GUID texts, or {@code null} when it states no list
-   * @param <E> the row type
-   * @return the known GUIDs in order, or {@code null} for no list
-   */
-  @Nullable
-  private static <E extends P4kKeyedRow> List<UUID> known(
-      @NotNull P4kGuidRows<E> rows, @Nullable List<String> guids) {
-    return guids == null ? null : rows.known(guids);
-  }
-
-  /**
-   * Returns the row ids of a stated list of links; call it in an APPLY only.
-   *
-   * @param rows the rows of the run the links name
-   * @param guids the known GUIDs, or {@code null} when the catalogue states no list
-   * @param <E> the row type
-   * @return the row ids in order, or {@code null} for no list
-   */
-  @Nullable
-  private static <E extends P4kKeyedRow> List<UUID> idsOf(
-      @NotNull P4kGuidRows<E> rows, @Nullable List<UUID> guids) {
-    return guids == null ? null : rows.idsOf(guids);
-  }
-
-  /**
-   * The links a faction reputation's record states, by the GUIDs of the known rows they name.
-   *
-   * @param context the context GUID, or {@code null}
-   * @param hostility the hostility rule, or {@code null} for none
-   * @param allied the allied rule, or {@code null} for none
-   * @param allies the ally GUIDs, or {@code null} when the catalogue states no list
-   * @param enemies the enemy GUIDs, read like {@code allies}
-   * @param earnedScopes the earned scope GUIDs, or {@code null} while the catalogue does not state
-   *     them
-   * @param perkLists the perk-list GUIDs, read like {@code allies}
-   */
-  private record Stated(
-      @Nullable UUID context,
-      @Nullable RuleByGuid hostility,
-      @Nullable RuleByGuid allied,
-      @Nullable List<UUID> allies,
-      @Nullable List<UUID> enemies,
-      @Nullable List<UUID> earnedScopes,
-      @Nullable List<UUID> perkLists) {
-
-    /**
-     * Reads the links of a record.
-     *
-     * @param record the record
-     * @param targets the rows of the run it links to
-     * @param earnedScopesStated whether the catalogue states the earned scopes
-     * @return the stated links
-     */
-    @NotNull
-    static Stated of(
-        @NotNull P4kFactionReputationDto record,
-        @NotNull Targets targets,
-        boolean earnedScopesStated) {
-      return new Stated(
-          targets.contexts().known(record.contextGuid().value()),
-          targets.incoming(record.hostility()),
-          targets.incoming(record.allied()),
-          known(targets.factions(), record.allyGuids()),
-          known(targets.factions(), record.enemyGuids()),
-          earnedScopesStated ? targets.scopes().known(record.earnedScopeGuids()) : null,
-          known(targets.perkLists(), record.perkListGuids()));
-    }
   }
 
   /**
@@ -636,6 +406,81 @@ public class P4kReputationReconciler {
       @NotNull P4kGuidRows<ReputationContext> contexts,
       @NotNull P4kGuidRows<ReputationPerkList> perkLists,
       @NotNull P4kGuidRows<FactionReputation> factions) {
+
+    /**
+     * Describes the columns of a faction reputation that name rows of the run.
+     *
+     * @param earnedScopesStated whether the catalogue states the earned scopes
+     * @return the columns
+     */
+    @NotNull
+    P4kMirroredFacts<P4kFactionReputationDto, FactionReputation> links(boolean earnedScopesStated) {
+      return new P4kMirroredFacts<>(
+          List.of(
+              contexts.link(
+                  CONTEXT_ID,
+                  FactionReputation::getContextId,
+                  FactionReputation::setContextId,
+                  P4kFactionReputationDto::contextGuid),
+              rule(
+                  HOSTILITY,
+                  FactionReputation::getHostility,
+                  FactionReputation::setHostility,
+                  P4kFactionReputationDto::hostility),
+              rule(
+                  ALLIED,
+                  FactionReputation::getAllied,
+                  FactionReputation::setAllied,
+                  P4kFactionReputationDto::allied),
+              factions.links(
+                  ALLY_IDS,
+                  FactionReputation::getAllyIds,
+                  FactionReputation::setAllyIds,
+                  P4kFactionReputationDto::allyGuids),
+              factions.links(
+                  ENEMY_IDS,
+                  FactionReputation::getEnemyIds,
+                  FactionReputation::setEnemyIds,
+                  P4kFactionReputationDto::enemyGuids),
+              scopes.links(
+                  EARNED_SCOPE_IDS,
+                  FactionReputation::getEarnedScopeIds,
+                  FactionReputation::setEarnedScopeIds,
+                  record ->
+                      earnedScopesStated
+                          ? record.earnedScopeGuids()
+                          : P4kSourced.missing(P4kGap.UNKNOWN)),
+              perkLists.links(
+                  PERK_LIST_IDS,
+                  FactionReputation::getPerkListIds,
+                  FactionReputation::setPerkListIds,
+                  P4kFactionReputationDto::perkListGuids)));
+    }
+
+    /**
+     * Describes a threshold column.
+     *
+     * @param column the column
+     * @param stored reads the stored threshold
+     * @param setter writes the threshold
+     * @param stated reads the record's threshold
+     * @return the column, compared by the GUIDs the threshold names
+     */
+    @NotNull
+    private P4kMirroredFacts.Fact<P4kFactionReputationDto, FactionReputation, RuleByGuid> rule(
+        @NotNull String column,
+        @NotNull Function<FactionReputation, @Nullable FactionStandingRule> stored,
+        @NotNull BiConsumer<FactionReputation, @Nullable FactionStandingRule> setter,
+        @NotNull Function<P4kFactionReputationDto, P4kSourced<P4kStandingRule>> stated) {
+      return Fact.link(
+          column,
+          stored,
+          setter,
+          this::stored,
+          this::toRow,
+          record -> stated.apply(record).resolve(this::incoming),
+          String::valueOf);
+    }
 
     /**
      * Reads a stored threshold by the GUIDs it names.

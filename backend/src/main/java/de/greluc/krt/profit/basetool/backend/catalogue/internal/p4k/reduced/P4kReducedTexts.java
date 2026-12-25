@@ -21,10 +21,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -70,23 +74,41 @@ final class P4kReducedTexts {
    * the text row (REQ-P4K-085).
    *
    * @param id the text id with its origin
-   * @return the text; {@code null} when the record names none, a text without key or translations
-   *     of origin {@link P4kValueOrigin#ENCRYPTED} when the tables lack the id
+   * @return the text; {@code null} when the record names none, {@link P4kLocalisedText#unreadable}
+   *     when its id cannot be read or the tables lack it
    */
   @Nullable
   P4kLocalisedText resolve(@NotNull P4kSourced<String> id) {
     String key = id.value();
     if (key == null) {
-      return null;
+      return id.gap() == P4kGap.UNREADABLE ? P4kLocalisedText.unreadable() : null;
     }
     P4kLocalisedText text = byId.get(key);
     if (text == null) {
-      return new P4kLocalisedText(null, null, null, P4kValueOrigin.ENCRYPTED);
+      return P4kLocalisedText.unreadable();
     }
     P4kValueOrigin origin = text.origin().and(id.origin());
     return origin == text.origin()
         ? text
         : new P4kLocalisedText(text.key(), text.en(), text.de(), origin);
+  }
+
+  /**
+   * Gives up a list with an entry that names a text the catalogue cannot give.
+   *
+   * @param list the list, its texts resolved
+   * @param textsOf lists the texts of an entry, {@code null} for one it does not name
+   * @param <T> the entry type
+   * @return the list; {@link P4kGap#UNREADABLE} when {@link #resolve} could not give a text
+   */
+  @NotNull
+  static <T> P4kSourced<List<T>> whole(
+      @NotNull P4kSourced<List<T>> list,
+      @NotNull Function<T, Stream<@Nullable P4kLocalisedText>> textsOf) {
+    return list.map(entries ->
+        entries.stream().flatMap(textsOf).anyMatch(P4kLocalisedText::isUnreadable)
+            ? null
+            : entries);
   }
 
   /**

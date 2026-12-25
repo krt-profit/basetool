@@ -19,13 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kMirroredFacts.Fact;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFriendlyFireOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
-import java.util.ArrayList;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -78,6 +78,57 @@ public class P4kGameFactionReconciler {
   /** The report and origin column of the enemies. */
   private static final String ENEMY_IDS = "enemy_ids";
 
+  /** The report column of the friendly-fire overrides. */
+  private static final String FRIENDLY_FIRE_COLUMN = "friendly_fire";
+
+  /** The mirrored columns that name no other row. */
+  private static final P4kMirroredFacts<P4kGameFactionDto, GameFaction> FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              Fact.className(GameFaction::getClassName, GameFaction::setClassName),
+              new Fact<>(
+                  FACTION_TYPE_COLUMN,
+                  GameFaction::getFactionType,
+                  GameFaction::setFactionType,
+                  record -> known(GameFactionType.class, record.factionType())),
+              new Fact<>(
+                  DEFAULT_REACTION_COLUMN,
+                  GameFaction::getDefaultReaction,
+                  GameFaction::setDefaultReaction,
+                  record -> known(GameFactionReaction.class, record.defaultReaction())),
+              new Fact<>(
+                  ABLE_TO_ARREST,
+                  GameFaction::getAbleToArrest,
+                  GameFaction::setAbleToArrest,
+                  P4kGameFactionDto::ableToArrest),
+              new Fact<>(
+                  POLICES_LAWFUL_TRESPASS,
+                  GameFaction::getPolicesLawfulTrespass,
+                  GameFaction::setPolicesLawfulTrespass,
+                  P4kGameFactionDto::policesLawfulTrespass),
+              new Fact<>(
+                  POLICES_CRIMINALITY,
+                  GameFaction::getPolicesCriminality,
+                  GameFaction::setPolicesCriminality,
+                  P4kGameFactionDto::policesCriminality),
+              new Fact<>(
+                  NO_LEGAL_RIGHTS,
+                  GameFaction::getNoLegalRights,
+                  GameFaction::setNoLegalRights,
+                  P4kGameFactionDto::noLegalRights),
+              Fact.entries(
+                  FRIENDLY_FIRE_COLUMN,
+                  GameFaction::getFriendlyFire,
+                  GameFaction::setFriendlyFire,
+                  record ->
+                      record
+                          .friendlyFire()
+                          .map(overrides ->
+                              overrides.stream()
+                                  .map(P4kGameFactionReconciler::friendlyFire)
+                                  .toList()),
+                  override -> override.withP4kValueOrigin(null))));
+
   private final GameFactionRepository factionRepository;
 
   /**
@@ -92,230 +143,121 @@ public class P4kGameFactionReconciler {
       @NotNull P4kGuidRows<FactionReputation> reputations,
       @NotNull P4kImportContext context) {
     P4kGuidRows<GameFaction> factions = new P4kGuidRows<>(P4kKind.GAME_FACTION, factionRepository);
+    P4kMirroredFacts<P4kGameFactionDto, GameFaction> links =
+        new P4kMirroredFacts<>(
+            List.of(
+                reputations.link(
+                    FACTION_REPUTATION_ID,
+                    GameFaction::getFactionReputationId,
+                    GameFaction::setFactionReputationId,
+                    P4kGameFactionDto::factionReputationGuid),
+                factions.links(
+                    ALLY_IDS,
+                    GameFaction::getAllyIds,
+                    GameFaction::setAllyIds,
+                    P4kGameFactionDto::allyGuids),
+                factions.links(
+                    ENEMY_IDS,
+                    GameFaction::getEnemyIds,
+                    GameFaction::setEnemyIds,
+                    P4kGameFactionDto::enemyGuids)));
     factions.reconcile(
         records,
         GameFaction::new,
-        (record, row, writer) -> write(record, row, writer, context),
-        pending -> link(pending, factions, reputations),
+        (record, row, writer) -> {
+          reportUnknown(record, context);
+          writeNames(record, row, writer);
+          FACTS.mirror(record, row, writer);
+        },
+        pending -> {
+          pending.attest(FACTS);
+          pending.mirror(links);
+        },
         context);
   }
 
   /**
-   * Writes a faction's own columns and reports a type or reaction the Basetool does not know.
+   * Writes a faction's display names, public names of the game the catalogue leads.
    *
    * @param record the record
    * @param row the row
    * @param writer writes and logs each column
-   * @param context the run
    */
-  private static void write(
-      @NotNull P4kGameFactionDto record,
-      @NotNull GameFaction row,
-      @NotNull P4kRowWriter writer,
-      @NotNull P4kImportContext context) {
-    writer.mirror(
-        P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
+  private static void writeNames(
+      @NotNull P4kGameFactionDto record, @NotNull GameFaction row, @NotNull P4kRowWriter writer) {
     writer.lead(P4kReportColumns.NAME, row.getName(), record.nameEn(), row::setName);
     writer.lead(
         P4kReportColumns.NAME_DE,
         row.getNameDe(),
         P4kFields.germanName(record.name()),
         row::setNameDe);
-    writer.mirror(
-        FACTION_TYPE_COLUMN,
-        row.getFactionType(),
-        known(GameFactionType.class, record.factionType().value(), record, FACTION_TYPE, context),
-        row::setFactionType);
-    writer.mirror(
-        DEFAULT_REACTION_COLUMN,
-        row.getDefaultReaction(),
-        known(
-            GameFactionReaction.class,
-            record.defaultReaction().value(),
-            record,
-            DEFAULT_REACTION,
-            context),
-        row::setDefaultReaction);
-    writer.mirror(
-        ABLE_TO_ARREST, row.getAbleToArrest(), record.ableToArrest().value(), row::setAbleToArrest);
-    writer.mirror(
-        POLICES_LAWFUL_TRESPASS,
-        row.getPolicesLawfulTrespass(),
-        record.policesLawfulTrespass().value(),
-        row::setPolicesLawfulTrespass);
-    writer.mirror(
-        POLICES_CRIMINALITY,
-        row.getPolicesCriminality(),
-        record.policesCriminality().value(),
-        row::setPolicesCriminality);
-    writer.mirror(
-        NO_LEGAL_RIGHTS,
-        row.getNoLegalRights(),
-        record.noLegalRights().value(),
-        row::setNoLegalRights);
-    writer.lead(
-        "friendly_fire",
-        row.getFriendlyFire(),
-        friendlyFire(record, context),
-        row::setFriendlyFire,
-        overrides -> String.valueOf(overrides.size()));
+    writer.reportUnreadable(P4kReportColumns.NAME, record.name());
   }
 
   /**
-   * Reads the friendly-fire overrides, each with its origin, reporting a reaction the Basetool does
-   * not know.
+   * Turns a catalogue friendly-fire override into its stored form.
    *
-   * @param record the record
-   * @param context the run
-   * @return the overrides in the catalogue's order, or {@code null} when it states no list
+   * @param override the catalogue's override
+   * @return the stored override, its reaction {@code null} when the Basetool does not know it
    */
-  @Nullable
-  private static List<GameFactionFriendlyFire> friendlyFire(
-      @NotNull P4kGameFactionDto record, @NotNull P4kImportContext context) {
-    List<P4kFriendlyFireOverride> overrides = record.friendlyFire();
-    if (overrides == null) {
-      return null;
-    }
-    List<GameFactionFriendlyFire> out = new ArrayList<>(overrides.size());
-    for (P4kFriendlyFireOverride override : overrides) {
-      out.add(
-          new GameFactionFriendlyFire(
-              known(
-                  GameFactionReaction.class,
-                  override.reaction(),
-                  record,
-                  FRIENDLY_FIRE_REACTION,
-                  context),
-              override.allowFriendlyFire(),
-              override.origin()));
-    }
-    return out;
+  @NotNull
+  private static GameFactionFriendlyFire friendlyFire(@NotNull P4kFriendlyFireOverride override) {
+    return new GameFactionFriendlyFire(
+        P4kClosedSet.parse(GameFactionReaction.class, override.reaction()),
+        override.allowFriendlyFire(),
+        override.origin());
   }
 
   /**
-   * Reads a closed-set value, reporting one the Basetool does not know (REQ-P4K-003).
+   * Reads a closed-set value; one the Basetool does not know is none.
    *
    * @param type the set
-   * @param raw the value as the catalogue writes it, or {@code null}
-   * @param record the record
-   * @param field the catalogue field
-   * @param context the run
+   * @param raw the value as the catalogue writes it
    * @param <E> the set's enum
-   * @return the constant, or {@code null} for no value and an unknown one
+   * @return the constant, or its gap
    */
-  @Nullable
-  private static <E extends Enum<E> & P4kClosedSet> E known(
+  @NotNull
+  private static <E extends Enum<E> & P4kClosedSet> P4kSourced<E> known(
+      @NotNull Class<E> type, @NotNull P4kSourced<String> raw) {
+    return raw.resolve(value -> P4kClosedSet.parse(type, value));
+  }
+
+  /**
+   * Reports the types and reactions of a faction the Basetool does not know (REQ-P4K-003).
+   *
+   * @param record the record
+   * @param context the run
+   */
+  private static void reportUnknown(
+      @NotNull P4kGameFactionDto record, @NotNull P4kImportContext context) {
+    reportUnknown(
+        GameFactionType.class, record.factionType().value(), record, FACTION_TYPE, context);
+    reportUnknown(
+        GameFactionReaction.class,
+        record.defaultReaction().value(),
+        record,
+        DEFAULT_REACTION,
+        context);
+    List<P4kFriendlyFireOverride> overrides = record.friendlyFire().value();
+    if (overrides != null) {
+      overrides.forEach(override ->
+          reportUnknown(
+              GameFactionReaction.class,
+              override.reaction(),
+              record,
+              FRIENDLY_FIRE_REACTION,
+              context));
+    }
+  }
+
+  private static <E extends Enum<E> & P4kClosedSet> void reportUnknown(
       @NotNull Class<E> type,
       @Nullable String raw,
       @NotNull P4kGameFactionDto record,
       @NotNull String field,
       @NotNull P4kImportContext context) {
-    E value = P4kClosedSet.parse(type, raw);
-    if (raw != null && value == null) {
+    if (raw != null && P4kClosedSet.isUnknown(type, raw)) {
       context.getReport().unknownValue(P4kKind.GAME_FACTION, record, field, raw);
     }
-    return value;
-  }
-
-  /**
-   * Sets a faction's faction reputation, allies and enemies and, in an APPLY, attests the origins
-   * of its columns.
-   *
-   * @param pending the faction of the run
-   * @param factions the factions of the run
-   * @param reputations the faction reputations of the run
-   */
-  private static void link(
-      @NotNull P4kGuidRows.Pending<P4kGameFactionDto, GameFaction> pending,
-      @NotNull P4kGuidRows<GameFaction> factions,
-      @NotNull P4kGuidRows<FactionReputation> reputations) {
-    GameFaction row = pending.row();
-    P4kGameFactionDto record = pending.record();
-    UUID reputation = reputations.known(record.factionReputationGuid().value());
-    pending.link(
-        FACTION_REPUTATION_ID,
-        reputations.guidOf(row.getFactionReputationId()),
-        reputation,
-        guid -> row.setFactionReputationId(reputations.idOf(guid)));
-    List<UUID> allies = knownFactions(factions, record.allyGuids());
-    pending.links(
-        ALLY_IDS,
-        factions.guidsOf(row.getAllyIds()),
-        allies,
-        guids -> row.setAllyIds(factions.idsOf(guids)));
-    List<UUID> enemies = knownFactions(factions, record.enemyGuids());
-    pending.links(
-        ENEMY_IDS,
-        factions.guidsOf(row.getEnemyIds()),
-        enemies,
-        guids -> row.setEnemyIds(factions.idsOf(guids)));
-    if (!pending.context().isApply()) {
-      return;
-    }
-    row.setP4kValueOrigins(
-        row.getP4kValueOrigins()
-            .confirm(
-                P4kReportColumns.CLASS_NAME,
-                row.getClassName(),
-                record.className(),
-                record.identityOrigin())
-            .confirm(
-                FACTION_TYPE_COLUMN,
-                row.getFactionType(),
-                P4kClosedSet.parse(GameFactionType.class, record.factionType().value()),
-                record.factionType().origin())
-            .confirm(
-                DEFAULT_REACTION_COLUMN,
-                row.getDefaultReaction(),
-                P4kClosedSet.parse(GameFactionReaction.class, record.defaultReaction().value()),
-                record.defaultReaction().origin())
-            .confirm(
-                ABLE_TO_ARREST,
-                row.getAbleToArrest(),
-                record.ableToArrest().value(),
-                record.ableToArrest().origin())
-            .confirm(
-                POLICES_LAWFUL_TRESPASS,
-                row.getPolicesLawfulTrespass(),
-                record.policesLawfulTrespass().value(),
-                record.policesLawfulTrespass().origin())
-            .confirm(
-                POLICES_CRIMINALITY,
-                row.getPolicesCriminality(),
-                record.policesCriminality().value(),
-                record.policesCriminality().origin())
-            .confirm(
-                NO_LEGAL_RIGHTS,
-                row.getNoLegalRights(),
-                record.noLegalRights().value(),
-                record.noLegalRights().origin())
-            .confirm(
-                FACTION_REPUTATION_ID,
-                row.getFactionReputationId(),
-                reputations.idOf(reputation),
-                record.factionReputationGuid().origin())
-            .confirm(
-                ALLY_IDS,
-                row.getAllyIds(),
-                allies == null ? null : factions.idsOf(allies),
-                record.alliesOrigin())
-            .confirm(
-                ENEMY_IDS,
-                row.getEnemyIds(),
-                enemies == null ? null : factions.idsOf(enemies),
-                record.enemiesOrigin()));
-  }
-
-  /**
-   * Keeps the GUIDs of a catalogue list that name factions of the run.
-   *
-   * @param factions the factions of the run
-   * @param guids the catalogue's GUID texts, or {@code null} when it states no list
-   * @return the known GUIDs in order, or {@code null} for no list
-   */
-  @Nullable
-  private static List<UUID> knownFactions(
-      @NotNull P4kGuidRows<GameFaction> factions, @Nullable List<String> guids) {
-    return guids == null ? null : factions.known(guids);
   }
 }

@@ -24,8 +24,10 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
@@ -74,14 +76,16 @@ class P4kRecordPathsTest {
                 new P4kSourced<>(10, P4kValueOrigin.UNENCRYPTED),
                 first,
                 null,
-                P4kValueOrigin.UNENCRYPTED),
+                P4kValueOrigin.UNENCRYPTED,
+                true),
             new P4kBlueprintDto.Tier(
                 new P4kSourced<>(20, P4kValueOrigin.UNENCRYPTED),
                 null,
                 List.of(first, second),
-                P4kValueOrigin.UNENCRYPTED)),
+                P4kValueOrigin.UNENCRYPTED,
+                true)),
         new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED),
-        null);
+        P4kSourced.absent());
   }
 
   /**
@@ -112,9 +116,11 @@ class P4kRecordPathsTest {
             P4kSourced.absent(),
             P4kSourced.absent(),
             P4kSourced.absent(),
-            List.of(
-                new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
-                new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+            new P4kSourced<>(
+                List.of(
+                    new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
+                    new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+                P4kValueOrigin.ENCRYPTED),
             null);
     P4kCorrectionPath path = P4kCorrectionPath.parse("itemGuids");
 
@@ -122,7 +128,7 @@ class P4kRecordPathsTest {
 
     assertThat(P4kRecordPaths.target(P4kShopDto.class, path, 1).type()).isEqualTo(String.class);
     assertThat(P4kRecordPaths.read(shop, path, 1)).isEqualTo(new P4kRecordPaths.Located("i2"));
-    assertThat(corrected.itemGuids())
+    assertThat(corrected.itemGuids().value())
         .containsExactly(
             new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
             new P4kSourced<>("i9", P4kValueOrigin.ENCRYPTED));
@@ -257,6 +263,20 @@ class P4kRecordPathsTest {
         .isThrownBy(() ->
             P4kRecordPaths.target(
                 P4kBlueprintDto.class, P4kCorrectionPath.parse("tiers[mandatory=x].count"), null));
+  }
+
+  @Test
+  void theJoinedValuesOfAnItemAndAShip_areRefused() {
+    for (String path :
+        List.of("facts", "facts.values", "loadoutValues", "loadoutValues.cargoGrid")) {
+      assertThatIllegalArgumentException()
+          .as(path)
+          .isThrownBy(
+              () -> P4kRecordPaths.target(P4kItemDto.class, P4kCorrectionPath.parse(path), null));
+    }
+    assertThatIllegalArgumentException()
+        .isThrownBy(() ->
+            P4kRecordPaths.target(P4kShipDto.class, P4kCorrectionPath.parse("powerPools"), null));
   }
 
   @Test

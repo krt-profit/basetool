@@ -23,44 +23,47 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The values the P4K leads on one blueprint (REQ-P4K-027).
  *
  * @param producedItem the item the run links the blueprint to, or {@code null}
  * @param producedItemOrigin the origin of that link
- * @param producedItemGuid the produced item's GUID, or {@code null}
+ * @param producedItemGuid the produced item's GUID
  * @param outputName the produced item's name the run leads, or {@code null}
- * @param category the blueprint category the run resolved, or {@code null}
- * @param craftTimeSeconds the first tier's craft time, or {@code null}
- * @param defaultAvailable whether a player has the blueprint by default, or {@code null}
- * @param dismantle the dismantle process, or {@code null}
- * @param recipe the first tier's recipe, or {@code null} without a tier
- * @param recipeOrigin the origin of {@code recipe}
- * @param returns the dismantle returns, or {@code null} without a dismantle
- * @param returnsOrigin the origin of {@code returns}
+ * @param category the blueprint category the run resolved
+ * @param craftTimeSeconds the first tier's craft time
+ * @param defaultAvailable whether a player has the blueprint by default
+ * @param dismantleTimeSeconds the dismantle time of the process the blueprint names
+ * @param dismantleEfficiency the efficiency of that process
+ * @param recipe the first tier's recipe
+ * @param returns the dismantle returns
  */
 record P4kBlueprintValues(
     @Nullable GameItem producedItem,
     @NotNull P4kValueOrigin producedItemOrigin,
-    @Nullable UUID producedItemGuid,
+    @NotNull P4kSourced<UUID> producedItemGuid,
     @Nullable String outputName,
-    @Nullable BlueprintCategory category,
-    @Nullable Integer craftTimeSeconds,
-    @Nullable Boolean defaultAvailable,
-    @Nullable P4kDismantleProcessDto dismantle,
-    @Nullable P4kBlueprintRecipe recipe,
-    @NotNull P4kValueOrigin recipeOrigin,
-    @Nullable List<P4kBlueprintRecipe.Return> returns,
-    @NotNull P4kValueOrigin returnsOrigin) {
+    @NotNull P4kSourced<BlueprintCategory> category,
+    @NotNull P4kSourced<Integer> craftTimeSeconds,
+    @NotNull P4kSourced<Boolean> defaultAvailable,
+    @NotNull P4kSourced<Integer> dismantleTimeSeconds,
+    @NotNull P4kSourced<Double> dismantleEfficiency,
+    @NotNull P4kSourced<P4kBlueprintRecipe> recipe,
+    @NotNull P4kSourced<List<P4kBlueprintRecipe.Return>> returns) {
 
   /**
    * The recipe: the requirement groups, their modifiers and lines and the recipe-wide modifiers.
@@ -110,15 +113,47 @@ record P4kBlueprintValues(
   private static final String P4K_DISMANTLE_EFFICIENCY = "p4k_dismantle_efficiency";
 
   /**
-   * Writes the P4K's own values of the led columns, a {@code null} included.
+   * Writes the P4K's own values of the led columns: a value the source leaves out clears its
+   * column, one the catalogue cannot read or does not tell about keeps the stored one
+   * (REQ-P4K-003).
    *
    * @param row the blueprint
    */
   void mirrorOn(@NotNull Blueprint row) {
-    row.setP4kCraftTimeSeconds(craftTimeSeconds);
-    row.setP4kDefaultAvailable(defaultAvailable);
-    row.setP4kDismantleTimeSeconds(dismantle == null ? null : dismantle.timeSeconds().value());
-    row.setP4kDismantleEfficiency(dismantle == null ? null : dismantle.efficiency().value());
+    mirror(craftTimeSeconds, row::setP4kCraftTimeSeconds);
+    mirror(defaultAvailable, row::setP4kDefaultAvailable);
+    mirror(dismantleTimeSeconds, row::setP4kDismantleTimeSeconds);
+    mirror(dismantleEfficiency, row::setP4kDismantleEfficiency);
+  }
+
+  /**
+   * Lists the columns whose value the catalogue states but cannot read.
+   *
+   * @return the columns
+   */
+  @NotNull
+  @Unmodifiable
+  List<String> unreadable() {
+    Map<String, P4kSourced<?>> values = new LinkedHashMap<>();
+    values.put(PRODUCED_ITEM_GUID, producedItemGuid);
+    values.put(CATEGORY, category);
+    values.put(CRAFT_TIME, craftTimeSeconds);
+    values.put(DEFAULT_AVAILABLE, defaultAvailable);
+    values.put(DISMANTLE_TIME, dismantleTimeSeconds);
+    values.put(DISMANTLE_EFFICIENCY, dismantleEfficiency);
+    values.put(RECIPE, recipe);
+    values.put(RETURNS, returns);
+    return values.entrySet().stream()
+        .filter(entry -> entry.getValue().gap() == P4kGap.UNREADABLE)
+        .map(Map.Entry::getKey)
+        .toList();
+  }
+
+  private static <T> void mirror(
+      @NotNull P4kSourced<T> value, @NotNull Consumer<@Nullable T> setter) {
+    if (!value.keepsStored()) {
+      setter.accept(value.value());
+    }
   }
 
   /**
@@ -133,14 +168,7 @@ record P4kBlueprintValues(
    * @param blueprint the record
    */
   void attestOn(@NotNull Blueprint row, @NotNull P4kBlueprintDto blueprint) {
-    P4kValueOrigin item = blueprint.producedItemGuid().origin();
-    P4kValueOrigin craft = blueprint.craftTimeSeconds().origin();
-    P4kValueOrigin available = blueprint.defaultAvailable().origin();
-    P4kSourced<Integer> time =
-        dismantleValue(blueprint, dismantle == null ? null : dismantle.timeSeconds());
-    P4kSourced<Double> efficiency =
-        dismantleValue(blueprint, dismantle == null ? null : dismantle.efficiency());
-    row.setP4kValueOrigins(
+    P4kValueOrigins origins =
         row.getP4kValueOrigins()
             .confirm(SCWIKI_KEY, row.getScwikiKey(), blueprint.key(), blueprint.identityOrigin())
             .confirm(OUTPUT_ITEM, row.getOutputItem(), producedItem, producedItemOrigin)
@@ -149,36 +177,44 @@ record P4kBlueprintValues(
                 row.getOutputName(),
                 outputName,
                 producedItemOrigin.and(itemNameOrigin()))
-            .confirm(PRODUCED_ITEM_GUID, row.getProducedItemGuid(), producedItemGuid, item)
-            .confirm(CATEGORY, row.getCategory(), category, blueprint.categoryGuid().origin())
-            .confirm(CRAFT_TIME, row.getCraftTimeSeconds(), craftTimeSeconds, craft)
-            .confirm(P4K_CRAFT_TIME, row.getP4kCraftTimeSeconds(), craftTimeSeconds, craft)
-            .confirm(DEFAULT_AVAILABLE, row.getIsAvailableByDefault(), defaultAvailable, available)
-            .confirm(
-                P4K_DEFAULT_AVAILABLE, row.getP4kDefaultAvailable(), defaultAvailable, available)
-            .confirm(DISMANTLE_TIME, row.getDismantleTimeSeconds(), time.value(), time.origin())
-            .confirm(
-                P4K_DISMANTLE_TIME, row.getP4kDismantleTimeSeconds(), time.value(), time.origin())
-            .confirm(
-                DISMANTLE_EFFICIENCY,
-                row.getDismantleEfficiency(),
-                efficiency.value(),
-                efficiency.origin())
-            .confirm(
-                P4K_DISMANTLE_EFFICIENCY,
-                row.getP4kDismantleEfficiency(),
-                efficiency.value(),
-                efficiency.origin())
             .confirm(
                 RECIPE,
                 P4kRecipeOriginValues.of(P4kBlueprintRecipe.stored(row)),
-                P4kRecipeOriginValues.of(recipe),
-                recipeOrigin)
+                P4kRecipeOriginValues.of(recipe.value()),
+                recipe.origin())
             .confirm(
                 RETURNS,
                 P4kRecipeOriginValues.ofReturns(P4kBlueprintRecipe.storedReturns(row)),
-                P4kRecipeOriginValues.ofReturns(returns),
-                returnsOrigin));
+                P4kRecipeOriginValues.ofReturns(returns.value()),
+                returns.origin());
+    origins = confirm(origins, PRODUCED_ITEM_GUID, row.getProducedItemGuid(), producedItemGuid);
+    origins = confirm(origins, CATEGORY, row.getCategory(), category);
+    origins = confirm(origins, CRAFT_TIME, row.getCraftTimeSeconds(), craftTimeSeconds);
+    origins = confirm(origins, P4K_CRAFT_TIME, row.getP4kCraftTimeSeconds(), craftTimeSeconds);
+    origins = confirm(origins, DEFAULT_AVAILABLE, row.getIsAvailableByDefault(), defaultAvailable);
+    origins =
+        confirm(origins, P4K_DEFAULT_AVAILABLE, row.getP4kDefaultAvailable(), defaultAvailable);
+    origins = confirm(origins, DISMANTLE_TIME, row.getDismantleTimeSeconds(), dismantleTimeSeconds);
+    origins =
+        confirm(
+            origins, P4K_DISMANTLE_TIME, row.getP4kDismantleTimeSeconds(), dismantleTimeSeconds);
+    origins =
+        confirm(origins, DISMANTLE_EFFICIENCY, row.getDismantleEfficiency(), dismantleEfficiency);
+    row.setP4kValueOrigins(
+        confirm(
+            origins,
+            P4K_DISMANTLE_EFFICIENCY,
+            row.getP4kDismantleEfficiency(),
+            dismantleEfficiency));
+  }
+
+  @NotNull
+  private static <T> P4kValueOrigins confirm(
+      @NotNull P4kValueOrigins origins,
+      @NotNull String column,
+      @Nullable T stored,
+      @NotNull P4kSourced<T> value) {
+    return origins.confirm(column, stored, value.value(), value.origin());
   }
 
   /**
@@ -194,22 +230,5 @@ record P4kBlueprintValues(
             ? null
             : producedItem.getP4kValueOrigins().originOf(P4kReportColumns.NAME, outputName);
     return Objects.requireNonNullElse(origin, P4kValueOrigin.ENCRYPTED);
-  }
-
-  /**
-   * Joins a value of the dismantle process with the link that names the process.
-   *
-   * @param blueprint the record
-   * @param value the process's value, or {@code null} without a process
-   * @param <T> the value type
-   * @return the value with the stricter origin of the link and of the value
-   */
-  @NotNull
-  private static <T> P4kSourced<T> dismantleValue(
-      @NotNull P4kBlueprintDto blueprint, @Nullable P4kSourced<T> value) {
-    P4kBlueprintDto.Dismantle link = blueprint.dismantle();
-    return value == null || link == null
-        ? P4kSourced.absent()
-        : P4kSourced.of(value.value(), link.origin().and(value.origin()));
   }
 }

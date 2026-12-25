@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
@@ -46,6 +48,9 @@ final class P4kReducedListings {
 
   /** The paints with the ships they fit. */
   static final String PAINTS = "paints";
+
+  /** The field of a paint row holding the paint item's GUID. */
+  static final String PAINT_ITEM = "itemGuid";
 
   /** The RSI store slugs of the ships. */
   static final String STORE_SLUGS = "shipStoreSlugs";
@@ -159,22 +164,35 @@ final class P4kReducedListings {
    */
   @NotNull
   private static P4kPaintDto paint(@NotNull JsonNode row) {
-    List<String> shipGuids = P4kReducedCells.texts(row.get("shipGuids"));
-    List<P4kSourced<String>> sourced = null;
-    if (shipGuids != null) {
-      sourced = new ArrayList<>(shipGuids.size());
-      for (int index = 0; index < shipGuids.size(); index++) {
-        String guid = shipGuids.get(index);
-        sourced.add(
-            guid == null
-                ? P4kSourced.absent()
-                : new P4kSourced<>(guid, P4kReducedCells.fieldOrigin(row, "/shipGuids/" + index)));
-      }
-    }
     return new P4kPaintDto(
-        P4kReducedCells.text(row.get("itemGuid")),
-        P4kReducedCells.fieldOrigin(row, "/itemGuid"),
-        sourced);
+        P4kReducedCells.text(row.get(PAINT_ITEM)),
+        P4kReducedCells.fieldOrigin(row, "/" + PAINT_ITEM),
+        shipGuids(row));
+  }
+
+  /**
+   * Reads the ships of a paint row. An entry that is no GUID names a ship nobody can tell.
+   *
+   * @param row the row
+   * @return the GUIDs, each with its origin; a gap when the row states no list or an entry of it
+   *     cannot be read
+   */
+  @NotNull
+  private static P4kSourced<List<P4kSourced<String>>> shipGuids(@NotNull JsonNode row) {
+    JsonNode list = row.get("shipGuids");
+    List<String> guids = P4kReducedCells.texts(list);
+    if (guids == null) {
+      return P4kSourced.missing(P4kReducedCells.gap(list));
+    }
+    if (guids.stream().anyMatch(guid -> P4kGuids.parse(guid) == null)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
+    List<P4kSourced<String>> sourced = new ArrayList<>(guids.size());
+    for (String guid : guids) {
+      sourced.add(
+          new P4kSourced<>(guid, P4kReducedCells.fieldOrigin(row, "/shipGuids/" + sourced.size())));
+    }
+    return new P4kSourced<>(sourced, P4kValueOrigin.ENCRYPTED);
   }
 
   /**
@@ -188,7 +206,7 @@ final class P4kReducedListings {
     return new P4kShopDto(
         P4kReducedCells.text(row.get("key")),
         P4kReducedCells.origin(row.get("key")),
-        P4kReducedCells.sourcedText(row.get("entityGuid")),
+        P4kReducedCells.sourcedGuid(row.get("entityGuid")),
         P4kReducedCells.sourcedText(row.get("system")),
         P4kReducedCells.sourcedText(row.get("entityName")),
         P4kReducedCells.sourcedText(row.get("registryName")),
@@ -198,7 +216,7 @@ final class P4kReducedListings {
         P4kReducedCells.sourcedText(row.get("brand")),
         P4kReducedCells.sourcedBool(row.get("commodityExchange")),
         P4kReducedCells.sourcedText(row.get("inventory")),
-        P4kReducedCells.sourcedTexts(row.get("itemGuids")),
+        P4kReducedCells.sourcedGuids(row.get("itemGuids")),
         P4kReducedCells.texts(row.get("containers")));
   }
 }

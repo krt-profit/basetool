@@ -37,8 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param primaryScopeGuid the GUID of the primary scope with the strictest origin of the entry
  *     naming it; the absent value for none
  * @param scopeGuids the GUIDs of the context's scopes in stored order, a dangling link read as
- *     {@code null}; {@code null} when the catalogue states no list
- * @param scopesOrigin the strictest origin of the list and its entries
+ *     {@code null}, with the strictest origin of the list and its entries
  */
 public record P4kReputationContextDto(
     @Nullable String guid,
@@ -47,8 +46,7 @@ public record P4kReputationContextDto(
     @NotNull P4kValueOrigin identityOrigin,
     @NotNull P4kSourced<String> sortOrderScope,
     @NotNull P4kSourced<String> primaryScopeGuid,
-    @Nullable List<String> scopeGuids,
-    @NotNull P4kValueOrigin scopesOrigin)
+    @NotNull P4kSourced<List<String>> scopeGuids)
     implements P4kRecord {
 
   /**

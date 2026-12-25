@@ -41,6 +41,14 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   List<ShipTypeLoadoutPort> findByShipTypeId(UUID shipTypeId);
 
   /**
+   * Reads the ship types that have a stored tree.
+   *
+   * @return each owner once
+   */
+  @Query("SELECT DISTINCT p.shipTypeId FROM ShipTypeLoadoutPort p")
+  List<UUID> findShipTypeIds();
+
+  /**
    * Deletes the whole port trees of some ship types; a bulk delete, so it runs before their new
    * trees are inserted.
    *
@@ -50,14 +58,4 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   @Modifying(flushAutomatically = true)
   @Query("DELETE FROM ShipTypeLoadoutPort p WHERE p.shipTypeId IN :shipTypeIds")
   int deleteTrees(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
-
-  /**
-   * Deletes the port trees of every ship type a complete loadouts kind no longer lists.
-   *
-   * @param shipTypeIds the ship types the run stored a tree for; never empty
-   * @return the ports deleted
-   */
-  @Modifying(flushAutomatically = true)
-  @Query("DELETE FROM ShipTypeLoadoutPort p WHERE p.shipTypeId NOT IN :shipTypeIds")
-  int deleteTreesExcept(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 }

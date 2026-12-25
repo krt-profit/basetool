@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -185,10 +186,12 @@ final class P4kShipFuels {
      * @param port the port
      */
     private void add(@NotNull P4kLoadoutPortDto port) {
-      UUID guid = P4kGuids.parse(port.itemGuid());
+      UUID guid = P4kGuids.parse(port.itemGuid().value());
       P4kItemDto item = guid == null ? null : items.get(guid);
       if (item == null) {
-        unknown |= (guid != null || port.unresolved() != null) && admitsTank(port);
+        boolean holdsUnknown =
+            guid != null || port.itemGuid().gap() == P4kGap.UNREADABLE || port.unresolved() != null;
+        unknown |= holdsUnknown && admitsTank(port);
         return;
       }
       String type = item.type().value();

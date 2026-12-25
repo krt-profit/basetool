@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -111,7 +112,7 @@ class P4kShipFuelsTest {
                 null,
                 null,
                 null,
-                QUANTUM.toString(),
+                new P4kSourced<>(QUANTUM.toString(), P4kValueOrigin.UNENCRYPTED),
                 null,
                 null,
                 P4kValueOrigin.ENCRYPTED));
@@ -143,12 +144,36 @@ class P4kShipFuelsTest {
             null,
             null,
             null,
-            null,
+            P4kSourced.absent(),
             "unknownRecord",
             null,
             P4kValueOrigin.UNENCRYPTED);
 
     assertThat(fuelOf(complete(), port(HYDROGEN, "FuelTank"), unresolved))
+        .isEqualTo(P4kShipFuel.UNSTATED);
+  }
+
+  @Test
+  void aTankPortWhoseItemCannotBeRead_leavesTheShipsFuelUnstated() {
+    P4kLoadoutPortDto unreadable =
+        new P4kLoadoutPortDto(
+            "hardpoint_fuel",
+            null,
+            null,
+            null,
+            types("FuelTank"),
+            null,
+            null,
+            P4kSourced.absent(),
+            null,
+            null,
+            null,
+            P4kSourced.missing(P4kGap.UNREADABLE),
+            null,
+            null,
+            P4kValueOrigin.UNENCRYPTED);
+
+    assertThat(fuelOf(complete(), port(HYDROGEN, "FuelTank"), unreadable))
         .isEqualTo(P4kShipFuel.UNSTATED);
   }
 
@@ -361,7 +386,9 @@ class P4kShipFuelsTest {
         null,
         null,
         null,
-        occupant == null ? null : occupant.toString(),
+        occupant == null
+            ? P4kSourced.absent()
+            : new P4kSourced<>(occupant.toString(), P4kValueOrigin.UNENCRYPTED),
         null,
         List.of(children),
         P4kValueOrigin.UNENCRYPTED);

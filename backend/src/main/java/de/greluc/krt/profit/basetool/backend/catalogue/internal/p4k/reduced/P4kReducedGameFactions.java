@@ -60,13 +60,9 @@ final class P4kReducedGameFactions {
     P4kSourced<Boolean> policesCriminality =
         P4kReducedCells.sourcedBool(row.get("policesCriminality"));
     P4kSourced<Boolean> noLegalRights = P4kReducedCells.sourcedBool(row.get("noLegalRights"));
-    JsonNode alliesNode = row.get("alliedFactions");
-    List<String> allies = P4kReducedCells.links(alliesNode);
-    P4kValueOrigin alliesOrigin = P4kReducedCells.strictest(alliesNode);
-    JsonNode enemiesNode = row.get("enemyFactions");
-    List<String> enemies = P4kReducedCells.links(enemiesNode);
-    P4kValueOrigin enemiesOrigin = P4kReducedCells.strictest(enemiesNode);
-    List<P4kFriendlyFireOverride> friendlyFire =
+    P4kSourced<List<String>> allies = P4kReducedCells.sourcedLinks(row.get("alliedFactions"));
+    P4kSourced<List<String>> enemies = P4kReducedCells.sourcedLinks(row.get("enemyFactions"));
+    P4kSourced<List<P4kFriendlyFireOverride>> friendlyFire =
         friendlyFire(row.get("friendlyFireBehaviorOverrides"));
     P4kSourced<String> reputation = P4kReducedCells.sourcedLink(row.get("factionReputationRef"));
     factions.add(texts ->
@@ -83,9 +79,7 @@ final class P4kReducedGameFactions {
             policesCriminality,
             noLegalRights,
             allies,
-            alliesOrigin,
             enemies,
-            enemiesOrigin,
             friendlyFire,
             reputation));
   }
@@ -106,22 +100,17 @@ final class P4kReducedGameFactions {
    * the list's.
    *
    * @param node the list's cell, or {@code null}
-   * @return the overrides in the catalogue's order, or {@code null} when it states no list
+   * @return the overrides in the catalogue's order
    */
-  @Nullable
-  private static List<P4kFriendlyFireOverride> friendlyFire(@Nullable JsonNode node) {
-    if (!P4kReducedCells.value(node).isArray()) {
-      return null;
-    }
+  @NotNull
+  private static P4kSourced<List<P4kFriendlyFireOverride>> friendlyFire(@Nullable JsonNode node) {
     P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
-    List<P4kFriendlyFireOverride> overrides = new ArrayList<>();
-    for (JsonNode cell : P4kReducedCells.elements(node)) {
-      overrides.add(
-          new P4kFriendlyFireOverride(
-              P4kReducedCells.text(P4kReducedCells.child(cell, "reactionType")),
-              P4kReducedCells.bool(P4kReducedCells.child(cell, "shouldAllowFriendlyFire")),
-              listOrigin.and(P4kReducedCells.strictest(cell))));
-    }
-    return overrides;
+    return P4kReducedCells.sourcedList(
+        node,
+        cell ->
+            new P4kFriendlyFireOverride(
+                P4kReducedCells.text(P4kReducedCells.child(cell, "reactionType")),
+                P4kReducedCells.bool(P4kReducedCells.child(cell, "shouldAllowFriendlyFire")),
+                listOrigin.and(P4kReducedCells.strictest(cell))));
   }
 }

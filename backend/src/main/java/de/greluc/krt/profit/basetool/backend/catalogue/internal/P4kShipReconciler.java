@@ -193,7 +193,7 @@ public class P4kShipReconciler {
     if (context.isApply()) {
       repairs.forEach(repair -> rows.add(repair.row()));
     }
-    variants.write(catalogue.ships(), catalogue.head().isComplete(P4kKind.SHIP), context);
+    variants.write(catalogue.ships(), catalogue.head(), context);
     storeSlugCheck.check(catalogue.shipStoreSlugs(), context);
     if (context.isApply()) {
       settleCases(catalogue, context);
@@ -407,6 +407,7 @@ public class P4kShipReconciler {
     context.stamp(P4kKind.SHIP, ship, row, guid);
     context.shipRows().add(context.isApply() ? shipTypeRepository.save(row) : row);
     context.getReport().added(P4kKind.SHIP, ship);
+    baseData.reportUnreadable(ship, context);
   }
 
   /**

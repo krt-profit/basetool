@@ -104,7 +104,8 @@ final class P4kCoveredBlueprints {
      */
     @NotNull
     private Recipe recipe() {
-      return new Recipe(blueprint.key(), blueprint.craftTimeSeconds().value(), reader.recipe());
+      return new Recipe(
+          blueprint.key(), blueprint.craftTimeSeconds().value(), reader.recipe().value());
     }
 
     /**
