@@ -23,7 +23,7 @@ import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
 
 /** Texts that name their key and show every value they are filled with. */
-const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
+export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
 
 /**
  * Loads modules and hands out some of their exports.
@@ -63,6 +63,8 @@ export const LIMITS = {
     savedRoutes: 50,
     historySteps: 50,
     deadlineSeconds: 60,
+    means: { least: 1, most: 4.5, step: 0.5 },
+    availabilities: { least: 10, most: 90, step: 10 },
 };
 
 /** What a request can name in the tests. */
@@ -97,7 +99,7 @@ export const SHIPS = {
             name: 'Rosi',
             typeName: 'Hull C',
             shipTypeId: 'hull',
-            scu: 4608,
+            outfit: { scu: 4608, scuEstimated: false, refusal: null, drive: 'KNOWN' },
         },
     ],
     types: [{ id: 'cutlass', name: 'Cutlass', scu: 46, drive: 'KNOWN' }],

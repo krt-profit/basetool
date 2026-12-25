@@ -20,6 +20,7 @@
 /** The ship list of the request: one tile per entry with its drive, loadout, reserve and money. */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { patchHtml } from '/js/kernel/krt-patch.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
 import { decimal } from '/js/traderoute/route-format.js';
@@ -30,12 +31,26 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { RouteDraft, ShipEntry } from '/js/traderoute/route-request.js' */
 
 /** @typedef {ApiDto<'MeasuringDrivesDto'>} Drives */
+/** @typedef {ApiDto<'OwnShipChoice'>} OwnShip */
+/** @typedef {ApiDto<'ShipOutfitChoice'>} Outfit */
 
 /** The fields of an entry that hold a number. */
 const NUMBERS = /** @type {const} */ (['count', 'reservedScu', 'startingCapital']);
 
 /** What starts the value of a loadout option that names a stored one. */
 const STORED = 'STORED:';
+
+/**
+ * Whether a hangar ship carries cargo with any loadout the member can choose.
+ *
+ * @param {OwnShip} ship the ship
+ * @returns {boolean} false when none has room
+ */
+function hasRoom({ outfit, defaultOutfit, loadouts = [] }) {
+    return [outfit, defaultOutfit, ...loadouts.map((loadout) => loadout.outfit)].some(
+        (choice) => choice && !choice.refusal,
+    );
+}
 
 /** Renders the ship list and takes its changes into the draft. */
 export class RouteShips {
@@ -73,9 +88,13 @@ export class RouteShips {
             own,
             krtHtml`<option value="">${routeText('ships.addOwn')}</option>${this.choices.own.map(
                 (ship) =>
-                    krtHtml`<option value="${ship.id}"${ship.refusal ? krtHtml` disabled` : ''}>${this.choices.shipName(
+                    krtHtml`<option value="${ship.id}"${hasRoom(ship) ? '' : krtHtml` disabled`}>${this.choices.shipName(
                         { hangarShipId: ship.id },
-                    )} · ${ship.refusal ? routeText(`refusal.${ship.refusal}`) : hold(ship.scu)}</option>`,
+                    )} · ${
+                        ship.outfit?.refusal
+                            ? routeText(`refusal.${ship.outfit.refusal}`)
+                            : hold(ship.outfit?.scu)
+                    }</option>`,
             )}`,
         );
         for (const field of [types, own]) {
@@ -92,7 +111,7 @@ export class RouteShips {
     render(draft) {
         const count = shipCount(draft);
         const most = this.choices.limits.ships;
-        krtHtml.set(
+        patchHtml(
             this.box,
             krtHtml`${draft.ships.map((entry, index) => this.tile(entry, index, most - count))}<p class="form-hint">${routeText(
                 'ships.count',
@@ -100,6 +119,21 @@ export class RouteShips {
                 most,
             )}</p>${count > 1 ? krtHtml`<p class="form-hint">${routeText('ships.convoy')}</p>` : ''}`,
         );
+    }
+
+    /**
+     * Finds what an entry flies with: a hangar ship with its chosen loadout, or a catalogue type.
+     *
+     * @param {ShipEntry} entry the entry
+     * @returns {Outfit | undefined} its hold and its drive, or nothing for a ship or a loadout that is
+     *     gone
+     */
+    flown({ hangarShipId, shipTypeId, loadout }) {
+        if (!hangarShipId) return this.choices.typesById.get(shipTypeId ?? '');
+        const ship = this.choices.ownById.get(hangarShipId);
+        if (loadout?.kind === 'DEFAULT') return ship?.defaultOutfit;
+        if (loadout?.kind !== 'STORED') return ship?.outfit;
+        return ship?.loadouts?.find(({ id }) => id === loadout.loadoutId)?.outfit;
     }
 
     /**
@@ -111,18 +145,16 @@ export class RouteShips {
      * @returns {KrtHtml} its tile
      */
     tile(entry, index, room) {
-        const own = entry.hangarShipId ? this.choices.ownById.get(entry.hangarShipId) : undefined;
-        const type = entry.shipTypeId ? this.choices.typesById.get(entry.shipTypeId) : undefined;
+        const flown = this.flown(entry);
         const name = this.choices.shipName(entry) ?? routeText('ship.unknown');
-        const scu = entry.values?.scu ?? own?.scu ?? type?.scu;
+        const scu = entry.values?.scu ?? flown?.scu;
         const marks = [
-            (entry.values?.scuEstimated ?? own?.scuEstimated) && routeText('mark.scuEstimated'),
+            (entry.values?.scuEstimated ?? flown?.scuEstimated) && routeText('mark.scuEstimated'),
             !entry.quantumDriveId &&
-                (own ?? type)?.drive === 'ESTIMATED' &&
+                flown?.drive === 'ESTIMATED' &&
                 routeText('mark.driveEstimated'),
-            !entry.quantumDriveId &&
-                (own ?? type)?.drive === 'UNKNOWN' &&
-                routeText('mark.driveUnknown'),
+            !entry.quantumDriveId && flown?.drive === 'UNKNOWN' && routeText('mark.driveUnknown'),
+            flown?.refusal && routeText(`refusal.${flown.refusal}`),
         ].filter(Boolean);
         const id = `route-ship-${index}`;
         return krtHtml`<fieldset class="card card--inset route-ship" data-route-ship="${index}">
@@ -252,21 +284,22 @@ export class RouteShips {
      * @param {RouteDraft} draft the draft, changed in place
      * @param {'type' | 'own'} source where the ship comes from
      * @param {string} id its id
-     * @returns {boolean} false when the list is full or already holds the hangar ship
+     * @returns {'full' | 'listed' | null} why it stays out: the list is full or already holds the
+     *     hangar ship
      */
     add(draft, source, id) {
-        if (shipCount(draft) >= this.choices.limits.ships) return false;
+        if (shipCount(draft) >= this.choices.limits.ships) return 'full';
         if (source === 'own') {
-            if (draft.ships.some((ship) => ship.hangarShipId === id)) return false;
+            if (draft.ships.some((ship) => ship.hangarShipId === id)) return 'listed';
             draft.ships.push({ hangarShipId: id, reservedScu: 0 });
-            return true;
+            return null;
         }
         const listed = draft.ships.find(
             (ship) => ship.shipTypeId === id && !ship.values && !ship.quantumDriveId,
         );
         if (listed) listed.count = (listed.count ?? 1) + 1;
         else draft.ships.push({ shipTypeId: id, count: 1, reservedScu: 0 });
-        return true;
+        return null;
     }
 
     /**
@@ -281,8 +314,10 @@ export class RouteShips {
         if (at === null || at === undefined) return false;
         const entry = draft.ships[Number(at)];
         const number = NUMBERS.find((name) => name === field.dataset.shipNumber);
-        if (number) this.takeNumber(entry, number, field.value, draft);
-        else if (field.dataset.shipDrive !== undefined) {
+        if (number) {
+            this.takeNumber(entry, number, field.value, draft);
+            field.value = String(entry[number] ?? '');
+        } else if (field.dataset.shipDrive !== undefined) {
             entry.quantumDriveId = field.value || undefined;
         } else if (field.dataset.shipLoadout !== undefined) {
             const { value } = field;
@@ -322,10 +357,7 @@ export class RouteShips {
         return draft.ships.some((entry) => {
             if (entry.quantumDriveId) return false;
             if (entry.values) return !entry.values.drive;
-            const ship = entry.hangarShipId
-                ? this.choices.ownById.get(entry.hangarShipId)
-                : this.choices.typesById.get(entry.shipTypeId ?? '');
-            return ship?.drive === 'UNKNOWN';
+            return this.flown(entry)?.drive === 'UNKNOWN';
         });
     }
 }
