@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableExceptio
 import de.greluc.krt.profit.basetool.ingest.web.ExchangeController;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.RelayOperation;
 import java.lang.reflect.Field;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
@@ -150,7 +151,7 @@ class ExchangeRelaySeamParityTest {
     }
     Set<String> expected = new TreeSet<>();
     ExchangeSeam.OPERATIONS.stream()
-        .filter(ExchangeSeam.RelayOperation::scopeTransition)
+        .filter(RelayOperation::scopeTransition)
         .forEach(operation -> expected.add(operation.gateway()));
     assertThat(transition).hasSize(2).isEqualTo(expected);
     ConfigurationProperties prefix =

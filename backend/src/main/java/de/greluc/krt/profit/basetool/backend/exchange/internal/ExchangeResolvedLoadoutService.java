@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResol
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedSlotDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeWeaponGroupDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPaintView;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
@@ -65,9 +66,8 @@ public class ExchangeResolvedLoadoutService {
   public @NotNull ExchangeResolvedLoadoutDto read(
       @NotNull ExchangeCaller caller, @NotNull UUID loadoutId) {
     ResolvedLoadoutView loadout =
-        resolved
-            .read(caller.member(), loadoutId)
-            .orElseThrow(() -> new NotFoundException("The loadout is unknown to the member."));
+        Entities.require(
+            resolved.read(caller.member(), loadoutId), "The loadout is unknown to the member.");
     if (loadout.dormant()) {
       throw ExchangeProblemException.loadoutDormant();
     }
