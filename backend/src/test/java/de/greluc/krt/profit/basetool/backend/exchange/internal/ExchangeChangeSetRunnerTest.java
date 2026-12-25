@@ -64,6 +64,8 @@ class ExchangeChangeSetRunnerTest {
     assertThat(count(resource, "rejected")).isEqualTo(1.0);
     assertThat(count(resource, "unmatched")).isEqualTo(1.0);
     assertThat(count(resource, "held")).isZero();
+    assertThat(refusals(resource, "UNMATCHED")).isEqualTo(1.0);
+    assertThat(refusals(resource, "NOT_PERMITTED")).isEqualTo(1.0);
     assertThat(adapter.ran).containsExactly("apply", "apply", "unchanged", "refuse");
     assertThat(adapter.announced).isTrue();
   }
@@ -80,6 +82,7 @@ class ExchangeChangeSetRunnerTest {
     assertThat(result.unchanged()).isEqualTo(2);
     assertThat(result.notApplied()).isEqualTo(2);
     assertThat(registry.find(ExchangeMetricNames.EXCHANGE_WRITES).counters()).isEmpty();
+    assertThat(registry.find(ExchangeMetricNames.EXCHANGE_WRITE_REFUSALS).counters()).isEmpty();
     assertThat(adapter.ran).containsExactly("apply", "apply", "unchanged", "refuse");
     assertThat(adapter.announced).isFalse();
   }
@@ -142,6 +145,40 @@ class ExchangeChangeSetRunnerTest {
     runner.run(CALLER, adapter, new FakeChangeSet(false), true);
 
     assertThat(adapter.announced).isFalse();
+  }
+
+  @Test
+  void aRefusedSlotCountsOnceUnderItsReasonAndClient() {
+    FakeAdapter adapter = new FakeAdapter(ExchangeResource.LOADOUT, false);
+    adapter.planned =
+        List.of(
+            new ExchangeChangeSetAdapter.Skip<>(
+                Outcome.rejectedSlots("SLOT_NOT_OFFERED", List.of("nose", "tail"))),
+            new ExchangeChangeSetAdapter.Skip<>(
+                Outcome.rejectedSlots("ITEM_DOES_NOT_FIT", List.of("wing"))),
+            new ExchangeChangeSetAdapter.Skip<>(
+                Outcome.rejectedSlots("ITEM_DOES_NOT_FIT", List.of())));
+
+    runner.run(CALLER, adapter, new FakeChangeSet(false), true);
+
+    assertThat(refusals(ExchangeResource.LOADOUT, "SLOT_NOT_OFFERED")).isEqualTo(2.0);
+    assertThat(refusals(ExchangeResource.LOADOUT, "ITEM_DOES_NOT_FIT")).isEqualTo(2.0);
+    assertThat(count(ExchangeResource.LOADOUT, "rejected")).isEqualTo(3.0);
+  }
+
+  private double refusals(ExchangeResource resource, String reason) {
+    Counter counter =
+        registry
+            .find(ExchangeMetricNames.EXCHANGE_WRITE_REFUSALS)
+            .tags(
+                MetricNames.TAG_CLIENT_ID,
+                CALLER.clientId(),
+                ExchangeMetricNames.TAG_RESOURCE,
+                resource.name().toLowerCase(java.util.Locale.ROOT),
+                MetricNames.TAG_REASON,
+                reason)
+            .counter();
+    return counter == null ? 0.0 : counter.count();
   }
 
   private double count(ExchangeResource resource, String outcome) {

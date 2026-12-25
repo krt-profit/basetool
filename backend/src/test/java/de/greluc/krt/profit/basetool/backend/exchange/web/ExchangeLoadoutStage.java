@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsR
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
@@ -145,6 +146,15 @@ final class ExchangeLoadoutStage {
         type,
         type,
         name);
+  }
+
+  /**
+   * Gives the seeded ship type more slots for guns of size 2.
+   *
+   * @param names the slots' names
+   */
+  void slots(@NotNull List<String> names) {
+    names.forEach(this::port);
   }
 
   /**

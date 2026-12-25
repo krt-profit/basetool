@@ -75,8 +75,8 @@ It is no field of the ship. Paths are below `/exchange/v1`:
   *`ExchangeCapabilityPublicationTest`, `ExchangeRelaySeamParityTest`,
   `AdminExchangeRegistryControllerTest`, `AdminExchangeClientsPageControllerMvcTest`; only the
   sandbox's throwaway client holds them, as `SandboxSeedCapabilitiesTest` asks.*
-- [ ] A client with every scope but `.notes` finds no difference between a loadout with and without
-  notes.
+- [x] A client with every scope but `.notes` finds no difference between a loadout with and without
+  notes. *`ExchangeLoadoutControllerTest`*
 
 ### Reading
 
@@ -325,8 +325,9 @@ announces in the rooms of REQ-LOADOUT-048 like a web write.
 
 **Acceptance**
 
-- [ ] A refused slot counts once, under its reason and client.
-- [ ] An open editor of the member shows a client's change without a reload.
+- [x] A refused slot counts once, under its reason and client. *`ExchangeChangeSetRunnerTest`*
+- [x] An open editor of the member shows a client's change without a reload.
+  *`ExchangeLoadoutWriteControllerTest`, `ExchangeLiveSyncTest`*
 
 ## Abuse cases
 

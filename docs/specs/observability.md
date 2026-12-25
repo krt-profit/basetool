@@ -2434,6 +2434,12 @@ reports.
   alert: refusals stay with `basetool_exchange_gate_refused_total`, and a step after a ship type's
   status change or a catalogue trigger is the re-announcement of its ships or loaners
   (REQ-XCH-017, REQ-XCH-058). The loaner change log has no volume metric of its own.
+- `basetool_exchange_write_refusals_total{client_id,resource,reason}` counter — what a client's change
+  sets asked for and did not get, by registered client, resource as above and error-registry code: a
+  refused loadout slot counts once, an op refused without naming slots once (REQ-LXCH-013); a dry run
+  counts nothing. Those of the loadouts and their notes are shown per hour in the row „Hangar" of the
+  „Exchange" dashboard. No alert: a refusal is an answer the client handles, and a client stuck on one
+  shows as a steady line.
 - `basetool_exchange_undo_total{client_id,resource,outcome}` counter — entries a member's undo of a
   client's writes, or an admin's bulk undo of it, restored or skipped (`restored` / `skipped`), by
   client and resource, the org-stock entries a Logistician's client wrote (`org_stock`) and the

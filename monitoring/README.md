@@ -329,7 +329,8 @@ The row „Hangar" of `15-exchange.json` watches the hangar reads of connected a
 
 | Panel | Query | Reads as |
 | --- | --- | --- |
-| 46 Hangar reads/hour per client and route | `basetool_exchange_hangar_reads_total` by `client_id`, `route` | Snapshot and feed pages of the member's ships (`ships`) loaners (`loaners`) and loadouts (`loadouts`), and single resolved loadouts (`loadout_resolved`), and reads of the loaner matrix (`loaner_matrix`). A step after a concept mark, a P4K GUID arriving or a matrix revision is expected, since the type's ships or the touched loaners of every member come into the feed again; a steady climb of one client is a client re-reading the snapshot instead of following the feed, or reading the matrix more than once per session. |
+| 46 Hangar reads/hour per client and route | `basetool_exchange_hangar_reads_total` by `client_id`, `route` | Snapshot and feed pages of the member's ships (`ships`) loaners (`loaners`) and loadouts (`loadouts`), and single resolved loadouts (`loadout_resolved`), the private notes of one loadout (`loadout_notes`), and reads of the loaner matrix (`loaner_matrix`). A step after a concept mark, a P4K GUID arriving or a matrix revision is expected, since the type's ships or the touched loaners of every member come into the feed again; a steady climb of one client is a client re-reading the snapshot instead of following the feed, or reading the matrix more than once per session. |
+| 67 Loadout refusals/hour per client and reason | `basetool_exchange_write_refusals_total` by `client_id`, `reason`, resources `loadout` and `loadout_note` | Refused slots and ops of loadout change sets by error code. A steady `SLOT_NOT_OFFERED` or `ITEM_DOES_NOT_FIT` of one client means it judges by an outdated catalogue version; `VERSION_CONFLICT` and `NAME_TAKEN` come with normal use. |
 
 ## Dashboard 15: the Public catalogue row
 

@@ -85,6 +85,7 @@ public class ExchangeChangeSetRunner {
           };
       if (!dryRun) {
         count(caller, adapter.resource(), outcome.result());
+        countRefusal(caller, adapter.resource(), outcome);
       }
       Written written = outcome.written();
       if (ExchangeOps.APPLIED.equals(outcome.result())) {
@@ -142,5 +143,19 @@ public class ExchangeChangeSetRunner {
   private void count(
       @NotNull ExchangeCaller caller, @NotNull ExchangeResource resource, @NotNull String outcome) {
     ExchangeWrites.count(meterRegistry, caller.clientId(), resource.feed(), outcome);
+  }
+
+  private void countRefusal(
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeResource resource,
+      @NotNull Outcome outcome) {
+    if (outcome.reason() != null) {
+      ExchangeWrites.countRefusal(
+          meterRegistry,
+          caller.clientId(),
+          resource.feed(),
+          outcome.reason(),
+          outcome.slots() == null ? 0 : outcome.slots().size());
+    }
   }
 }

@@ -157,6 +157,13 @@ public final class ExchangeMetricNames {
   public static final String EXCHANGE_WRITES = "basetool.exchange.writes";
 
   /**
+   * Counter {@code basetool_exchange_write_refusals_total{client_id,resource,reason}} — what a
+   * change set asked for and did not get, by registered client, resource and error-registry code:
+   * one per refused loadout slot, else one per op (REQ-XCH-028, REQ-LXCH-013).
+   */
+  public static final String EXCHANGE_WRITE_REFUSALS = "basetool.exchange.write.refusals";
+
+  /**
    * Counter {@code basetool_exchange_org_stock_pages_total{client_id}} — org-stock snapshot pages
    * served, by registered client (REQ-XCH-042).
    */

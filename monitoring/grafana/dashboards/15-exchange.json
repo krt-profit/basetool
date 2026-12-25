@@ -2039,6 +2039,57 @@
       ]
     },
     {
+      "id": 67,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 166
+      },
+      "type": "timeseries",
+      "title": "Loadout refusals/hour per client and reason",
+      "description": "What change sets of loadouts and of their notes asked for and did not get, per hour by client and error code: a refused slot counts once, an op refused for another reason once. A steady SLOT_NOT_OFFERED or ITEM_DOES_NOT_FIT means the client judges slots or parts by an outdated catalogue version; VERSION_CONFLICT and NAME_TAKEN come with normal use (REQ-LXCH-013, REQ-OBS-011).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (client_id, reason) (increase(basetool_exchange_write_refusals_total{client_id=~\"$client_id\", resource=~\"loadout|loadout_note\"}[1h]))",
+          "refId": "A",
+          "legendFormat": "{{client_id}} {{reason}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
       "id": 47,
       "gridPos": {
         "h": 1,
