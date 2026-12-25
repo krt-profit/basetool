@@ -22,22 +22,29 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutNoteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ChangedElsewhere;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBand;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDraft;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDraftBar;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.NoteBoard;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.RowValue;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
@@ -60,6 +67,7 @@ class ShipLoadoutPage {
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   private final LoadoutBackendClient loadouts;
+  private final LoadoutNoteBackendClient notes;
   private final ParallelPageLoader loader;
   private final LoadoutTable table;
   private final RowValues rowValues;
@@ -107,7 +115,7 @@ class ShipLoadoutPage {
           model,
           ship.shipId(),
           draft == null ? new LoadoutPreviewRequest(List.of(), null, List.of()) : draft.current(),
-          new Reads(ship.carriesLoadouts(), editable),
+          new Reads(ship.carriesLoadouts(), editable, selectedId),
           locale);
     }
   }
@@ -116,8 +124,8 @@ class ShipLoadoutPage {
    * Fills the part of the model an edit changes.
    *
    * @param model receives {@code selectedId}, {@code draftBar}, {@code resolved}, {@code bands},
-   *     {@code provenance}, {@code valueGroups} and {@code paints}, the last five {@code null} when
-   *     they could not be read
+   *     {@code provenance}, {@code noteBoard}, {@code moveTargets}, {@code valueGroups} and {@code
+   *     paints}, the last seven {@code null} when they could not be read
    * @param shipId the ship
    * @param loadoutId the loadout
    * @param edited the draft and the parts its last edit left without a slot
@@ -138,7 +146,7 @@ class ShipLoadoutPage {
             .toList();
     model.addAttribute("selectedId", loadoutId);
     model.addAttribute("draftBar", bar(edited.draft(), dropped));
-    fillSlots(model, shipId, edited.draft().current(), new Reads(true, true), locale);
+    fillSlots(model, shipId, edited.draft().current(), new Reads(true, true, loadoutId), locale);
   }
 
   /**
@@ -173,8 +181,9 @@ class ShipLoadoutPage {
    *
    * @param values whether the ship has values to compute
    * @param paints whether the member can choose a paint
+   * @param notesOf the loadout with the notes, or {@code null} for the default loadout
    */
-  private record Reads(boolean values, boolean paints) {}
+  private record Reads(boolean values, boolean paints, @Nullable UUID notesOf) {}
 
   private void fillSlots(
       @NotNull Model model,
@@ -200,18 +209,36 @@ class ShipLoadoutPage {
             ? loader.loadAsync(() ->
                 SectionFallback.load(log, "loadout-paints", () -> loadouts.paints(shipId), null))
             : CompletableFuture.completedFuture(null);
+    CompletableFuture<LoadoutNotesDto> written =
+        reads.notesOf() == null
+            ? CompletableFuture.completedFuture(null)
+            : loader.loadAsync(() ->
+                SectionFallback.load(
+                    log, "loadout-notes", () -> notes.notes(reads.notesOf()), null));
+    model.addAttribute("paints", paints.join());
     LoadoutPreviewDto resolved = slots.join();
     LoadoutCalculationDto calculated = calculation.join();
     LoadoutValuesDto values = calculated == null ? null : calculated.values();
     model.addAttribute("resolved", resolved);
-    model.addAttribute(
-        "bands",
-        resolved == null
-            ? null
-            : table.bands(resolved.slots(), rowValues.bySlot(values, locale), locale));
+    fillRows(model, resolved, rowValues.bySlot(values, locale), written.join(), locale);
     model.addAttribute("provenance", resolved == null ? null : ProvenancePanels.of(resolved));
     model.addAttribute("valueGroups", values == null ? null : valuePanel.groups(values, locale));
-    model.addAttribute("paints", paints.join());
+  }
+
+  private void fillRows(
+      @NotNull Model model,
+      @Nullable LoadoutPreviewDto resolved,
+      @NotNull Map<String, List<RowValue>> values,
+      @Nullable LoadoutNotesDto written,
+      @NotNull Locale locale) {
+    NoteBoard board =
+        resolved == null || written == null ? null : NoteBoards.of(written, resolved.slots());
+    Set<String> noted = board == null ? Set.of() : board.bySlot().keySet();
+    List<LoadoutBand> bands =
+        resolved == null ? null : table.bands(resolved.slots(), values, noted, locale);
+    model.addAttribute("noteBoard", board);
+    model.addAttribute("bands", bands);
+    model.addAttribute("moveTargets", bands == null ? null : MoveTargets.of(bands, noted, locale));
   }
 
   private @Nullable LoadoutPreviewDto resolve(

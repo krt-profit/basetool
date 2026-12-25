@@ -186,6 +186,14 @@
         grid-column: 1 / -1;
         margin: 0;
     }
+    .lo-note {
+        display: grid;
+        gap: var(--space-2);
+        max-width: 40rem;
+    }
+    .lo-note .form-group {
+        margin: 0;
+    }
     .lo-pick {
         text-align: left;
         white-space: normal;

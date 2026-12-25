@@ -28,10 +28,18 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveOutcome;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -120,6 +128,37 @@ public class ShipLoadoutRelayController {
         log,
         "save loadout equipment (ajax)",
         () -> ResponseEntity.ok(loadouts.saveEquipment(loadoutId, request)));
+  }
+
+  /**
+   * Moves an entry with everything below it to another slot.
+   *
+   * @param loadoutId the loadout
+   * @param request the two slots, the confirmation and the counter the page last read
+   * @param locale the page's language
+   * @return the names of what did not fit and stayed, or the relayed refusal
+   */
+  @PostMapping(value = "/{loadoutId}/moves", headers = AJAX)
+  public ResponseEntity<Object> moveLoadoutEntry(
+      @PathVariable @NotNull UUID loadoutId,
+      @RequestBody @NotNull LoadoutMoveRequest request,
+      @NotNull Locale locale) {
+    return relay(
+        log,
+        "move loadout entry (ajax)",
+        () -> ResponseEntity.ok(outcome(loadouts.move(loadoutId, request), locale)));
+  }
+
+  private static @NotNull LoadoutMoveOutcome outcome(
+      @Nullable LoadoutMoveDto moved, @NotNull Locale locale) {
+    return new LoadoutMoveOutcome(
+        moved == null
+            ? List.of()
+            : moved.stayed().stream()
+                .map(SlotPartDto::part)
+                .filter(Objects::nonNull)
+                .map(part -> part.displayName(locale))
+                .toList());
   }
 
   /**

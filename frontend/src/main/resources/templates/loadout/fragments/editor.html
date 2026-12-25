@@ -95,12 +95,42 @@
         <h2 class="card-title" th:text="#{loadout.withoutSlot.title}">Eintr&auml;ge ohne Slot</h2>
         <p class="form-hint" th:text="#{loadout.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Eintr&auml;ge z&auml;hlen nicht mit.</p>
         <ul>
-            <li th:each="gone : ${resolved.withoutSlot()}">
-                <strong th:text="${gone.part() == null} ? #{loadout.part.empty} : ${gone.part().displayName(#locale)}">Attrition-3</strong>
+            <li th:each="gone : ${resolved.withoutSlot()}" data-orphan-entry
+                th:with="partName=${gone.part() == null ? #messages.msg('loadout.part.empty') : gone.part().displayName(#locale)}"
+                th:attr="data-slot=${gone.slot()},data-part=${partName}">
+                <strong th:text="${partName}">Attrition-3</strong>
                 <code class="lo-path" th:text="${gone.slot()}">hardpoint_weapon_nose</code>
+                <span th:if="${draftBar != null}" class="lo-actions">
+                    <button type="button" class="btn btn-outline btn-xs" data-trigger="loadout-entry-move" data-testid="loadout-orphan-move"
+                            th:aria-label="|${partName}: #{loadout.move.action}|" th:text="#{loadout.move.action}">Auf anderen Slot &uuml;bertragen</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-slot-reset" data-testid="loadout-orphan-remove"
+                            th:aria-label="|${partName}: #{loadout.withoutSlot.remove}|" th:text="#{loadout.withoutSlot.remove}">Entfernen</button>
+                </span>
             </li>
         </ul>
     </section>
+
+    <section th:if="${noteBoard != null and !#lists.isEmpty(noteBoard.withoutSlot())}" class="card lo-orphans"
+             data-testid="loadout-notes-without-slot">
+        <h2 class="card-title" th:text="#{loadout.note.withoutSlot.title}">Notizen ohne Slot</h2>
+        <p class="form-hint" th:text="#{loadout.note.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Notizen bleiben, bis du sie l&ouml;schst oder &uuml;bertr&auml;gst.</p>
+        <ul>
+            <li th:each="gone : ${noteBoard.withoutSlot()}" th:attr="data-slot=${gone.slot()}">
+                <span class="lo-text" th:text="${gone.text()}">Vor dem Einsatz tauschen</span>
+                <code class="lo-path" th:text="${gone.slot()}">hardpoint_weapon_nose</code>
+                <span th:if="${draftBar != null}" class="lo-actions">
+                    <button type="button" class="btn btn-outline btn-xs" data-trigger="loadout-note-move" data-testid="loadout-note-move"
+                            th:attr="data-note-id=${gone.id()},data-note-version=${gone.version()}" th:text="#{loadout.move.action}">Auf anderen Slot &uuml;bertragen</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-note-delete" data-testid="loadout-orphan-note-delete"
+                            th:attr="data-note-id=${gone.id()},data-note-version=${gone.version()}" th:text="#{loadout.note.delete}">Notiz l&ouml;schen</button>
+                </span>
+            </li>
+        </ul>
+    </section>
+    <template th:if="${draftBar != null and moveTargets != null}" id="loadout-move-targets">
+        <option th:each="target : ${moveTargets}" th:value="${target.path()}" th:text="${target.name()}"
+                th:attr="data-part=${target.taken() ? (target.part() ?: #messages.msg('loadout.part.empty')) : null},data-noted=${target.noted() ? 'true' : null}">Waffenplatz Nase</option>
+    </template>
 
     <div th:replace="${resolved != null and !resolved.dormant()} ? ~{loadout/fragments/editor :: table} : ~{}"></div>
 
@@ -219,6 +249,10 @@
             <p th:if="${row.stale() and row.slot().entry() != null and row.slot().entry().part() != null}" class="form-hint"
                th:text="#{loadout.slot.stale(${row.slot().entry().part().displayName(#locale)})}">Attrition-3 passt nicht mehr. Bis du etwas &auml;nderst, z&auml;hlt das Werksteil.</p>
             <th:block th:if="${row.changeable()}"><th:block th:replace="~{loadout/fragments/editor :: slotEdits(${row}, 'slot')}"></th:block></th:block>
+            <div th:if="${row.changeable() and row.slot().entry() != null}" class="lo-actions">
+                <button type="button" class="btn btn-ghost" data-trigger="loadout-entry-move" data-testid="loadout-entry-move"
+                        th:text="#{loadout.move.action}">Auf anderen Slot &uuml;bertragen</button>
+            </div>
             <div th:if="${row.slot().weaponAssignable()}" class="lo-assign">
                 <span class="lo-row__label" th:text="#{loadout.assign.label}">Wer schie&szlig;t?</span>
                 <div class="krt-segmented" role="group" th:aria-label="#{loadout.assign.label}"
@@ -229,8 +263,32 @@
                             th:text="${choice == ''} ? #{loadout.assign.preset} : #{__${'loadout.assignment.' + choice}__}">Vorgabe</button>
                 </div>
             </div>
+            <th:block th:if="${row.changeable()}"><th:block th:replace="~{loadout/fragments/editor :: noteForm(${row.slot().path()})}"></th:block></th:block>
         </div>
     </details>
+</th:block>
+
+<th:block th:fragment="noteForm(path)" th:with="note=${noteBoard == null ? null : noteBoard.bySlot().get(path)}">
+    <p th:if="${noteBoard == null}" class="alert alert-danger" role="alert" data-testid="loadout-note-error"
+       th:text="#{loadout.note.error}">Die Notizen konnten nicht geladen werden.</p>
+    <form th:unless="${noteBoard == null}" class="lo-note" data-note-form data-testid="loadout-note-form"
+          th:attr="data-slot=${path},data-note-id=${note == null ? null : note.id()},data-note-version=${note == null ? null : note.version()}">
+        <div class="form-group">
+            <label th:for="|loadout-note-${path}|" th:text="#{loadout.note.title}">Private Notiz</label>
+            <div class="alert alert-warning" role="alert" data-note-stored hidden data-testid="loadout-note-stored">
+                <p th:text="#{loadout.note.stored}">Die Notiz wurde inzwischen woanders ge&auml;ndert. Beim Speichern gilt dein Text. Gespeichert ist jetzt:</p>
+                <p class="lo-text" data-note-stored-text></p>
+            </div>
+            <textarea th:id="|loadout-note-${path}|" name="text" rows="3" maxlength="2000" autocomplete="off" data-testid="loadout-note"
+                      th:aria-describedby="|loadout-note-hint-${path}|" th:text="${note == null ? '' : note.text()}"></textarea>
+            <p th:id="|loadout-note-hint-${path}|" class="form-hint" th:text="#{loadout.note.hint}">Nur du siehst sie. Sie wird f&uuml;r sich gespeichert, nicht mit dem Loadout.</p>
+        </div>
+        <div class="lo-actions">
+            <button type="submit" class="btn btn-outline" data-testid="loadout-note-save" th:text="#{loadout.note.save}">Notiz speichern</button>
+            <button th:if="${note != null}" type="button" class="btn btn-ghost" data-trigger="loadout-note-delete" data-testid="loadout-note-delete"
+                    th:attr="data-note-id=${note.id()},data-note-version=${note.version()}" th:text="#{loadout.note.delete}">Notiz l&ouml;schen</button>
+        </div>
+    </form>
 </th:block>
 
 <th:block th:fragment="slotEdits(row, scope)"
@@ -302,6 +360,8 @@
               class="chip chip--muted" th:text="#{__${'loadout.acquisition.' + row.slot().entry().acquisition().name()}__}">Hergestellt</span>
         <span th:if="${row.slot().weaponAssignment() != null}" class="chip chip--muted"
               th:text="#{__${'loadout.assignment.' + row.slot().weaponAssignment().name()}__}">Pilot</span>
+        <span th:if="${noteBoard != null and noteBoard.bySlot().containsKey(row.slot().path())}" class="chip chip--muted"
+              data-testid="loadout-noted" th:text="#{loadout.note.chip}">Notiz</span>
     </span>
     <span class="lo-row__values">
         <span th:each="value : ${row.values()}" class="lo-row__value"><span class="lo-row__label" th:text="#{__${value.labelKey()}__}">Alpha</span>

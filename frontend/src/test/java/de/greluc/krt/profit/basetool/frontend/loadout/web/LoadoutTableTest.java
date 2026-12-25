@@ -30,9 +30,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBand;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutRow;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotGroup;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.MoveTarget;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.NoteBoard;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.RowValue;
@@ -41,6 +45,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -87,7 +93,7 @@ class LoadoutTableTest {
     slots.add(gun("f", 2, SlotPosition.SIDE, SlotPosition.UPPER));
     slots.add(gun("g", null, SlotPosition.SIDE, SlotPosition.LOWER));
 
-    assertThat(table.bands(slots, Map.of(), Locale.GERMAN).getFirst().rows())
+    assertThat(table.bands(slots, Map.of(), Set.of(), Locale.GERMAN).getFirst().rows())
         .extracting(LoadoutRow::name)
         .containsExactly(
             "Waffenplatz Flügel links 1 – Waffenplatz Flügel rechts",
@@ -108,6 +114,63 @@ class LoadoutTableTest {
   }
 
   @Test
+  void aSlotWithANote_standsAloneBetweenItsNeighbours() {
+    List<ResolvedSlotDto> slots = new ArrayList<>();
+    for (int index = 0; index < 7; index++) {
+      slots.add(slot("missile_" + index, null, named(LoadoutSlotKind.MISSILE, index + 1), MISSILE));
+    }
+
+    assertThat(table.bands(slots, Map.of(), Set.of("missile_3"), Locale.GERMAN).getFirst().rows())
+        .extracting(LoadoutRow::name)
+        .containsExactly("Rakete 1–3", "Rakete 4", "Rakete 5–7");
+  }
+
+  @Test
+  void theTargetsOfAMove_areTheSettableSlots_namedWithTheOnesAboveThem() {
+    List<ResolvedSlotDto> slots =
+        List.of(
+            slot(
+                "rack",
+                null,
+                named(LoadoutSlotKind.MISSILE_LAUNCHER, null),
+                RACK,
+                PartOrigin.ENTRY,
+                entry(RACK, false)),
+            slot("rack/m1", "rack", named(LoadoutSlotKind.MISSILE, 1), MISSILE),
+            slot("rack/m2", "rack", named(LoadoutSlotKind.MISSILE, 2), MISSILE),
+            slot("rack/m3", "rack", named(LoadoutSlotKind.MISSILE, 3), MISSILE),
+            slot("other", null, LoadoutSlotKind.MISSILE_LAUNCHER, RACK));
+
+    assertThat(
+            MoveTargets.of(
+                table.bands(slots, Map.of(), Set.of("other"), Locale.GERMAN),
+                Set.of("other"),
+                Locale.GERMAN))
+        .extracting(MoveTarget::path, MoveTarget::name, MoveTarget::part, MoveTarget::noted)
+        .containsExactly(
+            tuple("rack", "Raketenhalterung", RACK.displayName(Locale.GERMAN), false),
+            tuple("rack/m1", "Raketenhalterung › Rakete 1", null, false),
+            tuple("rack/m2", "Raketenhalterung › Rakete 2", null, false),
+            tuple("rack/m3", "Raketenhalterung › Rakete 3", null, false),
+            tuple("other", "Raketenhalterung", null, true));
+  }
+
+  @Test
+  void aNote_isPlacedIgnoringCase_andOneWhoseSlotIsNotShownIsListedApart() {
+    LoadoutNoteDto nose = new LoadoutNoteDto(UUID.randomUUID(), "NOSE", "a", 0, false);
+    LoadoutNoteDto gone = new LoadoutNoteDto(UUID.randomUUID(), "gone", "b", 0, true);
+    LoadoutNoteDto hidden = new LoadoutNoteDto(UUID.randomUUID(), "rack/m1", "c", 0, false);
+
+    NoteBoard board =
+        NoteBoards.of(
+            new LoadoutNotesDto(UUID.randomUUID(), List.of(nose, gone, hidden)),
+            List.of(slot("nose", null, LoadoutSlotKind.WEAPON_GUN, GUN)));
+
+    assertThat(board.bySlot()).containsExactly(Map.entry("nose", nose));
+    assertThat(board.withoutSlot()).containsExactly(gone, hidden);
+  }
+
+  @Test
   void aStaleEntry_standsAlone() {
     List<ResolvedSlotDto> slots = new ArrayList<>();
     for (int index = 0; index < 3; index++) {
@@ -121,7 +184,7 @@ class LoadoutTableTest {
               entry(GUN, true)));
     }
 
-    assertThat(table.bands(slots, Map.of(), Locale.GERMAN).getFirst().rows())
+    assertThat(table.bands(slots, Map.of(), Set.of(), Locale.GERMAN).getFirst().rows())
         .hasSize(3)
         .allMatch(LoadoutRow::stale);
   }
@@ -135,7 +198,7 @@ class LoadoutTableTest {
       slots.add(slot(rack + "/missile", rack, LoadoutSlotKind.MISSILE, MISSILE));
     }
 
-    assertThat(table.bands(slots, Map.of(), Locale.GERMAN).getFirst().rows()).hasSize(6);
+    assertThat(table.bands(slots, Map.of(), Set.of(), Locale.GERMAN).getFirst().rows()).hasSize(6);
   }
 
   @Test
@@ -147,6 +210,7 @@ class LoadoutTableTest {
                 .bands(
                     List.of(slot("nose", null, LoadoutSlotKind.WEAPON_GUN, GUN)),
                     Map.of("nose", List.of(alpha)),
+                    Set.of(),
                     Locale.GERMAN)
                 .getFirst()
                 .rows()
@@ -161,7 +225,7 @@ class LoadoutTableTest {
   }
 
   private List<LoadoutBand> bands(ResolvedSlotDto... slots) {
-    return table.bands(List.of(slots), Map.of(), Locale.GERMAN);
+    return table.bands(List.of(slots), Map.of(), Set.of(), Locale.GERMAN);
   }
 
   private List<LoadoutRow> missiles(int count, int different) {
@@ -175,6 +239,6 @@ class LoadoutTableTest {
               named(LoadoutSlotKind.MISSILE, index + 1),
               index == different ? null : MISSILE));
     }
-    return table.bands(slots, Map.of(), Locale.GERMAN).getFirst().rows();
+    return table.bands(slots, Map.of(), Set.of(), Locale.GERMAN).getFirst().rows();
   }
 }

@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.TakeOverShipDto;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -80,7 +81,8 @@ class SharedLoadoutPage {
     model.addAttribute("takeOverObstacle", ships == null ? null : obstacle(shared, ships));
     model.addAttribute("resolved", shared);
     model.addAttribute(
-        "bands", table.bands(shared.resolvedSlots(), rowValues.bySlot(values, locale), locale));
+        "bands",
+        table.bands(shared.resolvedSlots(), rowValues.bySlot(values, locale), Set.of(), locale));
     model.addAttribute("valueGroups", values == null ? null : valuePanel.groups(values, locale));
   }
 

@@ -15,7 +15,7 @@
 
     <div id="loadout-editor" data-testid="loadout-editor"
          th:data-live-sync-topic="${loadoutLiveSyncTopic}" th:data-page-url="${loadoutPageUrl}"
-         th:attr="data-created=#{loadout.saved.created},data-copied=#{loadout.saved.copied},data-labelled=#{loadout.saved.labelled},data-activated=#{loadout.saved.activated},data-deleted=#{loadout.saved.deleted},data-conflict=#{loadout.error.conflict},data-load-error=#{loadout.error.refresh},data-saved=#{loadout.saved.equipment},data-share-title=#{loadout.share.title},data-share-question=#{loadout.share.question},data-share-confirm=#{loadout.action.share},data-shared=#{loadout.share.started},data-end-question=#{loadout.share.endQuestion},data-end-confirm=#{loadout.share.end},data-share-ended=#{loadout.share.ended},data-link-copied=#{loadout.share.copied},data-link-error=#{loadout.share.copyError}">
+         th:attr="data-created=#{loadout.saved.created},data-copied=#{loadout.saved.copied},data-labelled=#{loadout.saved.labelled},data-activated=#{loadout.saved.activated},data-deleted=#{loadout.saved.deleted},data-conflict=#{loadout.error.conflict},data-load-error=#{loadout.error.refresh},data-saved=#{loadout.saved.equipment},data-share-title=#{loadout.share.title},data-share-question=#{loadout.share.question},data-share-confirm=#{loadout.action.share},data-shared=#{loadout.share.started},data-end-question=#{loadout.share.endQuestion},data-end-confirm=#{loadout.share.end},data-share-ended=#{loadout.share.ended},data-link-copied=#{loadout.share.copied},data-link-error=#{loadout.share.copyError},data-note-saved=#{loadout.note.saved},data-note-deleted=#{loadout.note.deleted},data-note-title=#{loadout.note.delete},data-note-question=#{loadout.note.deleteQuestion},data-moved=#{loadout.move.done},data-move-stayed=#{loadout.move.stayed},data-move-unsaved=#{loadout.move.unsaved},data-move-submit=#{loadout.move.submit},data-move-replace=#{loadout.move.replace}">
         <th:block th:replace="~{loadout/fragments/editor :: editor}"></th:block>
     </div>
 
@@ -64,6 +64,34 @@
                 <button type="button" class="btn btn-ghost" data-trigger="close-modal-display"
                         data-modal-id="loadout-parts-modal" th:text="#{general.cancel}">Abbrechen</button>
             </div>
+        </th:block>
+    </th:block>
+
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loadout-move-modal', titleKey='loadout.move.action', body=~{::loadout-move-modal-body})}">
+        <th:block th:ref="loadout-move-modal-body">
+            <form id="loadout-move-form" class="no-track" data-testid="loadout-move-form">
+                <div class="krt-modal-body">
+                    <p><strong data-move-subject></strong></p>
+                    <div class="form-group">
+                        <label for="loadout-move-target" th:text="#{loadout.move.target}">Neuer Slot</label>
+                        <select id="loadout-move-target" name="target" required data-testid="loadout-move-target">
+                            <option value="" th:text="#{loadout.move.choose}">Slot w&auml;hlen</option>
+                        </select>
+                    </div>
+                    <div role="status">
+                        <div class="alert alert-warning" data-move-replaced hidden data-testid="loadout-move-replaced">
+                            <p th:text="#{loadout.move.replaces}">Diese Eintr&auml;ge werden dabei ersetzt:</p>
+                            <ul></ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display"
+                            data-modal-id="loadout-move-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="loadout-move-submit"
+                            th:text="#{loadout.move.submit}">&Uuml;bertragen</button>
+                </div>
+            </form>
         </th:block>
     </th:block>
 

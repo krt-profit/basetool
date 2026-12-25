@@ -32,6 +32,8 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
@@ -80,6 +82,18 @@ public class LoadoutBackendClient {
    */
   public @Nullable LoadoutEquipmentDto equipment(@NotNull UUID loadoutId) {
     return backendApiClient.get(LOADOUT + "/equipment", LoadoutEquipmentDto.class, loadoutId);
+  }
+
+  /**
+   * Moves an entry with everything below it to another slot.
+   *
+   * @param loadoutId the loadout
+   * @param request the two slots, the confirmation and the counter last read
+   * @return the loadout after the move with what stayed behind
+   */
+  public @Nullable LoadoutMoveDto move(
+      @NotNull UUID loadoutId, @NotNull LoadoutMoveRequest request) {
+    return backendApiClient.post(LOADOUT + "/moves", request, LoadoutMoveDto.class, loadoutId);
   }
 
   /**

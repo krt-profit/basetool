@@ -216,10 +216,12 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 - [ ] No read for anyone but the owner and the owner's applications returns a note.
 - [x] A note over 2000 characters is refused.
 - [x] Without the right to notes, a copy and a move take them along and say nothing of them.
+- [x] After a conflict the editor keeps the typed note, shows the stored one, and the next save
+  replaces it.
 
 **Code:** `LoadoutNoteService`, `/api/v1/loadouts/{loadoutId}/notes` · **Tests:**
 `LoadoutNoteServiceTest`, `LoadoutConcurrencyTest`, `LoadoutAccessMvcTest`, `LoadoutRequestValidationTest`,
-`LoadoutCommandsTest`
+`LoadoutCommandsTest`, `ship-loadout-notes.test.mjs`
 
 #### REQ-LOADOUT-010 — A loadout stores who fires a weapon mount
 
@@ -375,15 +377,17 @@ qualities, its note and everything below it to another slot of the same loadout.
 - A target that refuses the entry itself refuses the move. A note on a slot below moves with its slot's
   entry; where the slot has none, it moves when the target has such a slot without a note.
 - A move works on the saved loadout, raises its equipment counter and leaves one
-  `LOADOUT_EQUIPMENT_CHANGED` row, like a save.
+  `LOADOUT_EQUIPMENT_CHANGED` row, like a save. The editor therefore asks to save or discard first.
 
 **Acceptance**
 
 - [x] Moving a turret moves its guns; a gun that does not fit stays and is named.
 - [x] Moving onto a slot with a note keeps both notes.
-- [ ] The confirmation names the entry at the target and every entry below it that goes with it.
+- [x] The confirmation names the entry at the target and every entry below it that goes with it.
+- [x] The editor starts no move while something is not saved.
 
-**Tests:** `LoadoutMoveServiceTest`, `LoadoutConcurrencyTest`
+**Tests:** `LoadoutMoveServiceTest`, `LoadoutConcurrencyTest`, `LoadoutDraftMvcTest`,
+`ship-loadout-notes.test.mjs`
 
 #### REQ-LOADOUT-019 — What a change of the ship does to its loadouts
 
@@ -538,7 +542,8 @@ game order, each with the path of the next listed slot above it. A slot whose fa
 catalogue does not know says so instead of reading as empty. A dormant loadout
 reads without slots, with every entry listed as one without a slot. `POST
 /api/v1/loadouts/ships/{shipId}/preview` resolves slots, paint and weapon assignments the owner sends, saved or
-not, in the same way; without any it answers the default loadout. It stores nothing.
+not, in the same way; without any it answers the default loadout. It stores nothing. The answer also
+lists the blueprints of the crafted parts with the recipe positions that take a quality.
 
 **Acceptance**
 
@@ -782,8 +787,10 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] „Alle ändern" sets every slot of the row in one save.
-- [ ] A note on one of twelve missiles splits it from the row.
+- [x] „Alle ändern" sets every slot of the row in one save.
+- [x] A note on one of twelve missiles splits it from the row.
+
+**Tests:** `LoadoutTableTest`, `LoadoutDraftsTest`, `ship-loadout-draft.test.mjs`
 
 #### REQ-LOADOUT-032 — Changes are saved together, and a conflict loses nothing
 

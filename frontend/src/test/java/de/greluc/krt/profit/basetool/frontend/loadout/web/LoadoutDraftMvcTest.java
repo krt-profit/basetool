@@ -31,6 +31,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
@@ -39,8 +40,10 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -52,6 +55,13 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesDto
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteMoveRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
@@ -93,6 +103,7 @@ class LoadoutDraftMvcTest {
   private static final String PAGE = "/hangar/ships/" + SHIP + "/loadouts/" + LOADOUT;
   private static final String OF_SHIP = "/api/v1/loadouts/ships/{shipId}";
   private static final String OF_LOADOUT = "/api/v1/loadouts/{loadoutId}";
+  private static final UUID NOTE = UUID.fromString("5e5e5e5e-0000-4000-8000-000000000013");
   private static final LoadoutPartDto OTHER_GUN = part("Panther", "WeaponGun", "Gun", 3);
   private static final String STATE =
       """
@@ -213,6 +224,87 @@ class LoadoutDraftMvcTest {
         .contains("id=\"loadout-acquisition-run-missile_1\"")
         .contains("id=\"loadout-acquisition-slot-missile_1\"")
         .contains("Für dieses Teil gibt es keine Qualitätspositionen.");
+  }
+
+  @Test
+  void aNote_standsInItsSlot_andOneWhoseSlotIsGoneInAListOfItsOwn() throws Exception {
+    resolvesTo(
+        List.of(
+            slotWith("missile_1", crafted(null, null)),
+            slotWith("missile_2", crafted(null, null)),
+            slotWith("missile_3", crafted(null, null))));
+    when(backendApiClient.get(OF_LOADOUT + "/notes", LoadoutNotesDto.class, LOADOUT))
+        .thenReturn(
+            new LoadoutNotesDto(
+                LOADOUT,
+                List.of(
+                    new LoadoutNoteDto(NOTE, "missile_2", "Vorher <tauschen>", 7, false),
+                    new LoadoutNoteDto(UUID.randomUUID(), "gone", "Alt", 1, true))));
+
+    assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
+        .contains("Vorher &lt;tauschen&gt;</textarea>")
+        .contains("data-note-id=\"" + NOTE + "\"")
+        .contains("data-note-version=\"7\"")
+        .contains("data-testid=\"loadout-noted\"")
+        .contains("Notizen ohne Slot")
+        .contains("data-testid=\"loadout-note-move\"")
+        .contains("data-testid=\"loadout-entry-move\"")
+        .containsPattern("<option value=\"missile_2\"[^>]*data-noted=\"true\"")
+        .doesNotContain("data-testid=\"loadout-run\"");
+  }
+
+  @Test
+  void notesThatCannotBeRead_leaveTheSlotsStanding() throws Exception {
+    assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
+        .contains("data-testid=\"loadout-note-error\"")
+        .contains("data-testid=\"loadout-part-open\"")
+        .doesNotContain("data-testid=\"loadout-note\"");
+  }
+
+  @Test
+  void aNotesWrites_reachTheBackendWithTheirCounter() throws Exception {
+    String notes = PAGE + "/notes";
+
+    send(post(notes), "{\"slot\":\"nose\",\"text\":\"Neu\"}").andExpect(status().isCreated());
+    send(put(notes + "/" + NOTE), "{\"text\":\"Neu\",\"version\":7}").andExpect(status().isOk());
+    send(put(notes + "/" + NOTE + "/slot"), "{\"slot\":\"a\",\"version\":7}")
+        .andExpect(status().isOk());
+    send(delete(notes + "/" + NOTE).param("version", "7"), "").andExpect(status().isNoContent());
+
+    String ofNote = OF_LOADOUT + "/notes/{noteId}";
+    verify(backendApiClient)
+        .post(
+            OF_LOADOUT + "/notes",
+            new LoadoutNoteCreateRequest("nose", "Neu"),
+            LoadoutNoteDto.class,
+            LOADOUT);
+    verify(backendApiClient)
+        .put(ofNote, new LoadoutNoteRequest("Neu", 7L), LoadoutNoteDto.class, LOADOUT, NOTE);
+    verify(backendApiClient)
+        .put(
+            ofNote + "/slot",
+            new LoadoutNoteMoveRequest("a", 7L),
+            LoadoutNoteDto.class,
+            LOADOUT,
+            NOTE);
+    verify(backendApiClient).delete(ofNote + "?version={version}", Void.class, LOADOUT, NOTE, 7L);
+  }
+
+  @Test
+  void aMove_answersWithTheNamesOfWhatStayed() throws Exception {
+    LoadoutMoveRequest move = new LoadoutMoveRequest(5L, "a", "b", true);
+    when(backendApiClient.post(OF_LOADOUT + "/moves", move, LoadoutMoveDto.class, LOADOUT))
+        .thenReturn(
+            new LoadoutMoveDto(
+                new LoadoutEquipmentDto(LOADOUT, SHIP, 6L, null, null, List.of(), List.of()),
+                List.of(new SlotPartDto("a/gun", OTHER_GUN), new SlotPartDto("a/empty", null)),
+                null));
+
+    send(
+            post(PAGE + "/moves"),
+            "{\"equipmentVersion\":5,\"from\":\"a\",\"to\":\"b\",\"replace\":true}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.stayed", contains("Panther")));
   }
 
   private void resolvesTo(List<ResolvedSlotDto> slots, PartRecipeDto... recipes) {

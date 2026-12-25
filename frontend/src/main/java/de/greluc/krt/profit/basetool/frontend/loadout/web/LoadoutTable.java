@@ -59,6 +59,7 @@ class LoadoutTable {
    *
    * @param slots the listed slots in game order, each before the ones below it
    * @param values the key values by slot path
+   * @param noted the paths of the slots with a note, which stand alone
    * @param locale the page's language
    * @return the groups that have a slot, in the order of the table
    */
@@ -67,8 +68,9 @@ class LoadoutTable {
   List<LoadoutBand> bands(
       @NotNull List<ResolvedSlotDto> slots,
       @NotNull Map<String, List<RowValue>> values,
+      @NotNull Set<String> noted,
       @NotNull Locale locale) {
-    List<Placed> placed = place(slots, values, locale);
+    List<Placed> placed = place(slots, values, noted, locale);
     Map<LoadoutSlotGroup, List<LoadoutRow>> rows = new EnumMap<>(LoadoutSlotGroup.class);
     int from = 0;
     while (from < placed.size()) {
@@ -87,6 +89,7 @@ class LoadoutTable {
   private @NotNull List<Placed> place(
       @NotNull List<ResolvedSlotDto> slots,
       @NotNull Map<String, List<RowValue>> values,
+      @NotNull Set<String> noted,
       @NotNull Locale locale) {
     Set<String> parents = new HashSet<>();
     slots.stream().map(ResolvedSlotDto::parentPath).filter(Objects::nonNull).forEach(parents::add);
@@ -105,7 +108,7 @@ class LoadoutTable {
                   List.of()),
               name,
               above == null ? slot.group() : above.group(),
-              !parents.contains(slot.path()) && !marked(slot));
+              !parents.contains(slot.path()) && !noted.contains(slot.path()) && !marked(slot));
       byPath.putIfAbsent(slot.path(), here);
       placed.add(here);
     }

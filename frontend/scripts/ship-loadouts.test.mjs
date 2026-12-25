@@ -78,6 +78,8 @@ class HTMLElement {
 }
 
 class HTMLAnchorElement extends HTMLElement {}
+class HTMLFormElement extends HTMLElement {}
+class HTMLSelectElement extends HTMLElement {}
 
 /** Opens the page of a ship with the loadout „Eskorte" and its name dialog. */
 function open() {
@@ -123,6 +125,8 @@ function open() {
         __page: page,
         HTMLElement,
         HTMLAnchorElement,
+        HTMLFormElement,
+        HTMLSelectElement,
         Element: HTMLElement,
         CSS: { escape: (text) => text },
         document,

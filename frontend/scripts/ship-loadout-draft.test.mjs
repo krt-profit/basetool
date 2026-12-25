@@ -121,6 +121,7 @@ function open() {
         sections,
         text: (name) => name,
         focusShown: () => (page.focused += 1),
+        unsavedNote: () => page.note || null,
     });
     const button = Object.assign(new HTMLElement(), {
         dataset: {},
@@ -193,6 +194,20 @@ const cases = {
         assert.equal(page.sent.at(-1).payload.edit.quality, null);
         await send('1200', false);
         assert.equal(page.sent.length, 2);
+    },
+    async 'a note that is not saved keeps the guard armed'() {
+        const { page, draft } = open();
+        page.note = {};
+        draft.guard();
+        assert.equal(page.armed, true);
+    },
+    async 'rendering anew sends the state as it is'() {
+        const { page, draft, change } = open();
+        await change();
+        await draft.rerender();
+        assert.deepEqual(page.sent.at(-1).payload.draft.current, EMPTIED);
+        assert.equal(page.sent.at(-1).payload.edit, null);
+        assert.equal(draft.equipmentVersion(), 4);
     },
     async 'a save sends the whole state with its counter and ends unarmed'() {
         const { page, submit, change } = open();

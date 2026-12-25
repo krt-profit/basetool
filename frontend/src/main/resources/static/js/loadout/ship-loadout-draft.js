@@ -48,6 +48,7 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
  * @property {KrtPageSections} sections the page's section seam
  * @property {(name: string) => string} text reads a text the page carries for its script
  * @property {() => void} focusShown puts the focus on the name of the loadout on view
+ * @property {() => HTMLFormElement | null} unsavedNote finds a note that is not saved
  */
 
 /**
@@ -60,6 +61,9 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
  * @property {() => void} guard makes leaving the page ask first exactly while something is not
  *     saved; for a caller whose form submit cleared that
  * @property {() => string} loadoutUrl the address of the loadout on view
+ * @property {() => string} loadoutId the loadout on view, empty while it cannot be edited
+ * @property {() => number} equipmentVersion the counter of slots and paint last read
+ * @property {() => Promise<void>} rerender renders the slots and values anew from the state here
  */
 
 /**
@@ -86,15 +90,20 @@ export function createLoadoutDraft(page) {
         return Number(bar()?.dataset.changes || 0) > 0;
     }
 
+    /** @returns {string} the loadout on view */
+    function loadoutId() {
+        return bar()?.dataset.loadoutId || '';
+    }
+
     /** @returns {string} the address of the loadout on view */
     function loadoutUrl() {
-        return `${page.pageUrl}/${encodeURIComponent(bar()?.dataset.loadoutId || '')}`;
+        return `${page.pageUrl}/${encodeURIComponent(loadoutId())}`;
     }
 
     /** Makes leaving the page ask first exactly while something is not saved. */
     function guard() {
-        const form = bar();
-        if (form && holdsChanges()) armUnsavedChanges(form);
+        const form = holdsChanges() ? bar() : page.unsavedNote();
+        if (form) armUnsavedChanges(form);
         else resetUnsavedChanges();
     }
 
@@ -114,7 +123,7 @@ export function createLoadoutDraft(page) {
             new CustomEvent('krt:swapped', { detail: { container: workspace } }),
         );
         guard();
-        if (focused) focusAgain(workspace, focused);
+        if (focused && !focusAgain(workspace, focused)) page.focusShown();
     }
 
     /**
@@ -153,9 +162,9 @@ export function createLoadoutDraft(page) {
      */
     async function refresh(opts) {
         const kept = holdsChanges() ? state() : null;
-        const loadoutId = bar()?.dataset.loadoutId;
+        const before = loadoutId();
         const [shown] = await sections.refresh('loadouts', opts);
-        if (shown && kept && bar()?.dataset.loadoutId === loadoutId) {
+        if (shown && kept && loadoutId() === before) {
             await render('/draft', () => ({ draft: kept, edit: null }));
         } else {
             guard();
@@ -278,6 +287,9 @@ export function createLoadoutDraft(page) {
         refresh,
         guard,
         loadoutUrl,
+        loadoutId,
+        equipmentVersion: () => Number(state()?.equipmentVersion),
+        rerender: () => render('/draft', () => ({ draft: state(), edit: null })),
     };
 }
 
@@ -288,7 +300,7 @@ export function createLoadoutDraft(page) {
  * @returns {string[]} the paths of the slots
  */
 export function slotsOf(control) {
-    const place = control.closest('details');
+    const place = control.closest('details, [data-slot]');
     if (!place) return [];
     const own = place.getAttribute('data-slot');
     if (own !== null) return [own];
@@ -363,13 +375,14 @@ function focusKey(workspace) {
  *
  * @param {Element} workspace the slots and values
  * @param {FocusKey} key the control
+ * @returns {boolean} whether something has the focus
  */
 function focusAgain(workspace, key) {
     const same = key.id ? document.getElementById(key.id) : null;
     if (same) {
         same.focus({ preventScroll: true });
         if (key.typed !== null && same instanceof HTMLInputElement) same.value = key.typed;
-        return;
+        return true;
     }
     const slot = Array.from(workspace.querySelectorAll('details')).find(
         (details) => disclosureKey(details) === key.place,
@@ -382,5 +395,7 @@ function focusAgain(workspace, key) {
             (button.dataset.assignment || '') === key.assignment,
     );
     const target = control || slot?.querySelector('summary');
-    if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    if (!(target instanceof HTMLElement)) return false;
+    target.focus({ preventScroll: true });
+    return true;
 }

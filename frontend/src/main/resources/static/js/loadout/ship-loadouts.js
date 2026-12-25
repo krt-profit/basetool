@@ -30,6 +30,8 @@ import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { hasUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { STALE_WRITE, createLoadoutDraft } from '/js/loadout/ship-loadout-draft.js';
+import { initMoveDialog } from '/js/loadout/ship-loadout-move.js';
+import { initNotes } from '/js/loadout/ship-loadout-notes.js';
 import { initPartDialog } from '/js/loadout/ship-loadout-parts.js';
 import { initSharing } from '/js/loadout/ship-loadout-share.js';
 
@@ -86,10 +88,23 @@ function focusShown() {
     target.focus({ preventScroll: true });
 }
 
+/** @type {ReturnType<typeof initNotes> | null} */
+let notes = null;
 const draft = editor
-    ? createLoadoutDraft({ editor, pageUrl, sections, text: pageText, focusShown })
+    ? createLoadoutDraft({
+          editor,
+          pageUrl,
+          sections,
+          text: pageText,
+          focusShown,
+          unsavedNote: () => notes?.unsavedForm() || null,
+      })
     : null;
-if (draft) initPartDialog({ sections, text: pageText, draft });
+if (editor && draft) {
+    initPartDialog({ sections, text: pageText, draft });
+    initMoveDialog({ sections, text: pageText, draft, showOutcome });
+    notes = initNotes({ editor, sections, text: pageText, draft });
+}
 initSharing({ sections, text: pageText, pageUrl, showOutcome });
 
 /**
