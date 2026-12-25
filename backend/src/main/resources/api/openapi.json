@@ -104266,7 +104266,7 @@
           "resource" : {
             "type" : "string",
             "minLength" : 1,
-            "pattern" : "^(blueprints|stock|ships|org-stock|refinery-orders|loaners)$"
+            "pattern" : "^(blueprints|stock|ships|org-stock|refinery-orders|loaners|loadout(s|-notes))$"
           },
           "stagedAt" : {
             "type" : "string",
@@ -106175,7 +106175,7 @@
           },
           "resource" : {
             "type" : "string",
-            "pattern" : "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER|LOANER)$"
+            "pattern" : "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER|LOANER|LOADOUT)$"
           },
           "since" : {
             "type" : "string",

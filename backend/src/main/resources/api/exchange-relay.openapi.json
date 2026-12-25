@@ -3169,7 +3169,7 @@
     "/api/v1/exchange/catalog/domains/loadouts" : {
       "get" : {
         "description" : "Gateway-only. The current snapshot version with its page URLs, freshness, attribution and redirects.",
-        "operationId" : "loadouts",
+        "operationId" : "loadouts_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -6555,6 +6555,629 @@
           }
         },
         "summary" : "Exchange: label the calling installation",
+        "tags" : [ "exchange" ],
+        "x-domain" : "exchange"
+      }
+    },
+    "/api/v1/exchange/me/loadouts" : {
+      "get" : {
+        "description" : "Gateway-only. Without a cursor a snapshot, with one the changes since it. The mark of the notes and the share code need capabilities of their own.",
+        "operationId" : "loadouts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExchangeLoadoutPageDto"
+                }
+              }
+            },
+            "description" : "The page",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExchangeLoadoutPageDto"
+                }
+              }
+            },
+            "description" : "The cursor has expired (CURSOR_EXPIRED)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Exchange: my loadouts and their changes",
+        "tags" : [ "exchange" ],
+        "x-domain" : "exchange"
+      }
+    },
+    "/api/v1/exchange/me/loadouts/changes" : {
+      "post" : {
+        "description" : "Gateway-only. 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing.",
+        "operationId" : "loadoutChanges",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExchangeLoadoutChangeSet"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExchangeChangeResultDto"
+                }
+              }
+            },
+            "description" : "The result"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Exchange: change my loadouts",
+        "tags" : [ "exchange" ],
+        "x-domain" : "exchange"
+      }
+    },
+    "/api/v1/exchange/me/loadouts/{id}/notes" : {
+      "get" : {
+        "description" : "Gateway-only. Notes whose slot is gone are included.",
+        "operationId" : "loadoutNotes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExchangeLoadoutNoteListDto"
+                }
+              }
+            },
+            "description" : "The notes",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Exchange: the notes of one of my loadouts",
+        "tags" : [ "exchange" ],
+        "x-domain" : "exchange"
+      }
+    },
+    "/api/v1/exchange/me/loadouts/{id}/notes/changes" : {
+      "post" : {
+        "description" : "Gateway-only. 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing.",
+        "operationId" : "loadoutNoteChanges",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExchangeLoadoutNoteChangeSet"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExchangeChangeResultDto"
+                }
+              }
+            },
+            "description" : "The result"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Exchange: change the notes of one of my loadouts",
+        "tags" : [ "exchange" ],
+        "x-domain" : "exchange"
+      }
+    },
+    "/api/v1/exchange/me/loadouts/{id}/resolved" : {
+      "get" : {
+        "description" : "Gateway-only. Every slot with the part that counts, a factory part that stands in with its reason, and the weapon groups. No computed value.",
+        "operationId" : "resolvedLoadout",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExchangeResolvedLoadoutDto"
+                }
+              }
+            },
+            "description" : "The resolved loadout",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Exchange: one of my loadouts, resolved",
         "tags" : [ "exchange" ],
         "x-domain" : "exchange"
       }
@@ -11944,6 +12567,34 @@
           }
         }
       },
+      "BlueprintRecipePositionDto" : {
+        "type" : "object",
+        "properties" : {
+          "slotPath" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlueprintSlotStepDto"
+            }
+          },
+          "tierIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "BlueprintSlotStepDto" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "mandatory", "optional", "option" ]
+          }
+        }
+      },
       "CommodityMiningData" : {
         "type" : "object",
         "properties" : {
@@ -13526,6 +14177,361 @@
           }
         }
       },
+      "ExchangeLoadoutChangeSet" : {
+        "type" : "object",
+        "properties" : {
+          "dryRun" : {
+            "type" : "boolean"
+          },
+          "ops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeLoadoutOp"
+            },
+            "maxItems" : 100,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "ops" ]
+      },
+      "ExchangeLoadoutDto" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "activeVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "assignments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeSlotAssignmentDto"
+            }
+          },
+          "build" : {
+            "type" : "string"
+          },
+          "dormant" : {
+            "type" : "boolean"
+          },
+          "erkulUrl" : {
+            "type" : "string"
+          },
+          "externalId" : {
+            "type" : "string"
+          },
+          "loadoutId" : {
+            "type" : "string"
+          },
+          "loanerId" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "$ref" : "#/components/schemas/ExchangeLoadoutNotesDto"
+          },
+          "paint" : {
+            "$ref" : "#/components/schemas/ExchangeLoadoutPaintDto"
+          },
+          "shareCode" : {
+            "type" : "string"
+          },
+          "shared" : {
+            "type" : "boolean"
+          },
+          "shipId" : {
+            "type" : "string"
+          },
+          "slots" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeLoadoutSlotDto"
+            }
+          },
+          "slotsVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ExchangeLoadoutNoteChangeSet" : {
+        "type" : "object",
+        "properties" : {
+          "dryRun" : {
+            "type" : "boolean"
+          },
+          "ops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeLoadoutNoteOp"
+            },
+            "maxItems" : 100,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "ops" ]
+      },
+      "ExchangeLoadoutNoteListDto" : {
+        "type" : "object",
+        "properties" : {
+          "loadoutId" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Note"
+            }
+          }
+        }
+      },
+      "ExchangeLoadoutNoteOp" : {
+        "type" : "object",
+        "properties" : {
+          "noteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "op" : {
+            "type" : "string",
+            "pattern" : "^(set|delete)$"
+          },
+          "opId" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 1
+          },
+          "slot" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "op" ]
+      },
+      "ExchangeLoadoutNotesDto" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "revision" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ExchangeLoadoutOp" : {
+        "type" : "object",
+        "properties" : {
+          "activeVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "assignments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeSlotAssignmentDto"
+            },
+            "maxItems" : 2000,
+            "minItems" : 0
+          },
+          "erkulUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The Erkul link; null for none, absent to keep it"
+          },
+          "externalId" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 1
+          },
+          "loadoutId" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 1
+          },
+          "loanerId" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 1
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "op" : {
+            "type" : "string",
+            "pattern" : "^(link|create|update|slots|activate|delete)$"
+          },
+          "opId" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 1
+          },
+          "override" : {
+            "type" : "boolean"
+          },
+          "paint" : {
+            "$ref" : "#/components/schemas/ExchangeLoadoutOpPaint"
+          },
+          "resetAssignments" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 2000,
+            "minItems" : 0
+          },
+          "resetSlots" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 2000,
+            "minItems" : 0
+          },
+          "shipId" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 1
+          },
+          "slots" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeLoadoutOpSlot"
+            },
+            "maxItems" : 2000,
+            "minItems" : 0
+          },
+          "slotsVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "op" ]
+      },
+      "ExchangeLoadoutOpPaint" : {
+        "type" : "object",
+        "properties" : {
+          "itemBt" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ExchangeLoadoutOpSlot" : {
+        "type" : "object",
+        "properties" : {
+          "acquisition" : {
+            "type" : "string",
+            "enum" : [ "PURCHASED", "CRAFTED", "PLEDGE", "LOOTED", "UNKNOWN" ]
+          },
+          "blueprintGuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemBt" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "qualities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangePartQualityDto"
+            },
+            "maxItems" : 64,
+            "minItems" : 0
+          },
+          "slot" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "slot" ]
+      },
+      "ExchangeLoadoutPageDto" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeLoadoutDto"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "removed" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeTombstoneDto"
+            }
+          }
+        }
+      },
+      "ExchangeLoadoutPaintDto" : {
+        "type" : "object",
+        "properties" : {
+          "itemBt" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "FITS", "UNVERIFIED", "SLOT_GONE", "NO_LONGER_FITS", "ITEM_RETIRED" ]
+          }
+        }
+      },
+      "ExchangeLoadoutSlotDto" : {
+        "type" : "object",
+        "properties" : {
+          "acquisition" : {
+            "type" : "string",
+            "enum" : [ "PURCHASED", "CRAFTED", "PLEDGE", "LOOTED", "UNKNOWN" ]
+          },
+          "blueprintGuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemBt" : {
+            "type" : "string"
+          },
+          "qualities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangePartQualityDto"
+            }
+          },
+          "slot" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "FITS", "UNVERIFIED", "SLOT_GONE", "NO_LONGER_FITS", "ITEM_RETIRED" ]
+          }
+        }
+      },
       "ExchangeLoanerChangeSet" : {
         "type" : "object",
         "properties" : {
@@ -13998,6 +15004,18 @@
             "items" : {
               "$ref" : "#/components/schemas/ExchangeOrgUnitDto"
             }
+          }
+        }
+      },
+      "ExchangePartQualityDto" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "$ref" : "#/components/schemas/BlueprintRecipePositionDto"
+          },
+          "quality" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -14480,6 +15498,100 @@
           }
         }
       },
+      "ExchangeResolvedLoadoutDto" : {
+        "type" : "object",
+        "properties" : {
+          "activeVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "loadoutId" : {
+            "type" : "string"
+          },
+          "loanerId" : {
+            "type" : "string"
+          },
+          "paint" : {
+            "$ref" : "#/components/schemas/ExchangeLoadoutPaintDto"
+          },
+          "shipId" : {
+            "type" : "string"
+          },
+          "slots" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeResolvedSlotDto"
+            }
+          },
+          "slotsVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "weaponGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeWeaponGroupDto"
+            }
+          }
+        }
+      },
+      "ExchangeResolvedSlotDto" : {
+        "type" : "object",
+        "properties" : {
+          "fixed" : {
+            "type" : "boolean"
+          },
+          "itemBt" : {
+            "type" : "string"
+          },
+          "maxSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "memberSet" : {
+            "type" : "boolean"
+          },
+          "minSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "parentSlot" : {
+            "type" : "string"
+          },
+          "positions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NOSE", "WING", "SIDE", "LEFT", "RIGHT", "TOP", "UPPER", "BOTTOM", "LOWER", "FRONT", "REAR", "AFT", "OUTER", "INNER", "CENTER" ]
+            }
+          },
+          "settable" : {
+            "type" : "boolean"
+          },
+          "slot" : {
+            "type" : "string"
+          },
+          "slotKind" : {
+            "type" : "string",
+            "enum" : [ "WEAPON_GUN", "TURRET", "TURRET_BASE", "UTILITY_TURRET", "TRACTOR_BEAM", "WEAPON_MINING", "MINING_MODIFIER", "SALVAGE_HEAD", "SALVAGE_MODIFIER", "EMP", "QUANTUM_INTERDICTION_GENERATOR", "MISSILE_LAUNCHER", "GROUND_VEHICLE_MISSILE_LAUNCHER", "BOMB_LAUNCHER", "MISSILE", "BOMB", "SHIELD", "POWER_PLANT", "COOLER", "QUANTUM_DRIVE", "JUMP_DRIVE", "FLIGHT_CONTROLLER", "RADAR", "LIFE_SUPPORT_GENERATOR", "MODULE" ]
+          },
+          "standIn" : {
+            "type" : "string",
+            "enum" : [ "PART_RETIRED", "PART_DOES_NOT_FIT", "EMPTY_DRIVE_SLOT" ]
+          },
+          "unknownPart" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ExchangeShipChangeSet" : {
         "type" : "object",
         "properties" : {
@@ -14629,6 +15741,18 @@
           }
         }
       },
+      "ExchangeSlotAssignmentDto" : {
+        "type" : "object",
+        "properties" : {
+          "assignment" : {
+            "type" : "string",
+            "enum" : [ "PILOT", "OWN_GROUP" ]
+          },
+          "slot" : {
+            "type" : "string"
+          }
+        }
+      },
       "ExchangeStockChangeSet" : {
         "type" : "object",
         "properties" : {
@@ -14773,6 +15897,21 @@
           },
           "removedBy" : {
             "$ref" : "#/components/schemas/ExchangeRemovedByDto"
+          }
+        }
+      },
+      "ExchangeWeaponGroupDto" : {
+        "type" : "object",
+        "properties" : {
+          "firedBy" : {
+            "type" : "string",
+            "enum" : [ "PILOT", "OWN_GROUP" ]
+          },
+          "slots" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -15107,6 +16246,27 @@
           }
         }
       },
+      "Note" : {
+        "type" : "object",
+        "properties" : {
+          "noteId" : {
+            "type" : "string"
+          },
+          "slot" : {
+            "type" : "string"
+          },
+          "slotGone" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "Occurrence" : {
         "type" : "object",
         "properties" : {
@@ -15193,6 +16353,12 @@
           },
           "result" : {
             "type" : "string"
+          },
+          "slots" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
