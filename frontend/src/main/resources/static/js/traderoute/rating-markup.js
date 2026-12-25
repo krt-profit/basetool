@@ -28,8 +28,12 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 
 const MILLIS_PER_DAY = 86_400_000;
 
-/** The height of the bar whose width is a hundred percent. */
-const BAR_HEIGHT = 6;
+/**
+ * The tone of each reported availability in percent.
+ *
+ * @type {Record<number, string>}
+ */
+const AVAILABILITY_TONES = { 0: 'danger', 50: 'warning', 100: 'success' };
 
 /**
  * Names a value of a scale.
@@ -108,7 +112,7 @@ export function aggregateText(rating) {
 export function distribution({ object, distribution: shares = [] }) {
     return krtHtml`<ul class="rating-shares">${shares.map(
         ({ value, percent = 0 }) =>
-            krtHtml`<li><span>${stepName(object?.scale, value)}</span><progress max="100" value="${percent}" aria-hidden="true"></progress><span>${`${decimal(percent)} %`}</span></li>`,
+            krtHtml`<li><span>${stepName(object?.scale, value)}</span><div class="meter" aria-hidden="true"><i class="meter__fill--info" data-krtm-width="${percent}"></i></div><span>${`${decimal(percent)} %`}</span></li>`,
     )}</ul>`;
 }
 
@@ -119,16 +123,13 @@ export function distribution({ object, distribution: shares = [] }) {
  * @returns {KrtHtml} the bar and the shares as text
  */
 export function stackedBar({ object, distribution: shares = [] }) {
-    let from = 0;
-    const parts = shares.map(({ value, percent = 0 }) => {
-        const start = from;
-        from += percent;
-        return krtHtml`<rect class="rating-stack__part" data-value="${value}" x="${start}" y="0" width="${percent}" height="${BAR_HEIGHT}"></rect>`;
-    });
     const texts = shares
         .filter(({ percent = 0 }) => percent > 0)
         .map(({ value, percent = 0 }) => `${stepName(object?.scale, value)} ${decimal(percent)} %`);
-    return krtHtml`<svg class="rating-stack" viewBox="0 0 100 ${BAR_HEIGHT}" preserveAspectRatio="none" aria-hidden="true">${parts}</svg><p class="form-hint">${texts.join(' · ')}</p>`;
+    return krtHtml`<div class="meter" aria-hidden="true">${shares.map(
+        ({ value = 0, percent = 0 }) =>
+            krtHtml`<i class="meter__fill--${AVAILABILITY_TONES[value]}" data-krtm-width="${percent}"></i>`,
+    )}</div><p class="form-hint">${texts.join(' · ')}</p>`;
 }
 
 /**

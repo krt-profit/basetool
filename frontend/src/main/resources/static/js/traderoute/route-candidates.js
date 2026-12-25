@@ -191,7 +191,7 @@ function candidateLine(candidate, { now }, view, forced) {
         <div class="route-candidate__figures"><strong>${key === 'withOnwardFlight' ? '≈ ' : ''}${
             unit === 'perHour' ? rate(value) : money(value)
         }</strong> <span>${gains.join(' · ')}</span></div>
-        <button type="button" class="btn btn-outline" data-route-take="${terminalId}"${
+        <button type="button" class="btn btn-outline" data-route-take="${terminalId}" aria-label="${routeText(onRoute ? 'candidate.taken' : verb)}: ${terminalName}"${
             onRoute ? krtHtml` disabled title="${routeText('candidate.taken')}"` : ''
         }>${routeText(onRoute ? 'candidate.taken' : verb)}</button>
         ${reasons(candidate, view)}

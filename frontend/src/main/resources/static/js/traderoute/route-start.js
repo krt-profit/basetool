@@ -62,8 +62,10 @@ export class StartScreen {
         const { built } = work;
         const id = built?.startTerminalId;
         const hidden = !built || !id || stateOf(work) !== null || work.job !== null;
+        const focused = this.root.contains(document.activeElement);
         this.root.hidden = hidden;
         if (hidden) {
+            if (focused) document.getElementById('route-card')?.focus();
             this.panel.leave();
             this.shown = null;
             return;
@@ -90,6 +92,11 @@ export class StartScreen {
             ships: built.ships.reduce((sum, { count }) => sum + (count ?? 1), 0),
             verb: 'candidate.second',
         });
+    }
+
+    /** Puts the focus on the choice of the second stop. */
+    focus() {
+        this.part('panel').focus();
     }
 
     /**

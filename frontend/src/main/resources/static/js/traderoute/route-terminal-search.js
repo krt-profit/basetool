@@ -107,7 +107,7 @@ export function terminalList(found, request, taken, verb) {
             terminal,
         )}</strong><div class="route-marks">${violationsOf(terminal, request).map((violation) =>
             label(routeText('marker.violates', routeText(`violation.${violation}`)), 'warning'),
-        )}</div></div><button type="button" class="btn btn-outline" data-route-take="${terminal.id}"${
+        )}</div></div><button type="button" class="btn btn-outline" data-route-take="${terminal.id}" aria-label="${routeText(onRoute ? 'candidate.taken' : verb)}: ${terminal.name}"${
             onRoute ? krtHtml` disabled` : ''
         }>${routeText(onRoute ? 'candidate.taken' : verb)}</button></li>`;
     })}</ul>`;

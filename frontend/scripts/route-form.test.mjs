@@ -89,7 +89,7 @@ test('a change of one ship leaves the others and the focus alone', async () => {
     other.value = '7';
     await choose(page, '#route-ship-0-reserve', '3');
 
-    assert.equal(page.document.getElementById('route-ship-1-reserve'), other);
+    assert.ok(page.document.getElementById('route-ship-1-reserve') === other);
     assert.ok(page.document.activeElement === other);
     assert.equal(other.value, '7');
 });

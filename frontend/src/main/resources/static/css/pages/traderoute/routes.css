@@ -110,8 +110,6 @@
     .route-progress {
         flex: 1 1 8rem;
         min-width: 6rem;
-        height: 0.5rem;
-        accent-color: var(--color-primary);
     }
 
     .route-request {
@@ -230,12 +228,18 @@
     }
 
     .route-toggle:hover {
+        color: var(--color-white);
         background: var(--control-bg-hover);
+    }
+
+    .route-toggle:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
     }
 
     .route-toggle:focus-visible,
     .route-index__chip:focus-visible,
-    .route-stop:focus-visible {
+    .trade-stop:focus-visible {
         outline: 2px solid var(--color-primary);
         outline-offset: 2px;
     }
@@ -270,36 +274,6 @@
         margin-top: var(--space-3);
     }
 
-    .route-mark {
-        display: inline-block;
-        padding: 0 var(--space-2);
-        color: var(--color-text-strong);
-        border: 1px solid var(--route-mark-tint, var(--control-border));
-        border-radius: var(--radius-sm);
-        font-size: var(--fs-xs);
-        line-height: 1.6;
-    }
-
-    .route-mark--info {
-        --route-mark-tint: var(--color-info-text);
-    }
-
-    .route-mark--warning {
-        --route-mark-tint: var(--color-warning-text);
-    }
-
-    .route-mark--danger {
-        --route-mark-tint: var(--color-danger-text);
-    }
-
-    .route-mark--success {
-        --route-mark-tint: var(--color-success-text);
-    }
-
-    .route-mark--accent {
-        --route-mark-tint: var(--color-primary);
-    }
-
     .route-card {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -307,7 +281,7 @@
     }
 
     .route-card__title,
-    .route-stop__name {
+    .trade-stop__name {
         overflow-wrap: anywhere;
     }
 
@@ -323,14 +297,6 @@
 
     .route-figure--about {
         border-color: var(--color-primary);
-    }
-
-    .kpi-delta--pos {
-        color: var(--color-success-text);
-    }
-
-    .kpi-delta--neg {
-        color: var(--color-danger-text);
     }
 
     .route-warnings,
@@ -385,35 +351,35 @@
         list-style: none;
     }
 
-    .route-stop {
+    .trade-stop {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
         scroll-margin-top: calc(var(--touch-target) + var(--space-4));
     }
 
-    .route-stop--pinned {
+    .trade-stop--pinned {
         border-left: 3px solid var(--color-primary);
     }
 
-    .route-stop--broken {
+    .trade-stop--broken {
         border-color: var(--color-danger-text);
     }
 
-    .route-stop__head {
+    .trade-stop__head {
         display: flex;
         gap: var(--space-3);
         align-items: flex-start;
     }
 
-    .route-stop__head p,
-    .route-stop__name,
-    .route-stop__time,
+    .trade-stop__head p,
+    .trade-stop__name,
+    .trade-stop__time,
     .route-detour {
         margin: 0;
     }
 
-    .route-stop__number {
+    .trade-stop__number {
         flex: none;
         display: grid;
         place-items: center;
@@ -448,7 +414,7 @@
     .route-cargo__what,
     .route-cargo__sum,
     .route-cargo__trust,
-    .route-leg__figures {
+    .trade-leg__figures {
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
@@ -490,7 +456,7 @@
         cursor: pointer;
     }
 
-    .route-leg {
+    .trade-leg {
         display: grid;
         gap: var(--space-1);
         margin-left: var(--space-6);
@@ -621,12 +587,6 @@
         text-align: right;
     }
 
-    .rating-shares progress {
-        width: 100%;
-        height: 0.5rem;
-        accent-color: var(--color-info-text);
-    }
-
     .rating-value,
     .rating-own {
         display: flex;
@@ -634,25 +594,6 @@
         align-items: baseline;
         gap: var(--space-1) var(--space-3);
         margin: 0;
-    }
-
-    .rating-stack {
-        display: block;
-        width: 100%;
-        height: 0.5rem;
-        border-radius: var(--radius-sm);
-    }
-
-    .rating-stack__part {
-        fill: var(--color-success-text);
-    }
-
-    .rating-stack__part[data-value='50'] {
-        fill: var(--color-warning-text);
-    }
-
-    .rating-stack__part[data-value='0'] {
-        fill: var(--color-danger-text);
     }
 
     .route-index {
@@ -683,6 +624,10 @@
     }
 
     @media (width <= 1024px) {
+        .rating-cards {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
         .route-columns {
             grid-template-columns: minmax(0, 1fr);
         }
@@ -711,10 +656,6 @@
     }
 
     @media (width <= 768px) {
-        .rating-cards {
-            grid-template-columns: minmax(0, 1fr);
-        }
-
         .route-figures {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
@@ -735,7 +676,7 @@
             justify-content: flex-start;
         }
 
-        .route-leg {
+        .trade-leg {
             margin-left: var(--space-3);
         }
 
@@ -774,8 +715,8 @@
         .route-index__chip[data-signal]::after {
             content: '';
             position: absolute;
-            top: 4px;
-            right: 4px;
+            top: var(--space-1);
+            right: var(--space-1);
             width: 7px;
             height: 7px;
             background: var(--color-info-text);

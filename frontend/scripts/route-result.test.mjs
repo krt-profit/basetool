@@ -304,7 +304,7 @@ test('each deviation lands in its group', () => {
 test('the timeline shows a deviation on its line', () => {
     const text = (extra) => String(timeline(opened({ stops: [became(extra)] })));
 
-    assert.match(text({ kinds: ['SOLD_OUT'] }), /route-stop--broken/);
+    assert.match(text({ kinds: ['SOLD_OUT'] }), /trade-stop--broken/);
     assert.match(text({}), /before&lt;4\|.*?\+25 %/);
     assert.match(text({ priceHighlighted: true }), /<strong class="text-warning">before/);
     assert.match(

@@ -103,7 +103,7 @@ function save(version, submitter) {
     });
 }
 
-/** Opens the dialog. Nothing can be saved before the stored minutes show. */
+/** Opens the dialog. Nothing can be typed or saved before the stored minutes show. */
 export async function openStopTimes() {
     const form = /** @type {HTMLFormElement} */ (document.getElementById('route-times-form'));
     const problem = /** @type {HTMLElement} */ (document.getElementById('route-times-problem'));
@@ -112,7 +112,12 @@ export async function openStopTimes() {
         document.getElementById('route-times-defaults')
     );
     form.onsubmit = (event) => event.preventDefault();
-    button.disabled = true;
+    const allow = (/** @type {boolean} */ allowed) => {
+        button.disabled = !allowed;
+        defaults.disabled = !allowed;
+        eachField((field) => (field.disabled = !allowed));
+    };
+    allow(false);
     problem.hidden = true;
     defaults.onclick = () => eachField((field) => (field.value = ''));
     krtModal.open(MODAL);
@@ -126,7 +131,7 @@ export async function openStopTimes() {
         return;
     }
     show(times);
-    button.disabled = false;
+    allow(true);
     form.onsubmit = (event) => {
         event.preventDefault();
         save(times.version, button);

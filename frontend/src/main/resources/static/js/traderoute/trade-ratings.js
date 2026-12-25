@@ -21,8 +21,10 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { patchHtml } from '/js/kernel/krt-patch.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { heldDraw } from '/js/traderoute/held-draw.js';
 import { placesOf, shownPlaces, sortValue } from '/js/traderoute/rating-objects.js';
 import { placeRows, reportRows } from '/js/traderoute/rating-pages.js';
 import { decimal, HOURS_PER_DAY } from '/js/traderoute/route-format.js';
@@ -80,7 +82,7 @@ const sorter = table
 
 /** Draws the toggles of the star systems. */
 function renderSystems() {
-    krtHtml.set(
+    patchHtml(
         ratingPart('rating-systems'),
         krtHtml`${(data?.systems ?? []).map(
             ({ id = '', name }) =>
@@ -93,11 +95,15 @@ function renderSystems() {
 function renderPlaces() {
     if (!data || !table) return;
     const places = shownPlaces(data.places, wanted);
-    krtHtml.set(
-        /** @type {HTMLElement} */ (table.tBodies[0]),
-        placeRows(/** @type {RatedPlace[]} */ (places), data.ratings),
-    );
+    const [rows] = table.tBodies;
+    const held = document.activeElement?.closest('[data-place]');
+    const focused = held && rows.contains(held) ? held.getAttribute('data-place') : null;
+    krtHtml.set(rows, placeRows(/** @type {RatedPlace[]} */ (places), data.ratings));
     sorter?.apply();
+    if (focused !== null) {
+        const row = [...rows.rows].find(({ dataset }) => dataset.place === focused);
+        row?.querySelector('a')?.focus();
+    }
     ratingPart('rating-empty').hidden = places.length > 0;
 }
 
@@ -105,23 +111,39 @@ function renderPlaces() {
 function renderReports() {
     const list = document.getElementById('rating-reports');
     if (!data || !list) return;
-    krtHtml.set(/** @type {HTMLElement} */ (list.querySelector('tbody')), reportRows(data.reports));
+    patchHtml(/** @type {HTMLElement} */ (list.querySelector('tbody')), reportRows(data.reports));
     list.hidden = data.reports.length === 0;
     ratingPart('rating-none').hidden = data.reports.length > 0;
 }
 
+/** Counts the reads, so that an older answer cannot replace a newer one. */
+let turn = 0;
+
 /** Reads and draws the page, or offers to try again. */
 async function start() {
     const lost = ratingPart('rating-lost');
+    turn += 1;
+    const asked = turn;
+    /** @type {typeof data} */
+    let read;
     try {
-        data = await readAll();
+        read = await readAll();
     } catch (_ignored) {
+        if (asked !== turn) return;
         lost.hidden = false;
-        return;
-    } finally {
         ratingPart('rating-loading').hidden = true;
+        return;
     }
+    if (asked !== turn) return;
+    data = read;
+    ratingPart('rating-loading').hidden = true;
     lost.hidden = true;
+    render();
+}
+
+/** Draws what was read last, after a press on the page ended. */
+const render = heldDraw(ratingPart('rating-content'), () => {
+    if (!data) return;
     ratingPart('rating-content').hidden = false;
     ratingPart('rating-count-places').textContent = String(data.places.length);
     ratingPart('rating-count-mine').textContent = String(data.reports.length);
@@ -135,7 +157,7 @@ async function start() {
     if (table) renderSystems();
     renderPlaces();
     renderReports();
-}
+});
 
 /**
  * Switches a toggle.

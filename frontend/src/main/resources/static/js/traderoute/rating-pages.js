@@ -169,16 +169,15 @@ function ratedObject(object, name, { ratings, admin }) {
  *
  * @param {string} terminalId the terminal
  * @param {PlaceView} view what it is drawn from
- * @returns {KrtHtml} a line per commodity side with a report
+ * @returns {KrtHtml} a line per commodity side the terminal trades
  */
 function availabilities(terminalId, { ratings, choices, admin }) {
     const rows = ratings
         .tradedAt(terminalId)
-        .filter((object) => ratings.of(object) || ratings.ownOf(object))
         .map((object) => ({ object, name: commoditySide(object, choices) }))
         .sort((left, right) => left.name.localeCompare(right.name));
     if (rows.length === 0) {
-        return krtHtml`<p class="text-muted">${routeText('rating.none')}</p>`;
+        return krtHtml`<p class="text-muted">${routeText('rating.noGoods')}</p>`;
     }
     return krtHtml`<ul class="rating-goods">${rows.map(({ object, name }) => {
         const rating = ratings.of(object);

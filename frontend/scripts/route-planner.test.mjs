@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { job, route, stop } from './route-harness.mjs';
+import { job, route, stop, trade } from './route-harness.mjs';
 import { openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
@@ -52,7 +52,7 @@ test('a found route is shown again after a reload and can be saved', async () =>
         answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }) },
     });
 
-    assert.equal(page.document.querySelectorAll('#route-result .route-stop').length, 2);
+    assert.equal(page.document.querySelectorAll('#route-result .trade-stop').length, 2);
     await page.press('[data-route-action="save"]');
     assert.deepEqual(page.did.opened, ['route-save-modal']);
     assert.equal(page.asked(`POST ${JOBS}/replan`).length, 0);
@@ -291,4 +291,106 @@ test('the counted seconds are not read out', async () => {
         .find(({ textContent }) => / s \/ /.test(textContent));
 
     assert.equal(counter.getAttribute('aria-hidden'), 'true');
+});
+
+/** A route that visits two terminals with a purchase each. */
+const TWO_BUYS = route([
+    stop('a', [trade('PURCHASE')]),
+    stop('b', [trade('PURCHASE')]),
+    stop('c', [trade('SALE')]),
+]);
+
+test('a drawn route leaves the focus on the button of the same stop', async () => {
+    const body = found('old', { result: { routes: [TWO_BUYS] } });
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body }) },
+    });
+    const second = page.document.querySelector('[data-route-edit="mark"][data-stop="1"]');
+    second.focus();
+    await page.did.topics['traderoutes-data'].onChanged();
+    page.did.topics.own?.onChanged(['reports']);
+    page.document.querySelector('[data-route-tab]')?.fire('click');
+    await settle();
+
+    const { stop: at, commodity } = page.document.activeElement.dataset;
+    assert.deepEqual([at, commodity], ['1', 'gold']);
+});
+
+test('the request stays open on a phone when nothing was searched, and closes with a search', async () => {
+    const page = await planner({
+        narrow: true,
+        answers: { [`POST ${JOBS}/search`]: () => ({ body: found('new', { status: 'RUNNING' }) }) },
+    });
+    const box = page.document.getElementById('route-request');
+    await page.press('#route-search');
+    assert.equal(box.hasAttribute('data-collapsed'), false);
+
+    const full = await planner({
+        narrow: true,
+        form: REQUEST,
+        answers: { [`POST ${JOBS}/search`]: () => ({ body: found('new', { status: 'RUNNING' }) }) },
+    });
+    await full.press('#route-search');
+    assert.equal(
+        full.document.getElementById('route-request').hasAttribute('data-collapsed'),
+        true,
+    );
+});
+
+test('a missing start opens the request, and a reset takes the message back', async () => {
+    const page = await planner({ narrow: true, work: kept({ job: null }) });
+    const box = page.document.getElementById('route-request');
+    const start = page.document.createElement('input');
+    start.className = 'krt-combobox__input';
+    page.document.querySelector('.form-group:has([data-route-end="start"])').append(start);
+    box.toggleAttribute('data-collapsed', true);
+    await page.press('#route-build');
+    const error = page.document.querySelector('[data-route-start-error]');
+    assert.equal(box.hasAttribute('data-collapsed'), false);
+    assert.equal(error.hidden, false);
+
+    await page.press('#route-reset');
+    assert.equal(error.hidden, true);
+});
+
+test('stop times cannot be typed before the stored ones show', async () => {
+    let arrive;
+    const waiting = new Promise((resolve) => (arrive = resolve));
+    const page = await planner({ slow: { '/api/proxy/trade-routes/stop-overheads': waiting } });
+    const field = page.document.querySelector('[data-route-time]');
+    await page.press('#route-times');
+    assert.equal(field.disabled, true);
+    arrive({ version: 1 });
+    await settle();
+    assert.equal(field.disabled, false);
+});
+
+test('drives that could not be read are read again on request', async () => {
+    const drives = '/api/proxy/trade-routes/choices/ship-types/cutlass/drives';
+    let down = true;
+    const page = await planner({
+        form: { ...REQUEST, ships: [{ shipTypeId: 'cutlass', reservedScu: 0 }] },
+        answers: { [`GET ${drives}`]: () => (down ? { status: 503 } : { body: { drives: [] } }) },
+    });
+    assert.ok(page.document.querySelector('[data-route-drives="cutlass"]') !== null);
+
+    down = false;
+    await page.press('[data-route-drives="cutlass"]');
+    assert.equal(page.asked(`GET ${drives}`).length, 2);
+    assert.ok(page.document.querySelector('[data-route-drives="cutlass"]') === null);
+});
+
+test('a stop that fails says so and leaves the search running', async () => {
+    const running = found('old', { status: 'RUNNING', result: null });
+    const page = await planner({
+        work: kept({ job: running }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: running }),
+            [`POST ${JOBS}/old/stop`]: () => ({ status: 500 }),
+        },
+    });
+    await page.press('[data-route-stop]');
+
+    assert.deepEqual(page.did.errors, ['status.stop.failed<{0}|{1}>']);
 });

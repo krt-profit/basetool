@@ -97,7 +97,7 @@ function mover(way, { name }, possible) {
 export function routeTile(route, { index, count, manageable, open }) {
     const { id, name, note, title, ships = [], profit, seconds, profitPerHour } = route;
     return krtHtml`<li class="card mission-route" data-mission-route="${id}">
-        <div class="mission-route__head"><span class="route-stop__number">${index + 1}</span>
+        <div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
         <div class="mission-route__what"><h3 class="card-title">${name}</h3><p>${title}</p>${
             note ? krtHtml`<p class="text-muted">${note}</p>` : ''
         }</div>${

@@ -171,7 +171,7 @@ test('a running search shows its phase, its time and its intermediate results', 
 
     assert.match(first, /phase\.twoStops/);
     assert.match(first, /12 s &#x2F; 60 s|12 s \/ 60 s/);
-    assert.match(first, /<progress[^>]*max="60" value="12"/);
+    assert.match(first, /aria-valuemax="60" aria-valuenow="12"[^>]*><i data-krtm-width="20"/);
     assert.match(better, /phase\.improved/);
     assert.match(better, /status\.improvements&lt;3/);
 });
@@ -209,4 +209,24 @@ test('an opened route tells what happens to its snapshot', () => {
         /opened\.stored.*opened\.shared/,
     );
     assert.equal(openedStatus(opened(false), 'shared').tint, 'warning');
+});
+
+test('two followers read under keys of their own', async () => {
+    const keys = [];
+    const follower = () =>
+        new RouteJobs({
+            fetch: {
+                getJson: async (_url, { key }) => {
+                    keys.push(key);
+                    return { id: 'x', status: 'RUNNING' };
+                },
+            },
+            later: () => 0,
+            cancel: () => {},
+            onJob: () => {},
+        });
+    follower().follow('x');
+    follower().follow('y');
+
+    assert.equal(new Set(keys).size, 2);
 });

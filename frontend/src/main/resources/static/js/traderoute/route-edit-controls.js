@@ -162,10 +162,10 @@ function stopButtons(route, index, locked) {
         )}" title="${routeText(`edit.${action}`, name)}"${
             locked || !possible ? krtHtml` disabled` : ''
         }>${sign}</button>`;
-    return krtHtml`<div class="route-bar route-stop__tools"><button type="button" class="route-toggle" data-route-edit="pin" data-stop="${index}" data-terminal="${terminalId}" aria-pressed="${pinned}" aria-label="${routeText(
+    return krtHtml`<div class="route-bar trade-stop__tools"><button type="button" class="route-toggle" data-route-edit="pin" data-stop="${index}" data-terminal="${terminalId}" aria-pressed="${pinned}" aria-label="${routeText(
         'edit.pin',
         name,
-    )}"${locked ? krtHtml` disabled` : ''}>${routeText(pinned ? 'pin.fixed' : 'pin.free')}</button>${tool(
+    )}"${locked ? krtHtml` disabled` : ''}>${routeText('pin')}</button>${tool(
         'up',
         '↑',
         index > 0,
@@ -187,24 +187,28 @@ function gapButton(route, position, { locked, routeStops, endTerminalId }) {
     const appended = isAppended(route, position, endTerminalId);
     if (position < 1 || position > count || (position === count && !appended)) return null;
     const full = !canInsert(route, routeStops);
-    return krtHtml`<button type="button" class="btn btn-ghost btn-xs route-gap" data-route-edit="insert" data-stop="${position}"${
+    const text = routeText(appended ? 'insert.append' : 'insert');
+    return krtHtml`<button type="button" class="btn btn-ghost btn-xs route-gap" data-route-edit="insert" data-stop="${position}" aria-label="${text}: ${routeText(
+        'insert.after',
+        route.stops?.[position - 1]?.terminalName ?? '',
+    )}"${
         locked || full ? krtHtml` disabled` : ''
-    }${full ? krtHtml` title="${routeText('insert.full', routeStops)}"` : ''}>+ ${routeText(
-        appended ? 'insert.append' : 'insert',
-    )}</button>`;
+    }${full ? krtHtml` title="${routeText('insert.full', routeStops)}"` : ''}>+ ${text}</button>`;
 }
 
 /**
  * Renders the button that marks a trade.
  *
+ * @param {Route} route the route
  * @param {TradeAtStop} trade the trade
- * @param {boolean} locked whether every edit has to wait
+ * @param {EditState} state what the controls depend on
  * @returns {KrtHtml} the button
  */
-function markButton({ stop, commodityId, side }, locked) {
-    return krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="mark" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}"${
-        locked ? krtHtml` disabled` : ''
-    }>${routeText(`mark.set.${side}`)}</button>`;
+function markButton({ stops = [] }, { stop, commodityId, side }, { locked, nameOf }) {
+    const text = routeText(`mark.set.${side}`);
+    return krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="mark" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}" aria-label="${text}: ${nameOf(
+        commodityId,
+    )}, ${stops[stop]?.terminalName}"${locked ? krtHtml` disabled` : ''}>${text}</button>`;
 }
 
 /**
@@ -223,13 +227,12 @@ function markRows({ stops = [], marks = [] }, stop, sides, { locked, nameOf }) {
                 terminalId === stops[stop]?.terminalId && sides.includes(side ?? ''),
         )
         .map(({ commodityId, side, remainingScu = 0 }) => {
+            const name = nameOf(commodityId ?? '');
             const act = (/** @type {string} */ action, /** @type {string} */ key) =>
-                krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="${action}" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}"${
+                krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="${action}" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}" aria-label="${routeText(key)}: ${name}, ${stops[stop]?.terminalName}"${
                     locked ? krtHtml` disabled` : ''
                 }>${routeText(key)}</button>`;
-            return krtHtml`<li class="route-bar route-marked" data-mark="${side}"><strong>${nameOf(
-                commodityId ?? '',
-            )}</strong><span>${routeText(`marked.${side}`, remainingScu)}</span>${act(
+            return krtHtml`<li class="route-bar route-marked" data-mark="${side}"><strong>${name}</strong><span>${routeText(`marked.${side}`, decimal(remainingScu))}</span>${act(
                 'alternatives',
                 'mark.alternatives',
             )}${act('unmark', 'mark.undo')}</li>`;
@@ -280,7 +283,7 @@ export function editMarkup(route, state) {
         pins: pinBar(route, state),
         stop: (index) => stopButtons(route, index, locked),
         gap: (position) => gapButton(route, position, state),
-        trade: (trade) => markButton(trade, locked),
+        trade: (trade) => markButton(route, trade, state),
         marks: (index, sides) => markRows(route, index, sides, state),
         role: (index) => (built ? roleOf(route, index, endTerminalId) : null),
         full: canInsert(route, state.routeStops)

@@ -163,7 +163,10 @@ export class CandidatePanel {
     press(event) {
         const button = /** @type {Element} */ (event.target).closest('button');
         const { routeKey, routeHold } = button?.dataset ?? {};
-        if (button?.hasAttribute('data-route-retry') && this.asked) this.show(this.asked);
+        if (button?.hasAttribute('data-route-retry') && this.asked) {
+            this.show(this.asked);
+            this.root.focus();
+        }
         if (routeKey === undefined && routeHold === undefined) return;
         if (routeKey !== undefined) this.chosen.key = /** @type {RankKey} */ (routeKey);
         if (routeHold !== undefined) this.chosen.hold = routeHold === 'true';

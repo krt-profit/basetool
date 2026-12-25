@@ -473,6 +473,7 @@
       "supply/supply-stats.js"
     ],
     "traderoute": [
+      "traderoute/held-draw.js",
       "traderoute/mission-crew-card.js",
       "traderoute/mission-fleet-form.js",
       "traderoute/mission-route-add.js",
@@ -481,6 +482,7 @@
       "traderoute/mission-route-tile.js",
       "traderoute/mission-route-view.js",
       "traderoute/mission-routes.js",
+      "traderoute/one-at-a-time.js",
       "traderoute/operation-routes.js",
       "traderoute/rating-markup.js",
       "traderoute/rating-objects.js",
@@ -497,6 +499,7 @@
       "traderoute/route-edit-controls.js",
       "traderoute/route-editor.js",
       "traderoute/route-facts.js",
+      "traderoute/route-focus.js",
       "traderoute/route-form.js",
       "traderoute/route-format.js",
       "traderoute/route-history.js",

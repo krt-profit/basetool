@@ -1824,6 +1824,38 @@ val testRouteStoredPageJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testMissionRoutesPageJs =
+  registerNodeScriptTest(
+    "testMissionRoutesPageJs",
+    "Runs the node tests of a mission's route tab as its managers and crews use it (REQ-TRADE-086, REQ-TRADE-185)",
+    "scripts/mission-routes-page.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
+val testRouteListPagesJs =
+  registerNodeScriptTest(
+    "testRouteListPagesJs",
+    "Runs the node tests of the pages of the stored routes and the stop ratings (REQ-TRADE-107, REQ-TRADE-129)",
+    "scripts/route-lists-page.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testMissionRoutesJs =
   registerNodeScriptTest(
     "testMissionRoutesJs",
@@ -2479,6 +2511,8 @@ tasks.named("check").configure {
     testRouteFormJs,
     testRoutePlannerJs,
     testRouteStoredPageJs,
+    testMissionRoutesPageJs,
+    testRouteListPagesJs,
     testMissionRoutesJs,
     testRouteSourceJs,
     testRouteStopsJs,

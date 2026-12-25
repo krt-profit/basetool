@@ -141,7 +141,7 @@ test('the marks of a line name what the member should know', () => {
 });
 
 test('held cargo names what moves, cargo planned anew how many lines change', () => {
-    const moved = { commodityName: 'Tin', scuAfter: 3, scuBefore: 3 };
+    const moved = { commodityName: 'Tin', scuAfter: 3, scuBefore: 7 };
     const line = candidate('a', {
         movedSales: [moved],
         addedPurchases: [moved],

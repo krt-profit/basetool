@@ -97,7 +97,7 @@ async function showSavedCount() {
  * Lets the request box open and close on narrow pages.
  *
  * @param {boolean} collapsed whether it starts closed
- * @returns {() => void} closes it on a narrow page
+ * @returns {{ open: () => void, close: () => void }} opens it, and closes it on a narrow page
  */
 function bindRequestBox(collapsed) {
     const box = part('route-request');
@@ -116,8 +116,16 @@ function bindRequestBox(collapsed) {
         if (wide.matches) show(true);
     });
     show(wide.matches || !collapsed);
-    return () => {
-        if (!wide.matches) show(false);
+    return {
+        open: () => show(true),
+        close: () => {
+            if (wide.matches) return;
+            const focused = box.contains(document.activeElement);
+            show(false);
+            if (focused) {
+                /** @type {HTMLElement} */ (box.querySelector('[data-route-box="open"]')).focus();
+            }
+        },
     };
 }
 
@@ -212,7 +220,7 @@ async function start() {
     const result = part('route-result');
     const { savedRoute, liveSyncTopic } = page.dataset;
     const work = startingWork(choices.limits.historySteps);
-    const collapse = bindRequestBox(
+    const requestBox = bindRequestBox(
         window.location.hash !== SHIPS && (Boolean(savedRoute) || work.job !== null),
     );
     const planner = new RoutePlanner(
@@ -230,6 +238,7 @@ async function start() {
         {
             fetch: krtFetch,
             readDrives,
+            openRequest: requestBox.open,
             keepForm: (draft) => {
                 storeForm(browserStorage, draft);
                 storeRouteAvoidances(browserStorage, draft.avoided);
@@ -249,13 +258,11 @@ async function start() {
         },
     );
     part('route-content').hidden = false;
-    part('route-search').addEventListener('click', () => {
-        collapse();
-        planner.search();
+    part('route-search').addEventListener('click', async () => {
+        if (await planner.search()) requestBox.close();
     });
-    part('route-build').addEventListener('click', () => {
-        if (work.draft.startTerminalId) collapse();
-        planner.build();
+    part('route-build').addEventListener('click', async () => {
+        if (await planner.build()) requestBox.close();
     });
     part('route-reset').addEventListener('click', () => planner.reset());
     part('route-times').addEventListener('click', () => openStopTimes());

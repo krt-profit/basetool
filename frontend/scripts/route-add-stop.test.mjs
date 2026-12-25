@@ -245,7 +245,10 @@ test('the search finds terminals by every word and marks those on the route', ()
         terminalList(choices.terminals, excluded, new Set(['a']), 'candidate.insert'),
     );
 
-    assert.match(text, /data-route-take="a" disabled>candidate\.taken/);
+    assert.match(
+        text,
+        /data-route-take="a" aria-label="[^"]*Terminal a" disabled>candidate\.taken/,
+    );
     assert.match(text, /marker\.violates&lt;violation\.EXCLUDED/);
 });
 

@@ -24,7 +24,9 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
-import { pressHolds, pressSettled } from '/js/kernel/krt-press.js';
+import { applyWidths } from '/js/kernel/inline-style-apply.js';
+import { heldDraw } from '/js/traderoute/held-draw.js';
+import { keepFocus } from '/js/traderoute/route-focus.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { time } from '/js/traderoute/route-format.js';
 import { isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
@@ -98,8 +100,11 @@ export class RouteView {
         this.again = /** @type {() => unknown} */ (() => ports.restart?.());
         /** Settles once the job that was asked for last ended: whether it found a route. */
         this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
-        /** Whether the result waits for a press on it to end. */
-        this.held = false;
+        /**
+         * Draws the result, after a press on it ended: a control that is replaced under the pointer
+         * hears no click (REQ-FE-038).
+         */
+        this.renderResult = heldDraw(parts.result, () => this.drawResult());
         this.ticking = /** @type {number | null} */ (null);
         this.ratings = new RouteRatings(parts.result, choices, ports.ratings, () =>
             this.renderResult(),
@@ -350,6 +355,7 @@ export class RouteView {
         status.className = `alert alert-${tint} route-status`;
         status.hidden = false;
         patchHtml(status, markup);
+        applyWidths(status);
     }
 
     /** Says that a job is asked for. */
@@ -425,23 +431,6 @@ export class RouteView {
         );
     }
 
-    /**
-     * Draws the result, after a press on it ended: a control that is replaced under the pointer
-     * hears no click (REQ-FE-038).
-     */
-    renderResult() {
-        if (!pressHolds(this.parts.result)) {
-            this.drawResult();
-            return;
-        }
-        if (this.held) return;
-        this.held = true;
-        pressSettled(this.parts.result).then(() => {
-            this.held = false;
-            this.drawResult();
-        });
-    }
-
     /** Draws the shown route with its tabs, or why there is none. */
     drawResult() {
         const { result } = this.parts;
@@ -461,50 +450,28 @@ export class RouteView {
         const route = routes[shown];
         const { editor } = this.ports;
         const tabs = routeTabs(routes, shown, editor?.edited(), this.work.built !== null);
-        this.keepFocus(() =>
-            patchHtml(
-                result,
-                krtHtml`${tabs}${stopIndex(route)}${routeCard(
-                    {
-                        route,
-                        job,
-                        choices: this.choices,
-                        ratings: this.ratings,
-                        editing: editor?.controls(),
-                        fleet: this.ports.fleet?.(),
-                    },
-                    this.ports.buttons(this.work),
-                    tabs && shown,
-                )}`,
-            ),
+        keepFocus(
+            result,
+            () =>
+                patchHtml(
+                    result,
+                    krtHtml`${tabs}${stopIndex(route)}${routeCard(
+                        {
+                            route,
+                            job,
+                            choices: this.choices,
+                            ratings: this.ratings,
+                            editing: editor?.controls(),
+                            fleet: this.ports.fleet?.(),
+                        },
+                        this.ports.buttons(this.work),
+                        tabs && shown,
+                    )}`,
+                ),
+            '#route-card',
         );
         this.ratings.follow(route.stops ?? []);
         this.ports.follow();
         this.ports.onDrawn?.();
-    }
-
-    /**
-     * Draws the result and gives the focus back to the button of a stop that had it.
-     *
-     * @param {() => void} draw draws the result
-     */
-    keepFocus(draw) {
-        const { result } = this.parts;
-        const held = result.contains(document.activeElement)
-            ? /** @type {HTMLElement} */ (document.activeElement)
-            : null;
-        const { routeEdit, routeRate, terminal } = held?.dataset ?? {};
-        draw();
-        if (!routeEdit && !routeRate) return;
-        const at = terminal ? `[data-terminal="${terminal}"]` : '';
-        const again = /** @type {HTMLButtonElement | null} */ (
-            result.querySelector(
-                routeRate
-                    ? `[data-route-rate="${routeRate}"]`
-                    : `[data-route-edit="${routeEdit}"]${at}`,
-            )
-        );
-        const next = again && !again.disabled ? again : result.querySelector('#route-card');
-        /** @type {HTMLElement | null} */ (next)?.focus();
     }
 }

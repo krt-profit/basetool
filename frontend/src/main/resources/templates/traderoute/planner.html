@@ -44,9 +44,9 @@
                     </div>
                 </div>
                 <p class="form-hint" id="route-begin-hint" th:text="#{traderoute.begin.hint}">Erst mit zwei Stopps</p>
-                <div class="card card--inset route-stop route-stop--pinned"><h3 class="route-stop__name" data-route-start="name"></h3><div class="route-marks"><span class="route-mark route-mark--info" th:text="#{traderoute.page.marker.start}">Start</span></div></div>
+                <div class="card card--inset trade-stop trade-stop--pinned"><h3 class="trade-stop__name" data-route-start="name"></h3><div class="route-marks"><span class="chip chip--primary" th:text="#{traderoute.page.marker.start}">Start</span></div></div>
                 <h3 class="section-title"><span th:text="#{traderoute.begin.second}">Zweiten Stopp w&auml;hlen</span> &middot; <span th:text="#{traderoute.begin.from}">ab</span> <span data-route-start="name"></span></h3>
-                <div class="route-panel" data-route-start="panel"></div>
+                <div class="route-panel" tabindex="-1" data-route-start="panel"></div>
             </section>
             <div id="route-result" class="route-result" data-testid="route-result"></div>
         </section>

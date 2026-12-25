@@ -24,6 +24,7 @@ import { patchHtml } from '/js/kernel/krt-patch.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
 import { decimal } from '/js/traderoute/route-format.js';
+import { label } from '/js/traderoute/route-markers.js';
 import { shipCount } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -155,7 +156,7 @@ export class RouteShips {
                 routeText('mark.driveEstimated'),
             !entry.quantumDriveId && flown?.drive === 'UNKNOWN' && routeText('mark.driveUnknown'),
             flown?.refusal && routeText(`refusal.${flown.refusal}`),
-        ].filter(Boolean);
+        ].filter((mark) => typeof mark === 'string');
         const id = `route-ship-${index}`;
         return krtHtml`<fieldset class="card card--inset route-ship" data-route-ship="${index}">
             <legend class="visually-hidden">${name}</legend>
@@ -166,7 +167,7 @@ export class RouteShips {
                 'ship.remove',
                 name,
             )}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg></button></div>
-            ${marks.map((mark) => krtHtml`<span class="route-mark route-mark--info">${mark}</span>`)}
+            ${marks.map((mark) => label(mark, 'info'))}
             <div class="route-fields">${
                 entry.hangarShipId
                     ? this.loadoutField(entry, id)
@@ -213,13 +214,13 @@ export class RouteShips {
         )}</label><select id="${id}-drive" data-ship-drive${
             read === 'reading' ? krtHtml` aria-busy="true"` : ''
         }><option value="">${first}</option>${drives.map((drive) => {
-            const label = localisedName(drive.name, drive.nameDe);
+            const name = localisedName(drive.name, drive.nameDe);
             return krtHtml`<option value="${drive.id}"${
                 drive.id === entry.quantumDriveId ? krtHtml` selected` : ''
-            }>${drive.size ? `${label} · S${drive.size}` : label}</option>`;
+            }>${drive.size ? `${name} · S${drive.size}` : name}</option>`;
         })}${this.keptOption(entry.quantumDriveId, drives, 'drive.chosen')}</select>${
             read === 'lost'
-                ? krtHtml`<p class="form-hint form-hint--status">${routeText('drive.lost')}</p>`
+                ? krtHtml`<p class="form-hint form-hint--status">${routeText('drive.lost')} <button type="button" class="btn btn-ghost btn-xs" data-route-drives="${typeId}" aria-label="${routeText('retry')}: ${routeText('ship.drive')}">${routeText('retry')}</button></p>`
                 : ''
         }</div>`;
     }
@@ -276,6 +277,16 @@ export class RouteShips {
             .catch(() => this.drives.set(typeId, 'lost'))
             .then(this.onRead);
         return 'reading';
+    }
+
+    /**
+     * Reads the drives of a type again whose read failed.
+     *
+     * @param {string} typeId the ship type
+     */
+    readAgain(typeId) {
+        this.drives.delete(typeId);
+        this.onRead();
     }
 
     /**

@@ -74,18 +74,22 @@ async function showKind() {
     dialogPart('code-group').hidden = kind !== 'code';
     dialogPart('route-group').hidden = kind === 'code';
     if (kind === 'code') return;
+    list.replaceChildren();
+    dialogPart('none').hidden = true;
     /** @type {{ id?: string, name?: string, title?: string }[]} */
     let routes;
     try {
         routes = await krtFetch.getJson(ROUTE_LISTS[kind], { key: 'mission-route-list' });
-    } catch (_ignored) {
-        showFrontendErrorToast(routeText('mission.add.failed'));
+    } catch (error) {
+        if (/** @type {Error} */ (error).name !== 'AbortError') {
+            showFrontendErrorToast(routeText('mission.add.failed'));
+        }
         return;
     }
     if (chosenKind() !== kind) return;
     krtHtml.set(
         list,
-        krtHtml`${routes.map(({ id, name, title }) => krtHtml`<option value="${id}">${name} · ${title}</option>`)}`,
+        krtHtml`${routes.map(({ id, name, title }) => krtHtml`<option value="${id}" data-name="${name}">${name} · ${title}</option>`)}`,
     );
     dialogPart('none').hidden = routes.length > 0;
     takeName();
@@ -94,8 +98,8 @@ async function showKind() {
 /** Suggests the name of the chosen route. */
 function takeName() {
     const list = /** @type {HTMLSelectElement} */ (dialogPart('route'));
-    const name = list.selectedOptions[0]?.textContent?.split(' · ')[0] ?? '';
-    /** @type {HTMLInputElement} */ (dialogPart('name')).value = name;
+    /** @type {HTMLInputElement} */ (dialogPart('name')).value =
+        list.selectedOptions[0]?.dataset.name ?? '';
 }
 
 /**

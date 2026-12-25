@@ -20,7 +20,7 @@
 /**
  * A small document for the node tests of page scripts that draw markup, find it again and keep the
  * focus. It parses the well-formed markup of the templates and scripts and matches selectors made of
- * tags, ids, classes, attributes, `:has()` and descendants.
+ * tags, ids, classes, attributes, `:has()`, `:not()`, `:disabled`, `:checked` and descendants.
  */
 
 const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img']);
@@ -29,7 +29,7 @@ const TOKEN =
     /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>/g;
 const ATTRIBUTE = /([^\s=]+)(?:="([^"]*)")?/g;
 const SIMPLE =
-    /:has\(((?:[^()]|\([^()]*\))*)\)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
+    /:(has|not)\(((?:[^()]|\([^()]*\))*)\)|:(disabled|checked)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
 
 const decode = (text) => text.replace(/&(\w+|#\w+);/g, (whole, name) => ENTITIES[name] ?? whole);
 const attributeOf = (name) =>
@@ -89,6 +89,7 @@ class MiniElement {
         this.childNodes = [];
         this.attributes = new Map();
         this.listeners = {};
+        this.style = {};
         this.dataset = new Proxy(
             {},
             {
@@ -173,6 +174,13 @@ class MiniElement {
         for (const option of this.querySelectorAll('option')) {
             option.chosen = option.getAttribute('value') === String(value);
         }
+    }
+
+    get selectedOptions() {
+        const { value } = this;
+        return this.querySelectorAll('option').filter(
+            (option) => (option.getAttribute('value') ?? '') === value,
+        );
     }
 
     get textContent() {
@@ -266,19 +274,23 @@ class MiniElement {
             const found = SIMPLE.exec(compound);
             if (!found) throw new Error(`Unsupported selector ${compound} at ${at}`);
             const next = SIMPLE.lastIndex;
-            const [, inner, attribute, value, name, id, tag] = found;
+            const [, test, inner, state, attribute, value, name, id, tag] = found;
             const fits =
-                inner !== undefined
+                test === 'has'
                     ? this.querySelector(inner) !== null
-                    : attribute
-                      ? value === undefined
-                          ? this.hasAttribute(attribute)
-                          : this.getAttribute(attribute) === value
-                      : name
-                        ? this.className.split(/\s+/).includes(name)
-                        : id
-                          ? this.id === id
-                          : tag === '*' || this.nodeName === tag.toUpperCase();
+                    : test === 'not'
+                      ? !this.matches(inner)
+                      : state
+                        ? this.hasAttribute(state)
+                        : attribute
+                          ? value === undefined
+                              ? this.hasAttribute(attribute)
+                              : this.getAttribute(attribute) === value
+                          : name
+                            ? this.className.split(/\s+/).includes(name)
+                            : id
+                              ? this.id === id
+                              : tag === '*' || this.nodeName === tag.toUpperCase();
             if (!fits) return false;
             SIMPLE.lastIndex = next;
         }
@@ -324,9 +336,14 @@ class MiniElement {
     }
 
     scrollIntoView() {}
+
+    /** Takes back what was typed into the fields of a form. */
+    reset() {
+        for (const field of this.querySelectorAll('input, textarea')) field.typed = undefined;
+    }
 }
 
-for (const name of ['hidden', 'disabled', 'open']) {
+for (const name of ['hidden', 'disabled', 'open', 'checked']) {
     Object.defineProperty(MiniElement.prototype, name, {
         get() {
             return this.hasAttribute(name);
@@ -353,11 +370,14 @@ class MiniPage {
         this.active = null;
         const page = this;
         const body = new MiniElement('body', this);
+        const heard = {};
         this.document = {
             body,
             documentElement: { lang: 'de' },
-            addEventListener() {},
-            dispatchEvent() {},
+            addEventListener: (type, hear) => (heard[type] ??= []).push(hear),
+            dispatchEvent: (event) => {
+                for (const hear of heard[event.type] ?? []) hear(event);
+            },
             createElement: (tag) => new MiniElement(tag, page),
             getElementById: (id) => body.querySelector(`#${id}`),
             querySelector: (selector) => body.querySelector(selector),

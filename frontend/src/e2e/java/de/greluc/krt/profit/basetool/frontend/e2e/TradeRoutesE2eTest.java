@@ -114,7 +114,7 @@ class TradeRoutesE2eTest {
         page.locator("#route-open-code").fill(shared);
         page.locator("[data-testid='route-open-modal-submit']").click();
         assertThat(page.locator("#route-title")).containsText(name);
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator(".trade-stop")).hasCount(2);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes");
         E2eSupport.dump(list, "trade-routes-list");
@@ -143,7 +143,7 @@ class TradeRoutesE2eTest {
         assertThat(pin).hasAttribute("aria-pressed", "true");
 
         page.reload();
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator(".trade-stop")).hasCount(2);
         assertThat(pin).hasAttribute("aria-pressed", "true");
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-phone");
@@ -172,11 +172,11 @@ class TradeRoutesE2eTest {
             }
             """);
         page.reload();
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator(".trade-stop")).hasCount(2);
 
         save(page, name);
 
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator(".trade-stop")).hasCount(2);
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
         assertThat(page.locator("[data-testid='saved-route-row']").filter(named(name))).hasCount(1);
       } catch (RuntimeException | AssertionError failure) {
@@ -207,7 +207,7 @@ class TradeRoutesE2eTest {
 
         openSaved(page, name);
         assertThat(source).containsText(name);
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator(".trade-stop")).hasCount(2);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-reopened");
         throw failure;
@@ -245,7 +245,7 @@ class TradeRoutesE2eTest {
         assertThat(page.locator("[data-mission-route]").filter(named(name))).hasCount(1);
         assertThat(watching.locator("[data-mission-route]").filter(named(name))).hasCount(1);
         page.locator("[data-mission-open]").click();
-        assertThat(page.locator("[data-mission-plan] .route-stop")).hasCount(2);
+        assertThat(page.locator("[data-mission-plan] .trade-stop")).hasCount(2);
 
         E2eSupport.navigate(page, STACK.baseUrl() + "/operations/" + operation);
         assertThat(page.locator("[data-testid='operation-routes']")).containsText(name);
@@ -277,7 +277,7 @@ class TradeRoutesE2eTest {
         assertThat(row).hasCount(1);
         row.locator("a").first().click();
         assertThat(list.locator("#route-title")).containsText(name);
-        assertThat(list.locator(".route-stop")).hasCount(2);
+        assertThat(list.locator(".trade-stop")).hasCount(2);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "unit-routes");
         E2eSupport.dump(list, "unit-routes-list");
@@ -337,7 +337,7 @@ class TradeRoutesE2eTest {
     page.locator("#route-search").click();
     assertThat(page.locator("[data-testid='route-status']"))
         .hasClass(Pattern.compile("alert-success"));
-    assertThat(page.locator(".route-stop")).hasCount(2);
+    assertThat(page.locator(".trade-stop")).hasCount(2);
     assertThat(page.locator("[data-figure='profit']")).containsText(Pattern.compile("1[.,]500"));
   }
 
