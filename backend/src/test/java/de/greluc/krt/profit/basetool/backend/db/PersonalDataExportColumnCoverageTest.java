@@ -89,7 +89,10 @@ class PersonalDataExportColumnCoverageTest {
       "A name snapshot that is the member's own name on one side of the row and a third party on"
           + " the other (ADR-0185).";
 
-  private static final String ACTOR_ON_ORGANISATION_RECORD =
+  private static final String PLANNED_FROM_STOP =
+      "Which of the computed stops are planned anew; the sections export how far the flight got and"
+          + " the request.";
+
       "Names the member as the actor on an organisation's record; the act's section selects the"
           + " act, and the record's other columns describe the organisation (ADR-0415).";
 
@@ -277,6 +280,8 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "trade_route_flight.edit_cursor",
               "The place among the undo steps of the open flight."),
+          Map.entry("trade_route_flight.planned_from_stop", PLANNED_FROM_STOP),
+          Map.entry("trade_route_flight_plan.planned_from_stop", PLANNED_FROM_STOP),
           Map.entry("trade_route_flight_plan.loading_id", INTERNAL_LINK),
           Map.entry(
               "trade_route_flight_plan.route",
