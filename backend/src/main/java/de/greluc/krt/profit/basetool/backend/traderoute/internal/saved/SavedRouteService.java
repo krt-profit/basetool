@@ -32,6 +32,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
@@ -64,6 +67,7 @@ public class SavedRouteService implements MemberRoutes {
 
   private final SavedRouteRepository routes;
   private final JobRoutes computed;
+  private final FlightRoutes flights;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
   private final Clock clock;
@@ -103,7 +107,25 @@ public class SavedRouteService implements MemberRoutes {
   @NotNull
   @Transactional
   public SavedRouteSummary save(@NotNull JobOwner owner, @NotNull SavedRouteCreateRequest request) {
-    UUID memberId = owner.memberId();
+    return save(
+        owner.memberId(),
+        computedContent(request.source(), owner),
+        new SavedRouteLabel(request.name(), request.note()));
+  }
+
+  /**
+   * Saves a route another part of the tool holds.
+   *
+   * @param memberId the member
+   * @param content the route
+   * @param label what the member calls it
+   * @return the saved route
+   * @throws TradeRouteProblemException when the member keeps too many already
+   */
+  @NotNull
+  @Transactional
+  public SavedRouteSummary save(
+      @NotNull UUID memberId, @NotNull RouteContent content, @NotNull SavedRouteLabel label) {
     routes.lockLimit(memberId);
     if (routes.countByUserId(memberId) >= MAX_PER_MEMBER) {
       throw new TradeRouteProblemException(
@@ -111,10 +133,10 @@ public class SavedRouteService implements MemberRoutes {
     }
     SavedRoute route = new SavedRoute();
     route.setUserId(memberId);
-    route.setName(request.name());
-    route.setNote(request.note());
+    route.setName(label.name());
+    route.setNote(label.note());
     route.setLastOpenedAt(now());
-    route.setContent(contentOf(request.source(), owner));
+    route.setContent(content);
     return written(route, TradeRouteAuditEventType.SAVED_ROUTE_CREATED, route.getContentVersion());
   }
 
@@ -147,7 +169,7 @@ public class SavedRouteService implements MemberRoutes {
 
   /**
    * Replaces the request, the stops and the snapshot by those of a route one of the member's jobs
-   * found.
+   * found, or of the route the member flies.
    *
    * @param owner the member and the channel the job was started through
    * @param routeId the saved route
@@ -301,6 +323,16 @@ public class SavedRouteService implements MemberRoutes {
 
   @NotNull
   private RouteContent contentOf(@NotNull RouteBase source, @NotNull JobOwner owner) {
+    if (source.isFlight()) {
+      FlightBase flight = flights.read(source, owner);
+      FlightState state = flight.state();
+      return new RouteContent(state.request(), state.ships(), state.route(), flight.dataVersion());
+    }
+    return computedContent(source, owner);
+  }
+
+  @NotNull
+  private RouteContent computedContent(@NotNull RouteBase source, @NotNull JobOwner owner) {
     JobRoute found = computed.read(source, owner);
     return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
   }
