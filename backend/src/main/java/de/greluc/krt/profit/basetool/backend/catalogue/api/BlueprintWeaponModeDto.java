@@ -79,9 +79,6 @@ public record BlueprintWeaponModeDto(
   /** The one damage channel of a stored entry, whose damage per projectile is a single total. */
   private static final String DAMAGE_CHANNEL = "total";
 
-  /** The launcher multiplier of a stored entry, whose damage per projectile already carries it. */
-  private static final double STORED_LAUNCHER_MULTIPLIER = 1.0d;
-
   /**
    * Maps a stored entry to its DTO, deriving the alpha and the theoretical damage per second.
    *
@@ -141,6 +138,6 @@ public record BlueprintWeaponModeDto(
     }
     Map<String, Double> damage = new HashMap<>();
     damage.put(DAMAGE_CHANNEL, damagePerPellet);
-    return NominalProjectile.of(damage, pellets, STORED_LAUNCHER_MULTIPLIER, fireRate, null, null);
+    return NominalProjectile.ofStored(damage, pellets, fireRate);
   }
 }

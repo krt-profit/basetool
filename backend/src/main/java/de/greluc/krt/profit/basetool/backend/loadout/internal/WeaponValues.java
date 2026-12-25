@@ -24,19 +24,15 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SequenceDps;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NavigableMap;
 import java.util.Objects;
-import java.util.TreeMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,9 +46,6 @@ import org.jetbrains.annotations.Nullable;
  * ({@link SequenceDps}).
  */
 final class WeaponValues {
-
-  /** The launcher multiplier of a stored entry, whose damage per projectile already carries it. */
-  private static final double STORED_LAUNCHER_MULTIPLIER = 1.0d;
 
   private WeaponValues() {}
 
@@ -108,72 +101,12 @@ final class WeaponValues {
       @NotNull LoadoutWeaponDto values,
       @NotNull CountedPart weapon,
       @NotNull List<WeaponFireMode> entries) {
-    NominalProjectile.Channels perSecond = sequenceDps(weapon, entries);
+    NominalProjectile.Channels perSecond =
+        SequenceDps.of(entries, damage -> damageAtQuality(damage, weapon.quality()));
     return values
         .withNominalDps(perSecond)
         .withNominalDpsAssumptions(
             perSecond == null ? List.of() : List.of(ValueAssumption.SEQUENCE_TIMING));
-  }
-
-  /**
-   * Computes the damage per second of a fire sequence from the entries that hold its steps.
-   *
-   * @param weapon the weapon
-   * @param entries the entries of the sequence
-   * @return the damage per second, or {@code null} unless the entries hold every step exactly once
-   *     and the formula gives a value
-   */
-  private static @Nullable NominalProjectile.Channels sequenceDps(
-      @NotNull CountedPart weapon, @NotNull List<WeaponFireMode> entries) {
-    WeaponSequence whole = detailsOf(entries.getFirst()).sequence();
-    if (whole == null) {
-      return null;
-    }
-    NavigableMap<Integer, SequenceDps.Step> steps = new TreeMap<>();
-    for (WeaponFireMode entry : entries) {
-      WeaponSequence part = detailsOf(entry).sequence();
-      if (part == null || part.mode() != whole.mode() || part.length() != whole.length()) {
-        return null;
-      }
-      NominalProjectile.Channels alpha = stepAlpha(weapon, entry);
-      for (WeaponSequenceStep step : part.steps()) {
-        SequenceDps.Step timed =
-            new SequenceDps.Step(alpha, step.delay(), step.unit(), step.repetitions());
-        if (steps.putIfAbsent(step.position(), timed) != null) {
-          return null;
-        }
-      }
-    }
-    return steps.size() == whole.length()
-        ? SequenceDps.of(whole.mode(), List.copyOf(steps.values()))
-        : null;
-  }
-
-  /**
-   * Computes the damage of one discharge of a sequence's step.
-   *
-   * @param weapon the weapon
-   * @param entry the entry the step fires
-   * @return the damage, or {@code null} when it is unknown and for a step that fires a burst or a
-   *     charge, which the formula does not cover
-   */
-  private static @Nullable NominalProjectile.Channels stepAlpha(
-      @NotNull CountedPart weapon, @NotNull WeaponFireMode entry) {
-    WeaponModeDetails details = detailsOf(entry);
-    if (details.burst() != null || details.charge() != null) {
-      return null;
-    }
-    NominalProjectile.Values projected =
-        projection(
-            entry.kind(),
-            perProjectile(details.damagePerPellet(), weapon.quality()),
-            entry.pellets(),
-            null);
-    return projected == null ? null : projected.alpha().value();
-  }
-
-  private static @NotNull WeaponModeDetails detailsOf(@NotNull WeaponFireMode entry) {
-    return entry.details() == null ? WeaponModeDetails.NONE : entry.details();
   }
 
   /**
@@ -189,7 +122,10 @@ final class WeaponValues {
         && first.ammunitionRole() == other.ammunitionRole()
         && Objects.equals(first.pellets(), other.pellets())
         && Objects.equals(first.flightDistance(), other.flightDistance())
-        && detailsOf(first).withSequence(null).equals(detailsOf(other).withSequence(null));
+        && first
+            .statedDetails()
+            .withSequence(null)
+            .equals(other.statedDetails().withSequence(null));
   }
 
   /**
@@ -206,7 +142,7 @@ final class WeaponValues {
       @NotNull WeaponFireMode entry,
       @Nullable Double storedRate,
       int modes) {
-    WeaponModeDetails details = detailsOf(entry);
+    WeaponModeDetails details = entry.statedDetails();
     CraftedValue fireRate =
         weapon.quality().valueOf(BlueprintStatProperty.WEAPON_FIRE_RATE, storedRate);
     NominalProjectile.Values projected =
@@ -258,8 +194,7 @@ final class WeaponValues {
               false;
         };
     return modelled && damage != null
-        ? NominalProjectile.of(
-            damage, projectiles, STORED_LAUNCHER_MULTIPLIER, fireRate, null, null)
+        ? NominalProjectile.ofStored(damage, projectiles, fireRate)
         : null;
   }
 
@@ -273,23 +208,18 @@ final class WeaponValues {
    */
   private static @Nullable Map<String, Double> perProjectile(
       @Nullable DamageByType stored, @NotNull QualityEffect quality) {
-    Map<String, Double> stated = DamageValues.channels(stored);
-    if (stated == null) {
-      return null;
-    }
-    Map<String, Double> damage = new HashMap<>();
-    stated.forEach((type, base) ->
-        damage.put(type, quality.valueOf(BlueprintStatProperty.WEAPON_DAMAGE, base).value()));
-    return damage;
+    return stored == null ? null : stored.channels(damage -> damageAtQuality(damage, quality));
+  }
+
+  private static @Nullable Double damageAtQuality(
+      @Nullable Double damage, @NotNull QualityEffect quality) {
+    return quality.valueOf(BlueprintStatProperty.WEAPON_DAMAGE, damage).value();
   }
 
   private static @NotNull LoadoutBeamDto beam(
       @NotNull CountedPart weapon, @NotNull WeaponFireMode entry) {
     return new LoadoutBeamDto(
-        weapon
-            .quality()
-            .valueOf(BlueprintStatProperty.WEAPON_DAMAGE, entry.damagePerSecond())
-            .value(),
+        damageAtQuality(entry.damagePerSecond(), weapon.quality()),
         entry.fullDamageRange(),
         entry.zeroDamageRange());
   }

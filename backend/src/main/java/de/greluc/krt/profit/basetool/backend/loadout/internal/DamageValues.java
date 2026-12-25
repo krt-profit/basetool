@@ -136,7 +136,7 @@ final class DamageValues {
    * @param damage the stored damage, or {@code null}
    * @return the damage by type, or {@code null} unless every type is stated
    */
-  static @Nullable Map<String, Double> channels(@Nullable DamageByType damage) {
+  private static @Nullable Map<String, Double> channels(@Nullable DamageByType damage) {
     return damage == null ? null : damage.channels();
   }
 }
