@@ -25,7 +25,15 @@ import { decimal, money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'MissionFleetUnit'>} FleetUnit */
-/** @typedef {ApiDto<'MissionFleetEntry'>} FleetEntry */
+/**
+ * One ship of a fleet as the manager asks for it.
+ *
+ * @typedef {object} FleetEntry
+ * @property {string} unitId the mission unit
+ * @property {number | null} startingCapital what it spends, null for no limit
+ * @property {number} reservedScu the hold it keeps free
+ * @property {string | null} quantumDriveId the drive to plan with, null for its own
+ */
 /** @typedef {ApiDto<'MissionRouteSummary'>} MissionRoute */
 /** @typedef {ApiDto<'MissionRouteShip'>} MissionShip */
 /** @typedef {ApiDto<'RouteStopTimes'>} StopTimes */
@@ -73,7 +81,7 @@ export function plainFleet(units, chosen) {
     return units
         .filter(({ id }) => chosen.has(id ?? ''))
         .map(({ id }) => ({
-            unitId: id,
+            unitId: /** @type {string} */ (id),
             startingCapital: null,
             reservedScu: 0,
             quantumDriveId: null,

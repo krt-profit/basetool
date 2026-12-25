@@ -67,7 +67,7 @@ function tileMarks({ priceChangePercent, fleetSelected, fleetChanged }) {
                 ),
                 'warning',
             ),
-        fleetChanged && label(routeText('mission.fleetChanged'), 'warning'),
+        fleetChanged === true && label(routeText('mission.fleetChanged'), 'warning'),
         !fleetSelected && label(routeText('mission.noFleet'), 'info'),
     ].filter((mark) => mark !== false);
 }

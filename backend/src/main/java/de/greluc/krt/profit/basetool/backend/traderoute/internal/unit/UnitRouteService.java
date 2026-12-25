@@ -309,7 +309,7 @@ public class UnitRouteService implements MemberRoutes {
   private UnitRoute requireReadable(@Nullable UnitRoute route) {
     return Entities.require(
         Optional.ofNullable(route)
-            .filter(found -> access.readable().permits(found.getOwningOrgUnit().getId())),
+            .filter(found -> access.canRead(found.getOwningOrgUnit().getId())),
         NOT_FOUND);
   }
 

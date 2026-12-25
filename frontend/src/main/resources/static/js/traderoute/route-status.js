@@ -166,7 +166,7 @@ function dataTime(result) {
  * Renders the state of an opened stored route (REQ-TRADE-109).
  *
  * @param {RouteJob} job the ended job that planned its cargo anew
- * @param {'saved' | 'unit' | 'shared'} source the kind of stored route
+ * @param {'saved' | 'unit' | 'mission' | 'shared'} source the kind of stored route
  * @returns {{ tint: 'success' | 'warning', markup: KrtHtml }} the line
  */
 export function openedStatus({ result }, source) {

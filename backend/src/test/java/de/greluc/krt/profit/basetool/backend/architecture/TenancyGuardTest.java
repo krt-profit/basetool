@@ -92,6 +92,7 @@ import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyDonation;
 import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyNeed;
 import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyUnitSetting;
 import de.greluc.krt.profit.basetool.backend.supply.web.SupplyDonationController;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteAccess;
 import de.greluc.krt.profit.basetool.backend.traderoute.web.UnitRoutesController;
 import de.greluc.krt.profit.basetool.guardfixture.tenancy.FixtureAggregate;
 import de.greluc.krt.profit.basetool.guardfixture.tenancy.FixtureAggregateController;
@@ -136,7 +137,8 @@ class TenancyGuardTest {
           SpecialCommandSecurityService.class,
           OrgRoleManagementSecurityService.class,
           SupplyAccessPolicy.class,
-          PurchasingAccessPolicy.class);
+          PurchasingAccessPolicy.class,
+          UnitRouteAccess.class);
 
   /** The exact versioned editor mutation signature. */
   private static final List<Class<?>> VERSIONED_EDIT_PARAMETERS =

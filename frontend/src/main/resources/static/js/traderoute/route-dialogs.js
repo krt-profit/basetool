@@ -152,7 +152,7 @@ export async function openUnitDialog(source, title, unitId, onAdded) {
         units,
         krtHtml`${targets.map(
             (target) =>
-                krtHtml`<option value="${target.unit.id}" ${isFull(target) ? krtHtml`disabled` : ''}>${routeText('unit.option', target.unit.name, target.routes, target.limit)}</option>`,
+                krtHtml`<option value="${target.unit.id}" ${isFull(target) ? krtHtml`disabled` : ''}>${routeText('unit.option', target.unit.name ?? '', target.routes, target.limit)}</option>`,
         )}`,
     );
     units.value = chosen?.unit.id ?? '';

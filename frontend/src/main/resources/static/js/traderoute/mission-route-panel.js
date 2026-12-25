@@ -261,7 +261,7 @@ export class MissionRoutePanel {
             krtHtml`${stopIndex(route)}${routeCard(
                 {
                     route,
-                    job: { ships, request: draftOf(null) },
+                    job: { ships },
                     choices: this.ports.choices,
                     ratings: { at: () => krtHtml`` },
                     fleet: this.ships(),

@@ -1714,6 +1714,7 @@
       "seconds" : null,
       "profit_per_hour" : null,
       "created_at" : "<instant>",
+      "updated_at" : "<instant>",
       "snapshot_at" : "<instant>"
     } ],
     "truncated" : false

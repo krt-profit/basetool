@@ -37,7 +37,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-class UnitRouteAccess {
+public class UnitRouteAccess {
 
   private final AccessGateService gate;
   private final RequestScopeResolver scope;
@@ -52,6 +52,16 @@ class UnitRouteAccess {
   @NotNull
   ScopePredicate readable() {
     return scope.currentScopePredicateGranting(Roles.MISSION_MANAGER);
+  }
+
+  /**
+   * Whether the caller reads the routes of a unit.
+   *
+   * @param unitId the unit
+   * @return {@code true} when the unit is in the caller's scope
+   */
+  public boolean canRead(@NotNull UUID unitId) {
+    return readable().permits(unitId);
   }
 
   /**
