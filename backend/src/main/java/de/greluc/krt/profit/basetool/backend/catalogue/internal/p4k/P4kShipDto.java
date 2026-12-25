@@ -117,4 +117,15 @@ public record P4kShipDto(
     @Nullable P4kComponentValue<ShipPowerPools> powerPools,
     @Nullable P4kShipInsurance insurance,
     @With @NotNull P4kShipFuel fuel)
-    implements P4kRecord {}
+    implements P4kRecord {
+
+  /**
+   * Tells whether the ship is no variant of another one.
+   *
+   * @return {@code true} for a base and an ungrouped ship; {@code false} for a variant and for a
+   *     ship whose {@code variantOf} cannot be read
+   */
+  public boolean headsGroup() {
+    return variantOf.value() == null && variantOf.gap() != P4kGap.UNREADABLE;
+  }
+}

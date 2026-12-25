@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +42,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * An APPLY that states the storage registrations completely opens a review case for the starmap
@@ -118,6 +121,32 @@ class P4kStoragePlaceReviewTest {
                 P4kStorageRows.slots(),
                 P4kStorageRows.redirects(
                     P4kStorageRows.redirect(P4kStorageRows.PYRO_STAR, P4kStorageRows.REST_STOP)))));
+  }
+
+  /**
+   * Builds the reduced fixture whose registration of the rest stop holds a flag the catalogue
+   * cannot read.
+   *
+   * @return the plain catalogue JSON
+   */
+  private static byte @NotNull [] restStopUnreadable() {
+    ObjectNode slot = P4kStorageRows.slot(P4kStorageRows.REST_STOP, true, true, false);
+    slot.set("lawful", P4kCells.withState("unreadable"));
+    return inventory(P4kStorageRows.slots(slot), P4kStorageRows.redirects());
+  }
+
+  /**
+   * Builds the reduced fixture with one inventory row.
+   *
+   * @param slots the slots
+   * @param redirects the redirects
+   * @return the plain catalogue JSON
+   */
+  private static byte @NotNull [] inventory(
+      @NotNull ArrayNode slots, @NotNull ArrayNode redirects) {
+    return P4kTestCatalogues.bytes(
+        P4kStorageRows.withInventories(
+            P4kTestCatalogues.reducedTree(), P4kStorageRows.inventory(slots, redirects)));
   }
 
   @Test
@@ -247,6 +276,39 @@ class P4kStoragePlaceReviewTest {
         .get()
         .extracting(P4kReviewCase::getStatus)
         .isEqualTo(P4kReviewStatus.OPEN);
+  }
+
+  @Test
+  void aRegistrationTheCatalogueCannotRead_opensNoCase_andLeavesAnOpenOne() {
+    runs.apply(restStopRegistered(true, false), true);
+    place("Storage Review Rest Stop");
+
+    runs.apply(restStopUnreadable(), true);
+    assertThat(storageCase(P4kStorageRows.REST_STOP)).isEmpty();
+
+    runs.apply(noRegistration(), true);
+    runs.apply(restStopUnreadable(), true);
+
+    assertThat(storageCase(P4kStorageRows.REST_STOP))
+        .get()
+        .extracting(P4kReviewCase::getStatus)
+        .isEqualTo(P4kReviewStatus.OPEN);
+  }
+
+  @Test
+  void aRedirectTheCatalogueCannotRead_opensNoCase() {
+    runs.apply(starRedirected(), true);
+    Location place = new Location();
+    place.setName("Storage Review Star");
+    place.setId(object(P4kStorageRows.PYRO_STAR).getId());
+    locationRepository.saveAndFlush(place);
+    ObjectNode redirect =
+        P4kStorageRows.redirect(P4kStorageRows.PYRO_STAR, P4kStorageRows.REST_STOP);
+    redirect.set("inventoryLocation", P4kCells.withState("unreadable"));
+
+    runs.apply(inventory(P4kStorageRows.slots(), P4kStorageRows.redirects(redirect)), true);
+
+    assertThat(storageCase(P4kStorageRows.PYRO_STAR)).isEmpty();
   }
 
   @Test

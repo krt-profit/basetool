@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.St
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,9 @@ final class StarmapGonePlaces {
   /** The GUIDs of the objects that left the game, which no place follows its station to. */
   private final Set<UUID> gone;
 
+  /** The GUIDs of the objects the catalogue cannot place. */
+  private final Set<UUID> unplaceable;
+
   /** The place of each city and space-station row whose place has lost its object. */
   private final Map<UUID, StationStoragePlaceRow> placeByRow = new HashMap<>();
 
@@ -55,13 +59,14 @@ final class StarmapGonePlaces {
    *
    * @param places the storage places by their city and space-station rows
    * @param guidById the GUIDs of the stored objects by id
-   * @param gone the GUIDs of the objects that left the game
+   * @param absence the objects that left the game and those the catalogue cannot place
    */
   StarmapGonePlaces(
       @NotNull Map<UUID, StationStoragePlaceRow> places,
       @NotNull Map<UUID, UUID> guidById,
-      @NotNull @Unmodifiable Set<UUID> gone) {
-    this.gone = gone;
+      @NotNull P4kStarmapAbsence absence) {
+    this.gone = absence.gone();
+    this.unplaceable = absence.unplaceable();
     places.forEach((row, place) -> {
       UUID guid = guidById.get(place.getLocationId());
       if (guid != null && gone.contains(guid)) {
@@ -84,12 +89,14 @@ final class StarmapGonePlaces {
     }
     Held entry =
         held.computeIfAbsent(
-            place.getLocationId(), _ -> new Held(place, new ArrayList<>(), new TreeSet<>()));
+            place.getLocationId(),
+            _ -> new Held(place, new ArrayList<>(), new TreeSet<>(), new HashSet<>()));
     entry.rows().add(row);
     if (!row.manual()) {
       run.decide(row).found().stream()
           .filter(guid -> !gone.contains(guid))
           .forEach(entry.matches()::add);
+      run.namesakes(row).stream().filter(unplaceable::contains).forEach(entry.doubtful()::add);
     }
     return true;
   }
@@ -107,7 +114,8 @@ final class StarmapGonePlaces {
 
   /**
    * Finds the new object each place follows its station to: the only one its rows match, when it
-   * carries no storage place and no other place matches it.
+   * carries no storage place, no other place matches it and the catalogue can place every other
+   * object of the rows' names.
    *
    * @param carriers the GUIDs of the objects a storage place sits on
    * @return the new object's GUID by place
@@ -135,11 +143,13 @@ final class StarmapGonePlaces {
    * @param place the place
    * @param rows its city and space-station rows, the city first
    * @param matches the GUIDs of the objects the rows match
+   * @param doubtful the GUIDs of the objects of the rows' names the catalogue cannot place
    */
   record Held(
       @NotNull StationStoragePlaceRow place,
       @NotNull List<StarmapPlaceRow> rows,
-      @NotNull Set<UUID> matches) {
+      @NotNull Set<UUID> matches,
+      @NotNull Set<UUID> doubtful) {
 
     /**
      * Returns the object the rows agree on; the link of a row an admin linked stays the admin's.
@@ -148,7 +158,9 @@ final class StarmapGonePlaces {
      */
     @Nullable
     private UUID onlyMatch() {
-      return matches.size() == 1 && rows.stream().noneMatch(StarmapPlaceRow::manual)
+      return matches.size() == 1
+              && matches.containsAll(doubtful)
+              && rows.stream().noneMatch(StarmapPlaceRow::manual)
           ? matches.iterator().next()
           : null;
     }

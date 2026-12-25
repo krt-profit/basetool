@@ -86,17 +86,26 @@ export function questionLabel(o) {
 }
 
 /**
+ * Joins the facts an object has into one line, with a separator between two of them only.
+ *
+ * @param {...(string | null | undefined)} facts the facts, absent ones empty
+ * @returns {string} the line, empty without a fact
+ */
+export function joinFacts(...facts) {
+    return facts.filter(Boolean).join(' · ');
+}
+
+/**
  * Renders an object's type and, when it has one, its star system, each with its label.
  *
  * @param {StarmapObject | StarmapProposal} o the object
  * @returns {KrtHtml} the first line of the object's P4K data
  */
 export function typeAndSystem(o) {
-    const facts = [
+    return krtHtml`<span>${joinFacts(
         o.type ? `${t('type')}: ${o.type}` : '',
         o.starSystem ? `${t('system')}: ${o.starSystem}` : '',
-    ];
-    return krtHtml`<span>${facts.filter(Boolean).join(' · ')}</span>`;
+    )}</span>`;
 }
 
 /**

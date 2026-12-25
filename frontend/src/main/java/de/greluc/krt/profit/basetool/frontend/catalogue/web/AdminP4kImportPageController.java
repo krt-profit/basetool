@@ -141,7 +141,8 @@ public class AdminP4kImportPageController {
    *
    * @param id the preview job to apply
    * @param createItemsAndShips whether the run creates playable items and ships that match no row
-   * @param overrideMassGuard whether a kind is swept even above the mass guard (REQ-P4K-012)
+   * @param overrideMassGuard whether the mass guard releases what the applied preview named as held
+   *     (REQ-P4K-012)
    * @param overrideAppliedBuild whether the run applies the newest applied run's Build again; the
    *     backend refuses that Build without it (REQ-P4K-107)
    * @return {@code 202 Accepted} with the enqueued apply job

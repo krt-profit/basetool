@@ -53,6 +53,15 @@ public interface P4kImportRunRepository extends JpaRepository<P4kImportRun, UUID
   Optional<P4kImportRun> findFirstByOrderByChangeNumberDescAppliedAtDesc();
 
   /**
+   * Returns which of some jobs committed an APPLY.
+   *
+   * @param jobs the job ids
+   * @return the ids of the jobs a run names
+   */
+  @Query("SELECT r.jobId FROM P4kImportRun r WHERE r.jobId IN :jobs")
+  Set<UUID> findJobIdsAmong(@Param("jobs") Collection<UUID> jobs);
+
+  /**
    * Returns the run applied last.
    *
    * @return the latest run, empty before the first run

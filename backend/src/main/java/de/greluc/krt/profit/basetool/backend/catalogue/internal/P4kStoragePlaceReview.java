@@ -99,7 +99,7 @@ public class P4kStoragePlaceReview {
       P4kStarmapObjectDto record = recordByGuid.get(guid);
       if (record == null
           ? absence.gone().contains(guid)
-          : storageStated && !offersStorage(record, tree)) {
+          : storageStated && isStorageRead(record) && !offersStorage(record, tree)) {
         found.add(new P4kRunResolvedCases.Found(guid, REASON));
         context
             .getReport()
@@ -112,9 +112,25 @@ public class P4kStoragePlaceReview {
           KIND,
           List.of(REASON),
           found,
-          guid -> recordByGuid.containsKey(guid) ? storageStated : absence.complete(),
+          guid -> {
+            P4kStarmapObjectDto record = recordByGuid.get(guid);
+            return record == null
+                ? absence.complete()
+                : storageStated && (isStorageRead(record) || offersStorage(record, tree));
+          },
           context.getNow());
     }
+  }
+
+  /**
+   * Whether the catalogue tells whether an object has a storage of its own and a redirect.
+   *
+   * @param record the object's catalogue record
+   * @return {@code false} when it states either and cannot give it
+   */
+  @Contract(pure = true)
+  private static boolean isStorageRead(@NotNull P4kStarmapObjectDto record) {
+    return !record.storage().keepsStored() && !record.storageInventoryGuid().keepsStored();
   }
 
   /**

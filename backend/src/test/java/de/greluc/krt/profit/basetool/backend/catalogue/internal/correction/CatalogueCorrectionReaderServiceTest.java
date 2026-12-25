@@ -29,6 +29,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionRe
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRunRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +51,8 @@ class CatalogueCorrectionReaderServiceTest {
   private static final UUID RECORD = UUID.fromString("8f1e2d3c-4b5a-4697-8a1b-2c3d4e5f6a7b");
   private static final UUID OTHER_RECORD = UUID.fromString("1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e");
   private static final UUID RUN = UUID.fromString("0e3c58b0-4a77-4f42-9d55-3a7c2b0f6a10");
+  private static final Validator VALIDATOR =
+      Validation.buildDefaultValidatorFactory().getValidator();
   private static final Instant MADE = Instant.parse("2026-12-10T08:00:00Z");
 
   @Mock private P4kCorrectionRepository corrections;
@@ -233,7 +237,7 @@ class CatalogueCorrectionReaderServiceTest {
   private Map<UUID, List<CatalogueCorrection>> read(CatalogueCorrectionReader.Kind kind) {
     JsonMapper mapper = JsonMapper.builder().build();
     return new CatalogueCorrectionReaderService(
-            corrections, runs, new P4kCorrectionValues(mapper), mapper)
+            corrections, runs, new P4kCorrectionValues(mapper, VALIDATOR), mapper)
         .appliedCorrections(kind);
   }
 

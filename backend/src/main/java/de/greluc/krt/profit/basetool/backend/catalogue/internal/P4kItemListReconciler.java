@@ -21,53 +21,65 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import jakarta.validation.Validator;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Keeps a table of a list of rows per catalogue item in step with the catalogue's items. Every run,
  * a preview included, reports the values the import cannot read and what it does with the rows the
- * catalogue no longer lists. An APPLY writes only while the catalogue states the lists of every
- * item: it replaces the list of each listed item that changed, keeps the one it cannot read but for
- * what a correction changes, and a complete item kind also removes the lists of items it no longer
- * lists. Removing more rows than the mass guard allows needs the admin's override (REQ-P4K-012);
- * without it those rows stay beside the changed ones. A row kept without the catalogue's
- * confirmation loses its origin (REQ-P4K-085).
+ * catalogue no longer lists.
  *
+ * <p>An APPLY writes an item's list as a whole or not at all (REQ-P4K-003): it writes the one whose
+ * every row and key it reads, while the catalogue states the lists of every item. Any other list
+ * stays, but for the value a correction gives the one stored entry it identifies ({@link
+ * P4kRecordLists}). Removing more rows than the mass guard allows needs the admin's override
+ * (REQ-P4K-012); without it those rows stay beside the written ones. A row kept without the
+ * catalogue's confirmation loses its origin (REQ-P4K-085).
+ *
+ * @param <E> the entry as the catalogue's record holds it
  * @param <R> the values of a row with their origin, compared by all of them
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
-abstract class P4kItemListReconciler<R> {
+abstract class P4kItemListReconciler<E extends Record, R> {
 
   /** The run's entity manager. */
   private final EntityManager entityManager;
 
-  /** The completeness key of the lists, which names the table in the report. */
-  private final String dataset;
+  /** The table. */
+  private final Table<E> table;
 
   /**
-   * What the catalogue says about an item's list.
+   * What names a table and what its lists depend on.
    *
-   * @param rows the rows the item should hold
-   * @param confirmed whether the catalogue states them, rather than the store and a correction
-   * @param corrected whether a correction reached the list, so a row it lacks goes in any case
-   * @param <R> the row type
+   * @param name the name in the report
+   * @param completeness the completeness key of the lists
+   * @param place the place of the list in the catalogue's item, its components joined by {@code .}
+   * @param entry the entries' class
+   * @param outlivesItem whether the rows of an item a complete catalogue does not list stay
+   * @param <E> the entry type
    */
-  record Listing<R>(@NotNull List<R> rows, boolean confirmed, boolean corrected) {}
+  record Table<E extends Record>(
+      @NotNull String name,
+      @NotNull String completeness,
+      @NotNull String place,
+      @NotNull Class<E> entry,
+      boolean outlivesItem) {}
 
   /**
    * What a run changes in the list of one item.
@@ -76,13 +88,15 @@ abstract class P4kItemListReconciler<R> {
    * @param stored the stored rows
    * @param wanted the rows the item should hold
    * @param vanished the stored rows the catalogue no longer lists
+   * @param judged whether the catalogue tells about the stored rows
    * @param <R> the row type
    */
   private record Change<R>(
       @NotNull UUID itemId,
       @NotNull List<R> stored,
       @NotNull List<R> wanted,
-      @NotNull List<R> vanished) {}
+      @NotNull List<R> vanished,
+      boolean judged) {}
 
   /**
    * Reconciles the lists of a run; items must be reconciled first.
@@ -93,16 +107,26 @@ abstract class P4kItemListReconciler<R> {
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     catalogue.items().forEach(item -> report(item, context));
     Map<UUID, List<R>> stored = storedRows();
-    List<Change<R>> changes = changes(catalogue, stored, context);
+    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kSweepOutcome unlistedKept =
+        sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
+    List<Change<R>> changes =
+        changes(catalogue, stored, unlistedKept == null && !table.outlivesItem(), context);
+    boolean complete = isComplete(catalogue.head());
+    int known = stored.values().stream().mapToInt(List::size).sum();
+    int vanished = changes.stream().mapToInt(change -> change.vanished().size()).sum();
+    int unjudged =
+        changes.stream()
+            .filter(change -> !change.judged())
+            .mapToInt(change -> change.stored().size())
+            .sum();
+    P4kTableSweep.Rows rows = new P4kTableSweep.Rows(known, vanished, unjudged);
     boolean removes =
-        new P4kTableSweep(catalogue.head(), context)
-            .removes(
-                dataset,
-                dataset,
-                stored.values().stream().mapToInt(List::size).sum(),
-                changes.stream().mapToInt(change -> change.vanished().size()).sum());
+        complete
+            ? sweep.removesListed(table.name(), unlistedKept, rows)
+            : sweep.removes(table.name(), table.completeness(), rows);
     if (context.isApply()) {
-      write(changes, catalogue.head().isComplete(dataset), removes);
+      write(changes, complete, removes);
     }
   }
 
@@ -111,6 +135,7 @@ abstract class P4kItemListReconciler<R> {
    *
    * @param catalogue the catalogue
    * @param stored the stored rows by item
+   * @param unlistedGo whether the rows of an item the catalogue does not list are gone
    * @param context the run
    * @return one change per listed item and per item with rows the catalogue does not list
    */
@@ -118,31 +143,91 @@ abstract class P4kItemListReconciler<R> {
   private List<Change<R>> changes(
       @NotNull P4kCatalogue catalogue,
       @NotNull Map<UUID, List<R>> stored,
+      boolean unlistedGo,
       @NotNull P4kImportContext context) {
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     List<Change<R>> changes = new ArrayList<>();
     Set<UUID> listed = new HashSet<>();
     for (P4kItemDto item : catalogue.items()) {
       UUID itemId = items.id(item.guid());
-      if (itemId == null || !listed.add(itemId)) {
-        continue;
+      if (itemId != null && listed.add(itemId)) {
+        changes.add(
+            change(
+                itemId,
+                item,
+                stored.getOrDefault(itemId, List.of()),
+                context.corrections(P4kKind.ITEM, item.guid())));
       }
-      List<R> current = stored.getOrDefault(itemId, List.of());
-      Listing<R> listing = listing(item, current, context.corrections(P4kKind.ITEM, item.guid()));
-      List<R> wanted = listing.confirmed() ? listing.rows() : withoutOrigins(listing.rows());
-      List<R> vanished = listing.corrected() ? List.of() : without(current, wanted);
-      changes.add(new Change<>(itemId, current, wanted, vanished));
     }
-    boolean itemsListed = catalogue.head().isComplete(P4kKind.ITEM) && !catalogue.items().isEmpty();
     stored.forEach((itemId, current) -> {
       if (!listed.contains(itemId)) {
         changes.add(
-            itemsListed
-                ? new Change<>(itemId, current, List.of(), current)
-                : new Change<>(itemId, current, withoutOrigins(current), List.of()));
+            unlistedGo
+                ? new Change<>(itemId, current, List.of(), current, true)
+                : new Change<>(itemId, current, withoutOrigins(current), List.of(), false));
       }
     });
     return changes;
+  }
+
+  /**
+   * Compares the stored list of an item with the catalogue's.
+   *
+   * @param itemId the item
+   * @param item the corrected catalogue item
+   * @param stored the stored rows
+   * @param corrections the corrections the run laid over the item
+   * @return the change
+   */
+  @NotNull
+  private Change<R> change(
+      @NotNull UUID itemId,
+      @NotNull P4kItemDto item,
+      @NotNull List<R> stored,
+      @NotNull P4kRecordCorrections corrections) {
+    List<R> uncorrected = corrections.raw() instanceof P4kItemDto raw ? rows(raw) : rows(item);
+    List<R> read = rows(item);
+    if (uncorrected == null || read == null) {
+      List<E> kept = corrections.kept(table.place(), table.entry(), itemId);
+      List<R> rows = kept == null ? withoutOrigins(stored) : unattestedRows(kept);
+      return new Change<>(itemId, stored, rows, List.of(), false);
+    }
+    return new Change<>(
+        itemId, stored, read, vanished(stored, read, removed(uncorrected, read)), true);
+  }
+
+  /**
+   * Lists the keys of the entries the corrections of an item removed from its list.
+   *
+   * @param uncorrected the list as the catalogue states it
+   * @param read the corrected list
+   * @return the key of each entry only the first list has
+   */
+  @NotNull
+  private List<Object> removed(@NotNull List<R> uncorrected, @NotNull List<R> read) {
+    List<Object> removed = new ArrayList<>();
+    uncorrected.forEach(row -> removed.add(key(entry(row))));
+    read.forEach(row -> removed.remove(key(entry(row))));
+    return removed;
+  }
+
+  /**
+   * Lists the stored rows the catalogue no longer lists. A row stored alike is still there; the
+   * others are counted per key, so of two entries with one key a single one can vanish.
+   *
+   * @param stored the stored rows
+   * @param read the catalogue's rows
+   * @param removed the keys of the entries a correction removed, which do not count
+   * @return the vanished rows in stored order
+   */
+  @NotNull
+  private List<R> vanished(
+      @NotNull List<R> stored, @NotNull List<R> read, @NotNull List<Object> removed) {
+    List<E> open = new ArrayList<>(read.stream().map(this::entry).toList());
+    List<R> changed = stored.stream().filter(row -> !open.remove(entry(row))).toList();
+    List<Object> keys = new ArrayList<>(removed);
+    open.forEach(entry -> keys.add(key(entry)));
+    return changed.stream().filter(row -> !keys.remove(key(entry(row)))).toList();
   }
 
   /**
@@ -163,13 +248,15 @@ abstract class P4kItemListReconciler<R> {
       if (!change.stored().isEmpty()) {
         outdated.add(change.itemId());
       }
-      rows.forEach(row -> fresh.add(entity(change.itemId(), row)));
+      for (int position = 0; position < rows.size(); position++) {
+        fresh.add(entity(change.itemId(), position, rows.get(position)));
+      }
     }
     P4kLinkDiff.inChunks(outdated, this::deleteByItems);
     P4kRowBatches.persist(entityManager, fresh);
     log.info(
         "P4K {} stored: rows of {} items deleted, {} rows written",
-        dataset,
+        table.name(),
         outdated.size(),
         fresh.size());
   }
@@ -179,7 +266,7 @@ abstract class P4kItemListReconciler<R> {
    *
    * @param change the item's change
    * @param removes whether the rows the catalogue no longer lists go
-   * @return the rows in their order
+   * @return the rows in their order, a written one before a kept one of the same key
    */
   @NotNull
   private List<R> settled(@NotNull Change<R> change, boolean removes) {
@@ -203,22 +290,94 @@ abstract class P4kItemListReconciler<R> {
         .toList();
   }
 
-  /**
-   * Returns the rows whose key another list lacks.
-   *
-   * @param rows the rows
-   * @param others the other list
-   * @return the rows only the first list has
-   */
-  @NotNull
-  private List<R> without(@NotNull List<R> rows, @NotNull List<R> others) {
-    Set<Object> keys = others.stream().map(this::key).collect(Collectors.toSet());
-    return rows.stream().filter(row -> !keys.contains(key(row))).toList();
-  }
-
   @NotNull
   private List<R> withoutOrigins(@NotNull List<R> rows) {
     return rows.stream().map(this::unattested).toList();
+  }
+
+  /**
+   * Returns the place of the list in the catalogue's item.
+   *
+   * @return its components joined by {@code .}
+   */
+  @NotNull
+  final String place() {
+    return table.place();
+  }
+
+  /**
+   * Whether the catalogue states the lists of every item.
+   *
+   * @param head the catalogue's head
+   * @return {@code true} when the lists' completeness key is complete
+   */
+  final boolean isComplete(@NotNull P4kCatalogueHead head) {
+    return head.isComplete(table.completeness());
+  }
+
+  /**
+   * Reads the stored entries of one item.
+   *
+   * @param itemId the item
+   * @return the entries in their order
+   */
+  @NotNull
+  final List<Record> storedEntries(@NotNull UUID itemId) {
+    return storedRows(itemId).stream().<Record>map(this::entry).toList();
+  }
+
+  /**
+   * Returns what tells an entry of the list apart.
+   *
+   * @param entry an entry of the catalogue's list or of {@link #storedEntries}
+   * @return its key
+   */
+  @NotNull
+  final Object keyOf(@NotNull Record entry) {
+    return key(table.entry().cast(entry));
+  }
+
+  /**
+   * Whether the table keeps a row for an entry.
+   *
+   * @param entry an entry of the catalogue's list
+   * @return {@code false} for an entry that states nothing to store
+   */
+  final boolean stores(@NotNull Record entry) {
+    return isStored(table.entry().cast(entry));
+  }
+
+  /**
+   * Counts what keeps the table from storing a list: the constraints its entries break and the
+   * entries that exclude each other.
+   *
+   * @param entries the entries
+   * @param validator checks an entry against the constraints of its class
+   * @return the number of findings, {@code 0} for a list the table can store
+   */
+  final int refusals(@NotNull List<Record> entries, @NotNull Validator validator) {
+    int broken = entries.stream().mapToInt(entry -> validator.validate(entry).size()).sum();
+    return broken + conflicts(entries.stream().map(table.entry()::cast).toList());
+  }
+
+  /**
+   * Whether an entry has a row of its own.
+   *
+   * @param entry the entry
+   * @return {@code true} unless the table leaves such an entry out
+   */
+  boolean isStored(@NotNull E entry) {
+    return true;
+  }
+
+  /**
+   * Counts the entries of a list the table cannot store beside the others.
+   *
+   * @param entries the entries
+   * @return their number
+   */
+  int conflicts(@NotNull List<E> entries) {
+    return 0;
   }
 
   /**
@@ -230,17 +389,40 @@ abstract class P4kItemListReconciler<R> {
   abstract void report(@NotNull P4kItemDto item, @NotNull P4kImportContext context);
 
   /**
-   * Reads an item's list. One the import cannot read is the stored list, corrected where a
-   * correction reaches it.
+   * Reads the list a catalogue item states.
    *
-   * @param item the corrected catalogue item
-   * @param stored the stored rows
-   * @param corrections the corrections the run laid over the item
-   * @return the rows in their order
+   * @param item the catalogue item
+   * @return the rows in their order, or {@code null} when a row, a key or a value cannot be read
+   */
+  @Nullable
+  abstract List<R> rows(@NotNull P4kItemDto item);
+
+  /**
+   * Returns a row as the catalogue states it.
+   *
+   * @param row the row
+   * @return the entry
    */
   @NotNull
-  abstract Listing<R> listing(
-      @NotNull P4kItemDto item, @NotNull List<R> stored, @NotNull P4kRecordCorrections corrections);
+  abstract E entry(@NotNull R row);
+
+  /**
+   * Returns the rows of a corrected list the catalogue does not confirm.
+   *
+   * @param entries the entries
+   * @return the rows without an origin, in their order
+   */
+  @NotNull
+  abstract List<R> unattestedRows(@NotNull List<E> entries);
+
+  /**
+   * Returns what tells the entries of an item apart; the catalogue may repeat a key.
+   *
+   * @param entry the entry
+   * @return its key
+   */
+  @NotNull
+  abstract Object key(@NotNull E entry);
 
   /**
    * Reads the stored rows.
@@ -251,22 +433,22 @@ abstract class P4kItemListReconciler<R> {
   abstract Map<UUID, List<R>> storedRows();
 
   /**
-   * Sorts the rows of an item.
+   * Reads the stored rows of one item.
+   *
+   * @param itemId the item
+   * @return the rows in their order
+   */
+  @NotNull
+  abstract List<R> storedRows(@NotNull UUID itemId);
+
+  /**
+   * Sorts the rows of an item, those of one key in the given order.
    *
    * @param rows the rows
    * @return the rows in their order
    */
   @NotNull
   abstract List<R> ordered(@NotNull List<R> rows);
-
-  /**
-   * Returns what tells the rows of an item apart.
-   *
-   * @param row the row
-   * @return its key
-   */
-  @NotNull
-  abstract Object key(@NotNull R row);
 
   /**
    * Returns a row without its origin.
@@ -281,11 +463,12 @@ abstract class P4kItemListReconciler<R> {
    * Creates the stored form of a row.
    *
    * @param itemId the item
+   * @param position the row's place in the item's list
    * @param row the values
    * @return the entity, not yet persisted
    */
   @NotNull
-  abstract Object entity(@NotNull UUID itemId, @NotNull R row);
+  abstract Object entity(@NotNull UUID itemId, int position, @NotNull R row);
 
   /**
    * Deletes every row of some items.

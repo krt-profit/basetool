@@ -143,9 +143,11 @@ class P4kReducedCellsTest {
         json(
             "["
                 + cell("'" + GUID + "'", false)
-                + ",{'guid':'x','status':'dangling'},{'kind':'record','value':'y'}]");
+                + ",{'guid':'x','status':'dangling'},{'kind':'record','value':'"
+                + GUID
+                + "'}]");
 
-    assertThat(P4kReducedCells.links(links)).containsExactly(GUID, null, "y");
+    assertThat(P4kReducedCells.links(links)).containsExactly(GUID, null, GUID);
     assertThat(P4kReducedCells.links(json("'" + GUID + "'"))).isNull();
   }
 
@@ -213,6 +215,31 @@ class P4kReducedCellsTest {
         .isEqualTo(P4kSourced.absent());
     assertThat(P4kReducedCells.sourcedLink(json("{'guid':'" + GUID + "','status':'dangling'}")))
         .isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aLinkWhoseTextIsNoGuid_cannotBeRead() {
+    P4kSourced<String> unreadable = P4kSourced.missing(P4kGap.UNREADABLE);
+
+    assertThat(P4kReducedCells.sourcedLink(json(cell("'Aurora'", false)))).isEqualTo(unreadable);
+    assertThat(P4kReducedCells.sourcedLink(json("{'guid':'1-2-3-4-5','status':'present'}")))
+        .isEqualTo(unreadable);
+    assertThat(P4kReducedCells.link(json("{'guid':'1-2-3-4-5','status':'present'}"))).isNull();
+    assertThat(P4kReducedCells.links(json("['Aurora']"))).containsExactly((String) null);
+  }
+
+  @Test
+  void aTextUnderAGuidField_thatIsNoGuid_isAnUnreadableCell() {
+    assertThat(
+            P4kReducedCells.unreadable(
+                json(
+                    "{'macro':"
+                        + cell("{'guid':" + cell("'Aurora'", false) + ",'name':'Aurora'}", false)
+                        + ",'ownerGuid':'1-2-3-4-5','itemGuid':'"
+                        + GUID
+                        + "','otherGuid':null}"),
+                "row"))
+        .containsExactly("row.macro.guid", "row.ownerGuid");
   }
 
   @Test

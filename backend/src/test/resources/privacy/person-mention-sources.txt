@@ -283,6 +283,7 @@ exempt-column|p4k_correction.last_seen_raw_value
 exempt-column|p4k_correction.raw_value
 exempt-column|p4k_correction.source
 exempt-column|p4k_import_job.error_message
+exempt-column|p4k_import_job.failure_reason
 exempt-column|p4k_import_job.kind
 exempt-column|p4k_import_job.result_json
 exempt-column|p4k_import_job.source_filename

@@ -1465,6 +1465,18 @@ val testCatalogueAdminJs =
     )
   }
 
+val testP4kJobPollJs =
+  registerNodeScriptTest(
+    "testP4kJobPollJs",
+    "Tests of the P4K import's job poll: when it reads the list, what ends it and which answer counts.",
+    "scripts/p4k-job-poll.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/p4k-job-poll.js"),
+    )
+  }
+
 val testShipTypePickerJs =
   registerNodeScriptTest(
     "testShipTypePickerJs",
@@ -2121,6 +2133,7 @@ tasks.named("check").configure {
     testBlueprintWeaponModesJs,
     testBlueprintQualityRequestJs,
     testCatalogueAdminJs,
+    testP4kJobPollJs,
     testShipTypePickerJs,
     testListFilterJs,
     testLocationFilterJs,

@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -48,6 +49,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -257,6 +260,31 @@ class P4kStoragePlaceFollowTest {
     assertThat(cases()).isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"type", "parent", "position"})
+  void aNamesakeTheCatalogueCannotReadFully_movesNothing_andOpensOneCase(String field) {
+    UUID placeId = placeOnCity();
+    ObjectNode root = nodes(lorville(NEXT), lorville(TWIN));
+    boolean placed = "position".equals(field);
+    P4kReducedRecords.row(
+            root,
+            placed ? P4kReducedRecords.STARMAP_PLACEMENTS : P4kReducedRecords.STARMAP_OBJECTS,
+            placed ? "objectGuid" : "guid",
+            TWIN.toString())
+        .set(field, P4kCells.withState("unreadable"));
+
+    runs.apply(
+        P4kTestCatalogues.bytes(P4kTestCatalogues.withSelection(root, INVENTORIES, "explicit")),
+        false);
+
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(OLD);
+    assertThat(moves()).isEmpty();
+    assertThat(cases())
+        .singleElement()
+        .extracting(P4kReviewCase::getReason)
+        .isEqualTo(P4kReviewReason.STARMAP_LINK_PROTECTED);
+  }
+
   @Test
   void aCityWithoutASuccessor_opensTheStorageCaseOnly() {
     UUID placeId = placeOnCity();
@@ -354,6 +382,24 @@ class P4kStoragePlaceFollowTest {
     UUID placeId = placeOnCity();
 
     runs.apply(partialTree(lorville(NEXT)), false);
+
+    StarmapObject object = objectRepository.findById(placeId).orElseThrow();
+    assertThat(object.getP4kUuid()).isEqualTo(OLD);
+    assertThat(object.getP4kDeletedAt()).isNull();
+    assertThat(moves()).isEmpty();
+    assertThat(cases())
+        .extracting(P4kReviewCase::getReason)
+        .doesNotContain(P4kReviewReason.STORAGE_REGISTRATION_GONE);
+  }
+
+  @Test
+  void anObjectWithoutAReadableGuid_movesNothing_andOpensNoStorageCase() {
+    UUID placeId = placeOnCity();
+    ObjectNode root = nodes(lorville(NEXT), child(DISTRICT, NEXT));
+    P4kReducedRecords.row(root, P4kReducedRecords.STARMAP_OBJECTS, "guid", DISTRICT.toString())
+        .set("guid", P4kCells.withState("unreadable"));
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
 
     StarmapObject object = objectRepository.findById(placeId).orElseThrow();
     assertThat(object.getP4kUuid()).isEqualTo(OLD);
