@@ -50,7 +50,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
 public record TradeRouteProperties(
-    @DefaultValue @NotNull @Valid Limits limits,
+    @DefaultValue @NotNull @Valid StopLimits limits,
     @DefaultValue @NotNull @Valid Availability availability,
     @DefaultValue @NotNull @Valid Snapshot snapshot,
     @DefaultValue @NotNull @Valid RouteTimeSettings time,
@@ -94,7 +94,7 @@ public record TradeRouteProperties(
    * @param search the most stops a search plans
    * @param route the most stops any route holds, through editing, stored or flown
    */
-  public record Limits(
+  public record StopLimits(
       @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int search,
       @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int route) {
 

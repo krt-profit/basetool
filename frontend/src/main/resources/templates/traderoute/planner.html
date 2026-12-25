@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{traderoute.planner.title} + ' - ' + ${appTitle}">Routenplaner - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+<th:block th:replace="~{traderoute/fragments/route-links :: routeLinks}"></th:block>
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.materials', titleText=#{traderoute.planner.title}, count=null, actions=~{::planner-actions})}">
+        <th:block th:ref="planner-actions">
+            <a class="btn btn-ghost" th:href="@{/trade-routes/routes}" data-testid="route-saved-link"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-save"/></svg> <span th:text="#{traderoute.planner.saved}">Gespeicherte Routen</span> <span class="count-badge count-badge--sm" id="route-saved-count" hidden></span></a>
+            <button type="button" class="btn btn-ghost" id="route-code" data-testid="route-code"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-external-link"/></svg> <span th:text="#{traderoute.planner.code}">Code &ouml;ffnen</span></button>
+        </th:block>
+    </th:block>
+
+    <p class="krt-loading-indicator" id="route-loading"><span class="krt-spinner" aria-hidden="true"></span> <span th:text="#{traderoute.planner.loading}">Auswahl wird geladen &hellip;</span></p>
+    <div class="alert alert-danger route-status" id="route-lost" role="alert" hidden>
+        <span th:text="#{traderoute.planner.lost}">Die Auswahl l&auml;sst sich gerade nicht laden.</span>
+        <button type="button" class="btn btn-outline" id="route-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
+    </div>
+    <div id="route-planner" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-saved-route="${savedRoute}">
+    <div class="route-columns" id="route-content" hidden>
+        <aside class="route-columns__request">
+            <th:block th:replace="~{traderoute/fragments/route-form :: requestForm}"></th:block>
+        </aside>
+        <section class="route-columns__result">
+            <div class="route-source" id="route-source" hidden data-testid="route-source"></div>
+            <div class="alert alert-info route-status" id="route-status" role="status" hidden data-testid="route-status"></div>
+            <div class="alert alert-info route-status" id="route-news" role="status" hidden data-testid="route-news"></div>
+            <div id="route-result" class="route-result" data-testid="route-result"></div>        </section>
+    </div>
+    </div>
+
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: saveDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: shareDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: codeDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: timesDialog}"></th:block>
+</main>
+</th:block>
+
+<th:block th:fragment="pageTail">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/trade-routes-planner.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

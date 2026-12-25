@@ -44,7 +44,7 @@ class TradeRoutePropertiesTest {
   void bothLimitsDefaultToTenStops() {
     TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
 
-    assertThat(defaults.limits()).isEqualTo(new TradeRouteProperties.Limits(10, 10));
+    assertThat(defaults.limits()).isEqualTo(new TradeRouteProperties.StopLimits(10, 10));
   }
 
   @Test
@@ -75,7 +75,7 @@ class TradeRoutePropertiesTest {
         .withPropertyValues("traderoute.limits.search=5", "traderoute.limits.route=5")
         .run(context ->
             assertThat(context.getBean(TradeRouteProperties.class).limits())
-                .isEqualTo(new TradeRouteProperties.Limits(5, 5)));
+                .isEqualTo(new TradeRouteProperties.StopLimits(5, 5)));
   }
 
   @Test

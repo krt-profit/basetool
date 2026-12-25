@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="requestForm" class="card route-request" id="route-request" data-testid="route-request">
+    <div class="card-head">
+        <h2 class="card-title" th:text="#{traderoute.form.title}">Anfrage</h2>
+        <button type="button" class="btn btn-ghost btn-xs route-request__open" id="route-reset" data-testid="route-reset" th:text="#{traderoute.form.reset}">Zur&uuml;cksetzen</button>
+        <button type="button" class="btn btn-ghost btn-xs route-request__open route-request__fold" data-route-box="close" aria-controls="route-request-body" aria-expanded="true" th:text="#{traderoute.form.collapse}">Einklappen</button>
+    </div>
+    <p class="route-request__line"><span data-route-line></span> <button type="button" class="btn btn-ghost btn-xs" data-route-box="open" aria-controls="route-request-body" aria-expanded="false" data-testid="route-expand" th:text="#{traderoute.form.expand}">Aufklappen</button></p>
+    <div class="route-request__body" id="route-request-body">
+        <details class="route-group" data-route-group="ships" open>
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.ships}">ships</span> <span class="route-group__summary" data-route-summary="ships"></span></summary>
+            <div class="route-group__body">
+                <div data-route-ships></div>
+                <div class="form-group"><label class="form-label" for="route-add-type" th:text="#{traderoute.page.ships.addType}">Katalogtyp</label><select id="route-add-type" data-route-add="type" disabled></select></div>
+                <div class="form-group"><label class="form-label" for="route-add-own" th:text="#{traderoute.page.ships.addOwn}">Hangarschiff</label><select id="route-add-own" data-route-add="own" disabled></select></div>
+            </div>
+        </details>
+        <details class="route-group" data-route-group="route" open>
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.route}">route</span> <span class="route-group__summary" data-route-summary="route"></span></summary>
+            <div class="route-group__body">
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.stops}">Stopps</legend><div class="krt-segmented" data-route-stops></div>
+                    <p class="form-hint" data-route-long hidden></p><p class="form-hint" data-route-later></p></fieldset>
+                <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="roundTrip"><span th:text="#{traderoute.form.roundTrip}">traderoute.form.roundTrip</span></label>
+                <div class="form-group"><label class="form-label" for="route-start" th:text="#{traderoute.form.start}">Start</label><select id="route-start" data-route-end="start" disabled></select></div>
+                <div class="form-group" data-route-end-field><label class="form-label" for="route-end" th:text="#{traderoute.form.end}">Ende</label><select id="route-end" data-route-end="end" disabled></select></div>
+                <p class="form-hint" data-route-end-back hidden><span th:text="#{traderoute.form.end}">Ende</span>: <span th:text="#{traderoute.form.end.back}">zur&uuml;ck zum Start</span></p>
+            </div>
+        </details>
+        <details class="route-group" data-route-group="objective" open>
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.objective}">objective</span> <span class="route-group__summary" data-route-summary="objective"></span></summary>
+            <div class="route-group__body">
+                <div class="krt-segmented krt-segmented--stack" role="group" th:aria-label="#{traderoute.page.group.objective}">
+                    <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="objective" data-value="PROFIT_PER_HOUR" th:text="#{traderoute.page.objective.PROFIT_PER_HOUR}">PROFIT_PER_HOUR</button>
+                    <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="objective" data-value="MAX_PROFIT" th:text="#{traderoute.page.objective.MAX_PROFIT}">MAX_PROFIT</button>
+                    <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="objective" data-value="FASTEST" th:text="#{traderoute.page.objective.FASTEST}">FASTEST</button></div>
+                <p class="form-hint" data-route-timeless hidden th:text="#{traderoute.form.timeless}">Ohne Antrieb keine Flugzeiten.</p>
+                <div class="form-group" data-route-time-limit><label class="form-label" for="route-time-limit" th:text="#{traderoute.form.timeLimit}">traderoute.form.timeLimit</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-time-limit" data-route-number="timeLimitMinutes" min="1" th:placeholder="#{traderoute.form.optional}"></div>
+                <div class="form-group" data-route-minimum-profit><label class="form-label" for="route-minimum-profit" th:text="#{traderoute.form.minimumProfit}">traderoute.form.minimumProfit</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-minimum-profit" data-route-number="minimumProfit" min="1"></div>
+            </div>
+        </details>
+        <details class="route-group" data-route-group="places">
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.places}">places</span> <span class="route-group__summary" data-route-summary="places"></span></summary>
+            <div class="route-group__body">
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.systems}">traderoute.form.systems</legend><div class="route-toggles" data-route-systems="places.starSystemIds"></div><p class="form-hint" th:text="#{traderoute.form.systems.hint}">traderoute.form.systems.hint</p></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.kinds}">traderoute.form.kinds</legend><div class="route-toggles"><button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="SPACE_STATION" th:text="#{traderoute.page.kind.SPACE_STATION}">SPACE_STATION</button>
+                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="CITY" th:text="#{traderoute.page.kind.CITY}">CITY</button>
+                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="OUTPOST" th:text="#{traderoute.page.kind.OUTPOST}">OUTPOST</button>
+                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="OTHER" th:text="#{traderoute.page.kind.OTHER}">OTHER</button></div></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.modes}">traderoute.form.modes</legend><div class="route-toggles"><button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="AUTO_LOAD" th:text="#{traderoute.page.mode.AUTO_LOAD}">AUTO_LOAD</button>
+                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="LOADING_DOCK" th:text="#{traderoute.page.mode.LOADING_DOCK}">LOADING_DOCK</button>
+                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="FREIGHT_ELEVATOR" th:text="#{traderoute.page.mode.FREIGHT_ELEVATOR}">FREIGHT_ELEVATOR</button></div></fieldset>
+                <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="places.refuellingOnly"><span th:text="#{traderoute.form.refuelling}">traderoute.form.refuelling</span></label>
+                <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="places.armisticeOnly"><span th:text="#{traderoute.form.armistice}">traderoute.form.armistice</span></label>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.monitoring}">&Uuml;berwachung</legend><div class="krt-segmented">
+                    <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="places.monitoring" data-value="ANY" th:text="#{traderoute.form.monitoring.ANY}">ANY</button>
+                    <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="places.monitoring" data-value="MONITORED" th:text="#{traderoute.form.monitoring.MONITORED}">MONITORED</button>
+                    <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="places.monitoring" data-value="UNMONITORED" th:text="#{traderoute.form.monitoring.UNMONITORED}">UNMONITORED</button></div></fieldset>
+            </div>
+        </details>
+        <details class="route-group" data-route-group="terminals">
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.terminals}">terminals</span> <span class="route-group__summary" data-route-summary="terminals"></span></summary>
+            <div class="route-group__body">
+                <div class="form-group"><label class="form-label" for="route-pick-forced" th:text="#{traderoute.form.forced}">traderoute.form.forced</label>
+                    <select id="route-pick-forced" data-route-pick="forced" disabled></select>
+                    <ul class="chip-picker__chips route-chips" data-route-chips="forced"></ul></div>
+                <div class="form-group"><label class="form-label" for="route-pick-excluded" th:text="#{traderoute.form.excluded}">traderoute.form.excluded</label>
+                    <select id="route-pick-excluded" data-route-pick="excluded" disabled></select>
+                    <ul class="chip-picker__chips route-chips" data-route-chips="excluded"></ul></div>
+            </div>
+        </details>
+        <details class="route-group" data-route-group="jumps">
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.jumps}">jumps</span> <span class="route-group__summary" data-route-summary="jumps"></span></summary>
+            <div class="route-group__body">
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.connections}">traderoute.form.connections</legend><div class="route-toggles" data-route-connections></div></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.avoidedSystems}">traderoute.form.avoidedSystems</legend><div class="route-toggles" data-route-systems="avoided.starSystemIds"></div><p class="form-hint" th:text="#{traderoute.form.avoided.hint}">traderoute.form.avoided.hint</p></fieldset>
+            </div>
+        </details>
+        <details class="route-group" data-route-group="commodities">
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.commodities}">commodities</span> <span class="route-group__summary" data-route-summary="commodities"></span></summary>
+            <div class="route-group__body">
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.categories}">traderoute.form.categories</legend><div class="route-toggles" data-route-categories></div><p class="form-hint" th:text="#{traderoute.form.systems.hint}">traderoute.form.systems.hint</p></fieldset>
+                <div class="form-group"><label class="form-label" for="route-pick-included" th:text="#{traderoute.form.included}">traderoute.form.included</label>
+                    <select id="route-pick-included" data-route-pick="included" disabled></select>
+                    <ul class="chip-picker__chips route-chips" data-route-chips="included"></ul></div>
+                <div class="form-group"><label class="form-label" for="route-pick-banned" th:text="#{traderoute.form.banned}">traderoute.form.banned</label>
+                    <select id="route-pick-banned" data-route-pick="banned" disabled></select>
+                    <ul class="chip-picker__chips route-chips" data-route-chips="banned"></ul></div>
+                <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="commodities.illegalAllowed"><span th:text="#{traderoute.form.illegal}">traderoute.form.illegal</span></label>
+                <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="commodities.warningAllowed"><span th:text="#{traderoute.form.warning}">traderoute.form.warning</span></label>
+            </div>
+        </details>
+        <details class="route-group" data-route-group="offers">
+            <summary><span class="route-group__name" th:text="#{traderoute.page.group.offers}">offers</span> <span class="route-group__summary" data-route-summary="offers"></span></summary>
+            <div class="route-group__body">
+                <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="offers.probablyAvailableOnly"><span th:text="#{traderoute.form.available}">traderoute.form.available</span></label>
+                <div class="form-group"><label class="form-label" for="route-max-danger" th:text="#{traderoute.form.danger}">traderoute.form.danger</label><select id="route-max-danger" data-route-number="offers.maxDanger"><option value="" th:text="#{traderoute.form.any}">egal</option><option value="0.5" th:text="${#numbers.formatDecimal(0.5, 1, 1, 'DEFAULT')}">0.5</option><option value="1" th:text="${#numbers.formatDecimal(1, 1, 1, 'DEFAULT')}">1</option><option value="1.5" th:text="${#numbers.formatDecimal(1.5, 1, 1, 'DEFAULT')}">1.5</option><option value="2" th:text="${#numbers.formatDecimal(2, 1, 1, 'DEFAULT')}">2</option><option value="2.5" th:text="${#numbers.formatDecimal(2.5, 1, 1, 'DEFAULT')}">2.5</option><option value="3" th:text="${#numbers.formatDecimal(3, 1, 1, 'DEFAULT')}">3</option><option value="3.5" th:text="${#numbers.formatDecimal(3.5, 1, 1, 'DEFAULT')}">3.5</option><option value="4" th:text="${#numbers.formatDecimal(4, 1, 1, 'DEFAULT')}">4</option><option value="4.5" th:text="${#numbers.formatDecimal(4.5, 1, 1, 'DEFAULT')}">4.5</option><option value="5" th:text="${#numbers.formatDecimal(5, 1, 1, 'DEFAULT')}">5</option></select></div>
+                <div class="form-group"><label class="form-label" for="route-max-bugs" th:text="#{traderoute.form.bugs}">traderoute.form.bugs</label><select id="route-max-bugs" data-route-number="offers.maxBugs"><option value="" th:text="#{traderoute.form.any}">egal</option><option value="0.5" th:text="${#numbers.formatDecimal(0.5, 1, 1, 'DEFAULT')}">0.5</option><option value="1" th:text="${#numbers.formatDecimal(1, 1, 1, 'DEFAULT')}">1</option><option value="1.5" th:text="${#numbers.formatDecimal(1.5, 1, 1, 'DEFAULT')}">1.5</option><option value="2" th:text="${#numbers.formatDecimal(2, 1, 1, 'DEFAULT')}">2</option><option value="2.5" th:text="${#numbers.formatDecimal(2.5, 1, 1, 'DEFAULT')}">2.5</option><option value="3" th:text="${#numbers.formatDecimal(3, 1, 1, 'DEFAULT')}">3</option><option value="3.5" th:text="${#numbers.formatDecimal(3.5, 1, 1, 'DEFAULT')}">3.5</option><option value="4" th:text="${#numbers.formatDecimal(4, 1, 1, 'DEFAULT')}">4</option><option value="4.5" th:text="${#numbers.formatDecimal(4.5, 1, 1, 'DEFAULT')}">4.5</option><option value="5" th:text="${#numbers.formatDecimal(5, 1, 1, 'DEFAULT')}">5</option></select></div>
+                <div class="form-group"><label class="form-label" for="route-min-availability" th:text="#{traderoute.form.availability}">traderoute.form.availability</label><select id="route-min-availability" data-route-number="offers.minAvailabilityPercent"><option value="" th:text="#{traderoute.form.any}">egal</option><option value="10">10 %</option><option value="20">20 %</option><option value="30">30 %</option><option value="40">40 %</option><option value="50">50 %</option><option value="60">60 %</option><option value="70">70 %</option><option value="80">80 %</option><option value="90">90 %</option><option value="100">100 %</option></select></div>
+                <p class="form-hint" th:text="#{traderoute.form.ratings.hint}">traderoute.form.ratings.hint</p>
+                <div class="form-group"><label class="form-label" for="route-planned-runs" th:text="#{traderoute.form.runs}">traderoute.form.runs</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-planned-runs" data-route-number="plannedRuns" min="1" max="100" data-route-empty="1"></div>
+            </div>
+        </details>
+    </div>
+    <div class="route-request__foot">
+        <button type="button" class="btn btn--cta" id="route-search" data-testid="route-search" th:text="#{traderoute.form.search}">Route berechnen</button>
+        <button type="button" class="btn btn-ghost" id="route-times" data-testid="route-times" th:text="#{traderoute.form.times}">Meine Stoppzeiten</button>
+    </div>
+</div>
+</body>
+</html>

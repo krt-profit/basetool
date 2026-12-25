@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{traderoute.shared.title} + ' - ' + ${appTitle}">Routenplaner - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+<th:block th:replace="~{traderoute/fragments/route-links :: routeLinks}"></th:block>
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <div id="route-shared" th:data-code="${shareCode}" th:data-live-sync-topic="${routesLiveSyncTopic}">
+    <div class="page-head">
+        <div class="page-head__main">
+            <a class="page-eyebrow" th:href="@{/trade-routes}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-left"/></svg><span th:text="#{traderoute.planner.title}">Routenplaner</span></a>
+            <div class="page-title"><h1 id="route-title" th:text="#{traderoute.shared.title}">Geteilte Route</h1> <span class="chip chip--data" th:text="#{traderoute.shared.title}">Geteilte Route</span></div>
+        </div>
+    </div>
+
+    <p class="krt-loading-indicator" id="route-loading"><span class="krt-spinner" aria-hidden="true"></span> <span th:text="#{traderoute.planner.loading}">Auswahl wird geladen &hellip;</span></p>
+    <div class="alert alert-danger route-status" id="route-lost" role="alert" hidden>
+        <span th:text="#{traderoute.planner.lost}">Die Auswahl l&auml;sst sich gerade nicht laden.</span>
+        <button type="button" class="btn btn-outline" id="route-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
+    </div>
+    <div class="route-columns" id="route-content" hidden>
+        <aside class="route-columns__request card" aria-labelledby="route-facts-title">
+            <h2 class="card-title" id="route-facts-title" th:text="#{traderoute.shared.facts}">&Uuml;ber diese Route</h2>
+            <dl class="kv-list">
+                <dt th:text="#{traderoute.share.code}">Code</dt><dd id="route-facts-code">&ndash;</dd>
+            </dl>
+            <p class="form-hint" th:text="#{traderoute.shared.frozen}">Eingefrorene Kopie ohne Notiz und ohne Namen</p>
+            <h3 class="section-title" th:text="#{traderoute.shared.request}">Anfrage</h3>
+            <dl class="kv-list" id="route-facts-request"></dl>
+        </aside>
+        <section class="route-columns__result">
+            <div class="alert alert-info route-status" id="route-status" role="status" hidden data-testid="route-status"></div>
+            <div class="alert alert-info route-status" id="route-news" role="status" hidden data-testid="route-news"></div>
+            <div id="route-result" class="route-result" data-testid="route-result"></div>        </section>
+    </div>
+    </div>
+
+    <section class="hud-box route-unknown" id="route-unknown" hidden data-testid="route-unknown">
+        <h1 th:text="#{traderoute.code.title}">Code &ouml;ffnen</h1>
+        <p><strong th:text="#{traderoute.code.lost}">Signal verloren</strong> &ndash; <span th:text="#{traderoute.code.unknown}">Dieser Code wurde widerrufen oder ist unbekannt.</span></p>
+        <form id="route-other-form" class="no-track" novalidate>
+            <div class="form-group">
+                <label class="form-label" for="route-other-code" th:text="#{traderoute.code.field}">Code</label>
+                <input type="text" id="route-other-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" aria-describedby="route-other-hint route-other-problem">
+                <p class="form-hint" id="route-other-hint" th:text="#{traderoute.code.hint}">Zum Beispiel R7KQ-2M9X-PD.</p>
+                <p class="field-error" id="route-other-problem" role="alert" hidden></p>
+            </div>
+            <div class="route-actions">
+                <button type="submit" class="btn btn--cta" th:text="#{traderoute.code.submit}">&Ouml;ffnen</button>
+                <a class="btn btn-ghost" th:href="@{/trade-routes}" th:text="#{traderoute.code.planner}">Zum Routenplaner</a>
+            </div>
+        </form>
+    </section>
+
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: saveDialog}"></th:block>
+</main>
+</th:block>
+
+<th:block th:fragment="pageTail">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/trade-route-page.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

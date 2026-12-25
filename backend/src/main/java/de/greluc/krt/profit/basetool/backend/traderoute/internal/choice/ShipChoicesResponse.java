@@ -1,0 +1,100 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.choice;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.NoHoldReason;
+import java.util.List;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * The ships a member can plan a route with (REQ-TRADE-017).
+ *
+ * @param own their hangar ships that take a quantum drive, by name
+ * @param types the ship types on offer, by name
+ */
+public record ShipChoicesResponse(
+    @NotNull @Unmodifiable List<@NotNull OwnShipChoice> own,
+    @NotNull @Unmodifiable List<@NotNull ShipTypeChoice> types) {
+
+  /** Copies the lists. */
+  public ShipChoicesResponse {
+    own = List.copyOf(own);
+    types = List.copyOf(types);
+  }
+
+  /**
+   * A hangar ship as it flies with its active loadout.
+   *
+   * @param id the stored ship
+   * @param shipTypeId its type
+   * @param name the name the member gave it, or {@code null}
+   * @param typeName the English name of its type
+   * @param typeNameDe the German name of its type, or {@code null}
+   * @param scu its whole hold
+   * @param scuEstimated whether the type's hold stands in for the loadout's
+   * @param refusal why it cannot be planned with, or {@code null} when it can
+   * @param drive how well its drive is known
+   * @param loadouts its stored loadouts, oldest first
+   */
+  public record OwnShipChoice(
+      @NotNull UUID id,
+      @NotNull UUID shipTypeId,
+      @Nullable String name,
+      @NotNull String typeName,
+      @Nullable String typeNameDe,
+      int scu,
+      boolean scuEstimated,
+      @Nullable NoHoldReason refusal,
+      @NotNull DriveKnowledge drive,
+      @NotNull @Unmodifiable List<@NotNull ShipLoadoutChoice> loadouts) {
+
+    /** Copies the loadouts. */
+    public OwnShipChoice {
+      loadouts = List.copyOf(loadouts);
+    }
+  }
+
+  /**
+   * A stored loadout of a hangar ship.
+   *
+   * @param id its id
+   * @param name its name
+   */
+  public record ShipLoadoutChoice(@NotNull UUID id, @NotNull String name) {}
+
+  /**
+   * A ship type.
+   *
+   * @param id its id
+   * @param name its English name
+   * @param nameDe its German name, or {@code null}
+   * @param scu its whole hold
+   * @param drive how well its factory drive is known
+   */
+  public record ShipTypeChoice(
+      @NotNull UUID id,
+      @NotNull String name,
+      @Nullable String nameDe,
+      int scu,
+      @NotNull DriveKnowledge drive) {}
+}

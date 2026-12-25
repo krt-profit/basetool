@@ -43,7 +43,7 @@ class RouteJobStoreTest {
   private final SharedStore shared = new LocalSharedStore(clock);
   private final JobReplica here = replica();
   private final JobReplica there = replica();
-  private final RouteRun run = RouteRun.queued(TestTasks.NEVER).started(clock.instant());
+  private final RouteRun run = RouteRun.queued(TestTasks.NEVER, 0).started(clock.instant());
 
   @AfterEach
   void stopReplicas() {

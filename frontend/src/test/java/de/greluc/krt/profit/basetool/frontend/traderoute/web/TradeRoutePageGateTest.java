@@ -174,7 +174,7 @@ class TradeRoutePageGateTest {
 
   private void toolIs(boolean on) {
     when(backendApiClient.get(STATE, TradeRouteStateResponse.class))
-        .thenReturn(new TradeRouteStateResponse(on));
+        .thenReturn(new TradeRouteStateResponse(on, 50));
   }
 
   private ResultActions laterPage() throws Exception {

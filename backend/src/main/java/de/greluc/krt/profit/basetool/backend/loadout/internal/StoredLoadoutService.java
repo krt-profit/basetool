@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -47,5 +49,13 @@ class StoredLoadoutService implements StoredLoadouts {
     }
     return loadouts.findHeadersOfOwner(loadoutIds, ownerId).stream()
         .collect(Collectors.toUnmodifiableMap(LoadoutHeader::loadoutId, LoadoutHeader::shipId));
+  }
+
+  @NotNull
+  @Override
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<StoredLoadout> ofOwner(@NotNull UUID ownerId) {
+    return List.copyOf(loadouts.findStoredOf(ownerId));
   }
 }

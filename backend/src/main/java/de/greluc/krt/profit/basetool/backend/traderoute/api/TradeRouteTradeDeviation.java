@@ -32,8 +32,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param commodityName its name when the route was stored
  * @param side whether it was to be bought or sold
  * @param kinds the hard deviations, empty when only the price is another one
- * @param plannedScu how much all ships were to trade together
- * @param remainingScu how much is left of the stock or demand, or {@code null} when unknown
+ * @param plannedScu how much all ships were to trade together in one run
+ * @param remainingScu how much of the stock or demand one planned run may use, or {@code null} when
+ *     unknown
  * @param price the price per SCU
  * @param priceHighlighted whether the price changed enough to be highlighted
  */
@@ -60,7 +61,9 @@ public record TradeRouteTradeDeviation(
     NO_DEMAND,
     /** What is bought here can no longer be sold where it was to be. */
     NOT_SELLABLE,
-    /** Stock or demand no longer cover the planned amount. */
+    /** A commodity or offer filter of the route's own request keeps the trade out. */
+    FILTERED_OUT,
+    /** Stock or demand of one planned run no longer cover the planned amount. */
     AMOUNT_SHORT,
     /** The price is stale. */
     PRICE_STALE,

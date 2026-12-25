@@ -24,10 +24,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRatingSour
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /** Aggregates the stored reports for the route data (REQ-TRADE-127). */
@@ -41,20 +42,26 @@ class StoredRouteRatings implements RouteRatingSource {
 
   @Override
   public @NotNull RouteRatings at(@NotNull Instant now) {
-    Instant hour = now.truncatedTo(ChronoUnit.HOURS);
+    Instant hour = RatingLife.lastFullHour(now);
     RatingLife life =
         new RatingLife(properties.ratings(), hour, patches.liveSince(now).orElse(null));
     List<RatingReport> counting =
         reports.findReported(hour).stream()
-            .filter(report -> life.counts(report.getScale(), report.getReportedAt()))
-            .map(report ->
-                new RatingReport(
-                    report.getUserId(),
-                    report.object(),
-                    report.getRating(),
-                    report.getReportedAt(),
-                    life.weight(report.getScale(), report.getReportedAt())))
+            .flatMap(report -> Stream.ofNullable(counting(report, life)))
             .toList();
     return new RatingAggregation(properties.ratings().minMembers()).of(counting, hour);
+  }
+
+  @Nullable
+  private static RatingReport counting(@NotNull StopRating report, @NotNull RatingLife life) {
+    StopRating.Observation observed = report.observedBy(life.now());
+    return observed == null || !life.counts(report.getScale(), observed.at())
+        ? null
+        : new RatingReport(
+            report.getUserId(),
+            report.object(),
+            observed.value(),
+            observed.at(),
+            life.weight(report.getScale(), observed.at()));
   }
 }

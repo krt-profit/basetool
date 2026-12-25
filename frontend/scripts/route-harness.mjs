@@ -1,0 +1,151 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Loads modules of the route pages into the node tests and builds the data they work on. */
+
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+
+/** Texts that name their key and show every value they are filled with. */
+const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
+
+/**
+ * Loads modules and hands out some of their exports.
+ *
+ * @param {string[]} modules the modules below `static/js/traderoute`, without their ending
+ * @param {string[]} names the names to hand out
+ * @returns {Record<string, any>} the exports by name
+ */
+export function load(modules, names) {
+    globalThis.window = { krtRouteI18n: TEXTS, krtI18nText: (value) => value };
+    globalThis.document = { documentElement: { lang: 'de' } };
+    const source = flattenModule(modules.map((name) => `traderoute/${name}.js`));
+    return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);
+}
+
+/** The limits of a request. */
+export const LIMITS = {
+    ships: 10,
+    searchStops: 6,
+    shortSearchStops: 5,
+    routeStops: 10,
+    savedRoutes: 50,
+    deadlineSeconds: 60,
+};
+
+/** What a request can name in the tests. */
+export const CHOICES = {
+    dataVersion: 'v1',
+    limits: LIMITS,
+    starSystems: [
+        { id: 'stanton', name: 'Stanton' },
+        { id: 'pyro', name: 'Pyro' },
+    ],
+    connections: [],
+    categories: [],
+    terminals: ['a', 'b', 'c'].map((id) => ({
+        id,
+        name: `Terminal ${id}`,
+        locationKind: 'CITY',
+        refuelling: true,
+        armistice: false,
+        monitored: true,
+    })),
+    commodities: [
+        { id: 'gold', name: 'Gold', illegal: false, warnings: [] },
+        { id: 'spice', name: 'Spice', illegal: true, warnings: ['EXPLOSIVE'] },
+    ],
+};
+
+/** The ships of the tests. */
+export const SHIPS = {
+    own: [{ id: 'mine', name: 'Rosi', typeName: 'Hull C', shipTypeId: 'hull', scu: 4608 }],
+    types: [{ id: 'cutlass', name: 'Cutlass', scu: 46, drive: 'KNOWN' }],
+};
+
+/** Builds a trade. */
+export const trade = (side, extra = {}) => ({
+    commodityId: 'gold',
+    commodityName: 'Gold',
+    side,
+    scu: 10,
+    scuPerShip: [10],
+    price: 5,
+    offeredScu: 100,
+    age: 'FRESH',
+    reportedAt: '2026-01-01T00:00:00Z',
+    ...extra,
+});
+
+/** Builds a stop at a terminal. */
+export const stop = (id, trades, extra = {}) => ({
+    terminalId: id,
+    terminalName: `Terminal ${id}`,
+    starSystemName: 'Stanton',
+    locationKind: 'CITY',
+    violations: [],
+    trades,
+    overheadSeconds: 600,
+    surchargeSeconds: 0,
+    loadingSeconds: 60,
+    loadingModes: ['AUTO_LOAD'],
+    estimates: [],
+    ...extra,
+});
+
+/** Builds a leg. */
+export const leg = (extra = {}) => ({
+    seconds: 300,
+    metres: 2e9,
+    estimates: [],
+    points: [],
+    sections: [],
+    ...extra,
+});
+
+/** Builds a route that buys at the first and sells at the last of its stops. */
+export function route(stops, extra = {}) {
+    return {
+        title: 'Terminal a → Terminal b',
+        profit: 1000,
+        revenue: 1500,
+        capital: 500,
+        profitPerHour: 4000,
+        seconds: 900,
+        stops,
+        legs: stops.slice(1).map(() => leg()),
+        ships: [{ capital: 500, revenue: 1500, profit: 1000, profitPerHour: 4000 }],
+        marks: [],
+        missingForcedTerminalIds: [],
+        ...extra,
+    };
+}
+
+/** Builds an ended job with a result. */
+export const job = (routes, extra = {}) => ({
+    id: 'job',
+    kind: 'SEARCH',
+    status: 'COMPLETED',
+    createdAt: '2026-01-01T00:00:00Z',
+    deadlineSeconds: 60,
+    request: { objective: 'PROFIT_PER_HOUR', maxStops: 3 },
+    ships: [{ shipTypeId: 'cutlass', plannedScu: 46 }],
+    result: { routes },
+    ...extra,
+});

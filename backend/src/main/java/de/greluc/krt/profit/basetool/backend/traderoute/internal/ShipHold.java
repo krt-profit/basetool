@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -35,10 +36,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param containerSizes the box sizes it takes, empty when nothing states them
  * @param certainty how much is known of it
  */
-record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Certainty certainty) {
+public record ShipHold(
+    int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Certainty certainty) {
 
   /** How much is known of a hold. */
-  enum Certainty {
+  public enum Certainty {
     /** Its size is stated. */
     KNOWN,
     /** The type's hold stands in for a loadout's unknown one. */
@@ -48,7 +50,7 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Ce
   }
 
   /** Copies the sizes. */
-  ShipHold {
+  public ShipHold {
     containerSizes = List.copyOf(containerSizes);
   }
 
@@ -59,7 +61,7 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Ce
    * @return its hold
    */
   @NotNull
-  static ShipHold ofType(@NotNull ShipType type) {
+  public static ShipHold ofType(@NotNull ShipType type) {
     BigDecimal scu = type.tradeCapacityScu();
     boolean oreOnly = scu == null && type.getScu() != null;
     return new ShipHold(
@@ -90,7 +92,7 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Ce
    * @return its hold
    */
   @NotNull
-  static ShipHold of(@NotNull ShipType type, @NotNull OutfitCargo cargo) {
+  public static ShipHold of(@NotNull ShipType type, @NotNull OutfitCargo cargo) {
     return switch (cargo) {
       case OutfitCargo.AsType() -> ofType(type);
       case OutfitCargo.Amount(double scu, List<Double> sizes) ->
@@ -105,6 +107,25 @@ record ShipHold(int scu, @NotNull @Unmodifiable List<Integer> containerSizes, Ce
             factory.scu() == 0 ? Certainty.UNKNOWN : Certainty.ESTIMATED);
       }
     };
+  }
+
+  /**
+   * Tells why there is no room for cargo.
+   *
+   * @param cargo what the ship's loadout says about its cargo, or {@code null} without one
+   * @return the reason, or {@code null} when there is room
+   */
+  @Nullable
+  public NoHoldReason reasonOfNoRoom(@Nullable OutfitCargo cargo) {
+    if (scu > 0) {
+      return null;
+    }
+    if (certainty == Certainty.UNKNOWN) {
+      return NoHoldReason.CARGO_UNKNOWN;
+    }
+    return cargo instanceof OutfitCargo.Amount
+        ? NoHoldReason.NO_CARGO_IN_LOADOUT
+        : NoHoldReason.NO_CARGO;
   }
 
   /** A hold known to take no box a commodity is traded in is none. */

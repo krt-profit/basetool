@@ -86,7 +86,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 /**
  * The pages a session gate leaves open, the legal pages and the open-source licences, render for a
  * member the gate holds whatever the layout chrome reads (REQ-SEC-028, REQ-UI-021, ADR-0385): with
- * every chrome read and the page's own read refused by the gate, and the purchasing switch's cache
+ * every chrome read and the page's own read refused by the gate, and the caches of the switches
  * cold, each page answers {@code 200} with the chrome degraded instead of redirecting to the gate,
  * and the layout marks it so the page's scripts keep the browser on it.
  */
@@ -112,6 +112,7 @@ class GateExemptPageChromeMvcTest {
   private final SupplyBackendClient supplyClient = rejecting(SupplyBackendClient.class);
 
   private final PurchasingBackendClient purchasingClient = rejecting(PurchasingBackendClient.class);
+
   private final TradeRouteBackendClient tradeRouteClient = rejecting(TradeRouteBackendClient.class);
 
   private final IdentityBackendClient identityClient = rejecting(IdentityBackendClient.class);

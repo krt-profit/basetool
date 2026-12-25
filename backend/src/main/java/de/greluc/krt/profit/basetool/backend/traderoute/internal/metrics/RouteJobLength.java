@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import java.util.Locale;
 import org.jetbrains.annotations.NotNull;
 
@@ -31,9 +32,6 @@ public enum RouteJobLength {
   /** More than five stops. */
   LONG;
 
-  /** From more stops on a job is a long one (REQ-TRADE-042). */
-  private static final int MOST_STOPS_OF_A_SHORT_JOB = 5;
-
   /**
    * Finds the length of a job.
    *
@@ -42,7 +40,7 @@ public enum RouteJobLength {
    */
   @NotNull
   public static RouteJobLength of(int stops) {
-    return stops > MOST_STOPS_OF_A_SHORT_JOB ? LONG : SHORT;
+    return stops > RouteRequestLimits.SHORT_SEARCH_STOPS ? LONG : SHORT;
   }
 
   /**

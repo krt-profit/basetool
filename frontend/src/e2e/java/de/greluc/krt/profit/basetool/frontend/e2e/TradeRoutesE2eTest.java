@@ -1,0 +1,187 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.e2e;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import java.nio.file.Path;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+
+/**
+ * Searches, saves, shares and opens a trade route between two seeded terminals (REQ-TRADE-072 to
+ * REQ-TRADE-078, REQ-TRADE-088, REQ-TRADE-107, REQ-TRADE-183).
+ */
+@Tag("e2e")
+@Tag("browser-sensitive")
+class TradeRoutesE2eTest {
+
+  /** Provisions (or, in staging mode, targets) the stack for the whole run. */
+  @RegisterExtension static final E2eStackExtension STACK = new E2eStackExtension();
+
+  private static final String USERNAME = System.getProperty("e2e.username", "test-admin");
+  private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
+
+  private static final String SHIP_TYPE = "0e2e0000-0000-4000-8000-000000009250";
+  private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
+  private static final int PHONE_WIDTH = 360;
+  private static final int PHONE_HEIGHT = 780;
+
+  private static Playwright playwright;
+  private static Browser browser;
+
+  /** Launches the browser, seeds two terminals with a price each and switches the tool on. */
+  @BeforeAll
+  static void setUp() {
+    Assumptions.assumeTrue(STACK.managesStack(), "the terminals are seeded over JDBC");
+    playwright = Playwright.create();
+    browser = E2eSupport.launchBrowser(playwright, true);
+    BackendSeeder seeder = new BackendSeeder();
+    seeder.ensureIridiumMembership(USERNAME, PASSWORD);
+    seeder.seedSql("/trade-routes-e2e-seed.sql");
+    seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
+  }
+
+  /** Releases the browser and the Playwright driver process. */
+  @AfterAll
+  static void tearDown() {
+    if (browser != null) {
+      browser.close();
+    }
+    if (playwright != null) {
+      playwright.close();
+    }
+  }
+
+  /** Searches a route, saves it, sees it in another tab, shares it and opens it by its code. */
+  @Test
+  void aMemberSearchesSavesAndSharesARoute() {
+    String name = "E2E Route " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page list = context.newPage();
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes");
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+
+        page.locator("[data-route-action='save']").click();
+        page.locator("#route-save-name").fill(name);
+        page.locator("[data-testid='route-save-modal-submit']").click();
+        assertThat(page.locator("#route-save-modal")).isHidden();
+
+        Locator row = list.locator("[data-testid='saved-route-row']").filter(named(name));
+        assertThat(row).hasCount(1);
+
+        page.locator("[data-route-action='share']").click();
+        page.locator("#route-share-name").fill(name);
+        page.locator("[data-testid='route-share-modal-submit']").click();
+        Locator code = page.locator("[data-testid='route-share-code']");
+        assertThat(code).hasText(Pattern.compile("[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{2}"));
+        String shared = code.textContent().trim();
+
+        page.keyboard().press("Escape");
+        page.locator("[data-testid='route-code']").click();
+        page.locator("#route-open-code").fill(shared);
+        page.locator("[data-testid='route-open-modal-submit']").click();
+        assertThat(page.locator("#route-title")).containsText(name);
+        assertThat(page.locator(".route-stop")).hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes");
+        E2eSupport.dump(list, "trade-routes-list");
+        throw failure;
+      }
+    }
+  }
+
+  /** Keeps the found route over a reload and scrolls nothing sideways on a phone. */
+  @Test
+  void aPhoneShowsTheRouteWithoutSidewaysScrollingAndKeepsItOverAReload() {
+    try (BrowserContext context =
+        signedIn(new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        assertThat(page.locator("[data-testid='route-expand']")).isVisible();
+        Assertions.assertEquals(
+            true,
+            page.evaluate(
+                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
+
+        page.reload();
+        assertThat(page.locator(".route-stop")).hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-phone");
+        throw failure;
+      }
+    }
+  }
+
+  /** Follows a link with an unknown code to the note that names it as unknown. */
+  @Test
+  void anUnknownCodeIsNamedAsUnknown() {
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/code/0000000000");
+      assertThat(page.locator("#route-unknown")).isVisible();
+    }
+  }
+
+  /**
+   * Searches the seeded system for the most profit with the seeded ship.
+   *
+   * @param page the planner
+   */
+  private static void search(Page page) {
+    E2eSupport.selectComboboxByValue(
+        page.locator(".krt-combobox:has(#route-add-type) .krt-combobox__input"), SHIP_TYPE);
+    page.locator("[data-route-set='objective'][data-value='MAX_PROFIT']").click();
+    page.locator("[data-route-group='places'] > summary").click();
+    page.locator("[data-route-toggle='places.starSystemIds'][data-value='" + SYSTEM + "']").click();
+    page.locator("#route-search").click();
+    assertThat(page.locator("[data-testid='route-status']"))
+        .hasClass(Pattern.compile("alert-success"));
+    assertThat(page.locator(".route-stop")).hasCount(2);
+    assertThat(page.locator("[data-figure='profit']")).containsText(Pattern.compile("1[.,]500"));
+  }
+
+  private static BrowserContext signedIn(Browser.NewContextOptions options) {
+    Path storageState =
+        E2eSupport.authenticatedStorageState(browser, STACK.baseUrl(), USERNAME, PASSWORD);
+    return browser.newContext(options.setIgnoreHTTPSErrors(true).setStorageStatePath(storageState));
+  }
+
+  private static Locator.FilterOptions named(String name) {
+    return new Locator.FilterOptions().setHasText(name);
+  }
+}

@@ -1584,6 +1584,45 @@ val testReputationUnitJs =
     )
   }
 
+val testRouteRequestJs =
+  registerNodeScriptTest(
+    "testRouteRequestJs",
+    "Tests of the route planner's working request: defaults, rules, summaries and what the browser keeps.",
+    "scripts/route-request.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteJobJs =
+  registerNodeScriptTest(
+    "testRouteJobJs",
+    "Tests of following a route job and of its status line.",
+    "scripts/route-job.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteResultJs =
+  registerNodeScriptTest(
+    "testRouteResultJs",
+    "Tests of a shown route: figures, warnings, timeline, stop index and deviations.",
+    "scripts/route-result.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -2114,6 +2153,9 @@ tasks.named("check").configure {
     testPersonalInventoryWritesJs,
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
+    testRouteJobJs,
+    testRouteRequestJs,
+    testRouteResultJs,
     testStarmapDataJs,
     testStarmapGlobeJs,
     testStarmapMenuJs,

@@ -97122,6 +97122,236 @@
         "x-domain" : "traderoute"
       }
     },
+    "/api/v1/trade-routes/choices" : {
+      "get" : {
+        "operationId" : "readRouteChoices",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteChoicesResponse"
+                }
+              }
+            },
+            "description" : "The choices of the current route data.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List what a route request can name, and its limits.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/choices/ships" : {
+      "get" : {
+        "operationId" : "readRouteShipChoices",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShipChoicesResponse"
+                }
+              }
+            },
+            "description" : "The hangar ships and the ship types.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the ships the caller can plan a route with.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/trade-routes/jobs/alternatives" : {
       "post" : {
         "operationId" : "startRouteAlternatives",
@@ -97999,7 +98229,7 @@
     },
     "/api/v1/trade-routes/ratings" : {
       "get" : {
-        "description" : "With terminalId also the availability of those terminals' commodities. The aggregates belong to the data version and follow the reports at most an hour later.",
+        "description" : "With terminalId also the availability of those terminals' commodities. The aggregates belong to the data version and follow a report after up to about 1 h 16 min.",
         "operationId" : "showStopRatings",
         "parameters" : [ {
           "in" : "query",
@@ -107466,6 +107696,29 @@
           }
         }
       },
+      "CommodityChoice" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "illegal" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "VOLATILE_IN_QUANTUM_TRAVEL", "VOLATILE_OVER_TIME", "EXPLOSIVE", "BUGGY" ]
+            },
+            "uniqueItems" : true
+          }
+        }
+      },
       "CommodityMiningData" : {
         "type" : "object",
         "properties" : {
@@ -107756,6 +108009,25 @@
           },
           "unseen" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "ConnectionChoice" : {
+        "type" : "object",
+        "properties" : {
+          "gatewayOrbitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "otherGatewayOrbitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "otherStarSystemName" : {
+            "type" : "string"
+          },
+          "starSystemName" : {
+            "type" : "string"
           }
         }
       },
@@ -113724,6 +113996,35 @@
             "items" : {
               "$ref" : "#/components/schemas/LeitungUnitDto"
             }
+          }
+        }
+      },
+      "Limits" : {
+        "type" : "object",
+        "properties" : {
+          "deadlineSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "routeStops" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "savedRoutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "searchStops" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ships" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shortSearchStops" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -119936,6 +120237,49 @@
           }
         }
       },
+      "OwnShipChoice" : {
+        "type" : "object",
+        "properties" : {
+          "drive" : {
+            "type" : "string",
+            "enum" : [ "KNOWN", "ESTIMATED", "UNKNOWN" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "loadouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ShipLoadoutChoice"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "refusal" : {
+            "type" : "string",
+            "enum" : [ "CARGO_UNKNOWN", "NO_CARGO", "NO_CARGO_IN_LOADOUT" ]
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scuEstimated" : {
+            "type" : "boolean"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "typeName" : {
+            "type" : "string"
+          },
+          "typeNameDe" : {
+            "type" : "string"
+          }
+        }
+      },
       "OwnStopRating" : {
         "type" : "object",
         "properties" : {
@@ -124050,7 +124394,7 @@
           "code" : {
             "type" : "string",
             "description" : "The stable reason, one of the values in x-problem-codes (the ProblemCode registry, REQ-API-019). The exchange operations under /api/v1/exchange answer the codes of the frozen exchange contract instead (ExchangeProblemException). The list grows; a client treats an unknown code by its status.",
-            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
+            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
           },
           "correlationId" : {
             "type" : "string",
@@ -126273,6 +126617,47 @@
         },
         "required" : [ "edit" ]
       },
+      "RouteChoicesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradingCategoryDto"
+            }
+          },
+          "commodities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CommodityChoice"
+            }
+          },
+          "connections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectionChoice"
+            }
+          },
+          "dataVersion" : {
+            "type" : "string"
+          },
+          "limits" : {
+            "$ref" : "#/components/schemas/Limits"
+          },
+          "starSystems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarSystemChoice"
+            }
+          },
+          "terminals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TerminalChoice"
+            }
+          }
+        }
+      },
       "RouteCommodityFilters" : {
         "type" : "object",
         "properties" : {
@@ -126367,6 +126752,10 @@
       "RouteJob" : {
         "type" : "object",
         "properties" : {
+          "ahead" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -126382,6 +126771,10 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "improvements" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "kind" : {
             "type" : "string",
@@ -127479,6 +127872,23 @@
           }
         }
       },
+      "ShipChoicesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "own" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OwnShipChoice"
+            }
+          },
+          "types" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ShipTypeChoice"
+            }
+          }
+        }
+      },
       "ShipDto" : {
         "type" : "object",
         "properties" : {
@@ -127532,6 +127942,18 @@
           "version" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "ShipLoadoutChoice" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -127801,6 +128223,29 @@
           }
         },
         "required" : [ "insurance", "shipTypeId" ]
+      },
+      "ShipTypeChoice" : {
+        "type" : "object",
+        "properties" : {
+          "drive" : {
+            "type" : "string",
+            "enum" : [ "KNOWN", "ESTIMATED", "UNKNOWN" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
       },
       "ShipTypeDto" : {
         "type" : "object",
@@ -128372,6 +128817,18 @@
             "enum" : [ "PART_RETIRED", "PART_DOES_NOT_FIT", "EMPTY_DRIVE_SLOT" ]
           },
           "slot" : {
+            "type" : "string"
+          }
+        }
+      },
+      "StarSystemChoice" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
             "type" : "string"
           }
         }
@@ -129689,6 +130146,62 @@
         },
         "required" : [ "id", "version" ]
       },
+      "TerminalChoice" : {
+        "type" : "object",
+        "properties" : {
+          "armistice" : {
+            "type" : "boolean"
+          },
+          "bodyName" : {
+            "type" : "string"
+          },
+          "bugs" : {
+            "$ref" : "#/components/schemas/RatingAggregate"
+          },
+          "danger" : {
+            "$ref" : "#/components/schemas/RatingAggregate"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "loadingModes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "AUTO_LOAD", "LOADING_DOCK", "FREIGHT_ELEVATOR" ]
+            },
+            "uniqueItems" : true
+          },
+          "locationKind" : {
+            "type" : "string",
+            "enum" : [ "SPACE_STATION", "CITY", "OUTPOST", "OTHER" ]
+          },
+          "monitored" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "placeName" : {
+            "type" : "string"
+          },
+          "refuelling" : {
+            "type" : "boolean"
+          },
+          "starSystemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "starSystemName" : {
+            "type" : "string"
+          }
+        }
+      },
       "TerminalDto" : {
         "type" : "object",
         "properties" : {
@@ -130401,13 +130914,16 @@
           },
           "refusal" : {
             "type" : "string",
-            "enum" : [ "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_SAVED_LIMIT_REACHED" ]
+            "enum" : [ "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_SAVED_LIMIT_REACHED" ]
           },
           "routes" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TradeRoute"
             }
+          },
+          "unknownReference" : {
+            "$ref" : "#/components/schemas/UnknownRouteReference"
           }
         }
       },
@@ -130472,7 +130988,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HANGAR_SHIP_GONE", "NO_CARGO_SPACE", "LOADOUT_CHANGED", "CHOSEN_LOADOUT_GONE" ]
+              "enum" : [ "HANGAR_SHIP_GONE", "NO_CARGO_SPACE", "NOT_USABLE", "LOADOUT_CHANGED", "CHOSEN_LOADOUT_GONE" ]
             },
             "uniqueItems" : true
           },
@@ -130495,12 +131011,20 @@
         "properties" : {
           "enabled" : {
             "type" : "boolean"
+          },
+          "savedRouteLimit" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
       "TradeRouteStop" : {
         "type" : "object",
         "properties" : {
+          "autoLoadFee" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "bodyName" : {
             "type" : "string"
           },
@@ -130520,6 +131044,14 @@
           },
           "inserted" : {
             "type" : "boolean"
+          },
+          "loadingModes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "AUTO_LOAD", "LOADING_DOCK", "FREIGHT_ELEVATOR" ]
+            },
+            "uniqueItems" : true
           },
           "loadingSeconds" : {
             "type" : "number",
@@ -130654,7 +131186,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SOLD_OUT", "NO_DEMAND", "NOT_SELLABLE", "AMOUNT_SHORT", "PRICE_STALE", "PRICE_EXPIRED" ]
+              "enum" : [ "SOLD_OUT", "NO_DEMAND", "NOT_SELLABLE", "FILTERED_OUT", "AMOUNT_SHORT", "PRICE_STALE", "PRICE_EXPIRED" ]
             },
             "uniqueItems" : true
           },
@@ -130874,6 +131406,18 @@
           "reason" : {
             "type" : "string",
             "enum" : [ "TRUST_CONCERN", "BUDGET", "INCIDENT", "OTHER" ]
+          }
+        }
+      },
+      "UnknownRouteReference" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pointer" : {
+            "type" : "string"
           }
         }
       },

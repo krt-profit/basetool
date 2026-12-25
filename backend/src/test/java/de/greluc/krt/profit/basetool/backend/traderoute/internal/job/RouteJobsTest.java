@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -51,6 +52,7 @@ class RouteJobsTest {
 
   private static final JobOwner MEMBER = new JobOwner(new UUID(7, 1), RouteJobChannel.WEB);
   private static final JobOwner OTHER = new JobOwner(new UUID(7, 2), RouteJobChannel.WEB);
+  private static final JobOwner THIRD = new JobOwner(new UUID(7, 3), RouteJobChannel.WEB);
   private static final JobOwner CLIENT =
       new JobOwner(MEMBER.memberId(), new RouteJobChannel("some-client"));
 
@@ -265,6 +267,49 @@ class RouteJobsTest {
     assertThat(running.status()).isEqualTo(RouteJobStatus.RUNNING);
     assertThat(running.result()).isEqualTo(TestTasks.result("two"));
     verify(liveSync, times(1)).jobsChanged(MEMBER.memberId());
+  }
+
+  @Test
+  void aJobTellsHowManyImprovementsItPublished() {
+    Held held = new Held();
+    RouteJob job = here.jobs.start(TestTasks.search("a", held), MEMBER);
+    awaitBegin(held);
+    assertThat(here.jobs.read(job.id(), MEMBER).improvements()).isZero();
+    improve(held, "one");
+    beat(here);
+    improve(held, "two");
+    beat(here);
+
+    assertThat(there.jobs.read(job.id(), MEMBER).improvements()).isEqualTo(2);
+    held.letGo.set(true);
+    await().until(() -> here.jobs.read(job.id(), MEMBER).status().isEnded());
+    assertThat(there.jobs.read(job.id(), MEMBER).improvements()).isEqualTo(2);
+  }
+
+  @Test
+  void aWaitingJobTellsHowManySearchesAreBeforeItUntilItBegins() {
+    Held first = new Held();
+    Held second = new Held();
+    here.jobs.start(longSearch("a", first), MEMBER);
+    awaitBegin(first);
+    here.jobs.start(longSearch("b", second), OTHER);
+
+    RouteJob waiting = here.jobs.start(longSearch("c", new Held()), THIRD);
+
+    assertThat(waiting.ahead()).isEqualTo(2);
+    clearInvocations(liveSync);
+    beat(here);
+    verify(liveSync, never()).jobsChanged(THIRD.memberId());
+
+    first.letGo.set(true);
+    awaitBegin(second);
+    beat(here);
+    assertThat(there.jobs.read(waiting.id(), THIRD).ahead()).isEqualTo(1);
+    verify(liveSync).jobsChanged(THIRD.memberId());
+
+    second.letGo.set(true);
+    await().until(() -> there.jobs.read(waiting.id(), THIRD).status() == RouteJobStatus.RUNNING);
+    assertThat(there.jobs.read(waiting.id(), THIRD).ahead()).isZero();
   }
 
   @Test

@@ -1,0 +1,125 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.traderoute.web;
+
+import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
+import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+/**
+ * The pages of the route tool: the planner, the list "Routen" and the page of a shared route
+ * (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108). {@link TradeRoutePageGate} closes them while the
+ * tool is switched off (REQ-TRADE-168).
+ */
+@Controller
+@UsesLayoutModel
+@RequestMapping("/trade-routes")
+@RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('KRT_MEMBER', 'ADMIN')")
+public class TradeRoutePageController {
+
+  /** The tab with the routes the member shares. */
+  static final String TAB_SHARED = "shared";
+
+  /** The tab with the member's saved routes, shown first. */
+  static final String TAB_SAVED = "saved";
+
+  private final StoredRouteBackendClient routes;
+  private final TradeRouteFeatureState featureState;
+
+  /**
+   * Names the member's live-sync room.
+   *
+   * @param principal the signed-in member
+   * @return the room, or {@code null} without a member id
+   */
+  @ModelAttribute("routesLiveSyncTopic")
+  public @Nullable String liveSyncTopic(@AuthenticationPrincipal @Nullable OidcUser principal) {
+    String memberId = CurrentUser.userIdText(principal);
+    return memberId == null ? null : LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(memberId);
+  }
+
+  /**
+   * Renders the planner.
+   *
+   * @param saved the saved route to open, or {@code null} to go on with the tab's working state
+   * @param model the model
+   * @return the {@code traderoute/planner} view
+   */
+  @NotNull
+  @GetMapping
+  public String planner(
+      @RequestParam(required = false) @Nullable UUID saved, @NotNull Model model) {
+    model.addAttribute("savedRoute", saved);
+    return "traderoute/planner";
+  }
+
+  /**
+   * Renders the member's saved and shared routes.
+   *
+   * @param tab {@code shared} for the shared routes, anything else for the saved ones
+   * @param fragment {@code results} renders only the tabs with their list
+   * @param model the model
+   * @return the {@code traderoute/routes} view or its {@code routeLists} fragment
+   */
+  @NotNull
+  @GetMapping("/routes")
+  public String routes(
+      @RequestParam(required = false) @Nullable String tab,
+      @RequestParam(required = false) @Nullable String fragment,
+      @NotNull Model model) {
+    model.addAttribute("activeTab", TAB_SHARED.equals(tab) ? TAB_SHARED : TAB_SAVED);
+    model.addAttribute("savedRoutes", routes.saved());
+    model.addAttribute("sharedRoutes", routes.shared());
+    model.addAttribute("savedRouteLimit", featureState.savedRouteLimit());
+    return "results".equalsIgnoreCase(fragment)
+        ? "traderoute/routes :: routeLists"
+        : "traderoute/routes";
+  }
+
+  /**
+   * Renders the page of a shared route. The page itself opens the code, which costs a lookup.
+   *
+   * @param code the share code
+   * @param model the model
+   * @return the {@code traderoute/shared-route} view
+   */
+  @NotNull
+  @GetMapping("/code/{code}")
+  public String shared(@PathVariable @NotNull String code, @NotNull Model model) {
+    model.addAttribute("shareCode", code);
+    return "traderoute/shared-route";
+  }
+}

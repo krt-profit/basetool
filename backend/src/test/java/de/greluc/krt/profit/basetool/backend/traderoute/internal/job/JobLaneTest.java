@@ -90,6 +90,23 @@ class JobLaneTest {
   }
 
   @Test
+  void aWaitingJobKnowsHowManyRunOrWaitBeforeIt() {
+    lane = lane(1, 4, ALL, true, true);
+    CountDownLatch first = new CountDownLatch(1);
+    JobLane.Place running = start(web(), "running", first);
+    JobLane.Place exchange = start(exchange(), "exchange", gate);
+    JobLane.Place web = start(web(), "web", gate);
+
+    assertThat(List.of(running.ahead(), web.ahead(), exchange.ahead())).containsExactly(0, 1, 2);
+    assertThat(((JobLane.Place) lane.take(web())).ahead()).isEqualTo(2);
+
+    first.countDown();
+    await()
+        .untilAsserted(
+            () -> assertThat(List.of(web.ahead(), exchange.ahead())).containsExactly(0, 1));
+  }
+
+  @Test
   void theExchangeHoldsOneJobWhileTheWebStillGetsIn() {
     lane = lane(2, 4, 1, false, true);
     start(exchange(), "exchange", gate);

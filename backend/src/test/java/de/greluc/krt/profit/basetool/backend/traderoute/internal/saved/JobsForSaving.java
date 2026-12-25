@@ -42,7 +42,7 @@ public final class JobsForSaving {
 
   public static final String DATA_VERSION = "2954-06-15T12:00:00Z/4711";
   public static final RouteRequest REQUEST = RouteWorld.request(3, true);
-  static final List<RouteJobShip> SHIPS =
+  public static final List<RouteJobShip> SHIPS =
       List.of(
           new RouteJobShip(
               new UUID(1, 1), null, 96, new RouteShipValues(96, List.of(), false, null), null));

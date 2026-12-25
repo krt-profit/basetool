@@ -17,15 +17,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.UUID;
 
 /**
- * One commodity category the trading lists filter by (REQ-TRADE-047).
+ * Frontend mirror of the backend {@code RouteTakenTrade}: an alternative a member takes at a stop
+ * (REQ-TRADE-060).
  *
- * @param id the category's id
- * @param name the category's name
- * @param depth the number of offered categories above it, 0 for a top-level one
+ * @param commodityId the commodity
+ * @param buyStop the position of the stop it is bought at, counted from zero
+ * @param sellStop the position of the later stop it is sold at, a round trip's return included
+ * @param scu how much all ships take together
  */
-public record TradingCategoryDto(UUID id, String name, int depth) {}
+@DtoMirror
+public record RouteTakenTrade(UUID commodityId, int buyStop, int sellStop, int scu) {}

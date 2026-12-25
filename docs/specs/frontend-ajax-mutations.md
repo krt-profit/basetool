@@ -3137,7 +3137,7 @@ A backend failure is mapped once, by `BackendErrorMapper` (REQ-FE-029), and answ
   joined session gate's refusal to the gate's hand-off. Only code where a gate's refusal must not
   propagate keeps the reauthentication-only `SectionFallback.rethrowIfReauthenticationRequired`: a
   servlet filter, a gate's own status read, the error handler and the layout chrome
-  (`LayoutContextLoader`, `OrgUnitContextAdvice`, `RememberedSwitch`), which also renders on the
+  (`LayoutContextLoader`, `OrgUnitContextAdvice`, `RememberedAnswer`), which also renders on the
   pages a gate leaves open.
 - **A page reader is the place a page's section fallbacks live.** Where a page has section
   fallbacks, defaults or parallel loads, a per-domain page reader above the typed client reads it as

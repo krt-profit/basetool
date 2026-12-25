@@ -49,7 +49,7 @@ class TradeRouteBackendClientTest {
   void theStateIsReadFromTheMembersEndpoint() {
     backend.answerJson("{\"enabled\":true}");
 
-    assertThat(client.state()).isEqualTo(new TradeRouteStateResponse(true));
+    assertThat(client.state()).isEqualTo(new TradeRouteStateResponse(true, 50));
 
     backend.expect("GET", "/api/v1/trade-routes/state");
   }

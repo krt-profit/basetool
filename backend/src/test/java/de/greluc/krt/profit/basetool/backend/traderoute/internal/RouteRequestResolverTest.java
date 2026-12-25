@@ -30,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
@@ -131,7 +130,7 @@ class RouteRequestResolverTest {
 
   @BeforeEach
   void setUp() {
-    lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true)));
+    lenient().when(ships.resolve(any(), any(), any())).thenReturn(List.of(ship(true)));
     lenient().when(overheads.effective(MEMBER)).thenReturn(OWN_OVERHEADS);
     lenient().when(clock.instant()).thenReturn(NOW);
   }
@@ -151,7 +150,7 @@ class RouteRequestResolverTest {
   @Test
   @DisplayName("a ship list without a known drive becomes a query for maximum profit")
   void aFreshFormWithoutADriveOptimisesTheProfit() {
-    lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true), ship(false)));
+    lenient().when(ships.resolve(any(), any(), any())).thenReturn(List.of(ship(true), ship(false)));
 
     assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().objective())
         .isEqualTo(RouteObjective.MAX_PROFIT);
@@ -353,7 +352,7 @@ class RouteRequestResolverTest {
     assertThat(resolver(10).resolve(fits.build(), MEMBER).query().namedTerminalIds()).hasSize(3);
 
     Draft tooMany = fits.forced(Set.of(TERMINALS.get(2), TERMINALS.get(3)));
-    refuses(tooMany, "error.traderoute.terminals.moreThanStops");
+    refuses(tooMany, "TRADE_ROUTE_TOO_MANY_TERMINALS");
   }
 
   @Test
@@ -371,22 +370,22 @@ class RouteRequestResolverTest {
   @DisplayName("an excluded start or end is refused")
   void anExcludedEndIsRefused() {
     UUID terminal = TERMINALS.getFirst();
-    String messageKey = "error.traderoute.terminals.endExcluded";
+    String code = "TRADE_ROUTE_END_EXCLUDED";
 
-    refuses(new Draft().start(terminal).excluded(Set.of(terminal)), messageKey);
-    refuses(new Draft().end(terminal).excluded(Set.of(terminal)), messageKey);
+    refuses(new Draft().start(terminal).excluded(Set.of(terminal)), code);
+    refuses(new Draft().end(terminal).excluded(Set.of(terminal)), code);
   }
 
   @Test
   @DisplayName(
       "while a ship has no known drive only maximum profit without a time limit is planned")
   void anUnknownDriveDisablesTheTimes() {
-    lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true), ship(false)));
-    String messageKey = "error.traderoute.objective.unknownDrive";
+    lenient().when(ships.resolve(any(), any(), any())).thenReturn(List.of(ship(true), ship(false)));
+    String code = "TRADE_ROUTE_DRIVE_UNKNOWN";
 
-    refuses(new Draft().objective(RouteObjective.PROFIT_PER_HOUR, null, null), messageKey);
-    refuses(new Draft().objective(RouteObjective.FASTEST, null, 1L), messageKey);
-    refuses(new Draft().objective(RouteObjective.MAX_PROFIT, 90, null), messageKey);
+    refuses(new Draft().objective(RouteObjective.PROFIT_PER_HOUR, null, null), code);
+    refuses(new Draft().objective(RouteObjective.FASTEST, null, 1L), code);
+    refuses(new Draft().objective(RouteObjective.MAX_PROFIT, 90, null), code);
     Draft profit = new Draft().objective(RouteObjective.MAX_PROFIT, null, null);
     assertThat(resolver(10).resolve(profit.build(), MEMBER).query().ships()).hasSize(2);
   }
@@ -403,10 +402,9 @@ class RouteRequestResolverTest {
         .isEqualTo(250_000L);
   }
 
-  private void refuses(Draft draft, String messageKey) {
+  private void refuses(Draft draft, String code) {
     assertThatThrownBy(() -> resolver(10).resolve(draft.build(), MEMBER))
-        .isInstanceOf(BadRequestException.class)
-        .hasMessage(messageKey);
+        .satisfies(thrown -> hasCode(thrown, code));
   }
 
   private RouteRequestResolver resolver(int searchLimit) {

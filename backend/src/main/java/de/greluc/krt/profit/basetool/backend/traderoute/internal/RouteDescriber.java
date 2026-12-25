@@ -160,7 +160,9 @@ public class RouteDescriber {
         stop.loadingSeconds(),
         stop.ships().stream()
             .flatMap(ship -> ship.estimates().stream())
-            .collect(Collectors.toSet()));
+            .collect(Collectors.toSet()),
+        stop.loadingModes(),
+        stop.autoLoadFee());
   }
 
   @NotNull

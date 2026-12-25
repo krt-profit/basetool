@@ -19,31 +19,29 @@
 
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
-import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedSwitch;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedAnswer;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.TradeRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Whether the route tool is switched on (REQ-TRADE-167), on, off or unknown. */
+/**
+ * The state of the route tool: its switch (REQ-TRADE-167), on, off or unknown, and how many saved
+ * routes a member may have.
+ */
 @Component
 public class TradeRouteFeatureState {
 
-  private final RememberedSwitch tool;
+  private final RememberedAnswer<TradeRouteStateResponse> tool;
 
   /**
-   * Creates the state over the backend's switch.
+   * Creates the state over the backend's answer.
    *
-   * @param tradeRoutes reads the switch
+   * @param tradeRoutes reads the state
    */
   public TradeRouteFeatureState(@NotNull TradeRouteBackendClient tradeRoutes) {
-    tool =
-        new RememberedSwitch(
-            "trade-routes",
-            () -> {
-              TradeRouteStateResponse state = tradeRoutes.state();
-              return state == null ? null : state.enabled();
-            });
+    tool = new RememberedAnswer<>("trade-routes", tradeRoutes::state);
   }
 
   /**
@@ -52,7 +50,8 @@ public class TradeRouteFeatureState {
    * @return {@code true} while the backend says the tool is on
    */
   public boolean enabled() {
-    return tool.isOn();
+    TradeRouteStateResponse state = tool.current();
+    return state != null && state.enabled();
   }
 
   /**
@@ -62,7 +61,18 @@ public class TradeRouteFeatureState {
    *     could not be asked
    */
   public boolean switchedOff() {
-    return tool.isOff();
+    TradeRouteStateResponse state = tool.current();
+    return state != null && !state.enabled();
+  }
+
+  /**
+   * Tells how many saved routes a member may have.
+   *
+   * @return the limit, or {@code null} when the backend could not be asked
+   */
+  public @Nullable Integer savedRouteLimit() {
+    TradeRouteStateResponse state = tool.current();
+    return state == null ? null : state.savedRouteLimit();
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */

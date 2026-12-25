@@ -146,7 +146,7 @@ class RouteRunner implements SmartLifecycle {
         });
   }
 
-  /** Publishes the best result of every computation and ends those nobody waits for. */
+  /** Publishes what changed of every computation and ends those nobody waits for. */
   void report() {
     reports.round(
         runs.values(),
@@ -155,9 +155,16 @@ class RouteRunner implements SmartLifecycle {
             giveUp(local);
           } else {
             publish(local);
+            moveUp(local);
             review(local);
           }
         });
+  }
+
+  private void moveUp(@NotNull LocalRun local) {
+    if (local.moveUp(store::saveAlive)) {
+      announce(local);
+    }
   }
 
   /** Lets the waiting members see that the computation counts as aborted. */

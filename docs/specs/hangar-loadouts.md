@@ -1106,7 +1106,7 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 A private note is free text, so REQ-SEC-060 searches it. A hit shows the area and the member and **leaves
 the text out**; the admin turns to the member. Loadout names and report texts are searched like any
 other text. An admin can thereby learn that a member has a note with the searched name in it; this is
-the one exception to REQ-LOADOUT-036 and accepted.
+an accepted exception to REQ-LOADOUT-036.
 
 **Acceptance**
 

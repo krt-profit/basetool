@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,6 +38,17 @@ record RatingLife(
     @NotNull TradeRouteProperties.Ratings settings,
     @NotNull Instant now,
     @Nullable Instant patchLiveAt) {
+
+  /**
+   * Finds the time the aggregates stand for (REQ-TRADE-127).
+   *
+   * @param now the current time
+   * @return the last full hour
+   */
+  @NotNull
+  static Instant lastFullHour(@NotNull Instant now) {
+    return now.truncatedTo(ChronoUnit.HOURS);
+  }
 
   /**
    * Whether a report counts.

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * Frontend mirror of the backend {@code TradeRouteStateResponse}; must match it field for field.
  *
  * @param enabled whether the route tool is switched on
+ * @param savedRouteLimit how many saved routes a member may have
  */
 @DtoMirror
-public record TradeRouteStateResponse(boolean enabled) {}
+public record TradeRouteStateResponse(boolean enabled, int savedRouteLimit) {}

@@ -19,42 +19,15 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
-import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
-import lombok.AccessLevel;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * The backend's switch of one surface, remembered for a short while, because the sidebar asks on
- * every page. A failed or empty read leaves the switch unknown and is not remembered, so a member
- * the backend refuses never hides the surface from everyone else. A session gate's refusal is such
- * a failure, because the sidebar also renders on the pages a gate leaves open; only a lost session
- * propagates (ADR-0385). An answer read before an eviction is not remembered after it.
- */
-@Slf4j
-@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+/** The backend's switch of one surface as a {@link RememberedAnswer}: on, off or unknown. */
 public final class RememberedSwitch {
 
-  /** How long a successful answer is kept. */
-  public static final Duration TTL = Duration.ofSeconds(30);
-
-  /** The surface's constant name for the log line. */
-  private final String surface;
-
-  /** Reads the switch from the backend; {@code null} when the answer had no body. */
-  private final Supplier<@Nullable Boolean> backend;
-
-  /** Monotonic nanosecond clock the answer ages by. */
-  private final LongSupplier nanoClock;
-
-  /** The last answer, an instance of its own after every eviction. */
-  private final AtomicReference<Remembered> remembered =
-      new AtomicReference<>(Remembered.nothing());
+  private final RememberedAnswer<Boolean> answer;
 
   /**
    * Creates a switch nobody asked for yet.
@@ -63,7 +36,14 @@ public final class RememberedSwitch {
    * @param backend reads the switch from the backend; {@code null} when the answer had no body
    */
   public RememberedSwitch(@NotNull String surface, @NotNull Supplier<@Nullable Boolean> backend) {
-    this(surface, backend, System::nanoTime);
+    answer = new RememberedAnswer<>(surface, backend);
+  }
+
+  RememberedSwitch(
+      @NotNull String surface,
+      @NotNull Supplier<@Nullable Boolean> backend,
+      @NotNull LongSupplier nanoClock) {
+    answer = new RememberedAnswer<>(surface, backend, nanoClock);
   }
 
   /**
@@ -72,7 +52,7 @@ public final class RememberedSwitch {
    * @return {@code true} while it is on; {@code false} while it is off or unknown
    */
   public boolean isOn() {
-    return Boolean.TRUE.equals(state());
+    return Boolean.TRUE.equals(answer.current());
   }
 
   /**
@@ -81,44 +61,11 @@ public final class RememberedSwitch {
    * @return {@code true} while it is off; {@code false} while it is on or unknown
    */
   public boolean isOff() {
-    return Boolean.FALSE.equals(state());
+    return Boolean.FALSE.equals(answer.current());
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */
   public void evict() {
-    remembered.set(Remembered.nothing());
-  }
-
-  private @Nullable Boolean state() {
-    Remembered current = remembered.get();
-    if (current.on() != null && nanoClock.getAsLong() - current.readAt() < TTL.toNanos()) {
-      return current.on();
-    }
-    Boolean on;
-    try {
-      on = backend.get();
-    } catch (RuntimeException e) {
-      SectionFallback.rethrowIfReauthenticationRequired(e);
-      log.debug("Switch of {} unavailable: {}", surface, e.getMessage());
-      return null;
-    }
-    if (on != null) {
-      remembered.compareAndSet(current, new Remembered(on, nanoClock.getAsLong()));
-    }
-    return on;
-  }
-
-  /**
-   * An answer and when it came.
-   *
-   * @param on the answer, or {@code null} while none is remembered
-   * @param readAt the clock reading at the answer
-   */
-  private record Remembered(@Nullable Boolean on, long readAt) {
-
-    @NotNull
-    private static Remembered nothing() {
-      return new Remembered(null, 0);
-    }
+    answer.evict();
   }
 }

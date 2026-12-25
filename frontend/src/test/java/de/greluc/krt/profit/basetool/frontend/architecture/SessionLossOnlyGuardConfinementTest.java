@@ -30,7 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.layout.OrgUnitContextAdvice
 import de.greluc.krt.profit.basetool.frontend.kernel.security.BackendRoleSyncFilter;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.SessionGateRead;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.GlobalExceptionHandler;
-import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedSwitch;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedAnswer;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.navigation.web.NavigationPreferencesLoader;
 import de.greluc.krt.profit.basetool.frontend.navigation.web.NavigationPreferencesReader;
@@ -62,7 +62,7 @@ class SessionLossOnlyGuardConfinementTest {
               GlobalExceptionHandler.class,
               LayoutContextLoader.class,
               OrgUnitContextAdvice.class,
-              RememberedSwitch.class,
+              RememberedAnswer.class,
               NavigationPreferencesLoader.class,
               NavigationPreferencesReader.class)
           .map(Class::getName)

@@ -47,6 +47,9 @@ public final class TradeRouteProblemException extends DomainProblem {
   /** The names of the systems out of reach; empty for every other code. */
   private final @NotNull @Unmodifiable List<String> unreachableSystems;
 
+  /** The position of the refused ship in the request's list; {@code null} for every other code. */
+  private final @Nullable Integer shipEntry;
+
   /** When asking again may help; {@code null} for a refusal that stays. */
   private final @Nullable Duration retryAfter;
 
@@ -58,7 +61,7 @@ public final class TradeRouteProblemException extends DomainProblem {
    */
   public TradeRouteProblemException(
       @NotNull TradeRouteProblemCode problemCode, @NotNull String messageKey) {
-    this(problemCode, messageKey, null, List.of(), null);
+    this(problemCode, messageKey, null, List.of(), null, null);
   }
 
   private TradeRouteProblemException(
@@ -66,11 +69,13 @@ public final class TradeRouteProblemException extends DomainProblem {
       @NotNull String messageKey,
       @Nullable UnknownRouteReference unknownReference,
       @NotNull List<String> unreachableSystems,
+      @Nullable Integer shipEntry,
       @Nullable Duration retryAfter) {
     super(messageKey);
     this.problemCode = problemCode;
     this.unknownReference = unknownReference;
     this.unreachableSystems = List.copyOf(unreachableSystems);
+    this.shipEntry = shipEntry;
     this.retryAfter = retryAfter;
   }
 
@@ -91,7 +96,22 @@ public final class TradeRouteProblemException extends DomainProblem {
         messageKey,
         new UnknownRouteReference(pointer, id),
         List.of(),
+        null,
         null);
+  }
+
+  /**
+   * Creates the refusal of a ship that cannot fly the route.
+   *
+   * @param problemCode the code, which fixes the status
+   * @param messageKey the bundle key of the detail
+   * @param entry the position of its entry in the request's list
+   * @return the exception
+   */
+  @NotNull
+  public static TradeRouteProblemException ship(
+      @NotNull TradeRouteProblemCode problemCode, @NotNull String messageKey, int entry) {
+    return new TradeRouteProblemException(problemCode, messageKey, null, List.of(), entry, null);
   }
 
   /**
@@ -107,6 +127,7 @@ public final class TradeRouteProblemException extends DomainProblem {
         "error.traderoute.terminals.systemUnreachable",
         null,
         systemNames,
+        null,
         null);
   }
 
@@ -123,7 +144,8 @@ public final class TradeRouteProblemException extends DomainProblem {
       @NotNull TradeRouteProblemCode problemCode,
       @NotNull String messageKey,
       @NotNull Duration retryAfter) {
-    return new TradeRouteProblemException(problemCode, messageKey, null, List.of(), retryAfter);
+    return new TradeRouteProblemException(
+        problemCode, messageKey, null, List.of(), null, retryAfter);
   }
 
   @Override
