@@ -95,7 +95,7 @@ export class RouteView {
         this.work = work;
         this.ports = ports;
         /** Asks for the last job once more. */
-        this.again = () => ports.restart?.();
+        this.again = /** @type {() => unknown} */ (() => ports.restart?.());
         /** Settles once the job that was asked for last ended: whether it found a route. */
         this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
         /** Whether the result waits for a press on it to end. */
