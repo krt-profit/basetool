@@ -64,7 +64,9 @@ public final class JobsForSaving {
     RouteWork work =
         (_, _) ->
             new RouteWork.Outcome(
-                TradeRouteResult.ofRoutes(DATA_VERSION, List.of(route)), true, Instant.MAX);
+                TradeRouteResult.ofRoutes(DATA_VERSION, Instant.EPOCH, List.of(route)),
+                true,
+                Instant.MAX);
     UUID job =
         jobs.start(
                 new RouteTask(

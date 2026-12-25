@@ -123,7 +123,8 @@ class RouteRequestResolverTest {
           StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
           PRICE_RULES,
           RouteRatings.NONE,
-          "version");
+          "version",
+          Instant.EPOCH);
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);

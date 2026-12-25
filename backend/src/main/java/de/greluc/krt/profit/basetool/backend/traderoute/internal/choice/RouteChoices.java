@@ -30,12 +30,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse.CommodityChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse.ConnectionChoice;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse.RatingLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse.StarSystemChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse.TerminalChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -96,7 +98,15 @@ public class RouteChoices {
         RouteRequestLimits.MAX_SHIPS,
         SavedRouteService.MAX_PER_MEMBER,
         properties.edit().historySteps(),
-        properties.jobs().deadline().toSeconds());
+        properties.jobs().deadline().toSeconds(),
+        new RatingLimits(
+            new BigDecimal(RouteRequestLimits.LOWEST_MEAN),
+            new BigDecimal(RouteRequestLimits.HIGHEST_MEAN),
+            new BigDecimal(RouteRequestLimits.MEAN_STEP)),
+        new RatingLimits(
+            BigDecimal.valueOf(RouteRequestLimits.LOWEST_PERCENT),
+            BigDecimal.valueOf(RouteRequestLimits.HIGHEST_PERCENT),
+            BigDecimal.valueOf(RouteRequestLimits.PERCENT_STEP)));
   }
 
   @NotNull

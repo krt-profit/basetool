@@ -40,13 +40,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param priceRules by which a price's age and grade are judged
  * @param ratings what the members report, as of the last full hour
  * @param version a digest that is equal exactly for equal data, on every replica
+ * @param readAt when this version was first read
  */
 public record RouteData(
     @NotNull RouteCatalogue catalogue,
     @NotNull TravelGeometry geometry,
     @NotNull PriceRules priceRules,
     @NotNull RouteRatings ratings,
-    @NotNull String version) {
+    @NotNull String version,
+    @NotNull Instant readAt) {
 
   /**
    * Tells until when every one of some offers keeps its age band, so that what was computed on them

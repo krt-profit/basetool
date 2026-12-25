@@ -98,9 +98,13 @@ class RouteDataKeeperTest {
     RouteData inUse = keeper.current();
     final String version = inUse.version();
     when(reader.read()).thenReturn(AFTER);
+    Instant changed = START.plusSeconds(90);
+    when(clock.instant()).thenReturn(changed);
 
     keeper.onDataChanged();
 
+    assertThat(inUse.readAt()).isEqualTo(START);
+    assertThat(keeper.current().readAt()).isEqualTo(changed);
     assertThat(keeper.current().catalogue()).isEqualTo(AFTER);
     assertThat(keeper.current().version()).isNotEqualTo(version);
     assertThat(inUse.version()).isEqualTo(version);

@@ -102,7 +102,8 @@ class AvoidingRouteRequestTest {
           GEOMETRY,
           new PriceRules(new TradePriceLimits(7, 15), 3, 5),
           RouteRatings.NONE,
-          "version");
+          "version",
+          Instant.EPOCH);
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);

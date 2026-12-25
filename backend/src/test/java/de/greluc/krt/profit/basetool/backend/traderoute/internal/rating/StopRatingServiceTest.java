@@ -289,7 +289,8 @@ class StopRatingServiceTest {
             data.geometry(),
             data.priceRules(),
             ratingsAt(NOW.toString()),
-            "rated");
+            "rated",
+            NOW);
     StopRatingService service = service(NOW, rated);
 
     assertThat(service.show(member, Set.of()).ratings())

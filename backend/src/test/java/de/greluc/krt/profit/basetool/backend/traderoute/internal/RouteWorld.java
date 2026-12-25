@@ -268,7 +268,8 @@ public final class RouteWorld implements TradeCatalogueLabels {
         StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
         PRICE_RULES,
         RouteRatings.NONE,
-        "v" + prices.size());
+        "v" + prices.size(),
+        Instant.EPOCH);
   }
 
   /**

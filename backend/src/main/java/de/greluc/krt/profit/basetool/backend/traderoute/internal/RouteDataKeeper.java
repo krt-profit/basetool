@@ -181,9 +181,10 @@ class RouteDataKeeper implements RouteDataSource {
 
   @NotNull
   private RouteData read(@NotNull TravelGeometry geometry) {
+    Instant now = clock.instant();
     Stored stored =
         Objects.requireNonNull(
-            ownSnapshot.execute(_ -> new Stored(reader.read(), ratings.at(clock.instant()))));
+            ownSnapshot.execute(_ -> new Stored(reader.read(), ratings.at(now))));
     PriceRules rules = properties.priceRules(priceLimits);
     byte[] digest =
         CanonicalDigest.of(
@@ -195,7 +196,12 @@ class RouteDataKeeper implements RouteDataSource {
                 rules.minBuyGrade(),
                 rules.maxSellGrade()));
     return new RouteData(
-        stored.catalogue(), geometry, rules, stored.ratings(), HexFormat.of().formatHex(digest));
+        stored.catalogue(),
+        geometry,
+        rules,
+        stored.ratings(),
+        HexFormat.of().formatHex(digest),
+        now);
   }
 
   private boolean isCurrent(@NotNull Kept candidate, @NotNull TravelGeometry geometry) {

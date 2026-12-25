@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -58,6 +59,8 @@ public record RouteChoicesResponse(
    * @param savedRoutes the most routes a member keeps
    * @param historySteps how many edit steps a tab of the planner keeps
    * @param deadlineSeconds how long a computation may take
+   * @param means the limits a request may set on the mean danger and bug rating
+   * @param availabilities the limits it may set on the availability in percent
    */
   public record Limits(
       int searchStops,
@@ -66,7 +69,18 @@ public record RouteChoicesResponse(
       int ships,
       int savedRoutes,
       int historySteps,
-      long deadlineSeconds) {}
+      long deadlineSeconds,
+      RatingLimits means,
+      RatingLimits availabilities) {}
+
+  /**
+   * The limits a request may set on a rating.
+   *
+   * @param least the lowest one
+   * @param most the highest one
+   * @param step how far apart they are
+   */
+  public record RatingLimits(BigDecimal least, BigDecimal most, BigDecimal step) {}
 
   /**
    * A star system.

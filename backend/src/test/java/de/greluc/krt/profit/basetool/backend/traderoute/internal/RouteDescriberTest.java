@@ -237,7 +237,8 @@ class RouteDescriberTest {
   @Test
   void whatAMemberGetsSurvivesTheStore() {
     JsonMapper json = JsonMapper.builder().build();
-    TradeRouteResult result = TradeRouteResult.ofRoutes("v1", List.of(describe(3_600.0)));
+    TradeRouteResult result =
+        TradeRouteResult.ofRoutes("v1", Instant.EPOCH, List.of(describe(3_600.0)));
 
     assertThat(json.readValue(json.writeValueAsBytes(result), TradeRouteResult.class))
         .isEqualTo(result);

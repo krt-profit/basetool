@@ -52,11 +52,17 @@ public final class RouteRequestLimits {
   /** The highest limit on a mean danger or bug rating (REQ-TRADE-128). */
   public static final String HIGHEST_MEAN = "4.5";
 
+  /** The step of a limit on a mean danger or bug rating (REQ-TRADE-128). */
+  public static final String MEAN_STEP = "0.5";
+
   /** The lowest limit on the availability in percent (REQ-TRADE-128). */
   public static final int LOWEST_PERCENT = 10;
 
   /** The highest limit on the availability in percent (REQ-TRADE-128). */
   public static final int HIGHEST_PERCENT = 90;
+
+  /** The step of a limit on the availability in percent (REQ-TRADE-128). */
+  public static final int PERCENT_STEP = 10;
 
   /** Non-instantiable constant holder. */
   private RouteRequestLimits() {}

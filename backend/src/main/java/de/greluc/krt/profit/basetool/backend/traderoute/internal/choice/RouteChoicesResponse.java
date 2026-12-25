@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.CommodityWarning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -70,6 +71,8 @@ public record RouteChoicesResponse(
    * @param savedRoutes the most routes a member keeps
    * @param historySteps how many edit steps a tab of the planner keeps
    * @param deadlineSeconds how long a computation may take
+   * @param means the limits a request may set on the mean danger and bug rating
+   * @param availabilities the limits it may set on the availability in percent
    */
   public record Limits(
       int searchStops,
@@ -78,7 +81,19 @@ public record RouteChoicesResponse(
       int ships,
       int savedRoutes,
       int historySteps,
-      long deadlineSeconds) {}
+      long deadlineSeconds,
+      @NotNull RatingLimits means,
+      @NotNull RatingLimits availabilities) {}
+
+  /**
+   * The limits a request may set on a rating.
+   *
+   * @param least the lowest one
+   * @param most the highest one
+   * @param step how far apart they are
+   */
+  public record RatingLimits(
+      @NotNull BigDecimal least, @NotNull BigDecimal most, @NotNull BigDecimal step) {}
 
   /**
    * A star system.
