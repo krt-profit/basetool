@@ -13,4 +13,4 @@
 - **P4K-Import.** Kann p4kx eine Zutat eines Blueprints nicht lesen, behält der Import das ganze
   Rezept und die Rückgabe beim Zerlegen und meldet beides, statt die Zutat wegzulassen. Liefert eine
   Korrektur den fehlenden Wert, übernimmt der Import das Rezept; fehlt noch ein weiterer, öffnet die
-  Korrektur einen Prüffall.
+  Korrektur einen Prüffall. Ein so ergänztes Rezept steht nicht im öffentlichen Katalog.

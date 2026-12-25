@@ -187,6 +187,8 @@ class P4kItemValueGuardImportTest {
     GameItem smg = item(SMG, "Karna SMG");
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     final List<Integer> before = modes(smg).stream().map(GameItemWeaponMode::getModeIndex).toList();
+    final List<Double> statsBefore = stats(smg).stream().map(GameItemStat::getBaseValue).toList();
+    assertThat(stats(smg)).extracting(GameItemStat::getP4kValueOrigin).doesNotContainNull();
     stamp(smg);
     gameItemRepository
         .findById(smg.getId())
@@ -200,6 +202,15 @@ class P4kItemValueGuardImportTest {
     UUID runId = runs.apply(catalogue, true).runId();
 
     assertThat(modes(smg)).extracting(GameItemWeaponMode::getModeIndex).isEqualTo(before);
+    assertThat(modes(smg)).extracting(GameItemWeaponMode::getP4kValueOrigin).doesNotContainNull();
+    assertThat(stats(smg))
+        .isNotEmpty()
+        .extracting(GameItemStat::getP4kValueOrigin)
+        .containsOnlyNulls();
+    assertThat(stats(smg))
+        .extracting(GameItemStat::getBaseValue)
+        .containsExactlyInAnyOrderElementsOf(statsBefore);
+    assertThat(facts(smg)).extracting(GameItemFactValue::getP4kValueOrigin).containsOnlyNulls();
     assertThat(gameItemRepository.findById(smg.getId()).orElseThrow().getP4kDeletedAt())
         .isEqualTo(Instant.EPOCH);
     List<P4kImportChange> applied = P4kImportRuns.report(changeRepository, runId);

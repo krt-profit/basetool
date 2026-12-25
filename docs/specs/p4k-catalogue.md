@@ -186,9 +186,10 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
   the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
   read. A text id the text tables do not hold and a GUID that is none make an entry unreadable too.
-- **A recipe is read whole or not at all.** A value of the tier's costs that cannot be read, a cost the
-  tier names but no row states, or a line without the GUID of its resource or item keeps the stored
-  recipe and dismantle returns and reports both columns. The returns also need the dismantle link, the
+- **A recipe is read whole or not at all.** A value of the tier's costs that cannot be read or used, as
+  a number that is not finite, a fraction of a unit or a number out of range, a cost the tier names but
+  no row states, a line without a kind, or one without the GUID of its resource or item keeps the
+  stored recipe and dismantle returns and reports both columns. The returns also need the dismantle link, the
   process's efficiency and every GUID of the excluded resources. The import remembers which values are
   unread and judges the tier with its corrections, so one that supplies the last of them makes the
   recipe readable (REQ-P4K-092). A cell that feeds no value of the recipe holds nothing back.
@@ -960,8 +961,10 @@ next APPLY of the same catalogue. A hold is per kind and per table below, and it
 **The rows of a stamped owner do not count.** Item values, fire modes and the item rows of a shop stay
 when the sweep stamps their item or shop. As stamped rows do for a kind, they count neither for the
 share nor as rows a run must judge, so they keep no hold standing. They count again once the catalogue
-lists the owner again, also when its record matches no row because it is held for review; the run then
-writes them like those of any listed owner.
+lists the owner again; the run then writes them like those of any listed owner. When its record
+matches no row because it is held for review, only the fire modes count and are written, since they
+belong to the listed GUID. Stats and facts need a matched item: those of a held one stay uncounted
+and as stored, without their attestation (REQ-P4K-085).
 
 An APPLY judges every row of a kind when it can sweep the kind: not partial, not empty, no repeated
 and no unreadable GUID. It judges every row of a table when it keeps none for another reason than the
@@ -4582,7 +4585,12 @@ nothing:
   stored whole or not at all (REQ-P4K-003). A correction supplies an unread value by replacing it, its
   line or the entry the export does not give, or by removing that entry. Once no value stays unread
   the recipe is stored; while one does, every correction in the tier's costs opens its case. A
-  correction that spoils readable costs is left out alone. The craft time of a tier is no cost.
+  correction that spoils readable costs is left out alone; when others spoil costs the export leaves
+  unread as well, the one that supplies the unread value is left out with them. A recipe whose tier
+  the export did not give whole counts as encrypted (REQ-P4K-085), since no export confirms what the
+  correction supplied. The removal of a tier is judged on the tier that is the first one then. The
+  craft time is corrected at the blueprint (`craftTimeSeconds`); nothing reads it inside a tier, so a
+  correction there opens its case.
 - **The stored item** a list belongs to is the one that holds the record's GUID or moves to it in
   this run (REQ-P4K-055), so a correction reaches its entry in the run of the move. A list whose
   stored item is not the only one is left as it is.
