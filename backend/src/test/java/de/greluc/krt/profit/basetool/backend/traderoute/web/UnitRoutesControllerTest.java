@@ -284,7 +284,7 @@ class UnitRoutesControllerTest {
   }
 
   @Test
-  void aStaleCounterIsRefusedAndABodyWithMoreIsToo() throws Exception {
+  void aStaleCounterIsRefusedAndNoRequestMovesARoute() throws Exception {
     String id = id(add(contributor, unit).andExpect(status().isCreated()));
     perform(as(contributor), put(PATH + "/" + id + "/label"), label(0)).andExpect(status().isOk());
 
@@ -298,7 +298,14 @@ class UnitRoutesControllerTest {
             as(contributor),
             put(PATH + "/" + id + "/label"),
             "{\"name\":\"n\",\"labelVersion\":1,\"owningOrgUnitId\":\"" + sibling.getId() + "\"}")
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isOk());
+    entityManager.flush();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT owning_org_unit_id FROM trade_route_unit WHERE id = ?",
+                UUID.class,
+                UUID.fromString(id)))
+        .isEqualTo(unit.getId());
     perform(
             as(contributor),
             post(PATH),

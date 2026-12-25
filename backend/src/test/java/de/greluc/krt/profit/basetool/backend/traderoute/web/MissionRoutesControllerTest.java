@@ -143,7 +143,7 @@ class MissionRoutesControllerTest {
     add(10)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_MISSION_LIMIT_REACHED"));
-    list(reader).andExpect(jsonPath("$.routesVersion").value(10));
+    list(reader).andExpect(jsonPath("$.routes", hasSize(10)));
   }
 
   @Test
@@ -236,7 +236,7 @@ class MissionRoutesControllerTest {
           .andExpect(status().isCreated())
           .andExpect(jsonPath("$.routes", hasSize(version)));
     }
-    perform(manager, delete("/api/v1/trade-routes/saved/" + saved), "")
+    perform(manager, delete("/api/v1/trade-routes/saved/" + saved + "?contentVersion=0"), "")
         .andExpect(status().is2xxSuccessful());
     list(reader).andExpect(jsonPath("$.routes", hasSize(3)));
   }
@@ -414,7 +414,7 @@ class MissionRoutesControllerTest {
     entityManager.flush();
     assertThat(routesInTheTable()).isEqualTo(1);
 
-    jdbc.update("DELETE FROM mission_manager WHERE mission_id = ?", mission.getId());
+    jdbc.update("DELETE FROM mission_managers WHERE mission_id = ?", mission.getId());
     jdbc.update("DELETE FROM mission WHERE id = ?", mission.getId());
 
     assertThat(routesInTheTable()).isZero();
