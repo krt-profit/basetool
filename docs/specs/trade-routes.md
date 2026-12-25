@@ -924,6 +924,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   wrote: jobs of before the update read as expired. An entry that cannot be read counts as gone.
 - Without Redis no job starts, is read or stopped: `503`, after 2 s at most per command when Redis
   does not answer (`spring.data.redis.timeout`).
+- A start stores everything about its job before the computation begins. When Redis interrupts it,
+  the answer is `503` and nothing computes or writes for it; what Redis still holds of it ends as
+  aborted with its lease.
 - A job is read, stopped and saved from only by its member, through the channel that started it
   (the web, or one exchange client).
 
@@ -936,12 +939,14 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [x] Of two ends of a computation the first takes effect, also when its backend repeats it.
 - [x] A result that takes longer than the lease to describe ends no job.
 - [x] A Redis that accepts connections and never answers gives `503` within the limit.
+- [x] A start that Redis interrupts at any step computes and writes nothing, and the next equal
+  request computes on its own.
 - [x] A job beyond the limit ends the member's oldest one and no other member's.
 - [x] An unreadable entry reads as an expired job, and the next equal request computes anew.
 
 **Enforced by:** `RouteJobsTest`, `RouteJobStoreTest`, `RouteJobsOutageTest`,
 `RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`, `SharedStoreConfigTest`,
-`SilentRedisTest`, `StoredRouteTest`
+`SilentRedisTest`, `StoredRouteTest`, `RouteJobTargetTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members
 
@@ -1007,7 +1012,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   together, so that one member cannot fill the lane; a further one answers `429`
   (`TRADE_ROUTE_EDIT_LIMIT_REACHED`) with `Retry-After` 2 s. An edit step honours a stop and the
   deadline like a search and then answers with what it has.
-- **One search job per member and channel:** a new search of a channel replaces its older one.
+- **One search job per member and channel:** a new search of a channel replaces its older one. The
+  older one leaves before the new one takes its place, so a start that Redis interrupts never leaves
+  two searches side by side.
 - A budget per member for route jobs of both lanes, web and exchange together, counted across the
   replicas (30 per clock minute, `traderoute.jobs.budget`); beyond it `429` with `Retry-After` up to
   the next minute. Exchange clients have a daily cap of their own

@@ -364,6 +364,17 @@ class RouteJobStore {
   }
 
   /**
+   * Finds the one search of a member and channel.
+   *
+   * @param owner the member and the channel
+   * @return the job that was the last to become it, expired or not
+   */
+  @NotNull
+  Optional<UUID> searchOf(@NotNull JobOwner owner) {
+    return store.read(searchKey(owner)).map(UUID::fromString);
+  }
+
+  /**
    * Makes a job the one search of its member and channel (REQ-TRADE-042).
    *
    * @param ticket the job
@@ -371,11 +382,15 @@ class RouteJobStore {
    */
   @NotNull
   Optional<UUID> replaceSearch(@NotNull JobTicket ticket) {
-    JobOwner owner = ticket.owner();
-    String channel = owner.channel().isExchange() ? owner.channel().clientId() : "";
     return store
-        .swap(SEARCH + owner.memberId() + ":" + channel, ticket.id().toString(), UNFINISHED)
+        .swap(searchKey(ticket.owner()), ticket.id().toString(), UNFINISHED)
         .map(UUID::fromString);
+  }
+
+  @NotNull
+  private static String searchKey(@NotNull JobOwner owner) {
+    String channel = owner.channel().isExchange() ? owner.channel().clientId() : "";
+    return SEARCH + owner.memberId() + ":" + channel;
   }
 
   /**

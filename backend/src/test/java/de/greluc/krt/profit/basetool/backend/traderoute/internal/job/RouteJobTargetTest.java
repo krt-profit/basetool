@@ -28,10 +28,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.TestTasks.Held;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.TroubledStore.Trouble;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,6 +45,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** When a job writes what it found to its target, and that its answer never differs from it. */
 class RouteJobTargetTest {
@@ -259,6 +263,73 @@ class RouteJobTargetTest {
     assertThat(target.asked).isEqualTo(2);
     assertThat(target.written).containsExactly(TestTasks.result("best"));
     working.runner.stop();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "LOST,read,search:",
+    "LOST,swap,search:",
+    "UNANSWERED,swap,search:",
+    "LOST,add,kept:",
+    "UNANSWERED,add,kept:",
+    "LOST,claim,fingerprint:",
+    "UNANSWERED,claim,fingerprint:"
+  })
+  void aStartTheStoreInterruptsComputesAndWritesNothing(
+      Trouble trouble, String command, String keys) {
+    TroubledStore redis = new TroubledStore(shared);
+    JobReplica apart = replica(redis.store(), Duration.ofMinutes(1));
+    RouteJob older = here.jobs.start(edit("older", new Held()), MEMBER);
+    Held never = new Held();
+    redis.fail(trouble, (name, key) -> name.equals(command) && key.startsWith(keys));
+
+    assertThatThrownBy(() -> apart.jobs.start(edit("a", never), MEMBER))
+        .isInstanceOf(RouteJobsUnavailableException.class);
+    redis.recover();
+    RouteJob again = apart.jobs.start(edit("a", TestTasks.answers("v2", TestTasks.NEVER)), MEMBER);
+
+    assertThat(awaitEnd(again).result()).isEqualTo(TestTasks.result("v2"));
+    assertThat(never.runs).hasValue(0);
+    assertThat(target.written).containsExactly(TestTasks.result("v2"));
+    assertThat(here.jobs.read(older.id(), MEMBER).status()).isEqualTo(RouteJobStatus.DISCARDED);
+    apart.runner.stop();
+  }
+
+  @Test
+  void aJoinTheStoreInterruptsKeepsNoComputationGoing() {
+    TroubledStore redis = new TroubledStore(shared);
+    JobReplica apart = replica(redis.store(), Duration.ofMinutes(1));
+    Held held = new Held();
+    RouteJob job = here.jobs.start(edit("a", held), MEMBER);
+    await().until(() -> held.runs.get() == 1);
+    JobOwner client = new JobOwner(MEMBER.memberId(), new RouteJobChannel("client"));
+    redis.fail(Trouble.LOST, (name, key) -> name.equals("add") && key.startsWith("kept:"));
+
+    assertThatThrownBy(() -> apart.jobs.start(edit("a", new Held()), client))
+        .isInstanceOf(RouteJobsUnavailableException.class);
+    here.jobs.stop(job.id(), MEMBER);
+
+    await().untilTrue(held.stoppedEarly);
+    assertThat(target.written).isEmpty();
+    apart.runner.stop();
+  }
+
+  @Test
+  void aRequestThatFindsAnEqualOneOnlyAtItsEndSharesThatComputation() {
+    TroubledStore redis = new TroubledStore(shared);
+    JobReplica apart = replica(redis.store(), Duration.ofMinutes(1));
+    JobOwner client = new JobOwner(MEMBER.memberId(), new RouteJobChannel("client"));
+    Held held = new Held();
+    Held spare = new Held();
+    redis.justBefore("claim", "fingerprint:a", () -> here.jobs.start(edit("a", held), client));
+
+    RouteJob job = apart.jobs.start(edit("a", spare), MEMBER);
+
+    held.letGo.set(true);
+    assertThat(awaitEnd(job).status()).isEqualTo(RouteJobStatus.COMPLETED);
+    assertThat(spare.runs).hasValue(0);
+    assertThat(target.written).hasSize(1);
+    apart.runner.stop();
   }
 
   @Test
