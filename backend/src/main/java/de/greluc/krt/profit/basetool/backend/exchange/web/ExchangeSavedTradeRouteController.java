@@ -90,12 +90,15 @@ public class ExchangeSavedTradeRouteController {
   @Operation(
       summary = "Exchange: read one of my saved trade routes",
       description = "Gateway-only. The request it was computed for and its last snapshot.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "200", description = "The route")
   @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "Unknown or foreign route")
   public ResponseEntity<ExchangeSavedTradeRouteDto> read(
       @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
-    return ResponseEntity.ok(routes.read(caller(authentication), id));
+    return ResponseEntity.ok(routes.read(caller(authentication), id, authentication));
   }
 
   /**

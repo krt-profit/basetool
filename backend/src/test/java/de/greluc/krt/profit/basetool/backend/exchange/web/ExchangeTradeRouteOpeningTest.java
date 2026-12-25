@@ -19,10 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
@@ -33,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -152,6 +156,18 @@ class ExchangeTradeRouteOpeningTest {
         world.send(OPEN_SAVED, savedBody(id, ships(world.shipType(96))), BOTH),
         403,
         "SCOPE_MISSING");
+  }
+
+  @Test
+  void aSavedRouteWithAHangarShipOpensOnlyWithTheHangarScope() throws Exception {
+    RouteRequest request = hangarRequest();
+    UUID id = saved(JobsForSaving.ended(jobs, owner(), found, request, hangarShips(request)));
+
+    assertRefused(world.send(OPEN_SAVED, savedBody(id, ""), BOTH), 403, "SCOPE_MISSING");
+    assertThat(row(id).get("last_opened_at").toString()).startsWith("2954");
+
+    assertAnswers(world.send(OPEN_SAVED, savedBody(id, ""), BOTH + "," + HANGAR), 202);
+    assertAnswers(world.send(OPEN_SAVED, savedBody(id, ships(world.shipType(96))), BOTH), 202);
   }
 
   @Test

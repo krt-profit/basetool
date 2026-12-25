@@ -155,11 +155,14 @@ public class ExchangeTradeRouteEditService {
       return null;
     }
     ExchangeTradeRouteBaseDto base = step.base();
-    return base == null
-        ? null
-        : loadouts.pinned(
-            planning.requestOf(
-                caller.member(), TradeRouteChannel.of(caller), TradeRouteStepMapper.base(base)));
+    if (base == null) {
+      return null;
+    }
+    RouteRequest taken =
+        planning.requestOf(
+            caller.member(), TradeRouteChannel.of(caller), TradeRouteStepMapper.base(base));
+    requests.requireShipsOf(taken, authentication);
+    return loadouts.pinned(taken);
   }
 
   @NotNull

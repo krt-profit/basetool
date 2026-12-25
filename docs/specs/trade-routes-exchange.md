@@ -95,7 +95,8 @@ The guiding rules:
   base is the flight needs `.plan` and `.fly`; a ship list with a hangar ship also needs
   `exchange.hangar.read`; one that names a stored loadout, and a saved route or flight in which one
   counts, also `exchange.loadouts.read` (REQ-LXCH-010). The backend checks the second scope where the body decides it, with the
-  same `403 SCOPE_MISSING`.
+  same `403 SCOPE_MISSING`. A ship list the Basetool holds counts like a sent one: that of a job, of
+  a saved route that is read or opened, and the one a step takes over from its base.
 - No client is granted a trade-route scope before its approval amendment in
   `docs/legal/approved-clients.md` (REQ-TXCH-019). The one exception is `sandbox-client` of the
   sandbox realm: it is nobody's approved client, runs only on a developer's own machine and holds

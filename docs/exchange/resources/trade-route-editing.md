@@ -35,7 +35,8 @@ schemas refuse them.
   with a `replan` without `base`.
 - A `request` replaces the base's as a whole and follows the rules of a
   [search](trade-routes.md#searching), scopes included. Taken over from the base, its hangar ships
-  count with their default loadout.
+  count with their default loadout and need scope `exchange.hangar.read` in every step, otherwise
+  `403 SCOPE_MISSING`.
 
 ## Stops and marks
 

@@ -42,6 +42,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,14 +79,19 @@ public class ExchangeSavedTradeRouteService {
    *
    * @param caller the acting member and client
    * @param routeId the route
+   * @param authentication the same caller with its capabilities
    * @return the route with its content
    */
   @NotNull
   @Transactional(readOnly = true)
-  public ExchangeSavedTradeRouteDto read(@NotNull ExchangeCaller caller, @NotNull UUID routeId) {
+  public ExchangeSavedTradeRouteDto read(
+      @NotNull ExchangeCaller caller,
+      @NotNull UUID routeId,
+      @NotNull Authentication authentication) {
     SavedRouteView route =
         loadouts.requireShowable(
             TradeRouteLookups.saved(() -> routes.read(caller.member(), routeId)));
+    requests.requireShipsOf(route.request(), authentication);
     return names.named(known ->
         new ExchangeSavedTradeRouteDto(
             route.id(),

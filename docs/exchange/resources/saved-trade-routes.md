@@ -40,6 +40,12 @@ ship has one, so a route may close and open again without a change to it.
 
 In the request a client reads, every hangar ship carries `"loadout": {"kind": "DEFAULT"}`.
 
+### Routes with a hangar ship
+
+Reading a route whose ship list holds a hangar ship also needs scope `exchange.hangar.read`,
+otherwise `403 SCOPE_MISSING`; [opening it](trade-routes.md#opening-a-saved-or-a-shared-route) does
+as well. The list names ships by type only and stays open.
+
 ## Writing
 
 Every write takes an `Idempotency-Key` and one unit of the daily write quota

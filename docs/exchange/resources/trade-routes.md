@@ -135,7 +135,8 @@ more; the route in the result is then the stored one with its old figures.
 - An unknown or foreign saved route is `404 TRADE_ROUTE_NOT_FOUND`, a code that is unknown, revoked
   or no trade route's `404 TRADE_ROUTE_SHARE_NOT_FOUND`.
 - A saved route in which one of the member's stored loadouts counts is `403 SCOPE_MISSING`, with
-  other ships as well.
+  other ships as well. One that flies a hangar ship needs scope `exchange.hangar.read` too, unless
+  `ships` replaces its ships. A refused opening leaves no job and `lastOpenedAt` as it was.
 - Every use of a code costs one of the member's code lookups, which the web shares. Once they are
   used up: `429 RATE_LIMITED` with `Retry-After`. A share code opens the route for anyone who has it:
   never log it and never put it into a URL.
@@ -159,7 +160,8 @@ it found. Stopping an ended job answers it as it stands.
 | `ABORTED` | the Basetool gave it up; start it again |
 
 A job is readable for 30 minutes after it ended. After that, and for an unknown or foreign id:
-`404 TRADE_ROUTE_JOB_EXPIRED`; start it again.
+`404 TRADE_ROUTE_JOB_EXPIRED`; start it again. Reading or stopping a job whose ship list holds a
+hangar ship needs scope `exchange.hangar.read`, otherwise `403 SCOPE_MISSING`.
 
 ### The result
 

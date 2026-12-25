@@ -33,6 +33,7 @@ import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 /** Shows a route job to the client that owns it (REQ-TXCH-013). */
@@ -43,6 +44,20 @@ class TradeRouteJobAnswers {
   private final TradeRouteNameReader names;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteLoadouts loadouts;
+
+  /**
+   * Refuses a job whose ship list names something the client may not read (REQ-TXCH-002,
+   * REQ-LXCH-010).
+   *
+   * @param job the job
+   * @param caller the client's request
+   * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when a
+   *     stored loadout counts, or a hangar ship without the capability to read the hangar
+   */
+  void requireReadable(@NotNull RouteJob job, @NotNull Authentication caller) {
+    loadouts.requireShowable(job);
+    requests.requireShipsOf(job.request(), caller);
+  }
 
   /**
    * Maps a job.
