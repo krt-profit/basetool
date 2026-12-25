@@ -53,7 +53,18 @@ const SHARED = {
     note: null,
     code: 'ABC',
     contentVersion: null,
-    stored: null,
+    stored: 'job:0',
+};
+const UNIT = {
+    kind: 'unit',
+    id: 'u1',
+    name: 'Gold',
+    note: null,
+    code: null,
+    contentVersion: 5,
+    stored: 'job:0',
+    unitId: 'alpha',
+    manageable: true,
 };
 
 /** Builds a working state opened from a source, with an edit step when asked for. */
@@ -73,13 +84,27 @@ const named = (work) =>
     );
 
 test('each source offers its own actions before an edit', () => {
-    assert.deepEqual(named(opened(null)), ['action.save cta', 'action.share']);
+    assert.deepEqual(named(opened(null)), ['action.save cta', 'action.share', 'action.unit']);
     assert.deepEqual(named(opened(SAVED)), [
         'action.saved cta off',
         'action.share',
+        'action.unit',
         'action.searchAgain',
     ]);
-    assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta']);
+    assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.unit']);
+    assert.deepEqual(named(opened(UNIT)), ['action.saveOwn cta', 'action.share']);
+});
+
+test('an edited unit route is updated by who may manage it and saved anew by everyone', () => {
+    assert.deepEqual(named(opened(UNIT, { edit: true })), [
+        'action.updateUnit cta',
+        'action.unitNew',
+        'action.saveOwn',
+    ]);
+    assert.deepEqual(named(opened({ ...UNIT, manageable: false }, { edit: true })), [
+        'action.saveOwn cta',
+        'action.unitNew',
+    ]);
 });
 
 test('after an edit a saved route is updated or saved anew, a shared one only saved', () => {
@@ -87,9 +112,14 @@ test('after an edit a saved route is updated or saved anew, a shared one only sa
         'action.update cta',
         'action.saveNew',
         'action.share',
+        'action.unit',
     ]);
     assert.deepEqual(named(opened(SHARED, { edit: true })), ['action.saveOwn cta']);
-    assert.deepEqual(named(opened(null, { edit: true })), ['action.save cta', 'action.share']);
+    assert.deepEqual(named(opened(null, { edit: true })), [
+        'action.save cta',
+        'action.share',
+        'action.unit',
+    ]);
 });
 
 test('a running job locks what stores a route', () => {
@@ -100,12 +130,13 @@ test('a running job locks what stores a route', () => {
         'action.update cta off',
         'action.saveNew off',
         'action.share off',
+        'action.unit off',
     ]);
 });
 
 /** Updates the source of an edited route, whose write is answered with one answer. */
-async function update({ status = 200, body = {} }) {
-    const work = opened(SAVED, { edit: true });
+async function update({ status = 200, body = {}, source = SAVED }) {
+    const work = opened(source, { edit: true });
     const asked = [];
     const heard = [];
     await updateSource(
@@ -145,6 +176,26 @@ test('an update sends the version the route was opened with and keeps the new on
     assert.ok(named(work).includes('action.saved cta off'));
     work.edits[0].undo();
     assert.ok(named(work).includes('action.update cta'));
+});
+
+test('an update of a unit route keeps its unit and hears whether it may still be managed', async () => {
+    const { asked, work } = await update({
+        source: UNIT,
+        body: {
+            id: 'u1',
+            name: 'Gold',
+            contentVersion: 6,
+            unit: { id: 'alpha' },
+            manageable: true,
+        },
+    });
+
+    assert.equal(asked[0].url, '/api/proxy/trade-routes/unit/u1/content');
+    assert.deepEqual(asked[0].payload, {
+        source: { jobId: 'edit', routeIndex: 0 },
+        contentVersion: 5,
+    });
+    assert.deepEqual(work.source, { ...UNIT, contentVersion: 6, stored: 'edit:0' });
 });
 
 test('a changed and a deleted route keep the working state and say which it is', async () => {

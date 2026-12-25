@@ -52,6 +52,31 @@ const CONFLICT = 409;
 const NOT_FOUND = 404;
 
 /**
+ * Whether the working state shows its source as it was opened or last stored.
+ *
+ * @param {RouteWork} work the working state
+ * @returns {boolean} false after an edit
+ */
+function showsSource(work) {
+    const state = stateOf(work);
+    return state !== null && work.source?.stored === keyOf(computedRoute(state));
+}
+
+/**
+ * Builds the actions that need an ended job.
+ *
+ * @param {boolean} running whether the job still runs
+ * @returns {{ main: (id: string, key: string) => RouteButton,
+ *     more: (id: string, key: string) => RouteButton }} the builders of the main and a further one
+ */
+function buttonsWhile(running) {
+    return {
+        main: (id, key) => ({ id, key, kind: 'btn--cta', disabled: running }),
+        more: (id, key) => ({ id, key, kind: 'btn-ghost', disabled: running }),
+    };
+}
+
+/**
  * Names the actions of a route whose source is an own saved route.
  *
  * @param {RouteWork} work the working state
@@ -59,25 +84,47 @@ const NOT_FOUND = 404;
  * @returns {RouteButton[]} the actions, the main one first
  */
 function savedButtons(work, running) {
-    const share = /** @type {const} */ ({
-        id: 'share',
-        key: 'action.share',
-        kind: 'btn-ghost',
-        disabled: running,
-    });
-    const state = stateOf(work);
-    if (state !== null && work.source?.stored === keyOf(computedRoute(state))) {
+    const { main, more } = buttonsWhile(running);
+    const passOn = [more('share', 'action.share'), more('unit', 'action.unit')];
+    if (showsSource(work)) {
         return [
             { id: 'save', key: 'action.saved', kind: 'btn--cta', disabled: true },
-            share,
+            ...passOn,
             { id: 'search', key: 'action.searchAgain', kind: 'btn-ghost' },
         ];
     }
-    return [
-        { id: 'update', key: 'action.update', kind: 'btn--cta', disabled: running },
-        { id: 'save', key: 'action.saveNew', kind: 'btn-ghost', disabled: running },
-        share,
-    ];
+    return [main('update', 'action.update'), more('save', 'action.saveNew'), ...passOn];
+}
+
+/**
+ * Names the action that saves the shown route as the member's own.
+ *
+ * @param {RouteWork} work the working state
+ * @param {boolean} running whether its job still runs
+ * @param {string} key the text of the action
+ * @returns {RouteButton} the main action, which says so once the route is saved
+ */
+function saveButton(work, running, key) {
+    return isStored(work)
+        ? { id: 'save', key: 'action.saved', kind: 'btn--cta', disabled: true }
+        : buttonsWhile(running).main('save', key);
+}
+
+/**
+ * Names the actions of a route whose source is a unit route.
+ *
+ * @param {RouteWork} work the working state
+ * @param {boolean} running whether its job still runs
+ * @returns {RouteButton[]} the actions, the main one first
+ */
+function unitButtons(work, running) {
+    const { main, more } = buttonsWhile(running);
+    const save = saveButton(work, running, 'action.saveOwn');
+    if (showsSource(work)) return [save, more('share', 'action.share')];
+    const anew = more('unit', 'action.unitNew');
+    return work.source?.manageable
+        ? [main('update', 'action.updateUnit'), anew, { ...save, kind: 'btn-ghost' }]
+        : [save, anew];
 }
 
 /**
@@ -89,30 +136,35 @@ function savedButtons(work, running) {
 export function plannerButtons(work) {
     const { job } = stateOf(work) ?? {};
     const running = !job || !isEnded(job);
+    const { more } = buttonsWhile(running);
     const kind = work.source?.kind;
     if (kind === 'saved') return savedButtons(work, running);
-    const stored = isStored(work);
-    const save = kind === 'shared' ? 'action.saveOwn' : 'action.save';
-    return [
-        {
-            id: 'save',
-            key: stored ? 'action.saved' : save,
-            kind: 'btn--cta',
-            disabled: stored || running,
-        },
-        ...(kind === 'shared'
-            ? []
-            : [
-                  {
-                      id: 'share',
-                      key: 'action.share',
-                      kind: /** @type {const} */ ('btn-ghost'),
-                      disabled: running,
-                  },
-              ]),
-    ];
+    if (kind === 'unit') return unitButtons(work, running);
+    const unit = more('unit', 'action.unit');
+    if (kind === 'shared') {
+        const save = saveButton(work, running, 'action.saveOwn');
+        return showsSource(work) ? [save, unit] : [save];
+    }
+    return [saveButton(work, running, 'action.save'), more('share', 'action.share'), unit];
 }
 
+/**
+ * Names the actions of a route page, which edits nothing itself (REQ-TRADE-108, REQ-TRADE-110).
+ *
+ * @param {RouteWork} work the working state
+ * @returns {RouteButton[]} the actions, the main one first
+ */
+export function pageButtons(work) {
+    const { job } = work;
+    const running = !job || !isEnded(job);
+    const { more } = buttonsWhile(running);
+    return [
+        saveButton(work, running, 'action.saveOwn'),
+        more('edit', 'action.edit'),
+        more('ship', 'action.ownShip'),
+        work.source?.kind === 'unit' ? more('share', 'action.share') : more('unit', 'action.unit'),
+    ];
+}
 /**
  * Makes a saved route the source of the working state.
  *
@@ -133,17 +185,51 @@ export function savedSource({ id, name = '', note, contentVersion }, computed) {
 }
 
 /**
- * Makes a shared route the source of the working state.
+ * Makes a unit route the source of the working state.
  *
- * @param {{ name: string, code: string }} route the shared route
+ * @param {ApiDto<'UnitRouteSummary'>} route the unit route
+ * @param {ComputedRoute} computed the route it holds
  * @returns {RouteSource} the source
  */
-export function sharedSource({ name, code }) {
-    return { kind: 'shared', id: null, name, note: null, code, contentVersion: null, stored: null };
+export function unitSource({ id, name = '', note, contentVersion, unit, manageable }, computed) {
+    return {
+        kind: 'unit',
+        id: id ?? null,
+        name,
+        note: note ?? null,
+        code: null,
+        contentVersion: contentVersion ?? null,
+        stored: keyOf(computed),
+        unitId: unit?.id,
+        manageable: manageable === true,
+    };
 }
 
 /**
- * Replaces the content of the saved route the working state was opened from (REQ-TRADE-106).
+ * Makes a shared route the source of the working state.
+ *
+ * @param {{ name: string, code: string }} route the shared route
+ * @param {ComputedRoute} computed the route it holds
+ * @returns {RouteSource} the source
+ */
+export function sharedSource({ name, code }, computed) {
+    return {
+        kind: 'shared',
+        id: null,
+        name,
+        note: null,
+        code,
+        contentVersion: null,
+        stored: keyOf(computed),
+    };
+}
+
+/** Makes a stored route the source, by the kind of route an address names. */
+export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitSource });
+
+/**
+ * Replaces the content of the saved or unit route the working state was opened from
+ * (REQ-TRADE-106).
  *
  * @param {RouteWork} work the working state
  * @param {ComputedRoute} computed the shown route
@@ -151,16 +237,17 @@ export function sharedSource({ name, code }) {
  */
 export async function updateSource(work, computed, { fetch, onStored, onConflict }) {
     const { source } = work;
-    if (!source) return;
+    if (!source || source.kind === 'shared') return;
+    const { kind } = source;
     await fetch.write({
         method: 'PUT',
-        url: `/api/proxy/trade-routes/saved/${source.id}/content`,
+        url: `/api/proxy/trade-routes/${kind}/${source.id}/content`,
         payload: { source: computed, contentVersion: source.contentVersion },
         successMessage: routeText('update.done'),
         errorMessage: routeText('update.failed'),
         submitter: false,
         onSuccess: (route) => {
-            work.source = savedSource(route, computed);
+            work.source = SOURCE_OF[kind](route, computed);
             onStored();
         },
         onError: (status, body) => {

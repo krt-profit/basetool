@@ -30,9 +30,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.OrgUnitReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteTarget;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -64,6 +67,9 @@ class TradeRoutePageRenderTest {
 
   private static final int LIMIT = 2;
   private static final UUID ROUTE = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  private static final UUID UNIT = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+  private static final OrgUnitReferenceDto ALPHA =
+      new OrgUnitReferenceDto(UNIT, "Alpha", "ALP", "SQUADRON");
   private static final Instant OPENED = Instant.parse("2954-06-15T12:00:00Z");
 
   @Autowired private WebApplicationContext context;
@@ -159,9 +165,44 @@ class TradeRoutePageRenderTest {
   @Test
   void aSharedRouteHandsItsCodeToThePage() throws Exception {
     assertThat(page("/trade-routes/code/R7KQ2M9XPD"))
-        .contains("id=\"route-shared\"")
+        .contains("id=\"route-stored\"")
         .contains("data-code=\"R7KQ2M9XPD\"")
         .contains("id=\"route-unknown\"")
+        .doesNotContain("??");
+  }
+
+  @Test
+  void aUnitRouteOffersEveryReaderACopyAndOnlyItsManagersTheRest() throws Exception {
+    unitRoutes(List.of(unitRoute("Ada", true, true)), 12);
+
+    assertThat(page("/trade-routes/routes?tab=unit"))
+        .contains("href=\"/trade-routes/unit/" + ROUTE + "\"")
+        .contains("href=\"/trade-routes/unit/" + ROUTE + "#save\"")
+        .contains("href=\"/trade-routes/unit/" + ROUTE + "#share\"")
+        .contains("data-unit-topics=\"traderoutes-unit:" + UNIT + "\"")
+        .contains("Ada (du)")
+        .contains("12 von 100")
+        .contains("data-kind=\"unit\"")
+        .contains("data-route-row=\"rename\"")
+        .contains("data-route-row=\"delete\"")
+        .doesNotContain("??");
+
+    unitRoutes(List.of(unitRoute(null, false, false)), 12);
+
+    assertThat(page("/trade-routes/routes?tab=unit&fragment=results"))
+        .contains("ehemaliges Mitglied")
+        .contains("#save\"")
+        .doesNotContain("data-route-row=\"rename\"")
+        .doesNotContain("data-route-row=\"delete\"")
+        .doesNotContain("??");
+  }
+
+  @Test
+  void aUnitRouteHandsItsIdToThePageAndAsksForNoCode() throws Exception {
+    assertThat(page("/trade-routes/unit/" + ROUTE))
+        .contains("data-unit-route=\"" + ROUTE + "\"")
+        .contains("id=\"route-share-modal\"")
+        .doesNotContain("id=\"route-other-code\"")
         .doesNotContain("??");
   }
 
@@ -206,6 +247,8 @@ class TradeRoutePageRenderTest {
             "/trade-routes",
             "/trade-routes/routes",
             "/trade-routes/routes?tab=shared",
+            "/trade-routes/routes?tab=unit",
+            "/trade-routes/unit/" + ROUTE,
             "/trade-routes/code/R7KQ2M9XPD",
             "/trade-routes/ratings",
             "/trade-routes/ratings?tab=mine",
@@ -219,6 +262,7 @@ class TradeRoutePageRenderTest {
       strings = {
         "/trade-routes",
         "/trade-routes/routes",
+        "/trade-routes/unit/00000000-0000-0000-0000-000000000001",
         "/trade-routes/code/R7KQ2M9XPD",
         "/trade-routes/ratings",
         "/trade-routes/ratings/places/00000000-0000-0000-0000-000000000001"
@@ -241,6 +285,7 @@ class TradeRoutePageRenderTest {
       strings = {
         "/trade-routes",
         "/trade-routes/routes",
+        "/trade-routes/unit/00000000-0000-0000-0000-000000000001",
         "/trade-routes/code/R7KQ2M9XPD",
         "/trade-routes/ratings",
         "/trade-routes/ratings/places/00000000-0000-0000-0000-000000000001"
@@ -259,6 +304,33 @@ class TradeRoutePageRenderTest {
   private void stored(List<SavedRouteSummary> saved, List<SharedRouteSummary> shared) {
     when(backendApiClient.get(eq("/api/v1/trade-routes/saved"), anyTypeRef())).thenReturn(saved);
     when(backendApiClient.get(eq("/api/v1/trade-routes/shared"), anyTypeRef())).thenReturn(shared);
+  }
+
+  private void unitRoutes(List<UnitRouteSummary> routes, int kept) {
+    when(backendApiClient.get(eq("/api/v1/trade-routes/unit"), anyTypeRef())).thenReturn(routes);
+    when(backendApiClient.get(eq("/api/v1/trade-routes/unit/targets"), anyTypeRef()))
+        .thenReturn(List.of(new UnitRouteTarget(ALPHA, kept, 100)));
+  }
+
+  private static @NotNull UnitRouteSummary unitRoute(
+      @Nullable String contributor, boolean own, boolean manageable) {
+    return new UnitRouteSummary(
+        ROUTE,
+        ALPHA,
+        contributor,
+        own,
+        manageable,
+        "Morgenrunde",
+        null,
+        "Lorville - Area18",
+        2,
+        1,
+        BigDecimal.valueOf(1_000),
+        900.0,
+        BigDecimal.valueOf(4_000),
+        3,
+        4,
+        OPENED);
   }
 
   private static @NotNull SavedRouteSummary saved(@NotNull String name, @Nullable String lastOpen) {

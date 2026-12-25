@@ -1727,6 +1727,19 @@ val testRouteRatingsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testRouteFactsJs =
+  registerNodeScriptTest(
+    "testRouteFactsJs",
+    "Tests of what a page of a stored route states about it.",
+    "scripts/route-facts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testRouteSourceJs =
   registerNodeScriptTest(
     "testRouteSourceJs",
@@ -2282,6 +2295,7 @@ tasks.named("check").configure {
     testRouteRatingsJs,
     testRouteRequestJs,
     testRouteResultJs,
+    testRouteFactsJs,
     testRouteSourceJs,
     testRouteStopsJs,
     testStarmapDataJs,

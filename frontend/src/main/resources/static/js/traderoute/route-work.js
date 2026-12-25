@@ -29,15 +29,17 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * Where an opened route comes from.
  *
  * @typedef {object} RouteSource
- * @property {'saved' | 'shared'} kind the kind of stored route
+ * @property {'saved' | 'unit' | 'shared'} kind the kind of stored route
  * @property {string} name its name
- * @property {string | null} note its note, only of an own saved route
- * @property {string | null} id its id, only of an own saved route
+ * @property {string | null} note its note, null for a shared route
+ * @property {string | null} id its id, null for a shared route
  * @property {string | null} code its share code, only of a shared route
- * @property {number | null} contentVersion the content the working state builds on, only of an own
- *     saved route
- * @property {string | null} stored the computed route the source holds, named by `keyOf`, only of an
- *     own saved route
+ * @property {number | null} contentVersion the content the working state builds on, null for a shared
+ *     route
+ * @property {string | null} stored the computed route that shows the source unedited, named by
+ *     `keyOf`
+ * @property {string} [unitId] the unit that keeps it, only of a unit route
+ * @property {boolean} [manageable] whether the member may update it, only of a unit route
  */
 
 /**

@@ -2641,6 +2641,7 @@ spec).
 **Acceptance**
 
 - [x] A reset removes exactly the reports of its object and scale.
+- [x] A reset tells each member whose list loses a report, once, and nobody else.
 - [x] A non-admin sees no reset and is refused by the backend.
 
 **Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`,

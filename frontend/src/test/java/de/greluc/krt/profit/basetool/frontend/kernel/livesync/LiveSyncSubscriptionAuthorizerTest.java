@@ -129,6 +129,21 @@ class LiveSyncSubscriptionAuthorizerTest {
   }
 
   @Test
+  void aUnitsRouteRoomAdmitsWhoeverReadsTheUnitsRoutes() throws Exception {
+    UUID unit = UUID.randomUUID();
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-unit:" + unit);
+    server.enqueue(new MockResponse().setResponseCode(200).setBody("[]"));
+    server.enqueue(new MockResponse().setResponseCode(403));
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+
+    RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/unit?orgUnitId=" + unit);
+  }
+
+  @Test
   void theRouteDataRoomAdmitsMembersAndAdminsWithoutAskingTheBackend() {
     LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-data");
 

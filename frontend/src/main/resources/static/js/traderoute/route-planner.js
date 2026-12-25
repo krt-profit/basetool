@@ -27,7 +27,13 @@ import { RouteEditor } from '/js/traderoute/route-editor.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { plannerButtons, savedSource, updateSource } from '/js/traderoute/route-source.js';
+import {
+    plannerButtons,
+    savedSource,
+    SOURCE_OF,
+    unitSource,
+    updateSource,
+} from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
@@ -57,6 +63,12 @@ const GROUP_OF_GAP = /** @type {const} */ ({
  */
 
 /**
+ * Hears of a new unit route.
+ *
+ * @typedef {(route: ApiDto<'UnitRouteSummary'>, computed: ComputedRoute) => void} AddedToUnit
+ */
+
+/**
  * What the planner works with.
  *
  * @typedef {object} PlannerPorts
@@ -70,6 +82,7 @@ const GROUP_OF_GAP = /** @type {const} */ ({
  * @property {(conflict: Conflict) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
  *     of an update whose route changed or is gone
  * @property {(view: RouteView) => void} share shares the shown route
+ * @property {(view: RouteView, onAdded: AddedToUnit) => void} toUnit adds the shown route to a unit
  * @property {(editor: RouteEditor, position: number) => void} insertStop lets the member choose a
  *     terminal for a further stop
  * @property {(editor: RouteEditor, trade: TradeAtStop) => void} markTrade asks how much of a trade
@@ -236,6 +249,7 @@ export class RoutePlanner {
         if (action === 'save') this.save();
         if (action === 'update') this.update();
         if (action === 'share') this.ports.share(this.view);
+        if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
     }
 
@@ -250,6 +264,19 @@ export class RoutePlanner {
                 this.renderSource();
             }
             this.view.markSaved(computed);
+        });
+    }
+
+    /**
+     * Adds the shown route to a unit. Of two unit routes, the new one is the source from then on.
+     */
+    toUnit() {
+        this.ports.toUnit(this.view, (route, computed) => {
+            if (this.work.source?.kind !== 'unit') return;
+            this.work.source = unitSource(route, computed);
+            this.renderSource();
+            this.view.keep();
+            this.view.renderResult();
         });
     }
 
@@ -272,24 +299,25 @@ export class RoutePlanner {
      * @param {Conflict} conflict what the update met
      */
     async settle(conflict) {
-        const id = this.work.source?.id;
+        const { id, kind } = this.work.source ?? {};
         const way = await this.ports.conflicted(conflict);
-        if (way === 'save') this.save();
-        if (way === 'reload' && id) await this.openSaved(id);
+        if (way === 'save') this.act(kind === 'unit' ? 'unit' : 'save');
+        if (way === 'reload' && id) await this.openStored(kind === 'unit' ? 'unit' : 'saved', id);
     }
 
     /**
-     * Opens an own saved route.
+     * Opens an own saved route or a unit route.
      *
+     * @param {'saved' | 'unit'} kind the kind of route
      * @param {string} id the route
      */
-    async openSaved(id) {
+    async openStored(kind, id) {
         await this.open(
-            `/api/proxy/trade-routes/saved/${id}/open`,
+            `/api/proxy/trade-routes/${kind}/${id}/open`,
             undefined,
             ({ job, route }) => ({
                 job,
-                source: savedSource(route, { jobId: job.id, routeIndex: 0 }),
+                source: SOURCE_OF[kind](route, { jobId: job.id, routeIndex: 0 }),
             }),
         );
     }
@@ -388,7 +416,7 @@ export class RoutePlanner {
             }${
                 source.kind === 'saved'
                     ? krtHtml`<a class="btn btn-ghost" href="/trade-routes/routes">${routeText('source.all')}</a>`
-                    : krtHtml`<a class="btn btn-ghost" href="/trade-routes/code/${source.code}">${routeText('source.page')}</a>`
+                    : krtHtml`<a class="btn btn-ghost" href="/trade-routes/${source.kind === 'unit' ? `unit/${source.id}` : `code/${source.code}`}">${routeText('source.page')}</a>`
             }`,
         );
     }

@@ -463,6 +463,16 @@ public enum LiveSyncTopicClass {
       null,
       true),
 
+  /** An org unit's route list, authorized by reading that unit's routes (REQ-TRADE-184). */
+  TRADE_ROUTES_UNIT(
+      "traderoutes-unit",
+      true,
+      Set.of("list"),
+      false,
+      "traderoutes_unit",
+      "/api/v1/trade-routes/unit?orgUnitId={id}",
+      null),
+
   /**
    * Global room of the route tool's data with the {@code data} section, which the backend publishes
    * for a new data version; authorized locally by {@code ROLE_KRT_MEMBER} or {@code ROLE_ADMIN}

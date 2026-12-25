@@ -29,10 +29,15 @@ import de.greluc.krt.profit.basetool.frontend.support.RealBackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.RouteJobBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StopRatingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.UnitRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RatingObject;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteBase;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteContentRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteOpenRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingResetResult;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteCreateRequest;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -62,6 +67,7 @@ class RouteProxyControllerTest {
   private StoredRouteProxyController stored;
   private ShareCodeProxyController codes;
   private StopRatingProxyController ratings;
+  private UnitRouteProxyController units;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -73,6 +79,7 @@ class RouteProxyControllerTest {
     stored = new StoredRouteProxyController(new StoredRouteBackendClient(backend));
     codes = new ShareCodeProxyController(new ShareCodeBackendClient(backend));
     ratings = new StopRatingProxyController(new StopRatingBackendClient(backend));
+    units = new UnitRouteProxyController(new UnitRouteBackendClient(backend));
   }
 
   @AfterEach
@@ -191,6 +198,42 @@ class RouteProxyControllerTest {
     assertThat(ratings.reset(new RatingObject("DANGER", ID, null, null, null)).getBody())
         .isEqualTo(new StopRatingResetResult(3));
     assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/ratings/reset");
+  }
+
+  @Test
+  void aRouteReachesItsUnitAsACopyOfTheJobsResult() throws Exception {
+    server.enqueue(json(201, "{\"id\":\"" + ID + "\"}"));
+
+    ResponseEntity<Object> answer =
+        units.add(new UnitRouteCreateRequest(OTHER, new RouteBase(ID, 0), null, "Gold", null));
+
+    assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/unit");
+    assertThat(request.getBody().readUtf8())
+        .contains("\"owningOrgUnitId\":\"" + OTHER, "\"jobId\":\"" + ID);
+  }
+
+  @Test
+  void aUnitRouteIsRenamedUpdatedOpenedAndDeletedAtItsOwnAddress() throws Exception {
+    String route = "/api/v1/trade-routes/unit/" + ID;
+    server.enqueue(json(200, "[]"));
+    server.enqueue(json(200, "{}"));
+    server.enqueue(json(200, "{}"));
+    server.enqueue(json(202, "{}"));
+    server.enqueue(new MockResponse().setResponseCode(204));
+
+    assertThat(units.targets().getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/unit/targets");
+    units.relabel(ID, new SavedRouteLabelRequest("Gold", null, 1L));
+    assertThat(asked()).isEqualTo("PUT " + route + "/label");
+    units.replaceContent(ID, new SavedRouteContentRequest(new RouteBase(OTHER, 0), 1L));
+    assertThat(asked()).isEqualTo("PUT " + route + "/content");
+    assertThat(units.open(ID).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    assertThat(asked()).isEqualTo("POST " + route + "/open");
+    assertThat(units.delete(ID, 7L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(asked()).isEqualTo("DELETE " + route + "?contentVersion=7");
   }
 
   private String asked() throws InterruptedException {

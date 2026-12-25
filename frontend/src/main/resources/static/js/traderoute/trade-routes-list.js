@@ -17,13 +17,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The page "Routen" with the member's saved and shared routes (REQ-TRADE-107). */
+/** The page "Routen" with the member's saved routes, the units' routes and the shared ones (REQ-TRADE-107). */
 
+import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
 import {
     copy,
-    deleteSaved,
+    deleteRoute,
     openCodeDialog,
     openRenameDialog,
     openShareDialog,
@@ -63,15 +64,30 @@ function refresh(section) {
     sections.refresh(section, { broadcast: false });
 }
 
+/** Draws the lists anew after a change of a unit's routes, which they show beside the saved ones. */
+const refreshUnits = () => refresh('saved');
+
+/**
+ * Reads the kind of route a row shows.
+ *
+ * @param {DOMStringMap} data the data of its button
+ * @returns {'saved' | 'unit'} the kind
+ */
+const kindOf = ({ kind }) => (kind === 'unit' ? 'unit' : 'saved');
+
 /** @type {Record<string, (data: DOMStringMap) => void>} */
 const ACTIONS = {
     share: ({ id = '', name = '' }) => openShareDialog({ savedRouteId: id }, name),
-    rename: ({ id = '', name = '', note = '', labelVersion }) =>
-        openRenameDialog({ id, name, note, labelVersion: Number(labelVersion) }, () =>
-            refresh('saved'),
-        ),
-    delete: ({ id = '', name = '', contentVersion }) =>
-        deleteSaved({ id, name, contentVersion: Number(contentVersion) }, () => refresh('saved')),
+    rename: (data) => {
+        const { id = '', name = '', note = '', labelVersion } = data;
+        const route = { id, name, note, labelVersion: Number(labelVersion) };
+        openRenameDialog(kindOf(data), route, () => refresh('saved'));
+    },
+    delete: (data) => {
+        const { id = '', name = '', contentVersion } = data;
+        const route = { id, name, contentVersion: Number(contentVersion) };
+        deleteRoute(kindOf(data), route, () => refresh('saved'));
+    },
     'copy-link': ({ code = '' }) => copy(shareLink('ROUTE', code), 'copied.link'),
     'copy-code': ({ code = '' }) => copy(groupedCode(code), 'copied.code'),
     revoke: ({ id = '' }) => revokeShare(id, () => refresh('shares')),
@@ -84,6 +100,9 @@ lists.addEventListener('click', (event) => {
     ACTIONS[dataset.routeRow ?? '']?.(dataset);
 });
 
+for (const topic of (lists.dataset.unitTopics ?? '').split(' ').filter(Boolean)) {
+    krtLiveSync.subscribe(topic, { onChanged: refreshUnits, onResync: refreshUnits });
+}
 new MutationObserver(groupCodes).observe(lists, { childList: true });
 groupCodes();
 /** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(

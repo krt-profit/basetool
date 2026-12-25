@@ -17,31 +17,57 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The page of a route opened by its share code (REQ-TRADE-091, REQ-TRADE-108). */
+/** The page of a unit route or of a route opened by its share code (REQ-TRADE-091, REQ-TRADE-108). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { groupedCode } from '/js/kernel/krt-share-code.js';
-import { bindCodeForm, openSaveDialog } from '/js/traderoute/route-dialogs.js';
+import {
+    bindCodeForm,
+    openSaveDialog,
+    openShareDialog,
+    openUnitDialog,
+} from '/js/traderoute/route-dialogs.js';
+import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { countSavedRoutes, readRatings, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
-import { sharedSource } from '/js/traderoute/route-source.js';
+import { pageButtons, sharedSource, unitSource } from '/js/traderoute/route-source.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { GROUPS, groupSummary } from '/js/traderoute/route-summary.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { RouteView } from '/js/traderoute/route-view.js';
-import { isStored, storeWork, workOf } from '/js/traderoute/route-work.js';
+import { storeWork, workOf } from '/js/traderoute/route-work.js';
 
-/** @import { RouteButton } from '/js/traderoute/route-result.js' */
-/** @import { RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { RouteJob } from '/js/traderoute/route-job.js' */
+/** @import { RouteSource } from '/js/traderoute/route-work.js' */
+
+/**
+ * What the backend answers when the page opens its route.
+ *
+ * @typedef {object} Opened
+ * @property {RouteJob} job the job that plans the cargo anew
+ * @property {RouteSource} source where the route comes from
+ * @property {[string, string][]} facts what the page says about the route
+ */
+
+/**
+ * How the page opens its route.
+ *
+ * @typedef {object} RouteAccess
+ * @property {string} url where the route is opened
+ * @property {unknown} payload the body of the request
+ * @property {(body: any) => Opened} read reads the answer
+ */
 
 /** The page of the planner. */
 const PLANNER = '/trade-routes';
 
-/** The status of a code that opens nothing. */
+/** The address of the stored routes. */
+const ROUTES = '/api/proxy/trade-routes';
+
+/** The status of a route that is gone and of a code that opens nothing. */
 const NOT_FOUND = 404;
 
 /**
@@ -55,39 +81,50 @@ function part(id) {
 }
 
 /**
- * Names the actions of a shared route (REQ-TRADE-110).
+ * Finds out how the page opens its route.
  *
- * @param {RouteWork} work the working state
- * @returns {RouteButton[]} the actions, the main one first
+ * @param {DOMStringMap} data the data of the page
+ * @returns {RouteAccess} the access to its unit route or to the route behind its code
  */
-export function sharedButtons(work) {
-    const { job } = work;
-    const stored = isStored(work);
-    const running = !job || !isEnded(job);
-    return [
-        {
-            id: 'save',
-            key: stored ? 'action.saved' : 'action.saveOwn',
-            kind: 'btn--cta',
-            disabled: stored || running,
-        },
-        { id: 'edit', key: 'action.edit', kind: 'btn-ghost', disabled: running },
-        { id: 'ship', key: 'action.ownShip', kind: 'btn-ghost', disabled: running },
-    ];
+function accessOf({ unitRoute, code }) {
+    const held = (/** @type {RouteJob} */ job) => ({
+        jobId: /** @type {string} */ (job.id),
+        routeIndex: 0,
+    });
+    return unitRoute
+        ? {
+              url: `${ROUTES}/unit/${unitRoute}/open`,
+              payload: undefined,
+              read: ({ job, route }) => ({
+                  job,
+                  source: unitSource(route, held(job)),
+                  facts: unitFacts(route),
+              }),
+          }
+        : {
+              url: `${ROUTES}/shared/open`,
+              payload: { code },
+              read: ({ job, ...route }) => ({
+                  job,
+                  source: sharedSource(route, held(job)),
+                  facts: sharedFacts(route),
+              }),
+          };
 }
 
-/** Shows that the code opens nothing. */
+/** Shows that the route is gone or that the code opens nothing. */
 function showUnknown() {
-    part('route-shared').hidden = true;
+    part('route-stored').hidden = true;
     part('route-unknown').hidden = false;
+    if (!document.getElementById('route-other-form')) return;
     bindCodeForm('route-other');
     part('route-other-code').focus();
 }
 
-/** Opens the route behind the page's code. */
+/** Opens the route of the page. */
 async function start() {
-    const page = part('route-shared');
-    const { code = '', liveSyncTopic } = page.dataset;
+    const { liveSyncTopic, ...data } = part('route-stored').dataset;
+    const access = accessOf(data);
     const loading = part('route-loading');
     const lost = part('route-lost');
     loading.hidden = false;
@@ -109,15 +146,24 @@ async function start() {
         storeWork(() => window.sessionStorage, work);
         window.location.assign(address);
     };
-    const save = async () => {
-        const route = view.shownRoute();
-        openSaveDialog(
-            route,
-            work.source?.name ?? '',
-            { saved: await countSavedRoutes(), limit: choices.limits.savedRoutes },
-            () => view.markSaved(route),
-        );
+    const name = () => work.source?.name ?? '';
+    /** @type {Record<string, () => void>} */
+    const actions = {
+        save: async () => {
+            const route = view.shownRoute();
+            openSaveDialog(
+                route,
+                name(),
+                { saved: await countSavedRoutes(), limit: choices.limits.savedRoutes },
+                () => view.markSaved(route),
+            );
+        },
+        edit: () => toPlanner(PLANNER),
+        ship: () => toPlanner(`${PLANNER}#ships`),
+        share: () => openShareDialog({ source: view.shownRoute() }, name()),
+        unit: () => openUnitDialog(view.shownRoute(), name(), null, () => {}),
     };
+    let asked = window.location.hash.slice(1);
     const view = new RouteView(
         { status: part('route-status'), news: part('route-news'), result },
         choices,
@@ -125,14 +171,18 @@ async function start() {
         {
             fetch: krtFetch,
             keepWork: () => {},
-            buttons: sharedButtons,
-            onAction: (action) => {
-                if (action === 'save') save();
-                if (action === 'edit') toPlanner(PLANNER);
-                if (action === 'ship') toPlanner(`${PLANNER}#ships`);
-            },
+            buttons: pageButtons,
+            onAction: (action) => actions[action]?.(),
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
+            onDrawn: () => {
+                if (!work.job || !isEnded(work.job)) return;
+                const wanted = pageButtons(work).find(
+                    ({ id, disabled }) => id === asked && !disabled,
+                );
+                asked = '';
+                if (wanted) actions[wanted.id]?.();
+            },
             onRefused: ({ status }) => {
                 if (status !== NOT_FOUND) return false;
                 showUnknown();
@@ -148,20 +198,23 @@ async function start() {
         onResync: () => view.jobs.signalled(),
         onData: () => view.showNews(),
     });
-    await view.open('/api/proxy/trade-routes/shared/open', { code }, (body) => {
-        work.source = sharedSource(body);
-        work.draft = draftOf(body.job.request);
-        work.asked = draftOf(body.job.request);
-        part('route-title').textContent = body.name;
-        part('route-facts-code').textContent = groupedCode(body.code);
+    await view.open(access.url, access.payload, (body) => {
+        const { job, source, facts } = access.read(body);
+        work.source = source;
+        work.draft = draftOf(job.request);
+        work.asked = draftOf(job.request);
+        part('route-title').textContent = source.name;
+        krtHtml.set(part('route-facts'), factList(facts));
         krtHtml.set(
             part('route-facts-request'),
-            krtHtml`${GROUPS.map(
-                (group) =>
-                    krtHtml`<dt>${routeText(`group.${group}`)}</dt><dd>${groupSummary(group, work.draft, choices)}</dd>`,
-            )}`,
+            factList(
+                GROUPS.map((group) => [
+                    routeText(`group.${group}`),
+                    groupSummary(group, work.draft, choices),
+                ]),
+            ),
         );
-        return body.job;
+        return job;
     });
 }
 

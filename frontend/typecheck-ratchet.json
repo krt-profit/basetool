@@ -468,6 +468,7 @@
       "traderoute/route-request.js",
       "traderoute/route-result.js",
       "traderoute/route-ships.js",
+      "traderoute/route-facts.js",
       "traderoute/route-source.js",
       "traderoute/route-start.js",
       "traderoute/route-status.js",

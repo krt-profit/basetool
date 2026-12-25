@@ -23,7 +23,12 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
-import { openCodeDialog, openSaveDialog, openShareDialog } from '/js/traderoute/route-dialogs.js';
+import {
+    openCodeDialog,
+    openSaveDialog,
+    openShareDialog,
+    openUnitDialog,
+} from '/js/traderoute/route-dialogs.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
@@ -40,7 +45,7 @@ import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
-/** @import { SavedAs } from '/js/traderoute/route-planner.js' */
+/** @import { AddedToUnit, SavedAs } from '/js/traderoute/route-planner.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { RouteWork } from '/js/traderoute/route-work.js' */
 
@@ -145,6 +150,20 @@ function share(view) {
     openShareDialog({ source: view.shownRoute() }, view.work.source?.name ?? view.title());
 }
 
+/**
+ * Opens the dialog that adds the shown route to a unit.
+ *
+ * @param {RouteView} view the result
+ * @param {AddedToUnit} onAdded hears of the unit route
+ */
+function toUnit(view, onAdded) {
+    const route = view.shownRoute();
+    const { source } = view.work;
+    openUnitDialog(route, source?.name ?? view.title(), source?.unitId ?? null, (added) =>
+        onAdded(added, route),
+    );
+}
+
 /** The dialogs of the editor, once one was asked for. */
 let dialogs = /** @type {{ stop: StopDialog, mark: MarkDialog } | null} */ (null);
 
@@ -222,6 +241,7 @@ async function start() {
             save,
             conflicted: askAboutConflict,
             share,
+            toUnit,
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
         },
@@ -251,7 +271,7 @@ async function start() {
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
     if (opening) {
-        planner.openSaved(savedRoute);
+        planner.openStored('saved', savedRoute);
     }
 }
 

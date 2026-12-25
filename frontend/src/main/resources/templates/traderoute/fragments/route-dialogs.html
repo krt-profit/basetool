@@ -25,6 +25,35 @@
         </th:block>
     </th:block>
 </th:block>
+<th:block th:fragment="unitDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-unit-modal', titleKey='traderoute.unit.dialog', titleId='route-unit-modal-title', body=~{::unitDialog-body})}">
+        <th:block th:ref="unitDialog-body">
+            <form id="route-unit-form" class="no-track">
+                <div class="krt-modal-body">
+                    <p class="form-hint" th:text="#{traderoute.unit.hint}">Die Einheit bekommt eine eigene Kopie mit Schiffstypen.</p>
+                    <div class="form-group">
+                        <label class="form-label" for="route-unit-unit" th:text="#{traderoute.unit.unit}">Einheit</label>
+                        <select id="route-unit-unit" required aria-describedby="route-unit-none" data-testid="route-unit-unit"></select>
+                        <p class="field-error" id="route-unit-none" hidden></p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="route-unit-name" th:text="#{traderoute.name}">Name</label>
+                        <input type="text" id="route-unit-name" maxlength="80" required autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="route-unit-note" th:text="#{traderoute.note}">Notiz</label>
+                        <textarea id="route-unit-note" maxlength="500" rows="3" aria-describedby="route-unit-note-hint"></textarea>
+                        <p class="form-hint" id="route-unit-note-hint" th:text="#{traderoute.page.note.unit}">Die Einheit liest die Notiz.</p>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-unit-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" id="route-unit-submit" data-testid="route-unit-modal-submit" th:text="#{traderoute.page.action.unit}">F&uuml;r Einheit</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
 <th:block th:fragment="stopDialog">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-stop-modal', titleKey='traderoute.stop.title', titleId='route-stop-modal-title', variant='krt-modal--wide', body=~{::stopDialog-body})}">
         <th:block th:ref="stopDialog-body">

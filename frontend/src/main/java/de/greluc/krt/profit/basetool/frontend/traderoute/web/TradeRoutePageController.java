@@ -23,7 +23,13 @@ import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.UnitRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteTarget;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,9 +48,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
- * The pages of the route tool: the planner, the list "Routen", the page of a shared route and the
- * stop ratings (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-129). While the tool is
- * switched off each of them answers 404 with the reason (REQ-TRADE-168).
+ * The pages of the route tool: the planner, the list "Routen", the page of a unit or a shared route
+ * and the stop ratings (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-129). While the tool
+ * is switched off each of them answers 404 with the reason (REQ-TRADE-168).
  */
 @Controller
 @UsesLayoutModel
@@ -56,6 +62,9 @@ public class TradeRoutePageController {
   /** The tab with the routes the member shares. */
   static final String TAB_SHARED = "shared";
 
+  /** The tab with the routes of the units the member reads. */
+  static final String TAB_UNIT = "unit";
+
   /** The tab with the member's saved routes, shown first. */
   static final String TAB_SAVED = "saved";
 
@@ -66,6 +75,7 @@ public class TradeRoutePageController {
   static final String TAB_MINE = "mine";
 
   private final StoredRouteBackendClient routes;
+  private final UnitRouteBackendClient unitRoutes;
   private final TradeRouteFeatureState featureState;
 
   /**
@@ -99,9 +109,10 @@ public class TradeRoutePageController {
   }
 
   /**
-   * Renders the member's saved and shared routes.
+   * Renders the member's saved routes, the units' routes and the member's shared ones.
    *
-   * @param tab {@code shared} for the shared routes, anything else for the saved ones
+   * @param tab {@code unit} for the units' routes, {@code shared} for the shared ones, anything
+   *     else for the saved ones
    * @param fragment {@code results} renders only the tabs with their list
    * @param model the model
    * @return the {@code traderoute/routes} view or its {@code routeLists} fragment
@@ -112,8 +123,14 @@ public class TradeRoutePageController {
       @RequestParam(required = false) @Nullable String tab,
       @RequestParam(required = false) @Nullable String fragment,
       @NotNull Model model) {
-    model.addAttribute("activeTab", TAB_SHARED.equals(tab) ? TAB_SHARED : TAB_SAVED);
+    model.addAttribute(
+        "activeTab", TAB_SHARED.equals(tab) || TAB_UNIT.equals(tab) ? tab : TAB_SAVED);
     model.addAttribute("savedRoutes", routes.saved());
+    List<UnitRouteSummary> listed = unitRoutes.list();
+    List<UnitRouteTarget> targets = unitRoutes.targets();
+    model.addAttribute("unitRoutes", listed);
+    model.addAttribute("unitRouteTargets", targets);
+    model.addAttribute("unitRouteTopics", topicsOf(listed, targets));
     model.addAttribute("sharedRoutes", routes.shared());
     model.addAttribute("savedRouteLimit", featureState.savedRouteLimit());
     return "results".equalsIgnoreCase(fragment)
@@ -121,18 +138,44 @@ public class TradeRoutePageController {
         : "traderoute/routes";
   }
 
+  /** Names the live-sync rooms of the units whose routes the page shows, separated by blanks. */
+  @NotNull
+  private static String topicsOf(
+      @NotNull List<UnitRouteSummary> listed, @NotNull List<UnitRouteTarget> targets) {
+    return Stream.concat(
+            listed.stream().map(route -> route.unit().id()),
+            targets.stream().map(target -> target.unit().id()))
+        .distinct()
+        .map(unitId -> LiveSyncTopicClass.TRADE_ROUTES_UNIT.topic(unitId.toString()))
+        .collect(Collectors.joining(" "));
+  }
+
+  /**
+   * Renders the page of a unit route, which the page itself opens.
+   *
+   * @param routeId the unit route
+   * @param model the model
+   * @return the {@code traderoute/stored-route} view
+   */
+  @NotNull
+  @GetMapping("/unit/{routeId}")
+  public String unitRoute(@PathVariable @NotNull UUID routeId, @NotNull Model model) {
+    model.addAttribute("unitRoute", routeId);
+    return "traderoute/stored-route";
+  }
+
   /**
    * Renders the page of a shared route. The page itself opens the code, which costs a lookup.
    *
    * @param code the share code
    * @param model the model
-   * @return the {@code traderoute/shared-route} view
+   * @return the {@code traderoute/stored-route} view
    */
   @NotNull
   @GetMapping("/code/{code}")
   public String shared(@PathVariable @NotNull String code, @NotNull Model model) {
     model.addAttribute("shareCode", code);
-    return "traderoute/shared-route";
+    return "traderoute/stored-route";
   }
 
   /**

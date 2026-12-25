@@ -17,18 +17,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The dialogs that save, rename and share a route and open a code (REQ-TRADE-111). */
+/** The dialogs that save, rename and share a route, add it to a unit and open a code (REQ-TRADE-111). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { groupedCode, lookUpShareCode, shareLink } from '/js/kernel/krt-share-code.js';
-import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
+import {
+    showFrontendErrorToast,
+    showFrontendSuccessToast,
+    showKrtConfirm,
+} from '/js/kernel/toast.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
 /** @typedef {ApiDto<'SharedRouteSummary'>} SharedRoute */
+/** @typedef {ApiDto<'UnitRouteSummary'>} UnitRoute */
+
+/**
+ * The stored routes with a name, a note and versions, as their addresses name them.
+ *
+ * @typedef {'saved' | 'unit'} LabelledKind
+ */
 
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';
@@ -108,20 +120,83 @@ export function openSaveDialog(source, title, { saved, limit }, onSaved) {
 }
 
 /**
- * Asks for another name and note of a saved route.
+ * Asks for a unit, a name and a note and adds a copy of a computed route to the unit's list
+ * (REQ-TRADE-093).
  *
+ * @param {ComputedRoute} source the job result
+ * @param {string} title the suggested name
+ * @param {string | null} unitId the unit to start with, null for the first one with a free place
+ * @param {(route: UnitRoute) => void} onAdded hears of the unit route
+ */
+export async function openUnitDialog(source, title, unitId, onAdded) {
+    const units = /** @type {HTMLSelectElement} */ (element('route-unit-unit'));
+    const name = /** @type {HTMLInputElement} */ (element('route-unit-name'));
+    const note = /** @type {HTMLTextAreaElement} */ (element('route-unit-note'));
+    /** @type {Required<ApiDto<'UnitRouteTarget'>>[]} */
+    let targets;
+    try {
+        targets = await krtFetch.getJson(`${ROUTES}/unit/targets`);
+    } catch (_ignored) {
+        showFrontendErrorToast(routeText('unit.failed'));
+        return;
+    }
+    const isFull = (/** @type {{ routes: number, limit: number }} */ { routes, limit }) =>
+        routes >= limit;
+    const free = targets.filter((target) => !isFull(target));
+    const chosen = free.find(({ unit }) => unit.id === unitId) ?? free[0];
+    krtHtml.set(
+        units,
+        krtHtml`${targets.map(
+            (target) =>
+                krtHtml`<option value="${target.unit.id}" ${isFull(target) ? krtHtml`disabled` : ''}>${routeText('unit.option', target.unit.name, target.routes, target.limit)}</option>`,
+        )}`,
+    );
+    units.value = chosen?.unit.id ?? '';
+    const none = element('route-unit-none');
+    none.hidden = Boolean(chosen);
+    none.textContent = routeText(targets.length > 0 ? 'unit.full' : 'unit.none');
+    /** @type {HTMLButtonElement} */ (element('route-unit-submit')).disabled = !chosen;
+    prefill(name, title);
+    note.value = '';
+    onSubmit('route-unit-form', async (submitter) => {
+        await krtFetch.write({
+            method: 'POST',
+            url: `${ROUTES}/unit`,
+            payload: {
+                owningOrgUnitId: units.value,
+                source,
+                name: name.value.trim(),
+                note: note.value.trim() || null,
+            },
+            successMessage: routeText('unit.done'),
+            errorMessage: routeText('unit.failed'),
+            submitter,
+            onSuccess: (route) => {
+                krtModal.close('route-unit-modal');
+                onAdded(route);
+            },
+        });
+    });
+    krtModal.open('route-unit-modal', { focus: units });
+}
+
+/**
+ * Asks for another name and note of a saved or a unit route.
+ *
+ * @param {LabelledKind} kind the kind of route
  * @param {{ id: string, name: string, note: string, labelVersion: number }} route the route
  * @param {() => void} onDone hears that the label changed or is out of date
  */
-export function openRenameDialog(route, onDone) {
+export function openRenameDialog(kind, route, onDone) {
     const name = /** @type {HTMLInputElement} */ (element('route-rename-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-rename-note'));
     name.value = route.name;
     note.value = route.note;
+    element('route-rename-note-hint').textContent = routeText(`note.${kind}`);
     onSubmit('route-rename-form', async (submitter) => {
         await krtFetch.write({
             method: 'PUT',
-            url: `${ROUTES}/saved/${route.id}/label`,
+            url: `${ROUTES}/${kind}/${route.id}/label`,
             payload: {
                 name: name.value.trim(),
                 note: note.value.trim() || null,
@@ -174,21 +249,22 @@ export async function revokeShare(id, onRevoked) {
 }
 
 /**
- * Asks whether to delete a saved route and does so.
+ * Asks whether to delete a saved or a unit route and does so.
  *
+ * @param {LabelledKind} kind the kind of route
  * @param {{ id: string, name: string, contentVersion: number }} route the route
  * @param {() => void} onDone hears that the route is gone or was changed meanwhile
  */
-export async function deleteSaved(route, onDone) {
+export async function deleteRoute(kind, route, onDone) {
     const sure = await showKrtConfirm(
         routeText('delete.title'),
-        routeText('delete.text', route.name),
+        routeText(`delete.text.${kind}`, route.name),
         routeText('delete'),
     );
     if (!sure) return;
     await krtFetch.write({
         method: 'DELETE',
-        url: `${ROUTES}/saved/${route.id}?contentVersion=${route.contentVersion}`,
+        url: `${ROUTES}/${kind}/${route.id}?contentVersion=${route.contentVersion}`,
         successMessage: routeText('delete.done'),
         errorMessage: routeText('delete.failed'),
         submitter: false,
