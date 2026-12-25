@@ -2644,9 +2644,9 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
     and `mining_scu`, the installed total, while `scuComplete`, into `installed_scu` (`V557`), each
     with the origin of its own marker; an empty marker counts as encrypted and leaves the value
     confirmed. No planning reads those three.
-  - An incomplete or missing role changes no stored value of it; a confirmed freight stays confirmed
-    and loses its origin (REQ-P4K-085). An export without roles therefore writes the installed total
-    alone. A stored `scu` that differs from the installed total goes to `external_sync_report` with
+  - An incomplete role changes no stored value of it; a confirmed freight stays confirmed and loses
+    its origin (REQ-P4K-085). While all three are incomplete, only the installed total is written. A
+    corrected cargo stands either way. A stored `scu` that differs from the installed total goes to `external_sync_report` with
     `freightComplete=false` while the freight is incomplete.
   - A `scu` that equals the installed total while the freight was never confirmed
     (`freight_complete` `false`) is that total, not a capacity: every reader gets an unknown
@@ -2654,15 +2654,6 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   - Each default grid's purpose is stored on its loadout port (REQ-P4K-040). Capacities are never
     added up from the mounts: a complete role is taken as stated, also when a workbench's mount leads
     to no placement.
-  - **Older exports** are told apart by these fields, not by a version:
-
-    | Export | A ship with a workbench | Any other ship |
-    | --- | --- | --- |
-    | no `crafting`, `mining` and `purpose` (0.5.6) | `freight` is incomplete: only `installed_scu` is written, the capacity is the confirmed one, else unknown | the complete `freight` is taken; container sizes and purposes stay as stored |
-    | roles present, all three `null` for ships with a workbench | the same, while container sizes and purposes are taken | every value is taken |
-    | roles complete | every value is taken; a stored installed total becomes the freight | every value is taken |
-
-    A corrected cargo stands in all three.
 - **Fuel:** the catalogue states no fuel total, so the import sums it: `fuel_hydrogen` is the
   capacity (REQ-P4K-100) of every item of type `FuelTank` the ship's default loadout mounts, nested
   ports included, and `fuel_quantum` that of every `QuantumFuelTank`, both in SCU rounded to three
@@ -2683,9 +2674,9 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   and an installed total of 14 SCU; a stored 14 becomes 12 with the next import.
 - [x] A ship whose freight is incomplete keeps the stored value and reports a difference; a stored
   value that is only the installed total is no capacity for any reader, and UEX may replace it.
-- [x] An export without roles writes the installed total alone; a confirmed 0 stays 0.
-- [x] The three kinds of export one after another turn a stored 14 into unknown, unknown and 12, and a
-  corrected cargo stands through all of them.
+- [x] Incomplete roles write the installed total alone; a confirmed 0 stays 0.
+- [x] Incomplete roles and then complete ones turn a stored 14 into unknown and then 12, and a
+  corrected cargo stands through both.
 - [x] A complete role counts although a workbench's mount leads to no placement.
 - [x] An encrypted role is left out of the public Exchange row alone; the other roles stay in it.
 - [x] A corrected cargo or workbench storage replaces the catalogue's value on every import.

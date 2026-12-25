@@ -131,10 +131,11 @@ class P4kShipPrecedenceTest {
   }
 
   @Test
-  void aShipWhoseCatalogueStatesNoFreight_keepsItsCargo() {
+  void aShipWithoutBaseFacts_keepsItsCargo() {
     ShipType titan = titan();
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP).remove("freight");
+    P4kReducedRecords.remove(
+        root, "projections.shipBaseFacts", "shipGuid", P4kTestCatalogues.PLAYER_SHIP.toString());
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 

@@ -208,27 +208,9 @@ class P4kCargoRoleImportTest {
   }
 
   @Test
-  void aCatalogueWithoutRoles_storesTheInstalledTotalOnly() {
-    apply(cargo(12.0, 2.0, 0.0, 14.0));
-    ObjectNode root = cargo(null, null, null, 16.0);
-    P4kReducedRecords.cargo(root, SHIP).remove("freight");
-    P4kReducedRecords.cargo(root, SHIP).remove("crafting");
-    P4kReducedRecords.cargo(root, SHIP).remove("mining");
-
-    ShipType ship = apply(root);
-
-    assertThat(ship.getInstalledScu()).isEqualByComparingTo("16");
-    assertThat(ship.getScu()).isEqualByComparingTo("12");
-    assertThat(ship.getFreightScu()).isEqualByComparingTo("12");
-    assertThat(ship.getFreightComplete()).isTrue();
-    assertThat(ship.getCraftingScu()).isEqualByComparingTo("2");
-  }
-
-  @Test
-  void theThreeKindsOfExport_leadFromUnknownToTheFreight() {
+  void incompleteRoles_thenCompleteOnes_leadFromUnknownToTheFreight() {
     stored("14");
 
-    assertThat(apply(withoutRoles(null, 14.0)).tradeCapacityScu()).isNull();
     assertThat(apply(cargo(null, null, null, 14.0)).tradeCapacityScu()).isNull();
     ShipType ship = apply(cargo(12.0, 2.0, 0.0, 14.0));
 
@@ -238,23 +220,12 @@ class P4kCargoRoleImportTest {
   }
 
   @Test
-  void aCorrectedCargo_standsThroughTheThreeKindsOfExport() {
+  void aCorrectedCargo_standsWhileTheRolesAreIncomplete_andOnceTheyAreComplete() {
     stored("14");
     correct("cargoScu", "10");
 
-    assertThat(apply(withoutRoles(null, 14.0)).tradeCapacityScu()).isEqualByComparingTo("10");
     assertThat(apply(cargo(null, null, null, 14.0)).tradeCapacityScu()).isEqualByComparingTo("10");
     assertThat(apply(cargo(12.0, 2.0, 0.0, 14.0)).tradeCapacityScu()).isEqualByComparingTo("10");
-  }
-
-  @Test
-  void aShipWithoutAWorkbench_takesTheFreightOfAnExportWithoutRoles() {
-    ShipType ship = apply(withoutRoles(8.0, 8.0));
-
-    assertThat(ship.getScu()).isEqualByComparingTo("8");
-    assertThat(ship.getFreightComplete()).isTrue();
-    assertThat(ship.getCraftingScu()).isNull();
-    assertThat(ship.getMiningScu()).isNull();
   }
 
   @Test
@@ -379,21 +350,6 @@ class P4kCargoRoleImportTest {
       double installed) {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.cargoByPurpose(root, SHIP, freight, crafting, mining, installed);
-    return root;
-  }
-
-  /**
-   * Builds the fixture catalogue whose Titan states its freight and installed total alone, as p4kx
-   * 0.5.6 writes them.
-   *
-   * @param freight the freight, or {@code null} for an incomplete one
-   * @param installed the installed total
-   * @return the catalogue
-   */
-  @NotNull
-  private static ObjectNode withoutRoles(@Nullable Double freight, double installed) {
-    ObjectNode root = cargo(freight, null, null, installed);
-    P4kReducedRecords.cargo(root, SHIP).remove(List.of("crafting", "mining"));
     return root;
   }
 

@@ -126,7 +126,8 @@ final class P4kReducedShipCargo {
     List<JsonNode> rows = P4kReducedCells.list(cargo.get("mounts"));
     List<P4kCargoMount> mounts = new ArrayList<>(rows.size());
     List<FreightMount> freight = new ArrayList<>();
-    Boolean freightComplete = P4kReducedCells.bool(cargo.path("freight").get("complete"));
+    Boolean freightComplete =
+        P4kReducedCells.bool(P4kReducedCells.field(cargo, "freight").get("complete"));
     boolean told =
         Boolean.TRUE.equals(freightComplete)
             || Boolean.FALSE.equals(P4kReducedCells.bool(cargo.get("unresolvedLoadout")));
@@ -144,12 +145,12 @@ final class P4kReducedShipCargo {
       }
     }
     return new Facts(
-        role(cargo.path("freight")),
+        role(P4kReducedCells.field(cargo, "freight")),
         new P4kShipCargo(
             freightComplete,
             installedComplete || installed.value() == null ? installed : P4kSourced.absent(),
-            role(cargo.path("crafting")),
-            role(cargo.path("mining")),
+            role(P4kReducedCells.field(cargo, "crafting")),
+            role(P4kReducedCells.field(cargo, "mining")),
             mounts),
         told ? List.copyOf(freight) : null);
   }
@@ -157,7 +158,7 @@ final class P4kReducedShipCargo {
   /**
    * Reads the capacity of one purpose, plain values that share one marker.
    *
-   * @param role the role's object, a missing node when the row has none
+   * @param role the role's object, a missing node when the ship states no cargo
    * @return the capacity, absent while its total is incomplete
    */
   @NotNull

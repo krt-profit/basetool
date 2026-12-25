@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * What the cargo grids of a ship's default loadout hold besides the normal cargo (REQ-P4K-031).
  *
  * @param freightComplete whether the catalogue states the normal cargo complete, or {@code null}
- *     when it does not state it by purpose
+ *     when it cannot be told
  * @param installedScu the capacity in SCU of every mounted grid together, whatever its purpose;
  *     absent while the total is incomplete
  * @param craftingScu the storage in SCU of workbenches and fabricators, absent while incomplete
