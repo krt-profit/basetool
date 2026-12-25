@@ -98,7 +98,7 @@ const readJson = jsonReader(() => t('error'));
 
 const reviewWorkspace = createReviewWorkspace({
     pageUrl,
-    readJson,
+    readJson: jsonReader(() => t('reviewLoadError')),
     t,
     sections,
     kinds: P4K_KINDS,
