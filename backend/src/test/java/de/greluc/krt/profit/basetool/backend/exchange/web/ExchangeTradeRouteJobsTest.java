@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
@@ -43,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import java.math.RoundingMode;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -101,6 +103,8 @@ class ExchangeTradeRouteJobsTest {
     assertThat(ended.at("/request/places/locationKinds").size()).isEqualTo(4);
     assertThat(ended.at("/ships/0/shipTypeBt").asString()).isEqualTo(hauler.toString());
     assertThat(ended.path("defaultLoadouts").asBoolean()).isTrue();
+    assertThat(ended.path("ahead").asInt(-1)).isZero();
+    assertThat(ended.path("improvements").asInt(-1)).isNotNegative();
     assertThat(ended.at("/result/dataVersion").asString()).isNotBlank();
   }
 
@@ -165,6 +169,11 @@ class ExchangeTradeRouteJobsTest {
       assertThat(shown.at("/terminal/name").asString()).isEqualTo(stop.terminalName());
       assertThat(shown.path("trades").size()).isEqualTo(stop.trades().size());
       assertThat(shown.path("violations").size()).isEqualTo(stop.violations().size());
+      assertThat(shown.path("loadingModes").values().stream().map(JsonNode::asString))
+          .containsExactlyElementsOf(
+              stop.loadingModes().stream().map(LoadingMode::name).sorted().toList());
+      assertThat(shown.path("autoLoadFee").asLong(-1))
+          .isEqualTo(Objects.requireNonNullElse(stop.autoLoadFee(), -1L));
     }
     assertThat(answer.getContentAsString()).doesNotContain("nameDe", "title");
   }

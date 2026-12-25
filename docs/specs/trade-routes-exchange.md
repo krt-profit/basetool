@@ -314,6 +314,11 @@ stops as trade places with their terminals, the cargo plan per stop and per ship
 profit, duration, aUEC/h, the data version and the price age per planned commodity, the rating
 aggregates at every stop, the detour markers with their gateway sequence and extra time
 (REQ-TRADE-030), "demand unknown", runs covered and the deadline hint, each route with its index
+(0 for the best). It also carries how the ships load at a stop with the fee of automatic loading,
+the place of a waiting job in its queue, the number of better results of a running one, and for an
+opened route that cannot be computed the id that names nothing any more. It carries no member data.
+For a client with `exchange.loadouts.read` it carries the marks that come from a loadout; for one
+without, that hangar ships count with their default loadout (REQ-LXCH-010).
 
 `frozenShipValues` says that a ship counts with the values it was shared with (REQ-TRADE-087), which
 the shown request cannot carry; a client never sends such values.

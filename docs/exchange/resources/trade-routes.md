@@ -126,7 +126,8 @@ its code, typed as the member has it: case, hyphens and spaces do not count.
 Both start a job of kind `REPLAN`: the stops stay, the cargo is planned on today's data.
 `result.deviations` compares the stored route with it: the figures before and now, and every stop,
 trade and ship that is no longer as planned. With `computable: false` the stops make no route any
-more; the route in the result is then the stored one with its old figures.
+more; the route in the result is then the stored one with its old figures, `refusal` holds the code
+that says why, and `unknownReferenceBt` the id that names nothing any more, if that is the reason.
 
 - `ships`, in the form of a search, computes the route with other ships. It changes no stop.
 - Opening a saved route moves its `lastOpenedAt` and, once the job completes, replaces its
@@ -147,7 +148,9 @@ more; the route in the result is then the stored one with its old figures.
 
 `GET /exchange/v1/trade-routes/jobs/{id}` — while `status` is `QUEUED` or `RUNNING` the answer
 carries `Retry-After: 2`, and `result` the best route found so far, or `null`. Polls count against
-the [requests per minute](../sync-guide.md#rate-limits-quota-and-back-off) only.
+the [requests per minute](../sync-guide.md#rate-limits-quota-and-back-off) only. `ahead` tells how
+many computations run or wait before a waiting job, `improvements` how many better results a running
+one found so far.
 
 `POST /exchange/v1/trade-routes/jobs/{id}/stop` — no body. A stopped search keeps the best route
 it found. Stopping an ended job answers it as it stands.
@@ -184,6 +187,8 @@ filters simply leave no trade.
   and `MISSING_BOX_SIZES`.
 - `stops[].trades` tells what is bought and sold there; `lots` is the cargo plan, each lot from one
   stop to another. `scuPerShip` follows the order of the job's `ships`.
+- `stops[].loadingModes` tells how the ships load and unload there. `autoLoadFee` is what the
+  terminal asks for automatic loading; it is **not** part of the profit, so show it beside it.
 - `offeredScu` is the stock at a purchase and the demand at a sale; `null` is an unknown one. Show
   it as unknown, not as zero.
 - `priceAge` is `FRESH`, `STALE` or `EXPIRED`. Show the age beside the figures: prices are reported

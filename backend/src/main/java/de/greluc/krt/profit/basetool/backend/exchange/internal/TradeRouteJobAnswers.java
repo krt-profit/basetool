@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteAlternativ
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidates;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import java.util.List;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
@@ -81,6 +82,8 @@ class TradeRouteJobAnswers {
         TradeRouteLoadouts.isDefaultsOnly(job),
         TradeRouteRequestMapper.hasFrozenShips(job.request()),
         job.vanished(),
+        job.ahead(),
+        job.improvements(),
         result == null ? null : names.named(known -> result(result, known)));
   }
 
@@ -108,6 +111,7 @@ class TradeRouteJobAnswers {
     TradeRouteCandidates candidates = result.candidates();
     List<TradeRouteAlternative> alternatives = result.alternatives();
     TradeRouteDeviations deviations = result.deviations();
+    UnknownRouteReference unknown = result.unknownReference();
     return new ExchangeTradeRouteResultDto(
         result.dataVersion(),
         IntStream.range(0, result.routes().size())
@@ -116,6 +120,7 @@ class TradeRouteJobAnswers {
         candidates == null ? null : choices.candidates(candidates),
         alternatives == null ? null : choices.alternatives(alternatives),
         result.refusal(),
+        unknown == null ? null : unknown.id(),
         deviations == null ? null : new TradeRouteDeviationMapper(known).deviations(deviations));
   }
 }

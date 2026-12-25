@@ -114,6 +114,9 @@ class ExchangeTradeRouteOpeningTest {
     JsonNode result =
         assertAnswers(world.read("/jobs/" + job.path("id").asString(), PLAN), 200).path("result");
     assertThat(result.at("/deviations/computable").asBoolean()).isFalse();
+    assertThat(result.path("refusal").asString()).isEqualTo("TRADE_ROUTE_UNKNOWN_REFERENCE");
+    assertThat(result.path("unknownReferenceBt").asString(""))
+        .isEqualTo(String.valueOf(JobsForSaving.REQUEST.ships().getFirst().shipTypeId()));
     assertThat(result.at("/deviations/stops/0/obstacle").asString()).isEqualTo("TERMINAL_GONE");
     assertThat(result.at("/routes/0/stops").size()).isEqualTo(found.stops().size());
     assertThat(row(id).get("last_opened_at").toString()).doesNotStartWith("2954");

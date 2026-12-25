@@ -98,10 +98,13 @@
   "defaultLoadouts": true,
   "frozenShipValues": false,
   "droppedAvoidances": 0,
+  "ahead": 0,
+  "improvements": 0,
   "result": {
     "dataVersion": "9f2c41d07be35a68",
     "routes": [],
     "refusal": null,
+    "unknownReferenceBt": null,
     "candidates": null,
     "alternatives": [
       {

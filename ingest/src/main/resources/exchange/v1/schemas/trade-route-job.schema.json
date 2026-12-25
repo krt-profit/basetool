@@ -73,6 +73,16 @@
       "minimum": 0,
       "description": "How many avoided star systems and jump connections no longer exist and were left out."
     },
+    "ahead": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many computations run or wait before it; 0 once it began."
+    },
+    "improvements": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many better results it published while it ran."
+    },
     "result": {
       "oneOf": [
         {
@@ -98,6 +108,8 @@
     "defaultLoadouts",
     "frozenShipValues",
     "droppedAvoidances",
+    "ahead",
+    "improvements",
     "result"
   ],
   "$defs": {
@@ -158,7 +170,15 @@
           ],
           "minLength": 1,
           "maxLength": 60,
-          "description": "The error code that says why there is no route; null otherwise."
+          "description": "The error code that says why there is no route or why an opened one cannot be computed; null otherwise."
+        },
+        "unknownReferenceBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "The id of an opened route's request that names nothing any more; null for every other refusal."
         },
         "deviations": {
           "oneOf": [
@@ -202,6 +222,7 @@
         "dataVersion",
         "routes",
         "refusal",
+        "unknownReferenceBt",
         "deviations",
         "candidates",
         "alternatives"
@@ -501,6 +522,23 @@
             "maxLength": 60
           },
           "description": "What its times are estimated from, as codes."
+        },
+        "loadingModes": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "description": "How the ships load and unload there: AUTO_LOAD, LOADING_DOCK or FREIGHT_ELEVATOR. Read a value you do not know as UNKNOWN."
+        },
+        "autoLoadFee": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "What the terminal asks for loading and unloading on its own, in aUEC. It is no part of the profit; null without such a job."
         }
       },
       "required": [
@@ -516,7 +554,9 @@
         "overheadSeconds",
         "surchargeSeconds",
         "loadingSeconds",
-        "estimates"
+        "estimates",
+        "loadingModes",
+        "autoLoadFee"
       ]
     },
     "trade": {
@@ -1133,7 +1173,7 @@
                         "minLength": 1,
                         "maxLength": 60
                       },
-                      "description": "What is wrong: SOLD_OUT, NO_DEMAND, NOT_SELLABLE, AMOUNT_SHORT, PRICE_STALE, PRICE_EXPIRED."
+                      "description": "What is wrong: SOLD_OUT, NO_DEMAND, NOT_SELLABLE, FILTERED_OUT, AMOUNT_SHORT, PRICE_STALE, PRICE_EXPIRED."
                     },
                     "plannedScu": {
                       "type": "integer",
@@ -1197,7 +1237,7 @@
                   "minLength": 1,
                   "maxLength": 60
                 },
-                "description": "What is wrong: HANGAR_SHIP_GONE, NO_CARGO_SPACE, LOADOUT_CHANGED, CHOSEN_LOADOUT_GONE."
+                "description": "What is wrong: HANGAR_SHIP_GONE, NO_CARGO_SPACE, NOT_USABLE (the refusal names the reason), LOADOUT_CHANGED, CHOSEN_LOADOUT_GONE."
               },
               "plannedScuBefore": {
                 "type": "integer",

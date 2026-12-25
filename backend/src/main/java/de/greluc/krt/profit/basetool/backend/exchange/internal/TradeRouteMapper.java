@@ -155,7 +155,9 @@ final class TradeRouteMapper {
         seconds(stop.overheadSeconds()),
         seconds(stop.surchargeSeconds()),
         seconds(stop.loadingSeconds()),
-        codes(stop.estimates()));
+        codes(stop.estimates()),
+        codes(stop.loadingModes()),
+        stop.autoLoadFee());
   }
 
   /**
