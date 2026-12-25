@@ -19,11 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipeReader;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -90,10 +93,12 @@ public class LoadoutViewService {
   private @NotNull LoadoutPreviewDto resolved(
       @NotNull UUID userId, @NotNull Ship ship, @NotNull LoadoutEquipment equipment) {
     ShipLoadout loadout = reader.read(ship.getShipType(), equipment);
+    Map<UUID, List<CraftingRecipe>> recipes =
+        recipeReader.recipesOf(equipment.parts(SlotEntry::crafted));
     LoadoutViewMapper mapper =
         new LoadoutViewMapper(
             loadout.catalogue(),
-            recipeReader.recipesOf(equipment.parts(SlotEntry::crafted)),
+            recipes,
             recipeReader.ownedBlueprints(userId, equipment.parts(_ -> true)),
             equipment.assignments());
     ResolvedLoadout resolved = loadout.resolved();
@@ -103,6 +108,7 @@ public class LoadoutViewService {
         loadout.dormant(),
         LoadoutViewMapper.paint(resolved.paint()),
         mapper.slots(resolved),
-        mapper.unplaced(resolved.withoutSlot()));
+        mapper.unplaced(resolved.withoutSlot()),
+        PartRecipeDto.listOf(recipes));
   }
 }

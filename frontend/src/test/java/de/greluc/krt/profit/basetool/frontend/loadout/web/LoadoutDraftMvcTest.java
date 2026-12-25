@@ -27,6 +27,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.noValues;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.part;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.quality;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,6 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.Acquisition;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidateDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesDto;
@@ -54,13 +56,22 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.PartRecipeDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.RecipeQualityDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedEntryDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedQualityDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,6 +125,7 @@ class LoadoutDraftMvcTest {
                         null,
                         named(LoadoutSlotKind.WEAPON_GUN, null, SlotPosition.NOSE),
                         OTHER_GUN)),
+                List.of(),
                 List.of()));
     when(backendApiClient.post(
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
@@ -142,7 +154,7 @@ class LoadoutDraftMvcTest {
     assertThat(
             render(
                 "/draft",
-                "{\"draft\":%s,\"edit\":{\"kind\":\"MOUNT\",\"slot\":\"hardpoint_nose\",\"itemId\":\"%s\"}}"
+                "{\"draft\":%s,\"edit\":{\"kind\":\"MOUNT\",\"slots\":[\"hardpoint_nose\"],\"itemId\":\"%s\"}}"
                     .formatted(DRAFT, OTHER_GUN.itemId())))
         .contains("data-changes=\"1\"")
         .contains("data-loadout-id=\"" + LOADOUT + "\"")
@@ -152,6 +164,95 @@ class LoadoutDraftMvcTest {
         .contains("data-testid=\"loadout-part-open\"")
         .contains("data-testid=\"loadout-value\"")
         .doesNotContain("data-testid=\"loadout-tabs\"");
+  }
+
+  @Test
+  void aCraftedPart_asksForAQualityPerPosition_andTellsWhetherTheBlueprintIsOwned()
+      throws Exception {
+    UUID blueprint = UUID.randomUUID();
+    resolvesTo(
+        List.of(slotWith("hardpoint_nose", crafted(blueprint, true))),
+        recipe(blueprint, "Emitter", "Frame", "Frame"));
+
+    assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
+        .contains("Erhalten durch")
+        .containsPattern("<option value=\"CRAFTED\" selected=\"selected\">Hergestellt")
+        .contains("Du besitzt den Blueprint für dieses Teil.")
+        .contains("Emitter</label>")
+        .contains("Frame (2)</label>")
+        .contains("Frame (3)</label>")
+        .containsPattern("data-position=\"\\{&quot;tierIndex&quot;:0[^>]*value=\"900\"")
+        .contains("Ohne Angabe zählt 500.")
+        .doesNotContain("data-testid=\"loadout-blueprint\"");
+  }
+
+  @Test
+  void ofSeveralBlueprints_thePanelAsksForOne_beforeAnyQuality() throws Exception {
+    resolvesTo(
+        List.of(slotWith("hardpoint_nose", crafted(null, false))),
+        recipe(UUID.randomUUID(), "Emitter"),
+        recipe(UUID.randomUUID(), "Emitter"));
+
+    assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
+        .contains("data-testid=\"loadout-blueprint-missing\"")
+        .contains("Panther (2)")
+        .contains("Den Blueprint für dieses Teil besitzt du nicht.")
+        .doesNotContain("data-testid=\"loadout-quality\"");
+  }
+
+  @Test
+  void aRunOfEqualSlots_canBeChangedAsOne() throws Exception {
+    resolvesTo(
+        List.of(
+            slotWith("missile_1", crafted(null, null)),
+            slotWith("missile_2", crafted(null, null)),
+            slotWith("missile_3", crafted(null, null))));
+
+    assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
+        .contains("Alle ändern")
+        .contains("id=\"loadout-acquisition-run-missile_1\"")
+        .contains("id=\"loadout-acquisition-slot-missile_1\"")
+        .contains("Für dieses Teil gibt es keine Qualitätspositionen.");
+  }
+
+  private void resolvesTo(List<ResolvedSlotDto> slots, PartRecipeDto... recipes) {
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
+        .thenReturn(
+            new LoadoutPreviewDto(
+                SHIP, SHIP, false, null, slots, List.of(), Arrays.asList(recipes)));
+  }
+
+  private static ResolvedSlotDto slotWith(String path, ResolvedEntryDto entry) {
+    return slot(
+        path, null, named(LoadoutSlotKind.WEAPON_GUN, null), OTHER_GUN, PartOrigin.ENTRY, entry);
+  }
+
+  private static ResolvedEntryDto crafted(@Nullable UUID blueprint, @Nullable Boolean owned) {
+    return new ResolvedEntryDto(
+        OTHER_GUN,
+        false,
+        false,
+        LoadoutFitVerdict.FITS,
+        List.of(),
+        Acquisition.CRAFTED,
+        blueprint,
+        false,
+        blueprint == null
+            ? List.of()
+            : List.of(new ResolvedQualityDto(quality(0, 900).position(), 900, false)),
+        owned);
+  }
+
+  private static PartRecipeDto recipe(UUID blueprint, String... slotNames) {
+    return new PartRecipeDto(
+        OTHER_GUN.itemId(),
+        blueprint,
+        "Panther",
+        IntStream.range(0, slotNames.length)
+            .mapToObj(
+                option -> new RecipeQualityDto(quality(option, 0).position(), slotNames[option]))
+            .toList());
   }
 
   @Test

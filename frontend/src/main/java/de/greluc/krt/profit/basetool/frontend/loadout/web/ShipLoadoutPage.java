@@ -116,8 +116,8 @@ class ShipLoadoutPage {
    * Fills the part of the model an edit changes.
    *
    * @param model receives {@code selectedId}, {@code draftBar}, {@code resolved}, {@code bands},
-   *     {@code valueGroups} and {@code paints}, the last four {@code null} when they could not be
-   *     read
+   *     {@code provenance}, {@code valueGroups} and {@code paints}, the last five {@code null} when
+   *     they could not be read
    * @param shipId the ship
    * @param loadoutId the loadout
    * @param edited the draft and the parts its last edit left without a slot
@@ -209,6 +209,7 @@ class ShipLoadoutPage {
         resolved == null
             ? null
             : table.bands(resolved.slots(), rowValues.bySlot(values, locale), locale));
+    model.addAttribute("provenance", resolved == null ? null : ProvenancePanels.of(resolved));
     model.addAttribute("valueGroups", values == null ? null : valuePanel.groups(values, locale));
     model.addAttribute("paints", paints.join());
   }

@@ -39,6 +39,8 @@ const STUBS = {
 };
 
 class HTMLElement {}
+class HTMLSelectElement extends HTMLElement {}
+class HTMLInputElement extends HTMLElement {}
 
 const SAVED = { entries: [{ slot: 'nose', itemId: 'gun' }], paintItemId: null, assignments: [] };
 const EMPTIED = { ...SAVED, entries: [{ slot: 'nose', itemId: null }] };
@@ -48,6 +50,16 @@ const barOf = (current, changes) => ({
     state: JSON.stringify({ equipmentVersion: 4, saved: SAVED, current }),
     changes: String(changes),
 });
+
+/** The disclosure of a slot, or without a path that of a run with the slots it holds. */
+const disclosure = (slot, members = []) => ({
+    getAttribute: () => slot,
+    querySelectorAll: () => members.map((member) => disclosure(member)),
+});
+
+/** A field of a slot's or a run's panel. */
+const field = (Type, place, props) =>
+    Object.assign(new Type(), { closest: () => place, reportValidity: () => true, ...props });
 
 /** Opens the page on the stored state. `answers` holds the next answer of each address. */
 function open() {
@@ -75,7 +87,8 @@ function open() {
     const context = vm.createContext({
         __page: page,
         HTMLElement,
-        HTMLSelectElement: class {},
+        HTMLSelectElement,
+        HTMLInputElement,
         CustomEvent: class {},
         document: { getElementById: (id) => elements[id] || null, dispatchEvent() {} },
     });
@@ -111,7 +124,7 @@ function open() {
     });
     const button = Object.assign(new HTMLElement(), {
         dataset: {},
-        closest: () => Object.assign(new HTMLElement(), { dataset: { slot: 'nose' } }),
+        closest: () => disclosure('nose'),
     });
     const submit = async () => {
         listeners.submit({ target: page.bar, submitter: null, preventDefault() {} });
@@ -136,12 +149,50 @@ const cases = {
                 url: '/page/one/draft',
                 payload: {
                     draft: { equipmentVersion: 4, saved: SAVED, current: SAVED },
-                    edit: { kind: 'EMPTY', slot: 'nose' },
+                    edit: { kind: 'EMPTY', slots: ['nose'] },
                 },
             },
         ]);
         assert.equal(draft.holdsChanges(), true);
         assert.equal(page.armed, true);
+    },
+    async 'the panel of a run changes every slot of it with one edit'() {
+        const { page } = open();
+        const run = disclosure(null, ['m1', 'm2', 'm3']);
+        page.answers['/page/one/draft'] = JSON.stringify(barOf(EMPTIED, 1));
+        await page.handlers['loadout-acquire'](
+            field(HTMLSelectElement, run, { value: 'CRAFTED', dataset: { itemId: 'ignite' } }),
+        );
+        assert.deepEqual(page.sent.at(-1).payload.edit, {
+            kind: 'ACQUIRE',
+            slots: ['m1', 'm2', 'm3'],
+            itemId: 'ignite',
+            acquisition: 'CRAFTED',
+        });
+    },
+    async 'a quality is sent as a number, an emptied one as none and a wrong one not at all'() {
+        const { page } = open();
+        const position = { tierIndex: 0, slotPath: [{ type: 'mandatory' }] };
+        const send = (value, valid = true) =>
+            page.handlers['loadout-quality'](
+                field(HTMLInputElement, disclosure('nose'), {
+                    value,
+                    dataset: { position: JSON.stringify(position) },
+                    reportValidity: () => valid,
+                }),
+            );
+        page.answers['/page/one/draft'] = JSON.stringify(barOf(EMPTIED, 1));
+        await send('900');
+        assert.deepEqual(page.sent.at(-1).payload.edit, {
+            kind: 'QUALITY',
+            slots: ['nose'],
+            position,
+            quality: 900,
+        });
+        await send('');
+        assert.equal(page.sent.at(-1).payload.edit.quality, null);
+        await send('1200', false);
+        assert.equal(page.sent.length, 2);
     },
     async 'a save sends the whole state with its counter and ends unarmed'() {
         const { page, submit, change } = open();

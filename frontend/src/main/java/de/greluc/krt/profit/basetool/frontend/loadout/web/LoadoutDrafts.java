@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.Acquisition;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDraft;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEdit;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
@@ -32,7 +33,10 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -92,82 +96,95 @@ class LoadoutDrafts {
    * @param draft the draft
    * @param edit the edit
    * @return the draft with the edit and the parts that are gone with it
-   * @throws ResponseStatusException with 400 for an edit without the slot or part it needs
    */
   @NotNull
   Edited edit(@NotNull UUID loadoutId, @NotNull LoadoutDraft draft, @NotNull LoadoutEdit edit) {
     LoadoutPreviewRequest current = draft.current();
-    return switch (edit.kind()) {
-      case MOUNT -> swap(loadoutId, draft, slotOf(edit), required(edit.itemId()));
-      case EMPTY -> swap(loadoutId, draft, slotOf(edit), null);
-      case RESET -> kept(draft.with(reset(current, EquipmentChanges.key(slotOf(edit)))));
-      case ASSIGN -> kept(draft.with(assigned(current, slotOf(edit), edit)));
-      case PAINT ->
+    return switch (edit) {
+      case LoadoutEdit.Mount mount -> swap(loadoutId, draft, mount.slots(), mount.itemId());
+      case LoadoutEdit.Empty empty -> swap(loadoutId, draft, empty.slots(), null);
+      case LoadoutEdit.Reset reset ->
+          kept(draft.with(withEntries(current, reset(current.entries(), keys(reset.slots())))));
+      case LoadoutEdit.Assign assign -> kept(draft.with(assigned(current, assign)));
+      case LoadoutEdit.Acquire acquire ->
+          kept(draft.with(withEntries(current, ProvenanceEdits.acquired(current, acquire))));
+      case LoadoutEdit.ChooseBlueprint chosen ->
+          kept(draft.with(withEntries(current, ProvenanceEdits.madeFrom(current, chosen))));
+      case LoadoutEdit.StateQuality stated ->
+          kept(draft.with(withEntries(current, ProvenanceEdits.stated(current, stated))));
+      case LoadoutEdit.Paint paint ->
           kept(
               draft.with(
                   new LoadoutPreviewRequest(
-                      current.entries(), edit.itemId(), current.assignments())));
+                      current.entries(), paint.itemId(), current.assignments())));
     };
   }
 
   private @NotNull Edited swap(
       @NotNull UUID loadoutId,
       @NotNull LoadoutDraft draft,
-      @NotNull String slot,
+      @NotNull List<String> slots,
       @Nullable UUID itemId) {
     LoadoutPreviewRequest current = draft.current();
+    Acquisition acquisition = itemId == null ? null : Acquisition.UNKNOWN;
+    List<SlotEntryRequest> swaps =
+        slots.stream()
+            .map(slot -> new SlotEntryRequest(slot, itemId, acquisition, null, List.of()))
+            .toList();
+    if (swaps.size() != 1) {
+      return kept(draft.with(withEntries(current, replaced(current.entries(), swaps))));
+    }
     LoadoutSwapDto plan =
-        loadouts.planSwap(
-            loadoutId,
-            new LoadoutSwapRequest(
-                current.entries(), new SlotEntryRequest(slot, itemId, null, null, null)));
+        loadouts.planSwap(loadoutId, new LoadoutSwapRequest(current.entries(), swaps.getFirst()));
     if (plan == null) {
       throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
     }
-    return new Edited(
-        draft.with(
-            new LoadoutPreviewRequest(
-                requests(plan.entries()), current.paintItemId(), current.assignments())),
-        plan.dropped());
+    return new Edited(draft.with(withEntries(current, requests(plan.entries()))), plan.dropped());
   }
 
   private static @NotNull Edited kept(@NotNull LoadoutDraft draft) {
     return new Edited(draft, List.of());
   }
 
-  private static @NotNull LoadoutPreviewRequest reset(
-      @NotNull LoadoutPreviewRequest current, @NotNull String slot) {
-    return new LoadoutPreviewRequest(
-        current.entries().stream()
-            .filter(entry -> !atOrBelow(EquipmentChanges.key(entry.slot()), slot))
-            .toList(),
-        current.paintItemId(),
-        current.assignments());
+  private static @NotNull LoadoutPreviewRequest withEntries(
+      @NotNull LoadoutPreviewRequest current, @NotNull List<SlotEntryRequest> entries) {
+    return new LoadoutPreviewRequest(entries, current.paintItemId(), current.assignments());
+  }
+
+  private static @NotNull List<SlotEntryRequest> replaced(
+      @NotNull List<SlotEntryRequest> entries, @NotNull List<SlotEntryRequest> swaps) {
+    Set<String> keys = keys(swaps.stream().map(SlotEntryRequest::slot).toList());
+    return Stream.concat(
+            entries.stream().filter(entry -> !keys.contains(EquipmentChanges.key(entry.slot()))),
+            swaps.stream())
+        .toList();
+  }
+
+  private static @NotNull List<SlotEntryRequest> reset(
+      @NotNull List<SlotEntryRequest> entries, @NotNull Set<String> tops) {
+    return entries.stream()
+        .filter(entry ->
+            tops.stream().noneMatch(top -> atOrBelow(EquipmentChanges.key(entry.slot()), top)))
+        .toList();
   }
 
   private static @NotNull LoadoutPreviewRequest assigned(
-      @NotNull LoadoutPreviewRequest current, @NotNull String slot, @NotNull LoadoutEdit edit) {
+      @NotNull LoadoutPreviewRequest current, @NotNull LoadoutEdit.Assign edit) {
+    Set<String> keys = keys(edit.slots());
     List<SlotAssignmentDto> assignments = new ArrayList<>(current.assignments());
-    assignments.removeIf(it -> EquipmentChanges.key(it.slot()).equals(EquipmentChanges.key(slot)));
+    assignments.removeIf(it -> keys.contains(EquipmentChanges.key(it.slot())));
     if (edit.assignment() != null) {
-      assignments.add(new SlotAssignmentDto(slot, edit.assignment()));
+      edit.slots().forEach(slot -> assignments.add(new SlotAssignmentDto(slot, edit.assignment())));
     }
     return new LoadoutPreviewRequest(current.entries(), current.paintItemId(), assignments);
   }
 
+  private static @NotNull Set<String> keys(@NotNull List<String> slots) {
+    return slots.stream().map(EquipmentChanges::key).collect(Collectors.toSet());
+  }
+
   private static boolean atOrBelow(@NotNull String slot, @NotNull String top) {
     return slot.equals(top) || slot.startsWith(top + PATH_SEPARATOR);
-  }
-
-  private static @NotNull String slotOf(@NotNull LoadoutEdit edit) {
-    return required(edit.slot());
-  }
-
-  private static <V> @NotNull V required(@Nullable V value) {
-    if (value == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-    }
-    return value;
   }
 
   private static @NotNull @Unmodifiable List<SlotEntryRequest> requests(

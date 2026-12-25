@@ -17,18 +17,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.frontend.loadout.model;
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-/** What one edit of a draft does (REQ-LOADOUT-028). */
-public enum LoadoutEditKind {
-  /** Mounts a part. */
-  MOUNT,
-  /** Leaves a slot explicitly empty. */
-  EMPTY,
-  /** Lets a slot and everything below it follow the default loadout again. */
-  RESET,
-  /** Says who fires a top mount. */
-  ASSIGN,
-  /** Chooses the paint. */
-  PAINT
-}
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePositionDto;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * A recipe position a member can state a quality for (REQ-LOADOUT-007).
+ *
+ * @param position the position
+ * @param name the English name of its ingredient slot, or {@code null} without one
+ */
+public record RecipeQualityDto(
+    @NotNull BlueprintRecipePositionDto position, @Nullable String name) {}

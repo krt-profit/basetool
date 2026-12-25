@@ -143,7 +143,8 @@ class LoadoutControllerTest {
   @Test
   void aPreview_isForTheCallersShip() {
     LoadoutPreviewRequest request = new LoadoutPreviewRequest(List.of(), null, List.of());
-    LoadoutPreviewDto answer = new LoadoutPreviewDto(SHIP, SHIP, false, null, List.of(), List.of());
+    LoadoutPreviewDto answer =
+        new LoadoutPreviewDto(SHIP, SHIP, false, null, List.of(), List.of(), List.of());
     when(views.preview(CALLER, SHIP, request)).thenReturn(answer);
 
     assertThat(controller.previewLoadout(SHIP, request, CALLER)).isSameAs(answer);

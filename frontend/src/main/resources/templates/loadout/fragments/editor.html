@@ -130,9 +130,15 @@
                     <th:block th:if="${#lists.isEmpty(row.members())}">
                         <th:block th:replace="~{loadout/fragments/editor :: slotItem(${row})}"></th:block>
                     </th:block>
-                    <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run">
+                    <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run"
+                             th:attr="data-slot-name=${row.name()},data-item-id=${row.slot().part() == null ? null : row.slot().part().itemId()}">
                         <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block><svg
                             class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
+                        <div th:if="${draftBar != null and row.changeable()}" class="lo-panel" role="group" th:aria-label="|#{loadout.run.changeAll}: ${row.name()}|"
+                             data-testid="loadout-run-edit">
+                            <strong th:text="#{loadout.run.changeAll}">Alle &auml;ndern</strong>
+                            <th:block th:replace="~{loadout/fragments/editor :: slotEdits(${row}, 'run')}"></th:block>
+                        </div>
                         <ul class="lo-rows">
                             <li th:each="member : ${row.members()}"><th:block th:replace="~{loadout/fragments/editor :: slotItem(${member})}"></th:block></li>
                         </ul>
@@ -212,14 +218,7 @@
         <div class="lo-panel">
             <p th:if="${row.stale() and row.slot().entry() != null and row.slot().entry().part() != null}" class="form-hint"
                th:text="#{loadout.slot.stale(${row.slot().entry().part().displayName(#locale)})}">Attrition-3 passt nicht mehr. Bis du etwas &auml;nderst, z&auml;hlt das Werksteil.</p>
-            <div th:if="${row.changeable()}" class="lo-actions">
-                <button type="button" class="btn btn-outline" data-trigger="loadout-part-open" data-testid="loadout-part-open"
-                    ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-swap"/></svg> <span th:text="#{loadout.slot.choose}">Teil w&auml;hlen</span></button>
-                <button type="button" class="btn btn-ghost" data-trigger="loadout-slot-empty" data-testid="loadout-slot-empty"
-                        th:disabled="${row.slot().part() == null and !row.slot().unknownPart()}" th:text="#{loadout.slot.empty}">Slot leeren</button>
-                <button type="button" class="btn btn-ghost" data-trigger="loadout-slot-reset" data-testid="loadout-slot-reset"
-                        th:disabled="${row.slot().entry() == null}" th:text="#{loadout.slot.reset}">Zur&uuml;ck auf Standard</button>
-            </div>
+            <th:block th:if="${row.changeable()}"><th:block th:replace="~{loadout/fragments/editor :: slotEdits(${row}, 'slot')}"></th:block></th:block>
             <div th:if="${row.slot().weaponAssignable()}" class="lo-assign">
                 <span class="lo-row__label" th:text="#{loadout.assign.label}">Wer schie&szlig;t?</span>
                 <div class="krt-segmented" role="group" th:aria-label="#{loadout.assign.label}"
@@ -232,6 +231,58 @@
             </div>
         </div>
     </details>
+</th:block>
+
+<th:block th:fragment="slotEdits(row, scope)"
+          th:with="origin=${provenance == null ? null : provenance.get(row.slot().path())},field=|${scope}-${row.slot().path()}|">
+    <div class="lo-actions">
+        <button type="button" class="btn btn-outline" data-trigger="loadout-part-open" data-testid="loadout-part-open"
+            ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-swap"/></svg> <span th:text="#{loadout.slot.choose}">Teil w&auml;hlen</span></button>
+        <button type="button" class="btn btn-ghost" data-trigger="loadout-slot-empty" data-testid="loadout-slot-empty"
+                th:disabled="${row.slot().part() == null and !row.slot().unknownPart()}" th:text="#{loadout.slot.empty}">Slot leeren</button>
+        <button type="button" class="btn btn-ghost" data-trigger="loadout-slot-reset" data-testid="loadout-slot-reset"
+                th:disabled="${row.slot().entry() == null}" th:text="#{loadout.slot.reset}">Zur&uuml;ck auf Standard</button>
+    </div>
+    <th:block th:if="${origin != null}">
+        <div class="form-group lo-field">
+            <label th:for="|loadout-acquisition-${field}|" th:text="#{loadout.acquisition.label}">Erhalten durch</label>
+            <select th:id="|loadout-acquisition-${field}|" data-trigger="loadout-acquire" data-testid="loadout-acquisition"
+                    th:data-item-id="${origin.itemId()}" th:aria-describedby="${origin.blueprintOwned() == null} ? null : |loadout-blueprint-hint-${field}|">
+                <option th:each="choice : ${ {'UNKNOWN', 'PURCHASED', 'CRAFTED', 'PLEDGE', 'LOOTED'} }" th:value="${choice}"
+                        th:selected="${origin.acquisition().name() == choice}" th:text="#{__${'loadout.acquisition.' + choice}__}">Hergestellt</option>
+            </select>
+            <p th:if="${origin.blueprintOwned() != null}" th:id="|loadout-blueprint-hint-${field}|" class="form-hint" data-testid="loadout-blueprint-hint"
+               th:text="${origin.blueprintOwned()} ? #{loadout.blueprint.owned} : #{loadout.blueprint.notOwned}">Du besitzt den Blueprint f&uuml;r dieses Teil.</p>
+        </div>
+        <th:block th:if="${origin.crafted()}">
+            <div th:if="${!#lists.isEmpty(origin.blueprints())}" class="form-group lo-field">
+                <label th:for="|loadout-blueprint-${field}|" th:text="#{loadout.blueprint.label}">Hergestellt mit</label>
+                <select th:id="|loadout-blueprint-${field}|" data-trigger="loadout-blueprint" data-testid="loadout-blueprint"
+                        th:aria-describedby="${origin.blueprintMissing()} ? |loadout-blueprint-missing-${field}| : null">
+                    <option th:if="${origin.blueprintMissing()}" value="" selected th:text="#{loadout.blueprint.choose}">Blueprint w&auml;hlen</option>
+                    <option th:each="blueprint : ${origin.blueprints()}" th:value="${blueprint.guid()}" th:selected="${blueprint.chosen()}"
+                            th:text="|${blueprint.name() ?: #messages.msg('loadout.blueprint.unnamed')} (${blueprint.number()})|">Attrition-3 (1)</option>
+                </select>
+                <p th:if="${origin.blueprintMissing()}" th:id="|loadout-blueprint-missing-${field}|" class="form-hint" data-testid="loadout-blueprint-missing"
+                   th:text="#{loadout.blueprint.missing}">Dieses Teil hat mehrere Blueprints. W&auml;hle einen, bevor du speicherst.</p>
+            </div>
+            <fieldset th:if="${!#lists.isEmpty(origin.qualities())}" class="lo-quality" data-testid="loadout-qualities">
+                <legend th:text="#{loadout.quality.title}">Qualit&auml;t je Rezeptposition</legend>
+                <div th:each="quality : ${origin.qualities()}" class="form-group lo-field">
+                    <label th:for="|loadout-quality-${field}-${quality.number()}|"
+                           th:text="${quality.name() == null} ? #{loadout.quality.position(${quality.number()})} : (${quality.numbered()} ? |${quality.name()} (${quality.number()})| : ${quality.name()})">Emitter</label>
+                    <input type="text" inputmode="numeric" data-number-input min="0" max="1000" step="1" placeholder="500" autocomplete="off"
+                           th:id="|loadout-quality-${field}-${quality.number()}|" data-trigger="loadout-quality" data-testid="loadout-quality"
+                           th:data-position="${quality.position()}" th:value="${quality.quality()}" th:aria-describedby="|loadout-quality-hint-${field}|">
+                </div>
+                <p th:id="|loadout-quality-hint-${field}|" class="form-hint" th:text="#{loadout.quality.hint}">0 bis 1000. Ohne Angabe z&auml;hlt 500.</p>
+            </fieldset>
+            <p th:if="${#lists.isEmpty(origin.qualities()) and !origin.blueprintMissing()}" class="form-hint" data-testid="loadout-qualities-none"
+               th:text="#{loadout.quality.none}">F&uuml;r dieses Teil gibt es keine Qualit&auml;tspositionen.</p>
+            <p th:if="${origin.outdated()}" class="form-hint" data-testid="loadout-qualities-outdated"
+               th:text="#{loadout.quality.outdated}">Der Blueprint oder eine Position ist nicht mehr im Spiel. Die Qualit&auml;t dort z&auml;hlt nicht.</p>
+        </th:block>
+    </th:block>
 </th:block>
 
 <span th:fragment="slotRow(row, count)" class="lo-row" data-testid="loadout-row"

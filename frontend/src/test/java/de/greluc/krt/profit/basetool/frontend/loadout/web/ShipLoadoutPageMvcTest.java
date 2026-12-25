@@ -130,7 +130,8 @@ class ShipLoadoutPageMvcTest {
                     slot("missile_1", null, named(LoadoutSlotKind.MISSILE, 1), MISSILE),
                     slot("missile_2", null, named(LoadoutSlotKind.MISSILE, 2), MISSILE),
                     slot("missile_3", null, named(LoadoutSlotKind.MISSILE, 3), MISSILE)),
-                List.of(new SlotPartDto("hardpoint_gone", GUN))));
+                List.of(new SlotPartDto("hardpoint_gone", GUN)),
+                List.of()));
     when(backendApiClient.post(
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
         .thenReturn(
@@ -256,7 +257,13 @@ class ShipLoadoutPageMvcTest {
             eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
         .thenReturn(
             new LoadoutPreviewDto(
-                SHIP, SHIP, true, null, List.of(), List.of(new SlotPartDto("nose", GUN))));
+                SHIP,
+                SHIP,
+                true,
+                null,
+                List.of(),
+                List.of(new SlotPartDto("nose", GUN)),
+                List.of()));
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
         .contains("data-testid=\"loadout-dormant\"")

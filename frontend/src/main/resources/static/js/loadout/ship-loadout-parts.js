@@ -23,7 +23,7 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
-import { slotOf } from '/js/loadout/ship-loadout-draft.js';
+import { slotsOf } from '/js/loadout/ship-loadout-draft.js';
 
 const PARTS_MODAL = 'loadout-parts-modal';
 const NAME = 'name';
@@ -39,14 +39,18 @@ export function initPartDialog({ sections, text, draft }) {
     const list = document.getElementById('loadout-parts');
     const title = document.getElementById('loadout-parts-slot');
 
-    /** The slot the dialog is open for. */
-    let slot = '';
+    /**
+     * The slots the dialog is open for; a new list with each opening.
+     *
+     * @type {string[]}
+     */
+    let slots = [];
 
     krtEvents.on('click', 'loadout-part-open', async (button) => {
-        const row = button.closest('details[data-slot]');
+        const row = button.closest('details');
         if (!(row instanceof HTMLElement) || !list || !title) return;
-        const asked = slotOf(button);
-        slot = asked;
+        const asked = slotsOf(button);
+        slots = asked;
         title.textContent = row.dataset.slotName || '';
         krtFetch.setTrustedHtml(list, '');
         krtModal.open(PARTS_MODAL);
@@ -54,7 +58,7 @@ export function initPartDialog({ sections, text, draft }) {
             method: 'POST',
             url: `${draft.loadoutUrl()}/parts`,
             payload: {
-                slot: asked,
+                slot: asked[0],
                 entries: draft.entries(),
                 mounted: row.dataset.itemId || null,
             },
@@ -62,7 +66,7 @@ export function initPartDialog({ sections, text, draft }) {
             toast: false,
             errorMessage: text('loadError'),
         });
-        if (slot !== asked || !krtModal.isOpen(PARTS_MODAL)) return;
+        if (slots !== asked || !krtModal.isOpen(PARTS_MODAL)) return;
         if (!result.ok || typeof result.body !== 'string') {
             krtModal.close(PARTS_MODAL);
             return;
@@ -73,7 +77,7 @@ export function initPartDialog({ sections, text, draft }) {
 
     krtEvents.on('click', 'loadout-part-pick', async (button) => {
         krtModal.close(PARTS_MODAL);
-        await draft.edit({ kind: 'MOUNT', slot, itemId: button.dataset.itemId });
+        await draft.edit({ kind: 'MOUNT', slots, itemId: button.dataset.itemId });
     });
 }
 

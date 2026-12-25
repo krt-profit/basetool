@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.PartQualityDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
@@ -154,7 +156,17 @@ record EquipmentChanges(
     return Objects.equals(one.itemId(), two.itemId())
         && one.acquisition() == two.acquisition()
         && Objects.equals(one.blueprintGuid(), two.blueprintGuid())
-        && Objects.equals(one.qualities(), two.qualities());
+        && qualities(one).equals(qualities(two));
+  }
+
+  /**
+   * Reads the qualities of an entry, whose order means nothing.
+   *
+   * @param entry the entry
+   * @return its qualities
+   */
+  private static @NotNull Set<PartQualityDto> qualities(@NotNull SlotEntryRequest entry) {
+    return entry.qualities() == null ? Set.of() : Set.copyOf(entry.qualities());
   }
 
   /**

@@ -19,20 +19,182 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintRecipePositionDto;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
-/**
- * One edit of a draft.
- *
- * @param kind what it does
- * @param slot the slot's path, or {@code null} for the paint
- * @param itemId the part to mount or the paint, {@code null} for the factory paint
- * @param assignment who fires the top mount, or {@code null} for the preset
- */
-public record LoadoutEdit(
-    @NotNull LoadoutEditKind kind,
-    @Nullable String slot,
-    @Nullable UUID itemId,
-    @Nullable WeaponAssignment assignment) {}
+/** One edit of a draft; {@code kind} names it in JSON. */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
+@JsonSubTypes({
+  @JsonSubTypes.Type(value = LoadoutEdit.Mount.class, name = "MOUNT"),
+  @JsonSubTypes.Type(value = LoadoutEdit.Empty.class, name = "EMPTY"),
+  @JsonSubTypes.Type(value = LoadoutEdit.Reset.class, name = "RESET"),
+  @JsonSubTypes.Type(value = LoadoutEdit.Assign.class, name = "ASSIGN"),
+  @JsonSubTypes.Type(value = LoadoutEdit.Acquire.class, name = "ACQUIRE"),
+  @JsonSubTypes.Type(value = LoadoutEdit.ChooseBlueprint.class, name = "BLUEPRINT"),
+  @JsonSubTypes.Type(value = LoadoutEdit.StateQuality.class, name = "QUALITY"),
+  @JsonSubTypes.Type(value = LoadoutEdit.Paint.class, name = "PAINT")
+})
+public sealed interface LoadoutEdit {
+
+  /**
+   * Mounts a part.
+   *
+   * @param slots the paths of the slots; several only for slots with nothing below them
+   * @param itemId the part
+   */
+  record Mount(@NotNull @Unmodifiable List<String> slots, @NotNull UUID itemId)
+      implements LoadoutEdit {
+
+    /**
+     * Copies the slots.
+     *
+     * @param slots the paths of the slots
+     * @param itemId the part
+     */
+    public Mount {
+      slots = List.copyOf(slots);
+      Objects.requireNonNull(itemId, "itemId");
+    }
+  }
+
+  /**
+   * Leaves slots empty.
+   *
+   * @param slots the paths of the slots; several only for slots with nothing below them
+   */
+  record Empty(@NotNull @Unmodifiable List<String> slots) implements LoadoutEdit {
+
+    /**
+     * Copies the slots.
+     *
+     * @param slots the paths of the slots
+     */
+    public Empty {
+      slots = List.copyOf(slots);
+    }
+  }
+
+  /**
+   * Goes back to the factory parts of slots and of everything below them.
+   *
+   * @param slots the paths of the slots
+   */
+  record Reset(@NotNull @Unmodifiable List<String> slots) implements LoadoutEdit {
+
+    /**
+     * Copies the slots.
+     *
+     * @param slots the paths of the slots
+     */
+    public Reset {
+      slots = List.copyOf(slots);
+    }
+  }
+
+  /**
+   * States who fires top mounts.
+   *
+   * @param slots the paths of the mounts
+   * @param assignment who fires them, or {@code null} for the preset
+   */
+  record Assign(@NotNull @Unmodifiable List<String> slots, @Nullable WeaponAssignment assignment)
+      implements LoadoutEdit {
+
+    /**
+     * Copies the slots.
+     *
+     * @param slots the paths of the mounts
+     * @param assignment who fires them
+     */
+    public Assign {
+      slots = List.copyOf(slots);
+    }
+  }
+
+  /**
+   * States how the member got the parts of slots.
+   *
+   * @param slots the paths of the slots
+   * @param itemId the part a slot without an entry holds
+   * @param acquisition how the member got the parts
+   */
+  record Acquire(
+      @NotNull @Unmodifiable List<String> slots,
+      @NotNull UUID itemId,
+      @NotNull Acquisition acquisition)
+      implements LoadoutEdit {
+
+    /**
+     * Copies the slots.
+     *
+     * @param slots the paths of the slots
+     * @param itemId the part a slot without an entry holds
+     * @param acquisition how the member got the parts
+     */
+    public Acquire {
+      slots = List.copyOf(slots);
+      Objects.requireNonNull(itemId, "itemId");
+      Objects.requireNonNull(acquisition, "acquisition");
+    }
+  }
+
+  /**
+   * Names the blueprint crafted parts were made from; their qualities belong to the former one.
+   *
+   * @param slots the paths of the slots
+   * @param blueprintGuid the blueprint's P4K GUID, or {@code null} for none
+   */
+  record ChooseBlueprint(@NotNull @Unmodifiable List<String> slots, @Nullable UUID blueprintGuid)
+      implements LoadoutEdit {
+
+    /**
+     * Copies the slots.
+     *
+     * @param slots the paths of the slots
+     * @param blueprintGuid the blueprint's P4K GUID
+     */
+    public ChooseBlueprint {
+      slots = List.copyOf(slots);
+    }
+  }
+
+  /**
+   * States one quality of crafted parts.
+   *
+   * @param slots the paths of the slots
+   * @param position the recipe position
+   * @param quality the quality there, or {@code null} when it is not known
+   */
+  record StateQuality(
+      @NotNull @Unmodifiable List<String> slots,
+      @NotNull BlueprintRecipePositionDto position,
+      @Nullable Integer quality)
+      implements LoadoutEdit {
+
+    /**
+     * Copies the slots.
+     *
+     * @param slots the paths of the slots
+     * @param position the recipe position
+     * @param quality the quality there
+     */
+    public StateQuality {
+      slots = List.copyOf(slots);
+      Objects.requireNonNull(position, "position");
+    }
+  }
+
+  /**
+   * Chooses the paint.
+   *
+   * @param itemId the paint, or {@code null} for the factory paint
+   */
+  record Paint(@Nullable UUID itemId) implements LoadoutEdit {}
+}

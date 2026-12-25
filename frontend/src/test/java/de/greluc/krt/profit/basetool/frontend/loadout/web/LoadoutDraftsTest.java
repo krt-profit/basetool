@@ -24,21 +24,22 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.MISSILE;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.RACK;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.SHIP;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.quality;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.Acquisition;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDraft;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEdit;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEditKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.PartQualityDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
@@ -49,12 +50,12 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 
 /** The draft of the loadout editor and its changes (REQ-LOADOUT-006, REQ-LOADOUT-032). */
 class LoadoutDraftsTest {
 
   private static final UUID PAINT = UUID.fromString("10ad0000-0000-4000-8000-0000000000aa");
+  private static final UUID RECIPE = UUID.fromString("10ad0000-0000-4000-8000-0000000000bb");
 
   private final LoadoutBackendClient loadouts = mock(LoadoutBackendClient.class);
   private final LoadoutDrafts drafts = new LoadoutDrafts(loadouts);
@@ -67,11 +68,11 @@ class LoadoutDraftsTest {
             LOADOUT,
             new LoadoutSwapRequest(
                 draft.current().entries(),
-                new SlotEntryRequest("top", RACK.itemId(), null, null, null))))
+                new SlotEntryRequest("top", RACK.itemId(), Acquisition.UNKNOWN, null, List.of()))))
         .thenReturn(new LoadoutSwapDto(List.of(entry("top", RACK)), List.of(gone)));
 
     LoadoutDrafts.Edited edited =
-        drafts.edit(LOADOUT, draft, edit(LoadoutEditKind.MOUNT, "top", RACK.itemId(), null));
+        drafts.edit(LOADOUT, draft, new LoadoutEdit.Mount(List.of("top"), RACK.itemId()));
 
     assertThat(edited.dropped()).containsExactly(gone);
     assertThat(slots(edited.draft())).containsExactly("top");
@@ -86,7 +87,7 @@ class LoadoutDraftsTest {
             equipment(1, null, entry("Top", RACK), entry("top/gun", GUN), entry("top_2", GUN)));
 
     LoadoutDrafts.Edited edited =
-        drafts.edit(LOADOUT, draft, edit(LoadoutEditKind.RESET, "top", null, null));
+        drafts.edit(LOADOUT, draft, new LoadoutEdit.Reset(List.of("top")));
 
     assertThat(slots(edited.draft())).containsExactly("top_2");
   }
@@ -97,18 +98,15 @@ class LoadoutDraftsTest {
 
     LoadoutDraft pilot =
         drafts
-            .edit(
-                LOADOUT, draft, edit(LoadoutEditKind.ASSIGN, "nose", null, WeaponAssignment.PILOT))
+            .edit(LOADOUT, draft, new LoadoutEdit.Assign(List.of("nose"), WeaponAssignment.PILOT))
             .draft();
     LoadoutDraft own =
         drafts
             .edit(
-                LOADOUT,
-                pilot,
-                edit(LoadoutEditKind.ASSIGN, "NOSE", null, WeaponAssignment.OWN_GROUP))
+                LOADOUT, pilot, new LoadoutEdit.Assign(List.of("NOSE"), WeaponAssignment.OWN_GROUP))
             .draft();
     LoadoutDraft preset =
-        drafts.edit(LOADOUT, own, edit(LoadoutEditKind.ASSIGN, "nose", null, null)).draft();
+        drafts.edit(LOADOUT, own, new LoadoutEdit.Assign(List.of("nose"), null)).draft();
 
     assertThat(own.current().assignments())
         .containsExactly(new SlotAssignmentDto("NOSE", WeaponAssignment.OWN_GROUP));
@@ -120,17 +118,13 @@ class LoadoutDraftsTest {
   void slotPaintAndAssignment_countOneEach_andTakingThemBackCountsNothing() {
     LoadoutDraft draft = LoadoutDrafts.of(equipment(1, null, entry("nose", GUN)));
 
-    LoadoutDraft painted =
-        drafts.edit(LOADOUT, draft, edit(LoadoutEditKind.PAINT, null, PAINT, null)).draft();
+    LoadoutDraft painted = drafts.edit(LOADOUT, draft, new LoadoutEdit.Paint(PAINT)).draft();
     LoadoutDraft assigned =
         drafts
-            .edit(
-                LOADOUT,
-                painted,
-                edit(LoadoutEditKind.ASSIGN, "nose", null, WeaponAssignment.PILOT))
+            .edit(LOADOUT, painted, new LoadoutEdit.Assign(List.of("nose"), WeaponAssignment.PILOT))
             .draft();
     LoadoutDraft all =
-        drafts.edit(LOADOUT, assigned, edit(LoadoutEditKind.RESET, "nose", null, null)).draft();
+        drafts.edit(LOADOUT, assigned, new LoadoutEdit.Reset(List.of("nose"))).draft();
 
     assertThat(changes(all)).isEqualTo(3);
     assertThat(changes(all.with(draft.saved()))).isZero();
@@ -169,20 +163,107 @@ class LoadoutDraftsTest {
   }
 
   @Test
-  void anEditWithoutItsSlot_isRefused() {
-    LoadoutDraft draft = LoadoutDrafts.of(equipment(1, null));
+  void aPartForARun_isMountedOnEachOfItsSlots_withoutAPlan() {
+    LoadoutDraft draft = LoadoutDrafts.of(equipment(1, null, entry("m1", GUN), entry("nose", GUN)));
 
-    assertThatThrownBy(
-            () -> drafts.edit(LOADOUT, draft, edit(LoadoutEditKind.EMPTY, null, null, null)))
-        .isInstanceOf(ResponseStatusException.class);
+    LoadoutDraft mounted =
+        drafts
+            .edit(
+                LOADOUT, draft, new LoadoutEdit.Mount(List.of("M1", "m2", "m3"), MISSILE.itemId()))
+            .draft();
+
+    assertThat(mounted.current().entries())
+        .extracting(SlotEntryRequest::slot, SlotEntryRequest::itemId)
+        .containsExactlyInAnyOrder(
+            tuple("nose", GUN.itemId()),
+            tuple("M1", MISSILE.itemId()),
+            tuple("m2", MISSILE.itemId()),
+            tuple("m3", MISSILE.itemId()));
+    verifyNoInteractions(loadouts);
   }
 
-  private static LoadoutEdit edit(
-      LoadoutEditKind kind,
-      @Nullable String slot,
-      @Nullable UUID itemId,
-      @Nullable WeaponAssignment assignment) {
-    return new LoadoutEdit(kind, slot, itemId, assignment);
+  @Test
+  void anAcquisition_givesASlotWithoutAnEntryOneWithItsPart_andLeavesAnEmptiedSlotAlone() {
+    LoadoutDraft draft =
+        LoadoutDrafts.of(
+            equipment(
+                1,
+                null,
+                entry("wing", RACK),
+                new SlotEntryDto("tail", null, null, null, List.of())));
+
+    LoadoutDraft bought =
+        drafts
+            .edit(
+                LOADOUT,
+                draft,
+                new LoadoutEdit.Acquire(
+                    List.of("nose", "WING", "tail"), GUN.itemId(), Acquisition.PURCHASED))
+            .draft();
+
+    assertThat(bought.current().entries())
+        .extracting(SlotEntryRequest::slot, SlotEntryRequest::itemId, SlotEntryRequest::acquisition)
+        .containsExactlyInAnyOrder(
+            tuple("nose", GUN.itemId(), Acquisition.PURCHASED),
+            tuple("wing", RACK.itemId(), Acquisition.PURCHASED),
+            tuple("tail", null, null));
+    assertThat(changes(bought)).isEqualTo(2);
+  }
+
+  @Test
+  void aQuality_isKeptPerPosition_and500IsTheSameAsNone_inWhateverOrder() {
+    LoadoutDraft crafted =
+        LoadoutDrafts.of(equipment(1, null, crafted(quality(0, 900), quality(1, 800))));
+
+    LoadoutDraft lowered = stated(crafted, 0, 100);
+    assertThat(qualities(lowered)).containsExactlyInAnyOrder(quality(0, 100), quality(1, 800));
+    assertThat(changes(stated(lowered, 0, 900))).isZero();
+    assertThat(qualities(stated(crafted, 0, 500))).containsExactly(quality(1, 800));
+    assertThat(qualities(stated(crafted, 1, null))).containsExactly(quality(0, 900));
+  }
+
+  @Test
+  void leavingCrafted_andAnotherBlueprint_dropWhatBelongedToTheFormer() {
+    LoadoutDraft crafted = LoadoutDrafts.of(equipment(1, null, crafted(quality(0, 900))));
+    UUID other = UUID.randomUUID();
+
+    SlotEntryRequest looted =
+        only(
+            drafts.edit(
+                LOADOUT,
+                crafted,
+                new LoadoutEdit.Acquire(List.of("nose"), GUN.itemId(), Acquisition.LOOTED)));
+    SlotEntryRequest remade =
+        only(
+            drafts.edit(LOADOUT, crafted, new LoadoutEdit.ChooseBlueprint(List.of("nose"), other)));
+
+    assertThat(looted.blueprintGuid()).isNull();
+    assertThat(looted.qualities()).isEmpty();
+    assertThat(remade.blueprintGuid()).isEqualTo(other);
+    assertThat(remade.qualities()).isEmpty();
+  }
+
+  private LoadoutDraft stated(LoadoutDraft draft, int option, @Nullable Integer quality) {
+    return drafts
+        .edit(
+            LOADOUT,
+            draft,
+            new LoadoutEdit.StateQuality(List.of("nose"), quality(option, 0).position(), quality))
+        .draft();
+  }
+
+  private static List<PartQualityDto> qualities(LoadoutDraft draft) {
+    return draft.current().entries().getFirst().qualities();
+  }
+
+  private static SlotEntryRequest only(LoadoutDrafts.Edited edited) {
+    assertThat(edited.draft().current().entries()).hasSize(1);
+    return edited.draft().current().entries().getFirst();
+  }
+
+  private static SlotEntryDto crafted(PartQualityDto... qualities) {
+    return new SlotEntryDto(
+        "nose", GUN.itemId(), Acquisition.CRAFTED, RECIPE, Arrays.asList(qualities));
   }
 
   private static LoadoutEquipmentDto equipment(

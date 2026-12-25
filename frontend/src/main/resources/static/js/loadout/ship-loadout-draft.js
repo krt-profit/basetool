@@ -32,8 +32,14 @@ const QUEUE = 'loadout-draft';
 /** The problem code of a write made on a state another page changed. */
 export const STALE_WRITE = 'OPTIMISTIC_LOCK';
 
-/** @typedef {{ kind: string, slot?: string, itemId?: string | null, assignment?: string | null }} DraftEdit */
-/** @typedef {{ slot: string, trigger: string, assignment: string, id: string }} FocusKey */
+/**
+ * @typedef {{ kind: string, slots?: string[], itemId?: string | null, assignment?: string | null,
+ *     acquisition?: string, blueprintGuid?: string | null, position?: object,
+ *     quality?: number | null }} DraftEdit
+ */
+/**
+ * @typedef {{ place: string, trigger: string, assignment: string, id: string, typed: string | null }} FocusKey
+ */
 
 /**
  * @typedef {object} DraftPage
@@ -224,18 +230,44 @@ export function createLoadoutDraft(page) {
     });
 
     krtEvents.on('click', 'loadout-slot-empty', (button) =>
-        makeEdit({ kind: 'EMPTY', slot: slotOf(button) }),
+        makeEdit({ kind: 'EMPTY', slots: slotsOf(button) }),
     );
     krtEvents.on('click', 'loadout-slot-reset', (button) =>
-        makeEdit({ kind: 'RESET', slot: slotOf(button) }),
+        makeEdit({ kind: 'RESET', slots: slotsOf(button) }),
     );
     krtEvents.on('click', 'loadout-assign', (button) =>
         makeEdit({
             kind: 'ASSIGN',
-            slot: slotOf(button),
+            slots: slotsOf(button),
             assignment: button.dataset.assignment || null,
         }),
     );
+    krtEvents.on('change', 'loadout-acquire', (select) => {
+        if (!(select instanceof HTMLSelectElement)) return undefined;
+        return makeEdit({
+            kind: 'ACQUIRE',
+            slots: slotsOf(select),
+            itemId: select.dataset.itemId,
+            acquisition: select.value,
+        });
+    });
+    krtEvents.on('change', 'loadout-blueprint', (select) => {
+        if (!(select instanceof HTMLSelectElement)) return undefined;
+        return makeEdit({
+            kind: 'BLUEPRINT',
+            slots: slotsOf(select),
+            blueprintGuid: select.value || null,
+        });
+    });
+    krtEvents.on('change', 'loadout-quality', (field) => {
+        if (!(field instanceof HTMLInputElement) || !field.reportValidity()) return undefined;
+        return makeEdit({
+            kind: 'QUALITY',
+            slots: slotsOf(field),
+            position: JSON.parse(field.dataset.position || 'null'),
+            quality: field.value === '' ? null : Number(field.value),
+        });
+    });
     krtEvents.on('click', 'loadout-draft-rebase', () => render('/draft/rebase', state));
     krtEvents.on('click', 'loadout-draft-drop', drop);
 
@@ -250,14 +282,20 @@ export function createLoadoutDraft(page) {
 }
 
 /**
- * Names the slot a control belongs to.
+ * Names the slots a control changes: its own, or every slot of the run it stands in.
  *
- * @param {Element} control the control inside a slot's panel
- * @returns {string} the slot's path
+ * @param {Element} control the control inside the panel of a slot or a run
+ * @returns {string[]} the paths of the slots
  */
-export function slotOf(control) {
-    const slot = control.closest('details[data-slot]');
-    return slot instanceof HTMLElement ? slot.dataset.slot || '' : '';
+export function slotsOf(control) {
+    const place = control.closest('details');
+    if (!place) return [];
+    const own = place.getAttribute('data-slot');
+    if (own !== null) return [own];
+    return Array.from(
+        place.querySelectorAll('details[data-slot]'),
+        (slot) => slot.getAttribute('data-slot') || '',
+    );
 }
 
 /**
@@ -306,26 +344,36 @@ function reopen(workspace, open) {
 function focusKey(workspace) {
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !workspace.contains(active)) return null;
+    const place = active.closest('details');
     return {
-        slot: slotOf(active),
+        place: place ? disclosureKey(place) : '',
         trigger: active.dataset.trigger || '',
         assignment: active.dataset.assignment || '',
         id: active.id,
+        typed:
+            active instanceof HTMLInputElement && active.value !== active.defaultValue
+                ? active.value
+                : null,
     };
 }
 
 /**
- * Focuses the control that had the focus, or its slot when the control is gone or disabled.
+ * Focuses the control that had the focus, or its slot when the control is gone or disabled. What
+ * was typed and not sent yet stays in the field.
  *
  * @param {Element} workspace the slots and values
  * @param {FocusKey} key the control
  */
 function focusAgain(workspace, key) {
-    if (key.id) {
-        document.getElementById(key.id)?.focus({ preventScroll: true });
+    const same = key.id ? document.getElementById(key.id) : null;
+    if (same) {
+        same.focus({ preventScroll: true });
+        if (key.typed !== null && same instanceof HTMLInputElement) same.value = key.typed;
         return;
     }
-    const slot = workspace.querySelector(`details[data-slot="${CSS.escape(key.slot)}"]`);
+    const slot = Array.from(workspace.querySelectorAll('details')).find(
+        (details) => disclosureKey(details) === key.place,
+    );
     const control = Array.from(slot?.querySelectorAll('button[data-trigger]') || []).find(
         (button) =>
             button instanceof HTMLButtonElement &&

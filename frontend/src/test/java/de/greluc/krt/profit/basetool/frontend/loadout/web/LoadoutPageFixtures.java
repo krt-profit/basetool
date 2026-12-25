@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintRecipePositionDto;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintSlotStepDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.Channels;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDamageDto;
@@ -37,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponGroupDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.PartQualityDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
@@ -118,6 +121,17 @@ final class LoadoutPageFixtures {
   static ResolvedEntryDto entry(LoadoutPartDto part, boolean stale) {
     return new ResolvedEntryDto(
         part, stale, false, LoadoutFitVerdict.FITS, List.of(), null, null, false, List.of(), null);
+  }
+
+  /** A quality on an option of the mandatory cost. */
+  static PartQualityDto quality(int option, int quality) {
+    return new PartQualityDto(
+        new BlueprintRecipePositionDto(
+            0,
+            List.of(
+                new BlueprintSlotStepDto("mandatory", null),
+                new BlueprintSlotStepDto("option", option))),
+        quality);
   }
 
   static ShipLoadoutsDto ship(@Nullable UUID active, boolean carriesLoadouts) {

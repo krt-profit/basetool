@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param paint the paint, or {@code null} for the factory paint
  * @param slots the listed slots in game order, each before the ones below it
  * @param withoutSlot the entries whose slot is gone
+ * @param recipes the blueprints that craft the parts the member marked as crafted
  */
 public record LoadoutPreviewDto(
     @NotNull UUID shipId,
@@ -43,7 +44,8 @@ public record LoadoutPreviewDto(
     boolean dormant,
     @Nullable LoadoutPaintDto paint,
     @NotNull @Unmodifiable List<ResolvedSlotDto> slots,
-    @NotNull @Unmodifiable List<SlotPartDto> withoutSlot) {
+    @NotNull @Unmodifiable List<SlotPartDto> withoutSlot,
+    @NotNull @Unmodifiable List<PartRecipeDto> recipes) {
 
   /**
    * Copies the lists.
@@ -54,9 +56,11 @@ public record LoadoutPreviewDto(
    * @param paint the paint
    * @param slots the listed slots
    * @param withoutSlot the entries whose slot is gone
+   * @param recipes the blueprints of the crafted parts
    */
   public LoadoutPreviewDto {
     slots = List.copyOf(slots);
     withoutSlot = List.copyOf(withoutSlot);
+    recipes = List.copyOf(recipes);
   }
 }

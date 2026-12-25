@@ -196,6 +196,35 @@ class LoadoutAcquisitionTest {
   }
 
   @Test
+  void aPreview_namesTheBlueprintsOfCraftedParts_withThePositionsThatTakeAQuality() {
+    Blueprint named = recipes.recipe(parts.otherShield, 2, null);
+    named.getRequirementGroups().getFirst().setName("Emitter");
+    Blueprint choice = recipes.recipe(parts.otherShield, 3, 2);
+    recipes.recipe(parts.otherGun, 1, null);
+    entityManager.flush();
+    entityManager.clear();
+
+    LoadoutPreviewDto preview =
+        views.preview(
+            member.getId(),
+            ship.getId(),
+            new LoadoutPreviewRequest(
+                List.of(crafted(null), entry(NOSE_GUN, parts.otherGun)), null, List.of()));
+
+    assertThat(preview.recipes())
+        .containsExactlyInAnyOrder(
+            new PartRecipeDto(
+                parts.otherShield,
+                named.getP4kUuid(),
+                named.getOutputName(),
+                List.of(
+                    new RecipeQualityDto(quality(0, 0).position(), "Emitter"),
+                    new RecipeQualityDto(quality(1, 0).position(), null))),
+            new PartRecipeDto(
+                parts.otherShield, choice.getP4kUuid(), choice.getOutputName(), List.of()));
+  }
+
+  @Test
   void aRecipeWithAChoice_takesCrafted_butNoQuality() {
     Blueprint recipe = recipes.recipe(parts.otherShield, 3, 2);
 
