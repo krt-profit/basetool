@@ -264,6 +264,29 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("ship_active_loadout.ship_id", INTERNAL_LINK),
           Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
           Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
+          Map.entry("trade_route_flight.source_id", INTERNAL_LINK),
+          Map.entry(
+              "trade_route_flight.route",
+              "The computed stops and cargo; the sections export the request and what was traded."),
+          Map.entry(
+              "trade_route_flight.ships",
+              "What the computation counted with for each ship of the exported request."),
+          Map.entry(
+              "trade_route_flight.route_counter",
+              "Guards concurrent writes, no entry of the member."),
+          Map.entry(
+              "trade_route_flight.edit_cursor",
+              "The place among the undo steps of the open flight."),
+          Map.entry("trade_route_flight_plan.loading_id", INTERNAL_LINK),
+          Map.entry(
+              "trade_route_flight_plan.route",
+              "The computed stops and cargo; the section exports the request."),
+          Map.entry(
+              "trade_route_flight_history.route",
+              "The computed stops and cargo; the section exports the request and what was traded."),
+          Map.entry(
+              "trade_route_flight_history.ships",
+              "What the computation counted with for each ship of the exported request."),
           Map.entry(
               "trade_route_saved.last_open",
               "Whether the last opening could compute the route, no entry of the member."),

@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.MatchResult;
@@ -42,6 +43,13 @@ class TradeRouteExchangeCodesTest {
 
   private static final String FAMILY = "TRADE_ROUTE";
   private static final String GATEWAY_CODE = "TRADE_ROUTE_DAILY_CAP";
+
+  /** Refusals no route of the family can raise. */
+  private static final Set<TradeRouteProblemCode> WEB_ONLY =
+      EnumSet.of(
+          TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED,
+          TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CARGO_ABOARD);
+
   private static final Path ERRORS = Path.of("../docs/exchange/errors.md");
   private static final Pattern REGISTERED =
       Pattern.compile("^\\| `(TRADE_ROUTE[A-Z_]*)` \\| (\\d{3}) \\|", Pattern.MULTILINE);
@@ -69,6 +77,7 @@ class TradeRouteExchangeCodesTest {
 
     Set<String> expected =
         Arrays.stream(TradeRouteProblemCode.values())
+            .filter(code -> !WEB_ONLY.contains(code))
             .map(code -> code.code() + " " + code.status().value())
             .collect(Collectors.toCollection(TreeSet::new));
     Stream.of(
@@ -88,6 +97,7 @@ class TradeRouteExchangeCodesTest {
   private static Set<String> raised() {
     Set<String> codes =
         Arrays.stream(TradeRouteProblemCode.values())
+            .filter(code -> !WEB_ONLY.contains(code))
             .map(TradeRouteProblemCode::code)
             .collect(Collectors.toCollection(TreeSet::new));
     codes.add(ExchangeProblemException.TRADE_ROUTE_NOT_FOUND);

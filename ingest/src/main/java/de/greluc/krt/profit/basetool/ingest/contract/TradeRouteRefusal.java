@@ -101,7 +101,17 @@ public enum TradeRouteRefusal {
   /** {@code TRADE_ROUTE_NOT_FOUND} (REQ-TXCH-021). */
   TRADE_ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such saved route of the member."),
   /** {@code TRADE_ROUTE_SHARE_NOT_FOUND} (REQ-TXCH-021). */
-  TRADE_ROUTE_SHARE_NOT_FOUND(HttpStatus.NOT_FOUND, "The share code opens no route.");
+  TRADE_ROUTE_SHARE_NOT_FOUND(HttpStatus.NOT_FOUND, "The share code opens no route."),
+  /** {@code TRADE_ROUTE_NO_FLIGHT} (REQ-TXCH-021). */
+  TRADE_ROUTE_NO_FLIGHT(
+      HttpStatus.NOT_FOUND, "The member flies no such trade route; read the flight again."),
+  /** {@code TRADE_ROUTE_FLIGHT_RUNNING} (REQ-TXCH-021). */
+  TRADE_ROUTE_FLIGHT_RUNNING(
+      HttpStatus.CONFLICT, "The member flies a trade route already; abandon it first."),
+  /** {@code TRADE_ROUTE_TICK_OUT_OF_BOUNDS} (REQ-TXCH-021). */
+  TRADE_ROUTE_TICK_OUT_OF_BOUNDS(
+      HttpStatus.BAD_REQUEST,
+      "The quantity or price does not match the hold, the cash or the cargo aboard.");
 
   /** The status the refusal is answered with. */
   private final HttpStatus status;

@@ -73,12 +73,26 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aMembersFlightAndItsHistoryAreAnnouncedInTheirOwnRoom() {
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.flightChanged(MEMBER);
+    liveSync.flightHistoryChanged(MEMBER);
+
+    LiveSyncTopic own = LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, MEMBER);
+    verify(publisher).publishAfterCommit(own, List.of("flight"));
+    verify(publisher).publishAfterCommit(own, List.of("flight-history"));
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
     liveSync.dataVersionBuilt();
     liveSync.overheadsChanged(MEMBER);
     liveSync.savedChanged(MEMBER);
+    liveSync.flightChanged(MEMBER);
+    liveSync.flightHistoryChanged(MEMBER);
 
     verifyNoInteractions(publisher);
   }

@@ -109,6 +109,11 @@ requires it and duplicating it into further files spreads personal data for no g
   and the availability of a commodity, with time and origin, no free text; a corrected report keeps the
   value it replaced until it no longer counts; other members read only aggregates; exported, erased with the account, else at the latest 120 days after the report,
   REQ-TRADE-117, REQ-TRADE-118, REQ-TRADE-123),
+  `trade_route_flight`, `trade_route_flight_loading` and `trade_route_flight_plan` (the one trade route
+  a member flies at a time, with its progress, the traded quantities and prices and the edit steps, no
+  free text; exported, ended after 7 days without a write, erased with the account, REQ-TRADE-133),
+  `trade_route_flight_history` (the flights a member ended, without stop or leg times, no free text; at
+  most 100, deleted by the member, after 90 days or with the account; exported, REQ-TRADE-150),
   `material_exchange_*`, `material_claim`,
   `announcement`.
 - **Transient only:** while a member has a mission open, the frontend shares their handle and the

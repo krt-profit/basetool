@@ -122,7 +122,13 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_FLIGHT_RUNNING(HttpStatus.CONFLICT),
 
   /** The flight changed while an edit of it was computed (REQ-TRADE-146). */
-  TRADE_ROUTE_FLIGHT_CHANGED(HttpStatus.CONFLICT);
+  TRADE_ROUTE_FLIGHT_CHANGED(HttpStatus.CONFLICT),
+
+  /** A ship cannot have traded that much (REQ-TRADE-139). */
+  TRADE_ROUTE_TICK_OUT_OF_BOUNDS(HttpStatus.BAD_REQUEST),
+
+  /** The cargo aboard does not fit what a ship can hold today (REQ-TRADE-133). */
+  TRADE_ROUTE_FLIGHT_CARGO_ABOARD(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

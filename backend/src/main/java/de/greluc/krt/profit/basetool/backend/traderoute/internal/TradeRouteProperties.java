@@ -45,6 +45,7 @@ import org.springframework.validation.annotation.Validated;
  * @param jobs how route jobs run
  * @param deviation when a stored route's change is highlighted
  * @param ratings how the members' reports count
+ * @param flight how long flights are kept
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -56,7 +57,8 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Search search,
     @DefaultValue @NotNull @Valid Jobs jobs,
     @DefaultValue @NotNull @Valid Deviation deviation,
-    @DefaultValue @NotNull @Valid Ratings ratings) {
+    @DefaultValue @NotNull @Valid Ratings ratings,
+    @DefaultValue @NotNull @Valid Flight flight) {
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -158,6 +160,16 @@ public record TradeRouteProperties(
       @DefaultValue("4") @Min(1) @Max(MOST_HALF_LIVES) int lifetimeHalfLives,
       @DefaultValue @NotNull @Valid MinMembers minMembers,
       @DefaultValue("60") @Min(1) int reportBudget) {}
+
+  /**
+   * How long flights are kept (REQ-TRADE-149, REQ-TRADE-150).
+   *
+   * @param expiry after which time without a write a running flight ends
+   * @param historyRetention how long an ended flight stays in its member's history
+   */
+  public record Flight(
+      @DefaultValue("P7D") @NotNull @DurationMin(hours = 1) Duration expiry,
+      @DefaultValue("P90D") @NotNull @DurationMin(days = 1) Duration historyRetention) {}
 
   /**
    * After which time a report of each scale weighs half.

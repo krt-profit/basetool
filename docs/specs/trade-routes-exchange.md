@@ -570,7 +570,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_STOPS_INVALID` | 400 | fewer than 2 or more than the route limit stops, a terminal twice, a round trip's return given |
 | `TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT` | 400 | n above the search limit, or "optimise the rest" on a route longer than it |
 | `TRADE_ROUTE_SYSTEM_UNREACHABLE` | 400 | start, end and forced terminals that cannot all reach each other; `starSystems` names the systems out of reach (REQ-TRADE-029) |
-| `TRADE_ROUTE_POSITION_INVALID` | 400 | a position outside the route |
+| `TRADE_ROUTE_POSITION_INVALID` | 400 | a position outside the route; a flight step that is none, a tick away from the convoy's stop, an end before the last stop |
 | `TRADE_ROUTE_MARK_INVALID` | 400 | a mark for a terminal not on the route |
 | `TRADE_ROUTE_PATH_NOT_FITTING` | 409 | a taken buy-sell path without an offer on both sides in the current data; one that does not fit hold or cash ends the job with this code as its result's `refusal` |
 | `TRADE_ROUTE_BUILD_START_INVALID` | 400 | a build start without a start terminal |
@@ -579,6 +579,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_SHARE_NOT_FOUND` | 404 | an unknown or revoked share code |
 | `TRADE_ROUTE_NO_FLIGHT` | 404 | no personal flight runs |
 | `TRADE_ROUTE_FLIGHT_RUNNING` | 409 | a start while a personal flight runs |
+| `TRADE_ROUTE_TICK_OUT_OF_BOUNDS` | 400 | an actual quantity or price beyond the hold, the cash or the cargo aboard (REQ-TRADE-139) |
 
 A hangar ship without `exchange.hangar.read` and a stored loadout without `exchange.loadouts.read` are
 `403 SCOPE_MISSING`. A job outcome is not a refusal:

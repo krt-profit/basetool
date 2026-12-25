@@ -42,6 +42,8 @@ public class TradeRouteLiveSync {
   private static final String SAVED = "saved";
   private static final String SHARES = "shares";
   private static final String REPORTS = "reports";
+  private static final String FLIGHT = "flight";
+  private static final String FLIGHT_HISTORY = "flight-history";
 
   private final LiveSyncPublisher publisher;
   private final TradeRouteSwitch tool;
@@ -102,6 +104,30 @@ public class TradeRouteLiveSync {
     if (tool.isEnabled()) {
       publisher.publishAfterCommit(
           LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(SHARES));
+    }
+  }
+
+  /**
+   * Announces that the route a member flies changed or ended, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void flightChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(FLIGHT));
+    }
+  }
+
+  /**
+   * Announces that a member's flight history changed, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void flightHistoryChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(FLIGHT_HISTORY));
     }
   }
 

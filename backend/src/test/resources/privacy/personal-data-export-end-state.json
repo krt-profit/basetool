@@ -1716,6 +1716,75 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "tradeRouteFlight",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "source_kind" : "COMPUTED",
+      "request" : "{}",
+      "position_step" : 1,
+      "planned_profit" : 1500,
+      "started_at" : "<instant>",
+      "last_write_at" : "<instant>",
+      "last_client" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteFlightTrades",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "stop_index" : 0,
+      "ship_index" : 0,
+      "commodity_id" : "<uuid>",
+      "side" : "PURCHASE",
+      "planned_scu" : 10,
+      "planned_price" : 5000,
+      "actual_scu" : 8,
+      "actual_price" : 5100,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteFlightEarlierPlans",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "edit_step" : 0,
+      "route_counter" : 1,
+      "request" : "{}"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteFlightHistory",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "source_kind" : "COMPUTED",
+      "outcome" : "FINISHED",
+      "title" : "A → B",
+      "stop_reached" : 2,
+      "stop_count" : 2,
+      "ship_count" : 1,
+      "earned_profit" : 1400,
+      "planned_profit" : 1500,
+      "ended_at" : "<instant>",
+      "request" : "{}",
+      "loading_jobs" : "[]"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "registrationDecisionsMade",
     "right" : "ART_15",
     "activity" : "ACCOUNT",

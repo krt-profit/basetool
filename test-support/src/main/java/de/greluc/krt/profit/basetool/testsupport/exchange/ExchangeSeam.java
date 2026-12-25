@@ -957,7 +957,10 @@ public final class ExchangeSeam {
           "TRADE_ROUTE_BUILD_START_INVALID",
           "TRADE_ROUTE_HOLD_NOT_ALLOWED",
           "TRADE_ROUTE_NOT_FOUND",
-          "TRADE_ROUTE_SHARE_NOT_FOUND");
+          "TRADE_ROUTE_SHARE_NOT_FOUND",
+          "TRADE_ROUTE_NO_FLIGHT",
+          "TRADE_ROUTE_FLIGHT_RUNNING",
+          "TRADE_ROUTE_TICK_OUT_OF_BOUNDS");
 
   /** The backend-wide codes the gateway translates into a code of the exchange registry. */
   public static final @Unmodifiable Map<String, String> TRANSLATED_CODES =
