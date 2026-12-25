@@ -142,6 +142,21 @@ class IngestEndpointSurfaceTest {
           new Call(
               HttpMethod.POST,
               "/exchange/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000/stop"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/flight"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/flight/history"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/position"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/flight/loading-jobs/00000000-0000-4000-8000-000000000000"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/marks"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/undo"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/redo"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/finish"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/abandon"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/flight/history/00000000-0000-4000-8000-000000000000/delete"),
           new Call(HttpMethod.GET, "/exchange/v1/trade-routes/saved-routes"),
           new Call(
               HttpMethod.GET,

@@ -379,7 +379,9 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   saves, renames, replaces and deletes the member's saved routes, audited with the client's id
   and without name or note. With `exchange.stopratings.read` it receives the stop ratings as
   aggregates that name nobody and the member's own reports; with `exchange.stopratings.write` it
-  makes and deletes the member's own reports. A report stores the client it came through; no answer
+  makes and deletes the member's own reports. With `exchange.traderoutes.fly` it reads and changes
+  the one route the member flies and reads and deletes entries of their flight history; the flight
+  stores the client that wrote last, and no answer shows it. A report stores the client it came through; no answer
   shows it. A counter per client, member and day of the started route jobs is kept beside the
   write-quota counter. Of another member only the content of a route shared by code leaves the
   Basetool.

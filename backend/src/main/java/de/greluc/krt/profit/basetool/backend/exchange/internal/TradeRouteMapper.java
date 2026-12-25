@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeShipsDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeStopDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeNamedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradePlaceDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRatingDto;
@@ -39,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeStopMarker;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeTunnelDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
@@ -55,7 +58,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -109,6 +114,36 @@ final class TradeRouteMapper {
         sorted(route.removedTerminalIds()),
         sorted(route.missingForcedTerminalIds()),
         route.change() == null ? null : change(route.change()));
+  }
+
+  /**
+   * Maps the stop sequence of a route.
+   *
+   * @param route the route
+   * @return its stops in order
+   */
+  @NotNull
+  @Unmodifiable
+  List<ExchangeSavedTradeStopDto> sequence(@NotNull TradeRoute route) {
+    return route.stops().stream()
+        .map(stop -> new ExchangeSavedTradeStopDto(terminal(stop), placeOf(stop)))
+        .toList();
+  }
+
+  /**
+   * Counts ships by their type.
+   *
+   * @param ships one entry per ship
+   * @return the types in the order of their first ship
+   */
+  @NotNull
+  @Unmodifiable
+  static List<ExchangeSavedTradeShipsDto> shipsByType(@NotNull List<RouteJobShip> ships) {
+    Map<UUID, Integer> counts = new LinkedHashMap<>();
+    ships.forEach(ship -> counts.merge(ship.shipTypeId(), 1, Integer::sum));
+    return counts.entrySet().stream()
+        .map(type -> new ExchangeSavedTradeShipsDto(type.getKey(), type.getValue()))
+        .toList();
   }
 
   /**
@@ -285,7 +320,7 @@ final class TradeRouteMapper {
   }
 
   @NotNull
-  private ExchangeTradeChangeDto change(@NotNull TradeRouteChange change) {
+  ExchangeTradeChangeDto change(@NotNull TradeRouteChange change) {
     return new ExchangeTradeChangeDto(
         change.keptPlan(), figures(change.before()), lines(change.lines()));
   }

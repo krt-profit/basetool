@@ -27,12 +27,17 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteCandidatesDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteOptimiseDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteReplanDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOptimiseRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -48,7 +53,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ExchangeTradeRouteEditService {
 
+  private final ExchangeGate gate;
   private final RoutePlanning planning;
+  private final MemberFlights flights;
   private final TradeRouteLoadouts loadouts;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteStepMapper steps;
@@ -137,7 +144,7 @@ public class ExchangeTradeRouteEditService {
   }
 
   /**
-   * Finds the request a step takes over from its base.
+   * Finds the request a step takes over from its base. A flight keeps its own, frozen one.
    *
    * @param step the step
    * @param caller the acting member and client
@@ -149,17 +156,34 @@ public class ExchangeTradeRouteEditService {
       @NotNull ExchangeTradeRouteStepDto step,
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
+    ExchangeTradeRouteBaseDto base = step.base();
+    if (base != null && base.flightId() != null) {
+      requireEditable(base, caller, authentication);
+    }
     ExchangeTradeRouteRequestDto own = step.request();
     if (own != null) {
       requests.requireShips(own.ships(), authentication);
       return null;
     }
-    ExchangeTradeRouteBaseDto base = step.base();
-    return base == null
+    return base == null || base.flightId() != null
         ? null
         : loadouts.pinned(
             planning.requestOf(
                 caller.member(), TradeRouteChannel.of(caller), TradeRouteStepMapper.base(base)));
+  }
+
+  /** A flight is edited by who may fly it, on the route the client sees. */
+  private void requireEditable(
+      @NotNull ExchangeTradeRouteBaseDto base,
+      @NotNull ExchangeCaller caller,
+      @NotNull Authentication authentication) {
+    gate.requireFurther(ExchangeCapability.TRADE_ROUTES_FLY, authentication);
+    MemberFlight flight = loadouts.requireShowable(flights.read(caller.member())).flight();
+    if (!flight.id().equals(base.flightId())
+        || !Objects.equals(flight.routeCounter(), base.routeCounter())) {
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.flight.moved");
+    }
   }
 
   @NotNull

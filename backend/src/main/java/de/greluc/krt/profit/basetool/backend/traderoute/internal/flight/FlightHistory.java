@@ -80,6 +80,21 @@ public class FlightHistory {
     return detailOf(own(memberId, entryId));
   }
 
+  /**
+   * Shows every ended flight of a member with what was traded.
+   *
+   * @param memberId the member
+   * @return the flights, the last ended first
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<FlightHistoryDetail> details(@NotNull UUID memberId) {
+    return history.findByUserIdOrderByEndedAtDescId(memberId).stream()
+        .map(FlightHistory::detailOf)
+        .toList();
+  }
+
   @NotNull
   private static FlightHistoryDetail detailOf(@NotNull EndedFlight entry) {
     return new FlightHistoryDetail(

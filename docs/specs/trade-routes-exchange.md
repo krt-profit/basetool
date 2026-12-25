@@ -5,8 +5,7 @@
 > [ADR-0354](../adr/0354-bank-resources-on-the-exchange.md) (the precedent of a route family of its
 > own), [ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md),
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)
-> **Status:** Built except the flight: REQ-TXCH-018 with the flight as an edit base is specified,
-> not implemented. The decisions come from the wayfinder map
+> **Status:** Built. The decisions come from the wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic [#4175](https://github.com/krt-profit/basetool/issues/4175).
 
@@ -110,8 +109,9 @@ The guiding rules:
   `SandboxSeedCapabilitiesTest` holds the sandbox seed to the whole registry.*
 - [x] A grant of a write scope without its read scope is refused.
   *`AdminExchangeRegistryControllerTest`.*
-- [ ] Opening a saved route without `.read`, a flight base without `.fly` and a hangar ship without
+- [x] Opening a saved route without `.read`, a flight base without `.fly` and a hangar ship without
   `exchange.hangar.read` each answer `403 SCOPE_MISSING`.
+  *`ExchangeTradeRouteOpeningTest`, `ExchangeTradeFlightsTest`, `ExchangeTradeRouteJobsTest`.*
 
 #### REQ-TXCH-003 — A channel is one client; route jobs belong to the channel, stored state to the member
 
@@ -129,7 +129,8 @@ The guiding rules:
 
 - [x] A job started through one client is `404` through another client and in the web.
   *`ExchangeTradeRouteJobsTest`.*
-- [ ] A flight started in the web is read and continued through a client.
+- [x] A flight started in the web is read and continued through a client.
+  *`ExchangeTradeFlightsTest`.*
 
 ### Payload
 
@@ -463,15 +464,15 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 
 | Route | Body or answer |
 | --- | --- |
-| `GET …/flight` | the active flight with an `ETag` over its three counters (position, loading-job rows, route); `If-None-Match` answers `304`; no flight answers `404 TRADE_ROUTE_NO_FLIGHT` |
+| `GET …/flight` | the active flight with a strong `ETag` over the whole answer, so its three counters (position, loading-job rows, route) move it, and so do `pricesChanged` and a changed ship; `If-None-Match` answers `304`; no flight answers `404 TRADE_ROUTE_NO_FLIGHT` |
 | `GET …/flight/history` | the ended flights, newest first, at most 100 |
 | `POST …/flight` | start: `jobId`, `routeIndex` |
-| `POST …/flight/position` | `fromStep`, the step to take |
-| `POST …/flight/loading-jobs/{rowId}` | `ticked`, actual quantity, actual price, row `version` |
-| `POST …/flight/marks` | the complete mark list, `routeCounter` |
-| `POST …/flight/undo`, `…/flight/redo` | `routeCounter` |
-| `POST …/flight/finish`, `…/flight/abandon` | `routeCounter` |
-| `POST …/flight/history/{id}/delete` | — |
+| `POST …/flight/position` | `flightId`, `fromStep`, `toStep` |
+| `POST …/flight/loading-jobs/{rowId}` | `ticked`, optional `actualScu` and `actualPrice`, row `version` |
+| `POST …/flight/marks` | `flightId`, the complete mark list, `routeCounter` |
+| `POST …/flight/undo`, `…/flight/redo` | `flightId`, `routeCounter` |
+| `POST …/flight/finish`, `…/flight/abandon` | `flightId`, `routeCounter`; answers the history entry's id |
+| `POST …/flight/history/{id}/delete` | an empty object |
 
 - **One flight per member, on every channel.** A start while a flight runs answers
   `409 TRADE_ROUTE_FLIGHT_RUNNING`; a client abandons it first. Mission flights stay off the
@@ -482,6 +483,11 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   five-stop flight takes about 30 to 60); no exchange journal and no undo in „Verbundene
   Anwendungen". Versions travel in the body: a stale row version or route counter is
   `409 VERSION_CONFLICT`; a position step already taken answers `200` as done.
+- **A write names the flight it means.** A `flightId` or loading-job row that is not the running
+  flight's answers `404 TRADE_ROUTE_NO_FLIGHT`, so a client that still shows an ended flight never
+  changes the next one, whose counters start anew.
+- **Prices are whole aUEC** (REQ-TXCH-005). An `actualPrice` equal to the shown planned price counts
+  as the planned one, fractions included, and re-plans nothing.
 - **A deviating actual value** re-plans the rest at once, as in the web; the answer carries the
   flight with its diff.
 - **Edits in flight** are the route jobs of REQ-TXCH-015 with the flight as base (`.plan` and
@@ -495,12 +501,16 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 
 **Acceptance**
 
-- [ ] A flight started through a client shows in the web and the other way round; a second start is
-  `409 TRADE_ROUTE_FLIGHT_RUNNING`.
-- [ ] Two clients ticking different rows both succeed; the same row twice gives one
-  `409 VERSION_CONFLICT`; a repeated position step is `200`.
-- [ ] An edit job on a flight changed meanwhile ends `FLIGHT_CHANGED` and leaves the flight as it is.
-- [ ] Undo and redo through a client move the same server-held history the web uses.
+- [x] A flight started through a client shows in the web and the other way round; a second start is
+  `409 TRADE_ROUTE_FLIGHT_RUNNING`. *`ExchangeTradeFlightsTest`.*
+- [x] Two clients ticking different rows both succeed; the same row twice gives one
+  `409 VERSION_CONFLICT`; a repeated position step is `200`. *`ExchangeTradeFlightsTest`.*
+- [x] An edit job on a flight changed meanwhile ends `FLIGHT_CHANGED` and leaves the flight as it is.
+  *`ExchangeTradeFlightsTest`, `FlightEditApplyTest`.*
+- [x] Undo and redo through a client move the same server-held history the web uses.
+  *`ExchangeTradeFlightsTest`.*
+- [x] A flight in which a stored loadout counts is closed to every read and write of a client without
+  the loadout scope; its history entry carries no figures. *`ExchangeTradeFlightsTest`.*
 
 ### Contract and rollout
 
@@ -521,8 +531,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 
 **Acceptance**
 
-- [ ] The contract test pins every family schema; `:frontend:checkExchangeDocs` passes with the
-  new pages.
+- [x] The contract test pins every family schema; `:frontend:checkExchangeDocs` passes with the
+  new pages. *`ExchangeContractTest`, `ExchangeFieldRatchetTest`, `ExchangeGoldenAnswerTest`.*
 
 #### REQ-TXCH-020 — The family is observed through the exchange's per-client counters
 
@@ -587,8 +597,8 @@ A hangar ship without `exchange.hangar.read` and a stored loadout without `excha
 
 **Acceptance**
 
-- [ ] Each code is registered in `docs/exchange/errors.md`, raised by its case and passed on by the
-  gateway; no other code leaves the family.
+- [x] Each code is registered in `docs/exchange/errors.md`, raised by its case and passed on by the
+  gateway; no other code leaves the family. *`TradeRouteExchangeCodesTest`, `ExchangeRelayTest`.*
 
 ## Out of scope
 

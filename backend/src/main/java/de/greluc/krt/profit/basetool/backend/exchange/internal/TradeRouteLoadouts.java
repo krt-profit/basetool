@@ -20,12 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadoutCounting;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,25 +72,26 @@ class TradeRouteLoadouts {
   }
 
   /**
-   * Tells whether a client may see the figures of a saved route.
+   * Tells whether a client may see the figures of a route the member keeps.
    *
-   * @param route the saved route
+   * @param route the saved route or flight
    * @return {@code false} when a stored loadout counts in it
    */
-  boolean isShowable(@NotNull SavedRouteView route) {
+  boolean isShowable(@NotNull LoadoutCounting route) {
     return !route.loadoutCounting();
   }
 
   /**
-   * Refuses a saved route in which a stored loadout counts.
+   * Refuses a route in which a stored loadout counts.
    *
-   * @param route the saved route
+   * @param <T> what kind of route
+   * @param route the saved route or flight
    * @return the same route
    * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when the
    *     client may not read the loadout
    */
   @NotNull
-  SavedRouteView requireShowable(@NotNull SavedRouteView route) {
+  <T extends LoadoutCounting> T requireShowable(@NotNull T route) {
     if (!isShowable(route)) {
       throw gate.furtherScopeMissing();
     }

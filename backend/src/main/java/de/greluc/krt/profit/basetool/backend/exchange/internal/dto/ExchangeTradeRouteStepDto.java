@@ -73,12 +73,33 @@ public sealed interface ExchangeTradeRouteStepDto {
   List<ExchangeTradeStepMarkDto> marks();
 
   /**
-   * A route a job of the client found.
+   * A route a job of the client found, or the route the member flies.
    *
-   * @param jobId the job
-   * @param routeIndex the route's index in its result
+   * @param jobId the job, or {@code null} for a flight
+   * @param routeIndex the route's index in its result, or {@code null} for a flight
+   * @param flightId the running flight, or {@code null} for a job
+   * @param routeCounter the counter of the flight's route, or {@code null} for a job
    */
-  record ExchangeTradeRouteBaseDto(@NotNull UUID jobId, @NotNull @Min(0) Integer routeIndex) {}
+  record ExchangeTradeRouteBaseDto(
+      @Nullable UUID jobId,
+      @Nullable @Min(0) Integer routeIndex,
+      @Nullable UUID flightId,
+      @Nullable @Min(0) Long routeCounter) {
+
+    /**
+     * Whether exactly one route is named in full.
+     *
+     * @return {@code true} for a job with a route index or a flight with a route counter
+     */
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "A base names either a job's route or a flight and its route counter")
+    public boolean isOneRoute() {
+      return flightId == null
+          ? jobId != null && routeIndex != null && routeCounter == null
+          : jobId == null && routeIndex == null && routeCounter != null;
+    }
+  }
 
   /**
    * A stop of the sequence.

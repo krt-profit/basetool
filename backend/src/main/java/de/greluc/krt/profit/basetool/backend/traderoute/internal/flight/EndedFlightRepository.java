@@ -49,6 +49,14 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   List<FlightHistoryLine> findLines(@Param("userId") UUID userId);
 
   /**
+   * Finds a member's ended flights with their routes.
+   *
+   * @param userId the member
+   * @return the entries, the last ended first
+   */
+  List<EndedFlight> findByUserIdOrderByEndedAtDescId(UUID userId);
+
+  /**
    * Finds an ended flight of a member.
    *
    * @param id the entry

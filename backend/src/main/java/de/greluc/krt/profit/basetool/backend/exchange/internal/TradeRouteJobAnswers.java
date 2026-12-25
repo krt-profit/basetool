@@ -19,14 +19,17 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeJobStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobShipDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeRouteResultDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteAlternative;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidates;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -52,11 +55,14 @@ class TradeRouteJobAnswers {
    */
   @NotNull
   ExchangeTradeRouteJobDto job(@NotNull RouteJob job) {
-    TradeRouteResult result = job.result();
+    TradeRouteResult found = job.result();
+    boolean flightChanged =
+        found != null && found.refusal() == TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED;
+    TradeRouteResult result = flightChanged ? null : found;
     return new ExchangeTradeRouteJobDto(
         job.id(),
         job.kind(),
-        job.status(),
+        flightChanged ? ExchangeTradeJobStatus.FLIGHT_CHANGED : statusOf(job.status()),
         job.createdAt(),
         job.startedAt(),
         job.endedAt(),
@@ -82,6 +88,19 @@ class TradeRouteJobAnswers {
             new ExchangeTradeJobShipDto(
                 ship.shipTypeId(), ship.hangarShipId(), ship.plannedScu(), ship.driveItemId()))
         .toList();
+  }
+
+  @NotNull
+  private static ExchangeTradeJobStatus statusOf(@NotNull RouteJobStatus status) {
+    return switch (status) {
+      case QUEUED -> ExchangeTradeJobStatus.QUEUED;
+      case RUNNING -> ExchangeTradeJobStatus.RUNNING;
+      case COMPLETED -> ExchangeTradeJobStatus.COMPLETED;
+      case DEADLINE -> ExchangeTradeJobStatus.DEADLINE;
+      case STOPPED -> ExchangeTradeJobStatus.STOPPED;
+      case DISCARDED -> ExchangeTradeJobStatus.DISCARDED;
+      case ABORTED -> ExchangeTradeJobStatus.ABORTED;
+    };
   }
 
   @NotNull

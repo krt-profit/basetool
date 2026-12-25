@@ -65,7 +65,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -123,10 +122,7 @@ class ExchangeGoldenAnswerTest {
   private static final String USER_AGENT = "VerseKit/2.1.0";
 
   /** Every scope a route reads, which is what the golden client holds. */
-  private static final Set<String> SCOPES =
-      ExchangeSeam.CAPABILITY_SCOPES.stream()
-          .filter(scope -> !ExchangeSeam.UNROUTED_SCOPES.contains(scope))
-          .collect(Collectors.toUnmodifiableSet());
+  private static final Set<String> SCOPES = ExchangeSeam.CAPABILITY_SCOPES;
 
   /** Relayed request headers left out of a golden, each with the reason. */
   private static final Map<String, String> UNRECORDED_RELAY_HEADERS =
@@ -670,6 +666,53 @@ class ExchangeGoldenAnswerTest {
         post(
             "/trade-routes/jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/stop",
             fixture("trade-route-request/valid/ship-list-only.json")));
+    routes.put("route-get-trade-flight", get("/trade-routes/flight"));
+    routes.put("route-get-trade-flight-history", get("/trade-routes/flight/history"));
+    routes.put(
+        "route-post-trade-flight-start",
+        post(
+            "/trade-routes/flight",
+            fixture("trade-route-flight-write--start/valid/best-route.json")));
+    routes.put(
+        "route-post-trade-flight-position",
+        post(
+            "/trade-routes/flight/position",
+            fixture("trade-route-flight-write--position/valid/next-leg.json")));
+    routes.put(
+        "route-post-trade-flight-tick",
+        post(
+            "/trade-routes/flight/loading-jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+            fixture("trade-route-flight-write--tick/valid/as-planned.json")));
+    routes.put(
+        "route-post-trade-flight-marks",
+        post(
+            "/trade-routes/flight/marks",
+            fixture("trade-route-flight-write--marks/valid/sold-out.json")));
+    routes.put(
+        "route-post-trade-flight-undo",
+        post(
+            "/trade-routes/flight/undo",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-redo",
+        post(
+            "/trade-routes/flight/redo",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-finish",
+        post(
+            "/trade-routes/flight/finish",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-abandon",
+        post(
+            "/trade-routes/flight/abandon",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-history-delete",
+        post(
+            "/trade-routes/flight/history/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/delete",
+            fixture("trade-route-flight-write--delete/valid/delete.json")));
     routes.put("route-get-saved-trade-routes", get("/trade-routes/saved-routes"));
     routes.put(
         "route-get-saved-trade-route",
@@ -870,6 +913,28 @@ class ExchangeGoldenAnswerTest {
             fixture("trade-route-job/valid/completed.json");
         case "POST /api/v1/exchange/trade-routes/jobs/{id}/stop" ->
             fixture("trade-route-job/valid/completed.json");
+        case "GET /api/v1/exchange/trade-routes/flight" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "GET /api/v1/exchange/trade-routes/flight/history" ->
+            fixture("trade-route-flight-history/valid/one-withheld.json");
+        case "POST /api/v1/exchange/trade-routes/flight" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/position" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/loading-jobs/{id}" ->
+            fixture("trade-route-flight/valid/ticked.json");
+        case "POST /api/v1/exchange/trade-routes/flight/marks" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/undo" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/redo" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/finish" ->
+            fixture("trade-route-flight-write--entry/valid/ended.json");
+        case "POST /api/v1/exchange/trade-routes/flight/abandon" ->
+            fixture("trade-route-flight-write--entry/valid/ended.json");
+        case "POST /api/v1/exchange/trade-routes/flight/history/{id}/delete" ->
+            fixture("trade-route-flight-write--entry/valid/ended.json");
         case "GET /api/v1/exchange/trade-routes/saved-routes" ->
             fixture("saved-trade-route-list/valid/one-withheld.json");
         case "GET /api/v1/exchange/trade-routes/saved-routes/{id}" ->

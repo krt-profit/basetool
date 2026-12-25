@@ -91,6 +91,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/trade-routes/jobs/replan` · `…/optimise` · `…/candidates` · `…/alternatives` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-015, REQ-TXCH-016 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `GET /exchange/v1/trade-routes/saved-routes` · `GET …/{id}` | `exchange.traderoutes.read` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `POST /exchange/v1/trade-routes/saved-routes` · `POST …/{id}/label` · `…/content` · `…/delete` | `exchange.traderoutes.write` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `GET /exchange/v1/trade-routes/flight` · `GET …/flight/history` · `POST …/flight` · `…/flight/position` · `…/flight/loading-jobs/{id}` · `…/flight/marks` · `…/flight/undo` · `…/flight/redo` · `…/flight/finish` · `…/flight/abandon` · `…/flight/history/{id}/delete` | `exchange.traderoutes.fly` | REQ-TXCH-018 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `GET /exchange/v1/trade-routes/stop-ratings` · `GET …/stop-ratings/mine` | `exchange.stopratings.read` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `POST /exchange/v1/trade-routes/stop-ratings/reports` · `POST …/reports/{id}/delete` | `exchange.stopratings.write` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 
@@ -376,8 +377,8 @@ Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share` (specifie
 ([REQ-LXCH-002](loadouts-exchange.md#req-lxch-002--four-scopes-each-with-its-consent-line)).
 
 Trade routes add `exchange.traderoutes.plan` / `.read` / `.write` / `.fly` and
-`exchange.stopratings.read` / `.write`. The scopes exist and gate no route yet, and no client but the
-sandbox's `sandbox-client` is granted them; each `.write` is granted only with its `.read`
+`exchange.stopratings.read` / `.write`. No client but the sandbox's `sandbox-client` is
+granted them; each `.write` is granted only with its `.read`
 ([REQ-TXCH-002](trade-routes-exchange.md#req-txch-002--six-scopes-each-with-its-consent-line)).
 
 **Acceptance**

@@ -20,7 +20,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 60,
-      "description": "QUEUED, RUNNING, COMPLETED, DEADLINE (the time ran out, the result is the best found), STOPPED, DISCARDED (a newer search of the client replaced it) or ABORTED. Read a value you do not know as UNKNOWN."
+      "description": "QUEUED, RUNNING, COMPLETED, DEADLINE (the time ran out, the result is the best found), STOPPED, DISCARDED (a newer search of the client replaced it), ABORTED or FLIGHT_CHANGED (an edit in flight found the flight changed and applied nothing). Read a value you do not know as UNKNOWN."
     },
     "createdAt": {
       "type": "string",
@@ -78,7 +78,7 @@
           "type": "null"
         }
       ],
-      "description": "The result; null while there is none."
+      "description": "The result; null while there is none and with FLIGHT_CHANGED."
     }
   },
   "required": [

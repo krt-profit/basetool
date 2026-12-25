@@ -53,4 +53,5 @@ public record SavedRouteView(
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     @NotNull TradeRoute route,
     @NotNull String dataVersion,
-    boolean loadoutCounting) {}
+    boolean loadoutCounting)
+    implements LoadoutCounting {}

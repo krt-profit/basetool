@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import java.util.function.Supplier;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.NotNull;
@@ -53,8 +55,24 @@ class TradeRouteLookups {
     return found(lookup, ExchangeProblemException::tradeRouteShareNotFound);
   }
 
+  /**
+   * Looks for something of the member's flights.
+   *
+   * @param lookup the lookup
+   * @param <T> what it finds
+   * @return what it found
+   * @throws TradeRouteProblemException when the member has no such flight
+   */
+  static <T> @NotNull T flight(@NotNull Supplier<@NotNull T> lookup) {
+    return found(
+        lookup,
+        () ->
+            new TradeRouteProblemException(
+                TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT, "error.traderoute.flight.none"));
+  }
+
   private static <T> @NotNull T found(
-      @NotNull Supplier<@NotNull T> lookup, @NotNull Supplier<ExchangeProblemException> missing) {
+      @NotNull Supplier<@NotNull T> lookup, @NotNull Supplier<? extends RuntimeException> missing) {
     try {
       return lookup.get();
     } catch (NotFoundException _) {

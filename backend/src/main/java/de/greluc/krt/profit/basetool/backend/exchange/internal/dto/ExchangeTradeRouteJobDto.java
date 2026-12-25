@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import java.time.Instant;
 import java.util.List;
@@ -48,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
 public record ExchangeTradeRouteJobDto(
     @NotNull UUID id,
     @NotNull RouteJobKind kind,
-    @NotNull RouteJobStatus status,
+    @NotNull ExchangeTradeJobStatus status,
     @NotNull Instant createdAt,
     @Nullable Instant startedAt,
     @Nullable Instant endedAt,

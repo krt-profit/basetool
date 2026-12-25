@@ -20,6 +20,10 @@ the one narrowing on a transition named in [versioning](versioning.md).
   - `GET …/saved-routes`, `GET …/{id}`, `POST …/saved-routes` and `POST …/{id}/label`,
     `…/content` and `…/delete`: the member's saved routes
     ([saved trade routes](resources/saved-trade-routes.md)).
+  - `GET` and `POST …/flight`, `…/flight/position`, `…/loading-jobs/{id}`, `…/marks`, `…/undo`,
+    `…/redo`, `…/finish`, `…/abandon`, `GET …/flight/history` and `POST …/history/{id}/delete`: the
+    route the member flies. Edit jobs take the flight as `base`, and a job can end with status
+    `FLIGHT_CHANGED` ([the flown trade route](resources/trade-route-flight.md)).
   - `GET …/stop-ratings`, `GET …/stop-ratings/mine`, `POST …/stop-ratings/reports` and
     `POST …/reports/{id}/delete`: what members report about stops
     ([stop ratings](resources/stop-ratings.md)).

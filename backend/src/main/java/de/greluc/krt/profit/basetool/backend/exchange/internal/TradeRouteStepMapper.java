@@ -88,7 +88,7 @@ class TradeRouteStepMapper {
    */
   @NotNull
   static RouteBase base(@NotNull ExchangeTradeRouteBaseDto base) {
-    return new RouteBase(base.jobId(), base.routeIndex());
+    return new RouteBase(base.jobId(), base.routeIndex(), base.flightId(), base.routeCounter());
   }
 
   /**
@@ -170,7 +170,7 @@ class TradeRouteStepMapper {
 
   @Nullable
   @Unmodifiable
-  private static List<RouteMark> marks(
+  static List<RouteMark> marks(
       @Nullable List<ExchangeTradeStepMarkDto> marks, @NotNull TradeRouteReferences references) {
     return marks == null
         ? null

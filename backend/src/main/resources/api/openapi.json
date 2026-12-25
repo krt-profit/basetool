@@ -15275,7 +15275,7 @@
     },
     "/api/v1/catalog/admin/import/p4k/scmdb/read" : {
       "post" : {
-        "operationId" : "read_1",
+        "operationId" : "read_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -15722,7 +15722,7 @@
     "/api/v1/catalog/admin/loaner-matrix/read" : {
       "post" : {
         "description" : "Admin-only. Reads the article conditionally with the stored ETag and records the attempt; the outcome is NEW_REVISION, UNCHANGED, RESHAPED or FAILED. Refused while a catalogue sync or import runs.",
-        "operationId" : "read",
+        "operationId" : "read_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -20965,7 +20965,7 @@
     "/api/v1/connected-apps/admin/clients/{id}/undo" : {
       "post" : {
         "description" : "Suspends the client through the registry unless it already is, then undoes its writes member by member in the background with the member's own undo semantics.",
-        "operationId" : "start",
+        "operationId" : "start_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -23312,7 +23312,7 @@
     "/api/v1/connected-apps/{clientId}/undo" : {
       "post" : {
         "description" : "Sets every entry the client changed since the point in time back to its earlier state, unless it was changed afterwards; Materialbörse offers are not restored.",
-        "operationId" : "undo",
+        "operationId" : "undo_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clientId",
@@ -52789,7 +52789,7 @@
     },
     "/api/v1/navigation/preferences" : {
       "get" : {
-        "operationId" : "read_2",
+        "operationId" : "read_3",
         "responses" : {
           "200" : {
             "content" : {

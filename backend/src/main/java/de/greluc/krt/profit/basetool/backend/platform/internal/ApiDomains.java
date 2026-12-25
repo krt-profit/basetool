@@ -116,6 +116,7 @@ public final class ApiDomains {
           Map.entry("ExchangeStockController", "exchange"),
           Map.entry("ExchangeStoreChoiceController", "exchange"),
           Map.entry("ExchangeSavedTradeRouteController", "exchange"),
+          Map.entry("ExchangeTradeFlightController", "exchange"),
           Map.entry("ExchangeStopRatingController", "exchange"),
           Map.entry("ExchangeTradeRouteController", "exchange"),
           Map.entry("ExchangeTradeRouteEditController", "exchange"),

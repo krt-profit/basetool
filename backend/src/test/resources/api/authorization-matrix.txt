@@ -271,6 +271,17 @@ GET /api/v1/exchange/public/catalog/domains/ships/v/{version}/{page} | ExchangeP
 GET /api/v1/exchange/public/catalog/domains/starmap | ExchangePublicCatalogSnapshotController#publicStarmap | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/public/catalog/domains/starmap/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicStarmapPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/trade-routes/catalog | ExchangeTradeRouteController#catalog | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/flight | ExchangeTradeFlightController#read | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight | ExchangeTradeFlightController#start | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/abandon | ExchangeTradeFlightController#abandon | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/finish | ExchangeTradeFlightController#finish | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/flight/history | ExchangeTradeFlightController#history | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/history/{id}/delete | ExchangeTradeFlightController#deleteEnded | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/loading-jobs/{id} | ExchangeTradeFlightController#tick | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/marks | ExchangeTradeFlightController#mark | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/position | ExchangeTradeFlightController#step | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/redo | ExchangeTradeFlightController#redo | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/undo | ExchangeTradeFlightController#undo | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/trade-routes/jobs/alternatives | ExchangeTradeRouteEditController#alternatives | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/trade-routes/jobs/candidates | ExchangeTradeRouteEditController#candidates | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/trade-routes/jobs/open-saved | ExchangeTradeRouteOpeningController#openSaved | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated

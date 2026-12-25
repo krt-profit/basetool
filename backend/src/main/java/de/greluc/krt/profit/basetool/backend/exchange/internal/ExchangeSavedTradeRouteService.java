@@ -22,8 +22,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeRouteItemDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeShipsDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeStopDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteContentDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteCreateDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeletedDto;
@@ -31,17 +29,13 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSaved
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberSavedRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteVersions;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -202,24 +196,12 @@ public class ExchangeSavedTradeRouteService {
         saved.contentVersion(),
         saved.lastOpenedAt(),
         saved.dataVersion(),
-        route.stops().stream()
-            .map(stop -> new ExchangeSavedTradeStopDto(mapper.terminal(stop), mapper.placeOf(stop)))
-            .toList(),
-        shipsOf(saved.ships()),
+        mapper.sequence(route),
+        TradeRouteMapper.shipsByType(saved.ships()),
         !shown,
         shown ? TradeRouteMapper.auec(route.profit()) : null,
         shown ? TradeRouteMapper.duration(route) : null,
         shown ? TradeRouteMapper.auecOrNull(route.profitPerHour()) : null);
-  }
-
-  @NotNull
-  @Unmodifiable
-  private static List<ExchangeSavedTradeShipsDto> shipsOf(@NotNull List<RouteJobShip> ships) {
-    Map<UUID, Integer> counts = new LinkedHashMap<>();
-    ships.forEach(ship -> counts.merge(ship.shipTypeId(), 1, Integer::sum));
-    return counts.entrySet().stream()
-        .map(type -> new ExchangeSavedTradeShipsDto(type.getKey(), type.getValue()))
-        .toList();
   }
 
   @NotNull

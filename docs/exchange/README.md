@@ -44,6 +44,7 @@ the registry grants it to the client.
 | `exchange.patch.read` / `.write` | reading the latest patch change with its wipe list and the member's home-location prompt, and making the member's home-location choice; `.write` only with `.read` |
 | `exchange.traderoutes.plan` | searching trade routes and reading the catalogue and the member's stop times for them |
 | `exchange.traderoutes.read` / `.write` | reading the member's saved trade routes, and saving, renaming, replacing and deleting them; `.write` only with `.read` |
+| `exchange.traderoutes.fly` | reading, starting, changing and ending the trade route the member flies, and reading and deleting from their flight history |
 | `exchange.stopratings.read` / `.write` | reading the stop ratings and the member's own reports, and reporting and deleting one's own; `.write` only with `.read` |
 
 `catalog/locations` needs `exchange.catalog.starmap.read` and `catalog/resolve` the read scope of
@@ -101,6 +102,8 @@ any exchange scope still passes.
   stops and more cargo on a computed route.
 - [Saved trade routes](resources/saved-trade-routes.md) — the member's saved routes: reading,
   saving, renaming, replacing and deleting them.
+- [The flown trade route](resources/trade-route-flight.md) — the member's running flight: reading,
+  ticking, marking, editing and ending it, and the flight history.
 - [Stop ratings](resources/stop-ratings.md) — danger, bugs and availability as the members report
   them, and the member's own reports.
 

@@ -64,6 +64,8 @@
       path: resources/trade-route-editing.md
     - title: Saved trade routes
       path: resources/saved-trade-routes.md
+    - title: The flown trade route
+      path: resources/trade-route-flight.md
     - title: Stop ratings
       path: resources/stop-ratings.md
 - section: Reference

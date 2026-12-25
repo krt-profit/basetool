@@ -155,6 +155,7 @@ it found. Stopping an ended job answers it as it stands.
 | `COMPLETED` | done |
 | `DEADLINE` | the time ran out; the result is the best found, a better one may exist |
 | `STOPPED` | the member stopped it; the result is the best found |
+| `FLIGHT_CHANGED` | an edit in flight found the [flight](trade-route-flight.md) changed; nothing was applied, start it again |
 | `DISCARDED` | a newer search of this client replaced it |
 | `ABORTED` | the Basetool gave it up; start it again |
 

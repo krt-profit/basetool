@@ -419,6 +419,24 @@ public final class ExchangeRoutes {
               HttpMethod.POST,
               TRADE_ROUTES_PATH + "/saved-routes/{id}/delete",
               "exchange.traderoutes.write"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/flight", "exchange.traderoutes.fly"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/flight/history", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight", "exchange.traderoutes.fly"),
+          write(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/position", "exchange.traderoutes.fly"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/flight/loading-jobs/{id}",
+              "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/marks", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/undo", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/redo", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/finish", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/abandon", "exchange.traderoutes.fly"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/flight/history/{id}/delete",
+              "exchange.traderoutes.fly"),
           route(
               HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/open-saved", "exchange.traderoutes.plan"),
           route(
