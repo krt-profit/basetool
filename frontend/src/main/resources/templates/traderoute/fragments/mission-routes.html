@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<th:block th:fragment="missionRoutesPane(missionId, liveSyncTopic)">
+<th:block th:fragment="missionRoutesPane(missionId, memberId)">
 <section id="pane-routes" class="tab-pane" role="tabpanel" aria-labelledby="tab-routes">
-    <div id="mission-routes-tab" class="mission-routes" th:data-mission-id="${missionId}" th:data-live-sync-topic="${liveSyncTopic}">
+    <div id="mission-routes-tab" class="mission-routes" th:data-mission-id="${missionId}" th:data-live-sync-topic="${T(de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass).TRADE_ROUTES_OWN.topic(memberId)}">
         <div class="card-head">
             <div>
                 <h2 class="section-title" th:text="#{traderoute.mission.title}">Routen des Einsatzes</h2>

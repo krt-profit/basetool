@@ -213,7 +213,6 @@ class TradeRoutePageRenderTest {
         .contains("id=\"rating-page\"")
         .contains("id=\"rating-places\"")
         .doesNotContain("id=\"rating-reports\"")
-        .contains("id=\"rating-report-modal\"")
         .doesNotContain("??");
     assertThat(page("/trade-routes/ratings?tab=mine"))
         .contains("id=\"rating-reports\"")
@@ -227,6 +226,7 @@ class TradeRoutePageRenderTest {
 
     assertThat(page(path))
         .contains("data-place=\"" + ROUTE + "\"")
+        .contains("id=\"rating-report-modal\"")
         .contains("data-admin=\"false\"")
         .doesNotContain("??");
     assertThat(

@@ -588,7 +588,7 @@
             </th:block>
             </th:block></div>
         </section>
-        <th:block th:if="${missionRoutesShown}"><th:block th:replace="~{traderoute/fragments/mission-routes :: missionRoutesPane(${mission.id}, ${T(de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass).TRADE_ROUTES_OWN.topic(authUserId)})}"></th:block></th:block>
+        <th:block th:if="${missionRoutesShown}"><th:block th:replace="~{traderoute/fragments/mission-routes :: missionRoutesPane(${mission.id}, ${authUserId})}"></th:block></th:block>
         <section id="pane-verw" class="tab-pane edit-pane" role="region"
                  th:aria-label="${isNew} ? #{mission.create} : #{mission.edit.title}"
                  th:classappend="${isNew} ? 'on'"
