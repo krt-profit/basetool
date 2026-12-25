@@ -388,6 +388,27 @@ class P4kUnreadableValueImportTest {
   }
 
   @Test
+  void aShipKeepsItsCargo_whenTheColumnCannotHoldTheNewOne() {
+    ShipType titan = new ShipType();
+    titan.setName("Avenger Titan");
+    titan.setClassName("AEGS_Avenger_Titan");
+    shipTypeRepository.save(titan);
+    UUID guid = P4kTestCatalogues.PLAYER_SHIP;
+    ObjectNode storable = P4kTestCatalogues.tree();
+    P4kReducedRecords.cargoByPurpose(storable, guid, 8.0, 0.0, 0.0, 8.0);
+    runs.apply(P4kTestCatalogues.bytes(storable), false);
+    Column scu = new Column("ship_type", "scu", guid);
+    final String before = scu.value();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.cargoByPurpose(root, guid, 1e9, 0.0, 0.0, 8.0);
+
+    assertReported(root, guid, "scu", "freight_scu");
+
+    assertThat(scu.value()).isNotNull().isEqualTo(before);
+    assertThat(scu.isAttested()).isFalse();
+  }
+
+  @Test
   void aShipTheRunCreates_reportsTheCellsItCannotRead() {
     byte[] catalogue = P4kTestCatalogues.bytes(unreadableShip());
 

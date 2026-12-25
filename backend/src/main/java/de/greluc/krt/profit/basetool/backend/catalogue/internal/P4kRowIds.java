@@ -35,8 +35,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The rows of one kind by P4K GUID, for the catalogue's references between kinds (paint ships,
- * loadout ports): every row that holds a GUID, overlaid with the rows the run matched, so a preview
- * resolves a match it has not written.
+ * loadout ports): every row that holds a GUID, overlaid with the rows the run matched or created,
+ * so a preview resolves a match it has not written and a row it would create (REQ-P4K-007).
  */
 final class P4kRowIds {
 
@@ -107,12 +107,15 @@ final class P4kRowIds {
             stillStamped.add(row.id());
           }
         });
-    for (Map.Entry<UUID, P4kKeyedRow> entry : stamped.entrySet()) {
-      UUID id = entry.getValue().getId();
-      if (id != null) {
-        idByGuid.put(entry.getKey(), id);
+    stamped.forEach((guid, row) -> {
+      UUID id = row.getId();
+      if (id == null && !context.isApply()) {
+        id = context.p4kUuid(kind, row);
       }
-    }
+      if (id != null) {
+        idByGuid.put(guid, id);
+      }
+    });
     return new P4kRowIds(idByGuid, stillStamped);
   }
 
@@ -120,7 +123,8 @@ final class P4kRowIds {
    * Returns the row of a GUID.
    *
    * @param guid the GUID text, or {@code null}
-   * @return the row id, or {@code null} when no row holds the GUID
+   * @return the row id, the P4K GUID for a row a preview would create, or {@code null} when no row
+   *     holds the GUID
    */
   @Nullable
   UUID id(@Nullable String guid) {

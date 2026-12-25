@@ -36,10 +36,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kQuantities;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.Quality;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -60,15 +59,6 @@ import org.jetbrains.annotations.Nullable;
  * minimum qualities are clamped (REQ-DATA-023).
  */
 final class P4kBlueprintRecipeReader {
-
-  /** The {@code kind} of a selection. */
-  static final String SELECT = "select";
-
-  /** The {@code kind} of a resource line. */
-  static final String RESOURCE = "resource";
-
-  /** The {@code kind} of an item line. */
-  static final String ITEM = "item";
 
   /** The {@code field_name} of an unknown cost-line kind in the change report. */
   static final String COST_KIND_FIELD = "costLine.kind";
@@ -139,17 +129,14 @@ final class P4kBlueprintRecipeReader {
   @NotNull
   private P4kSourced<P4kBlueprintRecipe> readRecipe() {
     P4kBlueprintDto.Tier tier = tier(0);
-    if (tier != null && !tier.whole()) {
-      return P4kSourced.missing(P4kGap.UNREADABLE);
+    if (tier == null || !tier.givesRecipe()) {
+      return P4kSourced.missing(gap(tier));
     }
-    if (tier == null || tier.mandatory() == null) {
-      return P4kSourced.missing(P4kGap.UNKNOWN);
-    }
-    CostLine root = tier.mandatory();
+    CostLine root = Objects.requireNonNull(tier.mandatory());
     List<P4kBlueprintRecipe.Group> groups = new ArrayList<>();
     List<P4kBlueprintRecipe.Modifier> recipeModifiers = List.of();
     Integer requiredGroupCount = null;
-    if (SELECT.equals(root.kind())) {
+    if (CostLine.SELECT.equals(root.kind())) {
       List<CostLine> options = options(root);
       if (root.count() != null && root.count() < options.size()) {
         requiredGroupCount = root.count();
@@ -177,8 +164,9 @@ final class P4kBlueprintRecipeReader {
    *
    * @return the returns with the strictest origin of the dismantle link, the process's efficiency,
    *     the cells of the named tier and the excluded resources (REQ-P4K-085); {@link
-   *     P4kGap#UNREADABLE} when one of them cannot be read (REQ-P4K-003), the gap of the efficiency
-   *     without one and {@link P4kGap#UNKNOWN} without the named tier
+   *     P4kGap#UNREADABLE} when one of them cannot be read or a return is beyond the range of its
+   *     column (REQ-P4K-003), the gap of the efficiency without one and {@link P4kGap#UNKNOWN}
+   *     without the named tier or its mandatory cost
    */
   @NotNull
   P4kSourced<List<P4kBlueprintRecipe.Return>> returns() {
@@ -190,26 +178,28 @@ final class P4kBlueprintRecipeReader {
     P4kBlueprintDto.Dismantle link = blueprint.dismantle().value();
     Integer tierIndex = link == null ? null : link.tierIndex();
     P4kBlueprintDto.Tier tier = tierIndex == null ? null : tier(tierIndex);
-    if (tier == null) {
-      return P4kSourced.missing(P4kGap.UNKNOWN);
+    if (tier == null || !tier.givesRecipe()) {
+      return P4kSourced.missing(gap(tier));
     }
     P4kSourced<Set<UUID>> exclusion = crafting.dismantleExcludedResources();
-    if (!tier.whole() || exclusion.gap() == P4kGap.UNREADABLE) {
+    if (exclusion.gap() == P4kGap.UNREADABLE) {
       return P4kSourced.missing(P4kGap.UNREADABLE);
     }
     Set<UUID> excluded = Objects.requireNonNullElse(exclusion.value(), Set.of());
     List<CostLine> leaves = new ArrayList<>();
-    if (tier.mandatory() != null) {
-      collectLeaves(tier.mandatory(), leaves);
-    }
+    collectLeaves(Objects.requireNonNull(tier.mandatory()), leaves);
     List<P4kBlueprintRecipe.Return> returns = new ArrayList<>();
     for (CostLine leaf : leaves) {
       UUID resource = P4kGuids.parse(leaf.resourceGuid());
-      if (!RESOURCE.equals(leaf.kind())
+      if (!CostLine.RESOURCE.equals(leaf.kind())
           || resource == null
           || leaf.quantityScu() == null
           || excluded.contains(resource)) {
         continue;
+      }
+      Double quantity = P4kQuantities.product(leaf.quantityScu(), efficiency);
+      if (quantity == null) {
+        return P4kSourced.missing(P4kGap.UNREADABLE);
       }
       Material material = links.material(resource);
       returns.add(
@@ -217,7 +207,7 @@ final class P4kBlueprintRecipeReader {
               resource,
               material,
               material != null ? material.getName() : links.resourceName(resource),
-              product(leaf.quantityScu(), efficiency)));
+              quantity));
     }
     return new P4kSourced<>(returns, share.origin().and(tier.origin()).and(exclusion.origin()));
   }
@@ -253,6 +243,18 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
+   * Tells why a tier gives no recipe.
+   *
+   * @param tier the tier, or {@code null}
+   * @return {@link P4kGap#UNREADABLE} when the catalogue names a cost it does not give, {@link
+   *     P4kGap#UNKNOWN} without the tier or its mandatory cost
+   */
+  @NotNull
+  private static P4kGap gap(P4kBlueprintDto.@Nullable Tier tier) {
+    return tier == null || tier.whole() ? P4kGap.UNKNOWN : P4kGap.UNREADABLE;
+  }
+
+  /**
    * Returns one tier.
    *
    * @param index the tier's index
@@ -279,7 +281,7 @@ final class P4kBlueprintRecipeReader {
     List<CostLine> modifierHolders = new ArrayList<>();
     List<CostLine> leaves = new ArrayList<>();
     collect(line, modifierHolders, leaves);
-    boolean select = SELECT.equals(line.kind());
+    boolean select = CostLine.SELECT.equals(line.kind());
     groups.add(
         new P4kBlueprintRecipe.Group(
             select ? line.slot() : null,
@@ -305,7 +307,7 @@ final class P4kBlueprintRecipeReader {
     if (line.modifiers() != null && !line.modifiers().isEmpty()) {
       modifierHolders.add(line);
     }
-    if (SELECT.equals(line.kind())) {
+    if (CostLine.SELECT.equals(line.kind())) {
       for (CostLine option : options(line)) {
         if (known(option)) {
           collect(option, modifierHolders, leaves);
@@ -323,7 +325,7 @@ final class P4kBlueprintRecipeReader {
    * @param leaves receives every resource and item line
    */
   private static void collectLeaves(@NotNull CostLine line, @NotNull List<CostLine> leaves) {
-    if (SELECT.equals(line.kind())) {
+    if (CostLine.SELECT.equals(line.kind())) {
       options(line).forEach(option -> collectLeaves(option, leaves));
     } else {
       leaves.add(line);
@@ -339,7 +341,9 @@ final class P4kBlueprintRecipeReader {
    */
   private boolean known(@NotNull CostLine line) {
     String kind = line.kind();
-    if (SELECT.equals(kind) || RESOURCE.equals(kind) || ITEM.equals(kind)) {
+    if (CostLine.SELECT.equals(kind)
+        || CostLine.RESOURCE.equals(kind)
+        || CostLine.ITEM.equals(kind)) {
       return true;
     }
     context
@@ -370,7 +374,7 @@ final class P4kBlueprintRecipeReader {
   @Nullable
   private P4kBlueprintRecipe.Line line(@NotNull CostLine leaf) {
     Integer minQuality = Quality.clampImported(leaf.minQuality(), "blueprint cost minQuality");
-    if (RESOURCE.equals(leaf.kind())) {
+    if (CostLine.RESOURCE.equals(leaf.kind())) {
       UUID resource = P4kGuids.parse(leaf.resourceGuid());
       if (resource == null) {
         return null;
@@ -383,7 +387,7 @@ final class P4kBlueprintRecipeReader {
           material,
           null,
           material != null ? material.getName() : links.resourceName(resource),
-          leaf.quantityScu() == null ? null : product(leaf.quantityScu(), multiplier(leaf)),
+          leaf.craftScu(),
           null,
           minQuality);
     }
@@ -400,7 +404,7 @@ final class P4kBlueprintRecipeReader {
         item,
         item == null ? null : item.getName(),
         null,
-        leaf.quantityUnits() == null ? null : units(leaf.quantityUnits(), multiplier(leaf)),
+        leaf.craftUnits(),
         minQuality);
   }
 
@@ -441,8 +445,8 @@ final class P4kBlueprintRecipeReader {
     }
     BlueprintCostRoot root =
         switch (position.root()) {
-          case "mandatory" -> BlueprintCostRoot.MANDATORY;
-          case "optional" -> BlueprintCostRoot.OPTIONAL;
+          case P4kBlueprintDto.Position.MANDATORY -> BlueprintCostRoot.MANDATORY;
+          case P4kBlueprintDto.Position.OPTIONAL -> BlueprintCostRoot.OPTIONAL;
           default -> {
             context
                 .getReport()
@@ -512,8 +516,8 @@ final class P4kBlueprintRecipeReader {
       return null;
     }
     return switch (raw) {
-      case "multiplier" -> BlueprintModifierValueKind.MULTIPLIER;
-      case "additive" -> BlueprintModifierValueKind.ADDITIVE;
+      case Range.MULTIPLIER -> BlueprintModifierValueKind.MULTIPLIER;
+      case Range.ADDITIVE -> BlueprintModifierValueKind.ADDITIVE;
       default -> {
         context.getReport().unknownValue(P4kKind.BLUEPRINT, blueprint, RANGE_KIND_FIELD, raw);
         yield null;
@@ -553,40 +557,5 @@ final class P4kBlueprintRecipeReader {
   @Nullable
   private static Double quality(@Nullable Double quality) {
     return Quality.clampImported(quality, "blueprint modifier quality");
-  }
-
-  /**
-   * Returns a line's quantity multiplier.
-   *
-   * @param line the cost line
-   * @return the factor, {@code 1} without one
-   */
-  private static double multiplier(@NotNull CostLine line) {
-    return line.quantityMultiplier() == null ? 1.0d : line.quantityMultiplier();
-  }
-
-  /**
-   * Multiplies two decimal values exactly, so {@code 2 x 1.15} is {@code 2.3}.
-   *
-   * @param value the value
-   * @param factor the factor
-   * @return the product
-   */
-  static double product(double value, double factor) {
-    return BigDecimal.valueOf(value).multiply(BigDecimal.valueOf(factor)).doubleValue();
-  }
-
-  /**
-   * Multiplies a number of units, rounding half up to whole units.
-   *
-   * @param units the stored units
-   * @param factor the factor
-   * @return the whole units
-   */
-  private static int units(int units, double factor) {
-    return BigDecimal.valueOf(units)
-        .multiply(BigDecimal.valueOf(factor))
-        .setScale(0, RoundingMode.HALF_UP)
-        .intValueExact();
   }
 }

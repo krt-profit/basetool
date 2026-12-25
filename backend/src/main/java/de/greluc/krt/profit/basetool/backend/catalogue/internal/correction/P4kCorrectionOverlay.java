@@ -424,7 +424,10 @@ public class P4kCorrectionOverlay {
     try {
       P4kRecordPaths.Target target = values.target(kind, path, index);
       P4kRecordPaths.Located located = P4kRecordPaths.read((Record) record, path, index);
-      Object value = values.read(correction.getCorrectedValue(), target.type());
+      Object value =
+          P4kCorrectedOrigins.carry(
+              values.read(correction.getCorrectedValue(), target.type()),
+              located == null ? null : located.value());
       return located == null || (value == null && index == null && path.endsAtEntry())
           ? P4kPlannedCorrection.missing(correction, path, index)
           : new P4kPlannedCorrection(correction, path, index, target, located.value(), value);

@@ -181,7 +181,10 @@ and facts need a matched item and stay without an attestation.
 
 A recipe whose tier the export does not give whole is stored only with a correction that supplies the
 rest. It counts as `ENCRYPTED`, whatever the markers of its other cells say, so a value an admin
-entered never reaches the public exchange as one the export confirms.
+entered never reaches the public exchange as one the export confirms. The same holds for a value a
+correction puts where a readable tier states none and for a line or tier it replaces as a whole. The
+origin comes from the export alone: a part a correction replaces keeps the origin of the one it
+replaces, and an origin in the corrected value counts for nothing.
 
 **Consequences.** An export of a selection, or one whose sweep the mass guard holds, hides the values
 of the rows it does not list from the public exchange until an APPLY lists them again.

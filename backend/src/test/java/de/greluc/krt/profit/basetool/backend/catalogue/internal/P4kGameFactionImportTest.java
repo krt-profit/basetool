@@ -239,6 +239,27 @@ class P4kGameFactionImportTest {
   }
 
   @Test
+  void aPerkWhoseRewardTheRunCreates_isOneChangedList_whichThePreviewReportsAlike() {
+    byte[] catalogue = P4kTestCatalogues.bytes(linkedTree());
+    runs.apply(catalogue, false);
+    assertThat(stored(perkListRepository, WIKELO).getPerks().getFirst().rewardItemId()).isNull();
+
+    final P4kImportService.P4kPreview preview = runs.previewWithReport(catalogue);
+    assertThat(stored(perkListRepository, WIKELO).getPerks().getFirst().rewardItemId()).isNull();
+    P4kImportResultDto applied = runs.apply(catalogue, true);
+
+    assertThat(stored(perkListRepository, WIKELO).getPerks().getFirst().rewardItemId())
+        .isEqualTo(stored(itemRepository, SMG).getId());
+    assertThat(applied.reputationPerkLists().enriched()).isEqualTo(1);
+    assertThat(preview.result().reputationPerkLists()).isEqualTo(applied.reputationPerkLists());
+    assertThat(P4kImportRuns.lines(preview.changes(), P4kKind.REPUTATION_PERK_LIST))
+        .containsExactlyElementsOf(
+            P4kImportRuns.lines(
+                P4kImportRuns.report(changeRepository, applied.runId()),
+                P4kKind.REPUTATION_PERK_LIST));
+  }
+
+  @Test
   void anItemMerge_movesAPerksRewardOntoTheSurvivingItem() {
     runs.apply(P4kTestCatalogues.bytes(linkedTree()), true);
     UUID retired = stored(itemRepository, SMG).getId();

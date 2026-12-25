@@ -73,6 +73,9 @@ class P4kShipBaseData {
   /** The scale of {@code ship_type.scu}. */
   private static final int SCU_SCALE = 3;
 
+  /** The digits the cargo columns hold in all. */
+  private static final int SCU_PRECISION = 10;
+
   /** The {@code external_sync_report} aggregate of a ship disagreement. */
   private static final String AGGREGATE = "ship_type";
 
@@ -153,9 +156,9 @@ class P4kShipBaseData {
    * @return {@code true} when the cargo would outlive the total that tells what it is
    */
   private static boolean isOutdatedInstalledTotal(@NotNull ShipType row, @NotNull P4kShipDto ship) {
-    BigDecimal installed = inCargoScale(ship.cargo().installedScu().value());
+    BigDecimal installed = inCargoScale(ship.cargo().installedScu()).value();
     return row.isScuInstalledTotal()
-        && ship.cargoScu().value() == null
+        && freight(ship).value() == null
         && installed != null
         && installed.compareTo(row.getInstalledScu()) != 0;
   }
@@ -459,9 +462,10 @@ class P4kShipBaseData {
    */
   private static void cargoFacts(
       @NotNull ShipType row, @NotNull P4kShipDto ship, @NotNull Sink sink) {
-    P4kSourced<Double> freight = ship.cargoScu();
-    putScu(sink, SCU, row.getScu(), freight, row::setScu);
-    putScu(sink, "freight_scu", row.getFreightScu(), freight, row::setFreightScu);
+    P4kSourced<BigDecimal> freight = freight(ship);
+    sink.put(SCU, row.getScu(), freight, row::setScu, BigDecimal::toPlainString);
+    sink.put(
+        "freight_scu", row.getFreightScu(), freight, row::setFreightScu, BigDecimal::toPlainString);
     boolean confirmed = Boolean.TRUE.equals(row.getFreightComplete());
     sink.put(
         "freight_complete",
@@ -486,7 +490,7 @@ class P4kShipBaseData {
    */
   @Nullable
   private static Boolean freightComplete(@NotNull P4kShipDto ship, boolean confirmed) {
-    if (ship.cargoScu().value() != null) {
+    if (freight(ship).value() != null) {
       return true;
     }
     return (confirmed || ship.cargo().freightComplete() == null) ? null : Boolean.FALSE;
@@ -498,8 +502,7 @@ class P4kShipBaseData {
       @Nullable BigDecimal current,
       @NotNull P4kSourced<Double> scu,
       @NotNull Consumer<BigDecimal> setter) {
-    sink.put(
-        column, current, scu.map(P4kShipBaseData::inCargoScale), setter, BigDecimal::toPlainString);
+    sink.put(column, current, inCargoScale(scu), setter, BigDecimal::toPlainString);
   }
 
   /**
@@ -622,10 +625,10 @@ class P4kShipBaseData {
   private void reportKeptCargo(
       @NotNull ShipType row, @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     BigDecimal stored = row.getScu();
-    BigDecimal installed = inCargoScale(ship.cargo().installedScu().value());
+    BigDecimal installed = inCargoScale(ship.cargo().installedScu()).value();
     if (stored == null
         || installed == null
-        || ship.cargoScu().value() != null
+        || freight(ship).value() != null
         || !Boolean.FALSE.equals(ship.cargo().freightComplete())
         || P4kFields.sameValue(stored, installed)) {
       return;
@@ -664,14 +667,28 @@ class P4kShipBaseData {
   }
 
   /**
+   * Returns a record's complete freight in the scale of the cargo columns.
+   *
+   * @param ship the record
+   * @return the freight in SCU, unreadable when the columns cannot hold it
+   */
+  @NotNull
+  private static P4kSourced<BigDecimal> freight(@NotNull P4kShipDto ship) {
+    return inCargoScale(ship.cargoScu());
+  }
+
+  /**
    * Converts an amount to the scale of the cargo columns.
    *
-   * @param scu the amount in SCU, or {@code null}
-   * @return the scaled amount, or {@code null}
+   * @param scu the amount in SCU
+   * @return the scaled amount, unreadable when the columns cannot hold it
    */
-  @Nullable
-  private static BigDecimal inCargoScale(@Nullable Double scu) {
-    return scu == null ? null : BigDecimal.valueOf(scu).setScale(SCU_SCALE, RoundingMode.HALF_UP);
+  @NotNull
+  private static P4kSourced<BigDecimal> inCargoScale(@NotNull P4kSourced<Double> scu) {
+    return scu.map(amount -> {
+      BigDecimal scaled = BigDecimal.valueOf(amount).setScale(SCU_SCALE, RoundingMode.HALF_UP);
+      return scaled.precision() > SCU_PRECISION ? null : scaled;
+    });
   }
 
   /**

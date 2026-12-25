@@ -219,6 +219,28 @@ class P4kReducedCellsTest {
         .isEqualTo(P4kSourced.absent());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "absent"})
+  void aRecordLinkWhoseCellStatesNone_isAbsent(String state) {
+    String cell = "{'state':'" + state + "','value':null,'containsEncryptedSource':false}";
+
+    assertThat(P4kReducedCells.sourcedLink(json("{'kind':'record','value':" + cell + "}")))
+        .isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aLinkOfAnotherForm_cannotBeRead() {
+    for (String link :
+        List.of("7", "{'status':'present','guid':7}", "{'kind':'record','value':5}")) {
+      assertThat(P4kReducedCells.sourcedLink(json(link)))
+          .as(link)
+          .isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+      assertThat(P4kReducedCells.sourcedLinks(json("['" + GUID + "'," + link + "]")).gap())
+          .as(link)
+          .isEqualTo(P4kGap.UNREADABLE);
+    }
+  }
+
   @Test
   void aLinkWhoseTextIsNoGuid_cannotBeRead() {
     P4kSourced<String> unreadable = P4kSourced.missing(P4kGap.UNREADABLE);

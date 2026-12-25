@@ -270,11 +270,35 @@ cd /    # sudo -u keeps the working directory, and neither deploy nor basetool c
 BASETOOL_UID=$(id -u basetool)
 PODMAN="sudo -u basetool XDG_RUNTIME_DIR=/run/user/${BASETOOL_UID} podman"
 SYSTEMCTL="sudo -u basetool XDG_RUNTIME_DIR=/run/user/${BASETOOL_UID} systemctl --user"
-# No deploy tick may bring stopped services back mid-restore, and no backup may run before the
-# data is back (see the danger box above).
-systemctl stop basetool-deploy.timer basetool-backup.timer
-flock /run/lock/basetool-deploy.lock true      # returns once no deploy is running
+# No deploy may touch the host mid-restore, and no backup may run before the data is back (see the
+# danger box above). Disabled, not only stopped: a reboot starts an enabled timer.
+systemctl disable --now basetool-deploy.timer basetool-backup.timer
+# returns once no deploy and no backup is running
+while systemctl is-active basetool-deploy.service basetool-backup.service | grep -qx activating; do sleep 5; done
+flock /run/lock/basetool-deploy.lock true
 ```
+
+**A reboot before step 8 starts the containers by itself.** Stop the four services of step 5 again then,
+set the shell variables above, `R` (step 1) and `reg` (step 6) again, and repeat steps 6 and 7 if the
+backend ran on a half-restored database.
+
+**Repeating a step** puts the snapshot's state back over whatever came after it:
+
+- **Steps 1 and 5** can be repeated. For *another* snapshot empty `/var/lib/basetool/backup/restore` first,
+  or `R` may name the old one, and repeat every step from 2 on.
+- **Step 2** discards what was changed by hand in `basetool.env`, the secrets or the ACLs since. Repeat
+  step 5 after it, which renders the services' environment from the file and restarts what still runs.
+- **Step 3** puts older certificates and an older ACME state back. Once the edge has run on the restored
+  ones, repeat it only when they are damaged.
+- **Step 4** discards the silences and Grafana changes made since. A reboot has started both: stop
+  `alertmanager.service` and `grafana.service` before their files are replaced.
+- **Step 6** drops both databases with everything written since, the ids loaded in step 7 included, so
+  step 7 always follows it. It adds to the saved erasure register and removes nothing from it. Do not repeat it once
+  members have signed in after step 7 without taking a backup first.
+- **Step 7** can be repeated.
+- **Step 8** deletes the saved erasure register: only after step 7 is complete.
+
+To stop halfway and run a release again: [*Giving the restore up*](#giving-the-restore-up).
 
 1. **Fetch the snapshot** (by id when restoring a specific night; `latest` otherwise) from the
    repository of its month. After a suspected compromise take a night from before it: whoever held the
@@ -295,8 +319,36 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    denied` per entry. Verify the payload instead — every expected file present and non-empty, and
    `gzip -t` on each archive.
 
-   Step 6 needs `scripts/db-owner-migration.sql` and `scripts/db-runtime-role.sql` of the deployed
-   release, which no host script carries. Copy them from a checkout of that release tag
+   **Which release wrote the snapshot?** When nobody noted it, the backend dump tells its schema: the
+   highest migration that ran. Read it on the host:
+
+   ```bash
+   ${PODMAN} run --rm -i --network none docker.io/library/postgres:18-alpine \
+     pg_restore -a -t flyway_schema_history -f - < "${R}/krt_basetool.dump" \
+     | awk -F'\t' '$10 == "t" && $2 ~ /^[0-9]+$/ { print $2 }' | sort -n | tail -n 1
+   ```
+
+   Then, in a checkout of the repository on your workstation, list the releases with exactly that schema
+   (about half a minute, newest first):
+
+   ```bash
+   git fetch --tags
+   V=<the number>
+   for t in $(git tag --sort=-creatordate --list 'v*'); do
+     m=$(git ls-tree -r --name-only "$t" -- backend/src/main/resources/db/migration \
+       | sed -n 's|.*/V\([0-9]*\)__.*|\1|p' | sort -n | tail -n 1)
+     [ "$m" = "$V" ] && git log -1 --format="%cI  $t" "$t"
+   done
+   ```
+
+   Take the newest one dated before the snapshot; `--tag` in step 5 wants it without the `v`. Several
+   releases can share a schema, so it need not be the very one that ran, but the backend has nothing to
+   migrate on the dump with any of them, and the newest is never older than the Keycloak that wrote
+   `keycloak.dump`. With no line at all, the snapshot is from a build without a release tag: take the
+   oldest release with a higher number, which migrates the dump when the backend starts.
+
+   Step 6 needs `scripts/db-owner-migration.sql` and `scripts/db-runtime-role.sql` of the release that
+   step 5 names, which no host script carries. Copy them from a checkout of that release tag
    (`scp scripts/db-owner-migration.sql scripts/db-runtime-role.sql greluc@<host>:`), then
    `install -m 0644 /home/greluc/db-owner-migration.sql /home/greluc/db-runtime-role.sql /var/lib/basetool/backup/restore/`.
 
@@ -375,25 +427,76 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    `grafana.db` into their respective directories under `/var/lib/basetool/monitoring` with
    their translated owners before monitoring starts. Dashboards are provisioned from the config bundle.
 
-5. **If the stack has never been deployed on this host, deploy it first.** The Quadlet units
-   (`db-backend.service`, …) only exist after the first deploy generates them:
-   `systemctl start basetool-deploy.service`. It starts everything against empty databases, which is
-   harmless — step 6 replaces them. `realm-export.json` and `keycloak/providers` from step 2 are
-   start prerequisites for that deploy.
-
-6. **Restore the databases**, with everything that talks to them stopped. First save the erasure
-   register of the database you are about to replace, when it is still readable (a rollback or a
-   corruption rather than a lost disk) — it knows the deletions made after the snapshot
-   (REQ-DATA-048):
+5. **Install the release that wrote the snapshot, and start nothing** (REQ-OPS-075). It brings the
+   Quadlet units (`db-backend.service`, …) that a new host does not have yet, and holds the deploys:
 
    ```bash
-   ${SYSTEMCTL} stop frontend.service backend.service ingest.service keycloak.service
+   ${SYSTEMCTL} stop frontend.service ingest.service backend.service keycloak.service   # a new host has none: "not loaded"
+   sudo -u deploy /opt/basetool/scripts/deploy.sh --tag <version> --install-only
+   ```
+
+   Go on only after `the release is installed and recorded, nothing was started`. When it refuses an older
+   release because of the host scripts (`HOST SCRIPTS: […]`) or of another Keycloak line or PostgreSQL
+   image, repeat it with `--force`; another PostgreSQL **major** first needs
+   [`postgres-major-upgrade.md`](postgres-major-upgrade.md). A run that fails is repeated with the command it
+   names. Do not run the Ansible role from an older tag before step 8, whatever a log line or an alert
+   about the host scripts advises: the scripts of an older release know no hold, and the role enables
+   the deploy timer again. From here until step 7 no `deploy.sh` run but `--reapply` starts the release: the
+   timer does nothing, `--force` or a `--tag` alone is refused, and the weekly container cleanup removes
+   nothing. A reboot does start the services: stop the four from above at once then.
+
+   What still runs on this host (databases, Redis, edge, monitoring) holds the files and definitions from
+   before steps 2 to 5, because a container keeps the file it was started with. Restart it;
+   `try-restart` leaves everything that is stopped alone, and does nothing on a new host:
+
+   ```bash
+   find "/etc/containers/systemd/users/${BASETOOL_UID}" -maxdepth 1 -name '*.container' -printf '%f\n' \
+     | sed 's/container$/service/' | xargs -r ${SYSTEMCTL} try-restart
+   ${SYSTEMCTL} try-restart prometheus-podman-exporter.service
+   systemctl try-restart alloy.service prometheus-node-exporter.service
+   ${SYSTEMCTL} is-active frontend.service ingest.service backend.service keycloak.service   # none may say "active"
+   ```
+
+6. **Restore the databases**, with everything that talks to them stopped. First save the erasure
+   register of the database you are about to replace — it knows the deletions made after the snapshot
+   (REQ-DATA-048), and `dropdb` destroys it:
+
+   ```bash
    ${SYSTEMCTL} start db-backend.service db-keycloak.service
-   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "SELECT id, erased_at FROM erased_account"' \
-     > "${R}/erased-accounts.current.txt" || echo "current database unreadable -- use the other sources of step 7"
-   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" dropdb   -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --if-exists "$POSTGRES_DB"'
-   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" createdb -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 "$POSTGRES_DB"'
-   ${PODMAN} exec -i db-backend sh -c 'for f in /docker-entrypoint-initdb.d/*.sql; do PGPASSWORD="$POSTGRES_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -f "$f" || exit 1; done'
+   reg() { ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "$1"' sh "$1"; }
+   ERASED=/var/lib/basetool/backup/erased-accounts.current.txt
+   if (umask 077; reg 'SELECT id, erased_at FROM erased_account' > "${ERASED}.new") \
+     && [ "$(reg 'SELECT count(*) FROM erased_account')" = "$(wc -l < "${ERASED}.new")" ]; then
+     (umask 077; [ -e "${ERASED}" ] || : > "${ERASED}"
+       sort -t'|' -k1,1 -u "${ERASED}" "${ERASED}.new" > "${ERASED}.all") && mv "${ERASED}.all" "${ERASED}" \
+       && echo "SAVED: $(wc -l < "${ERASED}") deletions, go on"
+   elif [ -e "${ERASED}" ]; then
+     echo "KEPT: the register was not read; the file is from $(date -r "${ERASED}" '+%F %T'). Go on only if this is a repeat of THIS restore"
+   else
+     echo "NOT SAVED: the register was not read, stop here"
+   fi
+   rm -f "${ERASED}.new"
+   ```
+
+   **Go on after `SAVED`.** The block adds the database's register to the file and removes nothing from it.
+   A repeat therefore keeps the deletions saved first, although the database then holds the snapshot's
+   register without them, and a file that an earlier restore left behind cannot hide a newer deletion: the
+   accounts it names are deleted ones too.
+
+   **After `KEPT`** the register cannot be read, as after a restore that stopped between `dropdb` and
+   `pg_restore`. Go on only when the time shown lies within this restore. An older file is an earlier
+   restore's: move it away with `mv "${ERASED}" /var/lib/basetool/backup/erased-accounts.old.txt`, which
+   step 8 deletes, and treat the answer as `NOT SAVED`.
+
+   **After `NOT SAVED`**, as on a new host, where the table does not exist, collect the deletions from the
+   other sources of step 7 first and write them to `${ERASED}`, one `id|time` per line, or create it empty
+   when there are none. The block then says `KEPT` with the time of that file.
+
+   ```bash
+   # --force ends the sessions of the postgres exporters, which keep running
+   ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" dropdb   -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --if-exists --force "$POSTGRES_DB"'
+   ${PODMAN} exec db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" createdb -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 "$POSTGRES_DB"'
+   ${PODMAN} exec db-backend sh -c 'for f in /docker-entrypoint-initdb.d/*.sql; do PGPASSWORD="$POSTGRES_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -f "$f" || exit 1; done'
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --no-owner -d "$POSTGRES_DB"' < "${R}/krt_basetool.dump"
    ${PODMAN} exec -i db-backend sh -c 'psql -X -U "$POSTGRES_USER" -p 15432 -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v mode=apply -f -' \
      < /var/lib/basetool/backup/restore/db-owner-migration.sql
@@ -401,6 +504,12 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
      < /var/lib/basetool/backup/restore/db-runtime-role.sql
    # repeat for db-keycloak on port 15433 with keycloak.dump, without db-runtime-role.sql
    ```
+
+   > **From here on a reboot puts deleted accounts online again**, until step 7 is done: it starts the
+   > services by itself, the hold does not stop that, and the databases hold every account erased after
+   > the snapshot. After a reboot stop the four services of step 5 at once, set the shell variables,
+   > `R` (step 1), `ERASED` and `reg` (step 6) again, and go on with step 7, or with step 6 when it had
+   > not finished.
 
    > Restore Keycloak from **`keycloak.dump`**, not `realm-export.json` — the dump is the source of
    > truth (live client secrets + users); the export only seeds an empty realm.
@@ -419,9 +528,10 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
 7. **Re-apply the deletions made since the snapshot** before any member can sign in. The privacy
    policy promises it (section 17), and both restored databases still hold every account deleted
    after the snapshot. Collect the ids of those deletions from the newest source you have:
-   - `${R}/erased-accounts.current.txt` from step 6;
+   - `/var/lib/basetool/backup/erased-accounts.current.txt` from step 6;
    - when you restored an older snapshot than the newest, the newest snapshot's register: set
-     `RESTIC_REPOSITORY="${REPOSITORIES}-YYYY-MM"` to the newest month,
+     `RESTIC_REPOSITORY="${REPOSITORIES}-YYYY-MM"` to the newest month, empty the folder with
+     `rm -rf /var/lib/basetool/backup/newest`, since a repeat would find two snapshots in it,
      `restic restore latest --target /var/lib/basetool/backup/newest`, then
      `pg_restore -a -t erased_account -f - <newest>/krt_basetool.dump` prints its rows;
    - for the hours after the newest snapshot, the backend log in Loki (31 days):
@@ -440,23 +550,58 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    ```
 
    The backend's start runs the `backend-migrate` step first, which finds nothing to migrate on a
-   dump of the deployed release. The backend's `erasure_register` job runs at startup: it deletes every registered account row
-   again, with every module's part, and the account's Keycloak user (REQ-DATA-048). Wait for the
-   backend log line `Erasure register: … deleted again` and for
-   `basetool_erasure_register_pending_count` to read `0` (or
-   `SELECT count(*) FROM erased_account e JOIN app_user u ON u.id = e.id` to answer `0`), then
-   start the rest:
+   dump of the installed release. The backend's `erasure_register` job runs at startup: it deletes every registered account row
+   again, with every module's part, and the account's Keycloak user (REQ-DATA-048). It is done when all
+   three hold; `basetool_erasure_register_pending_count` alone proves nothing, since it starts at `0`:
 
    ```bash
-   ${SYSTEMCTL} start ingest.service frontend.service
+   # the container is new at every start, so its log is this start's: the first line, none of the second
+   ${PODMAN} logs backend 2>&1 | grep -E 'Erasure register:|Re-applying the deletion of account'
+   reg 'SELECT count(*) FROM erased_account e JOIN app_user u ON u.id = e.id'   # 0
    ```
+
+   On `Re-applying the deletion of account … failed`, fix the cause in that log line, `restart
+   backend.service` and check again. Then start the rest, behind the health gate:
+
+   ```bash
+   sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply      # with --force where step 5 needed it
+   ```
+
+   Expected: `deploy successful`. A failure rolls nothing back: fix the unit it names and repeat it.
 
 8. **Verify and clean up.** Compare the Flyway row count and latest version, and the realm's
    users/clients, against what you expect; confirm the `redis-requires-auth` and blackbox probes
-   are green in Grafana. Then `rm -rf /var/lib/basetool/backup/restore` — it holds plaintext secrets and
-   PII. Only now start the timers again: `systemctl start basetool-deploy.timer basetool-backup.timer`.
+   are green in Grafana. Then
+   `rm -rf /var/lib/basetool/backup/{restore,newest,erased-accounts.current.txt,erased-accounts.old.txt}` — they hold plaintext
+   secrets and PII. Only now enable the timers again: `systemctl enable --now basetool-deploy.timer basetool-backup.timer`.
+   The next tick deploys what `:stable` names. To stay on the restored release, promote it first.
 
 Sessions are not restored, so every member logs in again; that is expected.
+
+### Giving the restore up
+
+No deploy starts anything while the timers are disabled, so take the time for the order. From step 5 on
+the hold refuses one as well; a restore given up before that has no hold. **A reboot does start the
+services**, with or without the hold, and once step 6 has begun that puts accounts erased after the
+snapshot online again. After a reboot stop the four services of step 5 at once and go on with the item
+below you were at. In a new shell set the variables from above, `R` (step 1) and `ERASED` and `reg`
+(step 6) again.
+
+1. **Finish step 6 if it has dropped a database.** The data from before is gone, so every release from
+   here on runs on the snapshot's.
+2. **Check that `basetool.env`, the secrets and the ACLs fit the release that is to run.** Step 2 put the
+   snapshot's in place.
+3. **Install the release that is to run**, unless it is the one the host records: after a *failed*
+   `--install-only` that is still the release from before the restore, after a *successful* one the
+   installed one. Add `--force` where a refusal asks for it:
+   `sudo -u deploy /opt/basetool/scripts/deploy.sh --tag <version> --install-only`.
+4. **If step 6 has begun, do the whole of step 7 now, before anything else starts.** The databases hold
+   every account deleted after the snapshot again, and `--reapply` puts the frontend online. Step 7 ends
+   with that `--reapply`. The backend may migrate the databases first when the release is newer than the
+   snapshot.
+   If step 6 has *not* begun, only `sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply` is left.
+5. **Do step 8**: delete `restore`, `newest`, `erased-accounts.current.txt` and `erased-accounts.old.txt`,
+   which hold secrets and personal data, and enable the timers.
 
 ### Rotate secrets after a compromise-driven restore
 

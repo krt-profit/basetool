@@ -147,14 +147,52 @@ public record P4kBlueprintDto(
       @JsonIgnore @NotNull Set<String> unread)
       implements P4kPartlyRead {
 
+    /** The {@code kind} of a selection. */
+    public static final String SELECT = "select";
+
+    /** The {@code kind} of a resource line. */
+    public static final String RESOURCE = "resource";
+
+    /** The {@code kind} of an item line. */
+    public static final String ITEM = "item";
+
+    /** The length of the column that stores a slot. */
+    private static final int SLOT_LENGTH = 255;
+
     /** Takes the unread values as they are; a part read from a correction has none. */
     public CostLine {
       unread = Set.copyOf(Objects.requireNonNullElse(unread, Set.of()));
     }
 
     /**
+     * Returns what a craft takes of a resource.
+     *
+     * @return the quantity in SCU with its multiplier, or {@code null} without one and for one
+     *     beyond the range of its column
+     */
+    @Nullable
+    public Double craftScu() {
+      return quantityScu == null ? null : P4kQuantities.product(quantityScu, multiplier());
+    }
+
+    /**
+     * Returns how many units a craft takes of an item.
+     *
+     * @return the units with their multiplier, or {@code null} without any and for a number beyond
+     *     the range of its column
+     */
+    @Nullable
+    public Integer craftUnits() {
+      return quantityUnits == null ? null : P4kQuantities.units(quantityUnits, multiplier());
+    }
+
+    private double multiplier() {
+      return quantityMultiplier == null ? 1.0d : quantityMultiplier;
+    }
+
+    /**
      * Whether the line and those below it are all there, each has a kind and each resource and item
-     * line the GUID of what it costs.
+     * line the GUID of what it costs, and a column can hold each value.
      *
      * @return {@code false} when a value of one of them is unread
      */
@@ -162,11 +200,17 @@ public record P4kBlueprintDto(
       boolean named =
           switch (kind) {
             case null -> false;
-            case "resource" -> P4kGuids.parse(resourceGuid) != null;
-            case "item" -> P4kGuids.parse(itemGuid) != null;
+            case RESOURCE -> P4kGuids.parse(resourceGuid) != null;
+            case ITEM -> P4kGuids.parse(itemGuid) != null;
             default -> true;
           };
+      boolean fits =
+          (slot == null || slot.length() <= SLOT_LENGTH)
+              && (quantityScu == null || craftScu() != null)
+              && (quantityUnits == null || craftUnits() != null)
+              && (position == null || position.isPlace());
       return named
+          && fits
           && unread.isEmpty()
           && P4kBlueprintDto.whole(options, CostLine::whole)
           && P4kBlueprintDto.whole(modifiers, Modifier::whole);
@@ -186,7 +230,24 @@ public record P4kBlueprintDto(
       @Nullable Integer tierIndex,
       @Nullable String root,
       @Nullable Integer rootIndex,
-      @Nullable List<Integer> options) {}
+      @Nullable List<Integer> options) {
+
+    /** The {@code root} of the mandatory cost. */
+    public static final String MANDATORY = "mandatory";
+
+    /** The {@code root} of an optional cost. */
+    public static final String OPTIONAL = "optional";
+
+    private boolean isPlace() {
+      return isIndex(tierIndex)
+          && isIndex(rootIndex)
+          && (options == null || options.stream().allMatch(Position::isIndex));
+    }
+
+    private static boolean isIndex(@Nullable Integer index) {
+      return index == null || index >= 0;
+    }
+  }
 
   /**
    * One stat modifier of a cost line.
@@ -229,6 +290,12 @@ public record P4kBlueprintDto(
       @Nullable Double atEnd,
       @JsonIgnore @NotNull Set<String> unread)
       implements P4kPartlyRead {
+
+    /** The {@code kind} of a range whose values multiply the stat. */
+    public static final String MULTIPLIER = "multiplier";
+
+    /** The {@code kind} of a range whose values add to the stat. */
+    public static final String ADDITIVE = "additive";
 
     /** Takes the unread values as they are; a part read from a correction has none. */
     public Range {

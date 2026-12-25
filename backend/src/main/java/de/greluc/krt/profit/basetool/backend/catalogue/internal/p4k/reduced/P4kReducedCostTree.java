@@ -21,13 +21,17 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,13 +51,14 @@ final class P4kReducedCostTree {
   /** The graph the walk covers, named when it refuses the catalogue. */
   private static final String COST_TREE = "The cost tree of a blueprint tier";
 
-  private static final String MANDATORY = "mandatory";
-  private static final String OPTIONAL = "optional";
+  private static final String MANDATORY = P4kBlueprintDto.Position.MANDATORY;
+  private static final String OPTIONAL = P4kBlueprintDto.Position.OPTIONAL;
   private static final String OPTIONS = "options";
   private static final String MODIFIERS = "modifiers";
   private static final String RANGES = "ranges";
   private static final String POSITION = "position";
   private static final String ROOT = "root";
+  private static final String TIER_INDEX = "tierIndex";
   private static final String DEBUG_NAME = "debugName";
   private static final String SOURCE_TEXT = "sourceText";
 
@@ -83,14 +88,14 @@ final class P4kReducedCostTree {
     }
 
     /**
-     * A link; one that names no record is a value of its form, so only its text decides.
+     * A link; one that says it leads to no record is a value of its form.
      *
      * @param name the field's and the component's name
      * @return the field
      */
     @NotNull
     static Field link(@NotNull String name) {
-      return new Field(name, name, Function.identity());
+      return new Field(name, name, cell -> P4kReducedCells.isNoLink(cell) ? null : cell);
     }
 
     /**
@@ -98,10 +103,13 @@ final class P4kReducedCostTree {
      *
      * @param part the part's cell
      * @param paths the unreadable cells of the part
-     * @return {@code true} when it or a cell inside cannot be read or has another form
+     * @param required whether the part has to state the field
+     * @return {@code true} when it or a cell inside cannot be read or has another form, and for a
+     *     required field the part lacks
      */
-    boolean isUnread(@Nullable JsonNode part, @NotNull Set<String> paths) {
-      return paths.stream().anyMatch(path -> P4kReducedCells.isWithin(path, "." + name))
+    boolean isUnread(@Nullable JsonNode part, @NotNull Set<String> paths, boolean required) {
+      return (required && P4kReducedCells.child(part, name).isMissingNode())
+          || paths.stream().anyMatch(path -> P4kReducedCells.isWithin(path, "." + name))
           || P4kReducedCells.isUnusable(P4kReducedCells.child(part, name), reader);
     }
   }
@@ -133,12 +141,15 @@ final class P4kReducedCostTree {
           Field.number("atStart"),
           Field.number("atEnd"));
 
-  /** The fields of a cost's position. */
-  private static final List<Field> PLACE = List.of(Field.integer("tierIndex"));
-
-  /** The fields of the root in a cost's position. */
-  private static final List<Field> PLACE_ROOT =
-      List.of(Field.text("type", "type"), Field.integer("index"));
+  /** The components a cost's {@code meaning} has to state, by the kind of the line. */
+  private static final Map<String, Set<String>> OF_KIND =
+      Map.of(
+          P4kBlueprintDto.CostLine.SELECT,
+          Set.of("count", "slot", OPTIONS),
+          P4kBlueprintDto.CostLine.RESOURCE,
+          Set.of("resourceGuid", "quantityScu", "minQuality"),
+          P4kBlueprintDto.CostLine.ITEM,
+          Set.of("itemGuid", "quantityUnits", "minQuality"));
 
   /** The costs of the tier by position. */
   private final Map<JsonNode, JsonNode> costs = new HashMap<>();
@@ -175,11 +186,11 @@ final class P4kReducedCostTree {
     List<P4kBlueprintDto.CostLine> optional = tree.lines(row.get(OPTIONAL));
     JsonNode position = P4kReducedCells.value(row.get(MANDATORY));
     P4kBlueprintDto.CostLine mandatory = tree.line(position);
-    Set<String> unread = unread(row, List.of(), OPTIONAL);
+    Set<String> unread = unread(row, List.of(), OPTIONAL, _ -> true);
     if (mandatory == null
         && (position.isObject()
             || P4kReducedCells.isNoObject(row.get(MANDATORY))
-            || P4kReducedCells.isNoList(row.get(COSTS)))) {
+            || isNoList(row, COSTS))) {
       unread.add(MANDATORY);
     }
     P4kBlueprintDto.Tier tier =
@@ -193,6 +204,25 @@ final class P4kReducedCostTree {
         ? tier
         : new P4kBlueprintDto.Tier(
             tier.craftTimeSeconds(), mandatory, optional, P4kValueOrigin.ENCRYPTED, unread);
+  }
+
+  /**
+   * Marks a tier whose place among the tiers of its blueprint is unknown, so nothing takes its
+   * craft time or its costs for those of a certain tier.
+   *
+   * @param tier the tier
+   * @return the tier, unread
+   */
+  @NotNull
+  static P4kBlueprintDto.Tier withoutPlace(@NotNull P4kBlueprintDto.Tier tier) {
+    Set<String> unread = new HashSet<>(tier.unread());
+    unread.add(TIER_INDEX);
+    return new P4kBlueprintDto.Tier(
+        P4kSourced.missing(P4kGap.UNREADABLE),
+        tier.mandatory(),
+        tier.optional(),
+        P4kValueOrigin.ENCRYPTED,
+        unread);
   }
 
   /**
@@ -225,13 +255,15 @@ final class P4kReducedCostTree {
     final List<P4kBlueprintDto.CostLine> options = lines(meaning.get(OPTIONS));
     walk.leave(position);
     JsonNode context = P4kReducedCells.value(cost.get("context"));
-    Set<String> unread = unread(cost.get("meaning"), MEANING, OPTIONS);
-    unread.addAll(unread(cost.get("context"), CONTEXT, MODIFIERS));
+    String kind = P4kReducedCells.text(meaning.get("type"));
+    Set<String> stated = kind == null ? Set.of() : OF_KIND.getOrDefault(kind, Set.of());
+    Set<String> unread = unread(cost.get("meaning"), MEANING, OPTIONS, stated::contains);
+    unread.addAll(unread(cost.get("context"), CONTEXT, MODIFIERS, _ -> true));
     if (isUnreadPlace(position)) {
       unread.add(POSITION);
     }
     return new P4kBlueprintDto.CostLine(
-        P4kReducedCells.text(meaning.get("type")),
+        kind,
         P4kReducedCells.integer(meaning.get("count")),
         P4kReducedCells.text(P4kReducedCells.child(meaning.get(DEBUG_NAME), SOURCE_TEXT)),
         options,
@@ -260,24 +292,26 @@ final class P4kReducedCostTree {
       options.add(P4kReducedCells.integer(option));
     }
     return new P4kBlueprintDto.Position(
-        P4kReducedCells.integer(position.get("tierIndex")),
+        P4kReducedCells.integer(position.get(TIER_INDEX)),
         P4kReducedCells.text(root.get("type")),
         P4kReducedCells.integer(root.get("index")),
         options);
   }
 
   /**
-   * Whether a cost position holds a value the import cannot use.
+   * Whether a cost position lacks a value or holds one the import cannot use.
    *
    * @param position the position
-   * @return {@code true} when a cell of it cannot be read or has another form
+   * @return {@code true} without a readable tier index, root, root index of an optional cost or
+   *     list of option indices
    */
   private static boolean isUnreadPlace(@NotNull JsonNode position) {
-    return !P4kReducedCells.unreadable(position, "").isEmpty()
-        || !unread(position, PLACE, OPTIONS).isEmpty()
-        || !unread(position.get(ROOT), PLACE_ROOT, null).isEmpty()
-        || P4kReducedCells.elements(position.get(OPTIONS)).stream()
-            .anyMatch(option -> P4kReducedCells.isUnusable(option, P4kReducedCells::integer));
+    P4kBlueprintDto.Position place = position(position);
+    return place.tierIndex() == null
+        || place.root() == null
+        || (OPTIONAL.equals(place.root()) && place.rootIndex() == null)
+        || !P4kReducedCells.value(position.get(OPTIONS)).isArray()
+        || Objects.requireNonNull(place.options()).contains(null);
   }
 
   /**
@@ -306,7 +340,7 @@ final class P4kReducedCostTree {
     return new P4kBlueprintDto.Modifier(
         P4kReducedCells.link(modifier.get("propertyGuid")),
         parts(modifier.get(RANGES), P4kReducedCostTree::range),
-        unread(modifier, MODIFIER, RANGES));
+        unread(modifier, MODIFIER, RANGES, _ -> true));
   }
 
   @NotNull
@@ -317,7 +351,7 @@ final class P4kReducedCostTree {
         P4kReducedCells.number(range.get("endQuality")),
         P4kReducedCells.number(range.get("atStart")),
         P4kReducedCells.number(range.get("atEnd")),
-        unread(range, RANGE, null));
+        unread(range, RANGE, null, _ -> true));
   }
 
   /**
@@ -333,11 +367,16 @@ final class P4kReducedCostTree {
     List<T> parts = new ArrayList<>();
     for (JsonNode element : P4kReducedCells.elements(list)) {
       parts.add(
-          P4kReducedCells.isNoObject(element)
-              ? null
-              : reader.apply(P4kReducedCells.value(element)));
+          P4kReducedCells.value(element).isObject()
+              ? reader.apply(P4kReducedCells.value(element))
+              : null);
     }
     return parts;
+  }
+
+  private static boolean isNoList(@Nullable JsonNode part, @NotNull String name) {
+    JsonNode list = P4kReducedCells.child(part, name);
+    return list.isMissingNode() || P4kReducedCells.isNoList(list);
   }
 
   /**
@@ -347,19 +386,27 @@ final class P4kReducedCostTree {
    * @param node the cell the part is read from, or {@code null}
    * @param fields the fields of the part
    * @param list the field and component of the part's list, or {@code null}
+   * @param required tells which components the part has to state
    * @return the components, all of them when the part itself cannot be read
    */
   @NotNull
   private static Set<String> unread(
-      @Nullable JsonNode node, @NotNull List<Field> fields, @Nullable String list) {
+      @Nullable JsonNode node,
+      @NotNull List<Field> fields,
+      @Nullable String list,
+      @NotNull Predicate<String> required) {
     boolean none = P4kReducedCells.isNoObject(node);
     Set<String> paths = P4kReducedCells.unreadable(node, "");
     Set<String> unread =
         fields.stream()
-            .filter(field -> none || field.isUnread(node, paths))
+            .filter(field -> none || field.isUnread(node, paths, required.test(field.component())))
             .map(Field::component)
             .collect(Collectors.toCollection(HashSet::new));
-    if (list != null && (none || P4kReducedCells.isNoList(P4kReducedCells.child(node, list)))) {
+    if (list != null
+        && (none
+            || (required.test(list)
+                ? isNoList(node, list)
+                : P4kReducedCells.isNoList(P4kReducedCells.child(node, list))))) {
       unread.add(list);
     }
     return unread;
