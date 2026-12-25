@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The trade-route module's part of the account merge: the saved routes, the shared routes, the
@@ -62,6 +64,7 @@ class TradeRouteUserReassignment extends OwnedRowsReassignment
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public void prepareMerge(@NotNull UUID source, @NotNull UUID target) {
     locks.lock(List.of(source, target));
   }
