@@ -3304,7 +3304,8 @@ UEX row linked to it stays usable.
   as in the APPLY.
 - [x] An APPLY stores the name of an object's jurisdiction in English and German, and a changed one is
   a `CHANGED` row. A name the catalogue does not give keeps the stored one while the object keeps its
-  jurisdiction, and clears it once the object has another.
+  jurisdiction, and clears it once the object has another. One it cannot read is reported in both
+  cases.
 - [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
   jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
   row.

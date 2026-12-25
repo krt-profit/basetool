@@ -491,6 +491,36 @@ class P4kStarmapImportTest {
   }
 
   @Test
+  void anUnreadableNameOfAnotherJurisdiction_clearsTheStoredOne_andIsReported_inAPreviewToo() {
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled())), false);
+    String unnamed = "jurisdictions/krt/unnamed";
+    ObjectNode moved = profiled();
+    jurisdiction(moved, unnamed);
+    ObjectNode root = withAmenities(moved);
+    P4kReducedRecords.rows(root, JURISDICTIONS)
+        .addObject()
+        .put("guid", guidOf(unnamed))
+        .set("name", P4kCells.withState("unreadable"));
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+
+    List<P4kImportChange> previewed = runs.previewWithReport(catalogue).changes();
+    UUID runId = runs.apply(catalogue, false).runId();
+
+    assertThat(stored(PLANET).getJurisdictionName()).isNull();
+    assertThat(stored(PLANET).getJurisdictionNameDe()).isNull();
+    List<Tuple> expected =
+        List.of(
+            tuple(P4kChangeType.CHANGED, "jurisdiction", "krtlaw", "unnamed"),
+            tuple(P4kChangeType.CHANGED, "jurisdiction_name", "Krt Law", null),
+            tuple(P4kChangeType.CHANGED, "jurisdiction_name_de", "Krt Recht", null),
+            tuple(P4kChangeType.UNKNOWN_VALUE, "jurisdiction_name", null, "unreadable"),
+            tuple(P4kChangeType.UNKNOWN_VALUE, "jurisdiction_name_de", null, "unreadable"));
+    assertThat(planetRows(P4kImportRuns.report(changeRepository, runId)))
+        .containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(planetRows(previewed)).containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  @Test
   void aJurisdictionWithoutAGermanName_storesTheEnglishOneAlone() {
     runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled())), false);
     ObjectNode root = withAmenities(profiled());

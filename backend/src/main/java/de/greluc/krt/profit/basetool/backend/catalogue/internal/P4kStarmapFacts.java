@@ -222,16 +222,21 @@ final class P4kStarmapFacts {
         column,
         stored,
         setter,
-        (record, row) -> {
-          P4kStarmapProfile profile = record.profile();
-          P4kSourced<String> name = stated.apply(profile);
-          String jurisdiction = profile.jurisdiction().value();
-          return name.keepsStored()
-                  && jurisdiction != null
-                  && !jurisdiction.equals(row.getJurisdiction())
-              ? P4kSourced.absent()
-              : name;
-        },
-        Function.identity());
+        record -> stated.apply(record.profile()),
+        Function.identity(),
+        P4kStarmapFacts::changesJurisdiction);
+  }
+
+  /**
+   * Whether a record states another jurisdiction than the object has.
+   *
+   * @param record the record
+   * @param row the object before its jurisdiction is written
+   * @return {@code false} as well when the record gives none
+   */
+  private static boolean changesJurisdiction(
+      @NotNull P4kStarmapObjectDto record, @NotNull StarmapObject row) {
+    String jurisdiction = record.profile().jurisdiction().value();
+    return jurisdiction != null && !jurisdiction.equals(row.getJurisdiction());
   }
 }
