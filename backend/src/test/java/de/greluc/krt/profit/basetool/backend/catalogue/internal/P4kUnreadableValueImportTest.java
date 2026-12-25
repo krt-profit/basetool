@@ -45,6 +45,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -385,6 +386,26 @@ class P4kUnreadableValueImportTest {
         .containsExactlyElementsOf(before);
     assertThat(columns.stream().map(column -> new Column("ship_type", column, guid).isAttested()))
         .containsOnly(false);
+  }
+
+  @Test
+  void aShipKeepsItsCargo_whenTheColumnCannotHoldTheNewOne() {
+    ShipType titan = new ShipType();
+    titan.setName("Avenger Titan");
+    titan.setClassName("AEGS_Avenger_Titan");
+    shipTypeRepository.save(titan);
+    UUID guid = P4kTestCatalogues.PLAYER_SHIP;
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    Column scu = new Column("ship_type", "scu", guid);
+    final String before = scu.value();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.cargo(root, guid)
+        .set("scu", JsonMapper.shared().readTree(P4kCells.cell("1e9")));
+
+    assertReported(root, guid, "scu");
+
+    assertThat(scu.value()).isNotNull().isEqualTo(before);
+    assertThat(scu.isAttested()).isFalse();
   }
 
   @Test

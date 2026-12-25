@@ -75,6 +75,7 @@ class P4kCorrectedRecipeImportTest {
   private P4kImportRuns runs;
   private Blueprint blueprint;
   private P4kBlueprintRecipe before;
+  private List<P4kBlueprintRecipe.Return> returnsBefore;
   private ObjectNode root;
 
   @BeforeEach
@@ -86,6 +87,7 @@ class P4kCorrectedRecipeImportTest {
     blueprintRepository.save(blueprint);
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     before = Objects.requireNonNull(P4kBlueprintRecipe.stored(blueprint));
+    returnsBefore = P4kBlueprintRecipe.storedReturns(blueprint);
     root = P4kTestCatalogues.tree();
   }
 
@@ -275,6 +277,122 @@ class P4kCorrectedRecipeImportTest {
     P4kCorrection correction = correct("tiers[0].optional[0].quantityScu", null, "0.09");
 
     assertRefused(correction, apply());
+    assertThat(returnsBefore).isNotEmpty();
+    assertThat(P4kBlueprintRecipe.storedReturns(blueprint)).isEqualTo(returnsBefore);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", ",\"origin\":\"UNENCRYPTED\""})
+  void aTierACorrectionReplaces_staysOutOfThePublicExchange_whateverOriginItStates(
+      @NotNull String origin) {
+    casing().set("quantityScu", unreadable());
+    P4kCorrection correction = correct("tiers", 0, tierJson(origin));
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(quantities()).containsExactly(SCU);
+    assertThat(recipeOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aReplacedTierWithAnotherCraftTime_whichNothingReads_opensItsCase() {
+    P4kCorrection correction =
+        correct(
+            "tiers",
+            0,
+            tierJson(",\"craftTimeSeconds\":{\"value\":77,\"origin\":\"UNENCRYPTED\"}"));
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void aLineACorrectionReplacesInAReadableTier_staysOutOfThePublicExchange() {
+    P4kCorrection correction =
+        correct(ROOT + ".options[0].options", 0, lineJson("resource", String.valueOf(SCU)));
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(quantities()).contains(SCU);
+    assertThat(recipeOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aQuantityTheExportLeavesOut_isSuppliedByACorrection_andStaysOutOfThePublicExchange() {
+    casing().set("quantityScu", P4kCells.withState("absent"));
+    P4kCorrection correction = correct(CASING + ".quantityScu", null, String.valueOf(SCU));
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(quantities()).contains(SCU);
+    assertThat(recipeOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aCorrectedQuantityOfAReadableTier_keepsTheRecipesOrigin() {
+    P4kCorrection correction = correct(CASING + ".quantityScu", null, String.valueOf(SCU));
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(recipeOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {CASING + ".kind", ROOT + ".options[0].modifiers[0].ranges[0].kind"})
+  void aKindTheImportDoesNotKnow_opensTheCorrectionsCase(@NotNull String path) {
+    P4kCorrection correction = correct(path, null, "\"Resource\"");
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void aReplacedLineOfAKindTheImportDoesNotKnow_opensItsCase() {
+    P4kCorrection correction =
+        correct(ROOT + ".options[0].options", 0, lineJson("Resource", String.valueOf(SCU)));
+
+    assertRefused(correction, apply());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"\"NaN\"", "\"Infinity\"", "1e400"})
+  void aQuantityThatIsNotFinite_opensTheCorrectionsCase(@NotNull String value) {
+    P4kCorrection correction = correct(CASING + ".quantityScu", null, value);
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void moreUnitsThanTheirColumnHolds_openTheCorrectionsCase() {
+    P4kCorrection correction =
+        correct(
+            ROOT + ".options[0].options",
+            0,
+            "{\"kind\":\"item\",\"itemGuid\":%s,\"quantityUnits\":2000000000,\"quantityMultiplier\":2}"
+                .formatted(casingResource()));
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void aNegativePlaceOfALine_opensTheCorrectionsCase() {
+    P4kCorrection correction = correct(ROOT + ".options[0].position.tierIndex", null, "-1");
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void moreUnitsInTheExportThanTheirColumnHolds_keepTheRecipe() {
+    casing().put("type", "item").put("quantityUnits", 2_000_000_000).putNull("minQuality");
+    casing().set("itemGuid", casing().get("resourceGuid"));
+    P4kReducedRecords.context(P4kReducedRecords.cost(tier(), 0, 0)).put("quantityMultiplier", 2);
+
+    apply();
+
+    assertThat(stored()).isEqualTo(before);
+    assertThat(recipeOrigin()).isNull();
   }
 
   @Test
@@ -477,5 +595,24 @@ class P4kCorrectedRecipeImportTest {
         .map(ObjectNode.class::cast)
         .findFirst()
         .orElseThrow();
+  }
+
+  /**
+   * Builds a tier with the casing as its only slot.
+   *
+   * @param more further fields of the tier, each with a leading comma
+   * @return the tier as JSON
+   */
+  @NotNull
+  private String tierJson(@NotNull String more) {
+    return ("{\"mandatory\":{\"kind\":\"select\",\"count\":1,\"options\":[{\"kind\":\"select\","
+            + "\"slot\":\"CASING\",\"count\":1,\"options\":[%s]}]}%s}")
+        .formatted(lineJson("resource", String.valueOf(SCU)), more);
+  }
+
+  @NotNull
+  private String lineJson(@NotNull String kind, @NotNull String quantity) {
+    return "{\"kind\":\"%s\",\"resourceGuid\":%s,\"quantityScu\":%s}"
+        .formatted(kind, casingResource(), quantity);
   }
 }

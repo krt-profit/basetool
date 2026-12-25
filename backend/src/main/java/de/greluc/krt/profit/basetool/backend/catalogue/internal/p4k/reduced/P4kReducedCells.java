@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -214,12 +215,12 @@ final class P4kReducedCells {
    *
    * @param node the node, or {@code null}
    * @return the GUIDs in stored order, a dangling link read as {@code null}, as {@link
-   *     #sourcedList} reads a list; a link whose text is no GUID makes the list unreadable
+   *     #sourcedList} reads a list; an entry of another form makes the list unreadable
    */
   @NotNull
   static P4kSourced<List<String>> sourcedLinks(@Nullable JsonNode node) {
     P4kSourced<List<String>> links = sourcedList(node, P4kReducedCells::link);
-    return links.value() != null && elements(node).stream().anyMatch(P4kReducedCells::isBrokenLink)
+    return links.value() != null && elements(node).stream().anyMatch(P4kReducedCells::isNoLink)
         ? P4kSourced.missing(P4kGap.UNREADABLE)
         : links;
   }
@@ -237,8 +238,39 @@ final class P4kReducedCells {
         .map(guids -> guids.stream().anyMatch(Objects::isNull) ? null : guids);
   }
 
-  private static boolean isBrokenLink(@NotNull JsonNode node) {
-    return text(linkGuid(node)) != null && link(node) == null;
+  /**
+   * Whether a cell holds something other than a record link.
+   *
+   * @param node the cell, or {@code null}
+   * @return {@code false} for a link with a GUID, a dangling link, a non-record tag and a value the
+   *     source leaves out
+   */
+  static boolean isNoLink(@Nullable JsonNode node) {
+    return gap(node) == P4kGap.UNREADABLE && link(node) == null && !namesNoRecord(node);
+  }
+
+  /**
+   * Whether a link says itself that it leads to no record.
+   *
+   * @param node the node, or {@code null}
+   * @return {@code true} for a link whose {@code status} is another than {@code present}, one that
+   *     states no GUID and no status, and a tag of another kind than {@code record}
+   */
+  private static boolean namesNoRecord(@Nullable JsonNode node) {
+    JsonNode value = value(node);
+    if (!value.isObject()) {
+      return false;
+    }
+    JsonNode kind = value.path(KIND);
+    if (kind.isString()) {
+      return !RECORD.equals(kind.stringValue())
+          || gap(value.get(VALUE)) == P4kGap.UNSTATED
+          || namesNoRecord(value.get(VALUE));
+    }
+    JsonNode status = value.path(STATUS);
+    return status.isString()
+        ? !PRESENT.equals(status.stringValue())
+        : status.isMissingNode() && gap(value.get(GUID)) == P4kGap.UNSTATED;
   }
 
   /**
@@ -550,7 +582,7 @@ final class P4kReducedCells {
    *
    * @param node the node, or {@code null}
    * @return the GUID and the origin of the cell holding it; the absent value for no link, a
-   *     dangling link and a non-record tag, {@link P4kGap#UNREADABLE} for a text that is no GUID
+   *     dangling link and a non-record tag, {@link P4kGap#UNREADABLE} for a value of another form
    */
   @NotNull
   static P4kSourced<String> sourcedLink(@Nullable JsonNode node) {
@@ -558,7 +590,9 @@ final class P4kReducedCells {
     if (guid != null) {
       return sourcedGuid(guid);
     }
-    return value(node).isObject() ? P4kSourced.absent() : P4kSourced.missing(gap(node));
+    return isNoLink(node) || !value(node).isObject()
+        ? P4kSourced.missing(gap(node))
+        : P4kSourced.absent();
   }
 
   /**
@@ -659,13 +693,15 @@ final class P4kReducedCells {
    * value}} or {@code {type, finite}}).
    *
    * @param node the node, or {@code null}
-   * @return the number, or {@code null} when absent, non-finite or not a number
+   * @return the number, or {@code null} when absent, non-finite, beyond the range of a {@code
+   *     double} or not a number
    */
   @Nullable
   static Double number(@Nullable JsonNode node) {
     JsonNode value = value(node);
     if (value.isNumber()) {
-      return finite(value.doubleValue());
+      OptionalDouble number = value.doubleValueOpt();
+      return number.isPresent() ? finite(number.getAsDouble()) : null;
     }
     if (value.isString()) {
       try {

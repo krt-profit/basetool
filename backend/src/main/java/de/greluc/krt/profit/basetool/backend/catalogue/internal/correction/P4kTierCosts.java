@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import java.util.List;
+import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Tells what a correction does to the costs of a blueprint's tier, which the import stores whole or
@@ -30,7 +32,6 @@ import org.jetbrains.annotations.NotNull;
 final class P4kTierCosts {
 
   private static final String TIERS = "tiers";
-  private static final String CRAFT_TIME = "craftTimeSeconds";
 
   /** Non-instantiable holder of static helpers. */
   private P4kTierCosts() {}
@@ -60,30 +61,38 @@ final class P4kTierCosts {
   }
 
   /**
-   * Whether the import can store what a correction changes in the tier it reaches.
+   * Whether the import can store what corrections change in the tier one of them reaches.
    *
+   * @param raw the record as the catalogue lists it
    * @param record a corrected record that still holds every tier
    * @param correction the correction
-   * @return {@code false} when the tier gives no recipe and for the craft time inside a tier, which
-   *     nothing reads; {@code true} for a correction outside the tiers and for the removal of one
+   * @return {@code false} when the tier gives no recipe, holds a gap the catalogue's does not
+   *     ({@link P4kTierGaps}) or has another craft time, which nothing reads inside a tier; {@code
+   *     true} for a correction outside the tiers and for the removal of one
    */
-  static boolean storable(@NotNull Record record, @NotNull P4kPlannedCorrection correction) {
+  static boolean storable(
+      @NotNull Record raw, @NotNull Record record, @NotNull P4kPlannedCorrection correction) {
     List<P4kCorrectionPath.Segment> segments = correction.path().segments();
     if (!(record instanceof P4kBlueprintDto)
         || !segments.getFirst().component().equals(TIERS)
         || removesTier(correction)) {
       return true;
     }
-    if (correction.path().place().equals(TIERS + "." + CRAFT_TIME)) {
-      return false;
-    }
-    P4kRecordPaths.Located tier =
-        P4kRecordPaths.read(
-            record,
-            new P4kCorrectionPath(segments.subList(0, 1)),
-            segments.size() == 1 ? correction.index() : null);
+    P4kCorrectionPath path = new P4kCorrectionPath(segments.subList(0, 1));
+    Integer index = segments.size() == 1 ? correction.index() : null;
+    P4kBlueprintDto.Tier tier = tier(record, path, index);
+    P4kBlueprintDto.Tier rawTier = tier(raw, path, index);
     return tier != null
-        && tier.value() instanceof P4kBlueprintDto.Tier costs
-        && costs.givesRecipe();
+        && tier.givesRecipe()
+        && rawTier != null
+        && Objects.equals(tier.craftTimeSeconds().value(), rawTier.craftTimeSeconds().value())
+        && P4kTierGaps.of(rawTier).containsAll(P4kTierGaps.of(tier));
+  }
+
+  @Nullable
+  private static P4kBlueprintDto.Tier tier(
+      @NotNull Record record, @NotNull P4kCorrectionPath path, @Nullable Integer index) {
+    P4kRecordPaths.Located located = P4kRecordPaths.read(record, path, index);
+    return located != null && located.value() instanceof P4kBlueprintDto.Tier tier ? tier : null;
   }
 }

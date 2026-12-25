@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -189,7 +190,12 @@ final class P4kReducedBlueprints {
       JsonNode presentation =
           P4kReducedCells.value(
               blueprint.recordIndex() == null ? null : presentations.get(blueprint.recordIndex()));
-      List<P4kBlueprintDto.Tier> blueprintTiers = read.stream().map(ReadTier::tier).toList();
+      boolean ordered = isOrdered(read);
+      List<P4kBlueprintDto.Tier> blueprintTiers =
+          read.stream()
+              .map(ReadTier::tier)
+              .map(tier -> ordered ? tier : P4kReducedCostTree.withoutPlace(tier))
+              .toList();
       out.add(
           new P4kBlueprintDto(
               blueprint.guid(),
@@ -209,6 +215,19 @@ final class P4kReducedBlueprints {
               dismantle(presentation.get("dismantle"))));
     }
     return out;
+  }
+
+  /**
+   * Whether the tiers of a blueprint are known by their place in its list.
+   *
+   * @param tiers the tiers, sorted by their index
+   * @return {@code true} when each states its place as its index, and for an only tier whose index
+   *     cannot be read
+   */
+  private static boolean isOrdered(@NotNull List<ReadTier> tiers) {
+    return (tiers.size() == 1 && tiers.getFirst().tierIndex() == null)
+        || IntStream.range(0, tiers.size())
+            .allMatch(place -> Long.valueOf(place).equals(tiers.get(place).tierIndex()));
   }
 
   /**

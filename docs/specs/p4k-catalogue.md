@@ -182,14 +182,22 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   an unreadable cell as well, and a ship whose base record is such a link is taken neither for a base
   nor for a variant of its own. A loadout holding a port whose item cannot be read leaves its owner's
   stored tree as it is.
+- **A number its column cannot hold** is one the import cannot read, as the cargo of a ship beyond seven
+  digits before the point; one such cell never ends the run.
 - **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
   the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
   read. A text id the text tables do not hold and a GUID that is none make an entry unreadable too.
 - **A recipe is read whole or not at all.** A value of the tier's costs that cannot be read or used, as
   a number that is not finite, a fraction of a unit or a number out of range, a cost the tier names but
-  no row states, a line without a kind, or one without the GUID of its resource or item keeps the
-  stored recipe and dismantle returns and reports both columns. The returns also need the dismantle link, the
+  no row states, a line without a kind, one without the GUID of its resource or item, or one whose
+  quantity times its multiplier, slot or place its column cannot hold keeps the
+  stored recipe and dismantle returns and reports both columns. So does a field its row lacks: every
+  part of the tier has to state the fields of its kind, a selection its count, name and options, a
+  resource or item line its GUID, quantity and minimum quality; a field stated as `null` or `absent`
+  says that there is none. A stat link is a GUID, a link that says it leads to no record, or a tag; one
+  of any other form is unread. When a blueprint has several tiers and their indices do not count up
+  from 0, nobody can tell the first one, so none gives a recipe or a craft time. The returns also need the dismantle link, the
   process's efficiency and every GUID of the excluded resources. The import remembers which values are
   unread and judges the tier with its corrections, so one that supplies the last of them makes the
   recipe readable (REQ-P4K-092). A cell that feeds no value of the recipe holds nothing back.
@@ -4628,11 +4636,19 @@ nothing:
   line or the entry the export does not give, or by removing that entry. Once no value stays unread
   the recipe is stored; while one does, every correction in the tier's costs opens its case. A
   correction that spoils readable costs is left out alone; when others spoil costs the export leaves
-  unread as well, the one that supplies the unread value is left out with them. A recipe whose tier
-  the export did not give whole counts as encrypted (REQ-P4K-085), since no export confirms what the
-  correction supplied. The removal of a tier is judged on the tier that is the first one then. The
+  unread as well, the one that supplies the unread value is left out with them. A correction also
+  opens its case when the import would drop a line or a range for it: a kind the import does not know,
+  or a line without its quantity or options. A recipe whose tier the export did not give whole counts
+  as encrypted (REQ-P4K-085), since no export confirms what the correction supplied. The removal of a tier is judged on the tier that is the first one then. The
   craft time is corrected at the blueprint (`craftTimeSeconds`); nothing reads it inside a tier, so a
-  correction there opens its case.
+  correction there opens its case, as does a replaced tier that states another one.
+- **The origin of a corrected value** never comes from the correction, whatever `origin` its JSON
+  states. A value or part that replaces one of the export keeps that one's origin. One that stands
+  where the export states none, and a part without an origin of its own that is replaced as a whole,
+  as a cost line or a tier with its costs, counts as `ENCRYPTED`, and so does every origin that
+  encloses it. The recipe with such a line is therefore not public (REQ-P4K-085).
+- **A number that is not finite** is refused when the correction is made (REQ-P4K-091); one stored
+  before opens the case.
 - **The stored item** a list belongs to is the one that holds the record's GUID or moves to it in
   this run (REQ-P4K-055), so a correction reaches its entry in the run of the move. A list whose
   stored item is not the only one is left as it is.
