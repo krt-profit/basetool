@@ -19,6 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +43,7 @@ enum P4kSweepTarget {
   /** {@code game_item}: live in UEX while it has a UEX id and no UEX stamp. */
   ITEM(
       P4kKind.ITEM,
-      "GameItem",
+      GameItem.class,
       "e.className",
       "e.name",
       "(e.uexItemId IS NOT NULL AND e.uexDeletedAt IS NULL)"
@@ -44,7 +52,7 @@ enum P4kSweepTarget {
   /** {@code ship_type}. */
   SHIP(
       P4kKind.SHIP,
-      "ShipType",
+      ShipType.class,
       "e.className",
       "e.name",
       "(e.uexVehicleId IS NOT NULL AND e.uexDeletedAt IS NULL)"
@@ -53,7 +61,7 @@ enum P4kSweepTarget {
   /** {@code manufacturer}; its abbreviation stands in for a class name. */
   MANUFACTURER(
       P4kKind.MANUFACTURER,
-      "Manufacturer",
+      Manufacturer.class,
       "e.abbreviation",
       "e.name",
       "(e.uexCompanyId IS NOT NULL AND e.uexDeletedAt IS NULL)"
@@ -62,7 +70,7 @@ enum P4kSweepTarget {
   /** {@code material}: UEX keeps no stamp on commodities, so a UEX id reads as live. */
   COMMODITY(
       P4kKind.COMMODITY,
-      "Material",
+      Material.class,
       "e.scwikiKey",
       "e.name",
       "e.idCommodity IS NOT NULL"
@@ -71,7 +79,7 @@ enum P4kSweepTarget {
   /** {@code blueprint}; its SC Wiki key stands in for a class name. */
   BLUEPRINT(
       P4kKind.BLUEPRINT,
-      "Blueprint",
+      Blueprint.class,
       "e.scwikiKey",
       "e.outputName",
       "e.scwikiSyncedAt IS NOT NULL AND e.scwikiDeletedAt IS NULL"),
@@ -81,65 +89,70 @@ enum P4kSweepTarget {
    * no other source lists it.
    */
   STARMAP_OBJECT(
-      P4kKind.STARMAP_OBJECT, "StarmapObject", "e.className", "e.className", "e.id IS NULL"),
+      P4kKind.STARMAP_OBJECT, StarmapObject.class, "e.className", "e.className", "e.id IS NULL"),
 
   /** {@code shop}; its entity name stands in for a class name, and no other source lists it. */
-  SHOP(P4kKind.SHOP, "Shop", "e.entityName", "e.registryName", "e.id IS NULL"),
+  SHOP(P4kKind.SHOP, Shop.class, "e.entityName", "e.registryName", "e.id IS NULL"),
 
   /** {@code material_category}: no other source lists a resource group. */
-  RESOURCE_GROUP(P4kKind.RESOURCE_GROUP, "MaterialCategory", "e.className", "e.name", "1 = 0"),
+  RESOURCE_GROUP(P4kKind.RESOURCE_GROUP, MaterialCategory.class, "e.className", "e.name", "1 = 0"),
 
   /** {@code blueprint_category}: no other source lists a blueprint category. */
   BLUEPRINT_CATEGORY(
-      P4kKind.BLUEPRINT_CATEGORY, "BlueprintCategory", "e.className", "e.className", "1 = 0"),
+      P4kKind.BLUEPRINT_CATEGORY, BlueprintCategory.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code reputation_standing}: no other source lists a standing. */
   REPUTATION_STANDING(
-      P4kKind.REPUTATION_STANDING, "ReputationStanding", "e.className", "e.className", "1 = 0"),
+      P4kKind.REPUTATION_STANDING, ReputationStanding.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code reputation_scope}: no other source lists a scope. */
   REPUTATION_SCOPE(
-      P4kKind.REPUTATION_SCOPE, "ReputationScope", "e.className", "e.className", "1 = 0"),
+      P4kKind.REPUTATION_SCOPE, ReputationScope.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code reputation_context}: no other source lists a context. */
   REPUTATION_CONTEXT(
-      P4kKind.REPUTATION_CONTEXT, "ReputationContext", "e.className", "e.className", "1 = 0"),
+      P4kKind.REPUTATION_CONTEXT, ReputationContext.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code faction_reputation}: no other source lists a faction reputation. */
   FACTION_REPUTATION(
-      P4kKind.FACTION_REPUTATION, "FactionReputation", "e.className", "e.className", "1 = 0"),
+      P4kKind.FACTION_REPUTATION, FactionReputation.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code reputation_perk_list}: no other source lists a perk list. */
   REPUTATION_PERK_LIST(
-      P4kKind.REPUTATION_PERK_LIST, "ReputationPerkList", "e.className", "e.className", "1 = 0"),
+      P4kKind.REPUTATION_PERK_LIST,
+      ReputationPerkList.class,
+      "e.className",
+      "e.className",
+      "1 = 0"),
 
   /** {@code game_faction}: no other source lists a faction's behaviour. */
-  GAME_FACTION(P4kKind.GAME_FACTION, "GameFaction", "e.className", "e.className", "1 = 0"),
+  GAME_FACTION(P4kKind.GAME_FACTION, GameFaction.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code blueprint_pool}: no other source lists a blueprint pool. */
-  BLUEPRINT_POOL(P4kKind.BLUEPRINT_POOL, "BlueprintPool", "e.className", "e.className", "1 = 0"),
+  BLUEPRINT_POOL(
+      P4kKind.BLUEPRINT_POOL, BlueprintPool.class, "e.className", "e.className", "1 = 0"),
 
   /**
    * {@code game_contract}: no other source lists a contract; its debug name stands in for a name.
    */
-  CONTRACT(P4kKind.CONTRACT, "GameContract", "e.debugName", "e.debugName", "1 = 0"),
+  CONTRACT(P4kKind.CONTRACT, GameContract.class, "e.debugName", "e.debugName", "1 = 0"),
 
   /** {@code game_contract_scenario}: no other source lists a contract scenario. */
   CONTRACT_SCENARIO(
-      P4kKind.CONTRACT_SCENARIO, "GameContractScenario", "e.className", "e.className", "1 = 0"),
+      P4kKind.CONTRACT_SCENARIO, GameContractScenario.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code resource_type}: no other source lists a resource type. */
-  RESOURCE_TYPE(P4kKind.RESOURCE_TYPE, "ResourceType", "e.className", "e.className", "1 = 0"),
+  RESOURCE_TYPE(P4kKind.RESOURCE_TYPE, ResourceType.class, "e.className", "e.className", "1 = 0"),
 
   /** {@code cargo_loading_rule}: no other source lists a cargo loading record. */
   CARGO_LOADING_RULE(
-      P4kKind.CARGO_LOADING_RULE, "CargoLoadingRule", "e.className", "e.className", "1 = 0");
+      P4kKind.CARGO_LOADING_RULE, CargoLoadingRule.class, "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
 
-  /** The JPA entity name. */
-  @NotNull private final String entity;
+  /** The JPA entity, whose name is that of its class. */
+  @NotNull private final Class<? extends P4kKeyedRow> entity;
 
   /** The JPQL path of the class name shown in the report. */
   @NotNull private final String classNamePath;
@@ -199,7 +212,7 @@ enum P4kSweepTarget {
         + " CASE WHEN "
         + liveElsewhere
         + " THEN true ELSE false END) FROM "
-        + entity
+        + entity.getSimpleName()
         + " e WHERE e.p4kUuid IS NOT NULL";
   }
 
@@ -222,7 +235,7 @@ enum P4kSweepTarget {
   @NotNull
   String liveRowsCountQuery() {
     return "SELECT COUNT(e) FROM "
-        + entity
+        + entity.getSimpleName()
         + " e WHERE e.p4kUuid IS NOT NULL AND e.p4kDeletedAt IS NULL";
   }
 
@@ -233,7 +246,7 @@ enum P4kSweepTarget {
    */
   @NotNull
   String rowsByIdQuery() {
-    return "SELECT e FROM " + entity + " e WHERE e.id IN :ids";
+    return "SELECT e FROM " + entity.getSimpleName() + " e WHERE e.id IN :ids";
   }
 
   /**
@@ -253,7 +266,7 @@ enum P4kSweepTarget {
    */
   @NotNull
   String rowNamesQuery() {
-    return "SELECT e.id, " + namePath + " FROM " + entity + " e WHERE e.id IN :ids";
+    return "SELECT e.id, " + namePath + " FROM " + entity.getSimpleName() + " e WHERE e.id IN :ids";
   }
 
   /**
@@ -264,7 +277,7 @@ enum P4kSweepTarget {
   @NotNull
   String stampedRowsCountQuery() {
     return "SELECT COUNT(e) FROM "
-        + entity
+        + entity.getSimpleName()
         + " e WHERE e.p4kUuid IS NOT NULL AND e.p4kDeletedAt IS NOT NULL";
   }
 }

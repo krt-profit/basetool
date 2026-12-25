@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPortTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
@@ -76,8 +75,8 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /** The catalogue field reported for a port's unknown {@code visibility}. */
   private static final String VISIBILITY = "visibility";
 
-  /** The catalogue field reported for a port whose item cannot be read. */
-  private static final String ITEM_GUID = "ports.itemGuid";
+  /** The catalogue field reported for a port with a name its column does not hold. */
+  private static final String PORT_NAME = "ports.name";
 
   /** The separator between an item type and its subtype in {@code types}. */
   private static final String SUB_TYPE_SEPARATOR = ".";
@@ -118,7 +117,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /** The owners whose tree the run stores, whether it rewrote the tree or kept it. */
   private final Set<UUID> stored = new HashSet<>();
 
-  /** The owners among {@link #stored} whose tree stays because an item of it cannot be read. */
+  /** The owners among {@link #stored} whose tree stays because the catalogue's is not whole. */
   private final Set<UUID> unread = new HashSet<>();
 
   /** The ports of the trees to rewrite that are not written yet, in write order. */
@@ -247,7 +246,8 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /**
    * Reports what the import does not know about the ports of one loadout, whoever owns it, then
    * builds and, on an APPLY, queues its tree when it belongs to an owner the run knows; a repeated
-   * owner keeps its first tree, and one with a port whose item cannot be read keeps the stored one.
+   * owner keeps its first tree, and one that is not whole keeps the stored one and is reported
+   * once, with the first field that cannot be read.
    *
    * @param loadout the loadout
    */
@@ -258,25 +258,42 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     if (ownerId == null || !stored.add(ownerId)) {
       return;
     }
-    if (hasUnreadableItem(listOf(loadout.ports()))) {
-      context.getReport().unreadable(kind, record(loadout.entityGuid()), ITEM_GUID);
-      if (knownOwners.contains(ownerId)) {
-        unread.add(ownerId);
-      }
+    if (!loadout.isWhole()) {
+      keep(ownerId, loadout, loadout.unreadable().stream().findFirst().orElse(null));
       return;
     }
     Tree tree = new Tree(ownerId);
     tree.add(listOf(loadout.ports()), null);
+    if (tree.ports.stream().anyMatch(port -> !isStorable(port))) {
+      keep(ownerId, loadout, PORT_NAME);
+      return;
+    }
     counted(tree.ports.size());
     if (context.isApply()) {
       rewriteIfChanged(ownerId, tree.ports);
     }
   }
 
-  private static boolean hasUnreadableItem(@NotNull List<P4kLoadoutPortDto> ports) {
-    return ports.stream()
-        .anyMatch(port ->
-            port.itemGuid().gap() == P4kGap.UNREADABLE || hasUnreadableItem(listOf(port.ports())));
+  /**
+   * Leaves an owner's stored tree as it is.
+   *
+   * @param ownerId the owner
+   * @param loadout the loadout that is not stored
+   * @param field the field to report, {@code null} for ports that only lack one
+   */
+  private void keep(@NotNull UUID ownerId, @NotNull P4kLoadoutDto loadout, @Nullable String field) {
+    if (field != null) {
+      context.getReport().unreadable(kind, record(loadout.entityGuid()), field);
+    }
+    if (knownOwners.contains(ownerId)) {
+      unread.add(ownerId);
+    }
+  }
+
+  private static boolean isStorable(@NotNull LoadoutPortColumns port) {
+    P4kColumnLimits limits = P4kColumnLimits.of(port.getClass());
+    return limits.holds("name", port.getName())
+        && limits.holds("display_name_key", port.getDisplayNameKey());
   }
 
   /**

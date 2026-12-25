@@ -58,10 +58,10 @@ final class P4kReducedStorage {
    * @param row the row
    */
   void accept(@NotNull JsonNode row) {
-    if (isListUnreadable(row.get("locations"))) {
+    if (isListUnknown(row.get("locations"))) {
       withoutRegistration = P4kGap.UNKNOWN;
     }
-    if (isListUnreadable(row.get("locationRedirects"))) {
+    if (isListUnknown(row.get("locationRedirects"))) {
       withoutRedirect = P4kGap.UNKNOWN;
     }
     for (JsonNode cell : P4kReducedCells.elements(row.get("locations"))) {
@@ -121,8 +121,8 @@ final class P4kReducedStorage {
         : new P4kSourced<>(folded.registration(), folded.origin());
   }
 
-  private static boolean isListUnreadable(@Nullable JsonNode list) {
-    return !P4kReducedCells.value(list).isArray() && P4kReducedCells.gap(list) == P4kGap.UNREADABLE;
+  private static boolean isListUnknown(@Nullable JsonNode list) {
+    return !P4kReducedCells.value(list).isArray() && P4kReducedCells.gap(list) != P4kGap.UNSTATED;
   }
 
   /**

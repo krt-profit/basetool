@@ -912,7 +912,7 @@ class P4kReducedWeaponModesTest {
           assertThat(details.penetration()).isNull();
           assertThat(details.heat()).isNull();
         });
-    assertThat(modes.ammunition(WEAPON)).containsExactly(1L);
+    assertThat(modes.ammunition(WEAPON)).containsExactlyInAnyOrder(1L, 2L);
   }
 
   @Test

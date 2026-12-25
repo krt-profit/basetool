@@ -32,6 +32,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortTypeD
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +63,7 @@ final class P4kShipFuels {
   private static final Set<String> TANK_TYPES = Set.of(HYDROGEN_TANK, QUANTUM_TANK);
 
   /** The scale the sums are rounded to, that of {@code ship_type.scu}. */
-  private static final double SCALE = 1000.0;
+  private static final int SCALE = 3;
 
   /** Non-instantiable holder of static helpers. */
   private P4kShipFuels() {}
@@ -113,7 +115,7 @@ final class P4kShipFuels {
     if (ship == null || byShip.containsKey(ship)) {
       return;
     }
-    Sum sum = new Sum(items);
+    Sum sum = new Sum(items, !loadout.isWhole());
     sum.add(listOf(loadout.ports()));
     byShip.put(ship, sum.fuel());
   }
@@ -163,9 +165,11 @@ final class P4kShipFuels {
      * Starts the sums of one loadout.
      *
      * @param items the catalogue's items by GUID
+     * @param unknown whether the loadout is not whole
      */
-    private Sum(@NotNull Map<UUID, P4kItemDto> items) {
+    private Sum(@NotNull Map<UUID, P4kItemDto> items, boolean unknown) {
       this.items = items;
+      this.unknown = unknown;
     }
 
     /**
@@ -195,6 +199,7 @@ final class P4kShipFuels {
         return;
       }
       String type = item.type().value();
+      unknown |= item.type().keepsStored() && admitsTank(port);
       if (HYDROGEN_TANK.equals(type)) {
         take(hydrogen, item, port);
       } else if (QUANTUM_TANK.equals(type)) {
@@ -230,7 +235,9 @@ final class P4kShipFuels {
      */
     @NotNull
     private P4kShipFuel fuel() {
-      return unknown ? P4kShipFuel.UNSTATED : new P4kShipFuel(hydrogen.sum(), quantum.sum());
+      return unknown || !hydrogen.isFinite() || !quantum.isFinite()
+          ? P4kShipFuel.UNSTATED
+          : new P4kShipFuel(hydrogen.sum(), quantum.sum());
     }
 
     /**
@@ -249,7 +256,7 @@ final class P4kShipFuels {
   private static final class Fuel {
 
     /** The capacity so far in SCU. */
-    private double scu;
+    private BigDecimal scu = BigDecimal.ZERO;
 
     /** The strictest origin of the capacities so far. */
     private P4kValueOrigin origin = P4kValueOrigin.UNENCRYPTED;
@@ -264,9 +271,17 @@ final class P4kShipFuels {
      * @param tankOrigin the origin of its capacity and of the port holding it
      */
     private void add(double capacity, @NotNull P4kValueOrigin tankOrigin) {
-      scu += capacity;
+      scu = scu.add(BigDecimal.valueOf(capacity));
       origin = origin.and(tankOrigin);
       mounted = true;
+    }
+
+    private boolean isFinite() {
+      return Double.isFinite(rounded());
+    }
+
+    private double rounded() {
+      return scu.setScale(SCALE, RoundingMode.HALF_UP).doubleValue();
     }
 
     /**
@@ -277,9 +292,7 @@ final class P4kShipFuels {
      */
     @NotNull
     private P4kSourced<Double> sum() {
-      return mounted
-          ? new P4kSourced<>(Math.round(scu * SCALE) / SCALE, origin)
-          : P4kSourced.absent();
+      return mounted ? new P4kSourced<>(rounded(), origin) : P4kSourced.absent();
     }
   }
 }

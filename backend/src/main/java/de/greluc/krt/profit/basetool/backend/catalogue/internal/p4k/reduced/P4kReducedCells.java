@@ -23,11 +23,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.TreeSet;
@@ -60,6 +60,9 @@ final class P4kReducedCells {
 
   /** The field holding a typed float's value, {@code null} for a non-finite one. */
   private static final String FINITE = "finite";
+
+  /** The field naming the kind of a typed float that is not finite. */
+  private static final String NON_FINITE = "nonFinite";
 
   /** The field naming the type of a typed number or a tagged union. */
   private static final String TYPE = "type";
@@ -190,55 +193,6 @@ final class P4kReducedCells {
   }
 
   /**
-   * Reads a list whose entries only tell together what the source states.
-   *
-   * @param node the node, or {@code null}
-   * @param reader reads an entry as stored, {@code null} for one that holds no value
-   * @param <T> the entry type
-   * @return the entries in stored order with the strictest origin of the list; {@link
-   *     P4kGap#UNREADABLE} when a cell inside cannot be read, and the node's gap when it holds no
-   *     list
-   */
-  @NotNull
-  static <T> P4kSourced<List<T>> sourcedList(
-      @Nullable JsonNode node, @NotNull Function<JsonNode, @Nullable T> reader) {
-    if (!value(node).isArray()) {
-      return P4kSourced.missing(gap(node));
-    }
-    return unreadable(node, "").isEmpty()
-        ? new P4kSourced<>(elements(node).stream().<T>map(reader).toList(), strictest(node))
-        : P4kSourced.missing(P4kGap.UNREADABLE);
-  }
-
-  /**
-   * Reads a list of record links.
-   *
-   * @param node the node, or {@code null}
-   * @return the GUIDs in stored order, a dangling link read as {@code null}, as {@link
-   *     #sourcedList} reads a list; an entry of another form makes the list unreadable
-   */
-  @NotNull
-  static P4kSourced<List<String>> sourcedLinks(@Nullable JsonNode node) {
-    P4kSourced<List<String>> links = sourcedList(node, P4kReducedCells::link);
-    return links.value() != null && elements(node).stream().anyMatch(P4kReducedCells::isNoLink)
-        ? P4kSourced.missing(P4kGap.UNREADABLE)
-        : links;
-  }
-
-  /**
-   * Reads a list of GUID texts as a whole.
-   *
-   * @param node the node, or {@code null}
-   * @return the GUIDs in stored order, as {@link #sourcedList} reads a list; an entry that is no
-   *     GUID makes the list unreadable
-   */
-  @NotNull
-  static P4kSourced<List<String>> sourcedGuidList(@Nullable JsonNode node) {
-    return sourcedList(node, P4kReducedCells::guid)
-        .map(guids -> guids.stream().anyMatch(Objects::isNull) ? null : guids);
-  }
-
-  /**
    * Whether a cell holds something other than a record link.
    *
    * @param node the cell, or {@code null}
@@ -301,7 +255,7 @@ final class P4kReducedCells {
 
   /**
    * Lists the cells of a subtree the catalogue cannot read; a text under a field named for a GUID
-   * that is none counts as one.
+   * that is none and a typed number without digits count as one.
    *
    * @param node the subtree's root, or {@code null}
    * @param path the root's path
@@ -339,6 +293,8 @@ final class P4kReducedCells {
       collectUnreadable(node.get(VALUE), path, paths);
     } else if (node.isArray()) {
       node.values().forEach(element -> collectUnreadable(element, path, paths));
+    } else if (isBrokenNumber(node)) {
+      paths.add(path);
     } else {
       node.properties()
           .forEach(field -> {
@@ -381,6 +337,21 @@ final class P4kReducedCells {
    */
   static boolean isNoList(@Nullable JsonNode node) {
     return isUnusable(node, cell -> value(cell).isArray() ? cell : null);
+  }
+
+  private static boolean isBrokenNumber(@NotNull JsonNode node) {
+    return node.path(TYPE).isString() && isUnusable(node.get(FINITE), P4kReducedCells::number);
+  }
+
+  /**
+   * Whether a value is a typed number that is not finite.
+   *
+   * @param value the unwrapped value
+   * @return {@code true} for a typed number that states no digits
+   */
+  static boolean isNonFiniteNumber(@NotNull JsonNode value) {
+    return text(value.get(NON_FINITE)) != null
+        || (value.has(FINITE) && gap(value.get(FINITE)) == P4kGap.UNSTATED);
   }
 
   private static boolean isBrokenGuid(@NotNull String field, @NotNull JsonNode node) {
@@ -553,20 +524,6 @@ final class P4kReducedCells {
   }
 
   /**
-   * Reads an array of GUIDs, each element with the origin of its own cell.
-   *
-   * @param node the node, or {@code null}
-   * @return the GUIDs in stored order, each element as {@link #sourcedGuid} reads it
-   */
-  @NotNull
-  static P4kSourced<List<P4kSourced<String>>> sourcedGuids(@Nullable JsonNode node) {
-    return value(node).isArray()
-        ? new P4kSourced<>(
-            elements(node).stream().map(P4kReducedCells::sourcedGuid).toList(), strictest(node))
-        : P4kSourced.missing(gap(node));
-  }
-
-  /**
    * Reads a boolean with its origin.
    *
    * @param node the node, or {@code null}
@@ -698,27 +655,16 @@ final class P4kReducedCells {
    */
   @Nullable
   static Double number(@Nullable JsonNode node) {
-    JsonNode value = value(node);
+    JsonNode value = numeral(node);
     if (value.isNumber()) {
       OptionalDouble number = value.doubleValueOpt();
       return number.isPresent() ? finite(number.getAsDouble()) : null;
     }
-    if (value.isString()) {
-      try {
-        return finite(Double.parseDouble(value.stringValue()));
-      } catch (NumberFormatException _) {
-        return null;
-      }
+    try {
+      return value.isString() ? finite(Double.parseDouble(value.stringValue())) : null;
+    } catch (NumberFormatException _) {
+      return null;
     }
-    if (value.isObject()) {
-      if (value.has(FINITE)) {
-        return number(value.get(FINITE));
-      }
-      if (value.path(TYPE).isString() && value.has(VALUE)) {
-        return number(value.get(VALUE));
-      }
-    }
-    return null;
   }
 
   /**
@@ -745,22 +691,56 @@ final class P4kReducedCells {
   }
 
   /**
-   * Reads a whole number.
+   * Reads a whole number, digit by digit.
    *
    * @param node the node, or {@code null}
    * @return the number, or {@code null} when absent, fractional or out of range
    */
   @Nullable
   static Long whole(@Nullable JsonNode node) {
-    JsonNode value = value(node);
-    if (value.isIntegralNumber() && value.canConvertToLong()) {
-      return value.longValue();
-    }
-    Double number = number(value);
-    if (number == null || number != Math.rint(number) || Math.abs(number) >= 0x1p63) {
+    BigDecimal decimal = decimal(node);
+    try {
+      return decimal == null ? null : decimal.longValueExact();
+    } catch (ArithmeticException _) {
       return null;
     }
-    return number.longValue();
+  }
+
+  /**
+   * Reads a number in the forms {@link #number} accepts without losing a digit.
+   *
+   * @param node the node, or {@code null}
+   * @return the number, or {@code null} when absent, non-finite or not a number
+   */
+  @Nullable
+  private static BigDecimal decimal(@Nullable JsonNode node) {
+    JsonNode value = numeral(node);
+    if (value.isNumber()) {
+      return value.decimalValueOpt().orElse(null);
+    }
+    try {
+      return value.isString() ? new BigDecimal(value.stringValue()) : null;
+    } catch (NumberFormatException _) {
+      return null;
+    }
+  }
+
+  /**
+   * Unwraps a typed number down to its digits.
+   *
+   * @param node the node, or {@code null}
+   * @return the JSON number or the text; the unwrapped node when it is no typed number
+   */
+  @NotNull
+  private static JsonNode numeral(@Nullable JsonNode node) {
+    JsonNode value = value(node);
+    if (!value.isObject()) {
+      return value;
+    }
+    if (value.has(FINITE)) {
+      return numeral(value.get(FINITE));
+    }
+    return value.path(TYPE).isString() && value.has(VALUE) ? numeral(value.get(VALUE)) : value;
   }
 
   /**
@@ -833,23 +813,6 @@ final class P4kReducedCells {
     }
     List<JsonNode> out = new ArrayList<>(value.size());
     value.values().forEach(out::add);
-    return out;
-  }
-
-  /**
-   * Reads an array of texts.
-   *
-   * @param node the node, or {@code null}
-   * @return the texts in stored order, a non-text element read as {@code null}; {@code null} when
-   *     the value is no array
-   */
-  @Nullable
-  static List<String> texts(@Nullable JsonNode node) {
-    if (!value(node).isArray()) {
-      return null;
-    }
-    List<String> out = new ArrayList<>();
-    list(node).forEach(element -> out.add(text(element)));
     return out;
   }
 

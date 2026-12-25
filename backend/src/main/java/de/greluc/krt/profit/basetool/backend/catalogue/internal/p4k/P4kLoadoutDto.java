@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * One entry of {@code loadouts} (contract, "Loadouts"): the Default Loadout of a ship or an item,
@@ -30,18 +32,47 @@ import org.jetbrains.annotations.Nullable;
  * @param entityKind {@code ship}, {@code item} or a value the game adds
  * @param issues the codes of what kept part of the Loadout from being read; empty when all was read
  * @param ports the top-level ports
+ * @param gap why the ports are not usable as a whole: {@link P4kGap#UNREADABLE} when a value of
+ *     theirs cannot be read, {@link P4kGap#UNKNOWN} when one lacks a field; {@code null} when they
+ *     are whole
+ * @param unreadable the fields of the ports with a value that cannot be read, in their order
  */
 public record P4kLoadoutDto(
     @Nullable String entityGuid,
     @Nullable String entityKind,
     @Nullable List<String> issues,
-    @Nullable List<P4kLoadoutPortDto> ports) {
+    @Nullable List<P4kLoadoutPortDto> ports,
+    @Nullable P4kGap gap,
+    @NotNull @Unmodifiable List<String> unreadable) {
 
   /** The {@code entityKind} of a ship's loadout. */
   public static final String SHIP = "ship";
 
   /** The {@code entityKind} of an item's loadout. */
   public static final String ITEM = "item";
+
+  /**
+   * Copies the fields.
+   *
+   * @param entityGuid the owner
+   * @param entityKind the owner's kind
+   * @param issues the issue codes
+   * @param ports the top-level ports
+   * @param gap why the ports are not usable
+   * @param unreadable the unreadable fields
+   */
+  public P4kLoadoutDto {
+    unreadable = List.copyOf(unreadable);
+  }
+
+  /**
+   * Whether every value of the ports could be read.
+   *
+   * @return {@code false} for ports that must not replace stored ones
+   */
+  public boolean isWhole() {
+    return gap == null;
+  }
 
   /**
    * Whether the loadout belongs to an entry of {@code ships}.

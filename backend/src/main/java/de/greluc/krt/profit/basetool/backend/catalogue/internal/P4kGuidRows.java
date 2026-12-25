@@ -81,12 +81,12 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   }
 
   /**
-   * Reconciles every record of the kind: a record without a GUID or a class name is reported
-   * unmatched and a GUID the catalogue repeats is read once; the stored row of a GUID is matched
-   * and written, any other record adds a row. The stored row of a GUID whose every record lacks a
-   * class name stays as it is, in an APPLY without its origins unless an earlier sweep stamped it
-   * (REQ-P4K-085). Once every row of the kind is known, {@code links} sets each row's links, then
-   * every row is stamped and every match counted.
+   * Reconciles every record of the kind: a record without a GUID or a class name its column holds
+   * is reported unmatched and a GUID the catalogue repeats is read once; the stored row of a GUID
+   * is matched and written, any other record adds a row. The stored row of a GUID whose every
+   * record lacks a class name stays as it is, in an APPLY without its origins unless an earlier
+   * sweep stamped it (REQ-P4K-085). Once every row of the kind is known, {@code links} sets each
+   * row's links, then every row is stamped and every match counted.
    *
    * @param records the catalogue's records of the kind
    * @param factory creates an empty row
@@ -106,7 +106,10 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
     for (R record : records) {
       UUID guid = record.parsedGuid();
       String className = record.className();
-      if (guid == null || className == null || className.isBlank()) {
+      if (guid == null
+          || className == null
+          || className.isBlank()
+          || !P4kColumnLimits.of(kind).holds(P4kReportColumns.CLASS_NAME, className)) {
         context.getReport().unmatched(kind, record);
         if (guid != null) {
           nameless.add(guid);

@@ -87,62 +87,45 @@ final class P4kReducedPerkLists {
   private static P4kSourced<List<Function<P4kReducedTexts, P4kReputationPerk>>> perks(
       @Nullable JsonNode node) {
     P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
-    return P4kReducedCells.sourcedList(node, cell -> perkOf(cell, listOrigin))
+    return P4kReducedEntry.readList(node, entry -> perk(entry, listOrigin))
         .map(perks -> perks.stream().filter(Objects::nonNull).toList());
   }
 
   /**
    * Reads one entry of a perk list.
    *
-   * @param cell the entry's cell
+   * @param entry the entry
    * @param listOrigin the origin of the list's own cell
    * @return the perk, once the texts are known; {@code null} for an entry without one
    */
   @Nullable
-  private static Function<P4kReducedTexts, P4kReputationPerk> perkOf(
-      @NotNull JsonNode cell, @NotNull P4kValueOrigin listOrigin) {
-    JsonNode entry = P4kReducedCells.value(cell);
-    JsonNode perkCell = P4kReducedCells.child(entry, "perk");
-    JsonNode perk = P4kReducedCells.value(perkCell);
-    return perk.isObject()
-        ? perk(
-            entry,
-            perk,
-            listOrigin.and(P4kReducedCells.origin(cell)).and(P4kReducedCells.origin(perkCell)))
-        : null;
-  }
-
-  /**
-   * Reads one perk.
-   *
-   * @param entry the list entry naming the scope and the standing
-   * @param perk the entry's perk
-   * @param entryOrigin the origin of the list, the entry and the perk's own cell
-   * @return the perk, once the texts are known
-   */
-  @NotNull
   private static Function<P4kReducedTexts, P4kReputationPerk> perk(
-      @NotNull JsonNode entry, @NotNull JsonNode perk, @NotNull P4kValueOrigin entryOrigin) {
-    JsonNode scopeNode = entry.get("scope");
-    JsonNode standingNode = entry.get("standing");
-    JsonNode rewardNode = P4kReducedCells.child(perk.get("details"), "rewardItem");
-    String scope = P4kReducedCells.link(scopeNode);
-    String standing = P4kReducedCells.link(standingNode);
-    P4kSourced<String> perkType = P4kReducedCells.sourcedText(perk.get("sourceType"));
-    P4kSourced<String> perkName = P4kReducedCells.sourcedText(perk.get("name"));
-    P4kSourced<String> nameId = P4kReducedCells.sourcedText(perk.get("displayName"));
-    P4kSourced<String> descriptionId = P4kReducedCells.sourcedText(perk.get("displayDescription"));
-    P4kSourced<String> rewardItem = P4kReducedCells.sourcedLink(rewardNode);
+      @NotNull P4kReducedEntry entry, @NotNull P4kValueOrigin listOrigin) {
+    P4kReducedEntry perk = entry.in("perk");
+    if (!perk.isObject()) {
+      return null;
+    }
+    P4kReducedEntry details = perk.in("details");
+    P4kSourced<String> rewardItem = details.sourced("rewardItem", P4kReducedCells::sourcedLink);
+    P4kSourced<String> perkType = perk.sourced("sourceType", P4kReducedCells::sourcedText);
+    P4kSourced<String> perkName = perk.sourced("name", P4kReducedCells::sourcedText);
+    P4kSourced<String> nameId = perk.sourced("displayName", P4kReducedCells::sourcedText);
+    P4kSourced<String> descriptionId =
+        perk.sourced("displayDescription", P4kReducedCells::sourcedText);
+    String scope = entry.link("scope");
+    String standing = entry.link("standing");
     P4kValueOrigin origin =
-        entryOrigin
-            .and(P4kReducedCells.strictest(scopeNode))
-            .and(P4kReducedCells.strictest(standingNode))
+        listOrigin
+            .and(entry.originWith())
+            .and(perk.originWith())
+            .and(strictest(entry, "scope"))
+            .and(strictest(entry, "standing"))
             .and(perkType.origin())
             .and(perkName.origin())
             .and(
                 rewardItem.value() == null
                     ? P4kValueOrigin.UNENCRYPTED
-                    : P4kReducedCells.strictest(rewardNode));
+                    : strictest(details, "rewardItem"));
     return texts ->
         new P4kReputationPerk(
             scope,
@@ -153,5 +136,10 @@ final class P4kReducedPerkLists {
             texts.resolve(descriptionId),
             rewardItem.value(),
             origin);
+  }
+
+  @NotNull
+  private static P4kValueOrigin strictest(@NotNull P4kReducedEntry object, @NotNull String name) {
+    return P4kReducedCells.strictest(P4kReducedCells.child(object.cell(), name));
   }
 }

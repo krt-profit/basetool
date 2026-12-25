@@ -220,8 +220,12 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
       return String.valueOf(list.size());
     }
 
-    private void copy(@NotNull R record, @NotNull E row) {
-      setter.accept(row, stated.apply(record).value());
+    private void copy(@NotNull R record, @NotNull E row, @NotNull P4kColumnLimits limits) {
+      setter.accept(row, limits.fit(column, stated.apply(record)).value());
+    }
+
+    private boolean isUnreadable(@NotNull R record, @NotNull P4kColumnLimits limits) {
+      return limits.fit(column, stated.apply(record)).gap() == P4kGap.UNREADABLE;
     }
 
     private void mirror(@NotNull R record, @NotNull E row, @NotNull P4kRowWriter writer) {
@@ -292,20 +296,24 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
    * @param row the row
    */
   void copy(@NotNull R record, @NotNull E row) {
-    facts.forEach(fact -> fact.copy(record, row));
+    P4kColumnLimits limits = P4kColumnLimits.of(row.getClass());
+    facts.forEach(fact -> fact.copy(record, row, limits));
   }
 
   /**
-   * Lists the columns whose fact the catalogue states for a record but cannot read.
+   * Lists the columns whose fact the catalogue states for a record but cannot read, one the column
+   * does not hold included.
    *
    * @param record the record
+   * @param row the row whose columns are to hold the facts
    * @return the columns in the order of the facts
    */
   @NotNull
   @Unmodifiable
-  List<String> unreadable(@NotNull R record) {
+  List<String> unreadable(@NotNull R record, @NotNull E row) {
+    P4kColumnLimits limits = P4kColumnLimits.of(row.getClass());
     return facts.stream()
-        .filter(fact -> fact.stated().apply(record).gap() == P4kGap.UNREADABLE)
+        .filter(fact -> fact.isUnreadable(record, limits))
         .map(Fact::column)
         .toList();
   }
