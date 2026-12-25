@@ -148,7 +148,9 @@ class LoadoutAccessMvcTest {
             "list candidates",
             id -> json(post(SHIPS + "/candidates", id), "{\"slot\":\"nose\",\"entries\":[]}")),
         request("list paints", id -> get(SHIPS + "/paints", id)),
-        request("calculate", id -> json(post(SHIPS + "/calculation", id), "{\"entries\":[]}")),
+        request(
+            "calculate",
+            id -> json(post(SHIPS + "/calculation", id), "{\"entries\":[],\"assignments\":[]}")),
         request("mark", id -> json(put(SHIPS + "/active", id), "{\"activeVersion\":0}")));
   }
 

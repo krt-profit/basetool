@@ -4,9 +4,9 @@
 > [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md),
 > [ADR-0501](../adr/0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md)
 > **Status:** In progress: the backend computes the values of a ship's slots on request
-> (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-005, REQ-LCALC-007). The weapon groups, the comparison,
-> the reports and every surface are specified and not implemented. The decisions come from the
-> wayfinder map
+> (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-007), and the loadout page shows the sums. The sums per
+> weapon group on the page, the comparison and the reports are specified and not implemented. The
+> decisions come from the wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820). The formulas are those of p4kx's
 > formula version 2.
@@ -82,13 +82,14 @@ exception; it belongs to the trade routes and the starmap.
 
 **Acceptance**
 
-- [ ] The parity test compares every loadout sum and every rule of the preset in p4kx's vectors.
+- [x] The parity test compares every loadout sum and every rule of the preset in p4kx's vectors.
 - [x] The answer names Build and formula version.
 
-The parity test runs the calculator's own classes on the vectors and compares every sum; the rules of
-the preset join it with the weapon groups (REQ-LCALC-006).
+The parity tests run the calculator's own classes on the vectors: one compares every sum, one every
+rule of the preset (REQ-LCALC-006).
 
-**Tests:** `LoadoutFormulaParityTest`, `QualityFormulaParityTest`, `LoadoutCalculationServiceTest`
+**Tests:** `LoadoutFormulaParityTest`, `WeaponGroupsTest`, `QualityFormulaParityTest`,
+`LoadoutCalculationServiceTest`
 
 ### The values
 
@@ -218,16 +219,20 @@ An unknown crew size matches rule 2 for no ship. The preset is part of formula v
 corrects it, the contract counts and this list follows. It is an inference and was not checked in the
 game.
 
-- **The pilot's sum and each group's sum stand apart.** The ship's sum adds all of them.
+- **The pilot's sum and each group's sum stand apart.** The ship's sum adds all of them. A group
+  without a weapon is left out, and a weapon in no group of its own is the pilot's.
+- The crew size is the largest crew of the ship type.
 
 **Known limit:** on a ship with a larger crew, rule 3 can take a weapon from the pilot that the pilot
 fires. The member assigns it back.
 
 **Acceptance**
 
-- [ ] Each rule decides its case, in this order, and an assignment overrides rules 2 to 5.
-- [ ] A turret with four guns is one group.
-- [ ] A weapon group and the pilot's group add up to the ship's sum.
+- [x] Each rule decides its case, in this order, and an assignment overrides rules 2 to 5.
+- [x] A turret with four guns is one group.
+- [x] A weapon group and the pilot's group add up to the ship's sum.
+
+**Tests:** `WeaponGroupsTest`, `LoadoutCalculationServiceTest`
 
 ### Working with it
 

@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSumDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutTravelDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponGroupDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
@@ -138,7 +139,7 @@ final class LoadoutPageFixtures {
   /** The values of a part that states none. */
   static LoadoutValuesDto noValues() {
     return new LoadoutValuesDto(
-        new LoadoutDamageDto(null, null, null, null, List.of()),
+        new LoadoutDamageDto(null, null, null, null, List.of(), List.of()),
         new LoadoutDefenceDto(null, List.of(), List.of(), null),
         new LoadoutResourcesDto(
             new LoadoutFlowsDto(null, null), new LoadoutFlowsDto(null, null), null, null),
@@ -150,6 +151,11 @@ final class LoadoutPageFixtures {
     Channels alpha = new Channels(Map.of("Physical", 540.4), 540.4);
     Channels dps = new Channels(Map.of("Physical", 1234.5), 1234.5);
     SlotPartDto gun = new SlotPartDto(gunSlot, GUN);
+    LoadoutSumDto<Channels> alphaSum =
+        new LoadoutSumDto<>(SumState.COMPLETE, alpha, List.of(), List.of());
+    LoadoutSumDto<Channels> dpsSum =
+        new LoadoutSumDto<>(
+            SumState.COMPLETE, dps, List.of(ValueAssumption.SEQUENCE_STEP_RATE), List.of());
     LoadoutSumDto<Map<String, Double>> drawn =
         new LoadoutSumDto<>(
             SumState.PARTIAL,
@@ -158,9 +164,8 @@ final class LoadoutPageFixtures {
             List.of(new SlotPartDto("rack", RACK)));
     return new LoadoutValuesDto(
         new LoadoutDamageDto(
-            new LoadoutSumDto<>(SumState.COMPLETE, alpha, List.of(), List.of()),
-            new LoadoutSumDto<>(
-                SumState.COMPLETE, dps, List.of(ValueAssumption.SEQUENCE_STEP_RATE), List.of()),
+            alphaSum,
+            dpsSum,
             null,
             null,
             List.of(
@@ -179,7 +184,9 @@ final class LoadoutPageFixtures {
                     null,
                     null,
                     null,
-                    null))),
+                    null)),
+            List.of(
+                new LoadoutWeaponGroupDto(null, false, alphaSum, dpsSum, null, List.of(gunSlot)))),
         new LoadoutDefenceDto(null, List.of(), List.of(), null),
         new LoadoutResourcesDto(
             new LoadoutFlowsDto(null, drawn), new LoadoutFlowsDto(null, null), null, null),

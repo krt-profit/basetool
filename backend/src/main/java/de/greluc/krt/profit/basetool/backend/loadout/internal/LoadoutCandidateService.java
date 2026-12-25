@@ -152,6 +152,6 @@ public class LoadoutCandidateService {
             values.getOrDefault(item.id(), LoadoutItemValues.NONE),
             QualityEffect.NONE,
             false);
-    return LoadoutValuesDto.of(List.of(alone), null, null);
+    return LoadoutValuesDto.of(List.of(alone), List.of(), null, null);
   }
 }

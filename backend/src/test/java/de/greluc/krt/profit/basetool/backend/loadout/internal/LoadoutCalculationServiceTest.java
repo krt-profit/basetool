@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE_GUN;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.SHIELD;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
@@ -48,8 +50,10 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -58,6 +62,7 @@ import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -139,6 +144,58 @@ class LoadoutCalculationServiceTest {
   }
 
   @Test
+  void withoutAnAssignment_thePresetSplitsTheWeapons_byTheCrewOfTheShip() {
+    UUID tail =
+        parts.shipPort(null, "tail", "TurretBase", 3, parts.item("Manned turret", "TurretBase", 3));
+    parts.shipPort(tail, "gun", "WeaponGun", 2, parts.gun);
+
+    parts.type.setCrewMax(3);
+    List<LoadoutWeaponGroupDto> crewed = calculate().values().damage().groups();
+    parts.type.setCrewMax(1);
+    List<LoadoutWeaponGroupDto> alone = calculate().values().damage().groups();
+
+    assertThat(crewed)
+        .extracting(group -> group.mount() == null ? null : group.mount().slot())
+        .containsExactly(null, "tail");
+    assertThat(crewed.getLast().weapons()).containsExactly("tail/gun");
+    assertThat(alone).singleElement().extracting(LoadoutWeaponGroupDto::mount).isNull();
+  }
+
+  @Test
+  void thePilotsGroupAndTheOthers_addUpToTheShipsSum() {
+    LoadoutDamageDto damage =
+        calculate(List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP)))
+            .values()
+            .damage();
+
+    assertThat(damage.groups())
+        .extracting(LoadoutWeaponGroupDto::weapons)
+        .containsExactly(List.of(WING), List.of(NOSE_GUN));
+    assertThat(damage.groups().getLast().mount().slot()).isEqualTo(NOSE);
+    assertThat(damage.groups().stream().mapToDouble(group -> total(group.alpha())).sum())
+        .isEqualTo(total(damage.alpha()));
+    assertThat(damage.groups().stream().mapToDouble(group -> total(group.nominalDps())).sum())
+        .isEqualTo(total(damage.nominalDps()));
+    assertThat(calculate().values().damage().groups())
+        .extracting(LoadoutWeaponGroupDto::weapons)
+        .containsExactly(List.of(NOSE_GUN, WING));
+  }
+
+  @Test
+  void aWeaponWithoutAValue_isMissingInItsOwnGroupOnly() {
+    LoadoutDamageDto damage =
+        calculate(
+                List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP)),
+                entry(WING, gunWithoutModes()))
+            .values()
+            .damage();
+
+    assertThat(damage.alpha().missing()).isNotEmpty();
+    assertThat(damage.groups().getFirst().alpha().missing()).isEqualTo(damage.alpha().missing());
+    assertThat(damage.groups().getLast().alpha().state()).isEqualTo(SumState.COMPLETE);
+  }
+
+  @Test
   void aValueNothingContributesTo_isAbsent_notZero() {
     LoadoutValuesDto answer = calculate(entry(SHIELD, null)).values();
 
@@ -169,7 +226,7 @@ class LoadoutCalculationServiceTest {
   @Test
   void aShipOfAnotherMember_isRefusedLikeAnUnknownOne() {
     User stranger = hangar.user("stranger");
-    LoadoutCalculationRequest request = new LoadoutCalculationRequest(List.of());
+    LoadoutCalculationRequest request = new LoadoutCalculationRequest(List.of(), List.of());
 
     assertThatThrownBy(() -> service.calculate(stranger.getId(), ship.getId(), request))
         .isInstanceOf(NotFoundException.class);
@@ -763,7 +820,7 @@ class LoadoutCalculationServiceTest {
     assertThat(fields(LoadoutValuesDto.class))
         .containsExactly("damage", "defence", "resources", "travel");
     assertThat(fields(LoadoutDamageDto.class))
-        .containsExactly("alpha", "nominalDps", "beamDps", "missiles", "weapons");
+        .containsExactly("alpha", "nominalDps", "beamDps", "missiles", "weapons", "groups");
     assertThat(fields(LoadoutDefenceDto.class))
         .containsExactly("shieldCapacity", "shields", "armour", "hullHealth");
     assertThat(fields(LoadoutResourcesDto.class))
@@ -797,7 +854,9 @@ class LoadoutCalculationServiceTest {
     calculate();
     assertThatThrownBy(() ->
             service.calculate(
-                member.getId(), UUID.randomUUID(), new LoadoutCalculationRequest(List.of())))
+                member.getId(),
+                UUID.randomUUID(),
+                new LoadoutCalculationRequest(List.of(), List.of())))
         .isInstanceOf(NotFoundException.class);
 
     assertThat(timed(LoadoutCalculationOutcome.SUCCEEDED)).isEqualTo(succeeded + 1);
@@ -820,8 +879,19 @@ class LoadoutCalculationServiceTest {
   }
 
   private @NotNull LoadoutCalculationDto calculate(SlotEntryRequest... entries) {
+    return calculate(List.of(), entries);
+  }
+
+  private @NotNull LoadoutCalculationDto calculate(
+      @NotNull List<SlotAssignmentDto> assignments, SlotEntryRequest... entries) {
     return service.calculate(
-        member.getId(), ship.getId(), new LoadoutCalculationRequest(Arrays.asList(entries)));
+        member.getId(),
+        ship.getId(),
+        new LoadoutCalculationRequest(Arrays.asList(entries), assignments));
+  }
+
+  private static double total(@NotNull LoadoutSumDto<NominalProjectile.Channels> sum) {
+    return Objects.requireNonNull(sum.value()).total();
   }
 
   private static @NotNull LoadoutWeaponDto weapon(

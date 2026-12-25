@@ -110649,6 +110649,14 @@
       "LoadoutCalculationRequest" : {
         "type" : "object",
         "properties" : {
+          "assignments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotAssignmentDto"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
           "entries" : {
             "type" : "array",
             "items" : {
@@ -110658,7 +110666,7 @@
             "minItems" : 0
           }
         },
-        "required" : [ "entries" ]
+        "required" : [ "assignments", "entries" ]
       },
       "LoadoutCandidateDto" : {
         "type" : "object",
@@ -110750,6 +110758,12 @@
           },
           "beamDps" : {
             "$ref" : "#/components/schemas/LoadoutSumDtoDouble"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadoutWeaponGroupDto"
+            }
           },
           "missiles" : {
             "$ref" : "#/components/schemas/LoadoutSumDtoChannels"
@@ -111559,6 +111573,32 @@
           },
           "penetration" : {
             "$ref" : "#/components/schemas/WeaponPenetration"
+          }
+        }
+      },
+      "LoadoutWeaponGroupDto" : {
+        "type" : "object",
+        "properties" : {
+          "alpha" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoChannels"
+          },
+          "beamDps" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoDouble"
+          },
+          "mount" : {
+            "$ref" : "#/components/schemas/SlotPartDto"
+          },
+          "nominalDps" : {
+            "$ref" : "#/components/schemas/LoadoutSumDtoChannels"
+          },
+          "pointDefence" : {
+            "type" : "boolean"
+          },
+          "weapons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },

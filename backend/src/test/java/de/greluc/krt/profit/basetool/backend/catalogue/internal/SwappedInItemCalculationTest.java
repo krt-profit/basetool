@@ -206,7 +206,7 @@ class SwappedInItemCalculationTest {
             member.getId(),
             ship.getId(),
             new LoadoutCalculationRequest(
-                List.of(new SlotEntryRequest(NOSE, item, null, null, null))))
+                List.of(new SlotEntryRequest(NOSE, item, null, null, null)), List.of()))
         .values();
   }
 }

@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessRea
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
@@ -60,7 +59,7 @@ public class LoadoutCalculationService {
    *
    * @param userId the member's {@code app_user.id}
    * @param shipId the ship
-   * @param request the slots the member sets
+   * @param request the slots the member sets, with who fires the assigned mounts
    * @return the values, without them for a ship whose type carries no loadouts
    * @throws NotFoundException when the member has no such ship
    * @throws LoadoutRefusedException when the catalogue lacks a named item, a slot is named twice or
@@ -76,11 +75,13 @@ public class LoadoutCalculationService {
             shipId, type.getId(), build(), FORMULA_VERSION, true, List.of(), List.of(), null);
       }
       LoadoutEquipment equipment =
-          LoadoutEquipment.of(LoadoutRequests.entries(request.entries()), List.of(), null);
+          LoadoutRequests.assembled(request.entries(), request.assignments(), null);
       ResolvedLoadout resolved =
           LoadoutResolver.resolve(
               type.getId(), equipment, rules.catalogueOf(type.getId(), equipment));
       List<CountedPart> parts = countedParts.of(resolved);
+      List<WeaponGroups.FiredMount> mounts =
+          WeaponGroups.of(resolved, type.getCrewMax(), equipment.assignments(), parts);
       return new LoadoutCalculationDto(
           shipId,
           type.getId(),
@@ -89,7 +90,7 @@ public class LoadoutCalculationService {
           false,
           standIns(resolved),
           parts.stream().filter(CountedPart::blueprintUnknown).map(CountedPart::named).toList(),
-          LoadoutValuesDto.of(parts, type.getHealth(), type.getPowerPools()));
+          LoadoutValuesDto.of(parts, mounts, type.getHealth(), type.getPowerPools()));
     });
   }
 
@@ -108,7 +109,7 @@ public class LoadoutCalculationService {
     List<SlotPartDto> named = new ArrayList<>();
     resolved.walk(slot -> {
       if (slot.origin() == PartOrigin.STAND_IN) {
-        named.add(new SlotPartDto(slot.path(), LoadoutPartDto.ofNullable(slot.item())));
+        named.add(slot.named());
       }
     });
     resolved.withoutSlot().forEach(entry -> named.add(new SlotPartDto(entry.slot(), null)));

@@ -190,7 +190,9 @@ class ShipLoadoutPage {
                     log,
                     "loadout-values",
                     () ->
-                        loadouts.calculate(shipId, new LoadoutCalculationRequest(state.entries())),
+                        loadouts.calculate(
+                            shipId,
+                            new LoadoutCalculationRequest(state.entries(), state.assignments())),
                     null))
             : CompletableFuture.completedFuture(null);
     CompletableFuture<List<LoadoutPartDto>> paints =

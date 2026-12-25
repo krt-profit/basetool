@@ -37,16 +37,25 @@ final class DamageValues {
    * Computes the damage of a loadout.
    *
    * @param parts the mounted parts
-   * @return the sums and every weapon
+   * @param mounts who fires each top mount
+   * @return the sums, every weapon and the weapon groups
    */
-  static @NotNull LoadoutDamageDto of(@NotNull List<CountedPart> parts) {
-    List<LoadoutWeaponDto> weapons =
+  static @NotNull LoadoutDamageDto of(
+      @NotNull List<CountedPart> parts, @NotNull List<WeaponGroups.FiredMount> mounts) {
+    List<WeaponGroupValues.MountedWeapon> mounted =
         parts.stream()
             .filter(part -> part.kind() == LoadoutSlotKind.WEAPON_GUN)
-            .map(WeaponValues::of)
+            .map(part -> new WeaponGroupValues.MountedWeapon(part.slot(), WeaponValues.of(part)))
             .toList();
+    List<LoadoutWeaponDto> weapons =
+        mounted.stream().map(WeaponGroupValues.MountedWeapon::values).toList();
     return new LoadoutDamageDto(
-        alpha(weapons), nominalDps(weapons), beamDps(weapons), missiles(parts), weapons);
+        alpha(weapons),
+        nominalDps(weapons),
+        beamDps(weapons),
+        missiles(parts),
+        weapons,
+        WeaponGroupValues.of(mounted, mounts));
   }
 
   /**
@@ -82,7 +91,13 @@ final class DamageValues {
     return sum.total();
   }
 
-  private static @Nullable LoadoutSumDto<Double> beamDps(@NotNull List<LoadoutWeaponDto> weapons) {
+  /**
+   * Adds up the damage per second of the beam weapons.
+   *
+   * @param weapons the weapons, the others among them left out
+   * @return the sum, or {@code null} without a beam weapon
+   */
+  static @Nullable LoadoutSumDto<Double> beamDps(@NotNull List<LoadoutWeaponDto> weapons) {
     InstalledSum<Double> sum = new InstalledSum<>(Double::sum);
     for (LoadoutWeaponDto weapon : weapons) {
       LoadoutBeamDto beam = weapon.beam();

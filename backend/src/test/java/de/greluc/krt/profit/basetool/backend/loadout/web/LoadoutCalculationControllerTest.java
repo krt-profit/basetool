@@ -46,7 +46,7 @@ class LoadoutCalculationControllerTest {
 
   @Test
   void aCalculation_isForTheCallersShip() {
-    LoadoutCalculationRequest request = new LoadoutCalculationRequest(List.of());
+    LoadoutCalculationRequest request = new LoadoutCalculationRequest(List.of(), List.of());
     LoadoutCalculationDto answer =
         new LoadoutCalculationDto(SHIP, SHIP, null, 2, true, List.of(), List.of(), null);
     when(calculations.calculate(CALLER, SHIP, request)).thenReturn(answer);
