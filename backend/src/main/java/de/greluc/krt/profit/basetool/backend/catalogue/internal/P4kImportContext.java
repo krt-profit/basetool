@@ -367,13 +367,17 @@ public final class P4kImportContext {
   }
 
   /**
-   * Counts the rows that took another record over in this run.
+   * Counts the rows the sweep would have marked in this run and that took another record over
+   * instead; a row an earlier run marked is none of them.
    *
    * @param kind the kind
-   * @return their number
+   * @return their number, zero for a kind without a sweep plan
    */
-  int movedRows(@NotNull P4kKind kind) {
-    return moved.getOrDefault(kind, Set.of()).size();
+  int movedInsteadOfMarked(@NotNull P4kKind kind) {
+    P4kSweepPlan plan = sweepPlans.get(kind);
+    return plan == null
+        ? 0
+        : plan.vanished().stream().filter(row -> hasMoved(kind, row.id())).toList().size();
   }
 
   /**

@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
@@ -682,6 +683,29 @@ class P4kStoragePlaceFollowTest {
         .singleElement()
         .satisfies(
             event -> assertThat(event.details()).contains("count=" + shown).contains("moved=1"));
+  }
+
+  @Test
+  void aMoveOffAnObjectAnEarlierRunMarked_isNotCountedAsConfirmed() {
+    UUID placeId = placeOnCity();
+    runs.apply(tree(), false);
+    byte[] shrunk =
+        P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(system(), hurston(), lorville(NEXT)));
+
+    UUID runId = runs.apply(shrunk, false, true).runId();
+
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(NEXT);
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN))
+        .filteredOn(event -> runId.equals(event.subjectId()))
+        .filteredOn(event -> event.details().contains("kind=STARMAP_OBJECT"))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains("count=" + FILLERS)
+                .contains(
+                    "sharePercent="
+                        + String.format(Locale.ROOT, "%.1f", 100.0 * FILLERS / (FILLERS + 2)))
+                .doesNotContain("moved="));
   }
 
   @Test
