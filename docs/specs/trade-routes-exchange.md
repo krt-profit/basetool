@@ -514,8 +514,9 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 #### REQ-TXCH-019 — The family's contract, documentation and approval
 
 - **Contract.** Additive within `v1` (REQ-XCH-026, ADR-0219): a JSON Schema per request and answer
-  under `docs/exchange/schemas/`, the routes in the gateway's OpenAPI document, fixtures and goldens
-  in the frozen contract (REQ-XCH-036), every leaf in the field ratchet.
+  under `ingest/src/main/resources/exchange/v1/schemas/`, the routes in the gateway's OpenAPI
+  document, fixtures and goldens in the frozen contract (REQ-XCH-036), every leaf in the field
+  ratchet.
 - **Documentation.** Resource pages under `docs/exchange/` (route catalogue and jobs, editing, saved
   routes, stop ratings, flights) and one entry in `docs/exchange/changelog.md`; the refusal codes of
   REQ-TXCH-021 in `docs/exchange/errors.md`.

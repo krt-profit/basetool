@@ -90,7 +90,7 @@ codes, whichever side refuses it.
 | `TRADE_ROUTE_EDIT_LIMIT_REACHED` | 429 | backend | Two trade-route edit steps of the member wait or run already, from any channel. `Retry-After` is sent. | Wait for the running step, then send the next. |
 | `TRADE_ROUTE_SAVED_LIMIT_REACHED` | 409 | backend | The member keeps 50 saved trade routes already; nothing was saved. | Let the member delete one first. |
 | `TRADE_ROUTE_JOB_EXPIRED` | 404 | backend | The trade-route job is unknown, expired or of another member or client. | Start the job again. |
-| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | backend | The named job result is no route: a list of candidates or alternatives, a job without a result, or an index out of range. | Name a job whose result holds the route. |
+| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | backend | The named job result is no route: a job that still runs, a list of candidates or alternatives, a job without a result, or an index out of range. | Name a job whose result holds the route. |
 | `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | backend | An id in a trade-route request names nothing; `errors[0].pointer` points to the first one. | Read the trade-route catalogue again and let the member pick. |
 | `TRADE_ROUTE_SHIP_NOT_OFFERED` | 400 | backend | A ship type of the request is no longer offered. | Read the trade-route catalogue again and let the member pick another ship. |
 | `TRADE_ROUTE_SHIP_NO_SPACESHIP` | 400 | backend | A vehicle of the request is no spaceship. | Let the member pick a ship of the trade-route catalogue. |
