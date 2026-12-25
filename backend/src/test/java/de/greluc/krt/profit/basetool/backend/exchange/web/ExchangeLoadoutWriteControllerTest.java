@@ -648,7 +648,6 @@ class ExchangeLoadoutWriteControllerTest {
         .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
     assertThat(names()).hasSize(27);
 
-    stage.installation(member);
     var confirmed =
         massChangeService.confirm(
             member,

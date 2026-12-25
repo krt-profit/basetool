@@ -310,22 +310,6 @@ final class ExchangeLoadoutStage {
     linkAs("Other_" + "k".repeat(37), member, loadout, externalId);
   }
 
-  /**
-   * Registers the calling installation for a member, as its first request through the gateway does.
-   *
-   * @param member the member
-   */
-  void installation(@NotNull UUID member) {
-    jdbc.update(
-        "INSERT INTO exchange_installation (id, exchange_client_id, user_id, key_thumbprint,"
-            + " first_seen_at, last_seen_at, created_at) SELECT ?, id, ?, ?, now(), now(), now()"
-            + " FROM exchange_client WHERE client_id = ?",
-        UUID.randomUUID(),
-        member,
-        KEY,
-        client);
-  }
-
   private void linkAs(
       @NotNull String key,
       @NotNull UUID member,

@@ -281,7 +281,6 @@ class ExchangeLoadoutNoteControllerTest {
     assertThat(texts(escort)).hasSize(2);
     long audited = auditRows();
 
-    stage.installation(member);
     var confirmed =
         massChangeService.confirm(
             member,
