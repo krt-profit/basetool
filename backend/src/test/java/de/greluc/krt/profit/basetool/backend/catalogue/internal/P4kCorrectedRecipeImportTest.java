@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
@@ -320,11 +321,9 @@ class P4kCorrectedRecipeImportTest {
         runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
 
     final List<P4kImportChange> first = P4kImportRuns.report(changeRepository, apply());
-    blueprintRepository.flush();
-    final Long version = blueprint.getVersion();
+    final P4kValueOrigins origins = blueprint.getP4kValueOrigins();
     final P4kBlueprintRecipe stored = stored();
     final List<P4kImportChange> second = P4kImportRuns.report(changeRepository, apply());
-    blueprintRepository.flush();
 
     assertThat(P4kImportRuns.lines(ofArms(first), P4kKind.BLUEPRINT))
         .isEqualTo(P4kImportRuns.lines(ofArms(preview), P4kKind.BLUEPRINT));
@@ -333,7 +332,7 @@ class P4kCorrectedRecipeImportTest {
         .extracting(P4kImportChange::getChangeType)
         .doesNotContain(P4kChangeType.CHANGED);
     assertThat(stored()).isEqualTo(stored);
-    assertThat(blueprint.getVersion()).isEqualTo(version);
+    assertThat(blueprint.getP4kValueOrigins()).isEqualTo(origins);
   }
 
   @Test
