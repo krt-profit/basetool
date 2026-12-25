@@ -114,6 +114,8 @@ final class EditDesk {
             task.request(),
             task.ships(),
             task.vanished(),
+            0,
+            0,
             outcome.result());
     readable.put(job.id(), job);
     return job;

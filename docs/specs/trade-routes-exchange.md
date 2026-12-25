@@ -397,7 +397,7 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
   a shared route opened by its code, an edited result (index 0) or a build becomes the member's.
 - **Without `exchange.loadouts.read`** a saved route in which a stored loadout counts stands in the list
   without figures; every other route on it answers `403 SCOPE_MISSING` (REQ-LXCH-010).
-- The member's limit of 50 saved routes answers `409 TRADE_ROUTE_SAVED_LIMIT`. Name and note are
+- The member's limit of 50 saved routes answers `409 TRADE_ROUTE_SAVED_LIMIT_REACHED`. Name and note are
   member free text and never enter audit details or logs.
 - Audited in the `TRADE_ROUTE` domain with the client id (REQ-AUDIT-005).
 
@@ -421,7 +421,7 @@ can delete saved routes with no undo), and the live update of the member's web p
 
 - [ ] A save from a readable job stores the job's route; a save naming an expired job is
   `404 TRADE_ROUTE_JOB_EXPIRED`; a body carrying stops or a plan is `400 SCHEMA_INVALID`.
-- [ ] The 51st saved route is `409 TRADE_ROUTE_SAVED_LIMIT`; a stale version is `409
+- [ ] The 51st saved route is `409 TRADE_ROUTE_SAVED_LIMIT_REACHED`; a stale version is `409
   VERSION_CONFLICT`; a saved-route write is audited with the client id, a report is not.
 - [ ] A report stores the client id as its origin; a second report on the same day replaces the
   first.
@@ -525,6 +525,17 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_JOB_EXPIRED` | 404 | a job or base job unknown, expired or of another member or channel |
 | `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | a list result named as base or saved, or a flight base whose counter moved |
 | `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | an id that names no terminal, system, commodity, category, ship type, drive or hangar ship |
+| `TRADE_ROUTE_SHIP_NOT_OFFERED` | 400 | a chosen catalogue type left the pickers |
+| `TRADE_ROUTE_SHIP_NO_SPACESHIP` | 400 | the vehicle is no spaceship |
+| `TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE` | 400 | the ship has no quantum drive |
+| `TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED` | 400 | the chosen drive is no longer offered |
+| `TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING` | 400 | the chosen drive does not fit the ship |
+| `TRADE_ROUTE_SHIP_CARGO_UNKNOWN` | 400 | the ship's hold is not known |
+| `TRADE_ROUTE_SHIP_NO_CARGO` | 400 | the ship has no hold for cargo |
+| `TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY` | 400 | the reserve is larger than the hold |
+| `TRADE_ROUTE_DRIVE_UNKNOWN` | 400 | a ship's quantum drive is unknown under an objective that needs flight times |
+| `TRADE_ROUTE_END_EXCLUDED` | 400 | the start or the end is excluded as well |
+| `TRADE_ROUTE_TOO_MANY_TERMINALS` | 400 | the request names more terminals than the route has stops |
 | `TRADE_ROUTE_STOPS_INVALID` | 400 | fewer than 2 or more than the route limit stops, a terminal twice, a round trip's return given |
 | `TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT` | 400 | n above the search limit, or "optimise the rest" on a route longer than it |
 | `TRADE_ROUTE_SYSTEM_UNREACHABLE` | 400 | start, end and forced terminals that cannot all reach each other; `starSystems` names the systems out of reach (REQ-TRADE-029) |
@@ -534,7 +545,6 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_BUILD_START_INVALID` | 400 | a build start without a start terminal |
 | `TRADE_ROUTE_HOLD_NOT_ALLOWED` | 400 | `priorCargo: HOLD` on a step that does more than append one stop |
 | `TRADE_ROUTE_NOT_FOUND` | 404 | an unknown or foreign saved route |
-| `TRADE_ROUTE_SAVED_LIMIT` | 409 | the member holds 50 saved routes |
 | `TRADE_ROUTE_SHARE_NOT_FOUND` | 404 | an unknown or revoked share code |
 | `TRADE_ROUTE_NO_FLIGHT` | 404 | no personal flight runs |
 | `TRADE_ROUTE_FLIGHT_RUNNING` | 409 | a start while a personal flight runs |

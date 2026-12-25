@@ -29,12 +29,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
-import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
@@ -84,21 +83,26 @@ public class RouteShipResolver {
    *
    * @param entries the entries of a validated request
    * @param memberId the member who asks
+   * @param standIns the entries whose type stands in for a hangar ship the member no longer has;
+   *     one that left the pickers flies as long as its hold and its quantum drive are known
    * @return one ship per ship that flies, in the order of the entries
-   * @throws TradeRouteProblemException when an id names nothing the member may use
-   * @throws BadRequestException when a ship cannot fly a trade route or keeps too much free
+   * @throws TradeRouteProblemException when an id names nothing the member may use, a ship cannot
+   *     fly a trade route or one keeps too much free
    */
   @NotNull
   @Unmodifiable
   @Transactional(readOnly = true)
-  List<FlyingShip> resolve(@NotNull List<RouteShipEntry> entries, @NotNull UUID memberId) {
+  public List<FlyingShip> resolve(
+      @NotNull List<RouteShipEntry> entries,
+      @NotNull UUID memberId,
+      @NotNull Set<Integer> standIns) {
     Map<UUID, QuantumDriveSupport> supportByType = new HashMap<>();
     List<ShipType> types = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
-      ShipType type = typeOf(entries.get(index), pointerTo(index), memberId);
+      ShipType type = typeOf(entries.get(index), index, memberId, standIns);
       if (entries.get(index).values() == null) {
         requireQuantumDrive(
-            supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type)));
+            supportByType.computeIfAbsent(type.getId(), _ -> quantumDrives.supportOf(type)), index);
       }
       types.add(type);
     }
@@ -107,10 +111,19 @@ public class RouteShipResolver {
     List<FlyingShip> ships = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
       RouteShipEntry entry = entries.get(index);
-      ShipDrive.Known drive = knownDrive(drives.get(index), entry, pointerTo(index));
+      ShipDrive.Known drive = knownDrive(drives.get(index), entry, index);
+      if (drive == null
+          && entry.values() == null
+          && standIns.contains(index)
+          && !OfferedShipTypes.isOffered(types.get(index))) {
+        throw refused(
+            TradeRouteProblemCode.TRADE_ROUTE_DRIVE_UNKNOWN,
+            "error.traderoute.objective.unknownDrive",
+            index);
+      }
       UUID shipId = entry.hangarShipId();
       ShipOutfit outfit = shipId == null ? null : outfits.get(shipId);
-      FlyingShip ship = ship(entry, types.get(index), drive, outfit);
+      FlyingShip ship = ship(entry, index, types.get(index), drive, outfit);
       ships.addAll(Collections.nCopies(entry.ships(), ship));
     }
     return List.copyOf(ships);
@@ -199,7 +212,7 @@ public class RouteShipResolver {
 
   @Nullable
   private static ShipDrive.Known knownDrive(
-      @NotNull ShipDrive drive, @NotNull RouteShipEntry entry, @NotNull String pointer) {
+      @NotNull ShipDrive drive, @NotNull RouteShipEntry entry, int index) {
     return switch (drive) {
       case ShipDrive.Known known -> known;
       case ShipDrive.Unknown() -> null;
@@ -208,10 +221,18 @@ public class RouteShipResolver {
             case NO_QUANTUM_DRIVE ->
                 TradeRouteProblemException.unknownReference(
                     "error.traderoute.unknown.quantumDrive",
-                    pointer + "/quantumDriveId",
+                    pointerTo(index) + "/quantumDriveId",
                     Objects.requireNonNull(entry.quantumDriveId()));
-            case NOT_OFFERED -> new BadRequestException("error.traderoute.ship.driveNotOffered");
-            case DOES_NOT_FIT -> new BadRequestException("error.traderoute.ship.driveDoesNotFit");
+            case NOT_OFFERED ->
+                refused(
+                    TradeRouteProblemCode.TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED,
+                    "error.traderoute.ship.driveNotOffered",
+                    index);
+            case DOES_NOT_FIT ->
+                refused(
+                    TradeRouteProblemCode.TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING,
+                    "error.traderoute.ship.driveDoesNotFit",
+                    index);
           };
     };
   }
@@ -221,35 +242,57 @@ public class RouteShipResolver {
     return "/ships/" + index;
   }
 
-  private static void requireQuantumDrive(@NotNull QuantumDriveSupport support) {
+  @NotNull
+  private static TradeRouteProblemException refused(
+      @NotNull TradeRouteProblemCode code, @NotNull String messageKey, int index) {
+    return TradeRouteProblemException.ship(code, messageKey, index);
+  }
+
+  private static void requireQuantumDrive(@NotNull QuantumDriveSupport support, int index) {
     if (support == QuantumDriveSupport.NONE) {
-      throw new BadRequestException("error.traderoute.ship.noQuantumDrive");
+      throw refused(
+          TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE,
+          "error.traderoute.ship.noQuantumDrive",
+          index);
     }
   }
 
   @NotNull
   private ShipType typeOf(
-      @NotNull RouteShipEntry entry, @NotNull String pointer, @NotNull UUID memberId) {
+      @NotNull RouteShipEntry entry,
+      int index,
+      @NotNull UUID memberId,
+      @NotNull Set<Integer> standIns) {
     ShipType type =
         entry.hangarShipId() == null
-            ? catalogueType(entry, pointer + "/shipTypeId")
-            : typeOfOwnShip(entry.hangarShipId(), pointer + "/hangarShipId", memberId);
-    requireSpaceship(type);
+            ? catalogueType(entry, index, standIns)
+            : typeOfOwnShip(entry.hangarShipId(), pointerTo(index) + "/hangarShipId", memberId);
+    if (type.getVehicleKind() != ShipVehicleKind.SPACESHIP) {
+      throw refused(
+          TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_SPACESHIP,
+          "error.traderoute.ship.noSpaceship",
+          index);
+    }
     return type;
   }
 
   @NotNull
   private static FlyingShip ship(
       @NotNull RouteShipEntry entry,
+      int index,
       @NotNull ShipType type,
       ShipDrive.@Nullable Known drive,
       @Nullable ShipOutfit outfit) {
     ShipHold hold = holdOf(entry, type, outfit);
-    if (hold.scu() == 0) {
-      throw new BadRequestException(reasonOfNoHold(hold, outfit));
+    NoHoldReason noRoom = hold.reasonOfNoRoom(outfit == null ? null : outfit.cargo());
+    if (noRoom != null) {
+      throw refused(noRoom.getProblemCode(), noRoom.getMessageKey(), index);
     }
     if (entry.reservedScu() > hold.scu()) {
-      throw new BadRequestException("error.traderoute.ship.reserveAboveCapacity");
+      throw refused(
+          TradeRouteProblemCode.TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY,
+          "error.traderoute.ship.reserveAboveCapacity",
+          index);
     }
     RouteShip ship =
         new RouteShip(
@@ -277,16 +320,6 @@ public class RouteShipResolver {
   }
 
   @NotNull
-  private static String reasonOfNoHold(@NotNull ShipHold hold, @Nullable ShipOutfit outfit) {
-    if (hold.certainty() == ShipHold.Certainty.UNKNOWN) {
-      return "error.traderoute.ship.cargoUnknown";
-    }
-    return outfit != null && outfit.cargo() instanceof OutfitCargo.Amount
-        ? "error.traderoute.ship.noCargoInLoadout"
-        : "error.traderoute.ship.noCargo";
-  }
-
-  @NotNull
   private static RouteJobLoadout described(@NotNull ShipOutfit outfit, boolean driveChosen) {
     return new RouteJobLoadout(
         outfit.loadoutId(),
@@ -302,16 +335,22 @@ public class RouteShipResolver {
 
   /** Finds the type; one with explicit values may have left the pickers since it was copied. */
   @NotNull
-  private ShipType catalogueType(@NotNull RouteShipEntry entry, @NotNull String pointer) {
+  private ShipType catalogueType(
+      @NotNull RouteShipEntry entry, int index, @NotNull Set<Integer> standIns) {
     UUID shipTypeId = Objects.requireNonNull(entry.shipTypeId());
     ShipType type =
         shipTypes
             .findById(shipTypeId)
             .orElseThrow(() ->
                 TradeRouteProblemException.unknownReference(
-                    "error.traderoute.unknown.shipType", pointer, shipTypeId));
-    if (entry.values() == null && !OfferedShipTypes.isOffered(type)) {
-      throw new BadRequestException("error.traderoute.ship.notOffered");
+                    "error.traderoute.unknown.shipType",
+                    pointerTo(index) + "/shipTypeId",
+                    shipTypeId));
+    if (entry.values() == null && !standIns.contains(index) && !OfferedShipTypes.isOffered(type)) {
+      throw refused(
+          TradeRouteProblemCode.TRADE_ROUTE_SHIP_NOT_OFFERED,
+          "error.traderoute.ship.notOffered",
+          index);
     }
     return type;
   }
@@ -326,11 +365,5 @@ public class RouteShipResolver {
         .orElseThrow(() ->
             TradeRouteProblemException.unknownReference(
                 "error.traderoute.unknown.hangarShip", pointer, shipId));
-  }
-
-  private static void requireSpaceship(@NotNull ShipType type) {
-    if (type.getVehicleKind() != ShipVehicleKind.SPACESHIP) {
-      throw new BadRequestException("error.traderoute.ship.noSpaceship");
-    }
   }
 }
