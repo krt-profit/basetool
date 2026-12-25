@@ -27,8 +27,10 @@ import org.junit.jupiter.api.Assertions;
 final class PageLayout {
 
   /**
-   * Lists what leaves its box, has no inner distance, shows no icon or lies under something else.
-   * Content of a box that scrolls sideways itself may leave the box.
+   * Lists what leaves its box, has no inner distance, shows no icon or lies under something else,
+   * and selects and folds without the look of the design system. Content of a box that scrolls
+   * sideways itself may leave the box, except in a dialog. An open dialog is measured instead of
+   * the page.
    */
   private static final String FAULTS =
       """
@@ -39,13 +41,17 @@ final class PageLayout {
           [...element.classList].map((part) => `.${part}`).join('');
         const seen = (element) => element.checkVisibility({ visibilityProperty: true });
         const boxes = '.card, .krt-modal';
+        const root = document.querySelector('dialog[open]') ?? document.querySelector('main');
+        const arrow = 24;
+        const readable = 64;
+        const pen = document.createElement('canvas').getContext('2d');
         const scrollsWithin = (element, box) => {
           for (let at = element.parentElement; at !== box; at = at.parentElement) {
             if (getComputedStyle(at).overflowX !== 'visible') return true;
           }
           return false;
         };
-        for (const element of document.querySelectorAll('main :is(input, select, button, table)')) {
+        for (const element of root.querySelectorAll('input, select, button, table')) {
           const box = element.parentElement.closest(boxes);
           if (!box || !seen(element) || scrollsWithin(element, box)) continue;
           const inner = element.getBoundingClientRect();
@@ -54,24 +60,43 @@ final class PageLayout {
             faults.push(`${name(element)} leaves ${name(box)}`);
           }
         }
-        for (const box of document.querySelectorAll('main :is(.card:not(.card--flush), .alert)')) {
+        for (const box of root.querySelectorAll('.card:not(.card--flush), .alert')) {
           if (seen(box) && parseFloat(getComputedStyle(box).paddingLeft) === 0) {
             faults.push(`${name(box)} has no inner distance`);
           }
         }
-        for (const use of document.querySelectorAll('main svg use')) {
+        for (const use of root.querySelectorAll('svg use')) {
           const icon = use.getAttribute('href') ?? '';
           if (icon.startsWith('#') && !document.getElementById(icon.slice(1))) {
             faults.push(`${icon} is not on the page`);
           }
         }
-        for (const button of document.querySelectorAll('main .btn--cta')) {
+        for (const button of root.querySelectorAll('.btn--cta')) {
           if (!seen(button)) continue;
           button.scrollIntoView({ block: 'center', behavior: 'instant' });
           const { left, top, width, height } = button.getBoundingClientRect();
           const upper = document.elementFromPoint(left + width / 2, top + height / 2);
           if (!button.contains(upper)) {
             faults.push(`${name(button)} lies under ${upper ? name(upper) : 'the edge'}`);
+          }
+        }
+        for (const body of root.querySelectorAll('.krt-modal-body')) {
+          if (body.scrollWidth > body.clientWidth) faults.push(`${name(body)} scrolls sideways`);
+        }
+        for (const select of root.querySelectorAll('select')) {
+          if (!seen(select)) continue;
+          const style = getComputedStyle(select);
+          const right = parseFloat(style.paddingRight);
+          if (right < arrow) faults.push(`${name(select)} has no room for its arrow`);
+          pen.font = style.font;
+          const text = pen.measureText(select.selectedOptions[0]?.textContent.trim() ?? '').width;
+          const room = select.clientWidth - parseFloat(style.paddingLeft) - right;
+          if (room < Math.min(text, readable) - 1) faults.push(`${name(select)} hides its text`);
+        }
+        for (const summary of root.querySelectorAll('summary')) {
+          const { display, listStyleType } = getComputedStyle(summary);
+          if (seen(summary) && display === 'list-item' && listStyleType !== 'none') {
+            faults.push(`${name(summary.parentElement)} shows the marker of the browser`);
           }
         }
         return [...new Set(faults)];
@@ -82,7 +107,7 @@ final class PageLayout {
   private PageLayout() {}
 
   /**
-   * Fails when the drawn page has a fault or scrolls sideways.
+   * Fails when the drawn page or its open dialog has a fault, or the page scrolls sideways.
    *
    * @param page the page in the size to measure
    */

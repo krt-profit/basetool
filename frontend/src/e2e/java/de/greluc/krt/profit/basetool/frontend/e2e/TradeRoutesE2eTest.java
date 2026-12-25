@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -27,6 +28,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -57,6 +59,8 @@ class TradeRoutesE2eTest {
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
   private static final int WINDOW_HEIGHT = 800;
+  private static final Duration SWITCH_POLL = Duration.ofSeconds(2);
+  private static final Duration SWITCH_WAIT = Duration.ofSeconds(60);
 
   /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
   private static final int[] WINDOW_WIDTHS = {375, 810, 1024, 1600};
@@ -75,6 +79,19 @@ class TradeRoutesE2eTest {
     seeder.seedSql("/trade-routes-e2e-seed.sql");
     seeder.showSeededMapObject(USERNAME, PASSWORD, MINE);
     seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
+    awaitTheTool();
+  }
+
+  /** Waits until the pages know the switch, whose last answer they keep for half a minute. */
+  private static void awaitTheTool() {
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      await("the route tool opens")
+          .pollInSameThread()
+          .pollInterval(SWITCH_POLL)
+          .atMost(SWITCH_WAIT)
+          .until(() -> E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes").ok());
+    }
   }
 
   /** Releases the browser and the Playwright driver process. */
@@ -100,6 +117,10 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
         search(page);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        page.locator("[data-testid='route-times']").click();
+        assertThat(page.locator("#route-times-modal")).isVisible();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        page.keyboard().press("Escape");
 
         save(page, name);
 
@@ -238,6 +259,7 @@ class TradeRoutesE2eTest {
         page.locator("#mission-routes-add").click();
         Locator saved = page.locator("#mission-route-add-route");
         saved.selectOption(saved.locator("option").filter(named(name)).getAttribute("value"));
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         page.locator("[data-testid='mission-route-add-submit']").click();
 
         assertThat(page.locator("[data-mission-route]").filter(named(name))).hasCount(1);
@@ -285,7 +307,7 @@ class TradeRoutesE2eTest {
     }
   }
 
-  /** Reports a danger and a commodity from the fold, and finds the danger among the own reports. */
+  /** Reports a danger and a commodity from the fold, and finds both among the own reports. */
   @Test
   void aReportAboutAPlaceShowsAmongTheOwnOnes() {
     try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
@@ -315,7 +337,7 @@ class TradeRoutesE2eTest {
 
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings?tab=mine");
         assertThat(page.locator("#rating-reports tbody tr").filter(named("E2E Trade Mine")))
-            .hasCount(1);
+            .hasCount(2);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-ratings");
         throw failure;
