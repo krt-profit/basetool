@@ -752,7 +752,9 @@ name read a row's class name (a blueprint's SC Wiki key) and name as the run led
 (`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
 earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A preview keeps
 each manufacturer, item and ship it would create as an unsaved row for the rest of its run, so the
-later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one. A row
+later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one, and every
+reference to a listed record, as a paint's ship, a perk's reward, a shop's item or a loadout's owner,
+resolves to it (`P4kRowIds`). A row
 that two P4K GUIDs would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
@@ -793,8 +795,10 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
   earlier in the run, finds a commodity row under the name it takes, leaves the name a renamed
   manufacturer or a retired seeded ship gives up free, and reads a blueprint's output name off the
   name its item takes, as the APPLY does, and reports the same rows.
+- [x] A preview reports the perk list whose reward is an item it would create as changed, as the
+  APPLY does.
 
-**Enforced by:** `P4kIdentityCleanupTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
+**Enforced by:** `P4kIdentityCleanupTest`, `P4kRowIdsTest`, `P4kGameFactionImportTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,
 `P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest`,
 `P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest` · **Code:** `P4kRowMatcher`,
