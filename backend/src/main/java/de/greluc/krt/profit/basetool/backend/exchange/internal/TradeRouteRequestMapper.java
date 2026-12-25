@@ -86,20 +86,6 @@ class TradeRouteRequestMapper {
   }
 
   /**
-   * Checks that the client may read the ships of a request the Basetool holds (REQ-TXCH-002).
-   *
-   * @param request the request of a job or a saved route
-   * @param caller the client's request
-   * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when it
-   *     names a hangar ship without the capability to read the hangar
-   */
-  void requireShipsOf(@NotNull RouteRequest request, @NotNull Authentication caller) {
-    if (request.ships().stream().anyMatch(ship -> ship.hangarShipId() != null)) {
-      gate.requireFurther(ExchangeCapability.HANGAR_READ, caller);
-    }
-  }
-
-  /**
    * Tells whether a request holds more than its shown form carries: a ship with the values it was
    * shared with.
    *

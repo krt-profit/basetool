@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HeldRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
@@ -45,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -56,6 +58,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -147,7 +151,7 @@ class ExchangeTradeFlightsTest {
         starting.start(
             web,
             new FlightStartRequest(
-                UUID.fromString(planned(web)), 0, FlightSourceKind.COMPUTED, null, null, null));
+                UUID.fromString(planned(web, 1)), 0, FlightSourceKind.COMPUTED, null, null, null));
 
     assertRefused(world.send(FLIGHT, start(planned()), FLY), 409, "TRADE_ROUTE_FLIGHT_RUNNING");
 
@@ -326,8 +330,122 @@ class ExchangeTradeFlightsTest {
     assertThat(flight(world.read(FLIGHT, WITH_HANGAR), 200)).isEqualTo(started);
     assertAnswers(world.send(FLIGHT + "/abandon", counter(started), WITH_HANGAR), 200);
     MockHttpServletResponse entries = world.read(HISTORY, FLY);
-    assertThat(assertAnswers(entries, 200).path("items").size()).isEqualTo(1);
+    assertThat(assertAnswers(entries, 200).at("/items/0/figuresWithheld").asBoolean()).isTrue();
     assertThat(entries.getContentAsString()).doesNotContain(ship);
+  }
+
+  @Test
+  void aFlightFromASharedRouteSaysThatItsShipsAreFrozen() throws Exception {
+    JobOwner web = new JobOwner(world.member(), RouteJobChannel.WEB);
+    assertThat(started().path("frozenShipValues").asBoolean()).isFalse();
+    UUID running = changes.show(world.member()).id();
+    RouteRequest shared =
+        JobsForSaving.REQUEST.withShips(
+            List.of(
+                new RouteShipEntry(
+                    hauler,
+                    null,
+                    null,
+                    null,
+                    0,
+                    null,
+                    null,
+                    new RouteShipValues(64, List.of(), false, null))));
+    RouteBase source =
+        JobsForSaving.ended(jobs, web, new RandomRoutes().route(), shared, JobsForSaving.SHIPS);
+
+    starting.start(
+        web,
+        new FlightStartRequest(
+            source.jobId(), source.routeIndex(), FlightSourceKind.SHARED, null, running, null));
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200).path("frozenShipValues").asBoolean()).isTrue();
+  }
+
+  @Test
+  void twoClientsTickDifferentJobsAtOnce_andBothSucceed() throws Exception {
+    JsonNode started = startedWithTwoShips();
+
+    assertThat(together(() -> tick(started, 0, ""), () -> tick(started, 1, "")))
+        .containsExactly(200, 200);
+
+    JsonNode flown = flight(world.read(FLIGHT, FLY), 200);
+    assertThat(flown.at("/loadingJobs/0/actualScu").asInt()).isEqualTo(100);
+    assertThat(flown.at("/loadingJobs/1/actualScu").asInt()).isEqualTo(100);
+  }
+
+  @Test
+  void ofTwoTicksOfOneJobAtOnce_oneIsAConflict() throws Exception {
+    JsonNode started = started();
+
+    assertThat(
+            together(
+                () -> tick(started, 0, ",\"actualScu\":60"),
+                () -> tick(started, 0, ",\"actualScu\":70")))
+        .containsExactlyInAnyOrder(200, 409);
+  }
+
+  @Test
+  void theSameStepSentTwiceAtOnceMovesTheConvoyOnce() throws Exception {
+    String step = step(started().path("id").asString(), 0, 1);
+
+    assertThat(together(() -> send("/position", step), () -> send("/position", step)))
+        .containsExactly(200, 200);
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200).path("step").asInt()).isEqualTo(1);
+  }
+
+  @Test
+  void aStepAndAMarkAtOnceBothSucceed() throws Exception {
+    JsonNode started = started();
+
+    assertThat(
+            together(
+                () -> send("/position", step(started.path("id").asString(), 0, 1)),
+                () -> send("/marks", marks(started, 40))))
+        .containsExactly(200, 200);
+
+    JsonNode flown = flight(world.read(FLIGHT, FLY), 200);
+    assertThat(flown.path("step").asInt()).isEqualTo(1);
+    assertThat(flown.at("/route/marks/0/remainingScu").asInt()).isEqualTo(40);
+  }
+
+  @Test
+  void ofTwoStartsAtOnceOneFlies() throws Exception {
+    String first = start(planned());
+    String second = start(planned());
+
+    List<MockHttpServletResponse> answers =
+        new HeldRows(context)
+            .holding(
+                List.of(
+                    () -> world.send(FLIGHT, first, FLY), () -> world.send(FLIGHT, second, FLY)),
+                "SELECT pg_advisory_xact_lock(0x54525346, hashtext(CAST(? AS text)))",
+                world.member());
+
+    assertThat(answers)
+        .extracting(MockHttpServletResponse::getStatus)
+        .containsExactlyInAnyOrder(201, 409);
+    assertThat(history().path("items").isEmpty()).isTrue();
+  }
+
+  @Test
+  void anEditJobOfAFlightTickedMeanwhileEndsAsFlightChanged() throws Exception {
+    JsonNode started = started();
+    AtomicBoolean laneIsFree = new AtomicBoolean();
+    JobOwner other = new JobOwner(world.member(Roles.KRT_MEMBER), RouteJobChannel.WEB);
+    JobsForSaving.occupying(jobs, other, laneIsFree::get);
+    JobsForSaving.occupying(jobs, other, laneIsFree::get);
+    MockHttpServletResponse accepted =
+        world.send(JOBS + "replan", "{\"base\":" + counter(started) + "}", PLAN + "," + FLY);
+
+    JsonNode ticked = flight(tick(started, 0, ",\"actualScu\":60"), 200);
+    laneIsFree.set(true);
+
+    JsonNode job = ended(accepted);
+    assertThat(job.path("status").asString()).isEqualTo("FLIGHT_CHANGED");
+    assertThat(job.path("result").isNull()).isTrue();
+    assertThat(flight(world.read(FLIGHT, FLY), 200).path("route")).isEqualTo(ticked.path("route"));
   }
 
   @Test
@@ -354,31 +472,55 @@ class ExchangeTradeFlightsTest {
     assertRefused(world.read(FLIGHT, FLY), 404, "TRADE_ROUTES_DISABLED");
   }
 
+  /** Sends two requests that overlap for certain and reads their statuses. */
+  @NotNull
+  private List<Integer> together(
+      @NotNull Callable<MockHttpServletResponse> first,
+      @NotNull Callable<MockHttpServletResponse> second) {
+    return new HeldRows(context)
+            .holding(
+                List.of(first, second),
+                "SELECT id FROM trade_route_flight WHERE user_id = ? FOR UPDATE",
+                world.member())
+            .stream()
+            .map(MockHttpServletResponse::getStatus)
+            .toList();
+  }
+
   @NotNull
   private JsonNode started() throws Exception {
     return flight(world.send(FLIGHT, start(planned()), FLY), 201);
   }
 
   @NotNull
+  private JsonNode startedWithTwoShips() throws Exception {
+    return flight(world.send(FLIGHT, start(planned(client(), 2)), FLY), 201);
+  }
+
+  @NotNull
+  private JobOwner client() {
+    return new JobOwner(world.member(), new RouteJobChannel(world.client()));
+  }
+
+  @NotNull
   private String planned() throws Exception {
-    return planned(new JobOwner(world.member(), new RouteJobChannel(world.client())));
+    return planned(client(), 1);
   }
 
   /** Plans one run of ore from A to C and hands the finished route to a channel of the member. */
   @NotNull
-  private String planned(@NotNull JobOwner owner) throws Exception {
+  private String planned(@NotNull JobOwner owner, int ships) throws Exception {
     String body =
         """
-        {"request":{"ships":[{"shipType":{"bt":"%s"}}]},\
+        {"request":{"ships":[{"shipType":{"bt":"%s"},"count":%d}]},\
         "stops":[{"terminal":{"bt":"%s"}},{"terminal":{"bt":"%s"}}]}\
         """
-            .formatted(hauler, market.a, market.c);
+            .formatted(hauler, ships, market.a, market.c);
     UUID id = UUID.fromString(ended(world.send(JOBS + "replan", body, PLAN)).path("id").asString());
-    JobOwner client = new JobOwner(world.member(), new RouteJobChannel(world.client()));
-    if (owner.equals(client)) {
+    if (owner.equals(client())) {
       return id.toString();
     }
-    RouteJob job = jobs.read(id, client);
+    RouteJob job = jobs.read(id, client());
     return JobsForSaving.ended(
             jobs, owner, job.result().routes().getFirst(), job.request(), job.ships())
         .jobId()

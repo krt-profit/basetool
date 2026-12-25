@@ -134,7 +134,9 @@ class ExchangeSavedTradeRoutesTest {
     assertThat(route.at("/request/ships/0/hangarShip").asString())
         .isEqualTo(String.valueOf(request.ships().getFirst().hangarShipId()));
     MockHttpServletResponse list = world.read(SAVED, READ);
-    assertThat(assertAnswers(list, 200).at("/items/0/figuresWithheld").asBoolean()).isFalse();
+    ExchangePublishedSchemas.assertMatches(
+        "saved-trade-route-list.schema.json", list.getContentAsString(), "the list");
+    assertThat(assertAnswers(list, 200).at("/items/0/figuresWithheld").asBoolean()).isTrue();
     assertThat(list.getContentAsString())
         .doesNotContain(String.valueOf(request.ships().getFirst().hangarShipId()));
   }

@@ -12382,7 +12382,7 @@
     },
     "/api/v1/exchange/trade-routes/flight/history" : {
       "get" : {
-        "description" : "Gateway-only. A flight in which a loadout counts that the client may not read comes without figures.",
+        "description" : "Gateway-only. A flight with a loadout or hangar ship the client may not read comes without figures.",
         "operationId" : "history_1",
         "responses" : {
           "200" : {
@@ -14304,7 +14304,7 @@
     },
     "/api/v1/exchange/trade-routes/saved-routes" : {
       "get" : {
-        "description" : "Gateway-only. A route in which a loadout counts that the client may not read comes without figures.",
+        "description" : "Gateway-only. A route with a loadout or hangar ship the client may not read comes without figures.",
         "operationId" : "list_7",
         "responses" : {
           "200" : {

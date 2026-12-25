@@ -93,12 +93,12 @@ public class ExchangeTradeFlightController {
   @Operation(
       summary = "Exchange: list the trade routes I flew",
       description =
-          "Gateway-only. A flight in which a loadout counts that the client may not read comes"
+          "Gateway-only. A flight with a loadout or hangar ship the client may not read comes"
               + " without figures.")
   @ApiResponse(responseCode = "200", description = "The flights, the last ended first")
   public ResponseEntity<ExchangeTradeFlightHistoryDto> history(
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.history(caller(authentication)));
+    return ResponseEntity.ok(flights.history(caller(authentication), authentication));
   }
 
   /**
@@ -319,11 +319,13 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: delete an ended flight",
       description = "Gateway-only. It cannot be undone.")
   @ApiResponse(responseCode = "200", description = "The id it had")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "Unknown or foreign entry")
   public ResponseEntity<ExchangeTradeFlightEntryDto> deleteEnded(
       @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.deleteEnded(caller(authentication), id));
+    return ResponseEntity.ok(flights.deleteEnded(caller(authentication), id, authentication));
   }
 
   @NotNull

@@ -67,6 +67,12 @@ class ChannelFlights implements MemberFlights {
 
   @NotNull
   @Override
+  public FlightView lock(@NotNull UUID memberId) {
+    return view(changes.lock(memberId), memberId);
+  }
+
+  @NotNull
+  @Override
   public FlightView start(
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
@@ -94,9 +100,9 @@ class ChannelFlights implements MemberFlights {
   public FlightView tick(
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
+      @NotNull UUID flightId,
       @NotNull UUID loadingId,
       @NotNull FlightTickRequest tick) {
-    UUID flightId = changes.show(memberId).id();
     return view(
         progress.tick(new JobOwner(memberId, channel), flightId, loadingId, tick), memberId);
   }

@@ -34,7 +34,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStepRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
@@ -55,7 +57,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExchangeTradeFlightService {
 
   private final MemberFlights flights;
-  private final TradeRouteLoadouts loadouts;
+  private final TradeRouteHoldings holdings;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteReferenceReader references;
   private final TradeRouteNameReader names;
@@ -71,23 +73,26 @@ public class ExchangeTradeFlightService {
   @Transactional(readOnly = true)
   public ExchangeTradeFlightDto read(
       @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
-    return shown(authentication, flights.read(caller.member()));
+    return shown(authentication, holdings.flight(caller, authentication));
   }
 
   /**
    * Lists the ended flights.
    *
    * @param caller the acting member and client
+   * @param authentication the same caller with its capabilities
    * @return the flights, the last ended first
    */
   @NotNull
   @Transactional(readOnly = true)
-  public ExchangeTradeFlightHistoryDto history(@NotNull ExchangeCaller caller) {
-    List<EndedFlightView> ended = flights.history(caller.member());
+  public ExchangeTradeFlightHistoryDto history(
+      @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
+    List<TradeRouteHoldings.Listed<EndedFlightView>> ended =
+        holdings.endedFlights(caller, authentication);
     return names.named(known -> {
       TradeFlightMapper mapper = new TradeFlightMapper(known);
       return new ExchangeTradeFlightHistoryDto(
-          ended.stream().map(flight -> mapper.ended(flight, loadouts.isShowable(flight))).toList());
+          ended.stream().map(flight -> mapper.ended(flight.held(), flight.readable())).toList());
     });
   }
 
@@ -105,6 +110,8 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightStartDto body,
       @NotNull Authentication authentication) {
+    RouteRequest _ =
+        holdings.requestOf(new RouteBase(body.jobId(), body.routeIndex()), caller, authentication);
     return shown(
         authentication,
         flights.start(
@@ -125,7 +132,7 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightPositionDto body,
       @NotNull Authentication authentication) {
-    requireReadable(caller, authentication);
+    FlightView _ = holdings.lockFlight(caller, authentication);
     return shown(
         authentication,
         flights.step(
@@ -151,13 +158,14 @@ public class ExchangeTradeFlightService {
       @NotNull UUID loadingId,
       @NotNull ExchangeTradeFlightTickDto body,
       @NotNull Authentication authentication) {
-    FlightView seen = requireReadable(caller, authentication);
+    FlightView seen = holdings.lockFlight(caller, authentication);
     return shown(
         authentication,
         TradeRouteLookups.flight(() ->
             flights.tick(
                 caller.member(),
                 TradeRouteChannel.of(caller),
+                seen.flight().id(),
                 loadingId,
                 new FlightTickRequest(
                     body.ticked(),
@@ -180,7 +188,7 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightMarksDto body,
       @NotNull Authentication authentication) {
-    requireReadable(caller, authentication);
+    FlightView _ = holdings.lockFlight(caller, authentication);
     TradeRouteReferenceReader.Resolved<List<RouteMark>> marks =
         references.resolve(
             known -> Objects.requireNonNull(TradeRouteStepMapper.marks(body.marks(), known)));
@@ -208,7 +216,7 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    requireReadable(caller, authentication);
+    FlightView _ = holdings.lockFlight(caller, authentication);
     return shown(
         authentication,
         flights.undo(
@@ -229,7 +237,7 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    requireReadable(caller, authentication);
+    FlightView _ = holdings.lockFlight(caller, authentication);
     return shown(
         authentication,
         flights.redo(
@@ -250,7 +258,7 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    requireReadable(caller, authentication);
+    FlightView _ = holdings.lockFlight(caller, authentication);
     return new ExchangeTradeFlightEntryDto(
         flights.finish(
             caller.member(), TradeRouteChannel.of(caller), body.flightId(), body.routeCounter()));
@@ -270,7 +278,7 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    requireReadable(caller, authentication);
+    FlightView _ = holdings.lockFlight(caller, authentication);
     return new ExchangeTradeFlightEntryDto(
         flights.abandon(
             caller.member(), TradeRouteChannel.of(caller), body.flightId(), body.routeCounter()));
@@ -281,35 +289,24 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param entryId the entry of the history
+   * @param authentication the same caller with its capabilities
    * @return the id it had
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightEntryDto deleteEnded(
-      @NotNull ExchangeCaller caller, @NotNull UUID entryId) {
-    EndedFlightView ended = TradeRouteLookups.flight(() -> flights.ended(caller.member(), entryId));
-    loadouts.requireShowable(ended);
+      @NotNull ExchangeCaller caller,
+      @NotNull UUID entryId,
+      @NotNull Authentication authentication) {
+    EndedFlightView _ = holdings.ended(entryId, caller, authentication);
     flights.deleteEnded(caller.member(), entryId);
     return new ExchangeTradeFlightEntryDto(entryId);
   }
 
   @NotNull
-  private FlightView requireReadable(
-      @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
-    return requireReadable(flights.read(caller.member()), authentication);
-  }
-
-  @NotNull
-  private FlightView requireReadable(
-      @NotNull FlightView view, @NotNull Authentication authentication) {
-    requests.requireShipsOf(view.flight().request(), authentication);
-    return loadouts.requireShowable(view);
-  }
-
-  @NotNull
   private ExchangeTradeFlightDto shown(
       @NotNull Authentication authentication, @NotNull FlightView view) {
-    FlightView showable = requireReadable(view, authentication);
+    FlightView showable = holdings.requireReadableFlight(view, authentication);
     return names.named(known ->
         new TradeFlightMapper(known)
             .flight(showable.flight(), requests.shown(showable.flight().request())));

@@ -46,8 +46,8 @@ public record ExchangeTradeFlightHistoryDto(@NotNull List<ExchangeEndedTradeFlig
    * @param endedAt when it ended
    * @param stops its stops in order
    * @param ships its ships by type
-   * @param figuresWithheld whether its figures are withheld, since a loadout the client may not
-   *     read counts in it
+   * @param figuresWithheld whether its figures are withheld, since a loadout or hangar ship the
+   *     client may not read counts in it
    * @param earned the margin of the ticked sales in aUEC, or {@code null} when withheld
    * @param planned the profit planned at the start in aUEC, or {@code null} when withheld
    */

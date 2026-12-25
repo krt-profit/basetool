@@ -28,7 +28,6 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteOptimiseDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeRouteReplanDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
@@ -55,7 +54,7 @@ public class ExchangeTradeRouteEditService {
 
   private final ExchangeGate gate;
   private final RoutePlanning planning;
-  private final MemberFlights flights;
+  private final TradeRouteHoldings holdings;
   private final TradeRouteLoadouts loadouts;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteStepMapper steps;
@@ -144,7 +143,8 @@ public class ExchangeTradeRouteEditService {
   }
 
   /**
-   * Finds the request a step takes over from its base. A flight keeps its own, frozen one.
+   * Checks the base of a step, whose figures come back beside the new ones, and finds the request
+   * the step takes over from it. A flight keeps its own, frozen one.
    *
    * @param step the step
    * @param caller the acting member and client
@@ -157,22 +157,25 @@ public class ExchangeTradeRouteEditService {
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
     ExchangeTradeRouteBaseDto base = step.base();
-    if (base != null && base.flightId() != null) {
-      requireEditable(base, caller, authentication);
-    }
+    RouteRequest taken = base == null ? null : requestOf(base, caller, authentication);
     ExchangeTradeRouteRequestDto own = step.request();
     if (own != null) {
       requests.requireShips(own.ships(), authentication);
       return null;
     }
-    if (base == null || base.flightId() != null) {
-      return null;
+    return taken == null ? null : loadouts.pinned(taken);
+  }
+
+  @Nullable
+  private RouteRequest requestOf(
+      @NotNull ExchangeTradeRouteBaseDto base,
+      @NotNull ExchangeCaller caller,
+      @NotNull Authentication authentication) {
+    if (base.flightId() == null) {
+      return holdings.requestOf(TradeRouteStepMapper.base(base), caller, authentication);
     }
-    RouteRequest taken =
-        planning.requestOf(
-            caller.member(), TradeRouteChannel.of(caller), TradeRouteStepMapper.base(base));
-    requests.requireShipsOf(taken, authentication);
-    return loadouts.pinned(taken);
+    requireEditable(base, caller, authentication);
+    return null;
   }
 
   /** A flight is edited by who may fly it, on the route the client sees. */
@@ -181,8 +184,7 @@ public class ExchangeTradeRouteEditService {
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
     gate.requireFurther(ExchangeCapability.TRADE_ROUTES_FLY, authentication);
-    MemberFlight flight = loadouts.requireShowable(flights.read(caller.member())).flight();
-    requests.requireShipsOf(flight.request(), authentication);
+    MemberFlight flight = holdings.flight(caller, authentication).flight();
     if (!flight.id().equals(base.flightId())
         || !Objects.equals(flight.routeCounter(), base.routeCounter())) {
       throw new TradeRouteProblemException(

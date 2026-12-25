@@ -23,8 +23,6 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRo
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
-import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
-import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,14 +32,12 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -275,35 +271,6 @@ class ExchangeTradeRouteEditTest {
             "\"base\":{\"jobId\":\"%s\",\"routeIndex\":1}".formatted(own.path("id").asString())),
         409,
         "TRADE_ROUTE_BASE_NOT_USABLE");
-  }
-
-  @Test
-  void aBaseWithAHangarShipNeedsTheHangarScopeInEveryStep() throws Exception {
-    RouteRequest request = hangarRequest();
-    RouteBase base =
-        JobsForSaving.ended(
-            jobs,
-            new JobOwner(world.member(), new RouteJobChannel(world.client())),
-            new RandomRoutes().route(),
-            request,
-            hangarShips(request));
-    Map<String, String> steps =
-        Map.of(
-            "replan",
-            "",
-            "optimise",
-            "",
-            "candidates",
-            ",\"position\":1",
-            "alternatives",
-            ",\"stop\":0");
-
-    for (Map.Entry<String, String> step : steps.entrySet()) {
-      assertRefused(
-          start(step.getKey(), "\"base\":" + baseOf(base.jobId()) + step.getValue()),
-          403,
-          "SCOPE_MISSING");
-    }
   }
 
   @Test

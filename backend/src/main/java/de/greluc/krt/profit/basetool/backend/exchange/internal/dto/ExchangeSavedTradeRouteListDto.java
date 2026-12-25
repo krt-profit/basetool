@@ -45,8 +45,8 @@ public record ExchangeSavedTradeRouteListDto(@NotNull List<ExchangeSavedTradeRou
    * @param dataVersion the data version it was computed with last
    * @param stops its stops in order
    * @param ships its ships by type
-   * @param figuresWithheld whether its figures are withheld, since a loadout the client may not
-   *     read counts in it
+   * @param figuresWithheld whether its figures are withheld, since a loadout or hangar ship the
+   *     client may not read counts in it
    * @param profit the profit in aUEC, or {@code null} when withheld
    * @param duration how long it takes, or {@code null} when withheld
    * @param profitPerHour the profit per hour, or {@code null} when withheld or without a duration

@@ -100,7 +100,7 @@
           },
           "figuresWithheld": {
             "type": "boolean",
-            "description": "Whether its figures are withheld, because a stored loadout the client may not read counts in it. Its content cannot be read or changed then either."
+            "description": "Whether its figures are withheld, because a stored loadout or a hangar ship the client may not read counts in it. Its content cannot be read or changed then either."
           },
           "profit": {
             "type": [

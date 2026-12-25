@@ -36,6 +36,7 @@ import org.springframework.stereotype.Service;
 public class ExchangeTradeRouteJobService {
 
   private final RoutePlanning planning;
+  private final TradeRouteHoldings holdings;
   private final TradeRouteReferenceReader references;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteJobAnswers answers;
@@ -72,7 +73,7 @@ public class ExchangeTradeRouteJobService {
   @NotNull
   public ExchangeTradeRouteJobDto read(
       @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
-    return answers.job(readable(jobId, caller, authentication));
+    return answers.job(holdings.job(jobId, caller, authentication));
   }
 
   /**
@@ -86,15 +87,7 @@ public class ExchangeTradeRouteJobService {
   @NotNull
   public ExchangeTradeRouteJobDto stop(
       @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
-    RouteJob job = readable(jobId, caller, authentication);
+    RouteJob job = holdings.job(jobId, caller, authentication);
     return answers.job(planning.stop(caller.member(), TradeRouteChannel.of(caller), job.id()));
-  }
-
-  @NotNull
-  private RouteJob readable(
-      @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
-    RouteJob job = planning.read(caller.member(), TradeRouteChannel.of(caller), jobId);
-    answers.requireReadable(job, authentication);
-    return job;
   }
 }

@@ -172,11 +172,16 @@ class ExchangeTradeRouteOpeningTest {
     RouteRequest request = hangarRequest();
     UUID id = saved(JobsForSaving.ended(jobs, owner(), found, request, hangarShips(request)));
 
-    assertRefused(world.send(OPEN_SAVED, savedBody(id, ""), BOTH), 403, "SCOPE_MISSING");
+    String others = ships(world.shipType(96));
+
+    for (String ships : List.of("", others)) {
+      assertRefused(world.send(OPEN_SAVED, savedBody(id, ships), BOTH), 403, "SCOPE_MISSING");
+    }
     assertThat(row(id).get("last_opened_at").toString()).startsWith("2954");
 
-    assertAnswers(world.send(OPEN_SAVED, savedBody(id, ""), BOTH + "," + HANGAR), 202);
-    assertAnswers(world.send(OPEN_SAVED, savedBody(id, ships(world.shipType(96))), BOTH), 202);
+    for (String ships : List.of("", others)) {
+      assertAnswers(world.send(OPEN_SAVED, savedBody(id, ships), BOTH + "," + HANGAR), 202);
+    }
   }
 
   @Test

@@ -25,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeAlternativeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeNamedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRefDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto;
@@ -39,6 +40,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.LongStream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -103,21 +105,30 @@ class TradeRouteAnswerLimitsTest {
     ExchangeTradeNamedDto named = new ExchangeTradeNamedDto(new UUID(1, 1), null, "Named");
     when(names.commodity(any(), any())).thenReturn(named);
     when(names.terminal(any(), any())).thenReturn(named);
-    TradeRouteAlternative found =
-        new TradeRouteAlternative(
-            new UUID(1, 1),
-            "Ore",
-            0,
-            1,
-            new UUID(2, 1),
-            "Shop",
-            1,
-            BigDecimal.ONE,
-            BigDecimal.TEN,
-            BigDecimal.ONE);
+    List<TradeRouteAlternative> bestFirst =
+        LongStream.rangeClosed(0, most)
+            .mapToObj(place -> alternativeThatAdds(most + 1 - place))
+            .toList();
 
-    assertThat(new TradeRouteChoiceMapper(names).alternatives(Collections.nCopies(most + 1, found)))
-        .hasSize(most);
+    assertThat(new TradeRouteChoiceMapper(names).alternatives(bestFirst))
+        .extracting(ExchangeTradeAlternativeDto::profit)
+        .containsExactlyElementsOf(
+            LongStream.range(0, most).mapToObj(place -> most + 1 - place).toList());
+  }
+
+  @NotNull
+  private static TradeRouteAlternative alternativeThatAdds(long profit) {
+    return new TradeRouteAlternative(
+        new UUID(1, 1),
+        "Ore",
+        0,
+        1,
+        new UUID(2, 1),
+        "Shop",
+        1,
+        BigDecimal.ONE,
+        BigDecimal.TEN,
+        BigDecimal.valueOf(profit));
   }
 
   @NotNull

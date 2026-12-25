@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSaved
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberSavedRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteVersions;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -42,14 +43,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Serves the member's saved trade routes to a client (REQ-TXCH-017). Every rule is the route
- * tool's; a route in which a loadout counts that the client may not read is only listed.
+ * tool's; a route with a loadout or a hangar ship the client may not read is only listed.
  */
 @Service
 @RequiredArgsConstructor
 public class ExchangeSavedTradeRouteService {
 
   private final MemberSavedRoutes routes;
-  private final TradeRouteLoadouts loadouts;
+  private final TradeRouteHoldings holdings;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteNameReader names;
 
@@ -57,12 +58,15 @@ public class ExchangeSavedTradeRouteService {
    * Lists the member's saved routes.
    *
    * @param caller the acting member and client
+   * @param authentication the same caller with its capabilities
    * @return the routes, last opened first
    */
   @NotNull
   @Transactional(readOnly = true)
-  public ExchangeSavedTradeRouteListDto list(@NotNull ExchangeCaller caller) {
-    List<SavedRouteView> saved = routes.list(caller.member());
+  public ExchangeSavedTradeRouteListDto list(
+      @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
+    List<TradeRouteHoldings.Listed<SavedRouteView>> saved =
+        holdings.savedRoutes(caller, authentication);
     return names.named(known ->
         new ExchangeSavedTradeRouteListDto(
             saved.stream().map(route -> item(route, known)).toList()));
@@ -82,10 +86,7 @@ public class ExchangeSavedTradeRouteService {
       @NotNull ExchangeCaller caller,
       @NotNull UUID routeId,
       @NotNull Authentication authentication) {
-    SavedRouteView route =
-        loadouts.requireShowable(
-            TradeRouteLookups.saved(() -> routes.read(caller.member(), routeId)));
-    requests.requireShipsOf(route.request(), authentication);
+    SavedRouteView route = holdings.saved(routeId, caller, authentication);
     return names.named(known ->
         new ExchangeSavedTradeRouteDto(
             route.id(),
@@ -106,19 +107,20 @@ public class ExchangeSavedTradeRouteService {
    *
    * @param caller the acting member and client
    * @param body the job's route and the label
+   * @param authentication the same caller with its capabilities
    * @return the saved route
    */
   @NotNull
   @Transactional
   public ExchangeSavedTradeRouteWrittenDto save(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeSavedTradeRouteCreateDto body) {
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeSavedTradeRouteCreateDto body,
+      @NotNull Authentication authentication) {
+    RouteBase source = new RouteBase(body.jobId(), body.routeIndex());
+    RouteRequest _ = holdings.requestOf(source, caller, authentication);
     return written(
         routes.save(
-            caller.member(),
-            TradeRouteChannel.of(caller),
-            new RouteBase(body.jobId(), body.routeIndex()),
-            body.name(),
-            body.note()));
+            caller.member(), TradeRouteChannel.of(caller), source, body.name(), body.note()));
   }
 
   /**
@@ -127,6 +129,7 @@ public class ExchangeSavedTradeRouteService {
    * @param caller the acting member and client
    * @param routeId the route
    * @param body the label and the counter it is based on
+   * @param authentication the same caller with its capabilities
    * @return the route after the change
    */
   @NotNull
@@ -134,8 +137,9 @@ public class ExchangeSavedTradeRouteService {
   public ExchangeSavedTradeRouteWrittenDto changeLabel(
       @NotNull ExchangeCaller caller,
       @NotNull UUID routeId,
-      @NotNull ExchangeSavedTradeRouteLabelDto body) {
-    requireWritable(caller, routeId);
+      @NotNull ExchangeSavedTradeRouteLabelDto body,
+      @NotNull Authentication authentication) {
+    holdings.lockSaved(routeId, caller, authentication);
     return written(
         routes.changeLabel(
             caller.member(), routeId, body.name(), body.note(), body.labelVersion()));
@@ -147,6 +151,7 @@ public class ExchangeSavedTradeRouteService {
    * @param caller the acting member and client
    * @param routeId the route
    * @param body the job's route and the counter the change is based on
+   * @param authentication the same caller with its capabilities
    * @return the route after the change
    */
   @NotNull
@@ -154,15 +159,14 @@ public class ExchangeSavedTradeRouteService {
   public ExchangeSavedTradeRouteWrittenDto replaceContent(
       @NotNull ExchangeCaller caller,
       @NotNull UUID routeId,
-      @NotNull ExchangeSavedTradeRouteContentDto body) {
-    requireWritable(caller, routeId);
+      @NotNull ExchangeSavedTradeRouteContentDto body,
+      @NotNull Authentication authentication) {
+    holdings.lockSaved(routeId, caller, authentication);
+    RouteBase source = new RouteBase(body.jobId(), body.routeIndex());
+    RouteRequest _ = holdings.requestOf(source, caller, authentication);
     return written(
         routes.replaceContent(
-            caller.member(),
-            TradeRouteChannel.of(caller),
-            routeId,
-            new RouteBase(body.jobId(), body.routeIndex()),
-            body.contentVersion()));
+            caller.member(), TradeRouteChannel.of(caller), routeId, source, body.contentVersion()));
   }
 
   /**
@@ -171,30 +175,28 @@ public class ExchangeSavedTradeRouteService {
    * @param caller the acting member and client
    * @param routeId the route
    * @param contentVersion the counter of the content the client last read
+   * @param authentication the same caller with its capabilities
    * @return the id it had
    */
   @NotNull
   @Transactional
   public ExchangeSavedTradeRouteDeletedDto delete(
-      @NotNull ExchangeCaller caller, @NotNull UUID routeId, long contentVersion) {
-    requireWritable(caller, routeId);
+      @NotNull ExchangeCaller caller,
+      @NotNull UUID routeId,
+      long contentVersion,
+      @NotNull Authentication authentication) {
+    holdings.lockSaved(routeId, caller, authentication);
     routes.delete(caller.member(), routeId, contentVersion);
     return new ExchangeSavedTradeRouteDeletedDto(routeId);
   }
 
-  /** Locks the route first, so the loadout check holds until the write is committed. */
-  private void requireWritable(@NotNull ExchangeCaller caller, @NotNull UUID routeId) {
-    SavedRouteView _ =
-        loadouts.requireShowable(
-            TradeRouteLookups.saved(() -> routes.lock(caller.member(), routeId)));
-  }
-
   @NotNull
   private ExchangeSavedTradeRouteItemDto item(
-      @NotNull SavedRouteView saved, @NotNull TradeRouteNames known) {
+      @NotNull TradeRouteHoldings.Listed<SavedRouteView> listed, @NotNull TradeRouteNames known) {
+    SavedRouteView saved = listed.held();
     TradeRoute route = saved.route();
     TradeRouteMapper mapper = new TradeRouteMapper(known);
-    boolean shown = loadouts.isShowable(saved);
+    boolean shown = listed.readable();
     return new ExchangeSavedTradeRouteItemDto(
         saved.id(),
         saved.name(),

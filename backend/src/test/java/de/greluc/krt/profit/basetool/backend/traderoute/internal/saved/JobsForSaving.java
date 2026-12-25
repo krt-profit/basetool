@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Lets the running application's jobs find a given route. */
 public final class JobsForSaving {
@@ -70,6 +71,27 @@ public final class JobsForSaving {
   /** Starts a job that finds why there is no route and waits for its end. */
   public static UUID refused(RouteJobs jobs, JobOwner owner, TradeRouteProblemCode refusal) {
     return ended(jobs, owner, TradeRouteResult.refused(DATA_VERSION, refusal), REQUEST, SHIPS);
+  }
+
+  /** Starts an edit step that keeps a slot of its lane until it is let go. */
+  public static void occupying(RouteJobs jobs, JobOwner owner, BooleanSupplier letGo) {
+    jobs.start(
+        new RouteTask(
+            RouteJobKind.REPLAN,
+            2,
+            UUID.randomUUID().toString(),
+            Instant.MAX,
+            REQUEST,
+            SHIPS,
+            0,
+            (_, stopped) -> {
+              while (!letGo.getAsBoolean() && !stopped.getAsBoolean()) {
+                Thread.onSpinWait();
+              }
+              return new RouteWork.Outcome(
+                  TradeRouteResult.ofRoutes(DATA_VERSION, List.of()), true, Instant.MAX);
+            }),
+        owner);
   }
 
   private static UUID ended(

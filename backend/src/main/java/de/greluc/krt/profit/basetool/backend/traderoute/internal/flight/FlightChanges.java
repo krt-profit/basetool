@@ -36,6 +36,7 @@ import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -63,6 +64,20 @@ public class FlightChanges {
   @Transactional(readOnly = true)
   public MemberFlight show(@NotNull UUID memberId) {
     return views.of(flights.current(memberId), null);
+  }
+
+  /**
+   * Shows the route a member flies to a write that reads it first; nothing else changes it until
+   * the transaction ends.
+   *
+   * @param memberId the member
+   * @return the flight
+   * @throws TradeRouteProblemException when the member flies no route
+   */
+  @NotNull
+  @Transactional(propagation = Propagation.MANDATORY)
+  public MemberFlight lock(@NotNull UUID memberId) {
+    return views.of(flights.lockCurrent(memberId), null);
   }
 
   /**

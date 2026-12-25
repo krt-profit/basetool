@@ -43,6 +43,17 @@ public interface MemberFlights {
   FlightView read(@NotNull UUID memberId);
 
   /**
+   * Reads the running flight for a write and keeps it from changing until the transaction of the
+   * caller ends. The write must read nothing of it before.
+   *
+   * @param memberId the member
+   * @return the flight
+   * @throws TradeRouteProblemException when the member flies no route
+   */
+  @NotNull
+  FlightView lock(@NotNull UUID memberId);
+
+  /**
    * Starts a flight on a computed route. A running flight is never replaced.
    *
    * @param memberId the member
@@ -81,6 +92,7 @@ public interface MemberFlights {
    *
    * @param memberId the member
    * @param channel the channel the write comes through
+   * @param flightId the flight the caller sees
    * @param loadingId the loading job
    * @param tick what was traded
    * @return the flight with the difference a new plan of the rest made
@@ -91,6 +103,7 @@ public interface MemberFlights {
   FlightView tick(
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
+      @NotNull UUID flightId,
       @NotNull UUID loadingId,
       @NotNull @Valid FlightTickRequest tick);
 

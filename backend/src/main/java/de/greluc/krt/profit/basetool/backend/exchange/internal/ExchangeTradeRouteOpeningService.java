@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteOpenDto.ExchangeTradeRouteOpenSavedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteOpenDto.ExchangeTradeRouteOpenSharedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipEntryDto;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberSavedRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
@@ -43,8 +42,7 @@ public class ExchangeTradeRouteOpeningService {
 
   private final ExchangeGate gate;
   private final RoutePlanning planning;
-  private final MemberSavedRoutes savedRoutes;
-  private final TradeRouteLoadouts loadouts;
+  private final TradeRouteHoldings holdings;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteReferenceReader references;
   private final TradeRouteJobAnswers answers;
@@ -64,12 +62,7 @@ public class ExchangeTradeRouteOpeningService {
       @NotNull Authentication authentication) {
     gate.requireFurther(ExchangeCapability.TRADE_ROUTES_READ, authentication);
     requests.requireShips(asked.ships(), authentication);
-    SavedRouteView route =
-        loadouts.requireShowable(
-            TradeRouteLookups.saved(() -> savedRoutes.read(caller.member(), asked.savedRouteId())));
-    if (asked.ships() == null) {
-      requests.requireShipsOf(route.request(), authentication);
-    }
+    SavedRouteView route = holdings.saved(asked.savedRouteId(), caller, authentication);
     TradeRouteReferenceReader.Resolved<List<RouteShipEntry>> ships = shipsOf(asked.ships());
     return answers.job(
         TradeRouteLookups.saved(() ->
@@ -79,7 +72,7 @@ public class ExchangeTradeRouteOpeningService {
                     TradeRouteChannel.of(caller),
                     route.id(),
                     ships.value(),
-                    job -> answers.requireReadable(job, authentication)))));
+                    job -> holdings.requireReadableJob(job, authentication)))));
   }
 
   /**

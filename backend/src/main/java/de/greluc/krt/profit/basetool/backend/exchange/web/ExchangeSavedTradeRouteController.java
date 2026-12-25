@@ -69,12 +69,12 @@ public class ExchangeSavedTradeRouteController {
   @Operation(
       summary = "Exchange: list my saved trade routes",
       description =
-          "Gateway-only. A route in which a loadout counts that the client may not read comes"
+          "Gateway-only. A route with a loadout or hangar ship the client may not read comes"
               + " without figures.")
   @ApiResponse(responseCode = "200", description = "The routes, last opened first")
   public ResponseEntity<ExchangeSavedTradeRouteListDto> list(
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(routes.list(caller(authentication)));
+    return ResponseEntity.ok(routes.list(caller(authentication), authentication));
   }
 
   /**
@@ -90,11 +90,10 @@ public class ExchangeSavedTradeRouteController {
   @Operation(
       summary = "Exchange: read one of my saved trade routes",
       description = "Gateway-only. The request it was computed for and its last snapshot.")
+  @ApiResponse(responseCode = "200", description = "The route")
   @ApiResponse(
       responseCode = "403",
       description = "A loadout or hangar ship the client may not read counts in it")
-  @ApiResponse(responseCode = "200", description = "The route")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "Unknown or foreign route")
   public ResponseEntity<ExchangeSavedTradeRouteDto> read(
       @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
@@ -115,13 +114,16 @@ public class ExchangeSavedTradeRouteController {
       summary = "Exchange: save a computed trade route",
       description = "Gateway-only. The server takes request, stops and snapshot from the job.")
   @ApiResponse(responseCode = "201", description = "The saved route")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in the job")
   @ApiResponse(responseCode = "404", description = "No such job, or it expired")
   @ApiResponse(responseCode = "409", description = "No route of the job, or 50 routes saved")
   public ResponseEntity<ExchangeSavedTradeRouteWrittenDto> save(
       @NotNull @Valid @RequestBody ExchangeSavedTradeRouteCreateDto body,
       @NotNull Authentication authentication) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(routes.save(caller(authentication), body));
+        .body(routes.save(caller(authentication), body, authentication));
   }
 
   /**
@@ -139,14 +141,16 @@ public class ExchangeSavedTradeRouteController {
       summary = "Exchange: rename one of my saved trade routes",
       description = "Gateway-only. Replaces name and note together.")
   @ApiResponse(responseCode = "200", description = "The route after the change")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "Unknown or foreign route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeSavedTradeRouteWrittenDto> changeLabel(
       @NotNull @PathVariable UUID id,
       @NotNull @Valid @RequestBody ExchangeSavedTradeRouteLabelDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(routes.changeLabel(caller(authentication), id, body));
+    return ResponseEntity.ok(routes.changeLabel(caller(authentication), id, body, authentication));
   }
 
   /**
@@ -164,14 +168,17 @@ public class ExchangeSavedTradeRouteController {
       summary = "Exchange: replace the content of one of my saved trade routes",
       description = "Gateway-only. The server takes request, stops and snapshot from the job.")
   @ApiResponse(responseCode = "200", description = "The route after the change")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "Unknown or foreign route, or an expired job")
   @ApiResponse(responseCode = "409", description = "No route of the job, or a stale counter")
   public ResponseEntity<ExchangeSavedTradeRouteWrittenDto> replaceContent(
       @NotNull @PathVariable UUID id,
       @NotNull @Valid @RequestBody ExchangeSavedTradeRouteContentDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(routes.replaceContent(caller(authentication), id, body));
+    return ResponseEntity.ok(
+        routes.replaceContent(caller(authentication), id, body, authentication));
   }
 
   /**
@@ -189,14 +196,17 @@ public class ExchangeSavedTradeRouteController {
       summary = "Exchange: delete one of my saved trade routes",
       description = "Gateway-only. There is no undo.")
   @ApiResponse(responseCode = "200", description = "The route is gone")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "Unknown or foreign route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeSavedTradeRouteDeletedDto> delete(
       @NotNull @PathVariable UUID id,
       @NotNull @Valid @RequestBody ExchangeSavedTradeRouteDeleteDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(routes.delete(caller(authentication), id, body.contentVersion()));
+    return ResponseEntity.ok(
+        routes.delete(caller(authentication), id, body.contentVersion(), authentication));
   }
 
   @NotNull

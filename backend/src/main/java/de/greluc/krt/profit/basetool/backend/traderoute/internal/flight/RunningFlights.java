@@ -65,6 +65,18 @@ class RunningFlights {
   }
 
   /**
+   * Locks the flight of a member until the transaction ends.
+   *
+   * @param memberId the member
+   * @return the flight
+   * @throws TradeRouteProblemException when the member flies no route
+   */
+  @NotNull
+  LoadedFlight lockCurrent(@NotNull UUID memberId) {
+    return flights.lockByUserId(memberId).map(this::loaded).orElseThrow(RunningFlights::none);
+  }
+
+  /**
    * Locks a flight until the transaction ends.
    *
    * @param flightId the flight

@@ -48,7 +48,7 @@
           },
           "figuresWithheld": {
             "type": "boolean",
-            "description": "Whether its figures are withheld, because a stored loadout the client may not read counts in it. It cannot be deleted through the client then either."
+            "description": "Whether its figures are withheld, because a stored loadout or a hangar ship the client may not read counts in it. It cannot be deleted through the client then either."
           },
           "earned": {
             "type": [
