@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
@@ -35,7 +36,10 @@ import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
@@ -221,6 +225,28 @@ final class ExchangeLoadoutStage {
                 .map(ExchangeCapability::getScope)
                 .collect(Collectors.joining(",")))
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, KEY);
+  }
+
+  /**
+   * Sends a change set of the member's loadouts with every loadout capability.
+   *
+   * @param mockMvc the running backend
+   * @param member the member the client acts for
+   * @param ops the ops, JSON objects separated by commas
+   * @param dryRun whether the set only asks
+   * @return the answer
+   * @throws Exception when the request cannot be performed
+   */
+  @NotNull
+  ResultActions changes(
+      @NotNull MockMvc mockMvc, @NotNull UUID member, @NotNull String ops, boolean dryRun)
+      throws Exception {
+    return mockMvc.perform(
+        relayed(
+            post(LOADOUTS + "/changes")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ops\":[" + ops + "],\"dryRun\":" + dryRun + "}"),
+            member));
   }
 
   /**

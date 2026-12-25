@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param recordedAt when it was written
  * @param resource {@code BLUEPRINT}, {@code STOCK}, {@code SHIP}, {@code ORG_STOCK}, {@code
- *     REFINERY_ORDER} or {@code LOANER}
+ *     REFINERY_ORDER}, {@code LOANER} or {@code LOADOUT}
  * @param action the journal action, such as {@code BLUEPRINT_ADD} or {@code LOANER_HIDE}
  * @param label the entry's name — a blueprint, a material or item, a ship's or a loaner's type, a
  *     refinery order's location — or {@code null} when it is no longer known

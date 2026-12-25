@@ -51,6 +51,7 @@ import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -107,7 +108,7 @@ class ExchangeChangeRouteTest {
     member = UUID.randomUUID().toString();
     String scopes =
         "exchange.connect exchange.blueprints.write exchange.stock.write exchange.hangar.write"
-            + " exchange.orgstock.write";
+            + " exchange.orgstock.write exchange.loadouts.write";
     when(jwtDecoder.decode(TOKEN))
         .thenReturn(
             ExchangeTestSupport.token(
@@ -173,6 +174,50 @@ class ExchangeChangeRouteTest {
     verify(relay)
         .forward(
             eq(HttpMethod.POST), eq("/api/v1/exchange/me/loaners/changes"), any(), any(), any());
+  }
+
+  @Test
+  void aLoadoutChangeSetReachesItsBackendRoute_countedOnce_andAnIdThatIsNoUuidNever()
+      throws Exception {
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+        .thenReturn(ok(example("change-result/valid/loadout-slots-refused.json")));
+
+    post(
+            "/exchange/v1/me/loadouts/changes",
+            example("change-set--loadoutChangeSet/valid/link-then-create.json"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.results[0].slots[0]").value("hardpoint_shield_generator"));
+    post(
+            "/exchange/v1/me/loadouts/changes",
+            example("change-set--loadoutChangeSet/invalid/item-is-no-uuid.json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
+
+    verify(relay)
+        .forward(
+            eq(HttpMethod.POST), eq("/api/v1/exchange/me/loadouts/changes"), any(), any(), any());
+    verify(quotas, never()).countFurtherOps(any(), anyLong());
+  }
+
+  @Test
+  void aLoadoutChangeSetOverItsLimitsIsTooLarge() throws Exception {
+    String op = "{\"op\":\"link\",\"externalId\":\"a\",\"loadoutId\":\"b\"}";
+    post(
+            "/exchange/v1/me/loadouts/changes",
+            "{\"ops\":[" + String.join(",", Collections.nCopies(101, op)) + "]}")
+        .andExpect(status().isContentTooLarge())
+        .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
+    String half =
+        "{\"op\":\"slots\",\"loadoutId\":\"b\",\"slotsVersion\":0,\"slots\":["
+            + String.join(",", Collections.nCopies(500, "{\"slot\":\"a\"}"))
+            + "],\"resetSlots\":["
+            + String.join(",", Collections.nCopies(501, "\"b\""))
+            + "]}";
+    post("/exchange/v1/me/loadouts/changes", "{\"ops\":[" + half + "," + half + "]}")
+        .andExpect(status().isContentTooLarge())
+        .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
   }
 
   @Test

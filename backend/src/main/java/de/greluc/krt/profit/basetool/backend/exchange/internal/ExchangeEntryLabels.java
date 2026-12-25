@@ -40,8 +40,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Names journaled exchange entries for the member — a blueprint, a material or item, a ship's or a
- * loaner's type, a refinery order's location — with one lookup per catalogue however many entries
- * there are (REQ-XCH-022, REQ-XCH-032).
+ * loaner's type, a refinery order's location, a loadout's name — with one lookup per catalogue
+ * however many entries there are (REQ-XCH-022, REQ-XCH-032).
  */
 @Component
 @RequiredArgsConstructor
@@ -115,6 +115,15 @@ public class ExchangeEntryLabels {
           UUID type = state == null ? null : ExchangeLoanerJournal.State.read(state).shipType();
           if (type != null) {
             shipTypeOf.put(entry.getId(), type);
+          }
+        }
+        case LOADOUT -> {
+          UUID marked = ExchangeLoadoutJournal.shipOfMark(entry.getEntityKey());
+          String name = text(state, ExchangeLoadoutJournal.NAME);
+          if (marked != null) {
+            shipOf.put(entry.getId(), marked);
+          } else if (name != null) {
+            labels.put(entry.getId(), name);
           }
         }
         case null -> throw new NullPointerException("resource");

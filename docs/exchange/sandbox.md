@@ -550,6 +550,13 @@ your next pull carries it again with a higher `version`. Delete it: the next pul
 tombstone. This scenario follows `SandboxSeedLoadoutTest` and has not been run against a live
 sandbox yet.
 
+**Changing loadouts.** Send a `slots` op for Sandbox Escort that names only `hardpoint_weapon_left`:
+the `ITEM_RETIRED` entry of the other slot stays. Send the same `slotsVersion` again: the op is
+refused `VERSION_CONFLICT`. Create a second loadout named *sandbox escort* on the same ship:
+`NAME_TAKEN`, with the first one's id. Delete Sandbox Escort, then undo your client under *Connected
+applications*: it returns active under a new `loadoutId`. This scenario has not been run against a
+live sandbox yet.
+
 **Loaner matrix.** `GET /exchange/v1/loaner-matrix` answers `items` with one entry, Sandbox Concept
 Cruiser with Sandbox Loaner Fighter, and `possibleLoaners` with two, Sandbox Concept Cruiser and
 Sandbox Hauler, each with Sandbox Loaner Fighter: the row of the flight-ready Sandbox Hauler grants

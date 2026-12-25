@@ -3,9 +3,9 @@
 A loadout is what a member plans or flies in the slots of one of their ships: the parts, how they
 got them, the paint and who fires a top mount. A ship or a loaner has up to ten, and at most one of
 them is its active one. Reading needs `exchange.loadouts.read`, which is granted only with
-`exchange.hangar.read`. Two further capabilities add to what the read shows:
-`exchange.loadouts.notes` the mark of the private notes, `exchange.loadouts.share` the code of a
-share.
+`exchange.hangar.read`. Changing needs `exchange.loadouts.write`. Two further capabilities add to
+what the read shows: `exchange.loadouts.notes` the mark of the private notes,
+`exchange.loadouts.share` the code of a share.
 
 ## A loadout
 
@@ -134,14 +134,98 @@ share all three.
 A loadout the member does not have answers `404 NOT_FOUND`, whether it is unknown or another
 member's. A dormant one has no resolved view and answers `409 LOADOUT_DORMANT`.
 
+## Changing loadouts — `POST /exchange/v1/me/loadouts/changes`
+
+Needs `exchange.loadouts.write`. Send an `Idempotency-Key` and a change set of 1 to 100 ops, `dryRun`
+optional. All ops of a set together name at most 2,000 slots, resets and assignments; a larger set is
+refused `413 BATCH_TOO_LARGE` as a whole. A set costs one write of the daily quota.
+
+```json
+{
+  "ops": [
+    {"op": "link", "externalId": "vk-41", "loadoutId": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01"},
+    {
+      "op": "slots",
+      "loadoutId": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01",
+      "slotsVersion": 4,
+      "slots": [{"slot": "hardpoint_missile_rack"}],
+      "resetSlots": ["hardpoint_shield_generator"],
+      "paint": {"itemBt": null}
+    }
+  ]
+}
+```
+
+| Op | Fields | Does |
+| --- | --- | --- |
+| `link` | `externalId`, `loadoutId` | Attaches your id to a loadout on the server, a dormant one too. An id that was linked to another loadout moves. |
+| `create` | `externalId`, `shipId` or `loanerId`, `name`, optional `erkulUrl`, `paint`, `slots`, `assignments`, `loadoutId`, `override` | Creates a loadout that is not active, linked to your id. |
+| `update` | `loadoutId`, `version`, optional `name`, `erkulUrl` | Changes name and link; what you leave out stays, `"erkulUrl": null` removes the link. |
+| `slots` | `loadoutId`, `slotsVersion`, optional `slots`, `resetSlots`, `assignments`, `resetAssignments`, `paint` | Changes the slots, assignments and paint you name. |
+| `activate` | `shipId` or `loanerId`, `loadoutId` or `null`, `activeVersion` | Marks a loadout of that ship active, or none. |
+| `delete` | `loadoutId`, `version`, `slotsVersion` | Deletes the loadout with its notes and its share. |
+
+**Name only what you change.** A slot no op names stays as it is, one with a stale entry included. An
+entry of `slots` has the fields of the feed without `status`: without `itemBt` the slot stays
+explicitly empty. `resetSlots` gives a slot its factory part back. To move a part, set the target and
+reset the source in one op. `"paint": {"itemBt": null}` takes the factory paint.
+
+A recipe position you leave out of `qualities` has quality 500. Leave `blueprintGuid` out when only
+one blueprint makes the part; the Basetool then adds it, so take the entry from your next pull.
+
+**The first sync links before it creates.** Match your loadouts with the feed, link the matches over
+all your sets, then create the rest. Never set the active mark in it.
+
+**Creating a deleted loadout again.** Send its former `loadoutId` with the `create`. When it was deleted
+elsewhere, or went with its ship, the op is refused `REMOVED_ELSEWHERE`; ask the member and send it
+with `override: true`. The new loadout has a new `loadoutId`.
+
+The server decides the ops in order, each on what the earlier ones left, in one transaction. **An op
+applies as a whole or not at all**: one refused slot refuses the op, and the result names every slot
+concerned in `slots`. The other ops still apply. After an op applied, its counter is one higher, so
+a second op of the set on the same part sends the raised counter.
+
+| Case | `result` | `reason` |
+| --- | --- | --- |
+| The state is already the one asked for, or a loadout of the member to delete is already gone | `unchanged` | — |
+| An id the member never had, or another member's | `unmatched` | `UNMATCHED` |
+| `shipId` names a loaner, `loanerId` an own ship | `rejected` | `IS_LOANER`, `IS_SHIP` |
+| A counter the loadout or the mark no longer has; a `create` under an `externalId` you already linked or with the `loadoutId` of a stored loadout | `rejected` | `VERSION_CONFLICT` |
+| The loadout has another `externalId` of your installation | `rejected` | `LINK_TARGET_TAKEN` |
+| The former loadout was deleted elsewhere or went with its ship | `rejected` | `REMOVED_ELSEWHERE`; for a patch change the result item names it in `patchChange` |
+| Another loadout of the ship has the name, ignoring case | `rejected` | `NAME_TAKEN`; `id` is that loadout |
+| A name that shows nothing, over 60 characters or with a control or direction character | `rejected` | `NAME_NOT_ALLOWED` |
+| A link outside `erkul.games`, or over 500 characters | `rejected` | `LINK_NOT_ALLOWED` |
+| The ship has ten loadouts | `rejected` | `LOADOUT_LIMIT` |
+| The ship's type carries no loadouts at present; only `link` and `delete` apply | `rejected` | `LOADOUT_DORMANT` |
+| A slot the catalogue gives no `slotKind`, two slots that share the path, or a path over 1000 characters | `rejected` | `SLOT_NOT_OFFERED` |
+| The loadout would have more than 500 entries or 500 assignments | `rejected` | `TOO_MANY_SLOTS` |
+| A part that does not fit its slot, a paint of another ship type, or an item the Basetool does not know or offer | `rejected` | `ITEM_DOES_NOT_FIT` |
+| `acquisition` on an empty slot; `qualities` without `CRAFTED`, over 1000 or on an unknown or repeated position | `rejected` | `ACQUISITION_INVALID` |
+| A blueprint that does not make the part, or none named though several do | `rejected` | `BLUEPRINT_MISMATCH` |
+| An assignment on a slot that is no top mount, or on point defence | `rejected` | `ASSIGNMENT_NOT_ALLOWED` |
+
+A slot named twice in one op, by whatever case, is a malformed request: `400 SCHEMA_INVALID`, and
+nothing of the set is written.
+
+**Mass changes.** A `delete` counts as a removal for the
+[mass-change guard](../sync-guide.md#the-mass-change-guard), against the member's loadouts; emptying
+or resetting slots never does. `dryRun: true` decides every op and writes nothing, without asking the
+guard.
+
+**Undo.** The member can undo your loadout writes under *Connected applications*. A deleted loadout
+comes back under a new `loadoutId` with its slots and its active mark, without its notes and its share.
+
 ## Errors
 
 | Code | When |
 | --- | --- |
 | `400 SCHEMA_INVALID` | `limit` is not an integer from 1 to 100, or the id in the path is no loadout id. |
-| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`. |
+| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`, for a change set `exchange.loadouts.write`. |
 | `404 NOT_FOUND` | The member has no loadout with this id. |
 | `409 LOADOUT_DORMANT` | The ship's type carries no loadouts at present, so there is no resolved view. |
+| `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The guard holds the change set back until the member confirms it. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
+| `413 BATCH_TOO_LARGE` | A change set has more than 100 ops or more than 2,000 slot changes. |
 
 The full list is the [error registry](../errors.md).

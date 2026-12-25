@@ -24,7 +24,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapabilit
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeGate;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutFeedService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutReader;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutWriteService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeResolvedLoadoutService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
@@ -33,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -42,6 +46,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -58,6 +64,7 @@ public class ExchangeLoadoutController {
 
   private final ExchangeLoadoutFeedService feedService;
   private final ExchangeResolvedLoadoutService resolvedService;
+  private final ExchangeLoadoutWriteService writeService;
   private final ExchangeGate gate;
 
   /**
@@ -109,6 +116,33 @@ public class ExchangeLoadoutController {
       @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
     return ResponseEntity.ok(
         resolvedService.read(ExchangeCaller.of((SubjectAuthentication) authentication), id));
+  }
+
+  /**
+   * Applies a change set to the member's loadouts.
+   *
+   * @param changeSet the links, creates, changes and deletes
+   * @param authentication the relayed acting member the gate admitted
+   * @return the result
+   */
+  @NotNull
+  @PostMapping("/changes")
+  @PreAuthorize("@exchangeGate.allows('exchange.loadouts.write', authentication)")
+  @Operation(
+      summary = "Exchange: change my loadouts",
+      description = "Gateway-only. 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing.")
+  @ApiResponse(responseCode = "200", description = "The result")
+  @ApiResponse(
+      responseCode = "400",
+      description = "An op lacks a field, names a slot twice, or the set is too large")
+  @ApiResponse(
+      responseCode = "409",
+      description = "The mass-change guard holds the batch back; nothing was written")
+  public ResponseEntity<ExchangeChangeResultDto> loadoutChanges(
+      @NotNull @Valid @RequestBody ExchangeLoadoutChangeSet changeSet,
+      @NotNull Authentication authentication) {
+    return ResponseEntity.ok(
+        writeService.apply(ExchangeCaller.of((SubjectAuthentication) authentication), changeSet));
   }
 
   private @NotNull ExchangeLoadoutReader reader(@NotNull Authentication authentication) {

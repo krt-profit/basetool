@@ -81,7 +81,7 @@ class LoadoutMementos {
   public void restore(@NotNull UUID shipId, @NotNull JsonNode captured) {
     LoadoutMemento memento = objectMapper.treeToValue(captured, LoadoutMemento.class);
     Ship ship = Entities.require(ships.findById(shipId), "Ship not found");
-    Set<UUID> held = itemHold.hold(itemIds(memento));
+    Set<UUID> held = itemHold.hold(itemIds(memento.loadouts()));
     int place = 1;
     for (LoadoutMemento.Kept kept : memento.loadouts()) {
       add(ship, place, kept, held);
@@ -89,17 +89,22 @@ class LoadoutMementos {
     }
   }
 
+  /**
+   * Stores one captured loadout on a ship. It becomes active again when it was and no other one of
+   * the ship is.
+   *
+   * @param ship the locked ship
+   * @param place a free place of the ship
+   * @param kept the captured loadout, whose name is free on the ship
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void add(@NotNull Ship ship, int place, @NotNull LoadoutMemento.Kept kept) {
+    add(ship, place, kept, itemHold.hold(itemIds(List.of(kept))));
+  }
+
   private void add(
       @NotNull Ship ship, int place, @NotNull LoadoutMemento.Kept kept, @NotNull Set<UUID> held) {
-    UUID paint = kept.paintItemId();
-    LoadoutEquipment wanted =
-        LoadoutEquipment.of(
-            LoadoutRequests.entries(
-                kept.entries().stream()
-                    .filter(entry -> entry.itemId() == null || held.contains(entry.itemId()))
-                    .toList()),
-            kept.assignments().stream().map(LoadoutRequests::assignment).toList(),
-            paint != null && held.contains(paint) ? paint : null);
+    LoadoutEquipment wanted = equipmentOf(kept, held);
     Loadout loadout = new Loadout();
     loadout.setShipId(ship.getId());
     loadout.setPlace(place);
@@ -110,9 +115,12 @@ class LoadoutMementos {
     UUID id = loadouts.saveAndFlush(loadout).getId();
     equipment.write(id, LoadoutEquipmentChange.between(LoadoutEquipment.NONE, wanted));
     if (kept.activeSince() != null && !ConceptShips.isConceptShip(ship.getShipType())) {
-      ActiveLoadout mark = new ActiveLoadout(ship.getId());
-      mark.mark(id, kept.activeSince());
-      marks.saveAndFlush(mark);
+      ActiveLoadout mark =
+          marks.lockOf(ship.getId()).orElseGet(() -> new ActiveLoadout(ship.getId()));
+      if (mark.getLoadoutId() == null) {
+        mark.mark(id, kept.activeSince());
+        marks.saveAndFlush(mark);
+      }
     }
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_CREATED,
@@ -120,6 +128,30 @@ class LoadoutMementos {
         ship.getShipType().getName(),
         ship.getOwner().getId(),
         LoadoutOrigin.RESTORED.details(wanted.entries().size()));
+  }
+
+  /**
+   * Reads what a captured loadout sets, without the items the catalogue no longer holds, and holds
+   * the others against a merge.
+   *
+   * @param kept the captured loadout
+   * @return its entries, its weapon assignments and its paint
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull LoadoutEquipment stillHeld(@NotNull LoadoutMemento.Kept kept) {
+    return equipmentOf(kept, itemHold.hold(itemIds(List.of(kept))));
+  }
+
+  private static @NotNull LoadoutEquipment equipmentOf(
+      @NotNull LoadoutMemento.Kept kept, @NotNull Set<UUID> held) {
+    UUID paint = kept.paintItemId();
+    return LoadoutEquipment.of(
+        LoadoutRequests.entries(
+            kept.entries().stream()
+                .filter(entry -> entry.itemId() == null || held.contains(entry.itemId()))
+                .toList()),
+        kept.assignments().stream().map(LoadoutRequests::assignment).toList(),
+        paint != null && held.contains(paint) ? paint : null);
   }
 
   private @NotNull LoadoutMemento.Kept kept(@NotNull Loadout loadout, @NotNull ActiveLoadout mark) {
@@ -134,9 +166,9 @@ class LoadoutMementos {
         sets.assignments().values().stream().map(LoadoutDtos::assignment).toList());
   }
 
-  private static @NotNull Set<UUID> itemIds(@NotNull LoadoutMemento memento) {
+  private static @NotNull Set<UUID> itemIds(@NotNull List<LoadoutMemento.Kept> loadouts) {
     Set<UUID> ids = new HashSet<>();
-    for (LoadoutMemento.Kept kept : memento.loadouts()) {
+    for (LoadoutMemento.Kept kept : loadouts) {
       List<UUID> named = new ArrayList<>();
       named.add(kept.paintItemId());
       kept.entries().forEach(entry -> named.add(entry.itemId()));

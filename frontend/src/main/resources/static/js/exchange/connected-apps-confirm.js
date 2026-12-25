@@ -53,6 +53,7 @@ function initConnectedAppsConfirm() {
                 'org-stock': text('resourceOrgStock'),
                 'refinery-orders': text('resourceRefineryOrders'),
                 loaners: text('resourceLoaners'),
+                loadouts: text('resourceLoadouts'),
             }),
         };
     }

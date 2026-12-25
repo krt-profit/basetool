@@ -300,6 +300,23 @@ class MemberLoadoutServiceTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  @Test
+  void theMark_theCount_andAName_areReadForTheMemberOnly() {
+    UUID escort = create(member, ship, "Escort");
+    create(member, hangar.ship(member, parts.type).getId(), "Escort");
+    UUID strangerShip = hangar.ship(stranger, parts.type).getId();
+    UUID foreign = create(stranger, strangerShip, "Foreign");
+    marks.change(member.getId(), ship, new ActiveLoadoutRequest(escort, 0L));
+    marks.change(stranger.getId(), strangerShip, new ActiveLoadoutRequest(foreign, 0L));
+
+    assertThat(reader.count(member.getId())).isEqualTo(2);
+    assertThat(states.idNamed(member.getId(), ship, "ESCORT")).contains(escort);
+    assertThat(states.idNamed(member.getId(), ship, "Other")).isEmpty();
+    assertThat(states.idNamed(member.getId(), strangerShip, "Foreign")).isEmpty();
+    assertThat(states.activeOf(member.getId(), ship).loadoutId()).isEqualTo(escort);
+    assertThat(states.activeOf(member.getId(), strangerShip).loadoutId()).isNull();
+  }
+
   private @NotNull List<MemberLoadout> firstPage() {
     return reader
         .page(member.getId(), null, MemberLoadoutReader.MAX_LOADOUTS, NotesAccess.GRANTED)

@@ -49,6 +49,7 @@ class LoadoutBatchService implements LoadoutBatch {
    * Builds the commands from the services the web's commands use as well.
    *
    * @param loadouts creates, copies, relabels and deletes loadouts
+   * @param drafts creates loadouts with their slots
    * @param equipment saves slots and paint
    * @param moves moves entries
    * @param activeLoadouts marks the active loadout
@@ -56,11 +57,12 @@ class LoadoutBatchService implements LoadoutBatch {
    */
   LoadoutBatchService(
       @NotNull LoadoutService loadouts,
+      @NotNull LoadoutDraftService drafts,
       @NotNull LoadoutEquipmentService equipment,
       @NotNull LoadoutMoveService moves,
       @NotNull ActiveLoadoutService activeLoadouts,
       @NotNull LoadoutNoteService noteService) {
-    commands = new LoadoutCommandService(loadouts, equipment, moves, activeLoadouts);
+    commands = new LoadoutCommandService(loadouts, drafts, equipment, moves, activeLoadouts);
     notes = new LoadoutNoteCommandService(noteService);
   }
 

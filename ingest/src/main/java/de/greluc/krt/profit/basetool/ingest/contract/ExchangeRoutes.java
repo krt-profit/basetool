@@ -362,6 +362,7 @@ public final class ExchangeRoutes {
               HttpMethod.GET,
               GATEWAY + MEMBER_LOADOUTS + "/{id}" + RESOLVED,
               "exchange.loadouts.read"),
+          write(HttpMethod.POST, GATEWAY + MEMBER_LOADOUTS + CHANGES, "exchange.loadouts.write"),
           route(HttpMethod.GET, GATEWAY + MEMBER_REFINERY_ORDERS, "exchange.refinery.read"),
           write(
               HttpMethod.POST,

@@ -78,6 +78,22 @@
         }
       }
     },
+    "loadoutChangeSet": {
+      "allOf": [
+        {
+          "$ref": "#"
+        }
+      ],
+      "properties": {
+        "ops": {
+          "maxItems": 100,
+          "description": "At most 100 ops, which name at most 2,000 slots, resets and assignments together.",
+          "items": {
+            "$ref": "#/$defs/loadoutOp"
+          }
+        }
+      }
+    },
     "orgStockChangeSet": {
       "allOf": [
         {
@@ -1337,6 +1353,440 @@
             "loanerId"
           ]
         }
+      ]
+    },
+    "loadoutOp": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "link"
+            },
+            "externalId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Your installation's own id for the loadout."
+            },
+            "loadoutId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The loadout, from the loadout feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            }
+          },
+          "required": [
+            "op",
+            "externalId",
+            "loadoutId"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "create"
+            },
+            "externalId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Your installation's own id for the loadout."
+            },
+            "shipId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The member's ship, from the ship feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "loanerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The member's loaner, from the loaner feed, instead of a ship. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "loadoutId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The id the loadout had before it was deleted, to create it again. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "At most 60 characters. A longer one, one that shows nothing or one with a control character is refused NAME_NOT_ALLOWED."
+            },
+            "erkulUrl": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "A link to erkul.games of at most 500 characters; another one is refused LINK_NOT_ALLOWED."
+            },
+            "paint": {
+              "type": "object",
+              "properties": {
+                "itemBt": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+                  "description": "The paint."
+                }
+              },
+              "required": [
+                "itemBt"
+              ],
+              "description": "The paint; absent for the factory one."
+            },
+            "slots": {
+              "type": "array",
+              "maxItems": 2000,
+              "description": "The slots to set or to leave explicitly empty. A slot no list names stays as it is.",
+              "items": {
+                "$ref": "#/$defs/loadoutSlot"
+              }
+            },
+            "assignments": {
+              "type": "array",
+              "maxItems": 2000,
+              "description": "Who fires a top mount.",
+              "items": {
+                "$ref": "#/$defs/loadoutAssignment"
+              }
+            },
+            "override": {
+              "type": "boolean",
+              "description": "Create a loadout again that was deleted elsewhere or that went with its ship."
+            }
+          },
+          "required": [
+            "op",
+            "externalId",
+            "name"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "shipId"
+              ]
+            },
+            {
+              "required": [
+                "loanerId"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "update"
+            },
+            "loadoutId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The loadout, from the loadout feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The version the client last saw: the counter of name and Erkul link."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "At most 60 characters. A longer one, one that shows nothing or one with a control character is refused NAME_NOT_ALLOWED. Absent keeps the name."
+            },
+            "erkulUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000,
+              "description": "A link to erkul.games of at most 500 characters; another one is refused LINK_NOT_ALLOWED. Null removes it, absent keeps it."
+            }
+          },
+          "required": [
+            "op",
+            "loadoutId",
+            "version"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "slots"
+            },
+            "loadoutId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The loadout, from the loadout feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "slotsVersion": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The slotsVersion the client last saw."
+            },
+            "slots": {
+              "type": "array",
+              "maxItems": 2000,
+              "description": "The slots to set or to leave explicitly empty. A slot no list names stays as it is.",
+              "items": {
+                "$ref": "#/$defs/loadoutSlot"
+              }
+            },
+            "assignments": {
+              "type": "array",
+              "maxItems": 2000,
+              "description": "Who fires a top mount.",
+              "items": {
+                "$ref": "#/$defs/loadoutAssignment"
+              }
+            },
+            "resetSlots": {
+              "type": "array",
+              "maxItems": 2000,
+              "description": "The slots that hold the factory part again.",
+              "items": {
+                "$ref": "#/$defs/loadoutSlotPath"
+              }
+            },
+            "resetAssignments": {
+              "type": "array",
+              "maxItems": 2000,
+              "description": "The top mounts whose assignment the ship type decides again.",
+              "items": {
+                "$ref": "#/$defs/loadoutSlotPath"
+              }
+            },
+            "paint": {
+              "type": "object",
+              "properties": {
+                "itemBt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+                  "description": "The paint, or null for the factory one."
+                }
+              },
+              "required": [
+                "itemBt"
+              ],
+              "description": "Absent keeps the paint."
+            }
+          },
+          "required": [
+            "op",
+            "loadoutId",
+            "slotsVersion"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "activate"
+            },
+            "shipId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The member's ship, from the ship feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "loanerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The member's loaner, from the loaner feed, instead of a ship. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "loadoutId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The loadout of this ship to mark active, or null for none. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "activeVersion": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The activeVersion the client last saw; 0 for a ship whose loadouts never had one marked."
+            }
+          },
+          "required": [
+            "op",
+            "loadoutId",
+            "activeVersion"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "shipId"
+              ]
+            },
+            {
+              "required": [
+                "loanerId"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "delete"
+            },
+            "loadoutId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The loadout, from the loadout feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The version the client last saw: the counter of name and Erkul link."
+            },
+            "slotsVersion": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The slotsVersion the client last saw."
+            }
+          },
+          "required": [
+            "op",
+            "loadoutId",
+            "version",
+            "slotsVersion"
+          ]
+        }
+      ]
+    },
+    "loadoutSlotPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "\\S",
+      "description": "The slot's path as the catalogue's ports give it, joined with a slash. One over 1000 characters is refused SLOT_NOT_OFFERED."
+    },
+    "loadoutSlot": {
+      "type": "object",
+      "description": "One slot to set. Without itemBt it stays explicitly empty.",
+      "properties": {
+        "slot": {
+          "$ref": "#/$defs/loadoutSlotPath"
+        },
+        "itemBt": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+          "description": "The part."
+        },
+        "acquisition": {
+          "type": "string",
+          "enum": [
+            "PURCHASED",
+            "CRAFTED",
+            "PLEDGE",
+            "LOOTED",
+            "UNKNOWN"
+          ],
+          "description": "How the member got the part."
+        },
+        "blueprintGuid": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+          "description": "The blueprint a crafted part was made from; needed only when several make it."
+        },
+        "qualities": {
+          "type": "array",
+          "maxItems": 64,
+          "description": "The qualities of a crafted part, 0 to 1000. A recipe position that is not named has quality 500.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "$ref": "loadout.schema.json#/$defs/recipePosition"
+              },
+              "quality": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "position",
+              "quality"
+            ]
+          }
+        }
+      },
+      "required": [
+        "slot"
+      ]
+    },
+    "loadoutAssignment": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "$ref": "#/$defs/loadoutSlotPath"
+        },
+        "assignment": {
+          "type": "string",
+          "enum": [
+            "PILOT",
+            "OWN_GROUP"
+          ]
+        }
+      },
+      "required": [
+        "slot",
+        "assignment"
       ]
     },
     "refineryMethodRef": {

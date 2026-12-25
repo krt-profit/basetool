@@ -110,7 +110,8 @@ public class ExchangeChangeSetRunner {
               outcome.result(),
               outcome.reason(),
               written == null ? null : written.id(),
-              outcome.patchChange()));
+              outcome.patchChange(),
+              outcome.slots()));
     }
     if (!dryRun && applied > 0) {
       execution.complete();

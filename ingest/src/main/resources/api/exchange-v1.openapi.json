@@ -4183,6 +4183,62 @@
         ]
       }
     },
+    "/exchange/v1/me/loadouts/changes": {
+      "post": {
+        "operationId": "loadouts_write",
+        "summary": "Link, create, change, activate or delete the member's loadouts; an op names only what it changes.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/change-result.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/change-set.schema.json#/$defs/loadoutChangeSet"
+              }
+            }
+          }
+        }
+      }
+    },
     "/exchange/v1/me/loadouts/{id}/resolved": {
       "get": {
         "operationId": "loadout_resolved_read",

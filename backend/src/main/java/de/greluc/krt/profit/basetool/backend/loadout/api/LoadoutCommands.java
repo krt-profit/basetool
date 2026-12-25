@@ -50,6 +50,18 @@ public interface LoadoutCommands {
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request);
 
   /**
+   * Creates a loadout with its slots, its paint and its weapon assignments on one of the member's
+   * ships; it is not active. One refused slot refuses the whole loadout.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param shipId the ship
+   * @param draft the loadout
+   * @return the stored loadout
+   */
+  @NotNull
+  LoadoutDto createFilled(@NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutDraft draft);
+
+  /**
    * Copies a loadout with everything it sets and its private notes onto the same ship under a new
    * name; the copy is not active.
    *

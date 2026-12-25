@@ -129,6 +129,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOr
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderTargetChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWithTargetDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWrittenDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
@@ -262,6 +263,8 @@ class ExchangeFieldRatchetTest {
           Map.entry(ExchangeStockChangeSet.class, "change-set.schema.json#/$defs/stockChangeSet"),
           Map.entry(ExchangeShipChangeSet.class, "change-set.schema.json#/$defs/shipChangeSet"),
           Map.entry(ExchangeLoanerChangeSet.class, "change-set.schema.json#/$defs/loanerChangeSet"),
+          Map.entry(
+              ExchangeLoadoutChangeSet.class, "change-set.schema.json#/$defs/loadoutChangeSet"),
           Map.entry(
               ExchangeOrgStockChangeSet.class, "change-set.schema.json#/$defs/orgStockChangeSet"),
           Map.entry(

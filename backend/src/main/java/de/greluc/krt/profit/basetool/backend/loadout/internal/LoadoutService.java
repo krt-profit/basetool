@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -170,15 +171,43 @@ public class LoadoutService {
     Loadout loadout = loadout(loadoutId);
     long seen = request.labelVersion();
     OptimisticLock.checkRequired(loadout.getLabelVersion(), seen, Loadout.class, loadoutId);
-    boolean nameChanged = !loadout.getName().equals(request.name());
-    boolean erkulUrlChanged = !Objects.equals(loadout.getErkulUrl(), request.erkulUrl());
+    return relabel(ship, loadout, request.name(), request.erkulUrl());
+  }
+
+  /**
+   * Puts an earlier name and Erkul link back, on a dormant loadout as well.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param loadoutId the loadout
+   * @param name the earlier name
+   * @param erkulUrl the earlier link, or {@code null} for none
+   * @throws NotFoundException when no ship of the member has such a loadout
+   * @throws LoadoutRefusedException when another loadout of the ship has the name
+   */
+  void restoreLabel(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      @NotNull String name,
+      @Nullable String erkulUrl) {
+    relabel(ships.lockOf(userId, loadoutId), loadout(loadoutId), name, erkulUrl);
+  }
+
+  private @NotNull LoadoutDto relabel(
+      @NotNull Ship ship,
+      @NotNull Loadout loadout,
+      @NotNull String name,
+      @Nullable String erkulUrl) {
+    UUID loadoutId = loadout.getId();
+    boolean nameChanged = !loadout.getName().equals(name);
+    boolean erkulUrlChanged = !Objects.equals(loadout.getErkulUrl(), erkulUrl);
     if (!nameChanged && !erkulUrlChanged) {
       return LoadoutDtos.loadout(loadout);
     }
-    requireFreeName(ship.getId(), request.name(), loadoutId);
+    requireFreeName(ship.getId(), name, loadoutId);
+    final UUID userId = ship.getOwner().getId();
     String shipTypeName = ship.getShipType().getName();
     if (loadouts.changeLabelIfVersionMatches(
-            loadoutId, request.name(), request.erkulUrl(), seen, Instant.now())
+            loadoutId, name, erkulUrl, loadout.getLabelVersion(), Instant.now())
         == 0) {
       throw new ObjectOptimisticLockingFailureException(Loadout.class, loadoutId);
     }
@@ -235,7 +264,10 @@ public class LoadoutService {
       @NotNull String name,
       @Nullable String erkulUrl,
       @Nullable Loadout source) {
-    int place = freePlace(ship.getId());
+    int place =
+        freePlace(ship.getId())
+            .orElseThrow(
+                () -> new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_LIMIT_REACHED));
     requireFreeName(ship.getId(), name, null);
     Loadout loadout = new Loadout();
     loadout.setShipId(ship.getId());
@@ -278,18 +310,17 @@ public class LoadoutService {
    * Finds the lowest place no loadout of a ship takes.
    *
    * @param shipId the locked ship
-   * @return the place, from 1
-   * @throws LoadoutRefusedException when every place is taken
+   * @return the place, from 1, or empty when every place is taken
    */
-  private int freePlace(@NotNull UUID shipId) {
+  @NotNull
+  OptionalInt freePlace(@NotNull UUID shipId) {
     Set<Integer> taken =
         loadouts.findByShipIdOrderByCreatedAtAscIdAsc(shipId).stream()
             .map(Loadout::getPlace)
             .collect(Collectors.toSet());
     return IntStream.rangeClosed(1, MAX_PER_SHIP)
         .filter(place -> !taken.contains(place))
-        .findFirst()
-        .orElseThrow(() -> new LoadoutRefusedException(LoadoutProblemCode.LOADOUT_LIMIT_REACHED));
+        .findFirst();
   }
 
   /**

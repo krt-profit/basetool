@@ -3,8 +3,8 @@
 > [ADR-0216](../adr/0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md),
 > [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
 > [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)
-> **Status:** Partly implemented: the slot kinds, the scopes and the change log of the feed; no route is
-> served. The decisions come from the wayfinder map
+> **Status:** Partly implemented: the slot kinds, the scopes, the feed, the resolved view, the change sets and
+> their undo. The decisions come from the wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820).
 
@@ -168,6 +168,11 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - Slots an op does not name stay as they are, stale ones included.
 - The state after the op is judged by the rules of the web (REQ-LOADOUT-005, REQ-LOADOUT-007,
   REQ-LOADOUT-010). **One refused slot refuses the whole op,** which names every slot concerned.
+- **An op is decided when it runs,** on what the earlier ones left. An op that finds what it asks for is
+  `unchanged`, and so is the `delete` of a loadout of the member that is already gone. A dry run writes
+  as well and is rolled back, so it answers what the write would.
+- A malformed op, such as one that names a slot twice, refuses the whole set with `400`.
+- The set locks every ship it touches first, in ascending order of the ids.
 - Moving an entry has no op: a client sets the target and resets the source.
 - A first sync links before it creates, as for ships (REQ-XCH-017). It may span several sets, and then
   links across all of them before it creates. It never sets the active mark.
@@ -177,9 +182,11 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 **Acceptance**
 
-- [ ] An op on one slot leaves a stale entry in another slot as it is.
-- [ ] An op with two refused slots names both and writes nothing; the rest of the set still applies.
-- [ ] A first sync against existing loadouts creates no duplicate.
+- [x] An op on one slot leaves a stale entry in another slot as it is.
+  *`ExchangeLoadoutWriteControllerTest`*
+- [x] An op with two refused slots names both and writes nothing; the rest of the set still applies.
+  *`ExchangeLoadoutWriteControllerTest`*
+- [x] A first sync against existing loadouts creates no duplicate. *`ExchangeLoadoutWriteControllerTest`*
 
 #### REQ-LXCH-007 — Notes are read and written on their own
 
@@ -197,6 +204,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 - Loadout writes are journaled for 90 days as resource `LOADOUT` and undone as REQ-XCH-022 says, deletes
   included. A deleted loadout comes back without its notes and its share.
+- The active mark of a ship is journaled on its own and set back first. An undo puts a loadout back as it
+  was, stale entries included and without an item the catalogue lost. It skips as `CHANGED_AFTERWARDS` a
+  loadout whose name, link, slots, paint or assignment changed since, whose name or place on the ship is
+  taken, and a mark set since; as `GONE` one whose ship is gone.
 - Note writes are journaled as resource `LOADOUT_NOTE` without their text, since the mass-change guard
   counts from the journal. The undo skips them.
 - **The guard counts deletes only** (REQ-XCH-021), of loadouts and of notes, each against its own number.
@@ -263,10 +274,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 | `NAME_TAKEN` | the ship has a loadout of that name; names its id |
 | `NAME_NOT_ALLOWED` | a name that is missing, over 60 characters, shows nothing, or holds a control character or one of U+202A to U+202E and U+2066 to U+2069 (REQ-LOADOUT-001) |
 | `LOADOUT_LIMIT` | the ship holds ten loadouts |
-| `LOADOUT_DORMANT` | any write but `delete` on a dormant loadout, or a ship that carries none |
+| `LOADOUT_DORMANT` | any write but `link` and `delete` on a dormant loadout, or a ship that carries none |
 | `SLOT_NOT_OFFERED` | a slot that takes no entry, the paint port, an ambiguous path and a path over 1000 characters included |
 | `TOO_MANY_SLOTS` | the op would leave the loadout with more than 500 entries or more than 500 weapon assignments |
-| `ITEM_DOES_NOT_FIT` | the fit rule refuses the item, or the paint is not one of the ship type |
+| `ITEM_DOES_NOT_FIT` | the fit rule refuses the item, the paint is not one of the ship type, or the item is unknown or no longer offered |
 | `ACQUISITION_INVALID` | an acquisition on an empty entry, a quality without `crafted`, out of range, or on an unknown or repeated position |
 | `BLUEPRINT_MISMATCH` | the blueprint does not produce the item, or one of several must be named |
 | `ASSIGNMENT_NOT_ALLOWED` | an assignment on a slot that is no top mount, or on point defence |
@@ -283,7 +294,8 @@ answers none of them with a `500`. The published documents state every limit.
 **Acceptance**
 
 - [ ] Each code is registered in `docs/exchange/errors.md` and raised by its case.
-- [ ] Every refusal the loadout module can raise has its code here; a new one fails a test.
+- [x] Every refusal the loadout module can raise has its code here; a new one fails a test.
+  *`ExchangeLoadoutReasonsTest`*
 
 #### REQ-LXCH-012 — The contract grows additively, and a client is approved first
 

@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param clientName the client's registered display name
  * @param resource the staged change set's resource, such as {@code blueprints}, {@code ships} or
- *     {@code loaners}
+ *     {@code loadouts}
  * @param dryRun whether this is the preview, which wrote nothing
  * @param applied the ops that change, or changed, something
  * @param unchanged the ops that find their state already

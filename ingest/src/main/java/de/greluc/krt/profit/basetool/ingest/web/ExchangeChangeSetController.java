@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.CHANG
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.GATEWAY;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_BLUEPRINTS;
+import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_LOADOUTS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_LOANERS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_REFINERY_ORDERS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_SHIPS;
@@ -92,6 +93,7 @@ public class ExchangeChangeSetController {
           MEMBER_STOCK, "stockChangeSet",
           MEMBER_SHIPS, "shipChangeSet",
           MEMBER_LOANERS, "loanerChangeSet",
+          MEMBER_LOADOUTS, LoadoutChangeSetLimits.DEFINITION,
           MEMBER_REFINERY_ORDERS, "refineryOrderChangeSet");
 
   /** The resource of the org stock's writes, which lie outside {@code /me}. */
@@ -118,8 +120,8 @@ public class ExchangeChangeSetController {
 
   /**
    * Applies a change set to one of the member's own resources — the blueprints, the stock lots, the
-   * ships, the loaners (REQ-XCH-060) or the refinery orders (REQ-XCH-052); each set counts once
-   * against the daily write quota, whatever its op count.
+   * ships, the loaners (REQ-XCH-060), the loadouts (REQ-LXCH-006) or the refinery orders
+   * (REQ-XCH-052); each set counts once against the daily write quota, whatever its op count.
    *
    * @param body the change set
    * @param request the admitted request
@@ -132,6 +134,7 @@ public class ExchangeChangeSetController {
         MEMBER_STOCK + CHANGES,
         MEMBER_SHIPS + CHANGES,
         MEMBER_LOANERS + CHANGES,
+        MEMBER_LOADOUTS + CHANGES,
         MEMBER_REFINERY_ORDERS + CHANGES
       },
       consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -199,6 +202,13 @@ public class ExchangeChangeSetController {
           HttpStatus.CONTENT_TOO_LARGE.value(),
           BATCH_TOO_LARGE,
           "A change set holds at most " + ExchangeController.BATCH_MAX_OPS + " ops.");
+    }
+    String exceeded =
+        LoadoutChangeSetLimits.DEFINITION.equals(definition)
+            ? LoadoutChangeSetLimits.exceededBy(body)
+            : null;
+    if (exceeded != null) {
+      return responses.problem(HttpStatus.CONTENT_TOO_LARGE.value(), BATCH_TOO_LARGE, exceeded);
     }
     String schema = "change-set.schema.json#/$defs/" + definition;
     List<ExchangeSchemas.Violation> violations = schemas.validate(schema, body);

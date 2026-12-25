@@ -20,13 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import jakarta.validation.constraints.Size;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
-import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.annotation.JsonDeserialize;
-import tools.jackson.databind.deser.std.StdDeserializer;
 
 /**
  * The org unit a ship upsert names (REQ-XCH-017): read from a JSON string, or from an explicit JSON
@@ -38,35 +33,12 @@ import tools.jackson.databind.deser.std.StdDeserializer;
 @JsonDeserialize(using = ExchangeOrgUnitChoice.Reader.class)
 public record ExchangeOrgUnitChoice(@Nullable @Size(min = 1, max = 128) String orgUnitId) {
 
-  /** The choice of no unit. */
-  private static final ExchangeOrgUnitChoice NONE = new ExchangeOrgUnitChoice(null);
-
   /** Reads a unit id, an explicit {@code null} and an absent field apart. */
-  static final class Reader extends StdDeserializer<ExchangeOrgUnitChoice> {
+  static final class Reader extends ExchangeChoiceReader<ExchangeOrgUnitChoice> {
 
     /** Creates the reader. */
     Reader() {
-      super(ExchangeOrgUnitChoice.class);
-    }
-
-    @Override
-    public @NotNull ExchangeOrgUnitChoice deserialize(
-        @NotNull JsonParser parser, @NotNull DeserializationContext context) {
-      if (!parser.hasToken(JsonToken.VALUE_STRING)) {
-        return (ExchangeOrgUnitChoice)
-            context.handleUnexpectedToken(ExchangeOrgUnitChoice.class, parser);
-      }
-      return new ExchangeOrgUnitChoice(parser.getString());
-    }
-
-    @Override
-    public @NotNull ExchangeOrgUnitChoice getNullValue(DeserializationContext context) {
-      return NONE;
-    }
-
-    @Override
-    public @Nullable Object getAbsentValue(DeserializationContext context) {
-      return null;
+      super(ExchangeOrgUnitChoice.class, ExchangeOrgUnitChoice::new);
     }
   }
 }

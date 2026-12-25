@@ -83,6 +83,7 @@ public class ExchangeUndoService {
   private final ExchangeStockRestoration stockRestoration;
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
   private final ExchangeLoanerJournal loanerJournal;
+  private final ExchangeLoadoutJournal loadoutJournal;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -201,6 +202,14 @@ public class ExchangeUndoService {
           .add(entry);
     }
     var stock = stockRestoration.prepare(member, groups.values(), pools);
+    List<ExchangeJournalEntry> loadoutWrites =
+        groups.values().stream()
+            .flatMap(List::stream)
+            .filter(entry -> entry.getResource() == ExchangeResource.LOADOUT)
+            .toList();
+    if (!loadoutWrites.isEmpty()) {
+      loadoutJournal.lockShips(member, loadoutWrites);
+    }
     int restored = 0;
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
@@ -255,6 +264,7 @@ public class ExchangeUndoService {
           throw new IllegalStateException("Stock entries are restored together");
       case REFINERY_ORDER -> refineryOrderJournal;
       case LOANER -> loanerJournal;
+      case LOADOUT -> loadoutJournal;
     };
   }
 
@@ -271,6 +281,7 @@ public class ExchangeUndoService {
       case BLUEPRINT -> liveSync.blueprintsChanged(member);
       case STOCK, ORG_STOCK -> liveSync.stockChanged(false);
       case SHIP, LOANER -> liveSync.hangarChanged(member);
+      case LOADOUT -> liveSync.loadoutsChanged(member);
       case REFINERY_ORDER -> refineryOrderJournal.announce(member, refineryOrders);
       case null -> throw new NullPointerException("resource");
     }

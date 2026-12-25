@@ -56,7 +56,13 @@ public enum ExchangeJournalAction {
   REFINERY_PICKUP(ExchangeResource.REFINERY_ORDER),
   LOANER_UPDATE(ExchangeResource.LOANER),
   LOANER_HIDE(ExchangeResource.LOANER),
-  LOANER_SHOW(ExchangeResource.LOANER);
+  LOANER_SHOW(ExchangeResource.LOANER),
+  LOADOUT_LINK(ExchangeResource.LOADOUT),
+  LOADOUT_CREATE(ExchangeResource.LOADOUT),
+  LOADOUT_UPDATE(ExchangeResource.LOADOUT),
+  LOADOUT_SLOTS(ExchangeResource.LOADOUT),
+  LOADOUT_ACTIVATE(ExchangeResource.LOADOUT),
+  LOADOUT_DELETE(ExchangeResource.LOADOUT);
 
   /** The resource the action belongs to. */
   @NotNull private final ExchangeResource resource;

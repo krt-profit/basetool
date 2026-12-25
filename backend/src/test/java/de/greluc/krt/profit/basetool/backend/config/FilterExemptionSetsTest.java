@@ -113,6 +113,7 @@ class FilterExemptionSetsTest {
           "/api/v1/exchange/me/drafts/refinery-orders",
           "/api/v1/exchange/me/installation",
           "/api/v1/exchange/me/loadouts",
+          "/api/v1/exchange/me/loadouts/changes",
           "/api/v1/exchange/me/loadouts/{id}/resolved",
           "/api/v1/exchange/me/loaners",
           "/api/v1/exchange/me/loaners/changes",

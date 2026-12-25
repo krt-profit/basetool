@@ -47,13 +47,19 @@ public enum ExchangeResource {
   REFINERY_ORDER,
 
   /** The member's loaners, keyed by loaner id (REQ-XCH-060). */
-  LOANER;
+  LOANER,
+
+  /**
+   * The loadouts of the member's ships and loaners, keyed by loadout id; a ship's active mark by a
+   * key of its own (REQ-LXCH-006).
+   */
+  LOADOUT;
 
   /**
    * The resource's name in a staged mass change ({@code ConnectedAppMassChangeRequestDto}).
    *
    * @return {@code blueprints}, {@code stock}, {@code ships}, {@code org-stock}, {@code
-   *     refinery-orders} or {@code loaners}
+   *     refinery-orders}, {@code loaners} or {@code loadouts}
    */
   @NotNull
   public String massChangeName() {
@@ -64,6 +70,7 @@ public enum ExchangeResource {
       case ORG_STOCK -> "org-stock";
       case REFINERY_ORDER -> "refinery-orders";
       case LOANER -> "loaners";
+      case LOADOUT -> "loadouts";
     };
   }
 
@@ -80,6 +87,7 @@ public enum ExchangeResource {
       case SHIP, LOANER -> ExchangeCapability.HANGAR_WRITE;
       case ORG_STOCK -> ExchangeCapability.ORGSTOCK_WRITE;
       case REFINERY_ORDER -> ExchangeCapability.REFINERY_WRITE;
+      case LOADOUT -> ExchangeCapability.LOADOUTS_WRITE;
     };
   }
 
@@ -87,7 +95,7 @@ public enum ExchangeResource {
    * The value of the {@code resource} tag on the resource's mass-change metric.
    *
    * @return {@code blueprint}, {@code stock}, {@code ship}, {@code org_stock}, {@code
-   *     refinery_order} or {@code loaner}
+   *     refinery_order}, {@code loaner} or {@code loadout}
    */
   @NotNull
   public String metricTag() {
@@ -98,6 +106,7 @@ public enum ExchangeResource {
       case ORG_STOCK -> "org_stock";
       case REFINERY_ORDER -> "refinery_order";
       case LOANER -> "loaner";
+      case LOADOUT -> "loadout";
     };
   }
 
@@ -115,6 +124,7 @@ public enum ExchangeResource {
       case ORG_STOCK -> ExchangeFeedResource.ORG_STOCK;
       case REFINERY_ORDER -> ExchangeFeedResource.REFINERY_ORDER;
       case LOANER -> ExchangeFeedResource.LOANER;
+      case LOADOUT -> ExchangeFeedResource.LOADOUT;
     };
   }
 

@@ -51,11 +51,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128,
-            "description": "The existing order a refinery-order create refused ALREADY_EXISTS names. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            "description": "The existing order a refinery-order create refused ALREADY_EXISTS names, or the loadout a NAME_TAKEN refusal names. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
           },
           "patchChange": {
             "type": "object",
-            "description": "The patch change behind the change a refusal answers: the one that moved or wiped the lot, ship or org-stock entry a REMOVED_ELSEWHERE refusal names, or the one that made the lot's, ship's or org-stock entry's last change a VERSION_CONFLICT did not see; absent when that change came from any other channel.",
+            "description": "The patch change behind the change a refusal answers: the one that moved or wiped the lot, ship, loadout or org-stock entry a REMOVED_ELSEWHERE refusal names, or the one that made the lot's, ship's, loadout's or org-stock entry's last change a VERSION_CONFLICT did not see; absent when that change came from any other channel.",
             "properties": {
               "id": {
                 "type": "string",
@@ -73,6 +73,17 @@
               "id",
               "label"
             ]
+          },
+          "slots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2000,
+            "description": "Every slot a loadout op was refused for, by path.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
           }
         },
         "required": [

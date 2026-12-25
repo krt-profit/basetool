@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopied;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
@@ -48,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 class LoadoutCommandService implements LoadoutCommands {
 
   private final LoadoutService loadouts;
+  private final LoadoutDraftService drafts;
   private final LoadoutEquipmentService equipment;
   private final LoadoutMoveService moves;
   private final ActiveLoadoutService activeLoadouts;
@@ -58,6 +60,15 @@ class LoadoutCommandService implements LoadoutCommands {
     LoadoutLimitChecks.requireName(request.name());
     LoadoutLimitChecks.requireLink(request.erkulUrl());
     return loadouts.create(userId, shipId, request);
+  }
+
+  @Override
+  public @NotNull LoadoutDto createFilled(
+      @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutDraft draft) {
+    LoadoutLimitChecks.requireName(draft.label().name());
+    LoadoutLimitChecks.requireLink(draft.label().erkulUrl());
+    LoadoutLimitChecks.requireSettings(draft.entries(), draft.assignments());
+    return drafts.create(userId, shipId, draft);
   }
 
   @Override

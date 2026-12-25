@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -40,4 +41,26 @@ public interface LoadoutStateReader {
   @NotNull
   @Unmodifiable
   Map<UUID, LoadoutState> of(@NotNull UUID memberId, @NotNull Collection<UUID> loadoutIds);
+
+  /**
+   * Reads which loadout of one of a member's ships is active, inside the caller's transaction.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @param shipId the ship
+   * @return the mark; none and counter 0 for a ship that never had one or is not the member's
+   */
+  @NotNull
+  ActiveLoadoutDto activeOf(@NotNull UUID memberId, @NotNull UUID shipId);
+
+  /**
+   * Finds the loadout that takes a name on one of a member's ships, inside the caller's
+   * transaction.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @param shipId the ship
+   * @param name the name, compared ignoring case
+   * @return the loadout, or empty when the name is free or the ship is not the member's
+   */
+  @NotNull
+  Optional<UUID> idNamed(@NotNull UUID memberId, @NotNull UUID shipId, @NotNull String name);
 }

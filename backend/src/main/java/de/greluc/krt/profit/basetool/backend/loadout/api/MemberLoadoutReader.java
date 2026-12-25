@@ -62,4 +62,12 @@ public interface MemberLoadoutReader {
   @Unmodifiable
   List<MemberLoadout> byIds(
       @NotNull UUID memberId, @NotNull Collection<UUID> loadoutIds, @NotNull NotesAccess notes);
+
+  /**
+   * Counts a member's loadouts, dormant ones included.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @return the number of loadouts on the member's ships and loaners
+   */
+  long count(@NotNull UUID memberId);
 }

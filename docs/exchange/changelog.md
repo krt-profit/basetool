@@ -16,6 +16,12 @@ the one narrowing on a transition named in [versioning](versioning.md).
   the ship with the part that counts, why a factory part stands in, and who fires which mount, under
   `exchange.loadouts.read`. A dormant loadout answers `409 LOADOUT_DORMANT`. Additive: a new route,
   the schema `resolved-loadout` and one error code ([loadouts](resources/loadouts.md)).
+- **New: changing loadouts.** `POST /exchange/v1/me/loadouts/changes` links, creates, changes,
+  activates and deletes loadouts under `exchange.loadouts.write`, at most 100 ops and 2,000 slot
+  changes a set. An op names only what it changes; one refused slot refuses the op, and the result
+  item names every slot concerned in the new optional field `slots`. Deletes count for the
+  mass-change guard. Additive: a new route, the change set `loadoutChangeSet`, one optional result
+  field and twelve per-op reasons ([changing loadouts](resources/loadouts.md#changing-loadouts--post-exchangev1meloadoutschanges)).
 - **New: four scopes for the member's loadouts.** `exchange.loadouts.read`, granted only with
   `exchange.hangar.read`, and `exchange.loadouts.write`, `.notes` and `.share`, each granted
   only with `exchange.loadouts.read` ([capabilities](README.md#capabilities)). No client has

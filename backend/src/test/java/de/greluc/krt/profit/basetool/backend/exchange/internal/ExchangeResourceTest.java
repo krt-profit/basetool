@@ -37,7 +37,8 @@ class ExchangeResourceTest {
             ExchangeResource.SHIP, "ships",
             ExchangeResource.ORG_STOCK, "org-stock",
             ExchangeResource.REFINERY_ORDER, "refinery-orders",
-            ExchangeResource.LOANER, "loaners");
+            ExchangeResource.LOANER, "loaners",
+            ExchangeResource.LOADOUT, "loadouts");
     Map<ExchangeResource, ExchangeCapability> capabilities =
         Map.of(
             ExchangeResource.BLUEPRINT, ExchangeCapability.BLUEPRINTS_WRITE,
@@ -45,7 +46,8 @@ class ExchangeResourceTest {
             ExchangeResource.SHIP, ExchangeCapability.HANGAR_WRITE,
             ExchangeResource.ORG_STOCK, ExchangeCapability.ORGSTOCK_WRITE,
             ExchangeResource.REFINERY_ORDER, ExchangeCapability.REFINERY_WRITE,
-            ExchangeResource.LOANER, ExchangeCapability.HANGAR_WRITE);
+            ExchangeResource.LOANER, ExchangeCapability.HANGAR_WRITE,
+            ExchangeResource.LOADOUT, ExchangeCapability.LOADOUTS_WRITE);
     Map<ExchangeResource, String> tags =
         Map.of(
             ExchangeResource.BLUEPRINT, "blueprint",
@@ -53,7 +55,8 @@ class ExchangeResourceTest {
             ExchangeResource.SHIP, "ship",
             ExchangeResource.ORG_STOCK, "org_stock",
             ExchangeResource.REFINERY_ORDER, "refinery_order",
-            ExchangeResource.LOANER, "loaner");
+            ExchangeResource.LOANER, "loaner",
+            ExchangeResource.LOADOUT, "loadout");
 
     assertThat(capabilities).containsOnlyKeys(Arrays.asList(ExchangeResource.values()));
     for (ExchangeResource resource : ExchangeResource.values()) {

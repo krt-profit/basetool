@@ -43,6 +43,12 @@ final class ExchangeReasons {
   /** The refusal of a loaner op whose id names one of the member's own ships (REQ-XCH-060). */
   static final String IS_SHIP = "IS_SHIP";
 
+  /** The refusal of a ship op whose id names one of the member's loaners (REQ-XCH-060). */
+  static final String IS_LOANER = "IS_LOANER";
+
+  /** The refusal of a link to an entry that has another id of the installation. */
+  static final String LINK_TARGET_TAKEN = "LINK_TARGET_TAKEN";
+
   /** The refusal of an org unit the op may not book or put the entry in. */
   static final String ORG_UNIT_NOT_ALLOWED = "ORG_UNIT_NOT_ALLOWED";
 

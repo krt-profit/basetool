@@ -21,11 +21,36 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /** The installations' links of their loadout ids to the members' loadouts (REQ-LXCH-003). */
 public interface ExchangeLoadoutLinkRepository extends JpaRepository<ExchangeLoadoutLink, UUID> {
+
+  /**
+   * Finds the link of an installation's id.
+   *
+   * @param userId the member
+   * @param clientId the client
+   * @param installationKey the installation
+   * @param externalId the installation's id
+   * @return the link, or empty when the id is not linked
+   */
+  Optional<ExchangeLoadoutLink> findByUserIdAndClientIdAndInstallationKeyAndExternalId(
+      UUID userId, String clientId, String installationKey, String externalId);
+
+  /**
+   * Finds an installation's link of a loadout.
+   *
+   * @param userId the member
+   * @param clientId the client
+   * @param installationKey the installation
+   * @param loadoutId the loadout
+   * @return the link, or empty when the installation has none
+   */
+  Optional<ExchangeLoadoutLink> findByUserIdAndClientIdAndInstallationKeyAndLoadoutId(
+      UUID userId, String clientId, String installationKey, UUID loadoutId);
 
   /**
    * Lists an installation's links of the given loadouts.

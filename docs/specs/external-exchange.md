@@ -1938,12 +1938,12 @@ set, resource, key, action, whether it counts as a removal, the entry before and
 writing transaction's id and the time. Each resource's state is a typed record that one class per
 resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
 `ExchangeShipJournal`, `ExchangeOrgStockJournal`, `ExchangeRefineryOrderJournal`,
-`ExchangeLoanerJournal`; ADR-0285), in the same JSON keys for every version
+`ExchangeLoanerJournal`, `ExchangeLoadoutJournal`; ADR-0285), in the same JSON keys for every version
 of the writer. It is written in the write's own transaction, purged with the
 change feed after 90 days by `exchange_change_retention`, exported under Art. 15, stays with the
 source account on a merge, and its states are searched by the Personensuche.
 The journaled resources are `ExchangeResource` — blueprints, stock, ships, org stock, refinery
-orders and loaners — the same ones the mass-change guard and the undo cover; a bank booking request
+orders, loaners and loadouts (REQ-LXCH-008) — the same ones the mass-change guard and the undo cover; a bank booking request
 has a feed but no journal and no undo (ADR-0354).
 
 A loaner (`LOANER`, keyed by its `loanerId`, REQ-XCH-060) journals its type, location, fitted mark,
@@ -2996,10 +2996,10 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 (`ADMIN`, answers `202` with the run) undoes the client's journal entries recorded at or after
 `since`, clamped to the configured retention (`app.exchange.change-retention.max-age`), that are not
 undone yet, the org-stock writes of every writer included (REQ-XCH-046); `resource` is `BLUEPRINT`,
-`STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER` or `LOANER` (REQ-XCH-060), `installationId` one
-installation of that client. `LOADOUT` joins them (specified, not implemented); entries of loadout
-notes stay out of the preview's counts, the installations and the skipped entries, so that an admin
-does not learn of them (REQ-LXCH-008). A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
+`STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER`, `LOANER` (REQ-XCH-060) or `LOADOUT`,
+`installationId` one installation of that client. Entries of loadout notes (specified, not
+implemented) stay out of the preview's counts, the installations and the skipped entries, so that an
+admin does not learn of them (REQ-LXCH-008). A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
 and whether the client is still active, writing nothing; `…/undo/installations?since=` lists the
 client's installations with writes in the span (member name, last seen, disconnected, count — never
 the member-given label), at most 500, for choosing one. `GET /api/v1/connected-apps/admin/undo-runs` lists
@@ -3188,8 +3188,8 @@ it, so a rename on one side alone fails that side's build:
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
 - the five relay headers, the thirty-nine capability scopes (`exchange.orgstock.details` and
-  `exchange.demand.details` the two that gate no route of their own; `exchange.loadouts.write`,
-  `.notes` and `.share` without a route), the gate codes with their statuses, the
+  `exchange.demand.details` the two that gate no route of their own; `exchange.loadouts.notes`
+  and `.share` without a route), the gate codes with their statuses, the
   codes the gateway passes through (the shared `NOT_FOUND` of REQ-BXCH-002 and `NOT_BANK_STAFF` of REQ-BXCH-005 among them) and the
   four backend codes it translates;
 - the registry mirror document: the backend's writer must produce the seam's sample document, and

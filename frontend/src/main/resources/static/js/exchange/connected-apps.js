@@ -90,6 +90,7 @@ function initConnectedApps() {
                 ORG_STOCK: text('resourceOrgStock'),
                 REFINERY_ORDER: text('resourceRefineryOrder'),
                 LOANER: text('resourceLoaner'),
+                LOADOUT: text('resourceLoadout'),
             },
         };
     }

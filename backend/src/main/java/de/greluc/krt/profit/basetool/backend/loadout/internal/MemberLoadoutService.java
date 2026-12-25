@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutShipTypes;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEntryView;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
@@ -34,6 +35,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -92,6 +94,26 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
             Collectors.toUnmodifiableMap(
                 HeldLoadout::id,
                 loadout -> state(loadout, Objects.requireNonNull(equipment.get(loadout.id())))));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public long count(@NotNull UUID memberId) {
+    return held.countHeldBy(memberId);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull ActiveLoadoutDto activeOf(@NotNull UUID memberId, @NotNull UUID shipId) {
+    return LoadoutDtos.active(
+        held.findMark(memberId, shipId).orElseGet(() -> new ActiveLoadout(shipId)));
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull Optional<UUID> idNamed(
+      @NotNull UUID memberId, @NotNull UUID shipId, @NotNull String name) {
+    return held.findIdNamed(memberId, shipId, name);
   }
 
   private @NotNull List<HeldLoadout> named(

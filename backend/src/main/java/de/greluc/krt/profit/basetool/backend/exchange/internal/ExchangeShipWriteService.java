@@ -64,7 +64,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExchangeShipWriteService
     implements ExchangeChangeSetAdapter<ExchangeShipChangeSet, ExchangeShipWriteService.Change> {
 
-  private static final String CLIENT_CHANNEL = "client";
   private static final String LTI = "LTI";
 
   /** The reason of a ship the member does not own or the server does not know. */
@@ -75,9 +74,6 @@ public class ExchangeShipWriteService
 
   /** The refusal of a version the ship no longer has, or of a linked id sent without its ship. */
   static final String VERSION_CONFLICT = ExchangeReasons.VERSION_CONFLICT;
-
-  /** The refusal of linking a ship the installation already links to another id. */
-  static final String LINK_TARGET_TAKEN = "LINK_TARGET_TAKEN";
 
   /** The refusal of bringing back a ship removed by another channel or installation. */
   static final String REMOVED_ELSEWHERE = ExchangeReasons.REMOVED_ELSEWHERE;
@@ -93,12 +89,6 @@ public class ExchangeShipWriteService
    * {@link ExchangeShipTypeResolution#ORIGIN_SET_BY_TYPE} is decided before it.
    */
   static final String ORIGIN_LOCKED = "ORIGIN_LOCKED";
-
-  /**
-   * The refusal of a {@code link}, an {@code upsert} with {@code shipId} or a {@code remove} that
-   * names one of the member's loaners, which no ship op locks, changes or counts (REQ-XCH-017).
-   */
-  static final String IS_LOANER = "IS_LOANER";
 
   private final ExchangeLocationResolver locationResolver;
   private final ShipRepository shipRepository;
@@ -287,7 +277,7 @@ public class ExchangeShipWriteService
     Optional<Ship> ship = ownShip(caller, rawId, touched);
     if (ship.isEmpty()) {
       return isLoaner(caller, ExchangeIds.parse(rawId))
-          ? ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER)
+          ? ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.IS_LOANER)
           : ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
     }
     UUID shipId = ship.get().getId();
@@ -296,7 +286,7 @@ public class ExchangeShipWriteService
       return ExchangeChangeSetAdapter.skip(UNCHANGED, null);
     }
     if (linked != null) {
-      return ExchangeChangeSetAdapter.skip(REJECTED, LINK_TARGET_TAKEN);
+      return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.LINK_TARGET_TAKEN);
     }
     links.link(externalId, shipId);
     return ExchangeChangeSetAdapter.write(new Link(externalId, shipId));
@@ -365,7 +355,7 @@ public class ExchangeShipWriteService
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
       if (isLoaner(caller, shipId)) {
-        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+        return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.IS_LOANER);
       }
       return shipId != null && shipRepository.existsById(shipId)
           ? ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON)
@@ -389,7 +379,7 @@ public class ExchangeShipWriteService
     }
     String linked = links.externalOf(ownedId);
     if (linked != null && !linked.equals(externalId)) {
-      return ExchangeChangeSetAdapter.skip(REJECTED, LINK_TARGET_TAKEN);
+      return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.LINK_TARGET_TAKEN);
     }
     UnitMove move =
         unit == null || Objects.equals(unit.orgUnitId(), ship.owningOrgUnitId())
@@ -463,7 +453,7 @@ public class ExchangeShipWriteService
     if (tombstone.isEmpty()) {
       return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
     }
-    if (!Boolean.TRUE.equals(op.override()) && !writtenBy(caller, tombstone.get())) {
+    if (!Boolean.TRUE.equals(op.override()) && !tombstone.get().isWrittenBy(caller)) {
       ExchangePatchChangeRefDto patchChange = patchRemovals.patchChangeOf(tombstone.get());
       return patchChange == null
           ? ExchangeChangeSetAdapter.skip(REJECTED, REMOVED_ELSEWHERE)
@@ -516,7 +506,7 @@ public class ExchangeShipWriteService
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
       if (isLoaner(caller, shipId)) {
-        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+        return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.IS_LOANER);
       }
       boolean known =
           shipId != null
@@ -696,19 +686,6 @@ public class ExchangeShipWriteService
     return shipId == null
         ? Optional.empty()
         : shipRepository.lockOwnedById(shipId, caller.member());
-  }
-
-  /**
-   * Whether the latest change of an entry came from this installation.
-   *
-   * @param caller the caller
-   * @param change the latest change
-   * @return whether the caller's installation wrote it
-   */
-  private static boolean writtenBy(@NotNull ExchangeCaller caller, @NotNull ExchangeChange change) {
-    return CLIENT_CHANNEL.equals(change.getSourceChannel())
-        && caller.clientId().equals(change.getSourceClient())
-        && caller.installationKey().equals(change.getSourceKey());
   }
 
   /**
