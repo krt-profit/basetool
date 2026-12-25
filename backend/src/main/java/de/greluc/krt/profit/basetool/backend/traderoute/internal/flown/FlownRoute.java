@@ -89,7 +89,7 @@ public final class FlownRoute {
         commodities.stream().sorted().map(commodity -> cargoOf(commodity, accounts)).toList(),
         state.jobs().stream()
             .filter(job -> job.isTicked() && job.key().stop() == openStop)
-            .map(LoadingJob::key)
+            .map(FlownTrade::key)
             .map(key -> new Underway.Closed(key.commodityId(), key.side(), key.ship()))
             .toList());
   }
@@ -165,12 +165,12 @@ public final class FlownRoute {
 
   private boolean isSold(@NotNull TradeRouteLot lot, int ship) {
     return done.isTicked(
-        new LoadingJob.Key(lot.sellStop(), ship, lot.commodityId(), TradeSide.SALE));
+        new FlownTrade.Key(lot.sellStop(), ship, lot.commodityId(), TradeSide.SALE));
   }
 
   private boolean isLoaded(@NotNull TradeRouteLot lot, int ship) {
     return done.isTicked(
-        new LoadingJob.Key(lot.buyStop(), ship, lot.commodityId(), TradeSide.PURCHASE));
+        new FlownTrade.Key(lot.buyStop(), ship, lot.commodityId(), TradeSide.PURCHASE));
   }
 
   /**
@@ -224,9 +224,9 @@ public final class FlownRoute {
    */
   @NotNull
   @Unmodifiable
-  public List<LoadingJob> jobsOf(@NotNull List<TradeRouteStop> stops) {
+  public List<FlownTrade> jobsOf(@NotNull List<TradeRouteStop> stops) {
     return Stream.concat(
-            state.jobs().stream().filter(LoadingJob::isTicked),
+            state.jobs().stream().filter(FlownTrade::isTicked),
             plannedJobs(stops).stream()
                 .filter(job -> job.key().stop() >= openStop && !done.isTicked(job.key())))
         .toList();
@@ -240,7 +240,7 @@ public final class FlownRoute {
    */
   @NotNull
   @Unmodifiable
-  public static List<LoadingJob> plannedJobs(@NotNull List<TradeRouteStop> stops) {
+  public static List<FlownTrade> plannedJobs(@NotNull List<TradeRouteStop> stops) {
     return IntStream.range(0, stops.size())
         .boxed()
         .flatMap(stop ->
@@ -249,8 +249,8 @@ public final class FlownRoute {
                     IntStream.range(0, trade.scuPerShip().size())
                         .filter(ship -> trade.scuPerShip().get(ship) > 0)
                         .mapToObj(ship ->
-                            new LoadingJob(
-                                new LoadingJob.Key(stop, ship, trade.commodityId(), trade.side()),
+                            new FlownTrade(
+                                new FlownTrade.Key(stop, ship, trade.commodityId(), trade.side()),
                                 trade.scuPerShip().get(ship),
                                 RouteDescriber.hundredths(trade.price()),
                                 null))))

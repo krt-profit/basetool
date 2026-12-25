@@ -45,7 +45,7 @@ public record FlightState(
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     @NotNull TradeRoute route,
     @NotNull ConvoyPosition position,
-    @NotNull @Unmodifiable List<LoadingJob> jobs) {
+    @NotNull @Unmodifiable List<FlownTrade> jobs) {
 
   /** Copies the lists. */
   public FlightState {
@@ -59,7 +59,7 @@ public record FlightState(
    * @return {@code false} at the first stop before the first tick
    */
   public boolean isUnderway() {
-    return position.openStop() > 0 || jobs.stream().anyMatch(LoadingJob::isTicked);
+    return position.openStop() > 0 || jobs.stream().anyMatch(FlownTrade::isTicked);
   }
 
   /**

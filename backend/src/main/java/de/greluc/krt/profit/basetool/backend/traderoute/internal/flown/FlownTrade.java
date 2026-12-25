@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
  * @param plannedPrice the planned price
  * @param actual what was traded, or {@code null} while the job is not ticked
  */
-public record LoadingJob(
+public record FlownTrade(
     @NotNull Key key, int plannedScu, long plannedPrice, @Nullable Actual actual) {
 
   /**

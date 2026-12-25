@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.LoadingJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownTrade;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -65,7 +65,7 @@ record FlightEdit(@NotNull FlightBase base, @NotNull FlightCut cut, @NotNull Edi
       @NotNull UUID flightId,
       long routeCounter,
       int step,
-      @NotNull @Unmodifiable List<LoadingJob> jobs,
+      @NotNull @Unmodifiable List<FlownTrade> jobs,
       @NotNull EditInputs edit) {
 
     /** Copies the list. */

@@ -36,7 +36,7 @@ class FlightLedgerTest {
 
   @Test
   void onlyTickedSalesAreEarnedAndTheRestIsPlanned() {
-    List<LoadingJob> jobs =
+    List<FlownTrade> jobs =
         List.of(
             done(0, ORE, PURCHASE, 100, 10),
             done(1, ORE, SALE, 60, 15),
@@ -52,7 +52,7 @@ class FlightLedgerTest {
 
   @Test
   void whatIsAboardCostsWhatWasPaidForIt() {
-    List<LoadingJob> jobs =
+    List<FlownTrade> jobs =
         List.of(
             done(0, ORE, PURCHASE, 100, 10),
             done(1, ORE, SALE, 60, 15),
@@ -69,7 +69,7 @@ class FlightLedgerTest {
 
   @Test
   void cargoFromTwoStopsCostsItsAverageAndNothingIsLostToRounding() {
-    List<LoadingJob> jobs =
+    List<FlownTrade> jobs =
         List.of(
             done(0, ORE, PURCHASE, 1, 10),
             done(1, ORE, PURCHASE, 2, 20),
@@ -84,7 +84,7 @@ class FlightLedgerTest {
 
   @Test
   void aShipSellsBeforeItBuysTheSameAtAStop() {
-    List<LoadingJob> jobs =
+    List<FlownTrade> jobs =
         List.of(
             done(0, ORE, PURCHASE, 10, 10),
             done(1, ORE, PURCHASE, 10, 50),
@@ -95,7 +95,7 @@ class FlightLedgerTest {
 
   @Test
   void aSkippedPurchaseLeavesNothingToSell() {
-    List<LoadingJob> jobs =
+    List<FlownTrade> jobs =
         List.of(planned(0, ORE, PURCHASE, 100, 10), planned(1, ORE, SALE, 100, 15));
 
     assertThat(FlightLedger.ofAll(jobs, 1, 0).planned()).isEqualTo(500);
@@ -104,10 +104,10 @@ class FlightLedgerTest {
 
   @Test
   void everyShipKeepsItsOwnBooks() {
-    List<LoadingJob> jobs =
+    List<FlownTrade> jobs =
         List.of(
-            new LoadingJob(
-                new LoadingJob.Key(0, 1, ORE, PURCHASE), 5, 10, new LoadingJob.Actual(5, 10)),
+            new FlownTrade(
+                new FlownTrade.Key(0, 1, ORE, PURCHASE), 5, 10, new FlownTrade.Actual(5, 10)),
             planned(1, ORE, SALE, 5, 15));
 
     FlightLedger books = FlightLedger.ofAll(jobs, 2, 0);
@@ -116,15 +116,15 @@ class FlightLedgerTest {
     assertThat(books.ships().getLast().cash()).isEqualTo(-50);
   }
 
-  private static LoadingJob done(int stop, UUID commodity, TradeSide side, int scu, long price) {
-    return new LoadingJob(
-        new LoadingJob.Key(stop, 0, commodity, side),
+  private static FlownTrade done(int stop, UUID commodity, TradeSide side, int scu, long price) {
+    return new FlownTrade(
+        new FlownTrade.Key(stop, 0, commodity, side),
         scu,
         price,
-        new LoadingJob.Actual(scu, price));
+        new FlownTrade.Actual(scu, price));
   }
 
-  private static LoadingJob planned(int stop, UUID commodity, TradeSide side, int scu, long price) {
-    return new LoadingJob(new LoadingJob.Key(stop, 0, commodity, side), scu, price, null);
+  private static FlownTrade planned(int stop, UUID commodity, TradeSide side, int scu, long price) {
+    return new FlownTrade(new FlownTrade.Key(stop, 0, commodity, side), scu, price, null);
   }
 }

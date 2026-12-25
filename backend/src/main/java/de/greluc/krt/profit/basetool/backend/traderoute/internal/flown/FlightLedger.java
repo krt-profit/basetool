@@ -39,8 +39,8 @@ import org.jetbrains.annotations.Unmodifiable;
 public record FlightLedger(@NotNull @Unmodifiable List<ShipAccount> ships) {
 
   /** A ship sells at a stop before it buys. */
-  static final Comparator<LoadingJob> FLYING_ORDER =
-      Comparator.<LoadingJob>comparingInt(job -> job.key().stop())
+  static final Comparator<FlownTrade> FLYING_ORDER =
+      Comparator.<FlownTrade>comparingInt(job -> job.key().stop())
           .thenComparing(job -> job.key().side() == TradeSide.PURCHASE)
           .thenComparing(job -> job.key().commodityId());
 
@@ -57,8 +57,8 @@ public record FlightLedger(@NotNull @Unmodifiable List<ShipAccount> ships) {
    * @return the books as they stand
    */
   @NotNull
-  public static FlightLedger ofDone(@NotNull List<LoadingJob> jobs, int ships) {
-    return booked(jobs.stream().filter(LoadingJob::isTicked).toList(), ships);
+  public static FlightLedger ofDone(@NotNull List<FlownTrade> jobs, int ships) {
+    return booked(jobs.stream().filter(FlownTrade::isTicked).toList(), ships);
   }
 
   /**
@@ -70,15 +70,15 @@ public record FlightLedger(@NotNull @Unmodifiable List<ShipAccount> ships) {
    * @return the books as they will stand at the end of the route
    */
   @NotNull
-  public static FlightLedger ofAll(@NotNull List<LoadingJob> jobs, int ships, int openStop) {
+  public static FlightLedger ofAll(@NotNull List<FlownTrade> jobs, int ships, int openStop) {
     return booked(
         jobs.stream().filter(job -> job.isTicked() || job.key().stop() >= openStop).toList(),
         ships);
   }
 
   @NotNull
-  private static FlightLedger booked(@NotNull List<LoadingJob> jobs, int ships) {
-    List<LoadingJob> inOrder = jobs.stream().sorted(FLYING_ORDER).toList();
+  private static FlightLedger booked(@NotNull List<FlownTrade> jobs, int ships) {
+    List<FlownTrade> inOrder = jobs.stream().sorted(FLYING_ORDER).toList();
     return new FlightLedger(
         IntStream.range(0, ships)
             .mapToObj(ship ->
@@ -87,12 +87,12 @@ public record FlightLedger(@NotNull @Unmodifiable List<ShipAccount> ships) {
   }
 
   @NotNull
-  private static ShipAccount accountOf(@NotNull List<LoadingJob> jobs) {
+  private static ShipAccount accountOf(@NotNull List<FlownTrade> jobs) {
     ShipAccount.Sales earned = ShipAccount.Sales.NONE;
     ShipAccount.Sales planned = ShipAccount.Sales.NONE;
     long cash = 0;
     Map<UUID, ShipAccount.Stock> aboard = new HashMap<>();
-    for (LoadingJob job : jobs) {
+    for (FlownTrade job : jobs) {
       UUID commodity = job.key().commodityId();
       ShipAccount.Stock stock = aboard.getOrDefault(commodity, ShipAccount.Stock.NONE);
       if (job.key().side() == TradeSide.PURCHASE) {

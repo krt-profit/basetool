@@ -31,7 +31,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBas
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownRoute;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.LoadingJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.UUID;
@@ -78,29 +78,29 @@ final class FlightOnDesk implements FlightRoutes {
 
   /** Ticks a job of the first ship as planned. */
   void tick(int stop, String commodity, TradeSide side) {
-    LoadingJob planned = job(new LoadingJob.Key(stop, 0, RouteWorld.id(commodity), side));
+    FlownTrade planned = job(new FlownTrade.Key(stop, 0, RouteWorld.id(commodity), side));
     tick(0, stop, commodity, side, planned.plannedScu(), planned.plannedPrice() / 100);
   }
 
   /** Ticks a job with what was traded. */
   void tick(int ship, int stop, String commodity, TradeSide side, int scu, long price) {
-    LoadingJob.Key key = new LoadingJob.Key(stop, ship, RouteWorld.id(commodity), side);
-    LoadingJob ticked = job(key);
-    List<LoadingJob> jobs =
+    FlownTrade.Key key = new FlownTrade.Key(stop, ship, RouteWorld.id(commodity), side);
+    FlownTrade ticked = job(key);
+    List<FlownTrade> jobs =
         state.jobs().stream()
             .map(job ->
                 job.equals(ticked)
-                    ? new LoadingJob(
+                    ? new FlownTrade(
                         key,
                         job.plannedScu(),
                         job.plannedPrice(),
-                        new LoadingJob.Actual(scu, price * 100))
+                        new FlownTrade.Actual(scu, price * 100))
                     : job)
             .toList();
     state = new FlightState(state.request(), state.ships(), state.route(), state.position(), jobs);
   }
 
-  private LoadingJob job(LoadingJob.Key key) {
+  private FlownTrade job(FlownTrade.Key key) {
     return state.jobs().stream().filter(job -> job.key().equals(key)).findFirst().orElseThrow();
   }
 

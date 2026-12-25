@@ -43,7 +43,7 @@ import org.jetbrains.annotations.NotNull;
 final class DoneCargo {
 
   private final FlightState state;
-  private final Map<LoadingJob.Key, LoadingJob> ticked;
+  private final Map<FlownTrade.Key, FlownTrade> ticked;
 
   /**
    * Reads the ticked jobs.
@@ -54,11 +54,11 @@ final class DoneCargo {
     this.state = state;
     this.ticked =
         state.jobs().stream()
-            .filter(LoadingJob::isTicked)
-            .collect(Collectors.toMap(LoadingJob::key, Function.identity()));
+            .filter(FlownTrade::isTicked)
+            .collect(Collectors.toMap(FlownTrade::key, Function.identity()));
   }
 
-  boolean isTicked(@NotNull LoadingJob.Key key) {
+  boolean isTicked(@NotNull FlownTrade.Key key) {
     return ticked.containsKey(key);
   }
 
@@ -105,7 +105,7 @@ final class DoneCargo {
     ticked.values().stream()
         .sorted(FlightLedger.FLYING_ORDER)
         .forEach(job -> {
-          LoadingJob.Key key = job.key();
+          FlownTrade.Key key = job.key();
           if (key.side() == TradeSide.PURCHASE) {
             book.buy(key, job.scu(), priceAt(key.stop(), key.commodityId(), key.side()));
           } else {
@@ -118,8 +118,8 @@ final class DoneCargo {
           int sellStop = lot.sellStop() + offset;
           for (int ship = 0; ship < lot.scuPerShip().size(); ship++) {
             int scu = lot.scuPerShip().get(ship);
-            LoadingJob.Key sale =
-                new LoadingJob.Key(sellStop, ship, lot.commodityId(), TradeSide.SALE);
+            FlownTrade.Key sale =
+                new FlownTrade.Key(sellStop, ship, lot.commodityId(), TradeSide.SALE);
             if (lot.buyStop() == 0) {
               book.sell(sale, scu, lot.salePrice());
             } else if (scu > 0) {
@@ -132,13 +132,13 @@ final class DoneCargo {
 
   private boolean isDoneAt(int stop, @NotNull UUID commodity, @NotNull TradeSide side) {
     return IntStream.range(0, state.ships().size())
-        .anyMatch(ship -> isTicked(new LoadingJob.Key(stop, ship, commodity, side)));
+        .anyMatch(ship -> isTicked(new FlownTrade.Key(stop, ship, commodity, side)));
   }
 
   @NotNull
   private List<Integer> amountsAt(int stop, @NotNull UUID commodity, @NotNull TradeSide side) {
     return IntStream.range(0, state.ships().size())
-        .mapToObj(ship -> ticked.get(new LoadingJob.Key(stop, ship, commodity, side)))
+        .mapToObj(ship -> ticked.get(new FlownTrade.Key(stop, ship, commodity, side)))
         .map(job -> job == null ? 0 : job.scu())
         .toList();
   }
@@ -146,14 +146,14 @@ final class DoneCargo {
   /** Averages the actual prices of the ships by what each traded. */
   @NotNull
   private BigDecimal priceAt(int stop, @NotNull UUID commodity, @NotNull TradeSide side) {
-    List<LoadingJob> jobs =
+    List<FlownTrade> jobs =
         ticked.values().stream()
             .filter(job ->
                 job.key().stop() == stop
                     && job.key().commodityId().equals(commodity)
                     && job.key().side() == side)
             .toList();
-    long scu = jobs.stream().mapToLong(LoadingJob::scu).sum();
+    long scu = jobs.stream().mapToLong(FlownTrade::scu).sum();
     return RouteDescriber.money(
         scu == 0
             ? jobs.getFirst().price()
@@ -178,13 +178,13 @@ final class DoneCargo {
       this.ships = ships;
     }
 
-    void buy(@NotNull LoadingJob.Key key, int scu, @NotNull BigDecimal price) {
+    void buy(@NotNull FlownTrade.Key key, int scu, @NotNull BigDecimal price) {
       aboard
           .computeIfAbsent(new Hold(key.ship(), key.commodityId()), _ -> new ArrayDeque<>())
           .add(new Batch(key.stop(), scu, price));
     }
 
-    void sell(@NotNull LoadingJob.Key key, int scu, @NotNull BigDecimal price) {
+    void sell(@NotNull FlownTrade.Key key, int scu, @NotNull BigDecimal price) {
       Deque<Batch> batches =
           aboard.getOrDefault(new Hold(key.ship(), key.commodityId()), new ArrayDeque<>());
       int left = scu;
@@ -203,7 +203,7 @@ final class DoneCargo {
 
     void carry(
         int buyStop,
-        @NotNull LoadingJob.Key sale,
+        @NotNull FlownTrade.Key sale,
         int scu,
         @NotNull BigDecimal purchasePrice,
         @NotNull BigDecimal salePrice) {
