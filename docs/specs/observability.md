@@ -2427,7 +2427,7 @@ reports.
 - `basetool_exchange_hangar_reads_total{client_id,route}` counter — hangar pages the backend served
   through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
   member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loadouts`: those of
-  the member's loadouts, REQ-LXCH-003; `loaner_matrix`: the
+  the member's loadouts, REQ-LXCH-003; `loadout_resolved`: one resolved loadout, REQ-LXCH-004; `loaner_matrix`: the
   loaner matrix, one per answer, REQ-XCH-059), counted by
   `ExchangeHangarMetrics`; shown per hour in the row „Hangar" of the „Exchange" dashboard. No
   alert: refusals stay with `basetool_exchange_gate_refused_total`, and a step after a ship type's

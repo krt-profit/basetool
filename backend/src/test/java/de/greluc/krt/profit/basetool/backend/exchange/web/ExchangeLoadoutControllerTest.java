@@ -378,6 +378,131 @@ class ExchangeLoadoutControllerTest {
   }
 
   @Test
+  void theResolvedView_showsEverySlotWithThePartThatCounts() throws Exception {
+    UUID escort = loadout(member, ship, "Escort");
+    commands.saveEquipment(
+        member,
+        escort,
+        new LoadoutEquipmentRequest(
+            0L,
+            List.of(
+                new SlotEntryRequest(NOSE, stage.gun, Acquisition.PLEDGE, null, null),
+                new SlotEntryRequest(TAIL, stage.otherGun, null, null, null)),
+            stage.paint,
+            List.of(new SlotAssignmentDto(TAIL, WeaponAssignment.OWN_GROUP))));
+    jdbc.update("UPDATE game_item SET p4k_hidden_at = now() WHERE id = ?", stage.otherGun);
+
+    String body =
+        read(get(LOADOUTS + "/{id}/resolved", escort))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    ExchangePublishedSchemas.assertMatches("resolved-loadout.schema.json", body, LOADOUTS);
+    assertThat(JsonPath.<Map<String, Object>>read(body, "$"))
+        .containsEntry("loadoutId", escort.toString())
+        .containsEntry("shipId", ship.toString())
+        .containsEntry("slotsVersion", 1)
+        .containsEntry("paint", Map.of("itemBt", stage.paint.toString(), "status", "FITS"))
+        .doesNotContainKey("loanerId");
+    assertThat(JsonPath.<List<Map<String, Object>>>read(body, "$.slots"))
+        .containsExactly(
+            Map.of(
+                "slot",
+                NOSE,
+                "slotKind",
+                "WEAPON_GUN",
+                "positions",
+                List.of("NOSE"),
+                "minSize",
+                2,
+                "maxSize",
+                2,
+                "fixed",
+                false,
+                "settable",
+                true,
+                "itemBt",
+                stage.gun.toString(),
+                "unknownPart",
+                false,
+                "memberSet",
+                true),
+            Map.of(
+                "slot",
+                TAIL,
+                "slotKind",
+                "WEAPON_GUN",
+                "positions",
+                List.of(),
+                "minSize",
+                2,
+                "maxSize",
+                2,
+                "fixed",
+                false,
+                "settable",
+                true,
+                "unknownPart",
+                false,
+                "memberSet",
+                false,
+                "standIn",
+                "PART_RETIRED"));
+    assertThat(JsonPath.<List<Map<String, Object>>>read(body, "$.weaponGroups"))
+        .containsExactly(
+            Map.of("firedBy", "PILOT", "slots", List.of(NOSE)),
+            Map.of("firedBy", "OWN_GROUP", "slots", List.of(TAIL)));
+  }
+
+  @Test
+  void aForeignLoadout_andAnUnknownOne_areBothNotFound() throws Exception {
+    UUID foreign = loadout(other, stage.ship(other, false), "Foreign");
+
+    String hidden =
+        read(get(LOADOUTS + "/{id}/resolved", foreign))
+            .andExpect(status().isNotFound())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String missing =
+        read(get(LOADOUTS + "/{id}/resolved", UUID.randomUUID()))
+            .andExpect(status().isNotFound())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(JsonPath.<String>read(hidden, "$.code"))
+        .isEqualTo("NOT_FOUND")
+        .isEqualTo(JsonPath.read(missing, "$.code"));
+    assertThat(JsonPath.<String>read(hidden, "$.detail"))
+        .isEqualTo(JsonPath.read(missing, "$.detail"));
+  }
+
+  @Test
+  void aDormantLoadout_hasNoResolvedView() throws Exception {
+    UUID sleeping = loadout(member, ship, "Sleeping");
+    jdbc.update("DELETE FROM ship_type_loadout_port WHERE ship_type_id = ?", stage.type);
+
+    read(get(LOADOUTS + "/{id}/resolved", sleeping))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("LOADOUT_DORMANT"));
+  }
+
+  @Test
+  void withoutTheReadCapability_theResolvedViewIsRefused() throws Exception {
+    mockMvc
+        .perform(
+            stage.relayedWithout(
+                get(LOADOUTS + "/{id}/resolved", loadout(member, ship, "Escort")),
+                member,
+                ExchangeCapability.LOADOUTS_READ))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+  }
+
+  @Test
   void withoutTheReadCapability_theRouteIsRefused() throws Exception {
     mockMvc
         .perform(stage.relayedWithout(get(LOADOUTS), member, ExchangeCapability.LOADOUTS_READ))

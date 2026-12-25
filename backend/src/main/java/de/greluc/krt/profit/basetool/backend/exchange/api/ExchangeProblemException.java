@@ -120,6 +120,9 @@ public final class ExchangeProblemException extends DomainProblem {
   /** A catalogue domain whose first snapshot is not built yet (REQ-CATX-004). */
   public static final String CATALOG_NOT_READY = "CATALOG_NOT_READY";
 
+  /** A loadout on a ship whose type carries none at present (REQ-LXCH-004, REQ-LXCH-011). */
+  public static final String LOADOUT_DORMANT = "LOADOUT_DORMANT";
+
   /** The seconds a client waits before asking again for a domain that is not ready. */
   static final long CATALOG_RETRY_AFTER_SECONDS = 900;
 
@@ -453,6 +456,16 @@ public final class ExchangeProblemException extends DomainProblem {
         CATALOG_NOT_READY,
         "The catalogue domain has no snapshot yet.",
         Map.of(HttpHeaders.RETRY_AFTER, Long.toString(CATALOG_RETRY_AFTER_SECONDS)));
+  }
+
+  /**
+   * Refuses the resolved view of a dormant loadout.
+   *
+   * @return the {@code 409 LOADOUT_DORMANT} refusal
+   */
+  public static @NotNull ExchangeProblemException loadoutDormant() {
+    return new ExchangeProblemException(
+        HttpStatus.CONFLICT, LOADOUT_DORMANT, "The loadout's ship type carries no loadouts.");
   }
 
   @Override

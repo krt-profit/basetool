@@ -4183,6 +4183,59 @@
         ]
       }
     },
+    "/exchange/v1/me/loadouts/{id}/resolved": {
+      "get": {
+        "operationId": "loadout_resolved_read",
+        "summary": "One of the member's loadouts with the part that counts on every slot and the weapon groups.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/resolved-loadout.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The loadoutId.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ]
+      }
+    },
     "/exchange/v1/me/refinery-orders": {
       "get": {
         "operationId": "refinery_orders_read",

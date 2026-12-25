@@ -407,6 +407,14 @@ public final class ExchangeSeam {
               "page.schema.json#/$defs/loadoutPage"),
           new RelayOperation(
               "GET",
+              "/me/loadouts/{id}/resolved",
+              "/me/loadouts/{id}/resolved",
+              "exchange.loadouts.read",
+              false,
+              null,
+              "resolved-loadout.schema.json"),
+          new RelayOperation(
+              "GET",
               "/me/org-demand",
               "/me/org-demand",
               "exchange.demand.read",
@@ -747,6 +755,7 @@ public final class ExchangeSeam {
           "VERSION_CONFLICT",
           "PESSIMISTIC_LOCK",
           "HANGAR_LOANERS_BUSY",
+          "LOADOUT_DORMANT",
           "CURSOR_EXPIRED",
           "MASS_CHANGE_CONFIRMATION_REQUIRED",
           "RELOCATION_PENDING",

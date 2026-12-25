@@ -142,6 +142,39 @@ class ExchangeLoadoutRouteTest {
   }
 
   @Test
+  void aResolvedLoadoutIsRelayedAndPassesTheContract() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(relay.forward(
+            eq(HttpMethod.GET),
+            eq("/api/v1/exchange/me/loadouts/" + id + "/resolved"),
+            isNull(),
+            any(),
+            any()))
+        .thenReturn(
+            ok(
+                """
+                {"loadoutId":"%s","shipId":"s-1","version":0,"slotsVersion":1,"activeVersion":0,
+                 "slots":[{"slot":"nose","slotKind":"WEAPON_GUN","positions":["NOSE"],"fixed":false,
+                           "settable":true,"unknownPart":false,"memberSet":false}],
+                 "weaponGroups":[{"firedBy":"PILOT","slots":["nose"]}]}
+                """
+                    .formatted(id)));
+
+    call("/exchange/v1/me/loadouts/" + id + "/resolved")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.weaponGroups[0].slots[0]").value("nose"));
+  }
+
+  @Test
+  void aMalformedLoadoutIdIsRefusedBeforeTheRelay() throws Exception {
+    call("/exchange/v1/me/loadouts/not-an-id/resolved")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].pointer").value("/id"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
   void theLoadoutFeedNeedsTheLoadoutsReadCapability() throws Exception {
     grant(Set.of("exchange.connect"));
 

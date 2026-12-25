@@ -24,13 +24,16 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapabilit
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeGate;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutFeedService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutReader;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeResolvedLoadoutService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,6 +41,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,6 +57,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExchangeLoadoutController {
 
   private final ExchangeLoadoutFeedService feedService;
+  private final ExchangeResolvedLoadoutService resolvedService;
   private final ExchangeGate gate;
 
   /**
@@ -78,6 +83,32 @@ public class ExchangeLoadoutController {
       @RequestParam(defaultValue = "" + MemberLoadoutReader.MAX_LOADOUTS) int limit,
       @NotNull Authentication authentication) {
     return ResponseEntity.ok(feedService.page(reader(authentication), cursor, limit));
+  }
+
+  /**
+   * Returns one loadout with the part that counts on every slot.
+   *
+   * @param id the loadout
+   * @param authentication the relayed acting member the gate admitted
+   * @return the resolved loadout
+   */
+  @NotNull
+  @GetMapping("/{id}/resolved")
+  @PreAuthorize("@exchangeGate.allows('exchange.loadouts.read', authentication)")
+  @Operation(
+      summary = "Exchange: one of my loadouts, resolved",
+      description =
+          "Gateway-only. Every slot with the part that counts, a factory part that stands in with"
+              + " its reason, and the weapon groups. No computed value.")
+  @ApiResponse(responseCode = "200", description = "The resolved loadout")
+  @ApiResponse(responseCode = "404", description = "Unknown or another member's (NOT_FOUND)")
+  @ApiResponse(
+      responseCode = "409",
+      description = "The ship's type carries no loadouts at present (LOADOUT_DORMANT)")
+  public ResponseEntity<ExchangeResolvedLoadoutDto> resolvedLoadout(
+      @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
+    return ResponseEntity.ok(
+        resolvedService.read(ExchangeCaller.of((SubjectAuthentication) authentication), id));
   }
 
   private @NotNull ExchangeLoadoutReader reader(@NotNull Authentication authentication) {

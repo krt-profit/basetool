@@ -12,6 +12,10 @@ the one narrowing on a transition named in [versioning](versioning.md).
   active, shared or dormant ([loadouts](resources/loadouts.md)). Additive: a new route, the schema
   `loadout` and the page definition `loadoutPage`; the sandbox seeds a loadout
   ([sandbox](sandbox.md)).
+- **New: one loadout resolved.** `GET /exchange/v1/me/loadouts/{id}/resolved` answers every slot of
+  the ship with the part that counts, why a factory part stands in, and who fires which mount, under
+  `exchange.loadouts.read`. A dormant loadout answers `409 LOADOUT_DORMANT`. Additive: a new route,
+  the schema `resolved-loadout` and one error code ([loadouts](resources/loadouts.md)).
 - **New: four scopes for the member's loadouts.** `exchange.loadouts.read`, granted only with
   `exchange.hangar.read`, and `exchange.loadouts.write`, `.notes` and `.share`, each granted
   only with `exchange.loadouts.read` ([capabilities](README.md#capabilities)). No client has

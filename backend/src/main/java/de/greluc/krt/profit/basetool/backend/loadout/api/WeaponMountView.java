@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -28,6 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * @param assignable whether the member can say who fires it
  * @param assignment who fires it where the member said so and it counts, or {@code null} for the
  *     preset
+ * @param firedBy who fires it: the assignment that counts, or the preset (REQ-LCALC-006)
  */
 public record WeaponMountView(
-    boolean pointDefence, boolean assignable, @Nullable WeaponAssignment assignment) {}
+    boolean pointDefence,
+    boolean assignable,
+    @Nullable WeaponAssignment assignment,
+    @NotNull WeaponAssignment firedBy) {}

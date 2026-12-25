@@ -71,7 +71,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
 | `GET /exchange/v1/me/ships` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-017 |
 | `GET /exchange/v1/me/loaners` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-058, REQ-XCH-060 |
-| `GET /exchange/v1/me/loadouts` | `exchange.loadouts.read` | REQ-LXCH-003 |
+| `GET /exchange/v1/me/loadouts` · `GET …/{id}/resolved` | `exchange.loadouts.read` | REQ-LXCH-003, REQ-LXCH-004 |
 | `GET /exchange/v1/me/refinery-orders` · `POST …/changes` | `exchange.refinery.read` / `.write` (+ `exchange.refinery.store` for store lines) | REQ-XCH-051, REQ-XCH-052, REQ-XCH-053 |
 | `GET /exchange/v1/me/store-choices/receivers` · `…/job-orders?material=` | `exchange.refinery.store` | REQ-XCH-054 |
 | `GET /exchange/v1/me/org-demand` | `exchange.demand.read` (+ `exchange.demand.details`) | REQ-XCH-018, REQ-XCH-047 |

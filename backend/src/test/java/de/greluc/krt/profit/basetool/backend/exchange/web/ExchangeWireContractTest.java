@@ -93,6 +93,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUn
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatchChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
@@ -257,6 +258,7 @@ class ExchangeWireContractTest {
           Map.entry("page--shipPage", ExchangeShipPageDto.class),
           Map.entry("page--loanerPage", ExchangeLoanerPageDto.class),
           Map.entry("page--loadoutPage", ExchangeLoadoutPageDto.class),
+          Map.entry("resolved-loadout", ExchangeResolvedLoadoutDto.class),
           Map.entry("page--orgStockPage", ExchangeOrgStockPageDto.class),
           Map.entry("page--refineryOrderPage", ExchangeRefineryOrderPageDto.class),
           Map.entry("page--bankAccountPage", ExchangeBankAccountPageDto.class),

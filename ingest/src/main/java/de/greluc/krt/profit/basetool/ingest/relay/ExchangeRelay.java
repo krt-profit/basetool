@@ -306,6 +306,10 @@ public class ExchangeRelay {
                   "Money was accepted for the order already, so it is cancelled only in the"
                       + " Basetool; nothing was written."),
               Map.entry(
+                  "LOADOUT_DORMANT",
+                  "The ship's type carries no loadouts at present, so there is nothing to"
+                      + " resolve."),
+              Map.entry(
                   CATALOG_VERSION_EXPIRED,
                   "The catalogue version expired; fetch the entry point again."),
               Map.entry(

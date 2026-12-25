@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutShipTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ResolvedLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ResolvedLoadoutView;
@@ -37,8 +39,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -55,6 +55,8 @@ public class ResolvedLoadoutService implements ResolvedLoadoutReader {
   private final LoadoutEquipmentStore store;
   private final LoadoutShipTypes shipTypes;
   private final LoadoutCatalogueReader catalogueReader;
+  private final WeaponGroups weaponGroups;
+  private final ShipTypeRepository crews;
 
   @Override
   public @NotNull Optional<ResolvedLoadoutView> read(
@@ -81,25 +83,38 @@ public class ResolvedLoadoutService implements ResolvedLoadoutReader {
             sets.paintItemId(),
             catalogue,
             dormant ? LoadoutStatuses.NONE : LoadoutStatuses.of(resolved)),
-        slots(resolved, sets.assignments()));
+        slots(resolved, mounts(resolved, loadout.shipTypeId(), sets.assignments())));
+  }
+
+  /**
+   * Tells who fires each top mount.
+   *
+   * @param resolved the resolved loadout
+   * @param shipTypeId the ship type, whose crew the preset asks for
+   * @param assignments who fires the assigned top mounts
+   * @return the mounts by their slot, a path two mounts share included
+   */
+  private @NotNull IdentityHashMap<ResolvedSlot, WeaponMountView> mounts(
+      @NotNull ResolvedLoadout resolved,
+      @NotNull UUID shipTypeId,
+      @NotNull Map<String, SlotAssignment> assignments) {
+    Integer crew = crews.findById(shipTypeId).map(ShipType::getCrewMax).orElse(null);
+    IdentityHashMap<ResolvedSlot, WeaponMountView> mounts = new IdentityHashMap<>();
+    for (WeaponGroups.FiredMount fired : weaponGroups.of(resolved, crew, assignments)) {
+      mounts.putIfAbsent(fired.mount().slot(), mount(fired, assignments));
+    }
+    return mounts;
   }
 
   private static @NotNull List<ResolvedSlotView> slots(
-      @NotNull ResolvedLoadout resolved, @NotNull Map<String, SlotAssignment> assignments) {
-    IdentityHashMap<ResolvedSlot, TopMount> mounts =
-        TopMount.of(resolved).stream()
-            .collect(
-                Collectors.toMap(
-                    TopMount::slot,
-                    Function.identity(),
-                    (first, _) -> first,
-                    IdentityHashMap::new));
+      @NotNull ResolvedLoadout resolved,
+      @NotNull IdentityHashMap<ResolvedSlot, WeaponMountView> mounts) {
     List<ListedSlot> listed = ListedSlot.of(resolved);
     List<SlotName> names = SlotNaming.of(listed);
     List<ResolvedSlotView> slots = new ArrayList<>(listed.size());
     for (int index = 0; index < listed.size(); index++) {
       ListedSlot slot = listed.get(index);
-      slots.add(slot(slot, names.get(index), mount(mounts.get(slot.slot()), assignments)));
+      slots.add(slot(slot, names.get(index), mounts.get(slot.slot())));
     }
     return slots;
   }
@@ -132,14 +147,15 @@ public class ResolvedLoadoutService implements ResolvedLoadoutReader {
         mount);
   }
 
-  private static @Nullable WeaponMountView mount(
-      @Nullable TopMount mount, @NotNull Map<String, SlotAssignment> assignments) {
-    if (mount == null) {
-      return null;
-    }
+  private static @NotNull WeaponMountView mount(
+      @NotNull WeaponGroups.FiredMount fired, @NotNull Map<String, SlotAssignment> assignments) {
+    TopMount mount = fired.mount();
     SlotAssignment set =
         mount.assignable() ? assignments.get(SlotEntry.key(mount.slot().path())) : null;
     return new WeaponMountView(
-        mount.pointDefence(), mount.assignable(), set == null ? null : set.assignment());
+        mount.pointDefence(),
+        mount.assignable(),
+        set == null ? null : set.assignment(),
+        fired.firedBy());
   }
 }

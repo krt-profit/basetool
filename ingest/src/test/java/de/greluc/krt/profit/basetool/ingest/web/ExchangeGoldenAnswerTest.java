@@ -563,6 +563,9 @@ class ExchangeGoldenAnswerTest {
     routes.put("route-get-loaners", get("/me/loaners?limit=10"));
     routes.put("route-get-loadouts", get("/me/loadouts?limit=10"));
     routes.put(
+        "route-get-loadout-resolved",
+        get("/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/resolved"));
+    routes.put(
         "route-post-loaner-changes",
         post(
             "/me/loaners/changes",
@@ -730,6 +733,8 @@ class ExchangeGoldenAnswerTest {
         case "GET /api/v1/exchange/me/ships" -> SHIP_PAGE;
         case "GET /api/v1/exchange/me/loaners" -> fixture("page--loanerPage/valid/feed.json");
         case "GET /api/v1/exchange/me/loadouts" -> fixture("page--loadoutPage/valid/feed.json");
+        case "GET /api/v1/exchange/me/loadouts/{id}/resolved" ->
+            fixture("resolved-loadout/valid/stand-in-and-empty-slot.json");
         case "POST /api/v1/exchange/me/loaners/changes" ->
             "{\"dryRun\":false,\"applied\":3,\"unchanged\":1,\"notApplied\":0,"
                 + "\"results\":[{\"index\":3,\"result\":\"unchanged\"}],"

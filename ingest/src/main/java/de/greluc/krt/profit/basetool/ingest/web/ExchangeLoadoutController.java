@@ -21,8 +21,12 @@ package de.greluc.krt.profit.basetool.ingest.web;
 
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.GATEWAY;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_LOADOUTS;
+import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.RESOLVED;
 
+import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +34,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,6 +51,9 @@ public class ExchangeLoadoutController {
 
   /** The page schema of the loadout feed. */
   static final String LOADOUT_PAGE = "page.schema.json#/$defs/loadoutPage";
+
+  /** The schema of a resolved loadout. */
+  static final String RESOLVED_LOADOUT = "resolved-loadout.schema.json";
 
   /** The largest page of the loadout feed. */
   static final int MAX_LOADOUTS = 100;
@@ -77,6 +85,32 @@ public class ExchangeLoadoutController {
         cursor,
         limit,
         MAX_LOADOUTS,
+        request,
+        acceptLanguage);
+  }
+
+  /**
+   * Returns one of the member's loadouts with the part that counts on every slot (REQ-LXCH-004).
+   *
+   * @param id the loadout's id
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the resolved loadout or a problem
+   */
+  @GetMapping(GATEWAY + MEMBER_LOADOUTS + "/{id}" + RESOLVED)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> resolvedLoadout(
+      @NotNull @PathVariable String id,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    if (!ExchangeController.UUID_SHAPE.matcher(id).matches()) {
+      return responses.schemaInvalid(
+          List.of(new ExchangeSchemas.Violation("/id", "must be a loadout id")));
+    }
+    return responses.read(
+        MEMBER_LOADOUTS + "/" + id.toLowerCase(Locale.ROOT) + RESOLVED,
+        RESOLVED_LOADOUT,
         request,
         acceptLanguage);
   }

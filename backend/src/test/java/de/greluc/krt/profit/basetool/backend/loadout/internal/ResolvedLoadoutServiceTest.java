@@ -179,7 +179,8 @@ class ResolvedLoadoutServiceTest {
   void aTopMount_saysWhoFiresIt_andPointDefenceTakesNoAssignment() {
     save(0, null, List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.PILOT)));
     assertThat(slot(NOSE).mount())
-        .isEqualTo(new WeaponMountView(false, true, WeaponAssignment.PILOT));
+        .isEqualTo(
+            new WeaponMountView(false, true, WeaponAssignment.PILOT, WeaponAssignment.PILOT));
     assertThat(slot(NOSE_GUN).mount()).isNull();
     assertThat(slot(SHIELD).mount()).isNull();
 
@@ -187,7 +188,20 @@ class ResolvedLoadoutServiceTest {
     parts.changePort(NOSE, 3, pointDefence);
     entityManager.clear();
 
-    assertThat(slot(NOSE).mount()).isEqualTo(new WeaponMountView(true, false, null));
+    assertThat(slot(NOSE).mount())
+        .isEqualTo(new WeaponMountView(true, false, null, WeaponAssignment.OWN_GROUP));
+  }
+
+  @Test
+  void withoutAnAssignment_thePresetAndTheCrewSayWhoFiresATopMount() {
+    parts.changePort(NOSE, 3, parts.item("Turret base", "TurretBase", 3));
+    crew(4);
+    assertThat(slot(NOSE).mount())
+        .isEqualTo(new WeaponMountView(false, true, null, WeaponAssignment.OWN_GROUP));
+
+    crew(1);
+    assertThat(slot(NOSE).mount())
+        .isEqualTo(new WeaponMountView(false, true, null, WeaponAssignment.PILOT));
   }
 
   @Test
@@ -268,6 +282,15 @@ class ResolvedLoadoutServiceTest {
         .filter(slot -> slot.path().equals(path))
         .findFirst()
         .orElseThrow();
+  }
+
+  private void crew(int size) {
+    entityManager
+        .createNativeQuery("UPDATE ship_type SET crew_max = :crew WHERE id = :type")
+        .setParameter("crew", size)
+        .setParameter("type", parts.type.getId())
+        .executeUpdate();
+    entityManager.clear();
   }
 
   private void save(

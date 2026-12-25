@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/resolved-loadout.schema.json",
+  "title": "Resolved loadout",
+  "description": "One of the member's loadouts with the part that counts on every slot. It carries no computed value.",
+  "type": "object",
+  "properties": {
+    "loadoutId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+    },
+    "shipId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The member's ship the loadout belongs to; absent on a loaner's loadout."
+    },
+    "loanerId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The loaner the loadout belongs to; absent on a ship's loadout."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The counter of name and Erkul link."
+    },
+    "slotsVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The counter of slots, paint and weapon assignment."
+    },
+    "activeVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The counter of the ship's active mark, the same in every loadout of the ship."
+    },
+    "paint": {
+      "type": "object",
+      "description": "The paint; absent for the factory one.",
+      "properties": {
+        "itemBt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "FITS",
+            "UNVERIFIED",
+            "SLOT_GONE",
+            "NO_LONGER_FITS",
+            "ITEM_RETIRED"
+          ],
+          "description": "How the entry stands against the current Build; absent in a dormant loadout."
+        }
+      },
+      "required": [
+        "itemBt"
+      ]
+    },
+    "slots": {
+      "type": "array",
+      "maxItems": 5000,
+      "description": "Every slot in game order, each before the ones below it.",
+      "items": {
+        "$ref": "#/$defs/slot"
+      }
+    },
+    "weaponGroups": {
+      "type": "array",
+      "maxItems": 5000,
+      "description": "Who fires the top mounts, the pilot's group first. A mount belongs to its group with everything below it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "firedBy": {
+            "type": "string",
+            "enum": [
+              "PILOT",
+              "OWN_GROUP"
+            ]
+          },
+          "slots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5000,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        },
+        "required": [
+          "firedBy",
+          "slots"
+        ]
+      }
+    }
+  },
+  "required": [
+    "loadoutId",
+    "version",
+    "slotsVersion",
+    "activeVersion",
+    "slots",
+    "weaponGroups"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "shipId"
+      ]
+    },
+    {
+      "required": [
+        "loanerId"
+      ]
+    }
+  ],
+  "$defs": {
+    "slot": {
+      "type": "object",
+      "description": "One slot with the part that counts. Its name comes as slotKind, positions and number; the client words it.",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The slot's path: the port names from the ship down, joined with a slash."
+        },
+        "parentSlot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The path of the next listed slot above it; absent at the top."
+        },
+        "slotKind": {
+          "type": "string",
+          "enum": [
+            "WEAPON_GUN",
+            "TURRET",
+            "TURRET_BASE",
+            "UTILITY_TURRET",
+            "TRACTOR_BEAM",
+            "WEAPON_MINING",
+            "MINING_MODIFIER",
+            "SALVAGE_HEAD",
+            "SALVAGE_MODIFIER",
+            "EMP",
+            "QUANTUM_INTERDICTION_GENERATOR",
+            "MISSILE_LAUNCHER",
+            "GROUND_VEHICLE_MISSILE_LAUNCHER",
+            "BOMB_LAUNCHER",
+            "MISSILE",
+            "BOMB",
+            "SHIELD",
+            "POWER_PLANT",
+            "COOLER",
+            "QUANTUM_DRIVE",
+            "JUMP_DRIVE",
+            "FLIGHT_CONTROLLER",
+            "RADAR",
+            "LIFE_SUPPORT_GENERATOR",
+            "MODULE"
+          ],
+          "description": "The equipment the slot takes, as the catalogue domains name it."
+        },
+        "positions": {
+          "type": "array",
+          "maxItems": 15,
+          "description": "The position words of the slot, in the order of its port name.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "NOSE",
+              "WING",
+              "SIDE",
+              "LEFT",
+              "RIGHT",
+              "TOP",
+              "UPPER",
+              "BOTTOM",
+              "LOWER",
+              "FRONT",
+              "REAR",
+              "AFT",
+              "OUTER",
+              "INNER",
+              "CENTER"
+            ]
+          }
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The slot's number in game order among the slots with the same parent, kind and positions; absent for the only one."
+        },
+        "minSize": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxSize": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fixed": {
+          "type": "boolean",
+          "description": "Whether the slot takes its factory part only."
+        },
+        "settable": {
+          "type": "boolean",
+          "description": "Whether an entry can name the slot; false where two slots share one path."
+        },
+        "itemBt": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The part that counts; absent when the slot is empty or its factory part unknown."
+        },
+        "unknownPart": {
+          "type": "boolean",
+          "description": "Whether the slot holds a factory part the Basetool does not know."
+        },
+        "memberSet": {
+          "type": "boolean",
+          "description": "Whether the part, or the emptiness, is what the member set."
+        },
+        "standIn": {
+          "type": "string",
+          "enum": [
+            "PART_RETIRED",
+            "PART_DOES_NOT_FIT",
+            "EMPTY_DRIVE_SLOT"
+          ],
+          "description": "Why the factory part counts instead of what the member set."
+        }
+      },
+      "required": [
+        "slot",
+        "slotKind",
+        "positions",
+        "fixed",
+        "settable",
+        "unknownPart",
+        "memberSet"
+      ]
+    }
+  }
+}

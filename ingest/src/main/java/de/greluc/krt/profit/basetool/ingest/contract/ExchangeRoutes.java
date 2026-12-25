@@ -79,6 +79,9 @@ public final class ExchangeRoutes {
   /** The member's loadout feed below {@link #GATEWAY} (REQ-LXCH-003). */
   public static final String MEMBER_LOADOUTS = MEMBER + "loadouts";
 
+  /** The resolved view of a loadout below its id (REQ-LXCH-004). */
+  public static final String RESOLVED = "/resolved";
+
   /** The member's patch-change read below {@link #GATEWAY} (REQ-PATCH-050). */
   public static final String MEMBER_PATCH_CHANGE = MEMBER + "patch-change";
 
@@ -355,6 +358,10 @@ public final class ExchangeRoutes {
           route(HttpMethod.GET, GATEWAY + MEMBER_LOANERS, "exchange.hangar.read"),
           write(HttpMethod.POST, GATEWAY + MEMBER_LOANERS + CHANGES, "exchange.hangar.write"),
           route(HttpMethod.GET, GATEWAY + MEMBER_LOADOUTS, "exchange.loadouts.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + RESOLVED,
+              "exchange.loadouts.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_REFINERY_ORDERS, "exchange.refinery.read"),
           write(
               HttpMethod.POST,

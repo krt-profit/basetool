@@ -130,11 +130,14 @@ part that counts, each factory part standing in with its reason, and the resolve
   The number counts from 1 in game order where slots below one parent share kind and positions; a slot
   without an equal has none.
 - It carries no computed value. Values can be added later without a break.
-- A dormant loadout has no resolved view.
+- A slot that shares its path with another is in the view and says that no entry can name it.
+- A dormant loadout has no resolved view: the route answers `409 LOADOUT_DORMANT`. A loadout the member
+  does not have answers `404 NOT_FOUND`, whether unknown or another member's.
 
 **Acceptance**
 
-- [ ] The parts equal those of the editor for the same loadout (REQ-LOADOUT-024).
+- [x] The parts equal those of the editor for the same loadout (REQ-LOADOUT-024).
+  *`ResolvedLoadoutServiceTest`, `ExchangeLoadoutControllerTest`*
 
 #### REQ-LXCH-005 — The catalogue says which ports can be set
 

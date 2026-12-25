@@ -100,12 +100,48 @@ A deleted loadout arrives as a tombstone whose `key` is its `loadoutId`. A ship 
 loadouts along. When a [patch change](patch-change.md) wiped the ship, the tombstone names it; you
 may keep a copy of the loadout of your own.
 
+## One loadout resolved — `GET /exchange/v1/me/loadouts/{id}/resolved`
+
+What the ship flies with this loadout: every slot of the ship with the part that counts, as the
+Basetool's editor shows it. It carries no computed value.
+
+| Field | Meaning |
+| --- | --- |
+| `loadoutId`, `shipId` / `loanerId`, `paint` | As in the feed. |
+| `version`, `slotsVersion`, `activeVersion` | The counters the answer was read at. |
+| `slots` | Every slot in game order, each before the ones below it. |
+| `weaponGroups` | `[{firedBy, slots}]`: who fires the top mounts, the pilot's group first. A mount belongs to its group with everything below it. |
+
+An entry of `slots`:
+
+| Field | Meaning |
+| --- | --- |
+| `slot`, `parentSlot` | The slot's path and the path of the next slot above it, absent at the top. |
+| `slotKind` | The equipment the slot takes, as in the [catalogue domains](catalog-domains.md). |
+| `positions` | The position words of the slot, such as `["WING", "LEFT"]`, in the order of its port name. |
+| `number` | Counts from 1 in game order where slots below one parent share `slotKind` and `positions`; absent for the only one. |
+| `minSize`, `maxSize` | The sizes it takes, when the game files say so. |
+| `fixed` | Whether the slot takes its factory part only. |
+| `settable` | Whether an entry can name the slot; `false` where two slots share one path. |
+| `itemBt` | The part that counts; absent for an empty slot and for an unknown factory part. |
+| `unknownPart` | Whether the slot holds a factory part the Basetool does not know. |
+| `memberSet` | Whether the part, or the emptiness, is what the member set. |
+| `standIn` | Why the factory part counts instead: `PART_RETIRED`, `PART_DOES_NOT_FIT` or `EMPTY_DRIVE_SLOT`. |
+
+Word a slot's name yourself from `slotKind`, `positions` and `number`; no two slots below one parent
+share all three.
+
+A loadout the member does not have answers `404 NOT_FOUND`, whether it is unknown or another
+member's. A dormant one has no resolved view and answers `409 LOADOUT_DORMANT`.
+
 ## Errors
 
 | Code | When |
 | --- | --- |
-| `400 SCHEMA_INVALID` | `limit` is not an integer from 1 to 100. |
+| `400 SCHEMA_INVALID` | `limit` is not an integer from 1 to 100, or the id in the path is no loadout id. |
 | `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`. |
+| `404 NOT_FOUND` | The member has no loadout with this id. |
+| `409 LOADOUT_DORMANT` | The ship's type carries no loadouts at present, so there is no resolved view. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 
 The full list is the [error registry](../errors.md).
