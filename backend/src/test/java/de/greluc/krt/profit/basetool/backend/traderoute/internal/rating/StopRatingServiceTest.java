@@ -21,6 +21,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
@@ -318,6 +321,22 @@ class StopRatingServiceTest {
               .contains("scale=BUGS", "objectKind=TERMINAL", "removed=2", terminal.toString())
               .doesNotContain(member.toString(), other.toString());
         });
+  }
+
+  @Test
+  void aResetTellsEachMemberWhoseListLosesAReportOnce() {
+    at("2954-06-14T12:00:00Z").report(member, new StopRatingRequest(bugs, 4));
+    at(NOW.toString()).report(member, new StopRatingRequest(bugs, 3));
+    at(NOW.toString())
+        .report(
+            other,
+            new StopRatingRequest(RatingObject.availability(terminal, ore, TradeSide.PURCHASE), 0));
+    TradeRouteLiveSync told = mock(TradeRouteLiveSync.class);
+
+    assertThat(new StopRatingReset(reports, names, recorder, told).reset(bugs)).isEqualTo(2);
+
+    verify(told).reportsChanged(member);
+    verifyNoMoreInteractions(told);
   }
 
   @Test

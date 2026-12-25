@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -29,6 +28,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -148,29 +148,31 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
       @Param("scales") Collection<RatingScale> scales, @Param("before") Instant before);
 
   /**
-   * Deletes every report about one object.
+   * Deletes every report about one object and names whose they were in the same statement.
    *
-   * @param scale the scale
+   * @param scale the name of the scale
    * @param placeId the place, or {@code null}
    * @param terminalId the terminal, or {@code null}
    * @param commodityId the commodity, or {@code null}
-   * @param side the side, or {@code null}
-   * @return how many were deleted
+   * @param side the name of the side, or {@code null}
+   * @return the member of each deleted report, once per report
    */
-  @Modifying
-  @Query(
+  @NativeQuery(
       """
-      DELETE FROM StopRating r
-      WHERE r.scale = :scale
-        AND r.placeId IS NOT DISTINCT FROM :placeId
-        AND r.terminalId IS NOT DISTINCT FROM :terminalId
-        AND r.commodityId IS NOT DISTINCT FROM :commodityId
-        AND r.side IS NOT DISTINCT FROM :side
+      WITH deleted AS (
+        DELETE FROM trade_route_stop_rating
+        WHERE scale = :scale
+          AND place_id IS NOT DISTINCT FROM CAST(:placeId AS uuid)
+          AND terminal_id IS NOT DISTINCT FROM CAST(:terminalId AS uuid)
+          AND commodity_id IS NOT DISTINCT FROM CAST(:commodityId AS uuid)
+          AND side IS NOT DISTINCT FROM CAST(:side AS varchar)
+        RETURNING user_id)
+      SELECT user_id FROM deleted
       """)
-  int deleteAbout(
-      @Param("scale") RatingScale scale,
+  List<UUID> deleteAbout(
+      @Param("scale") String scale,
       @Param("placeId") @Nullable UUID placeId,
       @Param("terminalId") @Nullable UUID terminalId,
       @Param("commodityId") @Nullable UUID commodityId,
-      @Param("side") @Nullable TradeSide side);
+      @Param("side") @Nullable String side);
 }
