@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-catalog.schema.json",
   "title": "Trade-route catalogue",
-  "description": "What a trade-route request can name, the same for every member: no price, no stock, no rating. Every list is sorted by name. An enum value a client does not know counts as UNKNOWN. The document is the same as long as `dataVersion` is, which is also its strong ETag.",
+  "description": "What a trade-route request can name, the same for every member: no price, no stock, no rating. Every list is sorted by name. An enum value a client does not know counts as UNKNOWN. Its strong ETag covers the whole document; a name or a ship type can change under the same `dataVersion`.",
   "type": "object",
   "properties": {
     "dataVersion": {

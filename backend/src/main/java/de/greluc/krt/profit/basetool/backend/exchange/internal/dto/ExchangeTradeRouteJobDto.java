@@ -41,7 +41,11 @@ import org.jetbrains.annotations.Nullable;
  * @param request the request it computes, every reference by its Basetool id
  * @param ships the ships it computes with, one entry per ship
  * @param defaultLoadouts whether every hangar ship counts with its default loadout
+ * @param frozenShipValues whether some ship counts with the values it was shared with, which the
+ *     request does not carry
  * @param droppedAvoidances how many avoided systems and connections no longer exist
+ * @param ahead how many computations run or wait before it, 0 once it began
+ * @param improvements how many better results it published while it ran
  * @param result the result, the best one so far while a search runs, or {@code null} before
  */
 public record ExchangeTradeRouteJobDto(
@@ -55,7 +59,10 @@ public record ExchangeTradeRouteJobDto(
     @NotNull ExchangeTradeRouteRequestDto request,
     @NotNull List<ExchangeTradeJobShipDto> ships,
     boolean defaultLoadouts,
+    boolean frozenShipValues,
     int droppedAvoidances,
+    int ahead,
+    int improvements,
     @Nullable ExchangeTradeRouteResultDto result) {
 
   /**
@@ -80,6 +87,8 @@ public record ExchangeTradeRouteJobDto(
    * @param candidates the terminals for one more stop, or {@code null} for another kind of job
    * @param alternatives what else a stop can load, or {@code null} for another kind of job
    * @param refusal why there is no route, or {@code null}
+   * @param unknownReferenceBt the id of an opened route's request that names nothing any more, else
+   *     {@code null}
    * @param deviations what became of an opened route since its snapshot, else {@code null}
    */
   public record ExchangeTradeRouteResultDto(
@@ -88,5 +97,6 @@ public record ExchangeTradeRouteJobDto(
       @Nullable ExchangeTradeCandidatesDto candidates,
       @Nullable List<ExchangeTradeAlternativeDto> alternatives,
       @Nullable TradeRouteProblemCode refusal,
+      @Nullable UUID unknownReferenceBt,
       @Nullable ExchangeTradeDeviationsDto deviations) {}
 }

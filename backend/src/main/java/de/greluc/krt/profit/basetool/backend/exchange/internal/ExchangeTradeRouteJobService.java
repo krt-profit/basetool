@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import java.util.UUID;
@@ -65,11 +66,13 @@ public class ExchangeTradeRouteJobService {
    *
    * @param jobId the job
    * @param caller the acting member and client
+   * @param authentication the same caller with its capabilities
    * @return the job as it stands
    */
   @NotNull
-  public ExchangeTradeRouteJobDto read(@NotNull UUID jobId, @NotNull ExchangeCaller caller) {
-    return answers.job(planning.read(caller.member(), TradeRouteChannel.of(caller), jobId));
+  public ExchangeTradeRouteJobDto read(
+      @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
+    return answers.job(readable(jobId, caller, authentication));
   }
 
   /**
@@ -77,10 +80,21 @@ public class ExchangeTradeRouteJobService {
    *
    * @param jobId the job
    * @param caller the acting member and client
+   * @param authentication the same caller with its capabilities
    * @return the job as it stands
    */
   @NotNull
-  public ExchangeTradeRouteJobDto stop(@NotNull UUID jobId, @NotNull ExchangeCaller caller) {
-    return answers.job(planning.stop(caller.member(), TradeRouteChannel.of(caller), jobId));
+  public ExchangeTradeRouteJobDto stop(
+      @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
+    RouteJob job = readable(jobId, caller, authentication);
+    return answers.job(planning.stop(caller.member(), TradeRouteChannel.of(caller), job.id()));
+  }
+
+  @NotNull
+  private RouteJob readable(
+      @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
+    RouteJob job = planning.read(caller.member(), TradeRouteChannel.of(caller), jobId);
+    answers.requireReadable(job, authentication);
+    return job;
   }
 }

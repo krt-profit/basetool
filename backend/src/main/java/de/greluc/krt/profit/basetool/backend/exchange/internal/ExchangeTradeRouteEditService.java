@@ -165,11 +165,14 @@ public class ExchangeTradeRouteEditService {
       requests.requireShips(own.ships(), authentication);
       return null;
     }
-    return base == null || base.flightId() != null
-        ? null
-        : loadouts.pinned(
-            planning.requestOf(
-                caller.member(), TradeRouteChannel.of(caller), TradeRouteStepMapper.base(base)));
+    if (base == null || base.flightId() != null) {
+      return null;
+    }
+    RouteRequest taken =
+        planning.requestOf(
+            caller.member(), TradeRouteChannel.of(caller), TradeRouteStepMapper.base(base));
+    requests.requireShipsOf(taken, authentication);
+    return loadouts.pinned(taken);
   }
 
   /** A flight is edited by who may fly it, on the route the client sees. */
@@ -179,6 +182,7 @@ public class ExchangeTradeRouteEditService {
       @NotNull Authentication authentication) {
     gate.requireFurther(ExchangeCapability.TRADE_ROUTES_FLY, authentication);
     MemberFlight flight = loadouts.requireShowable(flights.read(caller.member())).flight();
+    requests.requireShipsOf(flight.request(), authentication);
     if (!flight.id().equals(base.flightId())
         || !Objects.equals(flight.routeCounter(), base.routeCounter())) {
       throw new TradeRouteProblemException(

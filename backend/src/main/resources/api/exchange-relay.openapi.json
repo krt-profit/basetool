@@ -18426,6 +18426,9 @@
           "dataVersion" : {
             "type" : "string"
           },
+          "frozenShipValues" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -19482,6 +19485,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "frozenShipValues" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -20074,7 +20080,7 @@
             "items" : {
               "$ref" : "#/components/schemas/ExchangeTradeStepStopDto"
             },
-            "maxItems" : 500,
+            "maxItems" : 100,
             "minItems" : 0
           }
         },
@@ -20137,7 +20143,7 @@
             "items" : {
               "$ref" : "#/components/schemas/ExchangeTradeStepStopDto"
             },
-            "maxItems" : 500,
+            "maxItems" : 100,
             "minItems" : 0
           }
         },
@@ -20282,6 +20288,10 @@
       "ExchangeTradeRouteJobDto" : {
         "type" : "object",
         "properties" : {
+          "ahead" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -20301,9 +20311,16 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "frozenShipValues" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "improvements" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "kind" : {
             "type" : "string",
@@ -20390,7 +20407,7 @@
             "items" : {
               "$ref" : "#/components/schemas/ExchangeTradeStepStopDto"
             },
-            "maxItems" : 500,
+            "maxItems" : 100,
             "minItems" : 0
           }
         },
@@ -20426,7 +20443,7 @@
             "items" : {
               "$ref" : "#/components/schemas/ExchangeTradeStepStopDto"
             },
-            "maxItems" : 500,
+            "maxItems" : 100,
             "minItems" : 0
           },
           "taken" : {
@@ -20537,6 +20554,10 @@
             "items" : {
               "$ref" : "#/components/schemas/ExchangeTradeRouteDto"
             }
+          },
+          "unknownReferenceBt" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -20756,6 +20777,10 @@
       "ExchangeTradeStopDto" : {
         "type" : "object",
         "properties" : {
+          "autoLoadFee" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "bugs" : {
             "$ref" : "#/components/schemas/ExchangeTradeRatingDto"
           },
@@ -20763,6 +20788,12 @@
             "$ref" : "#/components/schemas/ExchangeTradeRatingDto"
           },
           "estimates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "loadingModes" : {
             "type" : "array",
             "items" : {
               "type" : "string"

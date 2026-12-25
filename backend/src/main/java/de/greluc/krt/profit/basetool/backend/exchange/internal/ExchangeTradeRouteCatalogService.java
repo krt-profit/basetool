@@ -45,7 +45,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -55,10 +54,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Answers the catalogue of the trade routes (REQ-TXCH-007). It keeps the document of the last data
- * version, so one version is always the same document.
- */
+/** Answers the catalogue of the trade routes (REQ-TXCH-007), its names as they are now. */
 @Service
 @RequiredArgsConstructor
 public class ExchangeTradeRouteCatalogService {
@@ -66,10 +62,9 @@ public class ExchangeTradeRouteCatalogService {
   private final TradeRouteCatalogueReader catalogues;
   private final CatalogueTradeReferenceReader references;
   private final TradeRoutePlaces places;
-  private final AtomicReference<ExchangeTradeRouteCatalogDto> latest = new AtomicReference<>();
 
   /**
-   * Reads the catalogue of the current data version.
+   * Reads the current catalogue.
    *
    * @return the catalogue, each list sorted by name
    */
@@ -77,22 +72,15 @@ public class ExchangeTradeRouteCatalogService {
   @Transactional(readOnly = true)
   public ExchangeTradeRouteCatalogDto catalog() {
     TradeRouteCatalogue catalogue = catalogues.current();
-    ExchangeTradeRouteCatalogDto kept = latest.get();
-    if (kept != null && kept.dataVersion().equals(catalogue.dataVersion())) {
-      return kept;
-    }
-    ExchangeTradeRouteCatalogDto built =
-        new ExchangeTradeRouteCatalogDto(
-            catalogue.dataVersion(),
-            starSystems(catalogue.starSystemIds()),
-            jumpConnections(catalogue.connections()),
-            terminals(catalogue.terminals()),
-            categories(catalogue.categoryIds()),
-            commodities(catalogue.commodities()),
-            shipTypes(catalogue.shipTypes()),
-            quantumDrives(catalogue.quantumDriveIds()));
-    latest.set(built);
-    return built;
+    return new ExchangeTradeRouteCatalogDto(
+        catalogue.dataVersion(),
+        starSystems(catalogue.starSystemIds()),
+        jumpConnections(catalogue.connections()),
+        terminals(catalogue.terminals()),
+        categories(catalogue.categoryIds()),
+        commodities(catalogue.commodities()),
+        shipTypes(catalogue.shipTypes()),
+        quantumDrives(catalogue.quantumDriveIds()));
   }
 
   @NotNull

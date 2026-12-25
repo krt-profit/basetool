@@ -96,6 +96,9 @@
     }
   ],
   "defaultLoadouts": true,
+  "frozenShipValues": false,
   "droppedAvoidances": 0,
+  "ahead": 1,
+  "improvements": 0,
   "result": null
 }

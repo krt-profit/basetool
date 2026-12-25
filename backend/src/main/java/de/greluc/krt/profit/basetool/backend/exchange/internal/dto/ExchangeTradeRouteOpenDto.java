@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipEntryDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -31,7 +32,6 @@ import org.jetbrains.annotations.Nullable;
 /** The bodies that open a saved or a shared route (REQ-TXCH-014). */
 public final class ExchangeTradeRouteOpenDto {
 
-  private static final int MAX_SHIPS = 10;
   private static final int MAX_CODE = 64;
 
   private ExchangeTradeRouteOpenDto() {}
@@ -44,7 +44,7 @@ public final class ExchangeTradeRouteOpenDto {
    */
   public record ExchangeTradeRouteOpenSavedDto(
       @NotNull UUID savedRouteId,
-      @Nullable @Size(min = 1, max = MAX_SHIPS)
+      @Nullable @Size(min = 1, max = RouteRequestLimits.MAX_SHIPS)
           List<@NotNull @Valid ExchangeTradeShipEntryDto> ships) {}
 
   /**
@@ -55,7 +55,7 @@ public final class ExchangeTradeRouteOpenDto {
    */
   public record ExchangeTradeRouteOpenSharedDto(
       @NotBlank @Size(max = MAX_CODE) String code,
-      @Nullable @Size(min = 1, max = MAX_SHIPS)
+      @Nullable @Size(min = 1, max = RouteRequestLimits.MAX_SHIPS)
           List<@NotNull @Valid ExchangeTradeShipEntryDto> ships) {
 
     /**

@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRo
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -82,6 +83,25 @@ class ExchangeTradeRouteReadsTest {
   }
 
   @Test
+  void aChangedShipTypeShowsInTheCatalogueThoughTheDataVersionStays() throws Exception {
+    UUID hauler = world.shipType(96);
+    String before =
+        ExchangeTradeRouteWorld.assertAnswers(world.read(CATALOG, PLAN), 200)
+            .path("dataVersion")
+            .asString();
+    jdbc.update("UPDATE ship_type SET scu = 192 WHERE id = ?", hauler);
+    context.publishEvent(new TravelDataChangedEvent());
+
+    JsonNode catalog = ExchangeTradeRouteWorld.assertAnswers(world.read(CATALOG, PLAN), 200);
+
+    assertThat(catalog.path("dataVersion").asString()).isEqualTo(before);
+    assertThat(catalog.path("shipTypes").valueStream())
+        .filteredOn(type -> hauler.toString().equals(type.path("bt").asString()))
+        .singleElement()
+        .satisfies(type -> assertThat(type.path("scu").asInt()).isEqualTo(192));
+  }
+
+  @Test
   void theSettingsAreTheDefaultsUntilTheMemberSetsTheirOwn() throws Exception {
     MockHttpServletResponse unset = world.read(SETTINGS, PLAN);
     JsonNode defaults = ExchangeTradeRouteWorld.assertAnswers(unset, 200);
@@ -119,6 +139,17 @@ class ExchangeTradeRouteReadsTest {
                 .perform(get(ExchangeTradeRouteWorld.PATH + path), guest, world.client(), PLAN)
                 .getStatus())
         .isEqualTo(403);
+  }
+
+  /** The gateway answers such a path itself; nobody acts for a member on a path no route serves. */
+  @ParameterizedTest
+  @ValueSource(strings = {"", "/nothing", "/jobs/nothing/at-all"})
+  void aPathNoRouteServesIsRefusedWhateverTheSwitchSays(String path) throws Exception {
+    ExchangeTradeRouteWorld.assertRefused(world.read(path, PLAN), 403, "ACTING_MEMBER_REFUSED");
+
+    world.switchTool(false);
+
+    ExchangeTradeRouteWorld.assertRefused(world.read(path, PLAN), 403, "ACTING_MEMBER_REFUSED");
   }
 
   @ParameterizedTest

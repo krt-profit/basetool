@@ -73,10 +73,12 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: read the trade route I fly",
       description = "Gateway-only. The route, its loading jobs and how each ship stands.")
   @ApiResponse(responseCode = "200", description = "The flight")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no route")
   public ResponseEntity<ExchangeTradeFlightDto> read(@NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.read(caller(authentication)));
+    return ResponseEntity.ok(flights.read(caller(authentication), authentication));
   }
 
   /**
@@ -113,14 +115,16 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: start flying a computed trade route",
       description = "Gateway-only. A running flight is never replaced.")
   @ApiResponse(responseCode = "201", description = "The flight")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "No such job, or it expired")
   @ApiResponse(responseCode = "409", description = "No route of the job, or a flight runs already")
   public ResponseEntity<ExchangeTradeFlightDto> start(
       @NotNull @Valid @RequestBody ExchangeTradeFlightStartDto body,
       @NotNull Authentication authentication) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(flights.start(caller(authentication), body));
+        .body(flights.start(caller(authentication), body, authentication));
   }
 
   /**
@@ -137,13 +141,15 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: move along the flown trade route",
       description = "Gateway-only. A step already taken changes nothing.")
   @ApiResponse(responseCode = "200", description = "The flight after the change")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no such route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeTradeFlightDto> step(
       @NotNull @Valid @RequestBody ExchangeTradeFlightPositionDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.step(caller(authentication), body));
+    return ResponseEntity.ok(flights.step(caller(authentication), body, authentication));
   }
 
   /**
@@ -162,14 +168,16 @@ public class ExchangeTradeFlightController {
       description = "Gateway-only. What differs from the plan plans the rest anew.")
   @ApiResponse(responseCode = "200", description = "The flight after the change")
   @ApiResponse(responseCode = "400", description = "The ship cannot trade that much")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no such route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeTradeFlightDto> tick(
       @NotNull @PathVariable UUID id,
       @NotNull @Valid @RequestBody ExchangeTradeFlightTickDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.tick(caller(authentication), id, body));
+    return ResponseEntity.ok(flights.tick(caller(authentication), id, body, authentication));
   }
 
   /**
@@ -186,13 +194,15 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: mark stops of the flown trade route",
       description = "Gateway-only. Replaces every mark together.")
   @ApiResponse(responseCode = "200", description = "The flight after the change")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no such route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeTradeFlightDto> mark(
       @NotNull @Valid @RequestBody ExchangeTradeFlightMarksDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.mark(caller(authentication), body));
+    return ResponseEntity.ok(flights.mark(caller(authentication), body, authentication));
   }
 
   /**
@@ -209,13 +219,15 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: undo an edit of the flown trade route",
       description = "Gateway-only. Without an edit it changes nothing.")
   @ApiResponse(responseCode = "200", description = "The flight after the change")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no such route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeTradeFlightDto> undo(
       @NotNull @Valid @RequestBody ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.undo(caller(authentication), body));
+    return ResponseEntity.ok(flights.undo(caller(authentication), body, authentication));
   }
 
   /**
@@ -232,13 +244,15 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: repeat an edit of the flown trade route",
       description = "Gateway-only. Without an undone edit it changes nothing.")
   @ApiResponse(responseCode = "200", description = "The flight after the change")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no such route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeTradeFlightDto> redo(
       @NotNull @Valid @RequestBody ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.redo(caller(authentication), body));
+    return ResponseEntity.ok(flights.redo(caller(authentication), body, authentication));
   }
 
   /**
@@ -255,13 +269,15 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: finish the flown trade route",
       description = "Gateway-only. The convoy has to be at the last stop.")
   @ApiResponse(responseCode = "200", description = "The entry of the history")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no such route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeTradeFlightEntryDto> finish(
       @NotNull @Valid @RequestBody ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.finish(caller(authentication), body));
+    return ResponseEntity.ok(flights.finish(caller(authentication), body, authentication));
   }
 
   /**
@@ -278,13 +294,15 @@ public class ExchangeTradeFlightController {
       summary = "Exchange: abandon the flown trade route",
       description = "Gateway-only. It stays in the history.")
   @ApiResponse(responseCode = "200", description = "The entry of the history")
-  @ApiResponse(responseCode = "403", description = "A loadout the client may not read counts in it")
+  @ApiResponse(
+      responseCode = "403",
+      description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "The member flies no such route")
   @ApiResponse(responseCode = "409", description = "A stale counter")
   public ResponseEntity<ExchangeTradeFlightEntryDto> abandon(
       @NotNull @Valid @RequestBody ExchangeTradeFlightCounterDto body,
       @NotNull Authentication authentication) {
-    return ResponseEntity.ok(flights.abandon(caller(authentication), body));
+    return ResponseEntity.ok(flights.abandon(caller(authentication), body, authentication));
   }
 
   /**

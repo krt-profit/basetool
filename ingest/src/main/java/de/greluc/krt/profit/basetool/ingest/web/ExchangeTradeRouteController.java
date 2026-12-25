@@ -49,9 +49,6 @@ public class ExchangeTradeRouteController {
   private static final String CATALOG = "/catalog";
   private static final String SETTINGS = "/settings";
 
-  /** The catalogue's member that names its version, and so the {@code ETag}. */
-  private static final String DATA_VERSION = "dataVersion";
-
   private final ExchangeRelayResponses responses;
 
   /**
@@ -60,7 +57,7 @@ public class ExchangeTradeRouteController {
    * @param request the admitted request
    * @param acceptLanguage the caller's language
    * @param ifNoneMatch the entity tags the client holds, or {@code null}
-   * @return the catalogue under its data version as {@code ETag}, {@code 304} or a problem
+   * @return the catalogue under a digest of all it holds as {@code ETag}, {@code 304} or a problem
    */
   @GetMapping(TRADE_ROUTES_PATH + CATALOG)
   @PreAuthorize("isAuthenticated()")
@@ -73,8 +70,7 @@ public class ExchangeTradeRouteController {
     ResponseEntity<?> answer =
         responses.read(ROUTES + CATALOG, CATALOG_SCHEMA, request, acceptLanguage);
     return answer.getStatusCode().is2xxSuccessful() && answer.getBody() instanceof JsonNode body
-        ? CatalogSnapshots.tagged(
-            body, body.get(DATA_VERSION).stringValue(), ifNoneMatch, CATALOG_CACHE_CONTROL)
+        ? CatalogSnapshots.digested(body, ifNoneMatch, CATALOG_CACHE_CONTROL)
         : answer;
   }
 

@@ -19,11 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PATH;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -41,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -73,6 +77,7 @@ class ExchangeTradeFlightsTest {
   private static final String HISTORY = FLIGHT + "/history";
   private static final String JOBS = "/jobs/";
   private static final String FLY = ExchangeCapability.TRADE_ROUTES_FLY.getScope();
+  private static final String WITH_HANGAR = FLY + "," + HANGAR;
 
   @Autowired private WebApplicationContext context;
   @Autowired private RouteJobs jobs;
@@ -295,6 +300,34 @@ class ExchangeTradeFlightsTest {
     assertThat(item.path("earned").isNull()).isTrue();
     assertThat(item.path("planned").isNull()).isTrue();
     assertRefused(send("/history/" + entry + "/delete", "{}"), 403, "SCOPE_MISSING");
+  }
+
+  @Test
+  void aFlightWithAHangarShipNeedsTheHangarScope_andItsEntryNamesNoShip() throws Exception {
+    JobOwner client = new JobOwner(world.member(), new RouteJobChannel(world.client()));
+    RouteRequest request = hangarRequest();
+    String ship = String.valueOf(request.ships().getFirst().hangarShipId());
+    RouteBase source =
+        JobsForSaving.ended(
+            jobs, client, new RandomRoutes().route(), request, hangarShips(request));
+    String start = start(String.valueOf(source.jobId()));
+
+    assertRefused(world.send(FLIGHT, start, FLY), 403, "SCOPE_MISSING");
+    assertRefused(world.read(FLIGHT, FLY), 404, "TRADE_ROUTE_NO_FLIGHT");
+    JsonNode started = flight(world.send(FLIGHT, start, WITH_HANGAR), 201);
+
+    assertThat(started.at("/request/ships/0/hangarShip").asString()).isEqualTo(ship);
+    assertRefused(world.read(FLIGHT, FLY), 403, "SCOPE_MISSING");
+    assertRefused(send("/abandon", counter(started)), 403, "SCOPE_MISSING");
+    assertRefused(
+        world.send(JOBS + "replan", "{\"base\":" + counter(started) + "}", PLAN + "," + FLY),
+        403,
+        "SCOPE_MISSING");
+    assertThat(flight(world.read(FLIGHT, WITH_HANGAR), 200)).isEqualTo(started);
+    assertAnswers(world.send(FLIGHT + "/abandon", counter(started), WITH_HANGAR), 200);
+    MockHttpServletResponse entries = world.read(HISTORY, FLY);
+    assertThat(assertAnswers(entries, 200).path("items").size()).isEqualTo(1);
+    assertThat(entries.getContentAsString()).doesNotContain(ship);
   }
 
   @Test

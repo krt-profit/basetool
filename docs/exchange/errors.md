@@ -90,8 +90,19 @@ codes, whichever side refuses it.
 | `TRADE_ROUTE_EDIT_LIMIT_REACHED` | 429 | backend | Two trade-route edit steps of the member wait or run already, from any channel. `Retry-After` is sent. | Wait for the running step, then send the next. |
 | `TRADE_ROUTE_SAVED_LIMIT_REACHED` | 409 | backend | The member keeps 50 saved trade routes already; nothing was saved. | Let the member delete one first. |
 | `TRADE_ROUTE_JOB_EXPIRED` | 404 | backend | The trade-route job is unknown, expired or of another member or client. | Start the job again. |
-| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | backend | The named job result is no route: a list of candidates or alternatives, a job without a result, or an index out of range. | Name a job whose result holds the route. |
+| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | backend | The named job result is no route: a job that still runs, a list of candidates or alternatives, a job without a result, or an index out of range. | Name a job whose result holds the route. |
 | `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | backend | An id in a trade-route request names nothing; `errors[0].pointer` points to the first one. | Read the trade-route catalogue again and let the member pick. |
+| `TRADE_ROUTE_SHIP_NOT_OFFERED` | 400 | backend | A ship type of the request is no longer offered. | Read the trade-route catalogue again and let the member pick another ship. |
+| `TRADE_ROUTE_SHIP_NO_SPACESHIP` | 400 | backend | A vehicle of the request is no spaceship. | Let the member pick a ship of the trade-route catalogue. |
+| `TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE` | 400 | backend | A ship of the request has no quantum drive. | Let the member pick a ship of the trade-route catalogue. |
+| `TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED` | 400 | backend | A chosen quantum drive is no longer offered. | Read the trade-route catalogue again and let the member pick another drive. |
+| `TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING` | 400 | backend | A chosen quantum drive does not fit its ship. | Let the member pick a drive of the ship's size. |
+| `TRADE_ROUTE_SHIP_CARGO_UNKNOWN` | 400 | backend | Nothing states how much a ship of the request holds. | Let the member pick another ship. |
+| `TRADE_ROUTE_SHIP_NO_CARGO` | 400 | backend | A ship of the request has no room for cargo. | Let the member pick another ship. |
+| `TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY` | 400 | backend | A ship is to keep more SCU free than it holds. | Lower `reservedScu`. |
+| `TRADE_ROUTE_DRIVE_UNKNOWN` | 400 | backend | The objective or the time limit needs a quantum drive nothing tells. | Send a `quantumDrive` for the ship, or ask for `MAX_PROFIT` without a time limit. |
+| `TRADE_ROUTE_END_EXCLUDED` | 400 | backend | The start or the end terminal is excluded as well. | Take the terminal off one of the two. |
+| `TRADE_ROUTE_TOO_MANY_TERMINALS` | 400 | backend | The start, the end and the forced terminals are more than the route has stops. | Raise `maxStops` or force fewer terminals. |
 | `TRADE_ROUTE_STOPS_INVALID` | 400 | backend | The stop sequence is too short or too long, names a terminal twice or repeats a round trip's return. | Fix the sequence. |
 | `TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT` | 400 | backend | The number of stops lies above the search limit. | Ask for fewer stops. |
 | `TRADE_ROUTE_SYSTEM_UNREACHABLE` | 400 | backend | The start, end and forced terminals cannot all reach each other; `starSystems` names the star systems out of reach. | Drop a terminal or an avoided connection. |

@@ -40,6 +40,20 @@ ship has one, so a route may close and open again without a change to it.
 
 In the request a client reads, every hangar ship carries `"loadout": {"kind": "DEFAULT"}`.
 
+### Routes with a hangar ship
+
+Reading a route whose ship list holds a hangar ship also needs scope `exchange.hangar.read`,
+otherwise `403 SCOPE_MISSING`; [opening it](trade-routes.md#opening-a-saved-or-a-shared-route) does
+as well. The list names ships by type only and stays open.
+
+### Routes saved from a shared one
+
+The ships of a route that was opened by a share code keep the values they were shared with, also
+after it was saved. `frozenShipValues` is then `true`: the `request` cannot carry those values, so
+do not send it again. To compute the route,
+[open it](trade-routes.md#opening-a-saved-or-a-shared-route) and edit the job's result by naming it
+as `base`.
+
 ## Writing
 
 Every write takes an `Idempotency-Key` and one unit of the daily write quota

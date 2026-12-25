@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.RelayOperation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -110,7 +111,7 @@ class ExchangeRelaySeamParityTest {
   void exactlyTheSeamsTransitionOperationsAdmitTheCatalogueScopeTransition() {
     Set<String> expected = new TreeSet<>();
     ExchangeSeam.OPERATIONS.stream()
-        .filter(ExchangeSeam.RelayOperation::scopeTransition)
+        .filter(RelayOperation::scopeTransition)
         .forEach(operation -> expected.add(operation.relayed()));
     assertThat(transitionOperations()).hasSize(2).isEqualTo(expected);
   }

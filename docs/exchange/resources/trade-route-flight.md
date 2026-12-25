@@ -33,6 +33,15 @@ changed the answer is `304` without a body.
 `GET /exchange/v1/trade-routes/flight/history` lists the ended flights, the last ended first. A
 member keeps the last 100, for 90 days. No entry holds a time of a stop, a leg or the route.
 
+### Flights with a hangar ship
+
+A flight whose ship list holds a hangar ship also needs scope `exchange.hangar.read`, for the read,
+for every write and as the base of an edit step, otherwise `403 SCOPE_MISSING`. The history names
+ships by type only and stays open.
+
+When `frozenShipValues` is `true`, a ship counts with the values it was shared with, which `request`
+cannot carry.
+
 ### Flights with a stored loadout
 
 A hangar ship may count with a loadout the member stored. For a client that may not read loadouts

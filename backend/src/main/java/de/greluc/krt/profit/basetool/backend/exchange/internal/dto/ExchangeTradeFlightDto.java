@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
  * @param step twice the index of the stop the convoy is at, one more on the leg after it
  * @param routeCounter the counter of stops, plan, marks and edits
  * @param request the request of the route, every reference by its Basetool id
+ * @param frozenShipValues whether some ship counts with the values it was shared with
  * @param ships what it counts with for each ship, frozen at the start
  * @param route the whole route: what is done as it was, the rest as planned
  * @param dataVersion the data version the rest was planned with
@@ -60,6 +61,7 @@ public record ExchangeTradeFlightDto(
     int step,
     long routeCounter,
     @NotNull ExchangeTradeRouteRequestDto request,
+    boolean frozenShipValues,
     @NotNull List<ExchangeTradeJobShipDto> ships,
     @NotNull ExchangeTradeRouteDto route,
     @NotNull String dataVersion,

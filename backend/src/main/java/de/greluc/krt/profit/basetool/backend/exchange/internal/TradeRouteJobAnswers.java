@@ -31,11 +31,13 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidates
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import java.util.List;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 /** Shows a route job to the client that owns it (REQ-TXCH-013). */
@@ -46,6 +48,20 @@ class TradeRouteJobAnswers {
   private final TradeRouteNameReader names;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteLoadouts loadouts;
+
+  /**
+   * Refuses a job whose ship list names something the client may not read (REQ-TXCH-002,
+   * REQ-LXCH-010).
+   *
+   * @param job the job
+   * @param caller the client's request
+   * @throws de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException when a
+   *     stored loadout counts, or a hangar ship without the capability to read the hangar
+   */
+  void requireReadable(@NotNull RouteJob job, @NotNull Authentication caller) {
+    loadouts.requireShowable(job);
+    requests.requireShipsOf(job.request(), caller);
+  }
 
   /**
    * Maps a job.
@@ -69,8 +85,11 @@ class TradeRouteJobAnswers {
         job.deadlineSeconds(),
         requests.shown(job.request()),
         ships(job.ships()),
-        loadouts.areDefaultsOnly(),
+        TradeRouteLoadouts.isDefaultsOnly(job),
+        TradeRouteRequestMapper.hasFrozenShips(job.request()),
         job.vanished(),
+        job.ahead(),
+        job.improvements(),
         result == null ? null : names.named(known -> result(result, known)));
   }
 
@@ -111,6 +130,7 @@ class TradeRouteJobAnswers {
     TradeRouteCandidates candidates = result.candidates();
     List<TradeRouteAlternative> alternatives = result.alternatives();
     TradeRouteDeviations deviations = result.deviations();
+    UnknownRouteReference unknown = result.unknownReference();
     return new ExchangeTradeRouteResultDto(
         result.dataVersion(),
         IntStream.range(0, result.routes().size())
@@ -119,6 +139,7 @@ class TradeRouteJobAnswers {
         candidates == null ? null : choices.candidates(candidates),
         alternatives == null ? null : choices.alternatives(alternatives),
         result.refusal(),
+        unknown == null ? null : unknown.id(),
         deviations == null ? null : new TradeRouteDeviationMapper(known).deviations(deviations));
   }
 }

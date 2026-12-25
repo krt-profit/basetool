@@ -19,19 +19,13 @@
 
 package de.greluc.krt.profit.basetool.testsupport.exchange;
 
-import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam.RelayOperation;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
-/** The trade-route family's share of the exchange relay seam (REQ-TXCH-019, REQ-TXCH-021). */
-final class TradeRouteSeam {
+/** The trade-route family's part of {@link ExchangeSeam}. */
+final class ExchangeTradeRouteSeam {
 
-  /** The relay operations of the family. */
+  /** The family's relay operations. */
   static final @Unmodifiable List<RelayOperation> OPERATIONS =
       List.of(
           new RelayOperation(
@@ -291,43 +285,6 @@ final class TradeRouteSeam {
               "stop-rating-write.schema.json#/$defs/delete",
               "stop-rating-write.schema.json#/$defs/deleted"));
 
-  /** The refusals of the family a client gets as the backend answers them. */
-  private static final @Unmodifiable Set<String> REFUSALS =
-      Set.of(
-          "TRADE_ROUTE_DAILY_CAP",
-          "TRADE_ROUTE_BUDGET_EXCEEDED",
-          "TRADE_ROUTE_SEARCH_BUSY",
-          "TRADE_ROUTE_LONG_SLOT_FULL",
-          "TRADE_ROUTE_FAST_LANE_BUSY",
-          "TRADE_ROUTE_EDIT_LIMIT_REACHED",
-          "TRADE_ROUTE_SAVED_LIMIT_REACHED",
-          "TRADE_ROUTE_JOB_EXPIRED",
-          "TRADE_ROUTE_BASE_NOT_USABLE",
-          "TRADE_ROUTE_UNKNOWN_REFERENCE",
-          "TRADE_ROUTE_STOPS_INVALID",
-          "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT",
-          "TRADE_ROUTE_SYSTEM_UNREACHABLE",
-          "TRADE_ROUTE_POSITION_INVALID",
-          "TRADE_ROUTE_MARK_INVALID",
-          "TRADE_ROUTE_PATH_NOT_FITTING",
-          "TRADE_ROUTE_BUILD_START_INVALID",
-          "TRADE_ROUTE_HOLD_NOT_ALLOWED",
-          "TRADE_ROUTE_NOT_FOUND",
-          "TRADE_ROUTE_SHARE_NOT_FOUND",
-          "TRADE_ROUTE_NO_FLIGHT",
-          "TRADE_ROUTE_FLIGHT_RUNNING",
-          "TRADE_ROUTE_TICK_OUT_OF_BOUNDS");
-
-  private TradeRouteSeam() {}
-
-  /**
-   * Adds the family's refusals to the codes of the other families.
-   *
-   * @param codes the codes of the other families
-   * @return all of them
-   */
-  static @NotNull @Unmodifiable Set<String> withRefusals(@NotNull String... codes) {
-    return Stream.concat(REFUSALS.stream(), Arrays.stream(codes))
-        .collect(Collectors.toUnmodifiableSet());
-  }
+  /** Not instantiable. */
+  private ExchangeTradeRouteSeam() {}
 }

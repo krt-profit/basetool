@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.ingest.web;
 
+import de.greluc.krt.profit.basetool.ingest.contract.Sha256;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -89,6 +91,21 @@ final class CatalogSnapshots {
       @NotNull JsonNode body, @Nullable String ifNoneMatch, @NotNull String cacheControl) {
     return tagged(
         body, String.valueOf(body.get(VERSION_FIELD).longValue()), ifNoneMatch, cacheControl);
+  }
+
+  /**
+   * Answers a checked document under a digest of all it holds, or {@code 304} without a body when
+   * the client holds the same document.
+   *
+   * @param body the document, checked against its schema
+   * @param ifNoneMatch the entity tags the client holds, or {@code null}
+   * @param cacheControl the route's {@code Cache-Control}
+   * @return {@code 200} with the digest as strong {@code ETag}, or {@code 304}
+   */
+  static @NotNull ResponseEntity<?> digested(
+      @NotNull JsonNode body, @Nullable String ifNoneMatch, @NotNull String cacheControl) {
+    String digest = Sha256.hex(body.toString().getBytes(StandardCharsets.UTF_8));
+    return tagged(body, digest, ifNoneMatch, cacheControl);
   }
 
   /**

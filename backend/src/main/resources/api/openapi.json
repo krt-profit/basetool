@@ -129200,6 +129200,7 @@
           "maxStops" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 100,
             "minimum" : 2
           },
           "minimumProfit" : {
@@ -129242,6 +129243,7 @@
           "timeLimitMinutes" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 100000,
             "minimum" : 1
           }
         },
@@ -129298,6 +129300,7 @@
           "reservedScu" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 200000,
             "minimum" : 0
           },
           "shipTypeId" : {

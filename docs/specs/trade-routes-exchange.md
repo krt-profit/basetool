@@ -5,7 +5,8 @@
 > [ADR-0354](../adr/0354-bank-resources-on-the-exchange.md) (the precedent of a route family of its
 > own), [ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md),
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)
-> **Status:** Built. The decisions come from the wayfinder map
+> **Status:** Built except stop times of a request's own (REQ-TXCH-008). The decisions come from the
+> wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic [#4175](https://github.com/krt-profit/basetool/issues/4175).
 
@@ -94,7 +95,9 @@ The guiding rules:
   base is the flight needs `.plan` and `.fly`; a ship list with a hangar ship also needs
   `exchange.hangar.read`; one that names a stored loadout, and a saved route or flight in which one
   counts, also `exchange.loadouts.read` (REQ-LXCH-010). The backend checks the second scope where the body decides it, with the
-  same `403 SCOPE_MISSING`.
+  same `403 SCOPE_MISSING`. A ship list the Basetool holds counts like a sent one: that of a job, of
+  a saved route that is read or opened, of the flight for every read and write of it, and the one a
+  step takes over from its base.
 - No client is granted a trade-route scope before its approval amendment in
   `docs/legal/approved-clients.md` (REQ-TXCH-019). The one exception is `sandbox-client` of the
   sandbox realm: it is nobody's approved client, runs only on a developer's own machine and holds
@@ -192,7 +195,7 @@ A place travels as a **trade place**: the `location-ref` leaves (curated name, `
 
 ### Catalogue and stored settings
 
-#### REQ-TXCH-007 — The route catalogue is one document with its data version as `ETag`
+#### REQ-TXCH-007 — The route catalogue is one document under an `ETag` of its content
 
 `GET /exchange/v1/trade-routes/catalog` under `exchange.traderoutes.plan` answers one document with
 what the request form offers:
@@ -205,8 +208,9 @@ what the request form offers:
 - the ship types the route tool offers (REQ-TRADE-017): `bt`, name, SCU, default drive;
 - the quantum drives: `bt`, name, size, class, grade.
 
-No prices, stock or ratings. The data version (REQ-TRADE-043) is a strong `ETag`; `If-None-Match`
-with it answers `304`. The read counts against the per-minute buckets (REQ-XCH-023).
+No prices, stock or ratings. The document names its data version (REQ-TRADE-043), which does not
+cover names, ship types and drives; the strong `ETag` is therefore a digest of the document, and
+`If-None-Match` with it answers `304`. The read counts against the per-minute buckets (REQ-XCH-023).
 
 **Acceptance**
 
@@ -314,9 +318,14 @@ stops as trade places with their terminals, the cargo plan per stop and per ship
 profit, duration, aUEC/h, the data version and the price age per planned commodity, the rating
 aggregates at every stop, the detour markers with their gateway sequence and extra time
 (REQ-TRADE-030), "demand unknown", runs covered and the deadline hint, each route with its index
-(0 for the best). It carries no member data. For a client with `exchange.loadouts.read` it carries the
-marks that come from a loadout; for one without, that hangar ships count with their default loadout
-(REQ-LXCH-010).
+(0 for the best). It also carries how the ships load at a stop with the fee of automatic loading,
+the place of a waiting job in its queue, the number of better results of a running one, and for an
+opened route that cannot be computed the id that names nothing any more. It carries no member data.
+For a client with `exchange.loadouts.read` it carries the marks that come from a loadout; for one
+without, that hangar ships count with their default loadout (REQ-LXCH-010).
+
+`frozenShipValues` says that a ship counts with the values it was shared with (REQ-TRADE-087), which
+the shown request cannot carry; a client never sends such values.
 
 **Acceptance**
 
@@ -331,6 +340,7 @@ marks that come from a loadout; for one without, that hangar ships count with th
   (`.plan`) carries a share code. Each starts a re-plan-cargo job on the stored stops with current
   data (fast lane), with the deviations against the stored snapshot marked, as the web opens them.
 - An optional ship list replaces the stored one ("compute with my ship"); it changes no stop.
+- A job the client may not read is stopped, and the route does not count as opened.
 - A saved route in which a stored loadout counts needs `exchange.loadouts.read` (REQ-LXCH-010).
 - Opening a saved route refreshes its snapshot and "last opened" with the conditional write-back of
   REQ-TRADE-086; opening a shared route writes nothing.
@@ -479,6 +489,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   exchange.
 - **A flight in which a stored loadout counts** answers `403 SCOPE_MISSING` without
   `exchange.loadouts.read`, for reads, writes and its history entry (REQ-LXCH-010).
+- **A flight with a hangar ship** needs `exchange.hangar.read` in the same places (REQ-TXCH-002);
+  its history entry names ships by type and stays open.
 - **Writes.** Each carries an `Idempotency-Key` and counts one unit of the daily write quota (a
   five-stop flight takes about 30 to 60); no exchange journal and no undo in „Verbundene
   Anwendungen". Versions travel in the body: a stale row version or route counter is
@@ -511,14 +523,17 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   *`ExchangeTradeFlightsTest`.*
 - [x] A flight in which a stored loadout counts is closed to every read and write of a client without
   the loadout scope; its history entry carries no figures. *`ExchangeTradeFlightsTest`.*
+- [x] A flight with a hangar ship answers `403 SCOPE_MISSING` without `exchange.hangar.read`, and a
+  refused start leaves no flight. *`ExchangeTradeFlightsTest`.*
 
 ### Contract and rollout
 
 #### REQ-TXCH-019 — The family's contract, documentation and approval
 
 - **Contract.** Additive within `v1` (REQ-XCH-026, ADR-0219): a JSON Schema per request and answer
-  under `docs/exchange/schemas/`, the routes in the gateway's OpenAPI document, fixtures and goldens
-  in the frozen contract (REQ-XCH-036), every leaf in the field ratchet.
+  under `ingest/src/main/resources/exchange/v1/schemas/`, the routes in the gateway's OpenAPI
+  document, fixtures and goldens in the frozen contract (REQ-XCH-036), every leaf in the field
+  ratchet.
 - **Documentation.** Resource pages under `docs/exchange/` (route catalogue and jobs, editing, saved
   routes, stop ratings, flights) and one entry in `docs/exchange/changelog.md`; the refusal codes of
   REQ-TXCH-021 in `docs/exchange/errors.md`.

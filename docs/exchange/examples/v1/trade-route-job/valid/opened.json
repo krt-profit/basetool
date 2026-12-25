@@ -96,7 +96,10 @@
     }
   ],
   "defaultLoadouts": true,
+  "frozenShipValues": false,
   "droppedAvoidances": 0,
+  "ahead": 0,
+  "improvements": 0,
   "result": {
     "dataVersion": "9f2c41d07be35a68",
     "routes": [
@@ -173,7 +176,11 @@
             "overheadSeconds": 600,
             "surchargeSeconds": 120,
             "loadingSeconds": 300,
-            "estimates": []
+            "estimates": [],
+            "loadingModes": [
+              "AUTO_LOAD"
+            ],
+            "autoLoadFee": 1200
           },
           {
             "terminal": {
@@ -230,7 +237,11 @@
             "overheadSeconds": 600,
             "surchargeSeconds": 120,
             "loadingSeconds": 300,
-            "estimates": []
+            "estimates": [],
+            "loadingModes": [
+              "AUTO_LOAD"
+            ],
+            "autoLoadFee": 1200
           }
         ],
         "legs": [
@@ -308,6 +319,7 @@
       }
     ],
     "refusal": null,
+    "unknownReferenceBt": null,
     "deviations": {
       "computable": true,
       "profit": {

@@ -98,6 +98,9 @@ public record ExchangeTradeRouteDto(
    * @param surchargeSeconds the convoy surcharge
    * @param loadingSeconds the loading time
    * @param estimates what its times are estimated from
+   * @param loadingModes how the ships load and unload there
+   * @param autoLoadFee what the terminal asks for loading and unloading on its own, no part of the
+   *     profit, or {@code null} without such a job
    */
   public record ExchangeTradeStopDto(
       @NotNull ExchangeTradeNamedDto terminal,
@@ -112,7 +115,9 @@ public record ExchangeTradeRouteDto(
       long overheadSeconds,
       long surchargeSeconds,
       long loadingSeconds,
-      @NotNull List<String> estimates) {}
+      @NotNull List<String> estimates,
+      @NotNull List<String> loadingModes,
+      @Nullable Long autoLoadFee) {}
 
   /** What sets a stop apart (REQ-TXCH-016). */
   public enum ExchangeTradeStopMarker {

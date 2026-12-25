@@ -47,7 +47,7 @@
     },
     "request": {
       "$ref": "trade-route-request.schema.json",
-      "description": "The request it was computed for, every reference by `bt`; it can be sent again."
+      "description": "The request it was computed for, every reference by `bt`. It can be sent again unless `frozenShipValues` is true."
     },
     "ships": {
       "type": "array",
@@ -56,6 +56,10 @@
         "$ref": "trade-route-job.schema.json#/$defs/jobShip"
       },
       "description": "The ships it counts with, one entry per ship."
+    },
+    "frozenShipValues": {
+      "type": "boolean",
+      "description": "Whether some ship counts with the hold, drive and box sizes it was shared with. `request` cannot carry them: sent again it would be computed with the ship type's own values. An edit step that names the job of the opened route as its base and sends no request keeps them."
     },
     "route": {
       "$ref": "trade-route-job.schema.json#/$defs/route",
@@ -72,6 +76,7 @@
     "dataVersion",
     "request",
     "ships",
+    "frozenShipValues",
     "route"
   ]
 }

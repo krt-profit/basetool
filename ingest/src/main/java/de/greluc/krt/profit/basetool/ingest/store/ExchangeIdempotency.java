@@ -20,11 +20,11 @@
 package de.greluc.krt.profit.basetool.ingest.store;
 
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeStoreProperties;
+import de.greluc.krt.profit.basetool.ingest.contract.Sha256;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -86,7 +86,11 @@ public class ExchangeIdempotency {
    */
   public static @NotNull String namespace(
       @NotNull String clientId, @NotNull String member, @NotNull String idempotencyKey) {
-    return clientId + ":" + member + ":" + sha256(idempotencyKey.getBytes(StandardCharsets.UTF_8));
+    return clientId
+        + ":"
+        + member
+        + ":"
+        + Sha256.hex(idempotencyKey.getBytes(StandardCharsets.UTF_8));
   }
 
   /**
@@ -112,7 +116,7 @@ public class ExchangeIdempotency {
    */
   public static @NotNull String fingerprint(
       @NotNull String method, @NotNull String path, @NotNull ByteBuffer body) {
-    MessageDigest digest = sha256Digest();
+    MessageDigest digest = Sha256.digest();
     digest.update((method + " " + path + "\n").getBytes(StandardCharsets.UTF_8));
     digest.update(body.asReadOnlyBuffer());
     return HexFormat.of().formatHex(digest.digest());
@@ -262,30 +266,6 @@ public class ExchangeIdempotency {
       @NotNull RuntimeException cause) {
     log.warn("Exchange idempotency store failed: {}", cause.getClass().getSimpleName());
     return new ExchangeUnavailableException("The idempotency store cannot be reached.", cause);
-  }
-
-  /**
-   * Hashes bytes.
-   *
-   * @param bytes the bytes
-   * @return the SHA-256, hex
-   */
-  private static @NotNull String sha256(byte @NotNull [] bytes) {
-    return HexFormat.of().formatHex(sha256Digest().digest(bytes));
-  }
-
-  /**
-   * Returns a fresh SHA-256 digest.
-   *
-   * @return the digest
-   * @throws IllegalStateException if the JVM offers no SHA-256
-   */
-  private static @NotNull MessageDigest sha256Digest() {
-    try {
-      return MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 is unavailable", e);
-    }
   }
 
   /**

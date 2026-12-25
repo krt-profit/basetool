@@ -97,11 +97,12 @@ public class ExchangeTradeRouteJobController {
           "Gateway-only. The best result so far while a search runs. A job of another member or"
               + " client answers like an unknown one.")
   @ApiResponse(responseCode = "200", description = "The job")
+  @ApiResponse(responseCode = "403", description = "A hangar ship the client may not read")
   @ApiResponse(responseCode = "404", description = "No such job, or it expired")
   public ResponseEntity<ExchangeTradeRouteJobDto> read(
       @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
     return ResponseEntity.ok(
-        jobs.read(id, ExchangeCaller.of((SubjectAuthentication) authentication)));
+        jobs.read(id, ExchangeCaller.of((SubjectAuthentication) authentication), authentication));
   }
 
   /**
@@ -118,10 +119,11 @@ public class ExchangeTradeRouteJobController {
       summary = "Exchange: stop a trade-route job",
       description = "Gateway-only. An ended job answers its state.")
   @ApiResponse(responseCode = "200", description = "The job")
+  @ApiResponse(responseCode = "403", description = "A hangar ship the client may not read")
   @ApiResponse(responseCode = "404", description = "No such job, or it expired")
   public ResponseEntity<ExchangeTradeRouteJobDto> stop(
       @NotNull @PathVariable UUID id, @NotNull Authentication authentication) {
     return ResponseEntity.ok(
-        jobs.stop(id, ExchangeCaller.of((SubjectAuthentication) authentication)));
+        jobs.stop(id, ExchangeCaller.of((SubjectAuthentication) authentication), authentication));
   }
 }

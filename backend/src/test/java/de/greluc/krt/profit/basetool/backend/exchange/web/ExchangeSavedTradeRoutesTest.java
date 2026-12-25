@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PATH;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.WRITE;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -36,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -116,6 +120,23 @@ class ExchangeSavedTradeRoutesTest {
     assertThat(route.at("/route/index").asInt()).isZero();
     assertThat(route.path("dataVersion").asString()).isEqualTo(JobsForSaving.DATA_VERSION);
     assertThat(route.at("/request/maxStops").asInt()).isEqualTo(3);
+  }
+
+  @Test
+  void aRouteWithAHangarShipIsReadOnlyWithTheHangarScope() throws Exception {
+    RouteRequest request = hangarRequest();
+    UUID id =
+        savedInTheWeb(
+            JobsForSaving.ended(jobs, webOwner(), made.route(), request, hangarShips(request)));
+
+    assertRefused(world.read(SAVED + "/" + id, READ), 403, "SCOPE_MISSING");
+    JsonNode route = assertAnswers(world.read(SAVED + "/" + id, READ + "," + HANGAR), 200);
+    assertThat(route.at("/request/ships/0/hangarShip").asString())
+        .isEqualTo(String.valueOf(request.ships().getFirst().hangarShipId()));
+    MockHttpServletResponse list = world.read(SAVED, READ);
+    assertThat(assertAnswers(list, 200).at("/items/0/figuresWithheld").asBoolean()).isFalse();
+    assertThat(list.getContentAsString())
+        .doesNotContain(String.valueOf(request.ships().getFirst().hangarShipId()));
   }
 
   @Test

@@ -36,6 +36,9 @@ import org.jetbrains.annotations.Unmodifiable;
 /** Maps what a member can choose from while editing to the exchange's form (REQ-TXCH-016). */
 final class TradeRouteChoiceMapper {
 
+  /** The most alternatives an answer holds. */
+  private static final int MAX_ALTERNATIVES = 1000;
+
   private final TradeRouteNames names;
   private final TradeRouteMapper routes;
 
@@ -104,13 +107,14 @@ final class TradeRouteChoiceMapper {
   /**
    * Maps what else a stop can load.
    *
-   * @param found the alternatives
-   * @return the alternatives for a client
+   * @param found the alternatives, the one that adds most first
+   * @return the first {@value #MAX_ALTERNATIVES} of them for a client
    */
   @NotNull
   @Unmodifiable
   List<ExchangeTradeAlternativeDto> alternatives(@NotNull List<TradeRouteAlternative> found) {
     return found.stream()
+        .limit(MAX_ALTERNATIVES)
         .map(alternative ->
             new ExchangeTradeAlternativeDto(
                 names.commodity(alternative.commodityId(), alternative.commodityName()),

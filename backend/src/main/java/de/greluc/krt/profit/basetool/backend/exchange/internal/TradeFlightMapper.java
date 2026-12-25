@@ -70,6 +70,7 @@ final class TradeFlightMapper {
         flight.step(),
         flight.routeCounter(),
         request,
+        TradeRouteRequestMapper.hasFrozenShips(flight.request()),
         TradeRouteJobAnswers.ships(flight.ships()),
         routes.route(0, flight.route()),
         flight.dataVersion(),

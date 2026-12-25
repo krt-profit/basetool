@@ -109,8 +109,7 @@ class TradeRouteLoadouts {
    */
   @NotNull
   RouteJob requireShowable(@NotNull RouteJob job) {
-    if (job.ships().stream()
-        .anyMatch(ship -> ship.loadout() != null && ship.loadout().loadoutId() != null)) {
+    if (!isDefaultsOnly(job)) {
       throw gate.furtherScopeMissing();
     }
     return job;
@@ -145,11 +144,13 @@ class TradeRouteLoadouts {
   }
 
   /**
-   * Tells whether a client computes with default loadouts only.
+   * Tells whether no stored loadout counts in a job.
    *
-   * @return always {@code true}
+   * @param job the job
+   * @return {@code true} when every hangar ship counts with its default loadout
    */
-  boolean areDefaultsOnly() {
-    return true;
+  static boolean isDefaultsOnly(@NotNull RouteJob job) {
+    return job.ships().stream()
+        .allMatch(ship -> ship.loadout() == null || ship.loadout().loadoutId() == null);
   }
 }

@@ -32,15 +32,20 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogue;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -50,8 +55,13 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
-/** Builds the catalogue of a data version once and keeps the last one. */
+/**
+ * Keeps the catalogue until the data version moves, a change of the catalogue is announced or the
+ * route data's greatest age is reached; the age covers what nothing announces.
+ */
 @Service
 @RequiredArgsConstructor
 class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
@@ -60,20 +70,43 @@ class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
   private final TravelCatalogueReader travel;
   private final ShipTypeRepository shipTypes;
   private final QuantumDriveCatalogue quantumDrives;
-  private final AtomicReference<TradeRouteCatalogue> latest = new AtomicReference<>();
+  private final TradeRouteProperties properties;
+  private final Clock clock;
+
+  /** Counts the announced changes. */
+  private final AtomicLong changes = new AtomicLong();
+
+  private final AtomicReference<Kept> latest = new AtomicReference<>();
 
   @NotNull
   @Override
   @Transactional(readOnly = true)
   public TradeRouteCatalogue current() {
     RouteData data = source.current();
-    TradeRouteCatalogue kept = latest.get();
-    if (kept != null && kept.dataVersion().equals(data.version())) {
-      return kept;
+    Kept kept = latest.get();
+    if (kept != null && isCurrent(kept, data)) {
+      return kept.catalogue();
     }
+    long change = changes.get();
+    Instant readAt = clock.instant();
     TradeRouteCatalogue built = build(data);
-    latest.set(built);
+    latest.set(new Kept(built, change, readAt));
     return built;
+  }
+
+  /** Lets the next caller read the catalogue again after a committed change to it. */
+  @TransactionalEventListener(
+      classes = {TradeCatalogueChangedEvent.class, TravelDataChangedEvent.class},
+      phase = TransactionPhase.AFTER_COMMIT,
+      fallbackExecution = true)
+  public void onCatalogueChanged() {
+    changes.incrementAndGet();
+  }
+
+  private boolean isCurrent(@NotNull Kept candidate, @NotNull RouteData data) {
+    return candidate.change() == changes.get()
+        && candidate.catalogue().dataVersion().equals(data.version())
+        && clock.instant().isBefore(candidate.readAt().plus(properties.snapshot().maxAge()));
   }
 
   @NotNull
@@ -182,4 +215,14 @@ class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
     return new TradeRouteCatalogue.OfferedShipType(
         type.getId(), ShipHold.ofType(type).scu(), port == null ? null : port.factoryDriveId());
   }
+
+  /**
+   * The catalogue in use.
+   *
+   * @param catalogue the catalogue
+   * @param change the number of changes announced before it was read
+   * @param readAt when it was read
+   */
+  private record Kept(
+      @NotNull TradeRouteCatalogue catalogue, long change, @NotNull Instant readAt) {}
 }

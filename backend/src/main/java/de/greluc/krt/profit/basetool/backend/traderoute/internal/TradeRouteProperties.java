@@ -96,8 +96,10 @@ public record TradeRouteProperties(
    * @param route the most stops any route holds, through editing, stored or flown
    */
   public record StopLimits(
-      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int search,
-      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int route) {
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+          int search,
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+          int route) {
 
     /**
      * Whether every route a search plans fits the route limit; startup fails when it does not.

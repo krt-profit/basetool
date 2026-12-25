@@ -38,7 +38,11 @@
     },
     "request": {
       "$ref": "trade-route-request.schema.json",
-      "description": "The request of the route, every reference by `bt`."
+      "description": "The request of the route, every reference by `bt`. It can be sent again unless `frozenShipValues` is true."
+    },
+    "frozenShipValues": {
+      "type": "boolean",
+      "description": "Whether some ship counts with the hold, drive and box sizes it was shared with. `request` cannot carry them; an edit step on the flight keeps them."
     },
     "ships": {
       "type": "array",
@@ -121,6 +125,7 @@
     "step",
     "routeCounter",
     "request",
+    "frozenShipValues",
     "ships",
     "route",
     "dataVersion",

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteStepDto.ExchangeTradeStepMarkDto;
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -82,7 +83,7 @@ public class ExchangeTradeFlightWriteDto {
    */
   public record ExchangeTradeFlightMarksDto(
       @NotNull UUID flightId,
-      @NotNull @Size(max = ExchangeTradeRouteStepDto.MAX_LISTED)
+      @NotNull @Size(max = DtoConstraints.MAX_LISTED)
           List<@NotNull @Valid ExchangeTradeStepMarkDto> marks,
       @NotNull @Min(0) Long routeCounter) {}
 

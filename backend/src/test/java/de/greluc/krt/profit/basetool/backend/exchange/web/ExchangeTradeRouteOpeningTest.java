@@ -19,10 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.WRITE;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
@@ -33,6 +37,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -44,9 +51,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteSummary;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -105,6 +115,9 @@ class ExchangeTradeRouteOpeningTest {
     JsonNode result =
         assertAnswers(world.read("/jobs/" + job.path("id").asString(), PLAN), 200).path("result");
     assertThat(result.at("/deviations/computable").asBoolean()).isFalse();
+    assertThat(result.path("refusal").asString()).isEqualTo("TRADE_ROUTE_UNKNOWN_REFERENCE");
+    assertThat(result.path("unknownReferenceBt").asString(""))
+        .isEqualTo(String.valueOf(JobsForSaving.REQUEST.ships().getFirst().shipTypeId()));
     assertThat(result.at("/deviations/stops/0/obstacle").asString()).isEqualTo("TERMINAL_GONE");
     assertThat(result.at("/routes/0/stops").size()).isEqualTo(found.stops().size());
     assertThat(row(id).get("last_opened_at").toString()).doesNotStartWith("2954");
@@ -152,6 +165,18 @@ class ExchangeTradeRouteOpeningTest {
         world.send(OPEN_SAVED, savedBody(id, ships(world.shipType(96))), BOTH),
         403,
         "SCOPE_MISSING");
+  }
+
+  @Test
+  void aSavedRouteWithAHangarShipOpensOnlyWithTheHangarScope() throws Exception {
+    RouteRequest request = hangarRequest();
+    UUID id = saved(JobsForSaving.ended(jobs, owner(), found, request, hangarShips(request)));
+
+    assertRefused(world.send(OPEN_SAVED, savedBody(id, ""), BOTH), 403, "SCOPE_MISSING");
+    assertThat(row(id).get("last_opened_at").toString()).startsWith("2954");
+
+    assertAnswers(world.send(OPEN_SAVED, savedBody(id, ""), BOTH + "," + HANGAR), 202);
+    assertAnswers(world.send(OPEN_SAVED, savedBody(id, ships(world.shipType(96))), BOTH), 202);
   }
 
   @Test
@@ -217,6 +242,95 @@ class ExchangeTradeRouteOpeningTest {
   }
 
   @Test
+  void theShipsOfASharedRouteKeepTheirOwnValues_andTheAnswersSaySo() throws Exception {
+    UUID drive = UUID.randomUUID();
+    RouteJobShip crafted =
+        new RouteJobShip(
+            UUID.randomUUID(),
+            null,
+            120,
+            new RouteShipValues(
+                120,
+                List.of(),
+                false,
+                new RouteShipDrive(drive, DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON)),
+            null);
+    String code = shared(JobsForSaving.REQUEST, List.of(crafted)).code();
+
+    MockHttpServletResponse opened = world.send(OPEN_SHARED, sharedBody(code), PLAN);
+
+    JsonNode job = assertAnswers(opened, 202);
+    ExchangePublishedSchemas.assertMatches(
+        "trade-route-job.schema.json", opened.getContentAsString(), "the opened route");
+    assertThat(job.path("frozenShipValues").asBoolean()).isTrue();
+    assertThat(job.at("/request/ships/0/quantumDrive/bt").asString()).isEqualTo(drive.toString());
+
+    String kept =
+        assertAnswers(
+                world.send(
+                    "/saved-routes",
+                    "{\"jobId\":\"%s\",\"routeIndex\":0,\"name\":\"Kept\"}"
+                        .formatted(job.path("id").asString()),
+                    WRITE),
+                201)
+            .path("id")
+            .asString();
+    MockHttpServletResponse saved = world.read("/saved-routes/" + kept, READ);
+    JsonNode route = assertAnswers(saved, 200);
+    ExchangePublishedSchemas.assertMatches(
+        "saved-trade-route.schema.json", saved.getContentAsString(), "the kept route");
+    assertThat(route.path("frozenShipValues").asBoolean()).isTrue();
+    assertThat(route.at("/request/ships/0/quantumDrive/bt").asString()).isEqualTo(drive.toString());
+
+    JsonNode plain =
+        assertAnswers(
+            world.send(
+                "/jobs/search",
+                "{\"ships\":[{\"shipType\":{\"bt\":\"%s\"}}]}".formatted(world.shipType(96)),
+                PLAN),
+            202);
+    assertThat(plain.path("frozenShipValues").isBoolean()).isTrue();
+    assertThat(plain.path("frozenShipValues").asBoolean()).isFalse();
+  }
+
+  @Test
+  void aShareCodeTellsNoStartingCapital_andTheMembersOwnRouteKeepsIt() throws Exception {
+    String capital = "8765432";
+    RouteRequest limited =
+        JobsForSaving.REQUEST.withShips(
+            List.of(
+                new RouteShipEntry(
+                    world.shipType(96), null, null, null, 0, Long.valueOf(capital), null, null)));
+
+    MockHttpServletResponse opened =
+        world.send(OPEN_SHARED, sharedBody(shared(limited, JobsForSaving.SHIPS).code()), PLAN);
+
+    String id = assertAnswers(opened, 202).path("id").asString();
+    MockHttpServletResponse read = world.read("/jobs/" + id, PLAN);
+    assertAnswers(read, 200);
+    String kept =
+        assertAnswers(
+                world.send(
+                    "/saved-routes",
+                    "{\"jobId\":\"%s\",\"routeIndex\":0,\"name\":\"Kept\"}".formatted(id),
+                    WRITE),
+                201)
+            .path("id")
+            .asString();
+    MockHttpServletResponse copy = world.read("/saved-routes/" + kept, READ);
+    assertAnswers(copy, 200);
+    assertThat(opened.getContentAsString() + read.getContentAsString() + copy.getContentAsString())
+        .doesNotContain(capital);
+
+    UUID own = saved(JobsForSaving.ended(jobs, owner(), found, limited, JobsForSaving.SHIPS));
+    assertThat(
+            assertAnswers(world.read("/saved-routes/" + own, READ), 200)
+                .at("/request/ships/0/startingCapital")
+                .asString())
+        .isEqualTo(capital);
+  }
+
+  @Test
   void anUnknownAndARevokedCodeAnswerAlike_andLookupsHaveABudget() throws Exception {
     SharedRouteSummary shared = shared();
     sharedRoutes.revoke(sharer, shared.id());
@@ -238,12 +352,26 @@ class ExchangeTradeRouteOpeningTest {
 
   @NotNull
   private SharedRouteSummary shared() {
+    return shared(
+        JobsForSaving.REQUEST,
+        List.of(
+            new RouteJobShip(
+                UUID.randomUUID(),
+                null,
+                96,
+                new RouteShipValues(96, List.of(), false, null),
+                null)));
+  }
+
+  @NotNull
+  private SharedRouteSummary shared(
+      @NotNull RouteRequest request, @NotNull List<RouteJobShip> ships) {
     sharer = world.member(Roles.KRT_MEMBER);
     JobOwner owner = new JobOwner(sharer, RouteJobChannel.WEB);
     return sharedRoutes.share(
         owner,
         new SharedRouteCreateRequest(
-            JobsForSaving.ended(jobs, owner, found), null, "Shared run", null));
+            JobsForSaving.ended(jobs, owner, found, request, ships), null, "Shared run", null));
   }
 
   @NotNull

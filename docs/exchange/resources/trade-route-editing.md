@@ -35,14 +35,17 @@ schemas refuse them.
   with a `replan` without `base`.
 - A `request` replaces the base's as a whole and follows the rules of a
   [search](trade-routes.md#searching), scopes included. Taken over from the base, its hangar ships
-  count with their default loadout.
+  count with their default loadout and need scope `exchange.hangar.read` in every step, otherwise
+  `403 SCOPE_MISSING`.
+- Ships with values of their own (`frozenShipValues` in the base's job) keep them only while the
+  step sends no `request`.
 
 ## Stops and marks
 
-- `stops` is the whole new sequence in flying order, a round trip without its return, each terminal
-  once. The server works out what was removed, inserted and moved. A removed start, end or forced
-  terminal leaves the request; an inserted terminal the filters exclude is let in and marked
-  `FAILS_FILTER`. A sequence that breaks a rule is `400 TRADE_ROUTE_STOPS_INVALID`.
+- `stops` is the whole new sequence in flying order, at most 100, a round trip without its return,
+  each terminal once. The server works out what was removed, inserted and moved. A removed start,
+  end or forced terminal leaves the request; an inserted terminal the filters exclude is let in and
+  marked `FAILS_FILTER`. A sequence that breaks a rule is `400 TRADE_ROUTE_STOPS_INVALID`.
 - `pinned` keeps a stop at its position when the rest is optimised. Left out, it stays as in the
   base; a terminal the base does not have is pinned.
 - `marks` holds everything the member found at the terminals: what is left of a commodity to buy or
@@ -92,5 +95,5 @@ A position outside the route is `400 TRADE_ROUTE_POSITION_INVALID`.
 ## Loading more at a stop
 
 `alternatives` needs a base and the index of the `stop`. Each entry names a commodity, the later
-stop that buys it, how much fits beside the plan and what it adds. Take some with `replan` and
-`taken`.
+stop that buys it, how much fits beside the plan and what it adds, the one that adds most first and
+at most 1000. Take some with `replan` and `taken`.

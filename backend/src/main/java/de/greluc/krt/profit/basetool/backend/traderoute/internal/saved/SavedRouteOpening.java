@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.OtherShips;
@@ -29,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -58,10 +60,27 @@ public class SavedRouteOpening {
    */
   @NotNull
   public SavedRouteOpened open(@NotNull JobOwner owner, @NotNull UUID routeId) {
+    return open(owner, routeId, _ -> {});
+  }
+
+  /**
+   * Computes a saved route anew on its stops for a caller that may refuse the job.
+   *
+   * @param owner the member and the channel the job is started through
+   * @param routeId the saved route
+   * @param admission looks at the job; when it throws, the route does not count as opened
+   * @return the saved route and the job
+   * @throws TradeRouteProblemException when the member's budget is used up or the fast lane has no
+   *     room; the route then does not count as opened
+   */
+  @NotNull
+  public SavedRouteOpened open(
+      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull Consumer<RouteJob> admission) {
     UUID memberId = owner.memberId();
     StoredRoute stored = routes.read(memberId, routeId);
     ReopenedRoute reopened =
         reopening.reopen(stored, owner, today -> refresh(memberId, stored, today));
+    admission.accept(reopened.job());
     return new SavedRouteOpened(
         routes.markOpened(memberId, stored, reopened.state()), reopened.job());
   }
@@ -73,19 +92,24 @@ public class SavedRouteOpening {
    * @param owner the member and the channel the job is started through
    * @param routeId the saved route
    * @param ships the ships to count with
+   * @param admission looks at the job; when it throws, the route does not count as opened
    * @return the saved route and the job
    * @throws TradeRouteProblemException when a ship names nothing the member may use, the member's
    *     budget is used up or the fast lane has no room
    */
   @NotNull
   public SavedRouteOpened openWith(
-      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull List<RouteShipEntry> ships) {
+      @NotNull JobOwner owner,
+      @NotNull UUID routeId,
+      @NotNull List<RouteShipEntry> ships,
+      @NotNull Consumer<RouteJob> admission) {
     UUID memberId = owner.memberId();
     StoredRoute stored = routes.read(memberId, routeId);
     StoredRoute flown =
         new StoredRoute(
             stored.id(), stored.contentVersion(), otherShips.on(stored.content(), ships, memberId));
     ReopenedRoute reopened = reopening.reopen(flown, owner, _ -> {});
+    admission.accept(reopened.job());
     return new SavedRouteOpened(routes.markOpened(memberId, stored, null), reopened.job());
   }
 

@@ -23,10 +23,6 @@ import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.TRADE
 
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
 import jakarta.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -85,7 +81,7 @@ public class ExchangeTradeFlightController {
           String ifNoneMatch) {
     ResponseEntity<?> answer = responses.read(BACKEND, FLIGHT_SCHEMA, request, acceptLanguage);
     return answer.getStatusCode().is2xxSuccessful() && answer.getBody() instanceof JsonNode body
-        ? CatalogSnapshots.tagged(body, digestOf(body), ifNoneMatch, CACHE_CONTROL)
+        ? CatalogSnapshots.digested(body, ifNoneMatch, CACHE_CONTROL)
         : answer;
   }
 
@@ -298,17 +294,6 @@ public class ExchangeTradeFlightController {
         answerSchema,
         request,
         acceptLanguage);
-  }
-
-  private static @NotNull String digestOf(@NotNull JsonNode body) {
-    try {
-      return HexFormat.of()
-          .formatHex(
-              MessageDigest.getInstance("SHA-256")
-                  .digest(body.toString().getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 is unavailable", e);
-    }
   }
 
   private static boolean malformed(@NotNull String id) {

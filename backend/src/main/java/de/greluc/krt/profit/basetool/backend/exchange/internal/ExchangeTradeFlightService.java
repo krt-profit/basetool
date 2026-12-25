@@ -42,12 +42,13 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Serves the member's personal flight and its history to a client (REQ-TXCH-018). Every rule is the
- * route tool's; a flight in which a loadout counts that the client may not read stays closed.
+ * route tool's; a flight with a loadout or a hangar ship the client may not read stays closed.
  */
 @Service
 @RequiredArgsConstructor
@@ -63,12 +64,14 @@ public class ExchangeTradeFlightService {
    * Reads the running flight.
    *
    * @param caller the acting member and client
+   * @param authentication the same caller with its capabilities
    * @return the flight
    */
   @NotNull
   @Transactional(readOnly = true)
-  public ExchangeTradeFlightDto read(@NotNull ExchangeCaller caller) {
-    return shown(flights.read(caller.member()));
+  public ExchangeTradeFlightDto read(
+      @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
+    return shown(authentication, flights.read(caller.member()));
   }
 
   /**
@@ -93,13 +96,17 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param body the job's route
+   * @param authentication the same caller with its capabilities
    * @return the flight
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightDto start(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeTradeFlightStartDto body) {
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightStartDto body,
+      @NotNull Authentication authentication) {
     return shown(
+        authentication,
         flights.start(
             caller.member(), TradeRouteChannel.of(caller), body.jobId(), body.routeIndex()));
   }
@@ -109,14 +116,18 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param body the step
+   * @param authentication the same caller with its capabilities
    * @return the flight
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightDto step(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeTradeFlightPositionDto body) {
-    requireShowable(caller);
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightPositionDto body,
+      @NotNull Authentication authentication) {
+    requireReadable(caller, authentication);
     return shown(
+        authentication,
         flights.step(
             caller.member(),
             TradeRouteChannel.of(caller),
@@ -130,6 +141,7 @@ public class ExchangeTradeFlightService {
    * @param caller the acting member and client
    * @param loadingId the loading job
    * @param body what was traded
+   * @param authentication the same caller with its capabilities
    * @return the flight with the difference a re-plan of the rest made
    */
   @NotNull
@@ -137,9 +149,11 @@ public class ExchangeTradeFlightService {
   public ExchangeTradeFlightDto tick(
       @NotNull ExchangeCaller caller,
       @NotNull UUID loadingId,
-      @NotNull ExchangeTradeFlightTickDto body) {
-    FlightView seen = requireShowable(caller);
+      @NotNull ExchangeTradeFlightTickDto body,
+      @NotNull Authentication authentication) {
+    FlightView seen = requireReadable(caller, authentication);
     return shown(
+        authentication,
         TradeRouteLookups.flight(() ->
             flights.tick(
                 caller.member(),
@@ -157,17 +171,21 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param body the marks
+   * @param authentication the same caller with its capabilities
    * @return the flight
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightDto mark(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeTradeFlightMarksDto body) {
-    requireShowable(caller);
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightMarksDto body,
+      @NotNull Authentication authentication) {
+    requireReadable(caller, authentication);
     TradeRouteReferenceReader.Resolved<List<RouteMark>> marks =
         references.resolve(
             known -> Objects.requireNonNull(TradeRouteStepMapper.marks(body.marks(), known)));
     return shown(
+        authentication,
         marks.calling(() ->
             flights.mark(
                 caller.member(),
@@ -181,14 +199,18 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param body the flight and its route counter
+   * @param authentication the same caller with its capabilities
    * @return the flight
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightDto undo(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeTradeFlightCounterDto body) {
-    requireShowable(caller);
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightCounterDto body,
+      @NotNull Authentication authentication) {
+    requireReadable(caller, authentication);
     return shown(
+        authentication,
         flights.undo(
             caller.member(), TradeRouteChannel.of(caller), body.flightId(), body.routeCounter()));
   }
@@ -198,14 +220,18 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param body the flight and its route counter
+   * @param authentication the same caller with its capabilities
    * @return the flight
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightDto redo(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeTradeFlightCounterDto body) {
-    requireShowable(caller);
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightCounterDto body,
+      @NotNull Authentication authentication) {
+    requireReadable(caller, authentication);
     return shown(
+        authentication,
         flights.redo(
             caller.member(), TradeRouteChannel.of(caller), body.flightId(), body.routeCounter()));
   }
@@ -215,13 +241,16 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param body the flight and its route counter
+   * @param authentication the same caller with its capabilities
    * @return the entry of the history
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightEntryDto finish(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeTradeFlightCounterDto body) {
-    requireShowable(caller);
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightCounterDto body,
+      @NotNull Authentication authentication) {
+    requireReadable(caller, authentication);
     return new ExchangeTradeFlightEntryDto(
         flights.finish(
             caller.member(), TradeRouteChannel.of(caller), body.flightId(), body.routeCounter()));
@@ -232,13 +261,16 @@ public class ExchangeTradeFlightService {
    *
    * @param caller the acting member and client
    * @param body the flight and its route counter
+   * @param authentication the same caller with its capabilities
    * @return the entry of the history
    */
   @NotNull
   @Transactional
   public ExchangeTradeFlightEntryDto abandon(
-      @NotNull ExchangeCaller caller, @NotNull ExchangeTradeFlightCounterDto body) {
-    requireShowable(caller);
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightCounterDto body,
+      @NotNull Authentication authentication) {
+    requireReadable(caller, authentication);
     return new ExchangeTradeFlightEntryDto(
         flights.abandon(
             caller.member(), TradeRouteChannel.of(caller), body.flightId(), body.routeCounter()));
@@ -262,13 +294,22 @@ public class ExchangeTradeFlightService {
   }
 
   @NotNull
-  private FlightView requireShowable(@NotNull ExchangeCaller caller) {
-    return loadouts.requireShowable(flights.read(caller.member()));
+  private FlightView requireReadable(
+      @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
+    return requireReadable(flights.read(caller.member()), authentication);
   }
 
   @NotNull
-  private ExchangeTradeFlightDto shown(@NotNull FlightView view) {
-    FlightView showable = loadouts.requireShowable(view);
+  private FlightView requireReadable(
+      @NotNull FlightView view, @NotNull Authentication authentication) {
+    requests.requireShipsOf(view.flight().request(), authentication);
+    return loadouts.requireShowable(view);
+  }
+
+  @NotNull
+  private ExchangeTradeFlightDto shown(
+      @NotNull Authentication authentication, @NotNull FlightView view) {
+    FlightView showable = requireReadable(view, authentication);
     return names.named(known ->
         new TradeFlightMapper(known)
             .flight(showable.flight(), requests.shown(showable.flight().request())));

@@ -19,10 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PATH;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,8 +33,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -39,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import java.math.RoundingMode;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -62,7 +68,7 @@ class ExchangeTradeRouteJobsTest {
   private static final String JOB_SCHEMA = "trade-route-job.schema.json";
   private static final String JOBS = "/jobs/";
   private static final String SEARCH = JOBS + "search";
-  private static final String HANGAR = PLAN + ",exchange.hangar.read";
+  private static final String WITH_HANGAR = PLAN + "," + HANGAR;
 
   @Autowired private WebApplicationContext context;
   @Autowired private RouteJobs jobs;
@@ -97,6 +103,8 @@ class ExchangeTradeRouteJobsTest {
     assertThat(ended.at("/request/places/locationKinds").size()).isEqualTo(4);
     assertThat(ended.at("/ships/0/shipTypeBt").asString()).isEqualTo(hauler.toString());
     assertThat(ended.path("defaultLoadouts").asBoolean()).isTrue();
+    assertThat(ended.path("ahead").asInt(-1)).isZero();
+    assertThat(ended.path("improvements").asInt(-1)).isNotNegative();
     assertThat(ended.at("/result/dataVersion").asString()).isNotBlank();
   }
 
@@ -115,6 +123,28 @@ class ExchangeTradeRouteJobsTest {
         JobsForSaving.ended(
             jobs, new JobOwner(world.member(), RouteJobChannel.WEB), new RandomRoutes().route());
     assertExpired(world.read(JOBS + web.jobId(), PLAN));
+  }
+
+  @Test
+  void aJobWithAHangarShipIsShownOnlyWithTheHangarScope() throws Exception {
+    RouteRequest request = hangarRequest();
+    RouteBase base =
+        JobsForSaving.ended(
+            jobs,
+            new JobOwner(world.member(), new RouteJobChannel(world.client())),
+            new RandomRoutes().route(),
+            request,
+            hangarShips(request));
+    String job = JOBS + base.jobId();
+
+    assertRefused(world.read(job, PLAN), 403, "SCOPE_MISSING");
+    assertRefused(world.send(job + "/stop", "", PLAN), 403, "SCOPE_MISSING");
+    assertThat(
+            assertAnswers(world.read(job, WITH_HANGAR), 200)
+                .at("/request/ships/0/hangarShip")
+                .asString())
+        .isEqualTo(String.valueOf(request.ships().getFirst().hangarShipId()));
+    assertAnswers(world.send(job + "/stop", "", WITH_HANGAR), 200);
   }
 
   @Test
@@ -139,6 +169,11 @@ class ExchangeTradeRouteJobsTest {
       assertThat(shown.at("/terminal/name").asString()).isEqualTo(stop.terminalName());
       assertThat(shown.path("trades").size()).isEqualTo(stop.trades().size());
       assertThat(shown.path("violations").size()).isEqualTo(stop.violations().size());
+      assertThat(shown.path("loadingModes").values().stream().map(JsonNode::asString))
+          .containsExactlyElementsOf(
+              stop.loadingModes().stream().map(LoadingMode::name).sorted().toList());
+      assertThat(shown.path("autoLoadFee").asLong(-1))
+          .isEqualTo(Objects.requireNonNullElse(stop.autoLoadFee(), -1L));
     }
     assertThat(answer.getContentAsString()).doesNotContain("nameDe", "title");
   }
@@ -172,6 +207,15 @@ class ExchangeTradeRouteJobsTest {
 
     assertThat(problem.path("code").asString())
         .isIn("VALIDATION_FAILED", "CONSTRAINT_VIOLATION", "BAD_REQUEST");
+  }
+
+  @Test
+  void aShipThatCannotFlyTheRouteNamesItsReason() throws Exception {
+    String ship = "{\"ships\":[{\"shipType\":{\"bt\":\"%s\"},\"reservedScu\":%d}]}";
+
+    assertRefused(
+        search(ship.formatted(hauler, 5_000)), 400, "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY");
+    assertRefused(search(ship.formatted(world.shipType(0), 0)), 400, "TRADE_ROUTE_SHIP_NO_CARGO");
   }
 
   @Test
@@ -234,7 +278,8 @@ class ExchangeTradeRouteJobsTest {
     assertRefused(search(unknown), 403, "SCOPE_MISSING");
 
     assertThat(
-            assertRefused(world.send(SEARCH, unknown, HANGAR), 400, "TRADE_ROUTE_UNKNOWN_REFERENCE")
+            assertRefused(
+                    world.send(SEARCH, unknown, WITH_HANGAR), 400, "TRADE_ROUTE_UNKNOWN_REFERENCE")
                 .path("pointer")
                 .asString())
         .isEqualTo("/ships/0/hangarShip");
@@ -245,7 +290,7 @@ class ExchangeTradeRouteJobsTest {
         }) {
       assertRefused(
           world.send(
-              SEARCH, hangarShip.formatted(new UUID(7, 9), ",\"loadout\":" + loadout), HANGAR),
+              SEARCH, hangarShip.formatted(new UUID(7, 9), ",\"loadout\":" + loadout), WITH_HANGAR),
           403,
           "SCOPE_MISSING");
     }

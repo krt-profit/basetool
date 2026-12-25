@@ -67,16 +67,19 @@ public class ExchangeTradeRouteOpeningService {
     SavedRouteView route =
         loadouts.requireShowable(
             TradeRouteLookups.saved(() -> savedRoutes.read(caller.member(), asked.savedRouteId())));
+    if (asked.ships() == null) {
+      requests.requireShipsOf(route.request(), authentication);
+    }
     TradeRouteReferenceReader.Resolved<List<RouteShipEntry>> ships = shipsOf(asked.ships());
     return answers.job(
-        loadouts.requireShowable(
-            TradeRouteLookups.saved(() ->
-                ships.calling(() ->
-                    planning.openSaved(
-                        caller.member(),
-                        TradeRouteChannel.of(caller),
-                        route.id(),
-                        ships.value())))));
+        TradeRouteLookups.saved(() ->
+            ships.calling(() ->
+                planning.openSaved(
+                    caller.member(),
+                    TradeRouteChannel.of(caller),
+                    route.id(),
+                    ships.value(),
+                    job -> answers.requireReadable(job, authentication)))));
   }
 
   /**

@@ -17,7 +17,7 @@ cache-control: private, max-age=300
 content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 content-type: application/json
 dpop-nonce: <dpop-nonce>
-etag: "9f2c41d07be35a68"
+etag: "c17a73aee14eb58728188124d37c9e9af061901253ce88bc5da11537d14ce315"
 ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
 ratelimit-policy: 1000;w=60
 vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers

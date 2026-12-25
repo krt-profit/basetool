@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.ingest.web;
 import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.example;
 import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.ok;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -44,6 +45,7 @@ import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -63,7 +65,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * The trade-route catalogue and the member's stop times through both gates, with the backend relay
- * mocked: the data version is the catalogue's {@code ETag} (REQ-TXCH-007), an undeclared property
+ * mocked: the catalogue's {@code ETag} covers all it holds (REQ-TXCH-007), an undeclared property
  * never reaches a client (REQ-TXCH-005), and both need {@code exchange.traderoutes.plan}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
@@ -73,7 +75,6 @@ class ExchangeTradeRouteRouteTest {
   private static final String BACKEND = "/api/v1/exchange/trade-routes";
   private static final String CATALOG = "/exchange/v1/trade-routes/catalog";
   private static final String SETTINGS = "/exchange/v1/trade-routes/settings";
-  private static final String VERSION = "\"9f2c41d07be35a68\"";
   private static final Set<String> SCOPES = Set.of("exchange.connect", "exchange.traderoutes.plan");
 
   @Autowired private WebApplicationContext context;
@@ -99,30 +100,45 @@ class ExchangeTradeRouteRouteTest {
   }
 
   @Test
-  void theCatalogueCarriesItsDataVersionAsStrongEntityTag() throws Exception {
+  void theCatalogueCarriesAStrongEntityTag() throws Exception {
     answer("/catalog", example("trade-route-catalog/valid/small.json"));
 
     read(CATALOG, null)
         .andExpect(status().isOk())
-        .andExpect(header().string(HttpHeaders.ETAG, VERSION))
+        .andExpect(header().string(HttpHeaders.ETAG, matchesPattern("\"[0-9a-f]{64}\"")))
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, max-age=300"))
         .andExpect(jsonPath("$.terminals[0].place.starmapName").value("Baijini Point"));
   }
 
   @Test
-  void aClientThatHoldsTheDataVersionGetsNoBody() throws Exception {
+  void aClientThatHoldsTheCatalogueGetsNoBody() throws Exception {
     answer("/catalog", example("trade-route-catalog/valid/small.json"));
+    String held = entityTag();
 
     String body =
-        read(CATALOG, VERSION)
+        read(CATALOG, held)
             .andExpect(status().isNotModified())
-            .andExpect(header().string(HttpHeaders.ETAG, VERSION))
+            .andExpect(header().string(HttpHeaders.ETAG, held))
             .andReturn()
             .getResponse()
             .getContentAsString();
 
     assertThat(body).isEmpty();
     read(CATALOG, "\"another\"").andExpect(status().isOk());
+  }
+
+  @Test
+  void anotherNameUnderTheSameDataVersionIsAnotherCatalogue() throws Exception {
+    String catalogue = example("trade-route-catalog/valid/small.json");
+    answer("/catalog", catalogue);
+    String held = entityTag();
+    answer("/catalog", catalogue.replace("Baijini Point", "Baijini Port"));
+
+    read(CATALOG, held)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.terminals[0].place.starmapName").value("Baijini Port"));
+
+    assertThat(entityTag()).isNotEqualTo(held);
   }
 
   @Test
@@ -156,6 +172,11 @@ class ExchangeTradeRouteRouteTest {
         .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
 
     verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  private @NotNull String entityTag() throws Exception {
+    return Objects.requireNonNull(
+        read(CATALOG, null).andReturn().getResponse().getHeader(HttpHeaders.ETAG));
   }
 
   private void connect(@NotNull Set<String> scopes) throws Exception {

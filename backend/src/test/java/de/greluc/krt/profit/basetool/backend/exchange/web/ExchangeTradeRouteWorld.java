@@ -41,8 +41,16 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -67,6 +75,7 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   static final String PLAN = "exchange.traderoutes.plan";
   static final String READ = "exchange.traderoutes.read";
   static final String WRITE = "exchange.traderoutes.write";
+  static final String HANGAR = "exchange.hangar.read";
 
   private static final String GATEWAY = "55555555-5555-5555-5555-555555555555";
   private static final String INSTALLATION = "Kx9_" + "t".repeat(39);
@@ -151,6 +160,43 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
         new HashSet<>(
             Set.of(context.getBean(RoleRepository.class).findByCode(role).orElseThrow())));
     return committed.user(context.getBean(UserRepository.class).saveAndFlush(user).getId());
+  }
+
+  /**
+   * Asks for a route with a hangar ship on its default loadout.
+   *
+   * @return the request
+   */
+  @NotNull
+  static RouteRequest hangarRequest() {
+    return JobsForSaving.REQUEST.withShips(
+        List.of(
+            new RouteShipEntry(
+                null,
+                null,
+                UUID.randomUUID(),
+                null,
+                0,
+                null,
+                new RouteShipLoadout(RouteLoadoutKind.DEFAULT, null),
+                null)));
+  }
+
+  /**
+   * Describes the only ship of a request, a hangar ship without a stored loadout.
+   *
+   * @param request the request
+   * @return the ship as a job counts with it
+   */
+  @NotNull
+  static List<RouteJobShip> hangarShips(@NotNull RouteRequest request) {
+    return List.of(
+        new RouteJobShip(
+            UUID.randomUUID(),
+            request.ships().getFirst().hangarShipId(),
+            64,
+            new RouteShipValues(64, List.of(), false, null),
+            null));
   }
 
   /**

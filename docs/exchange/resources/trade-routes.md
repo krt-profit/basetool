@@ -39,9 +39,10 @@ commodity terminals with their places, loading modes and largest box, the star s
 connections, the commodities with their categories, the ship types that can fly a route and the
 quantum drives. It holds no price, stock or rating.
 
-The `ETag` is the data version. Send it back as `If-None-Match`; `304` means nothing changed. The
-version moves about once an hour with the prices, so read the catalogue when the member opens the
-form, not on a timer.
+The `ETag` covers the whole document. Send it back as `If-None-Match`; `304` means nothing changed.
+`dataVersion` alone does not tell that: a name or a ship's hold can change under the same version.
+The document changes about once an hour with the version of the prices, so read the catalogue when
+the member opens the form, not on a timer.
 
 - `monitored`, `refuelling` and `armistice` are `null` or `false` when the Basetool does not know
   better; a filter on them never lets an unknown one pass as a yes.
@@ -108,7 +109,7 @@ the value of a fresh form in the Basetool, never of the member's last one.
 - A hangar ship counts with its **default loadout**, and `defaultLoadouts` in the job says so.
   Asking for `ACTIVE` or a stored loadout is `403 SCOPE_MISSING`.
 - `maxStops` is 2 up to the search limit, 10 by default; above it:
-  `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`.
+  `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`, above 100 `400 SCHEMA_INVALID`.
 - `objective` is `MAX_PROFIT`, with an optional `timeLimitMinutes`, `PROFIT_PER_HOUR`, or
   `FASTEST`, which needs `minimumProfit`. Left out, it is profit per hour, or maximum profit while
   a ship has no known quantum drive.
@@ -126,7 +127,8 @@ its code, typed as the member has it: case, hyphens and spaces do not count.
 Both start a job of kind `REPLAN`: the stops stay, the cargo is planned on today's data.
 `result.deviations` compares the stored route with it: the figures before and now, and every stop,
 trade and ship that is no longer as planned. With `computable: false` the stops make no route any
-more; the route in the result is then the stored one with its old figures.
+more; the route in the result is then the stored one with its old figures, `refusal` holds the code
+that says why, and `unknownReferenceBt` the id that names nothing any more, if that is the reason.
 
 - `ships`, in the form of a search, computes the route with other ships. It changes no stop.
 - Opening a saved route moves its `lastOpenedAt` and, once the job completes, replaces its
@@ -135,7 +137,10 @@ more; the route in the result is then the stored one with its old figures.
 - An unknown or foreign saved route is `404 TRADE_ROUTE_NOT_FOUND`, a code that is unknown, revoked
   or no trade route's `404 TRADE_ROUTE_SHARE_NOT_FOUND`.
 - A saved route in which one of the member's stored loadouts counts is `403 SCOPE_MISSING`, with
-  other ships as well.
+  other ships as well. One that flies a hangar ship needs scope `exchange.hangar.read` too, unless
+  `ships` replaces its ships. A refused opening leaves no job and `lastOpenedAt` as it was.
+- The ships of a shared route are its owner's: they keep the hold, drive and box sizes they were
+  shared with, and `frozenShipValues` in the job is `true` ([the result](#the-result)).
 - Every use of a code costs one of the member's code lookups, which the web shares. Once they are
   used up: `429 RATE_LIMITED` with `Retry-After`. A share code opens the route for anyone who has it:
   never log it and never put it into a URL.
@@ -144,7 +149,9 @@ more; the route in the result is then the stored one with its old figures.
 
 `GET /exchange/v1/trade-routes/jobs/{id}` — while `status` is `QUEUED` or `RUNNING` the answer
 carries `Retry-After: 2`, and `result` the best route found so far, or `null`. Polls count against
-the [requests per minute](../sync-guide.md#rate-limits-quota-and-back-off) only.
+the [requests per minute](../sync-guide.md#rate-limits-quota-and-back-off) only. `ahead` tells how
+many computations run or wait before a waiting job, `improvements` how many better results a running
+one found so far.
 
 `POST /exchange/v1/trade-routes/jobs/{id}/stop` — no body. A stopped search keeps the best route
 it found. Stopping an ended job answers it as it stands.
@@ -160,12 +167,18 @@ it found. Stopping an ended job answers it as it stands.
 | `ABORTED` | the Basetool gave it up; start it again |
 
 A job is readable for 30 minutes after it ended. After that, and for an unknown or foreign id:
-`404 TRADE_ROUTE_JOB_EXPIRED`; start it again.
+`404 TRADE_ROUTE_JOB_EXPIRED`; start it again. Reading or stopping a job whose ship list holds a
+hangar ship needs scope `exchange.hangar.read`, otherwise `403 SCOPE_MISSING`.
 
 ### The result
 
 `request` shows what the job computes, every reference by `bt`; sent again, it starts the same
-job. `result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
+job. The exception is `frozenShipValues: true`: a ship then counts with the values it was shared
+with, and `request` names only its type and, where known, its drive. Sent again, that request would
+be computed with the type's own values, so go on with an [edit step](trade-route-editing.md) that
+names the job as its `base` and sends no `request`; it keeps the values.
+
+`result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
 `routes` is empty when nothing fits; `refusal` then holds the code that says why, or `null` when the
 filters simply leave no trade.
 
@@ -176,6 +189,8 @@ filters simply leave no trade.
   and `MISSING_BOX_SIZES`.
 - `stops[].trades` tells what is bought and sold there; `lots` is the cargo plan, each lot from one
   stop to another. `scuPerShip` follows the order of the job's `ships`.
+- `stops[].loadingModes` tells how the ships load and unload there. `autoLoadFee` is what the
+  terminal asks for automatic loading; it is **not** part of the profit, so show it beside it.
 - `offeredScu` is the stock at a purchase and the demand at a sale; `null` is an unknown one. Show
   it as unknown, not as zero.
 - `priceAge` is `FRESH`, `STALE` or `EXPIRED`. Show the age beside the figures: prices are reported
