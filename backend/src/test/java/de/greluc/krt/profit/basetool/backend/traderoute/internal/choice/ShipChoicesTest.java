@@ -175,7 +175,8 @@ class ShipChoicesTest {
                 "Retaliator",
                 null,
                 new ShipOutfitChoice(74, false, null, DriveKnowledge.KNOWN),
-                new ShipOutfitChoice(0, true, NoHoldReason.NO_CARGO, DriveKnowledge.ESTIMATED),
+                new ShipOutfitChoice(
+                    0, false, NoHoldReason.CARGO_UNKNOWN, DriveKnowledge.ESTIMATED),
                 List.of(
                     new ShipLoadoutChoice(
                         bombs,
