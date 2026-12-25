@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,15 +78,32 @@ public record P4kBlueprintDto(
    * @param mandatory the mandatory cost, or {@code null}
    * @param optional the optional costs in stored order, or {@code null}
    * @param origin the strictest origin of every sourced cell of the tier (REQ-P4K-085)
-   * @param costsReadable whether the catalogue gives every cost of the tier with every cell of it
-   *     (REQ-P4K-003)
+   * @param unread the costs of the tier the catalogue names but does not give
    */
   public record Tier(
       @NotNull P4kSourced<Integer> craftTimeSeconds,
       @Nullable CostLine mandatory,
       @Nullable List<CostLine> optional,
       @NotNull P4kValueOrigin origin,
-      boolean costsReadable) {}
+      @JsonIgnore @NotNull Set<String> unread)
+      implements P4kPartlyRead {
+
+    /** Takes the unread values as they are; a part read from a correction has none. */
+    public Tier {
+      unread = Set.copyOf(Objects.requireNonNullElse(unread, Set.of()));
+    }
+
+    /**
+     * Whether the tier gives every cost it names with every value of it (REQ-P4K-003).
+     *
+     * @return {@code false} when a cost or one of its values is unread
+     */
+    public boolean whole() {
+      return unread.isEmpty()
+          && (mandatory == null || mandatory.whole())
+          && P4kBlueprintDto.whole(optional, CostLine::whole);
+    }
+  }
 
   /**
    * One cost line of a tier: a selection, a resource line or an item line.
@@ -99,6 +120,7 @@ public record P4kBlueprintDto(
    * @param quantityMultiplier the factor the Basetool applies to the quantity, or {@code null}
    * @param modifiers the stat modifiers of the line
    * @param position the line's position in its tier, or {@code null} when the catalogue states none
+   * @param unread the values of the line the catalogue cannot read
    */
   public record CostLine(
       @Nullable String kind,
@@ -112,7 +134,34 @@ public record P4kBlueprintDto(
       @Nullable Integer minQuality,
       @Nullable Double quantityMultiplier,
       @Nullable List<Modifier> modifiers,
-      @Nullable Position position) {}
+      @Nullable Position position,
+      @JsonIgnore @NotNull Set<String> unread)
+      implements P4kPartlyRead {
+
+    /** Takes the unread values as they are; a part read from a correction has none. */
+    public CostLine {
+      unread = Set.copyOf(Objects.requireNonNullElse(unread, Set.of()));
+    }
+
+    /**
+     * Whether the line and those below it are all there and each resource and item line names what
+     * it costs.
+     *
+     * @return {@code false} when a value of one of them is unread
+     */
+    public boolean whole() {
+      boolean named =
+          switch (kind) {
+            case "resource" -> resourceGuid != null;
+            case "item" -> itemGuid != null;
+            case null, default -> true;
+          };
+      return named
+          && unread.isEmpty()
+          && P4kBlueprintDto.whole(options, CostLine::whole)
+          && P4kBlueprintDto.whole(modifiers, Modifier::whole);
+    }
+  }
 
   /**
    * The position of a cost line in its tier: the tier, the root cost and the option indices from
@@ -134,8 +183,23 @@ public record P4kBlueprintDto(
    *
    * @param propertyGuid the {@code gameplayProperties} GUID of the stat
    * @param ranges the value ranges, linear in the quality between their ends
+   * @param unread the values of the modifier the catalogue cannot read
    */
-  public record Modifier(@Nullable String propertyGuid, @Nullable List<Range> ranges) {}
+  public record Modifier(
+      @Nullable String propertyGuid,
+      @Nullable List<Range> ranges,
+      @JsonIgnore @NotNull Set<String> unread)
+      implements P4kPartlyRead {
+
+    /** Takes the unread values as they are; a part read from a correction has none. */
+    public Modifier {
+      unread = Set.copyOf(Objects.requireNonNullElse(unread, Set.of()));
+    }
+
+    private boolean whole() {
+      return unread.isEmpty() && P4kBlueprintDto.whole(ranges, range -> range.unread().isEmpty());
+    }
+  }
 
   /**
    * One value range of a modifier.
@@ -145,13 +209,22 @@ public record P4kBlueprintDto(
    * @param endQuality the quality the range ends at
    * @param atStart the value at the start quality
    * @param atEnd the value at the end quality
+   * @param unread the values of the range the catalogue cannot read
    */
   public record Range(
       @Nullable String kind,
       @Nullable Double startQuality,
       @Nullable Double endQuality,
       @Nullable Double atStart,
-      @Nullable Double atEnd) {}
+      @Nullable Double atEnd,
+      @JsonIgnore @NotNull Set<String> unread)
+      implements P4kPartlyRead {
+
+    /** Takes the unread values as they are; a part read from a correction has none. */
+    public Range {
+      unread = Set.copyOf(Objects.requireNonNullElse(unread, Set.of()));
+    }
+  }
 
   /**
    * The dismantle link of a blueprint.
@@ -160,4 +233,16 @@ public record P4kBlueprintDto(
    * @param tierIndex the index into {@code tiers} of the tier the produced item returns
    */
   public record Dismantle(@Nullable String processGuid, @Nullable Integer tierIndex) {}
+
+  /**
+   * Whether every entry of a list is there and whole.
+   *
+   * @param parts the entries, an unread one {@code null}
+   * @param whole tells whether an entry is whole
+   * @param <T> the entry type
+   * @return {@code true} for a list the catalogue leaves out as well
+   */
+  private static <T> boolean whole(@Nullable List<T> parts, @NotNull Predicate<T> whole) {
+    return parts == null || parts.stream().allMatch(part -> part != null && whole.test(part));
+  }
 }

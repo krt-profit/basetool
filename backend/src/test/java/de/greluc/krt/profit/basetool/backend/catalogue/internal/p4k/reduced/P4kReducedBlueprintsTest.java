@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import java.util.List;
 import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
@@ -89,6 +90,60 @@ class P4kReducedBlueprintsTest {
     assertThat(mandatory.options().getFirst()).isNull();
     assertThat(mandatory.options().getLast()).isNotNull();
     assertThat(mandatory.options().getLast().options()).isEmpty();
+  }
+
+  @Test
+  void theValuesACostStatesButCannotBeRead_areNamedInTheirPart() {
+    ObjectNode cost = cost(0);
+    ObjectNode meaning = (ObjectNode) cost.get("meaning");
+    meaning.set("quantityScu", unreadable());
+    meaning.putObject("resourceGuid").put("status", "present").put("guid", "Aurora");
+    meaning.set("options", unreadable());
+    ArrayNode modifiers = ((ObjectNode) cost.get("context")).putArray("modifiers");
+    modifiers.add(unreadable());
+    ObjectNode modifier = modifiers.addObject();
+    modifier.putArray("ranges").addObject().put("startQuality", 0).set("atEnd", unreadable());
+
+    P4kBlueprintDto.Tier tier = firstTier(tier(cost));
+
+    P4kBlueprintDto.CostLine line = Objects.requireNonNull(tier.mandatory());
+    assertThat(line.unread()).containsExactlyInAnyOrder("quantityScu", "resourceGuid", "options");
+    List<P4kBlueprintDto.Modifier> read = Objects.requireNonNull(line.modifiers());
+    assertThat(read.getFirst()).isNull();
+    assertThat(read.getLast().unread()).isEmpty();
+    assertThat(Objects.requireNonNull(read.getLast().ranges()).getFirst().unread())
+        .containsExactly("atEnd");
+    assertThat(tier.whole()).isFalse();
+  }
+
+  @Test
+  void aCostWhoseMeaningOrPlaceCannotBeRead_leavesTheTierUnread() {
+    ObjectNode blank = cost(0);
+    blank.set("meaning", unreadable());
+    ObjectNode misplaced = tier(cost(1));
+
+    assertThat(firstTier(tier(blank)).whole()).isFalse();
+    assertThat(firstTier(misplaced).unread()).containsExactly("mandatory");
+  }
+
+  @Test
+  void aTierThatStatesNoCost_isWhole() {
+    ObjectNode empty = tier();
+    empty.set("mandatory", P4kCells.withState("absent"));
+
+    assertThat(firstTier(empty).whole()).isTrue();
+    assertThat(firstTier(tier(cost(0))).whole()).isTrue();
+  }
+
+  @NotNull
+  private static ObjectNode unreadable() {
+    return P4kCells.withState("unreadable");
+  }
+
+  @NotNull
+  private static P4kBlueprintDto.Tier firstTier(@NotNull ObjectNode tier) {
+    P4kBlueprintDto blueprint = withTier(tier).blueprints(new P4kReducedTexts(), true).getFirst();
+    return Objects.requireNonNull(blueprint.tiers()).getFirst();
   }
 
   @Test

@@ -123,7 +123,7 @@ final class P4kBlueprintRecipeReader {
   @NotNull
   P4kSourced<P4kBlueprintRecipe> recipe() {
     P4kBlueprintDto.Tier tier = tier(0);
-    if (tier != null && !tier.costsReadable()) {
+    if (tier != null && !tier.whole()) {
       return P4kSourced.missing(P4kGap.UNREADABLE);
     }
     if (tier == null || tier.mandatory() == null) {
@@ -178,7 +178,7 @@ final class P4kBlueprintRecipeReader {
       return P4kSourced.missing(P4kGap.UNKNOWN);
     }
     P4kSourced<Set<UUID>> exclusion = crafting.dismantleExcludedResources();
-    if (!tier.costsReadable() || exclusion.gap() == P4kGap.UNREADABLE) {
+    if (!tier.whole() || exclusion.gap() == P4kGap.UNREADABLE) {
       return P4kSourced.missing(P4kGap.UNREADABLE);
     }
     Set<UUID> excluded = Objects.requireNonNullElse(exclusion.value(), Set.of());

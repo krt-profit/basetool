@@ -63,6 +63,16 @@ class ScmdbModifierSearchTest {
   }
 
   @Test
+  void aLineAndAModifierTheExportDoesNotGive_arePassedOver() {
+    P4kBlueprintDto blueprint =
+        blueprint(
+            tier(select(null, null, line("FRAME", null, modifier(STAT, range(0.8, 0.9)))), null));
+
+    assertThat(ScmdbModifierSearch.find(blueprint, "Frame", PROPERTIES))
+        .isEqualTo("tiers[0].mandatory.options[slot=FRAME]" + MODIFIER);
+  }
+
+  @Test
   void siblingsSharingTheSlot_areNamedByPosition() {
     P4kBlueprintDto blueprint =
         blueprint(
@@ -155,7 +165,7 @@ class ScmdbModifierSearchTest {
     P4kBlueprintDto twoRanges =
         blueprint(tier(line("FRAME", modifier(STAT, range(0.8, 0.9), range(0.9, 1.0))), null));
     P4kBlueprintDto noRanges =
-        blueprint(tier(line("FRAME", new P4kBlueprintDto.Modifier(STAT, null)), null));
+        blueprint(tier(line("FRAME", new P4kBlueprintDto.Modifier(STAT, null, Set.of())), null));
 
     assertThat(ScmdbModifierSearch.find(twoRanges, "Frame", PROPERTIES)).isNull();
     assertThat(ScmdbModifierSearch.find(noRanges, "Frame", PROPERTIES)).isNull();

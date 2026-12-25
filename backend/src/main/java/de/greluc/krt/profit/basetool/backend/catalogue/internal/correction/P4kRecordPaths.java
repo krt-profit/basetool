@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponent
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPartlyRead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
@@ -31,7 +32,10 @@ import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -329,12 +333,19 @@ final class P4kRecordPaths {
               : rebuild((Record) Objects.requireNonNull(entry), segments, i + 1, leaf);
       replaced = edited(list, position, entryReplaced, false);
     }
-    return with(
-        node,
-        component,
+    Map<String, Object> changes = new HashMap<>();
+    changes.put(
+        component.getName(),
         stored instanceof P4kSourced<?> sourced
             ? new P4kSourced<>(replaced, sourced.origin())
             : replaced);
+    boolean whole = last && segment.selector() == null && !(value instanceof List<?>);
+    if (whole && node instanceof P4kPartlyRead part) {
+      Set<String> unread = new HashSet<>(part.unread());
+      unread.remove(component.getName());
+      changes.put(P4kPartlyRead.UNREAD, unread);
+    }
+    return with(node, changes);
   }
 
   /**
@@ -404,25 +415,23 @@ final class P4kRecordPaths {
   }
 
   /**
-   * Creates a copy of a record with one component's value replaced.
+   * Creates a copy of a record with the values of some components replaced.
    *
    * @param node the record
-   * @param replacedComponent the component
-   * @param value its new value
+   * @param changes the new values by component name
    * @return the copy, built through the canonical constructor
    * @throws IllegalArgumentException when the record cannot hold the value
    */
   @NotNull
-  private static Record with(
-      @NotNull Record node, @NotNull RecordComponent replacedComponent, @Nullable Object value) {
+  private static Record with(@NotNull Record node, @NotNull Map<String, Object> changes) {
     RecordComponent[] components = node.getClass().getRecordComponents();
     Class<?>[] types = new Class<?>[components.length];
     Object[] values = new Object[components.length];
     for (int i = 0; i < components.length; i++) {
       types[i] = components[i].getType();
       values[i] =
-          components[i].getName().equals(replacedComponent.getName())
-              ? value
+          changes.containsKey(components[i].getName())
+              ? changes.get(components[i].getName())
               : get(node, components[i]);
     }
     try {
@@ -431,7 +440,7 @@ final class P4kRecordPaths {
       throw new IllegalArgumentException(
           node.getClass().getSimpleName()
               + " cannot hold the value of "
-              + replacedComponent.getName(),
+              + String.join(", ", changes.keySet()),
           e);
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException("Cannot rebuild " + node.getClass().getSimpleName(), e);
