@@ -29,6 +29,8 @@ import static org.mockito.Mockito.reset;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
+import de.greluc.krt.profit.basetool.backend.exchange.RouteToolSwitchRow;
 import de.greluc.krt.profit.basetool.backend.kernel.ExternalServiceException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettingsService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettingsUpdateRequest;
@@ -49,6 +51,7 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -89,7 +92,8 @@ class ExchangeRegistryMirrorIntegrationTest {
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private MeterRegistry meterRegistry;
   @MockitoSpyBean private ExchangeRegistryMirror mirror;
-  private boolean routeToolWasOn;
+  @Autowired private JdbcTemplate jdbc;
+  private RouteToolSwitchRow routeTool;
 
   /**
    * Points the backend at the container, as its own ACL user.
@@ -108,7 +112,7 @@ class ExchangeRegistryMirrorIntegrationTest {
 
   @BeforeEach
   void rememberTheRouteTool() {
-    routeToolWasOn = routeToolSettings.read().enabled();
+    routeTool = new RouteToolSwitchRow(jdbc);
   }
 
   @AfterEach
@@ -122,12 +126,13 @@ class ExchangeRegistryMirrorIntegrationTest {
     settings.setJobOrdersEnabled(false);
     settings.setJobOrderWritesEnabled(false);
     settingsRepository.saveAndFlush(settings);
-    if (routeToolSettings.read().enabled() != routeToolWasOn) {
-      switchRouteTool(routeToolWasOn);
-    }
+    routeTool.restore();
     auditEventRepository.deleteAll(
         auditEventRepository.findAll().stream()
-            .filter(event -> event.getDomain() == AuditDomain.CONNECTED_APPS)
+            .filter(event ->
+                event.getDomain() == AuditDomain.CONNECTED_APPS
+                    || event.getEventType()
+                        == TradeRouteAuditEventType.TRADE_ROUTE_SETTINGS_CHANGED)
             .toList());
     mirrorSync.resync(ExchangeMirrorPhase.RECONCILE);
   }
