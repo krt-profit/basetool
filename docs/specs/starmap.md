@@ -106,6 +106,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   Choosing it zooms in until it dissolves, or lists its places when it cannot.
 - Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
   that would overlap is pushed aside with a thin line to its true spot.
+- No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
+  shows: up to 36 px farther away when nothing beside it is free, else where it covers least.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons on the map, on a phone too.
@@ -118,6 +120,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 **Acceptance**
 
 - [x] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
+- [x] With the figures of an export, no name of the crowded levels Pyro and Hurston lies on another
+  name, a marker or a button, in the top view and in 3D, on a phone, in a low window and on a desktop;
+  the chosen object always has its name (`starmap-names.test.mjs`).
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
   three views.
 

@@ -56,7 +56,13 @@ const COUNT_WIDTH = 24;
 /** The gap between the outermost ring or the signs of a node and its name, in pixels. */
 const LABEL_GAP = 5;
 
-/** Names of this order or below always show; the chosen object comes first. */
+/** The room at both ends of a name, so that a wide one does not touch what is beside it, in pixels. */
+const END_ROOM = 4;
+
+/** How far the name of the chosen object moves away from it to find a free spot, in pixels. */
+const CHOSEN_STEPS = [0, 12, 24, 36];
+
+/** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
 
 /** Matches the short code a Lagrange point's name begins with. */
@@ -75,7 +81,7 @@ export function shortName(name) {
 /** @typedef {Map<MapNode, ScreenBox>} SignBoxes the boxes of the signs beside their nodes */
 
 /**
- * Lists the four spots of a name around its node. One that the signs of the node are in the way of
+ * Lists the spots of a name around its node. One that the signs of the node are in the way of
  * lies beyond them.
  *
  * @param {MapNode} node the node
@@ -84,7 +90,7 @@ export function shortName(name) {
  * @param {number} outer the radius of the node with its rings
  * @param {ScreenBox} [signs] the box of its signs
  * @returns {{ x: number, y: number, anchor: MapLabel['anchor'], text: string, box: ScreenBox }[]} right,
- *     left, below and above
+ *     left, below and above, then below and above to either side
  */
 function spotsAround(node, text, fontSize, outer, signs) {
     const width = text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH);
@@ -103,13 +109,17 @@ function spotsAround(node, text, fontSize, outer, signs) {
         [left, line, 'end', left - width],
         [middle, below, 'middle', middle - width / 2],
         [middle, above, 'middle', middle - width / 2],
+        [middle, below, 'start', middle],
+        [middle, below, 'end', middle - width],
+        [middle, above, 'start', middle],
+        [middle, above, 'end', middle - width],
     ];
     return spots.map(([x, y, anchor, from]) => ({
         x,
         y,
         anchor,
         text,
-        box: [from, y - half, from + width, y + half],
+        box: [from - END_ROOM, y - half, from + width + END_ROOM, y + half],
     }));
 }
 
@@ -150,9 +160,9 @@ export function placeRowLabels(nodes, width, { selected, cursor, front }, signs)
 }
 
 /**
- * Places the names of a level. The chosen object, the bodies and the places that stay single always
- * show theirs, shortened or over something else when there is no free spot; any other place shows it
- * only when there is one.
+ * Places the names of a level: the chosen object's first, then those of the bodies, of the places that
+ * stay single and of the others. A name without a free spot is shortened or left out. Only the chosen
+ * object's always shows: farther away from it when nothing nearer is free, else where it covers least.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
@@ -186,16 +196,15 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
         const body = !isMarker(node);
         const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
         const outer = outerRadius(node, { selected, cursor });
-        const free = [node.name, shortName(node.name)]
-            .flatMap((text) => spotsAround(node, text, fontSize, outer, signs.get(node)))
-            .find((spot) => cost(spot) < 1);
+        const isChosen = node.id === selected;
+        const spots = (isChosen ? CHOSEN_STEPS : [0]).flatMap((step) =>
+            [node.name, shortName(node.name)].flatMap((text) =>
+                spotsAround(node, text, fontSize, outer + step, signs.get(node)),
+            ),
+        );
         const spot =
-            free ||
-            (orderOf(node) < ORDER.other
-                ? spotsAround(node, shortName(node.name), fontSize, outer, signs.get(node)).reduce(
-                      (a, b) => (cost(b) < cost(a) ? b : a),
-                  )
-                : null);
+            spots.find((one) => cost(one) < 1) ||
+            (isChosen ? spots.reduce((a, b) => (cost(b) < cost(a) ? b : a)) : null);
         if (!spot) continue;
         taken.push(spot.box);
         const { x, y, anchor, text } = spot;
@@ -207,7 +216,7 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             text,
             count: node.count,
             body,
-            selected: node.id === selected,
+            selected: isChosen,
         });
     }
     return labels;
