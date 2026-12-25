@@ -198,6 +198,8 @@ function planner(request, { discards = true } = {}) {
         mayDiscard: async () => discards,
         renderSource: () => {},
         build: RoutePlanner.prototype.build,
+        connect: RoutePlanner.prototype.connect,
+        showBuilt: RoutePlanner.prototype.showBuilt,
     };
 }
 

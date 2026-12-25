@@ -58,7 +58,7 @@ export function isUnchanged({ status }) {
  * @param {number | null | undefined} now the new value
  * @returns {Difference} both with their difference, which an unknown value has none of
  */
-function compared(before, now) {
+export function compared(before, now) {
     if (typeof before !== 'number' || typeof now !== 'number') {
         return { before: before ?? undefined, now: now ?? undefined };
     }

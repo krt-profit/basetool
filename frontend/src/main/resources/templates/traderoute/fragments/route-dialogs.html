@@ -213,30 +213,30 @@
                         <tbody>
                             <tr>
                                 <th scope="row" th:text="#{traderoute.kind.spaceStation}">spaceStation</th>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
                                 <th scope="row" th:text="#{traderoute.kind.city}">city</th>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
                                 <th scope="row" th:text="#{traderoute.kind.outpost}">outpost</th>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
                                 <th scope="row" th:text="#{traderoute.kind.other}">other</th>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="stopOverheads.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="60" step="1" data-route-time="convoySurcharges.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" id="route-times-defaults" th:text="#{traderoute.times.defaults}">Standard</button>
-                    <button type="submit" class="btn btn--cta" data-testid="route-times-modal-submit" th:text="#{general.save}">Speichern</button>
+                    <button type="submit" class="btn btn--cta" id="route-times-save" data-testid="route-times-modal-submit" th:text="#{general.save}">Speichern</button>
                 </div>
             </form>
         </th:block>

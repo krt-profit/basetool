@@ -27,11 +27,12 @@ import {
     openShareDialog,
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
+import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
-import { countSavedRoutes, readRatings, readRouteChoices } from '/js/traderoute/route-reads.js';
+import { readRatings, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { pageButtons, sharedSource, unitSource } from '/js/traderoute/route-source.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
@@ -41,7 +42,7 @@ import { RouteView } from '/js/traderoute/route-view.js';
 import { storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
-/** @import { RouteSource } from '/js/traderoute/route-work.js' */
+/** @import { ComputedRoute, RouteSource } from '/js/traderoute/route-work.js' */
 
 /**
  * What the backend answers when the page opens its route.
@@ -66,9 +67,6 @@ const PLANNER = '/trade-routes';
 
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';
-
-/** The status of a route that is gone and of a code that opens nothing. */
-const NOT_FOUND = 404;
 
 /**
  * Finds a part of the page.
@@ -147,22 +145,24 @@ async function start() {
         window.location.assign(address);
     };
     const name = () => work.source?.name ?? '';
+    const withRoute = async (/** @type {(route: ComputedRoute) => void} */ use) => {
+        const { route } = (await view.storable()) ?? {};
+        if (route) use(route);
+    };
     /** @type {Record<string, () => void>} */
     const actions = {
-        save: async () => {
-            const route = view.shownRoute();
-            openSaveDialog(
-                route,
-                name(),
-                { saved: await countSavedRoutes(), limit: choices.limits.savedRoutes },
-                () => view.markSaved(route),
-            );
-        },
+        save: () =>
+            withRoute((route) =>
+                openSaveDialog(route, name(), choices.limits.savedRoutes, () =>
+                    view.markSaved(route),
+                ),
+            ),
         edit: () => toPlanner(PLANNER),
         ship: () => toPlanner(`${PLANNER}#ships`),
-        share: () => openShareDialog({ source: view.shownRoute() }, name()),
-        unit: () => openUnitDialog(view.shownRoute(), name(), null, () => {}),
+        share: () => withRoute((source) => openShareDialog({ source }, name())),
+        unit: () => withRoute((route) => openUnitDialog(route, name(), null, () => {})),
     };
+    let opened = false;
     let asked = window.location.hash.slice(1);
     const view = new RouteView(
         { status: part('route-status'), news: part('route-news'), result },
@@ -183,8 +183,8 @@ async function start() {
                 asked = '';
                 if (wanted) actions[wanted.id]?.();
             },
-            onRefused: ({ status }) => {
-                if (status !== NOT_FOUND) return false;
+            onRefused: ({ code }) => {
+                if (opened || code !== NOT_FOUND) return false;
                 showUnknown();
                 return true;
             },
@@ -200,6 +200,7 @@ async function start() {
     });
     await view.open(access.url, access.payload, (body) => {
         const { job, source, facts } = access.read(body);
+        opened = true;
         work.source = source;
         work.draft = draftOf(job.request);
         work.asked = draftOf(job.request);

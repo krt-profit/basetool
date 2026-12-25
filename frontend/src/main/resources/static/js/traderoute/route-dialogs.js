@@ -22,13 +22,14 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
-import { groupedCode, lookUpShareCode, shareLink } from '/js/kernel/krt-share-code.js';
+import { groupedCode, lookUpShareCode, NOT_FOUND, shareLink } from '/js/kernel/krt-share-code.js';
 import {
     showFrontendErrorToast,
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
+import { countSavedRoutes } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
@@ -83,21 +84,21 @@ function prefill(field, title) {
 }
 
 /**
- * Asks for a name and a note and saves a computed route.
+ * Asks for a name and a note and saves a computed route. The number of kept routes is a hint, which
+ * is left out when it cannot be read.
  *
  * @param {ComputedRoute} source the job result
  * @param {string} title the stop sequence, the suggested name
- * @param {{ saved: number, limit: number }} places how many routes the member has and may have
+ * @param {number} limit how many routes the member may have
  * @param {(route: SavedRoute) => void} onSaved hears of the saved route
  */
-export function openSaveDialog(source, title, { saved, limit }, onSaved) {
+export async function openSaveDialog(source, title, limit, onSaved) {
     const name = /** @type {HTMLInputElement} */ (element('route-save-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-save-note'));
     prefill(name, title);
     note.value = '';
     const count = element('route-save-count');
-    count.textContent = routeText('saved.places', saved, limit);
-    count.classList.toggle('text-warning', saved >= limit);
+    count.textContent = '';
     onSubmit('route-save-form', async (submitter) => {
         await krtFetch.write({
             method: 'POST',
@@ -113,6 +114,13 @@ export function openSaveDialog(source, title, { saved, limit }, onSaved) {
         });
     });
     krtModal.open('route-save-modal', { focus: name });
+    try {
+        const saved = await countSavedRoutes();
+        count.textContent = routeText('saved.places', saved, limit);
+        count.classList.toggle('text-warning', saved >= limit);
+    } catch (_ignored) {
+        return;
+    }
 }
 
 /**
@@ -182,7 +190,7 @@ export async function openUnitDialog(source, title, unitId, onAdded) {
  * @param {LabelledKind} kind the kind of route
  * @param {{ id: string, missionId?: string, name: string, note: string, labelVersion: number }} route
  *     the route, with its mission when it belongs to one
- * @param {() => void} onDone hears that the label changed or is out of date
+ * @param {() => void} onDone hears that the label changed
  */
 export function openRenameDialog(kind, route, onDone) {
     const name = /** @type {HTMLInputElement} */ (element('route-rename-name'));
@@ -212,13 +220,18 @@ export function openRenameDialog(kind, route, onDone) {
 }
 
 /**
- * Copies a text and says so.
+ * Copies a text and says so, or that the browser denies it.
  *
  * @param {string} text the text
  * @param {string} done the key of the text that confirms it
  */
 export async function copy(text, done) {
-    await navigator.clipboard.writeText(text);
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (_ignored) {
+        showFrontendErrorToast(routeText('copied.failed'));
+        return;
+    }
     showFrontendSuccessToast(routeText(done));
 }
 
@@ -250,7 +263,7 @@ export async function revokeShare(id, onRevoked) {
  *
  * @param {'saved' | 'unit'} kind the kind of route
  * @param {{ id: string, name: string, contentVersion: number }} route the route
- * @param {() => void} onDone hears that the route is gone or was changed meanwhile
+ * @param {() => void} onDone hears that the route is gone
  */
 export async function deleteRoute(kind, route, onDone) {
     const sure = await showKrtConfirm(
@@ -318,6 +331,18 @@ function showShare({ id, code }) {
 }
 
 /**
+ * Says why a code opens nothing.
+ *
+ * @param {{ status: number, code: string | null, message: string | null }} refusal the refusal
+ * @returns {string} the reason
+ */
+function whyClosed({ status, code, message }) {
+    if (status === TOO_MANY_REQUESTS) return routeText('code.tooMany');
+    if (code === NOT_FOUND) return routeText('code.unknown');
+    return message ?? routeText('code.failed');
+}
+
+/**
  * Lets a form with one code field open what the code stands for.
  *
  * @param {string} prefix what the ids of the form, its field and its message start with
@@ -332,9 +357,7 @@ export function bindCodeForm(prefix) {
             window.location.assign(found);
             return;
         }
-        problem.textContent = routeText(
-            found.status === TOO_MANY_REQUESTS ? 'code.tooMany' : 'code.unknown',
-        );
+        problem.textContent = whyClosed(found);
         problem.hidden = false;
         field.focus();
     });

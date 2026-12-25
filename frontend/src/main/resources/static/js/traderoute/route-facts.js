@@ -56,11 +56,14 @@ export function unitFacts(route) {
 /**
  * Lists the facts of a shared route.
  *
- * @param {{ code: string }} route the shared route
+ * @param {{ code: string, sharedAt: string }} route the shared route
  * @returns {[string, string][]} the name and the value of each fact
  */
-export function sharedFacts({ code }) {
-    return [[routeText('facts.code'), groupedCode(code)]];
+export function sharedFacts({ code, sharedAt }) {
+    return [
+        [routeText('facts.code'), groupedCode(code)],
+        [routeText('facts.sharedAt'), `${time(sharedAt)} (${age(sharedAt)})`],
+    ];
 }
 
 /**

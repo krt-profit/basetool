@@ -39,7 +39,7 @@ import {
     openShareDialog,
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
-import { countSavedRoutes, readDrives } from '/js/traderoute/route-reads.js';
+import { readDrives } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
 import { missionSource } from '/js/traderoute/route-source.js';
@@ -361,13 +361,7 @@ export class MissionRoutePanel {
         if (action === 'share') openShareDialog({ source: route }, name);
         if (action === 'unit') await openUnitDialog(route, name, null, () => {});
         if (action === 'save') {
-            const { savedRoutes } = this.ports.choices.limits;
-            openSaveDialog(
-                route,
-                name,
-                { saved: await countSavedRoutes(), limit: savedRoutes },
-                () => {},
-            );
+            await openSaveDialog(route, name, this.ports.choices.limits.savedRoutes, () => {});
         }
     }
 
@@ -458,9 +452,13 @@ export class MissionRoutePanel {
         if (found) await this.store(found.route, fleet?.map(({ unitId }) => unitId) ?? null);
     }
 
-    /** Stores the shown route as the mission's plan. */
+    /**
+     * Stores the shown route as the mission's plan. A route that had to be computed anew only shows,
+     * so that the manager sees it before it replaces the plan.
+     */
     async adopt() {
-        await this.store(this.view.shownRoute(), this.searched);
+        const storable = await this.view.storable();
+        if (storable && !storable.renewed) await this.store(storable.route, this.searched);
     }
 
     /**

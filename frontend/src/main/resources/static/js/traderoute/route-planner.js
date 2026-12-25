@@ -95,14 +95,15 @@ function pageOf(source) {
  * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a ship type
- * @property {(draft: RouteDraft) => void} keepForm remembers the form's last values
+ * @property {(draft: RouteDraft) => void} keepForm remembers the last values the member gave the form
+ *     for a route of their own
  * @property {(work: RouteWork) => void} keepWork remembers the working state of the tab
  * @property {() => Storage} storage opens the storage of the tab
- * @property {(view: RouteView, onSaved: SavedAs) => void} save saves the shown route
+ * @property {(view: RouteView, onSaved: SavedAs) => Promise<void>} save saves the shown route
  * @property {(conflict: Conflict) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
  *     of an update whose route changed or is gone
- * @property {(view: RouteView) => void} share shares the shown route
- * @property {(view: RouteView, onAdded: AddedToUnit) => void} toUnit adds the shown route to a unit
+ * @property {(view: RouteView) => Promise<void>} share shares the shown route
+ * @property {(view: RouteView, onAdded: AddedToUnit) => Promise<void>} toUnit adds the shown route to a unit
  * @property {(editor: RouteEditor, position: number) => void} insertStop lets the member choose a
  *     terminal for a further stop
  * @property {(editor: RouteEditor, trade: TradeAtStop) => void} markTrade asks how much of a trade
@@ -159,6 +160,7 @@ export class RoutePlanner {
             follow: ports.follow,
             ratings: ports.ratings,
             editor: this.editor,
+            restart: () => this.restart(),
             onDrawn: () => {
                 this.renderChanged();
                 this.begin?.render();
@@ -300,9 +302,14 @@ export class RoutePlanner {
         });
     }
 
-    /** Writes the shown route back to its source (REQ-TRADE-067, REQ-TRADE-106). */
+    /**
+     * Writes the shown route back to its source (REQ-TRADE-067, REQ-TRADE-106). A route that had to be
+     * planned anew only shows, so that the member sees its deviations before they replace the source.
+     */
     async update() {
-        await updateSource(this.work, this.view.shownRoute(), {
+        const storable = await this.view.storable();
+        if (!storable || storable.renewed) return;
+        await updateSource(this.work, storable.route, {
             fetch: this.ports.fetch,
             onStored: () => {
                 this.renderSource();
@@ -333,26 +340,31 @@ export class RoutePlanner {
      *
      * @param {'saved' | 'unit'} kind the kind of route
      * @param {string} id the route
+     * @param {() => void} [onOpened] hears that the backend opened it
      */
-    async openStored(kind, id) {
+    async openStored(kind, id, onOpened) {
         await this.open(
             `/api/proxy/trade-routes/${kind}/${id}/open`,
             undefined,
-            ({ job, route }) => ({
-                job,
-                source: SOURCE_OF[kind](route, { jobId: job.id, routeIndex: 0 }),
-            }),
+            ({ job, route }) => {
+                onOpened?.();
+                return {
+                    job,
+                    source: SOURCE_OF[kind](route, { jobId: job.id, routeIndex: 0 }),
+                };
+            },
         );
     }
 
     /**
-     * Takes a change of the form.
+     * Takes a change of the form. The request of an opened route does not become the one the member
+     * starts their next route with.
      *
      * @param {RouteDraft} draft the changed draft
      */
     takeDraft(draft) {
         this.work.draft = draft;
-        this.ports.keepForm(draft);
+        if (this.work.source === null) this.ports.keepForm(draft);
         this.view.keep();
         this.renderChanged();
     }
@@ -367,11 +379,29 @@ export class RoutePlanner {
     /** Searches routes for the request of the form. */
     async search() {
         if (this.showGap() || !(await this.mayDiscard())) return;
-        const asked = structuredClone(this.work.draft);
-        if (!(await this.view.ask('search', asked))) return;
-        this.work.asked = asked;
-        this.view.keep();
-        this.renderChanged();
+        await this.find(structuredClone(this.work.draft));
+    }
+
+    /**
+     * Searches routes. What they answer is no stored route any more.
+     *
+     * @param {RouteDraft} asked the request
+     */
+    async find(asked) {
+        await this.view.ask('search', asked, () => {
+            this.work.asked = asked;
+            this.work.source = null;
+            this.renderSource();
+        });
+    }
+
+    /** Asks once more for the job of the kept working state, which came to nothing. */
+    async restart() {
+        const { source, built, asked, job } = this.work;
+        if ((source?.kind === 'saved' || source?.kind === 'unit') && source.id) {
+            await this.openStored(source.kind, source.id);
+        } else if (built) await this.connect(built);
+        else await this.find(asked ?? draftOf(job?.request));
     }
 
     /**
@@ -380,28 +410,42 @@ export class RoutePlanner {
      */
     async build() {
         const { work } = this;
-        const { startTerminalId, endTerminalId } = work.draft;
+        const { startTerminalId } = work.draft;
         if (!startTerminalId) {
             this.form.askForStart(routeText('missing.start'));
             return;
         }
         if (this.showGap(['terminals']) || !(await this.mayDiscard(true))) return;
         const built = structuredClone(work.draft);
-        if (endTerminalId) {
-            const stops = [startTerminalId, endTerminalId].map((terminalId) => ({
-                terminalId,
-                pinned: true,
-            }));
-            const edit = { request: built, stops };
-            if (!(await this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }))) return;
-            work.asked = built;
-            work.built = built;
-            work.source = null;
-        } else {
-            this.view.jobs.leave();
-            this.editor.leave();
-            startBuilding(work, built);
+        if (built.endTerminalId) {
+            await this.connect(built);
+            return;
         }
+        this.view.jobs.leave();
+        this.editor.leave();
+        startBuilding(work, built);
+        this.showBuilt();
+    }
+
+    /**
+     * Makes the first route of a build from its start and its end.
+     *
+     * @param {RouteDraft} built the request with both terminals
+     */
+    async connect(built) {
+        const { startTerminalId, endTerminalId } = built;
+        const stops = [startTerminalId, endTerminalId].map((terminalId) => ({
+            terminalId,
+            pinned: true,
+        }));
+        const edit = { request: built, stops };
+        if (!(await this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }))) return;
+        Object.assign(this.work, { asked: built, built, source: null });
+        this.showBuilt();
+    }
+
+    /** Shows the working state of a route the member builds. */
+    showBuilt() {
         this.renderSource();
         this.view.keep();
         this.view.render();

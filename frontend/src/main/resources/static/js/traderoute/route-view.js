@@ -23,14 +23,18 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { patchHtml } from '/js/kernel/krt-patch.js';
+import { pressHolds, pressSettled } from '/js/kernel/krt-press.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { time } from '/js/traderoute/route-format.js';
-import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
+import { isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { routeCard, routeTabs } from '/js/traderoute/route-result.js';
 import {
     jobStatus,
     openedStatus,
     refusalStatus,
+    refusalText,
     workingStatus,
 } from '/js/traderoute/route-status.js';
 import { stopIndex } from '/js/traderoute/route-stop-index.js';
@@ -69,6 +73,7 @@ const TICK = 1_000;
  * @property {() => void} follow marks the stop at the top of the timeline after a redraw
  * @property {RouteRatingPorts} ratings reads and takes the member's reports
  * @property {RouteEditor} [editor] edits the routes, left out where nobody does
+ * @property {() => Promise<unknown>} [restart] asks for the job of a kept working state once more
  * @property {() => PlannedShip[]} [fleet] names the ships of the shown route, left out where the
  *     choices name them
  * @property {() => void} [onDrawn] hears that the result was drawn
@@ -90,7 +95,11 @@ export class RouteView {
         this.work = work;
         this.ports = ports;
         /** Asks for the last job once more. */
-        this.again = () => {};
+        this.again = () => ports.restart?.();
+        /** Settles once the job that was asked for last ended: whether it found a route. */
+        this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
+        /** Whether the result waits for a press on it to end. */
+        this.held = false;
         this.ticking = /** @type {number | null} */ (null);
         this.ratings = new RouteRatings(parts.result, choices, ports.ratings, () =>
             this.renderResult(),
@@ -106,6 +115,7 @@ export class RouteView {
         this.bind();
         this.render();
         if (work.job?.id && !isEnded(work.job)) this.jobs.follow(work.job.id);
+        else this.hintAtNewerData();
     }
 
     /** Hears the buttons of the status line and the result. */
@@ -181,12 +191,17 @@ export class RouteView {
      *
      * @param {string} kind the kind of job as its address names it
      * @param {unknown} payload the body of the request
+     * @param {() => void} [onStarted] hears that it runs, before its result shows
      * @returns {Promise<boolean>} whether it runs
      */
-    async ask(kind, payload) {
-        this.again = () => this.ask(kind, payload);
+    async ask(kind, payload, onStarted) {
+        this.again = () => this.ask(kind, payload, onStarted);
         this.showStarting();
-        return this.jobs.start(kind, payload);
+        this.expectEnd();
+        return this.jobs.startAt(jobsUrl(kind), payload, (job) => {
+            onStarted?.();
+            return job;
+        });
     }
 
     /**
@@ -195,32 +210,49 @@ export class RouteView {
      * @param {string} url where the route is opened
      * @param {unknown} payload the body of the request
      * @param {(body: any) => RouteJob} read takes the answer and returns its job
-     * @returns {Promise<void>} settles once the job runs or was refused
+     * @returns {Promise<boolean>} settles once the job ended or was refused: whether it found a
+     *     route
      */
     async open(url, payload, read) {
         this.again = () => this.open(url, payload, read);
         this.showStarting();
+        const { promise } = this.expectEnd();
         await this.jobs.startAt(url, payload, read);
+        return promise;
+    }
+
+    /**
+     * Waits for the end of the job that is asked for now. Whoever waits for an earlier one hears that
+     * it found nothing.
+     *
+     * @returns {PromiseWithResolvers<boolean>} the end
+     */
+    expectEnd() {
+        this.ended.resolve(false);
+        this.ended = Promise.withResolvers();
+        return this.ended;
     }
 
     /** Plans the cargo of the shown route anew on the current data (REQ-TRADE-008). */
-    async recheck() {
-        const route = this.routes()[this.work.shown];
-        if (!route) return;
-        if (this.ports.editor) {
-            this.ports.editor.ask({ what: 'checked' });
-            return;
-        }
-        const stops = (route.stops ?? []).slice(0, route.roundTrip ? -1 : undefined);
-        await this.ask('replan', {
-            edit: {
-                base: this.shownRoute(),
-                stops: stops.map(({ terminalId, pinned }) => ({ terminalId, pinned })),
-                marks: route.marks ?? [],
-                removedTerminalIds: route.removedTerminalIds ?? [],
-            },
-            mode: 'REPLAN',
-        });
+    recheck() {
+        if (this.routes().length === 0) return;
+        if (this.ports.editor) this.ports.editor.ask({ what: 'checked' });
+        else this.again();
+    }
+
+    /**
+     * Makes sure that the shown route can be stored or shared. The cargo of one whose job expired is
+     * planned anew first, which shows its deviations (REQ-TRADE-050).
+     *
+     * @returns {Promise<{ route: ComputedRoute, renewed: boolean } | null>} the route and whether it
+     *     was planned anew, or null when that failed
+     */
+    async storable() {
+        const route = this.shownRoute();
+        if (await isHeld(this.ports.fetch, route.jobId)) return { route, renewed: false };
+        const { editor } = this.ports;
+        const found = await (editor ? editor.renew() : this.again());
+        return found ? { route: this.shownRoute(), renewed: true } : null;
     }
 
     /**
@@ -242,6 +274,7 @@ export class RouteView {
         this.parts.news.hidden = true;
         this.keep();
         this.render();
+        if (isEnded(job)) this.ended.resolve(this.routes().length > 0);
     }
 
     /**
@@ -316,7 +349,7 @@ export class RouteView {
         const { status } = this.parts;
         status.className = `alert alert-${tint} route-status`;
         status.hidden = false;
-        krtHtml.set(status, markup);
+        patchHtml(status, markup);
     }
 
     /** Says that a job is asked for. */
@@ -343,14 +376,22 @@ export class RouteView {
     }
 
     /**
-     * Says why a job did not start.
+     * Says why a job did not start. The status line stays with a job that still runs.
      *
      * @param {JobRefusal} refusal the refusal
      */
     showRefusal(refusal) {
+        this.ended.resolve(false);
         if (this.ports.onRefused?.(refusal)) return;
+        const { shortSearchStops } = this.choices.limits;
+        const { job } = this.work;
+        if (job && !isEnded(job)) {
+            showFrontendErrorToast(refusalText(refusal, shortSearchStops));
+            this.renderStatus();
+            return;
+        }
         this.stopTicking();
-        this.showStatus('danger', refusalStatus(refusal, this.choices.limits.shortSearchStops));
+        this.showStatus('danger', refusalStatus(refusal, shortSearchStops));
     }
 
     /** Says that the followed job is gone. */
@@ -359,6 +400,14 @@ export class RouteView {
         if (job && !isEnded(job)) this.work.job = { ...job, status: 'ABORTED' };
         this.keep();
         this.render();
+        this.ended.resolve(false);
+    }
+
+    /** Says that newer prices are there when a kept result comes from other data. */
+    hintAtNewerData() {
+        const { job } = stateOf(this.work) ?? {};
+        const version = job?.result?.dataVersion;
+        if (version && version !== this.choices.dataVersion) this.showNews();
     }
 
     /** Says that newer prices are there, once a result shows (REQ-TRADE-008). */
@@ -369,14 +418,31 @@ export class RouteView {
         news.hidden = false;
         krtHtml.set(
             news,
-            krtHtml`<span>${routeText('news', time(job.createdAt))}</span><button type="button" class="btn btn-outline" data-route-check>${routeText(
+            krtHtml`<span>${routeText('news', time(job.result?.dataAt))}</span><button type="button" class="btn btn-outline" data-route-check>${routeText(
                 'news.check',
             )}</button>`,
         );
     }
 
-    /** Draws the shown route with its tabs, or why there is none. */
+    /**
+     * Draws the result, after a press on it ended: a control that is replaced under the pointer
+     * hears no click (REQ-FE-038).
+     */
     renderResult() {
+        if (!pressHolds(this.parts.result)) {
+            this.drawResult();
+            return;
+        }
+        if (this.held) return;
+        this.held = true;
+        pressSettled(this.parts.result).then(() => {
+            this.held = false;
+            this.drawResult();
+        });
+    }
+
+    /** Draws the shown route with its tabs, or why there is none. */
+    drawResult() {
         const { result } = this.parts;
         const { shown } = this.work;
         const { job } = stateOf(this.work) ?? {};
@@ -384,7 +450,7 @@ export class RouteView {
         result.hidden = this.work.built !== null && routes.length === 0;
         if (!job || routes.length === 0) {
             const text = !job ? 'result.empty' : isEnded(job) ? 'result.none' : 'result.running';
-            krtHtml.set(
+            patchHtml(
                 result,
                 krtHtml`<div class="card route-empty"><p>${routeText(text)}</p></div>`,
             );
@@ -393,10 +459,11 @@ export class RouteView {
         }
         const route = routes[shown];
         const { editor } = this.ports;
+        const tabs = routeTabs(routes, shown, editor?.edited(), this.work.built !== null);
         this.keepFocus(() =>
-            krtHtml.set(
+            patchHtml(
                 result,
-                krtHtml`${routeTabs(routes, shown, editor?.edited(), this.work.built !== null)}${stopIndex(route)}${routeCard(
+                krtHtml`${tabs}${stopIndex(route)}${routeCard(
                     {
                         route,
                         job,
@@ -406,6 +473,7 @@ export class RouteView {
                         fleet: this.ports.fleet?.(),
                     },
                     this.ports.buttons(this.work),
+                    tabs && shown,
                 )}`,
             ),
         );

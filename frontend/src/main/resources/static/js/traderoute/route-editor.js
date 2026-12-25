@@ -25,6 +25,7 @@ import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { jobStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { sameDraft } from '/js/traderoute/route-request.js';
 import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
+import { renewalDeviations, withoutBase } from '/js/traderoute/route-renewal.js';
 import {
     accepting,
     editStops,
@@ -35,7 +36,7 @@ import {
     without,
 } from '/js/traderoute/route-stops.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { stateOf } from '/js/traderoute/route-work.js';
+import { computedRoute, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { EditStep } from '/js/traderoute/route-history.js' */
@@ -82,13 +83,14 @@ const HOW_OF_MODE = /** @type {const} */ ({
  */
 
 /**
- * A running edit.
+ * A running edit. `before` is the route a re-plan without a base replaces.
  *
  * @typedef {EditAsk & {
  *     edit: EditBody,
  *     tab: number,
  *     asked: RouteDraft | null,
  *     job: RouteJob | null,
+ *     before: Route | null,
  *     again: () => void,
  *     done: (stepped: boolean) => void,
  * }} PendingEdit
@@ -458,16 +460,14 @@ export class RouteEditor {
     /**
      * Names the shown route for a job that starts from it.
      *
-     * @returns {{ edit: EditBody, renewed?: EditBody }} the route with its base, and without it for a
+     * @returns {{ edit: EditBody, renewed: EditBody }} the route with its base, and without it for a
      *     base that expired
      */
     basis() {
-        const { job, index, asked } = this.state();
-        const { marks = [], removedTerminalIds = [] } = this.route();
-        const stops = editStops(this.route());
+        const state = this.state();
         return {
-            edit: { base: { jobId: job.id, routeIndex: index }, stops },
-            renewed: asked ? { request: asked, stops, marks, removedTerminalIds } : undefined,
+            edit: { base: computedRoute(state), stops: editStops(this.route()) },
+            renewed: withoutBase(state),
         };
     }
 
@@ -485,33 +485,60 @@ export class RouteEditor {
     }
 
     /**
-     * Asks for an edit of the shown route. A running one of an earlier press is given up.
+     * Asks for an edit of the shown route.
      *
      * @param {EditAsk} ask the edit
      * @returns {Promise<boolean>} settles once it ended: whether it became a step
      */
     ask(ask) {
+        const state = stateOf(this.work);
+        const { request, stops, marks } = ask;
+        return this.run(
+            ask,
+            {
+                base: state ? computedRoute(state) : undefined,
+                request,
+                stops: stops ?? editStops(this.route()),
+                marks,
+            },
+            { before: null, again: () => this.ask(ask) },
+        );
+    }
+
+    /**
+     * Plans the cargo of the shown stops anew without the job of the route, which cannot be read any
+     * more (REQ-TRADE-050).
+     *
+     * @returns {Promise<boolean>} settles once it ended: whether it became a step
+     */
+    renew() {
+        return this.run({ what: 'renewed' }, withoutBase(this.state()), {
+            before: this.route(),
+            again: () => this.renew(),
+        });
+    }
+
+    /**
+     * Runs an edit. A running one of an earlier press is given up.
+     *
+     * @param {EditAsk} ask the edit
+     * @param {EditBody} edit what its body names
+     * @param {Pick<PendingEdit, 'before' | 'again'>} about what it replaces and how to ask again
+     * @returns {Promise<boolean>} settles once it ended: whether it became a step
+     */
+    run(ask, edit, about) {
         this.leave();
         /** @type {PromiseWithResolvers<boolean>} */
         const ended = Promise.withResolvers();
-        const state = stateOf(this.work);
-        const asked = state?.asked ?? null;
-        const { kind = 'replan', mode = 'REPLAN', taken = [], request, stops, marks } = ask;
-        /** @type {EditBody} */
-        const edit = {
-            base: state ? { jobId: state.job.id, routeIndex: state.index } : undefined,
-            request,
-            stops: stops ?? editStops(this.route()),
-            marks,
-        };
+        const { kind = 'replan', mode = 'REPLAN', taken = [] } = ask;
         this.pending = {
             ...ask,
+            ...about,
             kind,
             edit,
             tab: this.work.shown,
-            asked: request ?? asked,
+            asked: edit.request ?? stateOf(this.work)?.asked ?? null,
             job: null,
-            again: () => this.ask(ask),
             done: ended.resolve,
         };
         this.ports.onWaiting();
@@ -528,15 +555,11 @@ export class RouteEditor {
     refuse(refusal) {
         const { pending } = this;
         if (!pending) return;
-        const { edit, asked } = pending;
-        if (refusal.code === JOB_EXPIRED && edit.base && asked) {
-            const { marks = [], removedTerminalIds = [] } = this.route();
-            pending.edit = {
-                request: asked,
-                stops: edit.stops,
-                marks: edit.marks ?? marks,
-                removedTerminalIds,
-            };
+        const { edit } = pending;
+        if (refusal.code === JOB_EXPIRED && edit.base) {
+            pending.edit = withoutBase(this.state(), edit);
+            pending.asked = pending.edit.request ?? null;
+            pending.before = this.route();
             pending.kind = 'replan';
             pending.mode = 'REPLAN';
             pending.what = 'renewed';
@@ -546,6 +569,7 @@ export class RouteEditor {
         this.settle(false);
         this.ports.onRefused(refusal, pending.again);
     }
+
     /**
      * Takes a state of the running edit's job.
      *
@@ -566,7 +590,15 @@ export class RouteEditor {
             return;
         }
         this.history(pending.tab).add({
-            job,
+            job: pending.before
+                ? {
+                      ...job,
+                      result: {
+                          ...job.result,
+                          deviations: renewalDeviations(pending.before, route),
+                      },
+                  }
+                : job,
             index: 0,
             asked: pending.asked,
             what: this.nameOfStep(pending, route),

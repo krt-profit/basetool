@@ -25,7 +25,7 @@ import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { availabilityOf } from '/js/traderoute/rating-objects.js';
 import { sendReports } from '/js/traderoute/rating-report.js';
 import { decimal, money } from '/js/traderoute/route-format.js';
-import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
+import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { boughtAt, crowdedOut } from '/js/traderoute/route-marks.js';
 import { refusalStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { canInsert, editStops } from '/js/traderoute/route-stops.js';
@@ -70,8 +70,15 @@ export class MarkDialog {
         this.jobs = new RouteJobs({
             ...ports,
             onJob: (job) => this.take(job),
-            onRefused: (refusal) =>
-                this.showStatus(refusalStatus(refusal, editor.choices.limits.shortSearchStops)),
+            onRefused: (refusal) => {
+                if (refusal.code === JOB_EXPIRED) {
+                    // Without the plan of the route the ways would count its holds as empty.
+                    krtModal.close(OTHER_WAY);
+                    void editor.renew();
+                    return;
+                }
+                this.showStatus(refusalStatus(refusal, editor.choices.limits.shortSearchStops));
+            },
             onLost: () => this.showStatus(krtHtml`${routeText('status.ABORTED')}`),
         });
         const list = markPart('route-other-way-list');

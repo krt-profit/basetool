@@ -72,7 +72,7 @@ export function missionView(status, result, choices, ports) {
  * @param {string} url where the job starts
  * @param {unknown} payload the body of the request
  * @param {RouteSource | null} [source] the mission route the job is about
- * @returns {Promise<void>} settles once the job runs or was refused
+ * @returns {Promise<boolean>} settles once the job ended or was refused: whether it found a route
  */
 export function showComputed(view, url, payload, source = null) {
     return view.open(url, payload, (job) => {

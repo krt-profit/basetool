@@ -174,14 +174,19 @@ function convoyTable(source) {
  *
  * @param {TimelineSource} source what the route is drawn from
  * @param {RouteButton[]} buttons what the member can do with it, the main action first
+ * @param {number | null} [tab] the position of its tab, null without tabs
  * @returns {KrtHtml} the card with figures, warnings, convoy and timeline
  */
-export function routeCard(source, buttons) {
+export function routeCard(source, buttons, tab = null) {
     const { route, job, choices, editing } = source;
     const ships = job.ships ?? [];
     const warnings = warningsOf(route, job, choices);
     const deviations = job.result?.deviations;
-    return krtHtml`<article class="card route-card" id="route-card" tabindex="-1" aria-labelledby="route-card-title">
+    return krtHtml`<section class="card route-card" id="route-card" tabindex="-1"${
+        tab === null
+            ? krtHtml` aria-labelledby="route-card-title"`
+            : krtHtml` role="tabpanel" aria-labelledby="route-tab-${tab}"`
+    }>
         <div class="card-head"><div><h3 class="card-title route-card__title" id="route-card-title">${route.title}</h3><p class="text-muted">${
             ships.length > 1 ? routeText('convoy', ships.length) : shipLabel(source, 0)
         }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p></div>
@@ -208,5 +213,5 @@ export function routeCard(source, buttons) {
         <h3 class="section-title">${routeText('timeline')}</h3>
         ${editing?.pins}
         ${timeline(source)}
-    </article>`;
+    </section>`;
 }

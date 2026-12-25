@@ -24,6 +24,14 @@
 /** The address of the route jobs. */
 const JOBS = '/api/proxy/trade-routes/jobs';
 
+/**
+ * Names the address that starts a kind of job.
+ *
+ * @param {string} kind the kind, such as `search`
+ * @returns {string} the address
+ */
+export const jobsUrl = (kind) => `${JOBS}/${kind}`;
+
 /** After how many milliseconds without a signal the page asks by itself. */
 export const ASK_AFTER = 2_000;
 
@@ -32,6 +40,9 @@ const PATIENCE = 5;
 
 /** The refusal of a job that cannot be read any more. */
 export const JOB_EXPIRED = 'TRADE_ROUTE_JOB_EXPIRED';
+
+/** The HTTP status of a job that cannot be read any more. */
+const GONE = 404;
 
 /** The statuses of a job that still changes. */
 const OPEN = ['QUEUED', 'RUNNING'];
@@ -68,6 +79,22 @@ export function isEnded({ status }) {
     return !OPEN.includes(status ?? '');
 }
 
+/**
+ * Whether the backend still holds a job, which storing or sharing its route needs.
+ *
+ * @param {Pick<KrtFetchApi, 'getJson'>} fetch the requests
+ * @param {string} jobId the job
+ * @returns {Promise<boolean>} false for a job that is gone; a read that fails otherwise says nothing
+ */
+export async function isHeld(fetch, jobId) {
+    try {
+        await fetch.getJson(`${JOBS}/${jobId}`);
+        return true;
+    } catch (error) {
+        return /** @type {{ status?: number }} */ (error).status !== GONE;
+    }
+}
+
 /** Follows one job at a time. */
 export class RouteJobs {
     /** @param {JobPorts} ports what the follower works with */
@@ -90,11 +117,12 @@ export class RouteJobs {
      * @returns {Promise<boolean>} whether it started
      */
     async start(kind, payload) {
-        return this.startAt(`${JOBS}/${kind}`, payload, (body) => body);
+        return this.startAt(jobsUrl(kind), payload, (body) => body);
     }
 
     /**
-     * Starts the job an address answers with and follows it.
+     * Starts the job an address answers with and follows it. A refusal leaves the page with the job
+     * it followed before.
      *
      * @param {string} url the address
      * @param {unknown} payload the request
@@ -102,6 +130,7 @@ export class RouteJobs {
      * @returns {Promise<boolean>} whether it started
      */
     async startAt(url, payload, jobOf) {
+        const { followed } = this;
         this.leave();
         const { turn } = this;
         /** @type {JobRefusal} */
@@ -126,6 +155,7 @@ export class RouteJobs {
         });
         if (turn !== this.turn) return false;
         if (!answer.ok) {
+            if (followed !== null) this.follow(followed);
             this.ports.onRefused(refusal);
             return false;
         }
@@ -206,7 +236,7 @@ export class RouteJobs {
      */
     failed(jobId, status) {
         this.failures += 1;
-        if (status === 404 || this.failures > PATIENCE) {
+        if (status === GONE || this.failures > PATIENCE) {
             this.leave();
             this.ports.onLost(jobId);
         } else this.plan();

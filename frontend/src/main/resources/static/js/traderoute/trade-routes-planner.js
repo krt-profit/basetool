@@ -122,23 +122,18 @@ function bindRequestBox(collapsed) {
 }
 
 /**
- * Asks how many routes the member keeps and opens the dialog that saves the shown one.
+ * Opens the dialog that saves the shown route.
  *
  * @param {RouteView} view the result
  * @param {SavedAs} onSaved hears of the saved route
  */
 async function save(view, onSaved) {
-    const route = view.shownRoute();
-    const saved = await countSavedRoutes();
-    openSaveDialog(
-        route,
-        view.title(),
-        { saved, limit: view.choices.limits.savedRoutes },
-        (stored) => {
-            onSaved(stored, route);
-            showSavedCount();
-        },
-    );
+    const { route } = (await view.storable()) ?? {};
+    if (!route) return;
+    openSaveDialog(route, view.title(), view.choices.limits.savedRoutes, (stored) => {
+        onSaved(stored, route);
+        showSavedCount();
+    });
 }
 
 /**
@@ -146,8 +141,9 @@ async function save(view, onSaved) {
  *
  * @param {RouteView} view the result
  */
-function share(view) {
-    openShareDialog({ source: view.shownRoute() }, view.work.source?.name ?? view.title());
+async function share(view) {
+    const { route } = (await view.storable()) ?? {};
+    if (route) openShareDialog({ source: route }, view.work.source?.name ?? view.title());
 }
 
 /**
@@ -156,10 +152,11 @@ function share(view) {
  * @param {RouteView} view the result
  * @param {AddedToUnit} onAdded hears of the unit route
  */
-function toUnit(view, onAdded) {
-    const route = view.shownRoute();
+async function toUnit(view, onAdded) {
+    const { route } = (await view.storable()) ?? {};
+    if (!route) return;
     const { source } = view.work;
-    openUnitDialog(route, source?.name ?? view.title(), source?.unitId ?? null, (added) =>
+    await openUnitDialog(route, source?.name ?? view.title(), source?.unitId ?? null, (added) =>
         onAdded(added, route),
     );
 }
@@ -189,6 +186,12 @@ function dialogsOf(editor) {
     return dialogs;
 }
 
+/** Takes the opened route out of the address, so a reload shows the working state of the tab. */
+function forgetSavedRoute() {
+    const { pathname, hash } = window.location;
+    window.history.replaceState(window.history.state, '', pathname + hash);
+}
+
 /** Reads the choices and starts the planner, or offers to try again. */
 async function start() {
     const page = part('route-planner');
@@ -209,7 +212,6 @@ async function start() {
     const result = part('route-result');
     const { savedRoute, liveSyncTopic } = page.dataset;
     const work = startingWork(choices.limits.historySteps);
-    const opening = savedRoute && work.source?.id !== savedRoute;
     const collapse = bindRequestBox(
         window.location.hash !== SHIPS && (Boolean(savedRoute) || work.job !== null),
     );
@@ -270,9 +272,7 @@ async function start() {
         onData: () => planner.view.showNews(),
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
-    if (opening) {
-        planner.openStored('saved', savedRoute);
-    }
+    if (savedRoute) planner.openStored('saved', savedRoute, forgetSavedRoute);
 }
 
 part('route-code').addEventListener('click', openCodeDialog);

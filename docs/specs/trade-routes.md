@@ -164,6 +164,11 @@ the recheck runs on the member's click.
 
 - [ ] A price sync during an open route shows the hint without changing the route.
 
+A result names the time its data version was first read (`dataAt`, REQ-TRADE-074). A result that a
+page restores from an older data version shows the hint at once.
+
+**Enforced by (the restored result):** `RouteDataKeeperTest`, `:frontend:testRoutePlannerJs`
+
 ### Travel and loading time
 
 The model is recorded in [ADR-0471](../adr/0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md).
@@ -388,8 +393,11 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 - [x] A type with explicit values counts with them; values outside the bounds, or on a hangar ship,
   are refused.
 
-**Enforced by (the ship list without loadouts):** `RouteRequestValidationTest`,
-`RouteShipResolverTest`, `StoredQuantumDriveCatalogueTest`
+The choices name the hold and how well the drive is known for the active, the default and every
+stored loadout of a hangar ship; the form shows and judges the ship by the loadout picked.
+
+**Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
+`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
@@ -1228,8 +1236,13 @@ of a saved, unit or mission route is in the sections of those routes.
 
 - [x] An edit on an expired base re-plans without a base and shows neither a diff nor a kept plan.
 - [x] A kept plan after several steps is computed from the last step's own full plan.
+- [x] Checking, saving or sharing a route whose job has expired plans it anew first.
 
-**Enforced by:** `RouteReplanTest`
+The request of the shown route counts, not what the form says meanwhile. The other ways for a trade
+need the plan itself, so they wait until the route is planned anew.
+
+**Enforced by:** `RouteReplanTest`, `:frontend:testRoutePlannerJs`,
+`:frontend:testRouteStoredPageJs`
 
 #### REQ-TRADE-051 — A re-planned step shows its diff to the plan before it
 
@@ -1707,6 +1720,11 @@ label is in both message bundles. Phone means up to 768 px.
 - [x] A `503` for the long slot shows the wait from `Retry-After`; a waiting long job shows its
   queue position.
 
+A refused search leaves the one that runs on the page. The counted seconds are not announced, and a
+new state changes only what differs, so the focus and opened parts stay (REQ-FE-038).
+
+**Enforced by:** `:frontend:testRouteResultJs`, `:frontend:testRoutePlannerJs`
+
 #### REQ-TRADE-075 — The result shows tabs, a route card, key figures and warnings
 
 - Tabs "Beste Route", "Alternative 1…4", each with aUEC/h, duration and stop count; on phones only
@@ -2109,7 +2127,7 @@ calls the same `sharing.api.ShareLookup`. A malformed code spends a call and ans
 - [x] A recipient's saved copy stays after the share is revoked.
 
 `POST /api/v1/trade-routes/shared/open` takes the code in its body, spends one lookup
-(REQ-TRADE-090) and answers with the route's name and a job. A loadout's code answers there like an
+(REQ-TRADE-090) and answers with the route's name, when it was shared and a job. A loadout's code answers there like an
 unknown one.
 
 **Enforced by:** `SharedRoutesControllerTest`, `SharedRouteServiceTest`, `SharedRouteOpeningTest`
@@ -2790,6 +2808,8 @@ spec).
 - [x] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
 - [x] Correcting a report on the same day leaves the aggregates of the hour as they are, member count
   included.
+- [x] Of two reports of one member and day that meet on one place (REQ-TRADE-117), the newest value
+  of up to the last full hour counts until the next one.
 
 **Enforced by:** `StopRatingServiceTest`, `RouteDataKeeperTest`
 
@@ -2806,8 +2826,10 @@ spec).
 
 - [x] A danger threshold of 3 excludes both terminals of a place with danger 3.5 from 3 members.
 - [x] An availability threshold removes only the one commodity side, not the terminal.
+- [x] The form offers exactly the limits a request may name.
 
-**Enforced by:** `TerminalRulesTest`, `RouteMarketTest`
+**Enforced by:** `TerminalRulesTest`, `RouteMarketTest`, `RouteChoicesTest`,
+`:frontend:testRouteFormJs`
 
 ### Rating surfaces
 
@@ -3414,7 +3436,8 @@ jobs themselves
 - The navigation group "Handel" shows none of the route tool's pages, the quick access included;
   the mission page shows no tab "Routen"; no running-flight bar shows.
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
-  eingeschaltet." with "Zurück zur Basis", as the supply surface does.
+  eingeschaltet." with "Zurück zur Basis", as the supply surface does. While the state cannot be
+  read, the navigation hides the pages, and their addresses show the outage page.
 - Stored routes, shares, reports, flights and the history stay; switching on shows them again.
 - Measuring on the starmap (REQ-MAP-007) is no route-tool surface and works whatever the switch.
 - "Auf der Sternenkarte", the small maps and the ratings on the starmap are missing. A starmap link

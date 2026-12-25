@@ -1,0 +1,181 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of the page behind a share code and of its dialogs (REQ-TRADE-091, REQ-TRADE-110). */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { job, route, stop } from './route-harness.mjs';
+import { openPage, READS, settle } from './route-page.mjs';
+
+const ROUTES = '/api/proxy/trade-routes';
+const OPEN = `POST ${ROUTES}/shared/open`;
+const LOOKUP = 'POST /api/proxy/share-codes/lookup';
+const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
+
+/** Counts the openings, each of which gets a job of its own. */
+function opening() {
+    let count = 0;
+    return () => {
+        count += 1;
+        return {
+            status: 202,
+            body: {
+                name: 'Shared gold',
+                code: 'ABCDEFGH',
+                sharedAt: '2026-01-01T10:00:00Z',
+                job: job([route([stop('a', []), stop('b', [])])], { id: `open${count}` }),
+            },
+        };
+    };
+}
+
+/** Opens the page of a shared route. */
+const sharedPage = (answers) =>
+    openPage({
+        templates: ['stored-route', 'fragments/route-dialogs'],
+        entry: 'trade-route-page',
+        root: 'route-stored',
+        data: { code: 'ABCDEFGH' },
+        answers: { ...READS, [OPEN]: opening(), ...answers },
+    });
+
+const isUnknown = ({ document }) => !document.getElementById('route-unknown').hidden;
+
+test('a revoked code says so', async () => {
+    const page = await sharedPage({ [OPEN]: () => ({ status: 404, body: { code: 'NOT_FOUND' } }) });
+    assert.equal(isUnknown(page), true);
+});
+
+test('a switched-off tool is not a revoked code', async () => {
+    const page = await sharedPage({
+        [OPEN]: () => ({ status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } }),
+    });
+    assert.equal(isUnknown(page), false);
+    assert.match(page.document.getElementById('route-status').textContent, /off/);
+});
+
+test('the page says when the route was shared', async () => {
+    const page = await sharedPage();
+    assert.match(page.document.getElementById('route-facts').textContent, /facts\.sharedAt/);
+});
+
+test('an expired route is opened anew before it is saved', async () => {
+    const page = await sharedPage({
+        [`GET ${ROUTES}/jobs/open1`]: () => EXPIRED,
+        [`POST ${ROUTES}/saved`]: () => ({ body: {} }),
+    });
+    await page.press('[data-route-action="save"]');
+
+    assert.equal(page.asked(OPEN).length, 2);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+    page.document.getElementById('route-save-form').fire('submit', { submitter: null });
+    await settle();
+    assert.equal(page.asked(`POST ${ROUTES}/saved`)[0].payload.source.jobId, 'open2');
+});
+
+test('a route revoked while it shows stays on the page', async () => {
+    const open = opening();
+    let revoked = false;
+    const page = await sharedPage({
+        [`GET ${ROUTES}/jobs/open1`]: () => EXPIRED,
+        [OPEN]: () =>
+            revoked ? { status: 404, body: { code: 'NOT_FOUND', detail: 'gone' } } : open(),
+    });
+    revoked = true;
+    await page.press('[data-route-action="save"]');
+
+    assert.equal(isUnknown(page), false);
+    assert.deepEqual(page.did.opened, []);
+    assert.equal(page.document.querySelectorAll('.route-stop').length, 2);
+    assert.match(page.document.getElementById('route-status').textContent, /gone/);
+});
+
+for (const [name, answer, text] of [
+    ['a revoked code', { status: 404, body: { code: 'NOT_FOUND' } }, /code\.unknown/],
+    ['too many attempts', { status: 429, body: {} }, /code\.tooMany/],
+    ['a switched-off tool', { status: 404, body: { code: 'X', detail: 'off' } }, /^off$/],
+    ['an outage', { status: 502 }, /code\.failed/],
+]) {
+    test(`the code dialog names ${name}`, async () => {
+        const page = await openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, [LOOKUP]: () => answer },
+        });
+        await page.press('#route-code');
+        page.document.getElementById('route-open-form').fire('submit', { submitter: null });
+        await settle();
+        assert.match(page.document.getElementById('route-open-problem').textContent, text);
+    });
+}
+
+test('a denied clipboard is said', async () => {
+    const page = await sharedPage({
+        [`GET ${ROUTES}/jobs/open1`]: () => ({ body: {} }),
+        [`POST ${ROUTES}/unit`]: () => ({ body: {} }),
+    });
+    const { copy } = page.module;
+    Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: {
+            clipboard: { writeText: async () => Promise.reject(new Error('denied')) },
+        },
+    });
+    await copy('ABCD', 'copied.code');
+    assert.match(page.did.errors.join(), /copied\.failed/);
+    assert.deepEqual(page.did.successes, []);
+});
+
+test('the stop times can be saved once they show', async () => {
+    const times = `${ROUTES}/stop-overheads`;
+    let ready = false;
+    const page = await openPage({
+        templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+        entry: 'trade-routes-planner',
+        answers: {
+            ...READS,
+            [`GET ${times}`]: () =>
+                ready ? { body: { version: 4, stopOverheads: { CITY: 90 } } } : { status: 502 },
+            [`PUT ${times}`]: () => ({ body: {} }),
+        },
+    });
+    const submit = async () => {
+        let prevented = false;
+        page.document.getElementById('route-times-form').fire('submit', {
+            submitter: null,
+            preventDefault: () => (prevented = true),
+        });
+        await settle();
+        return prevented;
+    };
+    await page.press('#route-times');
+    assert.equal(page.document.getElementById('route-times-save').disabled, true);
+    assert.equal(await submit(), true);
+    assert.equal(page.asked(`PUT ${times}`).length, 0);
+
+    ready = true;
+    await page.press('#route-times');
+    assert.equal(page.document.getElementById('route-times-save').disabled, false);
+    assert.equal(await submit(), true);
+    assert.equal(page.asked(`PUT ${times}`)[0].payload.version, 4);
+    for (const field of page.document.querySelectorAll('[data-route-time]')) {
+        assert.equal(field.max, '120');
+    }
+});

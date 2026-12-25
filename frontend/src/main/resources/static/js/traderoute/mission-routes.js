@@ -245,7 +245,7 @@ class MissionRoutesTab {
                         disabled: !job || !isEnded(job),
                     },
                 ],
-                onAction: () => this.addFound(),
+                onAction: () => void this.addFound(),
                 fleet: () =>
                     (this.search?.fleet ?? []).map((unitId) => {
                         const unit = this.routes.units?.find(({ id }) => id === unitId);
@@ -257,14 +257,16 @@ class MissionRoutesTab {
         await showComputed(this.search.view, `${this.url}/search`, { fleet, routeId: null });
     }
 
-    /** Asks for a name and adds the found route to the mission. */
-    addFound() {
+    /** Asks for a name and adds the found route to the mission. An expired search runs again first. */
+    async addFound() {
         if (!this.search) return;
         const { view, fleet } = this.search;
+        const storable = await view.storable();
+        if (!storable || storable.renewed) return;
         openAddDialog(
             this.missionId,
             this.routes,
-            { source: view.shownRoute(), fleet, title: view.title() },
+            { source: storable.route, fleet, title: view.title() },
             () => {
                 this.closeSearch();
                 void this.refresh();

@@ -88,13 +88,17 @@ export function shipLabel({ job, choices, fleet }, index) {
 }
 
 /**
- * Renders a symbol of a stop, struck through where the place lacks what it stands for.
+ * Renders a symbol of a stop, struck through where the place lacks what it stands for and named
+ * unknown where nobody knows.
  *
  * @param {string} key the text of what it stands for
- * @param {boolean | null | undefined} present whether the place has it
+ * @param {boolean | null | undefined} present whether the place has it, or nothing when unknown
  * @returns {KrtHtml} the symbol
  */
 function symbol(key, present) {
+    if (present === null || present === undefined) {
+        return krtHtml`<span class="route-symbol text-muted">${routeText('symbol.unknown', routeText(key))}</span>`;
+    }
     return present
         ? krtHtml`<span class="route-symbol">${routeText(key)}</span>`
         : krtHtml`<s class="route-symbol"><span class="visually-hidden">${routeText(
@@ -383,7 +387,9 @@ function stopTile(stop, index, source) {
                 ? krtHtml`<p class="route-symbols">${symbol('refuelling', terminal.refuelling)}${symbol(
                       'armistice',
                       terminal.armistice,
-                  )}${symbol('monitored', terminal.monitored)}</p>`
+                  )}${symbol('monitored', terminal.monitored)}${(terminal.loadingModes ?? []).map(
+                      (mode) => symbol(`mode.${mode}`, true),
+                  )}</p>`
                 : ''
         }
         ${deviation?.obstacle ? krtHtml`<p class="text-danger">${routeText(`obstacle.${deviation.obstacle}`)}</p>` : ''}
