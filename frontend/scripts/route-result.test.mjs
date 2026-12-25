@@ -114,7 +114,22 @@ test('each warning appears exactly when its condition holds', () => {
     assert.deepEqual(kinds(plain(), { status: 'STOPPED' }), ['cut']);
 });
 
-test('the tile of the objective is accented and an estimate is marked', () => {
+test('a route names each game version of its drive data once, and none that nothing states', () => {
+    const flying = (...versions) => {
+        const ships = versions.map((gameVersion) => ({ values: { drive: { gameVersion } } }));
+        return String(
+            routeCard(
+                { route: plain(), job: job([plain()], { ships }), choices, ratings: NO_RATINGS },
+                [],
+            ),
+        );
+    };
+
+    assert.match(flying('4.10.0', '4.10.0', '4.9.0'), /driveVersion&lt;4\.10\.0, 4\.9\.0\|/);
+    assert.doesNotMatch(flying(null), /driveVersion/);
+});
+
+test('the tile of the objective is accented and every duration is marked as an estimate', () => {
     const figures = (objective, extra = {}) =>
         String(
             keyFigures({

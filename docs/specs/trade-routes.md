@@ -351,14 +351,20 @@ a row cost their loading only, no second overhead.
   at an elevator or by auto-load an estimate, not one at a loading dock.
 - A route with an unknown leg has an unknown duration: the time objectives skip it, maximum profit
   without a time limit shows it with "time unknown". Estimated routes compete normally.
-- A route shows the game version of its drive data.
+- A route shows the game version of its drive data: the patch version of the latest applied import of
+  the game files (REQ-P4K-005), kept with the drive in every stored and copied route. Another
+  version alone makes no drive another one. A reader who may not see a drive (REQ-TRADE-104) sees no
+  version for it.
 
 **Acceptance**
 
 - [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
+- [x] A route names the game version of its drive data, and a new version with the same values
+  changes no fleet.
 
 **Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
-loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
+loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the version):**
+`EffectiveShipDrivesTest`, `FleetBoardsTest`, `:frontend:testRouteResultJs`
 
 ### Ships
 

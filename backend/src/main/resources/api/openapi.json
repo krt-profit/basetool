@@ -130709,6 +130709,11 @@
           },
           "values" : {
             "$ref" : "#/components/schemas/QuantumDrive"
+          "gameVersion" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
           }
         },
         "required" : [ "estimates", "source", "values" ]

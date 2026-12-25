@@ -77,7 +77,8 @@ class ShipChoicesTest {
           null,
           DriveSource.FACTORY,
           false,
-          Set.of(DriveEstimate.SUBSTITUTE_VALUES));
+          Set.of(DriveEstimate.SUBSTITUTE_VALUES),
+          null);
 
   @Mock private ShipTypeRepository shipTypes;
   @Mock private QuantumDriveCatalogue quantumDrives;

@@ -606,7 +606,7 @@ class MeasurementServiceTest {
 
   private static ShipDrive.Known known(Set<DriveEstimate> estimates) {
     return new ShipDrive.Known(
-        TestDrives.BEACON, id("beacon"), DriveSource.FACTORY, false, estimates);
+        TestDrives.BEACON, id("beacon"), DriveSource.FACTORY, false, estimates, null);
   }
 
   private static Set<UUID> objectsOf(TravelLeg leg) {

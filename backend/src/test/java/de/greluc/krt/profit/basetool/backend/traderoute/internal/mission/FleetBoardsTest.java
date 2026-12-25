@@ -173,6 +173,19 @@ class FleetBoardsTest {
     assertThat(ship.isIn(planned.withValues(values.withDrive(null)))).isTrue();
   }
 
+  @Test
+  void aDriveOfAnotherGameVersionWithTheSameValuesIsTheSameShip() {
+    unit(type("10"), hangarShip(new OutfitCargo.Amount(74, List.of(1.0, 8.0))), true);
+    FleetShip ship = boards.read(MISSION).ships().getFirst();
+    RouteShipEntry planned = ship.entry(null, 0, null);
+    RouteShipValues values = Objects.requireNonNull(planned.values());
+    RouteShipValues older =
+        values.withDrive(Objects.requireNonNull(values.drive()).withGameVersion("4.9.0"));
+
+    assertThat(ship.isIn(planned.withValues(older))).isTrue();
+    assertThat(ship.fliesLike(older)).isTrue();
+  }
+
   private ShipType type(String scu) {
     ShipType type = new ShipType();
     type.setId(UUID.randomUUID());

@@ -170,6 +170,19 @@ function convoyTable(source) {
 }
 
 /**
+ * Names the game versions the drive data of some ships is from (REQ-TRADE-016).
+ *
+ * @param {ApiDto<'RouteJobShip'>[]} ships the ships of the route
+ * @returns {KrtHtml | null} the line, or null when nothing states a version
+ */
+function driveVersions(ships) {
+    const versions = new Set(ships.flatMap(({ values }) => values?.drive?.gameVersion ?? []));
+    return versions.size > 0
+        ? krtHtml`<p class="form-hint">${routeText('driveVersion', [...versions].join(', '))}</p>`
+        : null;
+}
+
+/**
  * Renders the shown route.
  *
  * @param {TimelineSource} source what the route is drawn from
@@ -189,7 +202,7 @@ export function routeCard(source, buttons, tab = null) {
     }>
         <div class="card-head"><div><h3 class="card-title route-card__title" id="route-card-title">${route.title}</h3><p class="text-muted">${
             ships.length > 1 ? routeText('convoy', ships.length) : shipLabel(source, 0)
-        }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p></div>
+        }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p>${driveVersions(ships)}</div>
         <div class="route-actions">${buttons.map(
             ({ id, key, kind, disabled }) =>
                 krtHtml`<button type="button" class="btn ${kind}" data-route-action="${id}"${
