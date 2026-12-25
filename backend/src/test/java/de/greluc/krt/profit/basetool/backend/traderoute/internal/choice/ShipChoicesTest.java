@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.NoHoldReason;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.OwnShipChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipLoadoutChoice;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipOutfitChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipTypeChoice;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
@@ -56,11 +57,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -84,15 +85,23 @@ class ShipChoicesTest {
   @Mock private MemberShips memberShips;
   @Mock private ShipOutfitReader outfits;
   @Mock private StoredLoadouts storedLoadouts;
-  @InjectMocks private ShipChoices choices;
+  private ShipChoices choices;
 
   private final List<ShipType> capable = new ArrayList<>();
   private final List<MemberShip> hangar = new ArrayList<>();
-  private final Map<UUID, ShipOutfit> flownWith = new HashMap<>();
+  private final Map<UUID, Map<LoadoutChoice, ShipOutfit>> flownWith = new HashMap<>();
   private final Map<UUID, ShipDrive> factory = new HashMap<>();
 
   @BeforeEach
   void setUp() {
+    choices =
+        new ShipChoices(
+            shipTypes,
+            quantumDrives,
+            shipDrives,
+            memberShips,
+            new HangarOutfits(outfits),
+            storedLoadouts);
     when(quantumDrives.capableShipTypes()).thenReturn(Set.of(MEMBER));
     when(shipTypes.findAllById(Set.of(MEMBER))).thenReturn(capable);
     when(memberShips.shipsOf(MEMBER)).thenReturn(hangar);
@@ -100,9 +109,11 @@ class ShipChoicesTest {
         .when(outfits.read(any()))
         .thenAnswer(call -> {
           Map<UUID, LoadoutChoice> asked = call.getArgument(0);
-          Map<UUID, ShipOutfit> answer = new HashMap<>(flownWith);
-          answer.keySet().retainAll(asked.keySet());
-          return answer;
+          return asked.entrySet().stream()
+              .collect(
+                  Collectors.toMap(
+                      Map.Entry::getKey,
+                      ship -> flownWith.get(ship.getKey()).get(ship.getValue())));
         });
     when(shipDrives.effectiveOf(any()))
         .thenAnswer(call ->
@@ -139,6 +150,14 @@ class ShipChoicesTest {
     UUID factoryFit = ship(retaliator, "Stock", new OutfitCargo.AsType(), ESTIMATED);
     ship(type("Hull A", "64"), "Hauler", new OutfitCargo.Unknown(), KNOWN);
     UUID bombs = UUID.randomUUID();
+    flownWith
+        .get(withModules)
+        .put(
+            new LoadoutChoice.Stored(bombs),
+            outfit(new OutfitCargo.Amount(0, List.of()), new ShipDrive.Unknown()));
+    flownWith
+        .get(withModules)
+        .put(new LoadoutChoice.Default(), outfit(new OutfitCargo.Unknown(), ESTIMATED));
     when(storedLoadouts.ofOwner(MEMBER))
         .thenReturn(List.of(new StoredLoadout(bombs, withModules, "Bombs")));
 
@@ -155,19 +174,22 @@ class ShipChoicesTest {
                 "Bomber",
                 "Retaliator",
                 null,
-                74,
-                false,
-                null,
-                DriveKnowledge.KNOWN,
-                List.of(new ShipLoadoutChoice(bombs, "Bombs"))));
+                new ShipOutfitChoice(74, false, null, DriveKnowledge.KNOWN),
+                new ShipOutfitChoice(0, true, NoHoldReason.NO_CARGO, DriveKnowledge.ESTIMATED),
+                List.of(
+                    new ShipLoadoutChoice(
+                        bombs,
+                        "Bombs",
+                        new ShipOutfitChoice(
+                            0, false, NoHoldReason.NO_CARGO_IN_LOADOUT, DriveKnowledge.UNKNOWN)))));
     assertThat(own.get(1).loadouts()).isEmpty();
-    assertThat(own.get(1).scu()).isEqualTo(64);
-    assertThat(own.get(1).scuEstimated()).isTrue();
+    assertThat(own.get(1).outfit().scu()).isEqualTo(64);
+    assertThat(own.get(1).outfit().scuEstimated()).isTrue();
     assertThat(own.get(2).id()).isEqualTo(bare);
-    assertThat(own.get(2).refusal()).isEqualTo(NoHoldReason.NO_CARGO_IN_LOADOUT);
+    assertThat(own.get(2).outfit().refusal()).isEqualTo(NoHoldReason.NO_CARGO_IN_LOADOUT);
     assertThat(own.get(3).id()).isEqualTo(factoryFit);
-    assertThat(own.get(3).refusal()).isEqualTo(NoHoldReason.NO_CARGO);
-    assertThat(own.get(3).drive()).isEqualTo(DriveKnowledge.ESTIMATED);
+    assertThat(own.get(3).outfit().refusal()).isEqualTo(NoHoldReason.NO_CARGO);
+    assertThat(own.get(3).outfit().drive()).isEqualTo(DriveKnowledge.ESTIMATED);
   }
 
   @Test
@@ -180,15 +202,26 @@ class ShipChoicesTest {
 
     assertThat(choices.list(MEMBER).own()).hasSize(11);
 
-    verify(outfits, times(2)).read(any());
-    verify(outfits).read(argThat(asked -> asked != null && asked.size() == 1));
+    verify(outfits, times(4)).read(any());
+    verify(outfits, times(2)).read(argThat(asked -> asked != null && asked.size() == 1));
   }
 
   private UUID ship(ShipType type, @Nullable String name, OutfitCargo cargo, ShipDrive drive) {
     UUID id = UUID.randomUUID();
     hangar.add(new MemberShip(id, type.getId(), name));
-    flownWith.put(id, new ShipOutfit(null, false, drive, cargo, List.of()));
+    flownWith.put(
+        id,
+        new HashMap<>(
+            Map.of(
+                new LoadoutChoice.Active(),
+                outfit(cargo, drive),
+                new LoadoutChoice.Default(),
+                outfit(new OutfitCargo.AsType(), KNOWN))));
     return id;
+  }
+
+  private static ShipOutfit outfit(OutfitCargo cargo, ShipDrive drive) {
+    return new ShipOutfit(null, false, drive, cargo, List.of());
   }
 
   private ShipType type(String name, String scu) {

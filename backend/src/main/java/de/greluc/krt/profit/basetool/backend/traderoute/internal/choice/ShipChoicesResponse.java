@@ -43,17 +43,15 @@ public record ShipChoicesResponse(
   }
 
   /**
-   * A hangar ship as it flies with its active loadout.
+   * A hangar ship with what it carries with each loadout.
    *
    * @param id the stored ship
    * @param shipTypeId its type
    * @param name the name the member gave it, or {@code null}
    * @param typeName the English name of its type
    * @param typeNameDe the German name of its type, or {@code null}
-   * @param scu its whole hold
-   * @param scuEstimated whether the type's hold stands in for the loadout's
-   * @param refusal why it cannot be planned with, or {@code null} when it can
-   * @param drive how well its drive is known
+   * @param outfit what it flies with as its active loadout says
+   * @param defaultOutfit what it flies with as its type's default loadout says
    * @param loadouts its stored loadouts, oldest first
    */
   public record OwnShipChoice(
@@ -62,10 +60,8 @@ public record ShipChoicesResponse(
       @Nullable String name,
       @NotNull String typeName,
       @Nullable String typeNameDe,
-      int scu,
-      boolean scuEstimated,
-      @Nullable NoHoldReason refusal,
-      @NotNull DriveKnowledge drive,
+      @NotNull ShipOutfitChoice outfit,
+      @NotNull ShipOutfitChoice defaultOutfit,
       @NotNull @Unmodifiable List<@NotNull ShipLoadoutChoice> loadouts) {
 
     /** Copies the loadouts. */
@@ -79,8 +75,24 @@ public record ShipChoicesResponse(
    *
    * @param id its id
    * @param name its name
+   * @param outfit what the ship flies with
    */
-  public record ShipLoadoutChoice(@NotNull UUID id, @NotNull String name) {}
+  public record ShipLoadoutChoice(
+      @NotNull UUID id, @NotNull String name, @NotNull ShipOutfitChoice outfit) {}
+
+  /**
+   * What a hangar ship flies with.
+   *
+   * @param scu its whole hold
+   * @param scuEstimated whether the type's hold stands in for the loadout's
+   * @param refusal why it cannot be planned with, or {@code null} when it can
+   * @param drive how well its drive is known
+   */
+  public record ShipOutfitChoice(
+      int scu,
+      boolean scuEstimated,
+      @Nullable NoHoldReason refusal,
+      @NotNull DriveKnowledge drive) {}
 
   /**
    * A ship type.
