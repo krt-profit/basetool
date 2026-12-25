@@ -85,6 +85,7 @@ class ExchangeTradeRouteReadsTest {
   @Test
   void aChangedShipTypeShowsInTheCatalogueThoughTheDataVersionStays() throws Exception {
     UUID hauler = world.shipType(96);
+    context.publishEvent(new TravelDataChangedEvent());
     String before =
         ExchangeTradeRouteWorld.assertAnswers(world.read(CATALOG, PLAN), 200)
             .path("dataVersion")
