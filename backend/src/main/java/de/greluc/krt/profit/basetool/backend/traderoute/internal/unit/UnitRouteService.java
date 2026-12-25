@@ -263,6 +263,18 @@ public class UnitRouteService implements MemberRoutes {
   }
 
   /**
+   * Reads what a unit route is called.
+   *
+   * @param routeId the unit route
+   * @return its name
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public String nameOf(@NotNull UUID routeId) {
+    return requireReadable(routes.findById(routeId).orElse(null)).getName();
+  }
+
+  /**
    * Reads what a unit route consists of, to copy it elsewhere.
    *
    * @param memberId the caller

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightCargo;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
@@ -74,7 +75,9 @@ class FlightViews {
     return new MemberFlight(
         flight.getId(),
         flight.getSourceKind(),
-        flight.getSourceId(),
+        sourceOf(flight, FlightSourceKind.SAVED),
+        sourceOf(flight, FlightSourceKind.UNIT),
+        flight.getSourceName(),
         flight.getStartedAt(),
         flight.getLastWriteAt(),
         flight.getLastClient(),
@@ -96,6 +99,11 @@ class FlightViews {
         steps.undoable(flight),
         steps.repeatable(flight),
         change);
+  }
+
+  @Nullable
+  private static UUID sourceOf(@NotNull Flight flight, @NotNull FlightSourceKind kind) {
+    return flight.getSourceKind() == kind ? flight.getSourceId() : null;
   }
 
   @NotNull

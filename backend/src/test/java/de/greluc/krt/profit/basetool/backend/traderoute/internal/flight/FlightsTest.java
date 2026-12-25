@@ -484,7 +484,7 @@ class FlightsTest {
         starting.start(
             world.owner,
             new FlightStartRequest(
-                planned.id(), 0, FlightSourceKind.SAVED, route.id(), null, null));
+                planned.id(), 0, FlightSourceKind.SAVED, route.id(), null, null, null));
     world.edited(flight, a, b, c);
     MemberFlight edited = changes.show(world.member());
 
@@ -501,6 +501,8 @@ class FlightsTest {
             new SavedRouteContentRequest(FlightWorld.baseOf(edited), route.contentVersion(), null));
 
     assertThat(edited.savedRouteId()).isEqualTo(route.id());
+    assertThat(edited.unitRouteId()).isNull();
+    assertThat(edited.sourceName()).isEqualTo("Ore run");
     assertThat(written.stops()).isEqualTo(3);
     assertThat(written.contentVersion()).isEqualTo(route.contentVersion() + 1);
     assertThat(changes.show(world.member()).id()).isEqualTo(flight.id());
@@ -654,7 +656,7 @@ class FlightsTest {
   private MemberFlight start(UUID job, UUID replaced) {
     return starting.start(
         world.owner,
-        new FlightStartRequest(job, 0, FlightSourceKind.COMPUTED, null, replaced, null));
+        new FlightStartRequest(job, 0, FlightSourceKind.COMPUTED, null, null, replaced, null));
   }
 
   private double loadingConflicts() {

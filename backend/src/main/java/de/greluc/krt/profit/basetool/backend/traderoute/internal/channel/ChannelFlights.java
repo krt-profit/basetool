@@ -81,7 +81,8 @@ class ChannelFlights implements MemberFlights {
     return view(
         starting.start(
             new JobOwner(memberId, channel),
-            new FlightStartRequest(jobId, routeIndex, FlightSourceKind.COMPUTED, null, null, null)),
+            new FlightStartRequest(
+                jobId, routeIndex, FlightSourceKind.COMPUTED, null, null, null, null)),
         memberId);
   }
 

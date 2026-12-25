@@ -49,13 +49,14 @@ class FlightExportSections implements PersonalDataExportSection {
                 ART_15_20,
                 "The route the member flies: its request, how far it got and the last write.",
                 """
-                SELECT f.source_kind, f.request::text AS request, f.position_step,
+                SELECT f.source_kind, f.source_name, f.request::text AS request, f.position_step,
                        f.planned_profit, f.started_at, f.last_write_at, f.last_client,
                        f.created_at, f.updated_at
                 FROM trade_route_flight f
                 WHERE f.user_id = :userId
                 """)
-            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER),
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .scrubbing("source_name"),
         new Section(
                 TRADES_POSITION,
                 "tradeRouteFlightTrades",

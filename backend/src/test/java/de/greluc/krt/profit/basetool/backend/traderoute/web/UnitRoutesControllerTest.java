@@ -86,6 +86,7 @@ import org.springframework.web.context.WebApplicationContext;
 class UnitRoutesControllerTest {
 
   private static final String PATH = "/api/v1/trade-routes/unit";
+  private static final String FLIGHT = "/api/v1/trade-routes/flight";
   private static final String PIN = "X-Active-Org-Unit-Id";
   private static final UUID HANGAR_SHIP = UUID.randomUUID();
   private static final UUID SHIP_TYPE = UUID.randomUUID();
@@ -314,6 +315,28 @@ class UnitRoutesControllerTest {
   }
 
   @Test
+  void aFlightKeepsTheUnitRouteItCameFromAndTheNameOfThatDay() throws Exception {
+    String id = id(add(contributor, unit).andExpect(status().isCreated()));
+    User mate = memberOf("mate", unit);
+    fly(memberOf("stranger", sibling), id).andExpect(status().isNotFound());
+    perform(as(mate), post(FLIGHT), started(computed(mate), "")).andExpect(status().isBadRequest());
+
+    fly(mate, id)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.sourceKind").value("UNIT"))
+        .andExpect(jsonPath("$.unitRouteId").value(id))
+        .andExpect(jsonPath("$.savedRouteId").value(nullValue()))
+        .andExpect(jsonPath("$.sourceName").value("Handle"));
+    perform(as(contributor), put(PATH + "/" + id + "/label"), label(0)).andExpect(status().isOk());
+    perform(as(mate), get(FLIGHT), "").andExpect(jsonPath("$.sourceName").value("Handle"));
+    perform(as(contributor), delete(PATH + "/" + id + "?contentVersion=0"), "")
+        .andExpect(status().isNoContent());
+    perform(as(mate), get(FLIGHT), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sourceName").value("Handle"));
+  }
+
+  @Test
   void openingAUnitRouteChangesNeitherItsContentNorItsCounters() throws Exception {
     String id = id(add(contributor, unit).andExpect(status().isCreated()));
     entityManager.flush();
@@ -395,6 +418,18 @@ class UnitRoutesControllerTest {
 
   private String content(User member, long version) {
     return "{\"source\":%s,\"contentVersion\":%d}".formatted(json(computed(member)), version);
+  }
+
+  private ResultActions fly(User member, String routeId) throws Exception {
+    return perform(
+        as(member),
+        post(FLIGHT),
+        started(computed(member), ",\"unitRouteId\":\"" + routeId + "\""));
+  }
+
+  private static String started(RouteBase source, String more) {
+    return "{\"jobId\":\"%s\",\"routeIndex\":%d,\"sourceKind\":\"UNIT\"%s}"
+        .formatted(source.jobId(), source.routeIndex(), more);
   }
 
   private static String label(long version) {

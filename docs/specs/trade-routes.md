@@ -2928,7 +2928,9 @@ and channel shows the same state. The decision is recorded in
   marks and the edits. A source changed or deleted later leaves it as it is. It keeps no comparison
   with the route it was edited from: those figures may come from a hangar ship or a loadout the
   flight does not name (REQ-TXCH-002).
-- It remembers its **source** (kind and id) only for the write-back offers (REQ-TRADE-148).
+- It remembers its **source**: the kind, the id of a saved or unit route for the write-back offers
+  (REQ-TRADE-148), and what that route was called at the start for the head (REQ-TRADE-155). A source
+  renamed or deleted later keeps that name in the flight.
 - A **personal flight** belongs to one member; a **mission flight** to one mission route
   (REQ-TRADE-136).
 - A hangar ship stays a hangar ship in the flight; one deleted during the flight shows as its type,
@@ -2943,6 +2945,9 @@ and channel shows the same state. The decision is recorded in
 
 - [x] Changing or deleting the source of a running flight changes nothing in the flight.
   *`FlightsTest`.*
+- [x] A flight started from a unit route names it as its source and shows its name of the start after
+  the route was renamed or deleted; a unit route the member cannot read answers like none.
+  *`UnitRoutesControllerTest`.*
 - [x] Deleting a hangar ship of a running flight shows its type, marked, in the flight, with the
   frozen values.
   *`FlightsTest`.*
@@ -3339,7 +3344,8 @@ label is in both message bundles. Phone means up to 768 px.
 
 - "Losfliegen", "Fortsetzen" and "Mitfliegen" open a full-screen layer. Head: "Flug · <source> ·
   seit <time>" or "Einsatzflug · <mission>", the route name (REQ-TRADE-079), "Route anpassen" and
-  "Schließen"; the progress segments, one per stop.
+  "Schließen"; the progress segments, one per stop. `<source>` is the name the saved or unit route
+  had at the start.
 - In a convoy "Ansicht für" shows the whole convoy or one ship's share; a crew's view opens preset to
   its ship.
 - The money line of REQ-TRADE-142.

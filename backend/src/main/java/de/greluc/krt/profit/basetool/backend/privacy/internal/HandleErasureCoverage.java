@@ -199,6 +199,8 @@ public final class HandleErasureCoverage {
               "trade_route_shared.name",
               "The member's shared trade routes are deleted with the account."),
           removed(
+              "trade_route_flight.source_name", "The member's flight is deleted with the account."),
+          removed(
               "exchange_installation.label",
               "The member's exchange installations cascade away with the account."),
           removed(

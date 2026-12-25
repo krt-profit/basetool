@@ -386,7 +386,13 @@ class ExchangeTradeRouteHoldingsTest {
     return starting.start(
         owner,
         new FlightStartRequest(
-            source.jobId(), source.routeIndex(), FlightSourceKind.COMPUTED, null, null, null));
+            source.jobId(),
+            source.routeIndex(),
+            FlightSourceKind.COMPUTED,
+            null,
+            null,
+            null,
+            null));
   }
 
   @NotNull

@@ -20,7 +20,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "description": "What it was started from: COMPUTED, SAVED, SHARED or MISSION. Read a value you do not know as UNKNOWN."
+            "description": "What it was started from: COMPUTED, SAVED, UNIT, SHARED or MISSION. Read a value you do not know as UNKNOWN."
           },
           "outcome": {
             "type": "string",

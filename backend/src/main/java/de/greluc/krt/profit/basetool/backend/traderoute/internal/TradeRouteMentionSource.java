@@ -65,7 +65,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         new Target(AREA, UNIT_TABLE, "name", "id", null),
         new Target(AREA, UNIT_TABLE, "note", "id", null),
         new Target(AREA, MISSION_TABLE, "name", "id", null),
-        new Target(AREA, MISSION_TABLE, "note", "id", null));
+        new Target(AREA, MISSION_TABLE, "note", "id", null),
+        new Target(AREA, FLIGHT_TABLE, "source_name", "id", null));
   }
 
   /**

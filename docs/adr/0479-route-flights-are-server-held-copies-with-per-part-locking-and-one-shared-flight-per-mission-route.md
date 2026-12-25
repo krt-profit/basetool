@@ -26,8 +26,8 @@ at once.
 1. **A flight is a server-held, independent copy.** "Losfliegen" copies the route of a readable
    job result, or a mission route's stored plan, into a flight row with its progress: position,
    loading-job rows with actual quantities and prices, marks and edits. The flight keeps the
-   source's kind and id only for the write-back offers; a source changed or deleted later leaves
-   the flight as it is.
+   source's kind and id for the write-back offers and its name at the start; a source changed or
+   deleted later leaves the flight as it is.
 2. **Three parts, locked apart.** The position is a compare-and-set on the step index, and a step
    already taken answers as done; each loading-job row has its own version; the stops, plan, marks
    and edits share one route counter. Two devices collide only when they change the same part.
