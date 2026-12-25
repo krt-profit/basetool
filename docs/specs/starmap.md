@@ -534,13 +534,16 @@ accepted this.
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
   page is a size container and arranges itself by container queries (REQ-UI-009).
-- The page fills the window between the header and the footer, on a phone the tab bar, and does not
-  scroll. Only in a window too low for its least height it scrolls, and its end comes to lie above the
-  footer or the tab bar.
+- The map fills the window between the header and the pinned footer, on a phone the tab bar, and the
+  page does not scroll. In a low window, where the footer follows the content (REQ-UI-009), the map
+  reaches the lower edge and the page scrolls only to the footer. In a window too low for its least
+  height the end of the map comes to lie above the footer or the tab bar.
 
 **Acceptance**
 
 - [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
+- [x] On a phone held sideways and in a low desktop window the map with its buttons and the list show
+  in full on the first screen (`PageFooterE2eTest`, `StarmapE2eTest`).
 - [x] The page scrolls only in a low window, and there the map can be scrolled out from under the
   footer or the tab bar, its buttons included.
 

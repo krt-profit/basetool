@@ -90,18 +90,21 @@ class StarmapE2eTest {
           + " getComputedStyle(document.documentElement).getPropertyValue(name).trim() !== '')";
 
   /**
-   * Scrolls to the end of the page and measures how much of the map lies under the footer or the
-   * tab bar, whichever is fixed to the bottom.
+   * Measures how much of the map lies below the window or under the footer or the tab bar,
+   * whichever is fixed to the bottom.
    */
-  private static final String COVERED_AT_THE_END =
+  private static final String COVERED =
       "() => {"
-          + " window.scrollTo(0, document.documentElement.scrollHeight);"
           + " const bar = ['.krt-footer', '.mobile-tabbar'].map(it => document.querySelector(it))"
           + " .find(it => it && getComputedStyle(it).display !== 'none'"
           + " && getComputedStyle(it).position === 'fixed');"
           + " return document.querySelector('.map-page').getBoundingClientRect().bottom"
-          + " - bar.getBoundingClientRect().top;"
+          + " - (bar ? bar.getBoundingClientRect().top : window.innerHeight);"
           + "}";
+
+  /** Scrolls to the end of the page. */
+  private static final String TO_THE_END =
+      "() => window.scrollTo(0, document.documentElement.scrollHeight)";
 
   /** Measures how far the page scrolls. */
   private static final String SCROLL_RANGE =
@@ -330,18 +333,19 @@ class StarmapE2eTest {
   }
 
   /**
-   * The map ends above the footer or the tab bar, and the page scrolls only in a window too low for
-   * the least height of the map.
+   * The map ends above the pinned footer, the tab bar or the lower edge of the window. The page
+   * scrolls only to the footer of a low window, or where the window is too low for the least height
+   * of the map; there the end of the page shows the end of the map.
    */
   @ParameterizedTest
   @CsvSource({
-    "375, 812, false",
-    "1280, 800, false",
-    "375, 360, true",
-    "844, 390, true",
-    "1280, 420, true"
+    "375, 812, true, false",
+    "1280, 800, true, false",
+    "375, 360, false, true",
+    "844, 390, true, true",
+    "1280, 420, true, true"
   })
-  void theMapFillsTheWindowAboveItsLowerBar(int width, int height, boolean scrolls) {
+  void theMapFillsTheWindowAboveItsLowerBar(int width, int height, boolean fits, boolean scrolls) {
     String baseUrl = STACK.baseUrl();
     Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
     try (BrowserContext context =
@@ -355,7 +359,11 @@ class StarmapE2eTest {
         E2eSupport.navigate(page, baseUrl + "/starmap");
         assertThat(row(page, SYSTEM)).isAttached();
         page.waitForFunction(CHROME_IS_MEASURED);
-        double covered = ((Number) page.evaluate(COVERED_AT_THE_END)).doubleValue();
+        double atFirst = ((Number) page.evaluate(COVERED)).doubleValue();
+        Assertions.assertEquals(
+            fits, atFirst <= 1, () -> atFirst + "px of the map do not show on the first screen");
+        page.evaluate(TO_THE_END);
+        double covered = ((Number) page.evaluate(COVERED)).doubleValue();
         Assertions.assertTrue(covered <= 1, () -> "the bar covers " + covered + "px of the map");
         int range = ((Number) page.evaluate(SCROLL_RANGE)).intValue();
         Assertions.assertEquals(scrolls, range > 0, () -> "the page scrolls by " + range + "px");
