@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRo
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -79,6 +80,25 @@ class ExchangeTradeRouteReadsTest {
         .filteredOn(type -> hauler.toString().equals(type.path("bt").asString()))
         .singleElement()
         .satisfies(type -> assertThat(type.path("scu").asInt()).isEqualTo(96));
+  }
+
+  @Test
+  void aChangedShipTypeShowsInTheCatalogueThoughTheDataVersionStays() throws Exception {
+    UUID hauler = world.shipType(96);
+    String before =
+        ExchangeTradeRouteWorld.assertAnswers(world.read(CATALOG, PLAN), 200)
+            .path("dataVersion")
+            .asString();
+    jdbc.update("UPDATE ship_type SET scu = 192 WHERE id = ?", hauler);
+    context.publishEvent(new TravelDataChangedEvent());
+
+    JsonNode catalog = ExchangeTradeRouteWorld.assertAnswers(world.read(CATALOG, PLAN), 200);
+
+    assertThat(catalog.path("dataVersion").asString()).isEqualTo(before);
+    assertThat(catalog.path("shipTypes").valueStream())
+        .filteredOn(type -> hauler.toString().equals(type.path("bt").asString()))
+        .singleElement()
+        .satisfies(type -> assertThat(type.path("scu").asInt()).isEqualTo(192));
   }
 
   @Test

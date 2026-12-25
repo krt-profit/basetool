@@ -48,7 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 class ContextShapeTest {
 
   /** The backend's shape under the test profile. */
-  static final ContextShape EXPECTED = new ContextShape(7, 14, 204, 2);
+  static final ContextShape EXPECTED = new ContextShape(7, 15, 204, 2);
 
   @Autowired private ApplicationContext context;
 

@@ -132,16 +132,14 @@ class ExchangeTradeRouteCatalogServiceTest {
   }
 
   @Test
-  void oneDataVersionIsAlwaysOneDocument() {
+  void aNewNameShowsAtOnceThoughTheDataVersionStays() {
     ExchangeTradeRouteCatalogDto first = service.catalog();
     names(CatalogueTradeKind.COMMODITY, Map.of(COMMODITY, name(41, "Renamed", CATEGORY)));
 
-    assertThat(service.catalog()).isEqualTo(first);
+    ExchangeTradeRouteCatalogDto second = service.catalog();
 
-    when(catalogues.current()).thenReturn(catalogue("v2"));
-
-    assertThat(service.catalog().dataVersion()).isEqualTo("v2");
-    assertThat(service.catalog().commodities().getFirst().name()).isEqualTo("Renamed");
+    assertThat(second.dataVersion()).isEqualTo(first.dataVersion());
+    assertThat(second.commodities().getFirst().name()).isEqualTo("Renamed");
   }
 
   private void names(CatalogueTradeKind kind, Map<UUID, CatalogueTradeName> rows) {

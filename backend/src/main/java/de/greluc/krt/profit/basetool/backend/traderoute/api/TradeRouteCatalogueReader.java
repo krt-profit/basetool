@@ -26,7 +26,8 @@ import org.jetbrains.annotations.NotNull;
 public interface TradeRouteCatalogueReader {
 
   /**
-   * Reads the current catalogue. One data version always gives the same catalogue.
+   * Reads the current catalogue. Its data version covers the terminals, commodities and prices
+   * only: ship types, drives and sizes may change under the same version.
    *
    * @return the catalogue
    */
