@@ -45,6 +45,7 @@ export function load(modules, names) {
         documentElement: { lang: 'de' },
         addEventListener: () => {},
         querySelectorAll: () => [],
+        getElementById: () => null,
     };
     const source = flattenModule(modules.map((name) => `traderoute/${name}.js`));
     return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);

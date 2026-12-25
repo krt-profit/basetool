@@ -1,0 +1,84 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Shows the routes a job computes for a mission (REQ-TRADE-101, REQ-TRADE-112). */
+
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { openReportDialog } from '/js/traderoute/rating-report.js';
+import { readRatings } from '/js/traderoute/route-reads.js';
+import { draftOf } from '/js/traderoute/route-request.js';
+import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
+import { RouteView } from '/js/traderoute/route-view.js';
+import { workOf } from '/js/traderoute/route-work.js';
+
+/** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { RouteButton } from '/js/traderoute/route-result.js' */
+/** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
+/** @import { RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+
+/**
+ * What the shown routes offer.
+ *
+ * @typedef {object} MissionViewPorts
+ * @property {(work: RouteWork) => RouteButton[]} buttons names the actions of the shown route
+ * @property {(action: string) => void} onAction hears a pressed action
+ * @property {() => PlannedShip[]} fleet names the ships of the routes
+ */
+
+/**
+ * Builds a view that edits nothing.
+ *
+ * @param {HTMLElement} status the status line
+ * @param {HTMLElement} result the element the routes are drawn in
+ * @param {RouteChoices} choices the choices
+ * @param {MissionViewPorts} ports what the routes offer
+ * @returns {RouteView} the view
+ */
+export function missionView(status, result, choices, ports) {
+    return new RouteView(
+        { status, news: document.createElement('div'), result },
+        choices,
+        workOf(draftOf(null)),
+        {
+            ...ports,
+            fetch: krtFetch,
+            keepWork: () => {},
+            follow: bindStopIndex(result),
+            ratings: { read: readRatings, report: openReportDialog },
+        },
+    );
+}
+
+/**
+ * Starts a job and shows its routes.
+ *
+ * @param {RouteView} view the view
+ * @param {string} url where the job starts
+ * @param {unknown} payload the body of the request
+ * @param {RouteSource | null} [source] the mission route the job is about
+ * @returns {Promise<void>} settles once the job runs or was refused
+ */
+export function showComputed(view, url, payload, source = null) {
+    return view.open(url, payload, (job) => {
+        view.work.source = source;
+        view.work.draft = draftOf(job.request);
+        view.work.asked = draftOf(job.request);
+        return job;
+    });
+}

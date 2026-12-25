@@ -46,6 +46,13 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
  * @property {Pick<RouteRatings, 'at'>} ratings the ratings of its stops
  * @property {EditMarkup} [editing] the controls that change the route, left out where nobody edits it
+ * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
+ */
+
+/**
+ * A ship of a route that a mission unit flies.
+ *
+ * @typedef {{ name: string, own: boolean }} PlannedShip its name and whether the member flies along
  */
 
 /**
@@ -73,9 +80,10 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  * @param {number} index its position among the ships of the route
  * @returns {string} its name, numbered in a convoy
  */
-export function shipLabel({ job, choices }, index) {
+export function shipLabel({ job, choices, fleet }, index) {
     const ships = job.ships ?? [];
-    const name = choices.shipName(ships[index] ?? {}) ?? routeText('ship.unknown');
+    const name =
+        fleet?.[index]?.name ?? choices.shipName(ships[index] ?? {}) ?? routeText('ship.unknown');
     return ships.length > 1 ? `${index + 1} · ${name}` : name;
 }
 
@@ -271,7 +279,7 @@ function perShip({ trades = [] }, source) {
                         `${routeText(`side.${side}`)} ${commodityName} ${decimal(scuPerShip[index])} SCU`,
                 )
                 .join(', ');
-            return krtHtml`<li><strong>${shipLabel(source, index)}</strong> ${
+            return krtHtml`<li${source.fleet?.[index]?.own ? krtHtml` class="route-own"` : ''}><strong>${shipLabel(source, index)}</strong> ${
                 jobs || routeText('perShip.idle')
             }</li>`;
         },

@@ -1740,6 +1740,19 @@ val testRouteFactsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testMissionRoutesJs =
+  registerNodeScriptTest(
+    "testMissionRoutesJs",
+    "Runs the node tests of a mission's route tab: tiles, fleet form and crew card (REQ-TRADE-112, REQ-TRADE-113)",
+    "scripts/mission-routes.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testRouteSourceJs =
   registerNodeScriptTest(
     "testRouteSourceJs",
@@ -2296,6 +2309,7 @@ tasks.named("check").configure {
     testRouteRequestJs,
     testRouteResultJs,
     testRouteFactsJs,
+    testMissionRoutesJs,
     testRouteSourceJs,
     testRouteStopsJs,
     testStarmapDataJs,

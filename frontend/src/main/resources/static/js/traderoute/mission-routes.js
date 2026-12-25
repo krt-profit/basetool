@@ -1,0 +1,326 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The tab "Routen" of a mission (REQ-TRADE-112, REQ-TRADE-113, REQ-TRADE-185). */
+
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
+import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
+import { openAddDialog } from '/js/traderoute/mission-route-add.js';
+import { MissionRoutePanel } from '/js/traderoute/mission-route-panel.js';
+import { routeTile } from '/js/traderoute/mission-route-tile.js';
+import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
+import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { isEnded } from '/js/traderoute/route-job.js';
+import { hearRoutes } from '/js/traderoute/route-live.js';
+import { readRouteChoices } from '/js/traderoute/route-reads.js';
+import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { RouteView } from '/js/traderoute/route-view.js' */
+
+/** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
+/** @typedef {ApiDto<'TradeRoute'>} Plan */
+
+/** The sections of the mission's room a change of the routes or of their fleets arrives in. */
+const SECTIONS = ['routes', 'crew'];
+
+/**
+ * Finds a part of the tab.
+ *
+ * @param {string} name its name
+ * @returns {HTMLElement} the part, which the tab's template provides
+ */
+function tabPart(name) {
+    return /** @type {HTMLElement} */ (document.getElementById(`mission-routes-${name}`));
+}
+
+/** The tab with its tiles, the opened one and the search for a new route. */
+class MissionRoutesTab {
+    /** @param {string} missionId the mission */
+    constructor(missionId) {
+        this.missionId = missionId;
+        this.url = missionRoutesUrl(missionId);
+        /** @type {MissionRoutes} */
+        this.routes = {};
+        /** @type {Map<string, Plan>} */
+        this.plans = new Map();
+        /** @type {Map<string, number | undefined>} */
+        this.planVersions = new Map();
+        this.panel = /** @type {MissionRoutePanel | null} */ (null);
+        this.search = /** @type {{ view: RouteView, fleet: string[] } | null} */ (null);
+        this.choices = /** @type {Promise<RouteChoices> | null} */ (null);
+    }
+
+    /**
+     * Reads what a route can name, once.
+     *
+     * @returns {Promise<RouteChoices | null>} the choices, or null after the member was told that
+     *     they cannot be read
+     */
+    async readChoices() {
+        this.choices ??= readRouteChoices();
+        try {
+            return await this.choices;
+        } catch (_ignored) {
+            this.choices = null;
+            showFrontendErrorToast(routeText('mission.failed'));
+            return null;
+        }
+    }
+
+    /** Reads the mission's routes and draws them in place. */
+    async refresh() {
+        const before = this.panel?.route();
+        try {
+            this.routes = await krtFetch.getJson(this.url, { key: 'mission-routes' });
+        } catch (error) {
+            const lost = /** @type {Error} */ (error).name !== 'AbortError';
+            tabPart('lost').hidden = !lost;
+            return;
+        }
+        tabPart('lost').hidden = true;
+        if (this.panel && !this.routes.routes?.some(({ id }) => id === this.panel?.routeId)) {
+            this.panel = null;
+        }
+        this.render();
+        if (this.panel && before) await this.panel.refresh(before);
+        await this.readPlans();
+    }
+
+    /** Draws the head, the tiles and the crew's cards; the opened plan stays as it is. */
+    render() {
+        const { routes = [], limit = 0, manageable = false } = this.routes;
+        tabPart('count').textContent = String(routes.length);
+        tabPart('places').textContent = routeText('mission.places', routes.length, limit);
+        tabPart('empty').hidden = routes.length > 0;
+        for (const name of ['add', 'search']) {
+            const button = document.getElementById(`mission-routes-${name}`);
+            if (!button) continue;
+            button.hidden = !manageable;
+            /** @type {HTMLButtonElement} */ (button).disabled = routes.length >= limit;
+        }
+        const list = tabPart('list');
+        krtHtml.set(
+            list,
+            krtHtml`${routes.map((route, index) =>
+                routeTile(route, {
+                    index,
+                    count: routes.length,
+                    manageable,
+                    open: route.id === this.panel?.routeId,
+                }),
+            )}`,
+        );
+        if (this.panel) {
+            list.querySelector(
+                `[data-mission-route="${this.panel.routeId}"] [data-mission-plan]`,
+            )?.append(this.panel.box);
+        }
+        this.renderCrew();
+    }
+
+    /** Draws the cards of the member's own units. */
+    renderCrew() {
+        krtHtml.set(tabPart('crew'), krtHtml`${crewCards(this.routes, this.plans)}`);
+    }
+
+    /** Reads the plans the member's own units fly and draws their cards with them. */
+    async readPlans() {
+        const flown = new Set(
+            ownChains(this.routes).flatMap(({ links = [] }) => links.map(({ routeId }) => routeId)),
+        );
+        const outdated = (this.routes.routes ?? []).filter(
+            ({ id = '', contentVersion }) =>
+                flown.has(id) && this.planVersions.get(id) !== contentVersion,
+        );
+        if (outdated.length === 0) return;
+        await Promise.allSettled(
+            outdated.map(async ({ id = '' }) => {
+                const { missionId } = this;
+                const { plan, summary } = await krtFetch.getJson(
+                    storedRouteUrl('mission', { id, missionId }),
+                );
+                this.plans.set(id, plan);
+                this.planVersions.set(id, summary.contentVersion);
+            }),
+        );
+        this.renderCrew();
+    }
+
+    /**
+     * Opens the plan of a route, or closes the opened one.
+     *
+     * @param {string} routeId the route
+     */
+    async toggle(routeId) {
+        const closing = this.panel?.routeId === routeId;
+        this.panel?.view.jobs.leave();
+        this.panel = null;
+        this.closeSearch();
+        if (!closing) {
+            const choices = await this.readChoices();
+            if (!choices) return;
+            this.panel = new MissionRoutePanel(routeId, {
+                missionId: this.missionId,
+                choices,
+                routes: () => this.routes,
+                onChanged: () => void this.refresh(),
+            });
+        }
+        this.render();
+        /** @type {HTMLElement | null} */ (
+            tabPart('list').querySelector(`[data-mission-route="${routeId}"] [data-mission-open]`)
+        )?.focus();
+        await this.panel?.open();
+    }
+
+    /**
+     * Moves a route by one place.
+     *
+     * @param {string} routeId the route
+     * @param {string | undefined} way `up` or `down`
+     */
+    async move(routeId, way) {
+        const { routes = [], routesVersion } = this.routes;
+        const routeIds = routes.map(({ id }) => id);
+        const from = routeIds.indexOf(routeId);
+        const to = way === 'up' ? from - 1 : from + 1;
+        [routeIds[from], routeIds[to]] = [routeIds[to], routeIds[from]];
+        await krtFetch.write({
+            method: 'PUT',
+            url: `${this.url}/order`,
+            payload: { routesVersion, routeIds },
+            toast: false,
+            errorMessage: routeText('mission.failed'),
+            submitter: false,
+        });
+        await this.refresh();
+        const tile = tabPart('list').querySelector(`[data-mission-route="${routeId}"]`);
+        const again = tile?.querySelector(`[data-mission-move="${way}"]:not(:disabled)`);
+        /** @type {HTMLElement | null | undefined} */ (
+            again ?? tile?.querySelector('[data-mission-move]:not(:disabled)')
+        )?.focus();
+    }
+
+    /** Searches routes for every unit that can join, to add one of them. */
+    async searchFleet() {
+        const units = this.routes.units ?? [];
+        const fleet = plainFleet(units, startingFleet(units, null));
+        if (fleet.length === 0) {
+            showFrontendErrorToast(routeText('mission.fleet.none'));
+            return;
+        }
+        const choices = await this.readChoices();
+        if (!choices) return;
+        if (this.panel) await this.toggle(this.panel.routeId);
+        tabPart('found').hidden = false;
+        const flying = fleet.map(({ unitId }) => /** @type {string} */ (unitId));
+        this.search ??= {
+            fleet: flying,
+            view: missionView(tabPart('status'), tabPart('result'), choices, {
+                buttons: ({ job }) => [
+                    {
+                        id: 'adopt',
+                        key: 'mission.action.adoptSearch',
+                        kind: 'btn--cta',
+                        disabled: !job || !isEnded(job),
+                    },
+                ],
+                onAction: () => this.addFound(),
+                fleet: () =>
+                    (this.search?.fleet ?? []).map((unitId) => {
+                        const unit = this.routes.units?.find(({ id }) => id === unitId);
+                        return { name: unit?.name ?? '', own: unit?.aboard === true };
+                    }),
+            }),
+        };
+        this.search.fleet = flying;
+        await showComputed(this.search.view, `${this.url}/search`, { fleet, routeId: null });
+    }
+
+    /** Asks for a name and adds the found route to the mission. */
+    addFound() {
+        if (!this.search) return;
+        const { view, fleet } = this.search;
+        openAddDialog(
+            this.missionId,
+            this.routes,
+            { source: view.shownRoute(), fleet, title: view.title() },
+            () => {
+                this.closeSearch();
+                void this.refresh();
+            },
+        );
+    }
+
+    /** Takes the search and its result off the page. */
+    closeSearch() {
+        this.search?.view.jobs.leave();
+        tabPart('result').replaceChildren();
+        tabPart('found').hidden = true;
+    }
+
+    /** Hears the buttons of the tab and the signals of the mission and of the member's jobs. */
+    bind() {
+        tabPart('list').addEventListener('click', (event) => {
+            const button = /** @type {HTMLElement} */ (event.target).closest('button');
+            const { missionRoute } =
+                /** @type {HTMLElement | null | undefined} */ (
+                    button?.closest('[data-mission-route]')
+                )?.dataset ?? {};
+            if (!button || !missionRoute) return;
+            if (button.hasAttribute('data-mission-open')) void this.toggle(missionRoute);
+            const { missionMove } = button.dataset;
+            if (missionMove) void this.move(missionRoute, missionMove);
+        });
+        tabPart('retry').addEventListener('click', () => void this.refresh());
+        document
+            .getElementById('mission-routes-add')
+            ?.addEventListener('click', () =>
+                openAddDialog(this.missionId, this.routes, null, () => void this.refresh()),
+            );
+        document
+            .getElementById('mission-routes-search')
+            ?.addEventListener('click', () => void this.searchFleet());
+        const refresh = () => void this.refresh();
+        document.addEventListener('krt:mission-changed', (event) => {
+            const { sections } = /** @type {CustomEvent<{ sections: string[] }>} */ (event).detail;
+            if (sections.some((section) => SECTIONS.includes(section))) refresh();
+        });
+        document.addEventListener('krt:mission-resync', refresh);
+        const signalled = () => {
+            this.panel?.view.jobs.signalled();
+            this.search?.view.jobs.signalled();
+        };
+        hearRoutes(tabPart('tab').dataset.liveSyncTopic, {
+            onOwn: (sections) => {
+                if (sections.includes('jobs')) signalled();
+            },
+            onResync: signalled,
+            onData: refresh,
+        });
+    }
+}
+
+const tab = new MissionRoutesTab(/** @type {string} */ (tabPart('tab').dataset.missionId));
+tab.bind();
+void tab.refresh();

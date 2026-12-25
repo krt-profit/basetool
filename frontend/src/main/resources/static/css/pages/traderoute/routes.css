@@ -1,6 +1,65 @@
 @layer base, components, page, utilities;
 
 @layer page {
+    .mission-routes,
+    .mission-routes__list,
+    .mission-routes__crew,
+    .mission-route,
+    .mission-route__plan,
+    .mission-route__fleet,
+    .mission-crew,
+    .mission-crew__routes {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+    }
+
+    .mission-routes__list,
+    .mission-crew__routes,
+    .mission-crew__stops {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .mission-route__head {
+        display: flex;
+        gap: var(--space-3);
+        align-items: flex-start;
+    }
+
+    .mission-route__what {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .mission-route__what p,
+    .mission-crew p {
+        margin: 0;
+    }
+
+    .mission-route__open {
+        margin-left: auto;
+    }
+
+    .mission-fleet--closed {
+        color: var(--color-gray-2-text);
+    }
+
+    .mission-crew {
+        border-color: var(--color-primary);
+    }
+
+    .mission-crew__transfer {
+        padding-left: var(--space-3);
+        border-left: 1px dashed var(--control-border);
+    }
+
+    .route-own {
+        color: var(--color-text-strong);
+        box-shadow: inset 3px 0 0 var(--color-primary);
+    }
     .route-columns {
         display: grid;
         grid-template-columns: 400px minmax(0, 1fr);

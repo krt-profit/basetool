@@ -23,6 +23,7 @@
  */
 
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
+import { storedRouteUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
@@ -47,6 +48,9 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
 
 /** The answer to an update whose route changed meanwhile. */
 const CONFLICT = 409;
+
+/** The refusal of a plan whose ships are not the ones the mission's units bring. */
+const FLEET_CHANGED = 'TRADE_ROUTE_FLEET_CHANGED';
 
 /** The answer to an update whose route or computation is gone. */
 const NOT_FOUND = 404;
@@ -140,6 +144,13 @@ export function plannerButtons(work) {
     const kind = work.source?.kind;
     if (kind === 'saved') return savedButtons(work, running);
     if (kind === 'unit') return unitButtons(work, running);
+    if (kind === 'mission') {
+        return [
+            buttonsWhile(running).main('update', 'action.updateMission'),
+            { ...saveButton(work, running, 'action.saveOwn'), kind: 'btn-ghost' },
+            more('share', 'action.share'),
+        ];
+    }
     const unit = more('unit', 'action.unit');
     if (kind === 'shared') {
         const save = saveButton(work, running, 'action.saveOwn');
@@ -224,11 +235,32 @@ export function sharedSource({ name, code }, computed) {
     };
 }
 
+/**
+ * Makes a mission route the source of the working state.
+ *
+ * @param {string} missionId the mission
+ * @param {ApiDto<'MissionRouteSummary'>} route the mission route
+ * @param {ComputedRoute | null} computed the route it holds, null before it is computed
+ * @returns {RouteSource} the source
+ */
+export function missionSource(missionId, { id, name = '', note, contentVersion }, computed) {
+    return {
+        kind: 'mission',
+        id: id ?? null,
+        name,
+        note: note ?? null,
+        code: null,
+        contentVersion: contentVersion ?? null,
+        stored: computed && keyOf(computed),
+        missionId,
+    };
+}
+
 /** Makes a stored route the source, by the kind of route an address names. */
 export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitSource });
 
 /**
- * Replaces the content of the saved or unit route the working state was opened from
+ * Replaces the content of the stored route the working state was opened from
  * (REQ-TRADE-106).
  *
  * @param {RouteWork} work the working state
@@ -238,22 +270,25 @@ export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitS
 export async function updateSource(work, computed, { fetch, onStored, onConflict }) {
     const { source } = work;
     if (!source || source.kind === 'shared') return;
-    const { kind } = source;
+    const { kind, missionId = '' } = source;
     await fetch.write({
         method: 'PUT',
-        url: `/api/proxy/trade-routes/${kind}/${source.id}/content`,
+        url: `${storedRouteUrl(kind, source)}/content`,
         payload: { source: computed, contentVersion: source.contentVersion },
         successMessage: routeText('update.done'),
         errorMessage: routeText('update.failed'),
         submitter: false,
         onSuccess: (route) => {
-            work.source = SOURCE_OF[kind](route, computed);
+            work.source =
+                kind === 'mission'
+                    ? missionSource(missionId, route.summary, computed)
+                    : SOURCE_OF[kind](route, computed);
             onStored();
         },
         onError: (status, body) => {
             const { code } = /** @type {{ code?: string }} */ (body ?? {});
             const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
-            if (status !== CONFLICT && !gone) return false;
+            if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
             onConflict(gone ? 'deleted' : 'changed');
             return true;
         },

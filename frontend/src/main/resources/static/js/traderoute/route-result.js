@@ -148,7 +148,7 @@ function convoyTable(source) {
     const row = (
         /** @type {string} */ name,
         /** @type {ApiDto<'TradeRouteShare'>} */ share,
-        /** @type {boolean} */ total,
+        /** @type {string} */ role,
     ) => {
         const values = [
             money(share.capital),
@@ -156,7 +156,7 @@ function convoyTable(source) {
             money(share.profit),
             rate(share.profitPerHour),
         ];
-        return krtHtml`<tr${total ? krtHtml` class="route-total"` : ''}><th scope="row">${name}</th>${values.map(
+        return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><th scope="row">${name}</th>${values.map(
             (value, index) => krtHtml`<td data-label="${columns[index]}">${value}</td>`,
         )}</tr>`;
     };
@@ -165,8 +165,8 @@ function convoyTable(source) {
     )}</caption><thead><tr><th scope="col">${routeText('ship')}</th>${columns.map(
         (name) => krtHtml`<th scope="col">${name}</th>`,
     )}</tr></thead><tbody>${ships.map((share, index) =>
-        row(shipLabel(source, index), share, false),
-    )}${row(routeText('convoy.total'), { capital, revenue, profit, profitPerHour }, true)}</tbody></table></section>`;
+        row(shipLabel(source, index), share, source.fleet?.[index]?.own ? 'route-own' : ''),
+    )}${row(routeText('convoy.total'), { capital, revenue, profit, profitPerHour }, 'route-total')}</tbody></table></section>`;
 }
 
 /**

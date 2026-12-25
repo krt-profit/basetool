@@ -28,19 +28,15 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { storedRouteUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
 /** @typedef {ApiDto<'SharedRouteSummary'>} SharedRoute */
 /** @typedef {ApiDto<'UnitRouteSummary'>} UnitRoute */
-
-/**
- * The stored routes with a name, a note and versions, as their addresses name them.
- *
- * @typedef {'saved' | 'unit'} LabelledKind
- */
 
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';
@@ -181,10 +177,11 @@ export async function openUnitDialog(source, title, unitId, onAdded) {
 }
 
 /**
- * Asks for another name and note of a saved or a unit route.
+ * Asks for another name and note of a stored route.
  *
  * @param {LabelledKind} kind the kind of route
- * @param {{ id: string, name: string, note: string, labelVersion: number }} route the route
+ * @param {{ id: string, missionId?: string, name: string, note: string, labelVersion: number }} route
+ *     the route, with its mission when it belongs to one
  * @param {() => void} onDone hears that the label changed or is out of date
  */
 export function openRenameDialog(kind, route, onDone) {
@@ -196,7 +193,7 @@ export function openRenameDialog(kind, route, onDone) {
     onSubmit('route-rename-form', async (submitter) => {
         await krtFetch.write({
             method: 'PUT',
-            url: `${ROUTES}/${kind}/${route.id}/label`,
+            url: `${storedRouteUrl(kind, route)}/label`,
             payload: {
                 name: name.value.trim(),
                 note: note.value.trim() || null,
@@ -251,7 +248,7 @@ export async function revokeShare(id, onRevoked) {
 /**
  * Asks whether to delete a saved or a unit route and does so.
  *
- * @param {LabelledKind} kind the kind of route
+ * @param {'saved' | 'unit'} kind the kind of route
  * @param {{ id: string, name: string, contentVersion: number }} route the route
  * @param {() => void} onDone hears that the route is gone or was changed meanwhile
  */
@@ -264,7 +261,7 @@ export async function deleteRoute(kind, route, onDone) {
     if (!sure) return;
     await krtFetch.write({
         method: 'DELETE',
-        url: `${ROUTES}/${kind}/${route.id}?contentVersion=${route.contentVersion}`,
+        url: `${storedRouteUrl(kind, route)}?contentVersion=${route.contentVersion}`,
         successMessage: routeText('delete.done'),
         errorMessage: routeText('delete.failed'),
         submitter: false,

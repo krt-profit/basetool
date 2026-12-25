@@ -26,10 +26,16 @@ import de.greluc.krt.profit.basetool.frontend.sharing.client.ShareCodeBackendCli
 import de.greluc.krt.profit.basetool.frontend.sharing.model.ShareLookupRequest;
 import de.greluc.krt.profit.basetool.frontend.sharing.web.ShareCodeProxyController;
 import de.greluc.krt.profit.basetool.frontend.support.RealBackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.MissionRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.RouteJobBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StopRatingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.UnitRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteContentRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteOrderRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRoutePlanRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteSearchRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RatingObject;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteBase;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteContentRequest;
@@ -43,6 +49,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -68,6 +75,8 @@ class RouteProxyControllerTest {
   private ShareCodeProxyController codes;
   private StopRatingProxyController ratings;
   private UnitRouteProxyController units;
+  private MissionRouteProxyController missions;
+  private OperationRouteProxyController operations;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -80,6 +89,8 @@ class RouteProxyControllerTest {
     codes = new ShareCodeProxyController(new ShareCodeBackendClient(backend));
     ratings = new StopRatingProxyController(new StopRatingBackendClient(backend));
     units = new UnitRouteProxyController(new UnitRouteBackendClient(backend));
+    missions = new MissionRouteProxyController(new MissionRouteBackendClient(backend));
+    operations = new OperationRouteProxyController(new MissionRouteBackendClient(backend));
   }
 
   @AfterEach
@@ -234,6 +245,56 @@ class RouteProxyControllerTest {
     assertThat(asked()).isEqualTo("POST " + route + "/open");
     assertThat(units.delete(ID, 7L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     assertThat(asked()).isEqualTo("DELETE " + route + "?contentVersion=7");
+  }
+
+  @Test
+  void aMissionsRoutesAreReadOrderedAndChangedBelowTheirMission() throws Exception {
+    String list = "/api/v1/missions/" + OTHER + "/trade-routes";
+    String route = list + "/" + ID;
+    IntStream.range(0, 7).forEach(_ -> server.enqueue(json(200, "{}")));
+
+    assertThat(missions.list(OTHER).getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET " + list);
+    assertThat(missions.read(OTHER, ID).getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET " + route);
+    MissionRouteCreateRequest added =
+        new MissionRouteCreateRequest(1L, null, ID, null, null, null, "Gold", null);
+    assertThat(missions.add(OTHER, added).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(asked()).isEqualTo("POST " + list);
+    missions.reorder(OTHER, new MissionRouteOrderRequest(1L, List.of(ID)));
+    assertThat(asked()).isEqualTo("PUT " + list + "/order");
+    missions.relabel(OTHER, ID, new SavedRouteLabelRequest("Gold", null, 1L));
+    assertThat(asked()).isEqualTo("PUT " + route + "/label");
+    missions.replaceContent(
+        OTHER, ID, new MissionRouteContentRequest(new RouteBase(ID, 0), 1L, List.of()));
+    assertThat(asked()).isEqualTo("PUT " + route + "/content");
+    missions.remove(OTHER, ID, 7L);
+    assertThat(asked()).isEqualTo("DELETE " + route + "?routesVersion=7");
+  }
+
+  @Test
+  void anOperationsRoutesAreReadBelowTheOperation() throws Exception {
+    server.enqueue(json(200, "[]"));
+
+    ResponseEntity<Object> answer = operations.list(OTHER);
+
+    assertThat(answer.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET /api/v1/operations/" + OTHER + "/trade-routes");
+  }
+
+  @Test
+  void aMissionsJobsStartBelowTheirMission() throws Exception {
+    String list = "/api/v1/missions/" + OTHER + "/trade-routes";
+    IntStream.range(0, 4).forEach(_ -> server.enqueue(json(202, "{}")));
+
+    assertThat(missions.open(OTHER, ID).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/open");
+    assertThat(missions.copy(OTHER, ID).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/copy");
+    missions.plan(OTHER, ID, new MissionRoutePlanRequest(List.of(), null));
+    assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/plan");
+    missions.search(OTHER, new MissionRouteSearchRequest(List.of(), null));
+    assertThat(asked()).isEqualTo("POST " + list + "/search");
   }
 
   private String asked() throws InterruptedException {

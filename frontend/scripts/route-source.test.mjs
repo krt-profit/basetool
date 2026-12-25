@@ -67,6 +67,17 @@ const UNIT = {
     manageable: true,
 };
 
+const MISSION = {
+    kind: 'mission',
+    id: 'r1',
+    name: 'Gold',
+    note: null,
+    code: null,
+    contentVersion: 7,
+    stored: 'job:0',
+    missionId: 'm1',
+};
+
 /** Builds a working state opened from a source, with an edit step when asked for. */
 function opened(source, { edit = false } = {}) {
     const work = workOf(draftOf({}), source && { ...source });
@@ -196,6 +207,31 @@ test('an update of a unit route keeps its unit and hears whether it may still be
         contentVersion: 5,
     });
     assert.deepEqual(work.source, { ...UNIT, contentVersion: 6, stored: 'edit:0' });
+});
+
+test('a mission route is written back to its mission with the fleet it has', async () => {
+    const { asked, work } = await update({
+        source: MISSION,
+        body: { summary: { id: 'r1', name: 'Gold', contentVersion: 8 } },
+    });
+
+    assert.deepEqual(named(opened(MISSION, { edit: true })), [
+        'action.updateMission cta',
+        'action.saveOwn',
+        'action.share',
+    ]);
+    assert.equal(asked[0].url, '/api/proxy/missions/m1/trade-routes/r1/content');
+    assert.deepEqual(work.source, { ...MISSION, contentVersion: 8, stored: 'edit:0' });
+});
+
+test('a changed fleet is no conflict of the content', async () => {
+    const { heard } = await update({
+        source: MISSION,
+        status: 409,
+        body: { code: 'TRADE_ROUTE_FLEET_CHANGED' },
+    });
+
+    assert.deepEqual(heard, ['default']);
 });
 
 test('a changed and a deleted route keep the working state and say which it is', async () => {

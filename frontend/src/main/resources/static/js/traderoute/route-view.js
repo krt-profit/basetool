@@ -42,6 +42,7 @@ import { computedRoute, keyOf, stateOf } from '/js/traderoute/route-work.js';
 /** @import { RouteRatingPorts } from '/js/traderoute/route-ratings.js' */
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 /** @import { ComputedRoute, RouteWork, ShownState } from '/js/traderoute/route-work.js' */
 
 /** How often the status line counts on, in milliseconds. */
@@ -68,6 +69,8 @@ const TICK = 1_000;
  * @property {() => void} follow marks the stop at the top of the timeline after a redraw
  * @property {RouteRatingPorts} ratings reads and takes the member's reports
  * @property {RouteEditor} [editor] edits the routes, left out where nobody does
+ * @property {() => PlannedShip[]} [fleet] names the ships of the shown route, left out where the
+ *     choices name them
  * @property {() => void} [onDrawn] hears that the result was drawn
  * @property {(refusal: JobRefusal) => boolean} [onRefused] hears why a job did not start; true when
  *     it said so itself
@@ -400,6 +403,7 @@ export class RouteView {
                         choices: this.choices,
                         ratings: this.ratings,
                         editing: editor?.controls(),
+                        fleet: this.ports.fleet?.(),
                     },
                     this.ports.buttons(this.work),
                 )}`,

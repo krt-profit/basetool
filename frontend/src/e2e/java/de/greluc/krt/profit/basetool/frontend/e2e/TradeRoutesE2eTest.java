@@ -38,8 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * Searches, saves, shares and opens a trade route between two seeded terminals (REQ-TRADE-072 to
- * REQ-TRADE-078, REQ-TRADE-088, REQ-TRADE-107, REQ-TRADE-183).
+ * Searches, saves, shares and opens a trade route between two seeded terminals and pulls it into a
+ * mission (REQ-TRADE-072 to REQ-TRADE-078, REQ-TRADE-088, REQ-TRADE-104, REQ-TRADE-107,
+ * REQ-TRADE-112, REQ-TRADE-183, REQ-TRADE-185).
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -94,10 +95,7 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
         search(page);
 
-        page.locator("[data-route-action='save']").click();
-        page.locator("#route-save-name").fill(name);
-        page.locator("[data-testid='route-save-modal-submit']").click();
-        assertThat(page.locator("#route-save-modal")).isHidden();
+        save(page, name);
 
         Locator row = list.locator("[data-testid='saved-route-row']").filter(named(name));
         assertThat(row).hasCount(1);
@@ -147,6 +145,48 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /** Pulls a saved route into a mission, sees it in another tab and on the operation's page. */
+  @Test
+  void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
+    String name = "E2E Mission " + UUID.randomUUID();
+    BackendSeeder seeder = new BackendSeeder();
+    String operation = seeder.createOperation(USERNAME, PASSWORD, name);
+    String mission = seeder.createMissionInOperation(USERNAME, PASSWORD, name, false, operation);
+    String tab = STACK.baseUrl() + "/missions/" + mission + "?tab=routes";
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page watching = context.newPage();
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        save(page, name);
+
+        E2eSupport.navigate(watching, tab);
+        assertThat(watching.locator("#mission-routes-empty")).isVisible();
+        E2eSupport.navigate(page, tab);
+        page.locator("#mission-routes-add").click();
+        E2eSupport.selectComboboxByValue(
+            page.locator(".krt-combobox:has(#mission-route-add-route) .krt-combobox__input"),
+            page.locator("#mission-route-add-route option")
+                .filter(named(name))
+                .getAttribute("value"));
+        page.locator("[data-testid='mission-route-add-submit']").click();
+
+        assertThat(page.locator("[data-mission-route]").filter(named(name))).hasCount(1);
+        assertThat(watching.locator("[data-mission-route]").filter(named(name))).hasCount(1);
+        page.locator("[data-mission-open]").click();
+        assertThat(page.locator("[data-mission-plan] .route-stop")).hasCount(2);
+
+        E2eSupport.navigate(page, STACK.baseUrl() + "/operations/" + operation);
+        assertThat(page.locator("[data-testid='operation-routes']")).containsText(name);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "mission-routes");
+        E2eSupport.dump(watching, "mission-routes-watching");
+        throw failure;
+      }
+    }
+  }
+
   /** Follows a link with an unknown code to the note that names it as unknown. */
   @Test
   void anUnknownCodeIsNamedAsUnknown() {
@@ -173,6 +213,13 @@ class TradeRoutesE2eTest {
         .hasClass(Pattern.compile("alert-success"));
     assertThat(page.locator(".route-stop")).hasCount(2);
     assertThat(page.locator("[data-figure='profit']")).containsText(Pattern.compile("1[.,]500"));
+  }
+
+  private static void save(Page page, String name) {
+    page.locator("[data-route-action='save']").click();
+    page.locator("#route-save-name").fill(name);
+    page.locator("[data-testid='route-save-modal-submit']").click();
+    assertThat(page.locator("#route-save-modal")).isHidden();
   }
 
   private static BrowserContext signedIn(Browser.NewContextOptions options) {

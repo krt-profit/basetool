@@ -57,6 +57,26 @@ const GROUP_OF_GAP = /** @type {const} */ ({
 });
 
 /**
+ * Names the page of a mission's routes.
+ *
+ * @param {RouteSource} source the mission route
+ * @returns {string} the address of the mission's tab
+ */
+const missionPage = ({ missionId }) => `/missions/${missionId}?tab=routes`;
+
+/**
+ * Names the page a stored route belongs to.
+ *
+ * @param {RouteSource} source the stored route
+ * @returns {string} its address
+ */
+function pageOf(source) {
+    if (source.kind === 'saved') return '/trade-routes/routes';
+    if (source.kind === 'mission') return missionPage(source);
+    return `/trade-routes/${source.kind === 'unit' ? `unit/${source.id}` : `code/${source.code}`}`;
+}
+
+/**
  * Hears of a new saved route.
  *
  * @typedef {(route: ApiDto<'SavedRouteSummary'>, computed: ComputedRoute) => void} SavedAs
@@ -299,10 +319,13 @@ export class RoutePlanner {
      * @param {Conflict} conflict what the update met
      */
     async settle(conflict) {
-        const { id, kind } = this.work.source ?? {};
+        const { source } = this.work;
         const way = await this.ports.conflicted(conflict);
-        if (way === 'save') this.act(kind === 'unit' ? 'unit' : 'save');
-        if (way === 'reload' && id) await this.openStored(kind === 'unit' ? 'unit' : 'saved', id);
+        if (way === 'save') this.act(source?.kind === 'unit' ? 'unit' : 'save');
+        if (way === 'reload' && source && source.kind !== 'shared') {
+            if (source.kind === 'mission') window.location.assign(missionPage(source));
+            else if (source.id) await this.openStored(source.kind, source.id);
+        }
     }
 
     /**
@@ -413,11 +436,9 @@ export class RoutePlanner {
             bar,
             krtHtml`<span class="chip chip--data">${routeText(`source.${source.kind}`)}</span><strong>${source.name}</strong>${
                 source.note ? krtHtml`<span class="text-muted">${source.note}</span>` : ''
-            }${
-                source.kind === 'saved'
-                    ? krtHtml`<a class="btn btn-ghost" href="/trade-routes/routes">${routeText('source.all')}</a>`
-                    : krtHtml`<a class="btn btn-ghost" href="/trade-routes/${source.kind === 'unit' ? `unit/${source.id}` : `code/${source.code}`}">${routeText('source.page')}</a>`
-            }`,
+            }<a class="btn btn-ghost" href="${pageOf(source)}">${routeText(
+                source.kind === 'saved' ? 'source.all' : 'source.page',
+            )}</a>`,
         );
     }
 }

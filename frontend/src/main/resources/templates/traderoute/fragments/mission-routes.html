@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="missionRoutesPane(missionId, liveSyncTopic)">
+<section id="pane-routes" class="tab-pane" role="tabpanel" aria-labelledby="tab-routes">
+    <div id="mission-routes-tab" class="mission-routes" th:data-mission-id="${missionId}" th:data-live-sync-topic="${liveSyncTopic}">
+        <div class="card-head">
+            <div>
+                <h2 class="section-title" th:text="#{traderoute.mission.title}">Routen des Einsatzes</h2>
+                <p class="text-muted"><span id="mission-routes-places" data-testid="mission-routes-places"></span> &middot; <span th:text="#{traderoute.mission.briefing}">Der gespeicherte Plan ist das Briefing.</span></p>
+            </div>
+            <div class="route-actions">
+                <button type="button" class="btn btn-ghost" id="mission-routes-search" hidden th:text="#{traderoute.mission.search}">Neue Suche f&uuml;r die Flotte</button>
+                <button type="button" class="btn btn--cta" id="mission-routes-add" hidden th:text="#{traderoute.mission.add}">Route hinzuf&uuml;gen</button>
+            </div>
+        </div>
+        <div class="alert alert-danger route-status" id="mission-routes-lost" role="alert" hidden>
+            <span th:text="#{traderoute.mission.lost}">Die Routen lassen sich gerade nicht laden.</span>
+            <button type="button" class="btn btn-outline" id="mission-routes-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
+        </div>
+        <div id="mission-routes-crew" class="mission-routes__crew" data-testid="mission-routes-crew"></div>
+        <section id="mission-routes-found" class="route-result" hidden th:aria-label="#{traderoute.mission.search}">
+            <div class="alert alert-info route-status" id="mission-routes-status" role="status" hidden></div>
+            <div id="mission-routes-result" class="route-result"></div>
+        </section>
+        <p id="mission-routes-empty" class="text-muted" hidden th:text="#{traderoute.mission.empty}">Dieser Einsatz hat noch keine Route.</p>
+        <ol id="mission-routes-list" class="mission-routes__list" data-testid="mission-routes-list"></ol>
+    </div>
+</section>
+</th:block>
+<th:block th:fragment="missionRouteDialogs">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='mission-route-add-modal', titleKey='traderoute.mission.add', titleId='mission-route-add-title', body=~{::addDialog-body})}">
+        <th:block th:ref="addDialog-body">
+            <form id="mission-route-add-form" class="no-track">
+                <div class="krt-modal-body">
+                    <p class="form-hint" th:text="#{traderoute.mission.add.hint}">Der Einsatz bekommt eine eigene Kopie.</p>
+                    <div id="mission-route-add-source">
+                        <fieldset class="route-set">
+                            <legend class="form-label" th:text="#{traderoute.mission.add.from}">Woher</legend>
+                            <div class="route-marks">
+                                <label><input type="radio" name="mission-route-kind" value="saved" checked> <span th:text="#{traderoute.mission.add.saved}">Meine Routen</span></label>
+                                <label><input type="radio" name="mission-route-kind" value="unit"> <span th:text="#{traderoute.mission.add.unit}">Einheitsrouten</span></label>
+                                <label><input type="radio" name="mission-route-kind" value="code"> <span th:text="#{traderoute.mission.add.code}">Code</span></label>
+                            </div>
+                        </fieldset>
+                        <div class="form-group" id="mission-route-add-route-group">
+                            <label class="form-label" for="mission-route-add-route" th:text="#{traderoute.mission.add.route}">Route</label>
+                            <select id="mission-route-add-route" aria-describedby="mission-route-add-none"></select>
+                            <p class="form-hint" id="mission-route-add-none" hidden th:text="#{traderoute.mission.add.none}">Hier liegt keine Route.</p>
+                        </div>
+                        <div class="form-group" id="mission-route-add-code-group" hidden>
+                            <label class="form-label" for="mission-route-add-code" th:text="#{traderoute.code.field}">Code</label>
+                            <input type="text" id="mission-route-add-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="mission-route-add-name" th:text="#{traderoute.name}">Name</label>
+                        <input type="text" id="mission-route-add-name" maxlength="80" required autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="mission-route-add-note" th:text="#{traderoute.note}">Notiz</label>
+                        <textarea id="mission-route-add-note" maxlength="500" rows="3" aria-describedby="mission-route-add-note-hint"></textarea>
+                        <p class="form-hint" id="mission-route-add-note-hint" th:text="#{traderoute.page.note.mission}">Jeder, der den Einsatz sieht, liest die Notiz.</p>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="mission-route-add-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="mission-route-add-submit" th:text="#{traderoute.mission.add}">Route hinzuf&uuml;gen</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: saveDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: renameDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: shareDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: unitDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/rating-dialog :: reportDialog}"></th:block>
+</th:block>
+<th:block th:fragment="missionRouteScripts">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/mission-routes.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

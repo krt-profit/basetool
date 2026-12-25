@@ -29,7 +29,7 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * Where an opened route comes from.
  *
  * @typedef {object} RouteSource
- * @property {'saved' | 'unit' | 'shared'} kind the kind of stored route
+ * @property {'saved' | 'unit' | 'mission' | 'shared'} kind the kind of stored route
  * @property {string} name its name
  * @property {string | null} note its note, null for a shared route
  * @property {string | null} id its id, null for a shared route
@@ -40,6 +40,7 @@ import { draftOf } from '/js/traderoute/route-request.js';
  *     `keyOf`
  * @property {string} [unitId] the unit that keeps it, only of a unit route
  * @property {boolean} [manageable] whether the member may update it, only of a unit route
+ * @property {string} [missionId] the mission that holds it, only of a mission route
  */
 
 /**
