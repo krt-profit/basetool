@@ -553,6 +553,12 @@ class P4kStoragePlaceFollowTest {
     return P4kStarmapFixtures.object(guid, "Outpost", "Krt Lorville District", parent);
   }
 
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN))
+        .filteredOn(event -> runId.equals(event.subjectId()))
+        .filteredOn(event -> event.details().contains("kind=STARMAP_OBJECT"))
+        .singleElement()
+        .satisfies(
+            event -> assertThat(event.details()).contains("count=" + shown).contains("moved=1"));
   /**
    * Stores the storage place of the test city.
    *
@@ -667,3 +673,8 @@ class P4kStoragePlaceFollowTest {
         .getContent();
   }
 }
+    return events(CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_GUID_MOVED);
+  }
+
+  @NotNull
+  private List<AuditEventDto> events(@NotNull CatalogueAuditEventType type) {
