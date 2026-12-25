@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -37,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +74,40 @@ class SavedRouteOpeningTest {
     assertThatThrownBy(() -> opening.open(OWNER, ROUTE, REFUSING)).isSameAs(REFUSAL);
 
     verify(routes, never()).markOpened(any(), any(), any());
+  }
+
+  @Test
+  void aRefusedJobReplacesNoSnapshot_evenWhenItEndedAlready() {
+    AtomicReference<Consumer<RouteContent>> ended = reopenedThatEndsAtOnce();
+
+    assertThatThrownBy(() -> opening.open(OWNER, ROUTE, REFUSING)).isSameAs(REFUSAL);
+    ended.get().accept(mock(RouteContent.class));
+
+    verify(routes, never()).refresh(any(), any(), any());
+  }
+
+  @Test
+  void anAdmittedJobReplacesTheSnapshotWheneverItEnds() {
+    AtomicReference<Consumer<RouteContent>> ended = reopenedThatEndsAtOnce();
+
+    opening.open(OWNER, ROUTE, _ -> verify(routes, never()).refresh(any(), any(), any()));
+
+    verify(routes).refresh(any(), any(), any());
+    RouteContent later = mock(RouteContent.class);
+    ended.get().accept(later);
+    verify(routes).refresh(eq(OWNER.memberId()), any(), same(later));
+  }
+
+  /** Ends the computation before the job reaches the caller, and lets a test end it again. */
+  private AtomicReference<Consumer<RouteContent>> reopenedThatEndsAtOnce() {
+    AtomicReference<Consumer<RouteContent>> ended = new AtomicReference<>();
+    when(reopening.reopen(any(), any(), any()))
+        .thenAnswer(call -> {
+          ended.set(call.getArgument(2));
+          ended.get().accept(mock(RouteContent.class));
+          return new ReopenedRoute(mock(RouteJob.class), ReopenedRoute.State.COMPUTABLE);
+        });
+    return ended;
   }
 
   @Test

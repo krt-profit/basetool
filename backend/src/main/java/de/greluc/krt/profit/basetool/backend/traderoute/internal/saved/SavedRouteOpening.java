@@ -30,13 +30,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.TransactionException;
 
 /** Opens a member's saved routes (REQ-TRADE-084 to REQ-TRADE-086). */
 @Slf4j
@@ -68,7 +67,8 @@ public class SavedRouteOpening {
    *
    * @param owner the member and the channel the job is started through
    * @param routeId the saved route
-   * @param admission looks at the job; when it throws, the route does not count as opened
+   * @param admission looks at the job; when it throws, the route does not count as opened and keeps
+   *     its snapshot
    * @return the saved route and the job
    * @throws TradeRouteProblemException when the member's budget is used up or the fast lane has no
    *     room; the route then does not count as opened
@@ -78,9 +78,16 @@ public class SavedRouteOpening {
       @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull Consumer<RouteJob> admission) {
     UUID memberId = owner.memberId();
     StoredRoute stored = routes.read(memberId, routeId);
+    CompletableFuture<Void> admitted = new CompletableFuture<>();
     ReopenedRoute reopened =
-        reopening.reopen(stored, owner, today -> refresh(memberId, stored, today));
+        reopening.reopen(
+            stored,
+            owner,
+            today -> {
+              CompletableFuture<Void> _ = admitted.thenRun(() -> refresh(memberId, stored, today));
+            });
     admission.accept(reopened.job());
+    admitted.complete(null);
     return new SavedRouteOpened(
         routes.markOpened(memberId, stored, reopened.state()), reopened.job());
   }
@@ -118,7 +125,7 @@ public class SavedRouteOpening {
       @NotNull UUID memberId, @NotNull StoredRoute stored, @NotNull RouteContent today) {
     try {
       routes.refresh(memberId, stored, today);
-    } catch (DataAccessException | TransactionException e) {
+    } catch (RuntimeException e) {
       log.warn("The snapshot of saved route {} was not refreshed", stored.id(), e);
     }
   }

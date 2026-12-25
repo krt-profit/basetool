@@ -85,8 +85,18 @@ class ChannelRoutePlanning implements RoutePlanning {
     try {
       admission.accept(job);
     } catch (RuntimeException refused) {
-      jobs.stop(job.id(), owner);
+      giveUp(job, owner, refused);
       throw refused;
+    }
+  }
+
+  /** Stops a refused job; that it cannot be stopped does not hide the refusal. */
+  private void giveUp(
+      @NotNull RouteJob job, @NotNull JobOwner owner, @NotNull RuntimeException refused) {
+    try {
+      jobs.stop(job.id(), owner);
+    } catch (RuntimeException e) {
+      refused.addSuppressed(e);
     }
   }
 

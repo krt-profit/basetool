@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRo
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** A channel that refuses the job of a saved route leaves no job running (REQ-TXCH-014). */
@@ -60,8 +61,10 @@ class ChannelRoutePlanningTest {
           opening,
           mock(SharedRouteOpening.class));
 
-  @Test
-  void aRefusedJobIsStopped() {
+  private final IllegalStateException refusal = new IllegalStateException("not for this client");
+
+  @BeforeEach
+  void openAJob() {
     RouteJob job = mock(RouteJob.class);
     when(job.id()).thenReturn(JOB);
     when(opening.open(eq(OWNER), eq(ROUTE), any()))
@@ -69,19 +72,31 @@ class ChannelRoutePlanningTest {
           call.<Consumer<RouteJob>>getArgument(2).accept(job);
           return mock(SavedRouteOpened.class);
         });
-    IllegalStateException refusal = new IllegalStateException("not for this client");
+  }
 
-    assertThatThrownBy(() ->
-            planning.openSaved(
-                OWNER.memberId(),
-                OWNER.channel(),
-                ROUTE,
-                List.of(),
-                _ -> {
-                  throw refusal;
-                }))
-        .isSameAs(refusal);
+  @Test
+  void aRefusedJobIsStopped() {
+    assertThatThrownBy(this::openAndRefuse).isSameAs(refusal);
 
     verify(jobs).stop(JOB, OWNER);
+  }
+
+  @Test
+  void aJobThatCannotBeStoppedDoesNotHideTheRefusal() {
+    IllegalStateException unstoppable = new IllegalStateException("the store is away");
+    when(jobs.stop(JOB, OWNER)).thenThrow(unstoppable);
+
+    assertThatThrownBy(this::openAndRefuse).isSameAs(refusal).hasSuppressedException(unstoppable);
+  }
+
+  private void openAndRefuse() {
+    planning.openSaved(
+        OWNER.memberId(),
+        OWNER.channel(),
+        ROUTE,
+        List.of(),
+        _ -> {
+          throw refusal;
+        });
   }
 }
