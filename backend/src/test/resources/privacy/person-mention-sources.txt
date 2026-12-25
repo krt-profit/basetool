@@ -220,6 +220,7 @@ exempt-column|job_order_money_target_change.client_id
 exempt-column|job_type.archetype
 exempt-column|job_type.description
 exempt-column|job_type.name
+exempt-column|loadout_status_recheck.judged
 exempt-column|material_category.class_name
 exempt-column|material_category.name
 exempt-column|material_category.name_de

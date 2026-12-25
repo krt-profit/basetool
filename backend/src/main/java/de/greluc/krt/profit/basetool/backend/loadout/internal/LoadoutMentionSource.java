@@ -46,9 +46,18 @@ public class LoadoutMentionSource implements PersonMentionSource {
         Target.withheld(AREA, NOTE_TABLE, "note", "id"));
   }
 
+  /**
+   * Exempts the Build a loadout was saved for, the port name of a note's slot, and the ids and
+   * counters a status recheck compares.
+   *
+   * @return the three columns
+   */
   @Override
   public @NotNull Set<String> exemptColumns() {
-    return Set.of("ship_loadout.build_version", "ship_loadout_note.slot_path");
+    return Set.of(
+        "ship_loadout.build_version",
+        "ship_loadout_note.slot_path",
+        "loadout_status_recheck.judged");
   }
 
   /**
