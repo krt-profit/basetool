@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
@@ -69,6 +70,7 @@ class TradeRouteUnauditedActionsTest {
 
   private MockMvc mockMvc;
   private UUID member;
+  private List<UUID> rowsBefore;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -83,6 +85,11 @@ class TradeRouteUnauditedActionsTest {
         .perform(
             json(put(ROOT + "/admin/settings"), "ROLE_ADMIN", "{\"enabled\":true,\"version\":0}"))
         .andExpect(status().isOk());
+    assertThat(auditEvents.findAll())
+        .filteredOn(event -> member.equals(event.getActorUserId()))
+        .extracting(AuditEvent::getEventType)
+        .containsExactly(TradeRouteAuditEventType.TRADE_ROUTE_SETTINGS_CHANGED);
+    rowsBefore = routeToolRows();
   }
 
   @Test
@@ -112,7 +119,7 @@ class TradeRouteUnauditedActionsTest {
                 .perform(json(get(ROOT + "/jobs/" + id), MEMBER, ""))
                 .andExpect(jsonPath("$.status").value("COMPLETED")));
 
-    assertOnlyTheSwitchIsAudited();
+    assertThat(routeToolRows()).containsExactlyInAnyOrderElementsOf(rowsBefore);
   }
 
   @Test
@@ -125,17 +132,14 @@ class TradeRouteUnauditedActionsTest {
                 "{\"version\":0,\"stopOverheads\":{\"city\":7},\"convoySurcharges\":{}}"))
         .andExpect(status().isOk());
 
-    assertOnlyTheSwitchIsAudited();
+    assertThat(routeToolRows()).containsExactlyInAnyOrderElementsOf(rowsBefore);
   }
 
-  private void assertOnlyTheSwitchIsAudited() {
-    List<AuditEvent> ofTheMember =
-        auditEvents.findAll().stream()
-            .filter(event -> member.equals(event.getActorUserId()))
-            .toList();
-    assertThat(ofTheMember)
-        .extracting(AuditEvent::getEventType)
-        .containsExactly(TradeRouteAuditEventType.TRADE_ROUTE_SETTINGS_CHANGED);
+  private List<UUID> routeToolRows() {
+    return auditEvents.findAll().stream()
+        .filter(event -> event.getDomain() == AuditDomain.TRADE_ROUTE)
+        .map(AuditEvent::getId)
+        .toList();
   }
 
   private MockHttpServletRequestBuilder json(

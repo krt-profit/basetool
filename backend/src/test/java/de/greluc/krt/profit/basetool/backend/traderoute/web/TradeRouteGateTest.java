@@ -30,7 +30,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.support.AnotherModule;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -47,6 +49,7 @@ import org.springframework.expression.spel.SpelNode;
 import org.springframework.expression.spel.ast.OpAnd;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -72,6 +75,28 @@ class TradeRouteGateTest {
   private static final String ADMIN = "ROLE_ADMIN";
   private static final Set<String> GATES =
       Set.of(conjunctsOf("hasAnyRole('KRT_MEMBER','ADMIN')").getFirst(), "hasRole('ADMIN')");
+
+  private static final String ID = "\"5c1e7a2b-3d4f-4a6b-8c9d-0e1f2a3b4c5d\"";
+  private static final String BASE = "{\"jobId\":" + ID + ",\"routeIndex\":0}";
+  private static final String EDIT = "\"edit\":{\"base\":" + BASE + "}";
+  private static final String PLACE = "{\"scale\":\"DANGER\",\"placeId\":" + ID + "}";
+
+  /** Valid bodies by the end of the address of the endpoint that takes them. */
+  private static final Map<String, String> VALID_BODIES =
+      Map.ofEntries(
+          Map.entry("/jobs/search", "{\"ships\":[{\"shipTypeId\":" + ID + "}]}"),
+          Map.entry("/jobs/replan", "{" + EDIT + "}"),
+          Map.entry("/jobs/optimise", "{" + EDIT + "}"),
+          Map.entry("/jobs/candidates", "{" + EDIT + ",\"position\":0}"),
+          Map.entry("/jobs/alternatives", "{" + EDIT + ",\"stop\":0}"),
+          Map.entry("/ratings", "{\"object\":" + PLACE + ",\"value\":1}"),
+          Map.entry("/ratings/reset", PLACE),
+          Map.entry("/saved", "{\"source\":" + BASE + ",\"name\":\"Tour\"}"),
+          Map.entry("/label", "{\"name\":\"Tour\",\"labelVersion\":0}"),
+          Map.entry("/content", "{\"source\":" + BASE + ",\"contentVersion\":0}"),
+          Map.entry("/shared", "{\"source\":" + BASE + ",\"name\":\"Tour\"}"),
+          Map.entry(
+              "/stop-overheads", "{\"version\":0,\"stopOverheads\":{},\"convoySurcharges\":{}}"));
 
   @Autowired private WebApplicationContext context;
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
@@ -198,16 +223,33 @@ class TradeRouteGateTest {
   }
 
   @Test
-  void anAccountWithBankRolesOnlyIsRefusedEveryRead() throws Exception {
+  void anAccountWithBankRolesOnlyIsRefusedEveryReadAndWrite() throws Exception {
     save(0, ADMIN).andExpect(status().isOk());
+    List<Endpoint> endpoints = gatedEndpoints();
+    assertThat(endpoints)
+        .extracting(Endpoint::method)
+        .contains(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE);
 
-    for (Endpoint endpoint : gatedEndpoints()) {
-      if (endpoint.method() == HttpMethod.GET) {
-        mockMvc
-            .perform(get(endpoint.path()).with(as("ROLE_BANK_EMPLOYEE", "ROLE_BANK_MANAGEMENT")))
-            .andExpect(status().isForbidden());
+    Map<Endpoint, Integer> passed = new LinkedHashMap<>();
+    for (Endpoint endpoint : endpoints) {
+      int status =
+          mockMvc
+              .perform(
+                  request(endpoint.method(), endpoint.path())
+                      .with(as("ROLE_BANK_EMPLOYEE", "ROLE_BANK_MANAGEMENT"))
+                      .with(csrf())
+                      .param("contentVersion", "0")
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(validBody(endpoint)))
+              .andReturn()
+              .getResponse()
+              .getStatus();
+      if (status != HttpStatus.FORBIDDEN.value()) {
+        passed.put(endpoint, status);
       }
     }
+
+    assertThat(passed).isEmpty();
   }
 
   @Test
@@ -231,6 +273,15 @@ class TradeRouteGateTest {
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"enabled\":true,\"version\":%d}".formatted(version)));
+  }
+
+  /** A body that passes the validation, which answers 400 before the access rule is asked. */
+  private static String validBody(Endpoint endpoint) {
+    return VALID_BODIES.entrySet().stream()
+        .filter(body -> endpoint.path().endsWith(body.getKey()))
+        .findFirst()
+        .map(Map.Entry::getValue)
+        .orElse("{}");
   }
 
   private Stream<Mapping> mappings() {
