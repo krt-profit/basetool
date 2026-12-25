@@ -5800,7 +5800,7 @@
       "get": {
         "operationId": "trade_route_catalog_read",
         "summary": "What a trade-route request can name: terminals, star systems, jump connections, commodities, ship types and quantum drives.",
-        "description": "The same for every member; it holds no price, stock or rating. Its dataVersion is its strong ETag: ask again with If-None-Match, which answers 304 without a body while the data is unchanged. While the route tool is off every trade-route path answers 404 TRADE_ROUTES_DISABLED.",
+        "description": "The same for every member; it holds no price, stock or rating. Its strong ETag covers the whole document: ask again with If-None-Match, which answers 304 without a body while the document is unchanged. While the route tool is off every trade-route path answers 404 TRADE_ROUTES_DISABLED.",
         "tags": [
           "trade-routes"
         ],
@@ -5830,7 +5830,7 @@
             "description": "OK",
             "headers": {
               "ETag": {
-                "description": "The data version as a strong entity tag.",
+                "description": "A strong entity tag of the whole document.",
                 "schema": {
                   "type": "string"
                 }
@@ -5852,10 +5852,10 @@
             }
           },
           "304": {
-            "description": "The client holds the current data version; no body.",
+            "description": "The client holds the current document; no body.",
             "headers": {
               "ETag": {
-                "description": "The data version as a strong entity tag.",
+                "description": "A strong entity tag of the whole document.",
                 "schema": {
                   "type": "string"
                 }

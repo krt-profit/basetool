@@ -192,7 +192,7 @@ A place travels as a **trade place**: the `location-ref` leaves (curated name, `
 
 ### Catalogue and stored settings
 
-#### REQ-TXCH-007 — The route catalogue is one document with its data version as `ETag`
+#### REQ-TXCH-007 — The route catalogue is one document under an `ETag` of its content
 
 `GET /exchange/v1/trade-routes/catalog` under `exchange.traderoutes.plan` answers one document with
 what the request form offers:
@@ -205,8 +205,9 @@ what the request form offers:
 - the ship types the route tool offers (REQ-TRADE-017): `bt`, name, SCU, default drive;
 - the quantum drives: `bt`, name, size, class, grade.
 
-No prices, stock or ratings. The data version (REQ-TRADE-043) is a strong `ETag`; `If-None-Match`
-with it answers `304`. The read counts against the per-minute buckets (REQ-XCH-023).
+No prices, stock or ratings. The document names its data version (REQ-TRADE-043), which does not
+cover names, ship types and drives; the strong `ETag` is therefore a digest of the document, and
+`If-None-Match` with it answers `304`. The read counts against the per-minute buckets (REQ-XCH-023).
 
 **Acceptance**
 

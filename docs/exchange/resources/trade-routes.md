@@ -39,9 +39,10 @@ commodity terminals with their places, loading modes and largest box, the star s
 connections, the commodities with their categories, the ship types that can fly a route and the
 quantum drives. It holds no price, stock or rating.
 
-The `ETag` is the data version. Send it back as `If-None-Match`; `304` means nothing changed. The
-version moves about once an hour with the prices, so read the catalogue when the member opens the
-form, not on a timer.
+The `ETag` covers the whole document. Send it back as `If-None-Match`; `304` means nothing changed.
+`dataVersion` alone does not tell that: a name or a ship's hold can change under the same version.
+The document changes about once an hour with the version of the prices, so read the catalogue when
+the member opens the form, not on a timer.
 
 - `monitored`, `refuelling` and `armistice` are `null` or `false` when the Basetool does not know
   better; a filter on them never lets an unknown one pass as a yes.
