@@ -19,7 +19,7 @@
 
 /**
  * Tests of the names on crowded levels (REQ-MAP-012) with the figures of an export: at every size of the
- * map a name lies on no other name, marker, body or button.
+ * map a name lies on no other name, marker, body or button, and starts beyond the outermost ring.
  */
 
 import assert from 'node:assert/strict';
@@ -33,19 +33,23 @@ globalThis.window = {
 };
 const source = flattenModule([
     'starmap/starmap-view-top.js',
+    'starmap/starmap-view-schema.js',
     'starmap/starmap-view-globe.js',
     'starmap/starmap-scene.js',
+    'starmap/starmap-svg.js',
     'starmap/starmap-layers.js',
 ]);
 const {
     StarmapModel,
     TopView,
+    SchemaView,
     GlobeView,
     composeScene,
+    sceneMarkup,
     LayerRegistry,
     overlap,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, GlobeView, composeScene, LayerRegistry,
+return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry,
     overlap }; })()`);
 
 const METRES = 1000;
@@ -184,5 +188,28 @@ for (const { window, size, roomy } of SIZES) {
                 );
             }
         }
+    }
+}
+/** The outermost circle the drawing puts around the chosen body, its stroke included. */
+function drawnRadius(scene) {
+    const [mark] = /<g class="map-marker[^"]*is-cursor".*?map-marker__cursor[^>]*>/s.exec(
+        String(sceneMarkup(scene)),
+    );
+    const [, r] = /map-marker__cursor"[^>]* r="([\d.]+)"/.exec(mark);
+    return Number(r) + 1;
+}
+
+for (const [name, View] of Object.entries({ SchemaView, TopView, GlobeView })) {
+    for (const id of ['Terminus', 'Pyro', 'Stanton Gateway']) {
+        const { size } = SIZES.at(-1);
+        const scene = draw(new View(), pyro, 'pyro', size, { selected: id, cursor: id });
+        const [node, label] = [scene.nodes, scene.labels].map((all) =>
+            all.find((entry) => entry.id === id),
+        );
+        const reach = Math.abs(label.x - node.x) || Math.abs(label.y - node.y);
+        assert.ok(
+            reach >= drawnRadius(scene) + 5 - 1e-6,
+            `${name}: ${id} starts ${reach} px from its middle`,
+        );
     }
 }

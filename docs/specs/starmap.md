@@ -123,6 +123,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] With the figures of an export, no name of the crowded levels Pyro and Hurston lies on another
   name, a marker or a button, in the top view and in 3D, on a phone, in a low window and on a desktop;
   the chosen object always has its name (`starmap-names.test.mjs`).
+- [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
+  views (`starmap-names.test.mjs`).
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
   three views.
 

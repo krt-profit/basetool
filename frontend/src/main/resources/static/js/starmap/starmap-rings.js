@@ -41,19 +41,28 @@ export const BODY_RINGS = { glow: 3, hue: 1.5, edge: 3.5 };
 const HALF_LINE = { glow: 3.5, edge: 0.5, marker: 1 };
 
 /**
- * Measures how far a node reaches with its outermost ring. The cursor's ring counts at a marker only:
- * the name of a body stands clear of it by its own size.
+ * Measures how far a node reaches with its outermost ring, the keyboard cursor's included.
  *
  * @param {MapNode} node the node
  * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
  * @returns {number} the radius in pixels
  */
 export function outerRadius(node, { selected, cursor }) {
+    const ring = node.id === cursor ? node.r + CURSOR_GAP + HALF_LINE.marker : 0;
+    return Math.max(ownRadius(node, selected), ring);
+}
+
+/**
+ * Measures how far a node reaches with the rings of its look and of the choice.
+ *
+ * @param {MapNode} node the node
+ * @param {string | null} selected the chosen object
+ * @returns {number} the radius in pixels
+ */
+function ownRadius(node, selected) {
     if (node.type === 'star') return node.r + BODY_RINGS.glow + HALF_LINE.glow;
     if (isLarge(node)) return node.r + BODY_RINGS.edge + HALF_LINE.edge;
-    if (node.type !== 'place') return node.r;
-    if (node.id === cursor) return node.r + CURSOR_GAP + HALF_LINE.marker;
-    if (node.id === selected) return CHOSEN_RADIUS + HALF_LINE.marker;
+    if (node.type === 'place' && node.id === selected) return CHOSEN_RADIUS + HALF_LINE.marker;
     return node.r;
 }
 
