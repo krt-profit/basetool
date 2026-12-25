@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.datajob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeDataJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeDataJobReader;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
-import java.time.Duration;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.JobSchedule;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import java.time.Clock;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -35,13 +37,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RouteDataJobs {
 
-  private static final List<ScheduledJob> OWN = List.of(ScheduledJob.STOP_RATING_CLEANUP);
-  private static final Duration INTERVAL = Duration.ofDays(1);
   private static final String SUCCESS = "SUCCESS";
   private static final String FAILED = "FAILED";
 
   private final TradeDataJobReader catalogue;
   private final DataJobRunRepository runs;
+  private final TradeRouteProperties properties;
+  private final Clock clock;
 
   /**
    * Lists the jobs with their last run.
@@ -51,22 +53,25 @@ public class RouteDataJobs {
   @NotNull
   @Unmodifiable
   public List<TradeDataJob> list() {
-    return Stream.concat(catalogue.jobs().stream(), OWN.stream().map(this::own)).toList();
+    TradeDataJob cleanup =
+        own(ScheduledJob.STOP_RATING_CLEANUP, properties.ratings().cleanupSchedule());
+    return Stream.concat(catalogue.jobs().stream(), Stream.of(cleanup)).toList();
   }
 
   @NotNull
-  private TradeDataJob own(@NotNull ScheduledJob job) {
+  private TradeDataJob own(@NotNull ScheduledJob job, @NotNull JobSchedule schedule) {
+    long interval = schedule.interval(clock.instant()).toSeconds();
     return runs.findById(job.label())
         .map(run ->
             new TradeDataJob(
                 job.label(),
-                INTERVAL.toSeconds(),
-                true,
+                interval,
+                schedule.isOn(),
                 run.getStartedAt(),
                 run.getFinishedAt(),
                 run.isFailed() ? FAILED : SUCCESS,
                 run.getItems()))
         .orElseGet(
-            () -> new TradeDataJob(job.label(), INTERVAL.toSeconds(), true, null, null, null, 0));
+            () -> new TradeDataJob(job.label(), interval, schedule.isOn(), null, null, null, 0));
   }
 }

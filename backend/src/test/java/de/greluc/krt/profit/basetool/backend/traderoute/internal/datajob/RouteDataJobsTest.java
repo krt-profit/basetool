@@ -30,13 +30,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeDataJob;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeDataJobReader;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,6 +113,46 @@ class RouteDataJobsTest {
         .isSameAs(failure)
         .hasSuppressedException(unstored);
     verify(liveSync, never()).syncStatusChanged();
+  }
+
+  @Test
+  void aRunThatCannotBeStoredStaysASuccessAndIsLogged() {
+    DataJobRunRepository broken = mock(DataJobRunRepository.class);
+    doThrow(new IllegalStateException("no database"))
+        .when(broken)
+        .finished(any(), any(), any(), anyBoolean(), anyLong());
+    Logger logger = (Logger) LoggerFactory.getLogger(DataJobRuns.class);
+    ListAppender<ILoggingEvent> logged = new ListAppender<>();
+    logged.start();
+    logger.addAppender(logged);
+    try {
+      assertThat(new DataJobRuns(broken, liveSync, Clock.systemUTC()).recorded(JOB, () -> 12))
+          .isEqualTo(12);
+    } finally {
+      logger.detachAppender(logged);
+    }
+
+    assertThat(logged.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .singleElement()
+        .asString()
+        .contains("stop_rating_cleanup");
+    verify(liveSync, never()).syncStatusChanged();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0 0 */6 * * *, true, 21600", "-, false, 0"})
+  void theCleanupShowsItsConfiguredSchedule(String cron, boolean enabled, long interval) {
+    RouteDataJobs configured =
+        new RouteDataJobs(
+            mock(TradeDataJobReader.class),
+            mock(DataJobRunRepository.class),
+            BoundProperties.bind(TradeRouteProperties.class, "ratings.cleanup-cron", cron),
+            Clock.fixed(NOW, ZoneOffset.UTC));
+
+    assertThat(configured.list())
+        .containsExactly(
+            new TradeDataJob("stop_rating_cleanup", interval, enabled, null, null, null, 0));
   }
 
   private DataJobRuns at(Instant time) {

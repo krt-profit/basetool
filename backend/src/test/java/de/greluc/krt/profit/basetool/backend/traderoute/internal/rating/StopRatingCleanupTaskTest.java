@@ -27,6 +27,8 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.datajob.DataJobRuns;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
@@ -44,7 +46,7 @@ class StopRatingCleanupTaskTest {
   private final StopRatingCleanup cleanup = mock(StopRatingCleanup.class);
   private final DataJobRuns runs = mock(DataJobRuns.class);
   private final StopRatingCleanupTask task =
-      new StopRatingCleanupTask(cleanup, runs, new TaskMetrics(registry));
+      task(BoundProperties.defaults(TradeRouteProperties.class));
 
   @BeforeEach
   void setUp() {
@@ -67,6 +69,18 @@ class StopRatingCleanupTaskTest {
         .contains(
             "basetool_scheduled_job_executions_total{outcome=\"success\",task=\"stop_rating_cleanup\"}"
                 + " 1.0");
+  }
+
+  @Test
+  void aCleanupSwitchedOffPublishesNoEnabledGaugeSoNoAlertExpectsIt() {
+    task(BoundProperties.bind(TradeRouteProperties.class, "ratings.cleanup-cron", "-"))
+        .publishEnabledGauge();
+
+    assertThat(registry.scrape()).doesNotContain("basetool_scheduled_job_enabled");
+  }
+
+  private StopRatingCleanupTask task(TradeRouteProperties properties) {
+    return new StopRatingCleanupTask(cleanup, runs, new TaskMetrics(registry), properties);
   }
 
   @Test

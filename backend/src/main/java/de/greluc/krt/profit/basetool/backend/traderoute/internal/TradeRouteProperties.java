@@ -26,6 +26,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import java.time.Duration;
 import org.hibernate.validator.constraints.time.DurationMax;
 import org.hibernate.validator.constraints.time.DurationMin;
@@ -152,12 +153,29 @@ public record TradeRouteProperties(
    * @param lifetimeHalfLives after how many half-lives a report stops counting
    * @param minMembers from how many members on a threshold applies
    * @param reportBudget how many reports a member may make within an hour on the web
+   * @param cleanupCron when the ended reports are deleted, as a cron expression in UTC; {@code -}
+   *     switches the cleanup off
    */
   public record Ratings(
       @DefaultValue @NotNull @Valid HalfLife halfLife,
       @DefaultValue("4") @Min(1) @Max(MOST_HALF_LIVES) int lifetimeHalfLives,
       @DefaultValue @NotNull @Valid MinMembers minMembers,
-      @DefaultValue("60") @Min(1) int reportBudget) {}
+      @DefaultValue("60") @Min(1) int reportBudget,
+      @DefaultValue(CLEANUP_CRON) @NotBlank String cleanupCron) {
+
+    /** When the ended reports are deleted unless configured otherwise. */
+    public static final String CLEANUP_CRON = "0 40 3 * * *";
+
+    /**
+     * Reads when the ended reports are deleted.
+     *
+     * @return the schedule of the cleanup
+     */
+    @NotNull
+    public JobSchedule cleanupSchedule() {
+      return new JobSchedule(cleanupCron);
+    }
+  }
 
   /**
    * After which time a report of each scale weighs half.

@@ -25,10 +25,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.function.IntSupplier;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /** Keeps how the route tool's own data jobs last ran and tells the open admin page. */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class DataJobRuns {
@@ -38,7 +40,8 @@ public class DataJobRuns {
   private final Clock clock;
 
   /**
-   * Runs a job and stores how it ended, in a transaction of its own after the job's.
+   * Runs a job and stores how it ended, in a transaction of its own after the job's. A finished run
+   * whose row cannot be stored is logged and stays a success.
    *
    * @param job the job
    * @param work the job's body, which returns what it worked on
@@ -57,7 +60,11 @@ public class DataJobRuns {
       }
       throw failure;
     }
-    store(job, started, false, items);
+    try {
+      store(job, started, false, items);
+    } catch (RuntimeException unstored) {
+      log.warn("The data job {} finished, but its run could not be stored", job.label(), unstored);
+    }
     return items;
   }
 

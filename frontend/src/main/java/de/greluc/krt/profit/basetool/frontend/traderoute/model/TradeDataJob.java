@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
  * Frontend mirror of the backend {@code TradeDataJob}; must match it field for field.
  *
  * @param job the job's name, the end of its label key
- * @param intervalSeconds the pause between two runs
+ * @param intervalSeconds the pause between two runs, or 0 for a job without a next run
  * @param enabled whether this installation runs it
  * @param lastStartedAt when its last run started, or {@code null} before the first one
  * @param lastFinishedAt when its last run finished, or {@code null} while there is no end
