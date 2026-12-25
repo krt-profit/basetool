@@ -1,0 +1,369 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The request box: it shows the working request and takes every change into it (REQ-TRADE-073). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { RoutePicks } from '/js/traderoute/route-picks.js';
+import {
+    chooseObjective,
+    chooseRoundTrip,
+    keep,
+    LEAST_STOPS,
+    sameConnection,
+} from '/js/traderoute/route-request.js';
+import { RouteShips } from '/js/traderoute/route-ships.js';
+import { GROUPS, groupSummary, requestSummary } from '/js/traderoute/route-summary.js';
+import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { Objective, RouteDraft } from '/js/traderoute/route-request.js' */
+/** @import { RouteGroup } from '/js/traderoute/route-summary.js' */
+
+/**
+ * What the form works with.
+ *
+ * @typedef {object} FormPorts
+ * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
+ *     drives that fit a type
+ * @property {(draft: RouteDraft) => void} onChange hears of every change of the member
+ */
+
+/**
+ * Finds a value of the draft by its path.
+ *
+ * @param {RouteDraft} draft the draft
+ * @param {string} path the names on the way to it, split by dots
+ * @returns {{ holder: any, name: string }} the object that holds it and its name there
+ */
+function at(draft, path) {
+    const names = path.split('.');
+    const name = /** @type {string} */ (names.pop());
+    return {
+        holder: names.reduce((/** @type {any} */ value, next) => value[next], draft),
+        name,
+    };
+}
+
+/** Shows a draft in the form and changes it with the member's input. */
+export class RouteForm {
+    /**
+     * @param {HTMLElement} form the request form
+     * @param {RouteChoices} choices the choices
+     * @param {RouteDraft} draft the draft to start with
+     * @param {FormPorts} ports what the form works with
+     */
+    constructor(form, choices, draft, ports) {
+        this.form = form;
+        this.choices = choices;
+        this.draft = draft;
+        this.ports = ports;
+        this.picks = new RoutePicks(form, choices);
+        this.ships = new RouteShips(
+            this.part('[data-route-ships]'),
+            choices,
+            ports.readDrives,
+            () => this.renderShips(),
+        );
+        this.ships.fillPickers(
+            /** @type {HTMLSelectElement} */ (this.part('select[data-route-add="type"]')),
+            /** @type {HTMLSelectElement} */ (this.part('select[data-route-add="own"]')),
+        );
+        this.picks.fill(draft);
+        this.renderToggles();
+        this.bind();
+        this.show(draft);
+    }
+
+    /**
+     * Finds a part of the form.
+     *
+     * @param {string} selector the selector
+     * @returns {HTMLElement} the part, which the page's template provides
+     */
+    part(selector) {
+        return /** @type {HTMLElement} */ (this.form.querySelector(selector));
+    }
+
+    /**
+     * Shows another draft.
+     *
+     * @param {RouteDraft} draft the draft
+     */
+    show(draft) {
+        this.draft = draft;
+        this.picks.show(draft);
+        this.renderShips();
+        this.render();
+    }
+
+    /** Draws the ship list and what depends on it. */
+    renderShips() {
+        this.ships.render(this.draft);
+        this.render();
+    }
+
+    /** Fills the toggle buttons that come from the choices. */
+    renderToggles() {
+        const toggle = (
+            /** @type {string} */ path,
+            /** @type {string | undefined} */ id,
+            /** @type {string | undefined} */ label,
+        ) =>
+            krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="${path}" data-value="${id}">${label}</button>`;
+        for (const place of this.form.querySelectorAll('[data-route-systems]')) {
+            const path = place.getAttribute('data-route-systems') ?? '';
+            krtHtml.set(
+                place,
+                this.choices.systems.map(({ id, name }) => toggle(path, id, name)),
+            );
+        }
+        krtHtml.set(
+            this.part('[data-route-connections]'),
+            this.choices.connections.map(
+                ({ starSystemName, otherStarSystemName }, index) =>
+                    krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-connection="${index}">${starSystemName} – ${otherStarSystemName}</button>`,
+            ),
+        );
+        krtHtml.set(
+            this.part('[data-route-categories]'),
+            this.choices.categories.map(({ id, name }) =>
+                toggle('commodities.categoryIds', id, name),
+            ),
+        );
+        const { searchStops } = this.choices.limits;
+        krtHtml.set(
+            this.part('[data-route-stops]'),
+            Array.from(
+                { length: Math.max(1, searchStops - LEAST_STOPS + 1) },
+                (_unused, index) =>
+                    krtHtml`<button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="maxStops" data-value="${LEAST_STOPS + index}">${LEAST_STOPS + index}</button>`,
+            ),
+        );
+    }
+
+    /** Shows the draft in every control and sums up each group. */
+    render() {
+        const { draft, choices } = this;
+        const timeless = this.ships.anyDriveUnknown(draft);
+        if (timeless) {
+            chooseObjective(draft, 'MAX_PROFIT');
+            draft.timeLimitMinutes = null;
+        }
+        draft.maxStops = Math.min(draft.maxStops, choices.limits.searchStops);
+        this.renderControls(timeless);
+        this.part('[data-route-end-field]').hidden = draft.roundTrip;
+        this.part('[data-route-end-back]').hidden = !draft.roundTrip;
+        this.part('[data-route-time-limit]').hidden = draft.objective !== 'MAX_PROFIT' || timeless;
+        this.part('[data-route-minimum-profit]').hidden = draft.objective !== 'FASTEST';
+        this.part('[data-route-timeless]').hidden = !timeless;
+        const { shortSearchStops, deadlineSeconds } = choices.limits;
+        this.part('[data-route-long]').hidden = draft.maxStops <= shortSearchStops;
+        this.part('[data-route-long]').textContent = routeText('stops.long', deadlineSeconds);
+        this.part('[data-route-later]').textContent = routeText(
+            'stops.later',
+            choices.limits.routeStops,
+        );
+        for (const group of GROUPS) {
+            this.part(`[data-route-summary="${group}"]`).textContent = groupSummary(
+                group,
+                draft,
+                choices,
+            );
+        }
+        this.part('[data-route-line]').textContent = requestSummary(draft, choices);
+    }
+
+    /**
+     * Shows the draft in the switches, fields and buttons.
+     *
+     * @param {boolean} timeless whether only the maximum profit can be chosen
+     */
+    renderControls(timeless) {
+        const { draft, choices } = this;
+        const read = (/** @type {string | undefined} */ path) => {
+            const { holder, name } = at(draft, path ?? '');
+            return holder[name];
+        };
+        for (const field of this.form.querySelectorAll('[data-route-flag]')) {
+            const box = /** @type {HTMLInputElement} */ (field);
+            box.checked = read(box.dataset.routeFlag);
+        }
+        for (const element of this.form.querySelectorAll('[data-route-number]')) {
+            const field = /** @type {HTMLInputElement} */ (element);
+            const value = read(field.dataset.routeNumber);
+            if (field !== document.activeElement) field.value = value === null ? '' : String(value);
+        }
+        for (const element of this.form.querySelectorAll('[data-route-set]')) {
+            const button = /** @type {HTMLButtonElement} */ (element);
+            const { routeSet, value } = button.dataset;
+            button.setAttribute('aria-pressed', String(String(read(routeSet)) === value));
+            if (routeSet === 'objective') button.disabled = timeless && value !== 'MAX_PROFIT';
+        }
+        for (const element of this.form.querySelectorAll('[data-route-toggle]')) {
+            const { routeToggle, value } = /** @type {HTMLElement} */ (element).dataset;
+            element.setAttribute('aria-pressed', String(read(routeToggle).includes(value)));
+        }
+        for (const element of this.form.querySelectorAll('[data-route-connection]')) {
+            const connection =
+                choices.connections[Number(element.getAttribute('data-route-connection'))];
+            element.setAttribute(
+                'aria-pressed',
+                String(
+                    draft.avoided.connections.some((avoided) =>
+                        sameConnection(avoided, /** @type {any} */ (connection)),
+                    ),
+                ),
+            );
+        }
+    }
+
+    /** Hears every control. */
+    bind() {
+        this.form.addEventListener('click', (event) => {
+            const button = /** @type {Element} */ (event.target).closest('button');
+            if (button && this.press(button)) this.changed();
+        });
+        this.form.addEventListener('change', (event) => {
+            const field = /** @type {HTMLInputElement | HTMLSelectElement} */ (event.target);
+            if (this.take(field)) this.changed();
+        });
+    }
+
+    /** Draws what a change of the member did and tells the page. */
+    changed() {
+        this.render();
+        this.ports.onChange(this.draft);
+    }
+
+    /**
+     * Takes a pressed button into the draft.
+     *
+     * @param {HTMLButtonElement} button the button
+     * @returns {boolean} whether it changed the draft
+     */
+    press(button) {
+        const { draft } = this;
+        const { routeSet, routeToggle, routeConnection, routeUnpick, value = '' } = button.dataset;
+        const pressed = button.getAttribute('aria-pressed') === 'true';
+        if (routeSet === 'objective') {
+            chooseObjective(draft, /** @type {Objective} */ (value));
+        } else if (routeSet) {
+            const { holder, name } = at(draft, routeSet);
+            holder[name] = typeof holder[name] === 'number' ? Number(value) : value;
+        } else if (routeToggle) {
+            const { holder, name } = at(draft, routeToggle);
+            keep(holder[name], value, !pressed);
+        } else if (routeConnection) {
+            this.toggleConnection(Number(routeConnection), pressed);
+        } else if (routeUnpick) {
+            this.picks.unpick(button, draft);
+        } else if (button.dataset.routeShipRemove !== undefined) {
+            const tile = button.closest('[data-route-ship]');
+            draft.ships.splice(Number(tile?.getAttribute('data-route-ship')), 1);
+            this.ships.render(draft);
+        } else return false;
+        return true;
+    }
+
+    /**
+     * Avoids a jump connection or takes that back.
+     *
+     * @param {number} index its position among the choices
+     * @param {boolean} avoided whether it was avoided so far
+     */
+    toggleConnection(index, avoided) {
+        const { gatewayOrbitId, otherGatewayOrbitId } = /** @type {any} */ (
+            this.choices.connections[index]
+        );
+        const connection = { gatewayOrbitId, otherGatewayOrbitId };
+        const { connections } = this.draft.avoided;
+        this.draft.avoided.connections = avoided
+            ? connections.filter((kept) => !sameConnection(kept, connection))
+            : [...connections, connection];
+    }
+
+    /**
+     * Takes a changed field into the draft.
+     *
+     * @param {HTMLInputElement | HTMLSelectElement} field the field
+     * @returns {boolean} whether it changed the draft
+     */
+    take(field) {
+        const { draft } = this;
+        const { routeFlag, routeNumber, routePick, routeEnd, routeAdd } = field.dataset;
+        if (routeFlag === 'roundTrip') {
+            chooseRoundTrip(draft, /** @type {HTMLInputElement} */ (field).checked);
+            this.picks.show(draft);
+        } else if (routeFlag) {
+            const { holder, name } = at(draft, routeFlag);
+            holder[name] = /** @type {HTMLInputElement} */ (field).checked;
+        } else if (routeNumber) {
+            this.takeNumber(routeNumber, field);
+        } else if (routePick) {
+            this.picks.pick(/** @type {HTMLInputElement} */ (field), draft);
+        } else if (routeEnd) {
+            const name = routeEnd === 'start' ? 'startTerminalId' : 'endTerminalId';
+            draft[name] = field.value || null;
+        } else if (routeAdd) {
+            if (!field.value) return false;
+            this.ships.add(draft, routeAdd === 'own' ? 'own' : 'type', field.value);
+            /** @type {any} */ (field).krtCombobox?.setValue('');
+            this.ships.render(draft);
+        } else if (this.ships.change(field, draft)) {
+            this.ships.render(draft);
+        } else return false;
+        return true;
+    }
+
+    /**
+     * Takes a number, held inside the bounds of its field.
+     *
+     * @param {string} path its path in the draft
+     * @param {HTMLInputElement | HTMLSelectElement} field the field
+     */
+    takeNumber(path, field) {
+        const { holder, name } = at(this.draft, path);
+        const text = field.value.trim();
+        const { min = '', max = '' } = field instanceof HTMLInputElement ? field : {};
+        const least = min === '' ? -Infinity : Number(min);
+        const most = max === '' ? Infinity : Number(max);
+        const empty = field.dataset.routeEmpty;
+        holder[name] =
+            text === '' || Number.isNaN(Number(text))
+                ? empty === undefined
+                    ? null
+                    : Number(empty)
+                : Math.min(Math.max(Number(text), least), most);
+        field.value = holder[name] === null ? '' : String(holder[name]);
+    }
+
+    /**
+     * Opens a group and puts the focus on it.
+     *
+     * @param {RouteGroup} group the group
+     */
+    openGroup(group) {
+        const details = /** @type {HTMLDetailsElement} */ (
+            this.part(`[data-route-group="${group}"]`)
+        );
+        details.open = true;
+        details.querySelector('summary')?.focus();
+    }
+}

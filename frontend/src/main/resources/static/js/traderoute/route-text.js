@@ -1,0 +1,50 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Reads the texts the pages of the route tool provide in `krtRouteI18n`. */
+
+import { krtI18nText } from '/js/kernel/krt-i18n.js';
+
+/**
+ * Reads a text and fills its placeholders.
+ *
+ * @param {string} key the text's name in `krtRouteI18n`
+ * @param {...(string | number)} values what stands for `{0}`, `{1}` and so on
+ * @returns {string} the text
+ */
+export function routeText(key, ...values) {
+    const text = krtI18nText((window.krtRouteI18n || {})[key], `krtRouteI18n.${key}`);
+    return values.reduce(
+        (/** @type {string} */ filled, value, index) =>
+            filled.replaceAll(`{${index}}`, () => String(value)),
+        text,
+    );
+}
+
+/**
+ * Reads the text for a count, which has a form of its own for one.
+ *
+ * @param {string} key the text's name; the form for one ends in `.one`
+ * @param {number} count the count, which stands for `{0}`
+ * @param {...(string | number)} values what stands for `{1}` and so on
+ * @returns {string} the text
+ */
+export function countText(key, count, ...values) {
+    return routeText(count === 1 ? `${key}.one` : key, count, ...values);
+}

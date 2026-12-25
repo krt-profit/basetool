@@ -1,0 +1,199 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The result of a route job: tabs, route card, key figures, warnings and convoy (REQ-TRADE-075). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { age, duration, money, rate } from '/js/traderoute/route-format.js';
+import { label, marker } from '/js/traderoute/route-markers.js';
+import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
+import { shipLabel, timeline } from '/js/traderoute/route-timeline.js';
+import { countText, routeText } from '/js/traderoute/route-text.js';
+import { warningsOf } from '/js/traderoute/route-warnings.js';
+
+/** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
+
+/** @typedef {ApiDto<'TradeRoute'>} Route */
+
+/**
+ * An action of the shown route.
+ *
+ * @typedef {object} RouteButton
+ * @property {string} id what the page hears when it is pressed
+ * @property {string} key the name of its text
+ * @property {'btn--cta' | 'btn-outline' | 'btn-ghost'} kind how it looks
+ * @property {boolean} [disabled] whether it cannot be pressed now
+ */
+
+/** The figure each objective is about. */
+const FIGURE_OF = { PROFIT_PER_HOUR: 'perHour', MAX_PROFIT: 'profit', FASTEST: 'duration' };
+
+/**
+ * Names a tab.
+ *
+ * @param {number} index the position of its route
+ * @returns {string} the best route or a numbered alternative
+ */
+function tabName(index) {
+    return index === 0 ? routeText('tab.best') : routeText('tab.other', index);
+}
+
+/**
+ * Renders the tabs of the routes.
+ *
+ * @param {Route[]} routes the routes
+ * @param {number} shown the position of the shown one
+ * @returns {KrtHtml | null} the tabs, or null for a single route
+ */
+export function routeTabs(routes, shown) {
+    if (routes.length < 2) return null;
+    return krtHtml`<div class="tab-nav route-tabs" role="tablist" aria-label="${routeText('tabs')}">${routes.map(
+        ({ profitPerHour, profit, seconds, stops = [] }, index) => {
+            const active = index === shown;
+            return krtHtml`<button type="button" class="tab${active ? ' active' : ''}" role="tab" id="route-tab-${index}" aria-controls="route-card" aria-selected="${active}" tabindex="${active ? 0 : -1}" data-route-tab="${index}"><span>${tabName(
+                index,
+            )}</span> <span class="route-tabs__figures">${
+                profitPerHour === null || profitPerHour === undefined
+                    ? money(profit)
+                    : rate(profitPerHour)
+            } · ${duration(seconds)}</span> <span class="tab-count">${countText(
+                'stops',
+                stops.length,
+            )}</span></button>`;
+        },
+    )}</div>`;
+}
+
+/**
+ * Renders the six key figures.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @returns {KrtHtml} the tiles, the objective's accented
+ */
+export function keyFigures({ route, job }) {
+    const { profit, revenue, profitPerHour, seconds, stops = [], roundTrip, capital } = route;
+    const { estimated, runsCovered, oldestPriceAt } = route;
+    const about = FIGURE_OF[job.request?.objective ?? 'PROFIT_PER_HOUR'];
+    const guess = estimated && typeof seconds === 'number' ? '≈ ' : '';
+    const stale = stops.some(({ trades = [] }) => trades.some((trade) => trade.age === 'STALE'));
+    const planned = job.request?.plannedRuns ?? 1;
+    /** @type {[string, string, string | KrtHtml][]} */
+    const figures = [
+        ['profit', money(profit), routeText('figure.revenue', money(revenue))],
+        ['perHour', `${guess}${rate(profitPerHour)}`, ''],
+        [
+            'duration',
+            `${guess}${duration(seconds)}`,
+            countText('stops', stops.length) + (roundTrip ? ` · ${routeText('roundTrip')}` : ''),
+        ],
+        ['capital', money(capital), routeText('figure.capital.hint')],
+        [
+            'runs',
+            typeof runsCovered === 'number' ? `~${runsCovered}×` : '–',
+            countText('figure.planned', planned),
+        ],
+        [
+            'data',
+            age(oldestPriceAt),
+            stale ? marker('stale', routeText('figure.data.stale')) : routeText('figure.data.hint'),
+        ],
+    ];
+    return krtHtml`<div class="route-figures">${figures.map(
+        ([key, value, sub]) =>
+            krtHtml`<div class="kpi-total kpi-total--inset${key === about ? ' route-figure--about' : ''}" data-figure="${key}"><div class="kpi-label">${routeText(
+                `figure.${key}`,
+            )}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`,
+    )}</div>`;
+}
+
+/**
+ * Renders what each ship of a convoy needs and earns.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @returns {KrtHtml | null} the table with the total, or null for a single ship
+ */
+function convoyTable(source) {
+    const { route } = source;
+    const { ships = [], capital, revenue, profit, profitPerHour } = route;
+    if (ships.length < 2) return null;
+    const columns = ['capital', 'revenueShort', 'profit', 'perHour'].map((key) =>
+        routeText(`figure.${key}`),
+    );
+    const row = (
+        /** @type {string} */ name,
+        /** @type {ApiDto<'TradeRouteShare'>} */ share,
+        /** @type {boolean} */ total,
+    ) => {
+        const values = [
+            money(share.capital),
+            money(share.revenue),
+            money(share.profit),
+            rate(share.profitPerHour),
+        ];
+        return krtHtml`<tr${total ? krtHtml` class="route-total"` : ''}><th scope="row">${name}</th>${values.map(
+            (value, index) => krtHtml`<td data-label="${columns[index]}">${value}</td>`,
+        )}</tr>`;
+    };
+    return krtHtml`<section class="card card--flush"><table class="data-table data-table--stack"><caption class="visually-hidden">${routeText(
+        'convoy.table',
+    )}</caption><thead><tr><th scope="col">${routeText('ship')}</th>${columns.map(
+        (name) => krtHtml`<th scope="col">${name}</th>`,
+    )}</tr></thead><tbody>${ships.map((share, index) =>
+        row(shipLabel(source, index), share, false),
+    )}${row(routeText('convoy.total'), { capital, revenue, profit, profitPerHour }, true)}</tbody></table></section>`;
+}
+
+/**
+ * Renders the shown route.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @param {RouteButton[]} buttons what the member can do with it, the main action first
+ * @returns {KrtHtml} the card with figures, warnings, convoy and timeline
+ */
+export function routeCard(source, buttons) {
+    const { route, job, choices } = source;
+    const ships = job.ships ?? [];
+    const warnings = warningsOf(route, job, choices);
+    const deviations = job.result?.deviations;
+    return krtHtml`<article class="card route-card" id="route-card" aria-labelledby="route-card-title">
+        <div class="card-head"><div><h3 class="card-title route-card__title" id="route-card-title">${route.title}</h3><p class="text-muted">${
+            ships.length > 1 ? routeText('convoy', ships.length) : shipLabel(source, 0)
+        }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p></div>
+        <div class="route-actions">${buttons.map(
+            ({ id, key, kind, disabled }) =>
+                krtHtml`<button type="button" class="btn ${kind}" data-route-action="${id}"${
+                    disabled ? krtHtml` disabled` : ''
+                }>${routeText(key)}</button>`,
+        )}</div></div>
+        ${job.result ? refusalBox(job.result) : ''}
+        ${deviations ? comparedFigures(deviations) : ''}
+        ${deviations ? deviationBox(source) : ''}
+        ${keyFigures(source)}
+        ${
+            warnings.length > 0
+                ? krtHtml`<ul class="route-warnings" aria-label="${routeText('warnings')}">${warnings.map(
+                      ({ kind, text }) => krtHtml`<li data-warning="${kind}">${text}</li>`,
+                  )}</ul>`
+                : ''
+        }
+        ${convoyTable(source)}
+        <h3 class="section-title">${routeText('timeline')}</h3>
+        ${timeline(source)}
+    </article>`;
+}

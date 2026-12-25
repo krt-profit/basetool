@@ -1,0 +1,178 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The status line of the route job (REQ-TRADE-074). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { decimal, time } from '/js/traderoute/route-format.js';
+import { isEnded } from '/js/traderoute/route-job.js';
+import { countText, routeText } from '/js/traderoute/route-text.js';
+
+/** @import { JobRefusal, RouteJob } from '/js/traderoute/route-job.js' */
+
+const MILLIS_PER_SECOND = 1_000;
+
+/** The refusal of a full slot for long searches. */
+const LONG_SLOT_FULL = 'TRADE_ROUTE_LONG_SLOT_FULL';
+
+/** The kinds of job that look for whole routes. */
+const SEARCHES = ['SEARCH', 'OPTIMISE'];
+
+/**
+ * Whether a job is a search over more stops than the short slots take.
+ *
+ * @param {RouteJob} job the job
+ * @param {number} shortSearchStops the most stops of a short search
+ * @returns {boolean} true for a long search
+ */
+export function isLong(job, shortSearchStops) {
+    return SEARCHES.includes(job.kind ?? '') && (job.request?.maxStops ?? 0) > shortSearchStops;
+}
+
+/**
+ * Counts how long a job has run.
+ *
+ * @param {RouteJob} job the job
+ * @param {number} now the current time in milliseconds
+ * @returns {number} the seconds since it began to compute, at most up to its end
+ */
+export function secondsOf({ startedAt, endedAt }, now) {
+    if (!startedAt) return 0;
+    const until = endedAt ? Date.parse(endedAt) : now;
+    return Math.max(0, (until - Date.parse(startedAt)) / MILLIS_PER_SECOND);
+}
+
+/**
+ * Names what a running job is at.
+ *
+ * @param {RouteJob} job the job
+ * @returns {string} the phase
+ */
+function phase({ kind, result, improvements = 0 }) {
+    if (!SEARCHES.includes(kind ?? '')) return routeText(`phase.${kind}`);
+    if (!result) return routeText('phase.twoStops');
+    return routeText(improvements > 1 ? 'phase.improved' : 'phase.interim');
+}
+
+/**
+ * Renders a running or waiting job.
+ *
+ * @param {RouteJob} job the job
+ * @param {boolean} long whether it is a long search
+ * @param {number} now the current time in milliseconds
+ * @returns {KrtHtml} the line with its stop button
+ */
+function open(job, long, now) {
+    const { status, ahead = 0, deadlineSeconds = 0, improvements = 0, request } = job;
+    if (status === 'QUEUED') {
+        return krtHtml`<span class="krt-spinner" aria-hidden="true"></span><span>${
+            long ? routeText('status.waitingLong') : routeText('status.waiting')
+        }${ahead > 0 ? ` · ${countText('status.ahead', ahead)}` : ''}</span><button type="button" class="btn btn-ghost" data-route-stop>${routeText(
+            'status.cancel',
+        )}</button>`;
+    }
+    const seconds = Math.min(Math.floor(secondsOf(job, now)), deadlineSeconds);
+    return krtHtml`<span class="krt-spinner" aria-hidden="true"></span><span>${phase(job)}${
+        long ? ` · ${routeText('status.long', request?.maxStops ?? 0)}` : ''
+    }</span><progress class="route-progress" max="${deadlineSeconds}" value="${seconds}" aria-label="${routeText(
+        'status.progress',
+    )}"></progress><span class="text-muted">${seconds} s / ${deadlineSeconds} s${
+        improvements > 0 ? ` · ${countText('status.improvements', improvements)}` : ''
+    }</span><button type="button" class="btn btn-ghost" data-route-stop>${routeText(
+        'status.stop',
+    )}</button>`;
+}
+
+/**
+ * Renders the state of a job.
+ *
+ * @param {RouteJob} job the job
+ * @param {number} shortSearchStops the most stops of a short search
+ * @param {number} now the current time in milliseconds
+ * @returns {{ tint: 'info' | 'success' | 'warning' | 'danger', markup: KrtHtml }} the line
+ */
+export function jobStatus(job, shortSearchStops, now) {
+    const long = isLong(job, shortSearchStops);
+    if (!isEnded(job)) return { tint: 'info', markup: open(job, long, now) };
+    const { status, result, createdAt, deadlineSeconds = 0 } = job;
+    if (status === 'ABORTED' || status === 'DISCARDED') {
+        return {
+            tint: 'danger',
+            markup: krtHtml`<span>${routeText(
+                `status.${status}`,
+            )}</span><button type="button" class="btn btn-ghost" data-route-retry>${routeText(
+                'retry',
+            )}</button>`,
+        };
+    }
+    const seconds = decimal(secondsOf(job, now), 1);
+    const routes = result?.routes?.length ?? 0;
+    const end =
+        status === 'DEADLINE'
+            ? routeText('status.DEADLINE', deadlineSeconds)
+            : routeText(`status.${status}`, seconds);
+    return {
+        tint: status === 'COMPLETED' ? 'success' : 'warning',
+        markup: krtHtml`<span>${[
+            end,
+            countText('status.routes', routes) + (long ? ` (${routeText('status.longDone')})` : ''),
+            routeText('status.data', time(createdAt)),
+        ].join(' · ')}</span>`,
+    };
+}
+
+/**
+ * Renders the state of an opened stored route (REQ-TRADE-109).
+ *
+ * @param {RouteJob} job the ended job that planned its cargo anew
+ * @param {'saved' | 'shared'} source the kind of stored route
+ * @returns {{ tint: 'success' | 'warning', markup: KrtHtml }} the line
+ */
+export function openedStatus({ result, createdAt }, source) {
+    const stops = result?.routes?.[0]?.stops?.length ?? 0;
+    const computed = result?.deviations?.computable !== false;
+    return {
+        tint: computed ? 'success' : 'warning',
+        markup: krtHtml`<span>${[
+            computed ? routeText('opened.planned', stops) : routeText('opened.stored', stops),
+            routeText('status.data', time(createdAt)),
+            routeText(`opened.${source}`),
+        ].join(' · ')}</span>`,
+    };
+}
+/**
+ * Renders why a job did not start.
+ *
+ * @param {JobRefusal} refusal the refusal
+ * @param {number} shortSearchStops the most stops of a short search
+ * @returns {KrtHtml} the reason with a button to try again
+ */
+export function refusalStatus({ code, message, retryAfter }, shortSearchStops) {
+    const wait = retryAfter === null ? '' : ` ${routeText('status.again', retryAfter)}`;
+    const text =
+        code === LONG_SLOT_FULL
+            ? `${routeText('status.longFull')}${wait} ${routeText(
+                  'status.longFull.short',
+                  shortSearchStops,
+              )}`
+            : `${message ?? routeText('status.failed')}${wait}`;
+    return krtHtml`<span>${text}</span><button type="button" class="btn btn-ghost" data-route-retry>${routeText(
+        'retry',
+    )}</button>`;
+}
