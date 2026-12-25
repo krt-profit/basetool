@@ -74,6 +74,7 @@ public final class BackendSeeder {
       "http://localhost:18080/auth/realms/basetool/protocol/openid-connect/token";
   private static final String BACKEND_BASE_URL = "https://localhost:11261";
   private static final String CLIENT_ID = "basetool-frontend";
+  private static final String STARMAP_OBJECTS_PATH = "/api/v1/catalog/admin/starmap/objects";
   private static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
 
   /**
@@ -140,23 +141,49 @@ public final class BackendSeeder {
   }
 
   /**
-   * Shows a freshly seeded object of the starmap over the API, which lets the backend read the
-   * starmap again. A seed over JDBC alone does not reach a starmap that a page asked for before.
+   * Shows a seeded object of the starmap over the API, which lets the backend read the starmap
+   * again. A seed over JDBC alone does not reach a starmap that a page asked for before.
    *
    * @param username the administrator
    * @param password their password
-   * @param objectId the id of the seeded object, still at version 0
+   * @param objectId the id of the seeded object
    */
   void showSeededMapObject(String username, String password, String objectId) {
     int status =
         putForStatus(
             username,
             password,
-            "/api/v1/catalog/admin/starmap/objects/" + objectId + "/visibility",
-            "{\"override\":\"VISIBLE\",\"version\":0}");
+            STARMAP_OBJECTS_PATH + "/" + objectId + "/visibility",
+            "{\"override\":\"VISIBLE\",\"version\":"
+                + mapObjectVersion(username, password, objectId)
+                + "}");
     if (status != 200) {
       throw new IllegalStateException("Showing a map object answered " + status);
     }
+  }
+
+  /**
+   * Reads the current version of a starmap object.
+   *
+   * @param username the administrator
+   * @param password their password
+   * @param objectId the id of the object
+   * @return the version an edit has to echo
+   */
+  private long mapObjectVersion(String username, String password, String objectId) {
+    try {
+      JsonObject page =
+          getJson(STARMAP_OBJECTS_PATH + "?size=1000", passwordGrant(username, password));
+      for (JsonElement element : page.getAsJsonArray("content")) {
+        JsonObject object = element.getAsJsonObject();
+        if (objectId.equals(object.get("id").getAsString())) {
+          return object.get("version").getAsLong();
+        }
+      }
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.mapObjectVersion failed", e);
+    }
+    throw new IllegalStateException("No starmap object " + objectId);
   }
 
   /**
