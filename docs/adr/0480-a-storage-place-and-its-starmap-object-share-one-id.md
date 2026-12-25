@@ -32,12 +32,14 @@ unlinked, none shared its object and none was marked `reference_only`.
    included. UEX creates and renames no storage place any more. An unconfirmed city or station is a
    proposal; one without a starmap object waits for it.
 3. **The place follows its station when the game changes the GUID.** When the old object is gone from
-   a complete import and the UEX row matches exactly one new object without a place, the import puts
-   the new GUID and game data on the place's row and keeps the id. Any other case is a review case.
-   Stock at the wrong place is the worst outcome, so the match must be beyond doubt: the only object of
-   the row's names and type in its star system, confirmed by the catalogue in every fact, the
-   same for the place's city and space station, new against the vanished object, and claimed by no other
-   row or place (the list in REQ-P4K-116).
+   a complete import and the UEX row matches exactly one new object, the import puts the new GUID and
+   game data on the place's row and keeps the id. Any other case is a review case. Stock at the wrong
+   place is the worst outcome, while a review case costs an administrator one decision, so the match must
+   be beyond doubt (the list in REQ-P4K-116): one object only, and the same for the place's city and
+   space station. Two applied imports that follow each other directly settle what is new: the first
+   lists the old object, the second is the first that lists the new one. The import does not work out
+   from older runs whether an object that returns, or one a partial or held-back run added, is the same
+   place.
 4. **An import neither clears nor moves the link of a place.** An administrator who relinks a station
    moves the place with it, after a confirmation.
 5. **`reference_only` is removed**, and with it `location.starmap_object_id`. Both columns go in the
@@ -51,6 +53,9 @@ unlinked, none shared its object and none was marked `reference_only`.
 - Stock survives a GUID change of its station without an administrator, when the match is beyond
   doubt. A station that returns renamed, or beside an object the catalogue does not fully give, waits
   for an administrator.
+- After an import the mass guard held back, an administrator decides about every place whose object got a
+  new GUID in it. The box that releases the guard belongs into the first applied import of a patch with
+  many changes.
 - Nobody can store goods at a station UEX lists before the P4K import knows it. The owner accepted
   this; today it works at once. A warning fires when a live city or station has had no place for more
   than seven days.

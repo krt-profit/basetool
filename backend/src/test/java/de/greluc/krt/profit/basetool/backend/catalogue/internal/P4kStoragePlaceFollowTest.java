@@ -44,7 +44,6 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -103,6 +102,7 @@ class P4kStoragePlaceFollowTest {
   @Autowired private PlanetRepository planetRepository;
   @Autowired private CityRepository cityRepository;
   @Autowired private SpaceStationRepository stationRepository;
+  @Autowired private OutpostRepository outpostRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private P4kStarmapReviewActions reviewActions;
   @Autowired private StarmapPlaceRows placeRows;
@@ -154,14 +154,15 @@ class P4kStoragePlaceFollowTest {
   @Test
   void theAbsorbedObject_redirectsToThePlace() {
     UUID placeId = placeOnCity();
-    runs.apply(partialTree(lorville(NEXT)), false);
-    UUID absorbed = objectRepository.findByP4kUuid(NEXT).orElseThrow().getId();
-    assertThat(absorbed).isNotEqualTo(placeId);
 
     runs.apply(tree(lorville(NEXT)), false);
 
-    assertThat(redirectRepository.findPairs())
-        .contains(new CatalogueRedirectPair(absorbed, placeId));
+    UUID absorbed =
+        redirectRepository.findPairs().stream()
+            .filter(pair -> placeId.equals(pair.toId()))
+            .map(CatalogueRedirectPair::fromId)
+            .findFirst()
+            .orElseThrow();
     assertThat(jdbc.queryForList("SELECT 1 FROM starmap_object WHERE id = ?", absorbed)).isEmpty();
   }
 
@@ -246,7 +247,7 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
-  void twoPossibleSuccessors_moveNothing_andOpenOneCase_untilOneIsLeft() {
+  void twoPossibleSuccessors_moveNothing_andOpenOneCase_alsoWhenOneIsLeft() {
     UUID placeId = placeOnCity();
 
     runs.apply(tree(lorville(NEXT), lorville(TWIN)), false);
@@ -265,8 +266,7 @@ class P4kStoragePlaceFollowTest {
 
     runs.apply(tree(lorville(NEXT)), false);
 
-    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(NEXT);
-    assertThat(cases()).isEmpty();
+    assertHeldForReview(placeId);
   }
 
   @ParameterizedTest
@@ -355,9 +355,7 @@ class P4kStoragePlaceFollowTest {
   @Test
   void aMatchAfterAListingTheMassGuardHeldBack_movesThePlace() {
     UUID placeId = placeOnCity();
-    runs.apply(
-        P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(system(), hurston(), lorville(OLD))),
-        false);
+    runs.apply(shrunk(lorville(OLD)), false);
 
     runs.apply(tree(lorville(NEXT)), false);
 
@@ -378,22 +376,122 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
-  void anObjectAnAdminMovedToAYoungerRow_isNotNew() {
+  void anObjectTheImportLinksByAnotherNameOfTheStation_holdsThePlace() {
+    SpaceStation station = gate();
+    station.setNickname("Krt Gate");
+    UUID placeId = place(null, stationRepository.saveAndFlush(station));
+
+    runs.apply(
+        tree(
+            P4kStarmapFixtures.object(TWIN, "Outpost", "Krt Lorville Gate", HURSTON),
+            P4kStarmapFixtures.object(NEXT, "Manmade", "Krt Gate", HURSTON)),
+        false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void theOnlyObjectOfTwoStations_movesNoPlace() {
+    UUID placeId = placeOnCity();
+    runs.apply(
+        tree(
+            lorville(OLD),
+            P4kStarmapFixtures.object(TWIN, "Manmade", "Krt Lorville Gate", HURSTON)),
+        false);
+    SpaceStation station = gate();
+    station.setNickname(LORVILLE);
+    UUID stationPlace = objectRepository.findByP4kUuid(TWIN).orElseThrow().getId();
+    storagePlace(stationPlace, "Krt Second Depot", null, stationRepository.saveAndFlush(station));
+
+    runs.apply(
+        tree(
+            lorville(NEXT),
+            P4kStarmapFixtures.object(DISTRICT, "Outpost", "Krt Lorville Gate", HURSTON)),
+        false);
+
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(OLD);
+    assertThat(objectRepository.findById(stationPlace).orElseThrow().getP4kUuid()).isEqualTo(TWIN);
+    assertThat(moves()).isEmpty();
+  }
+
+  @Test
+  void aNamesakeTheGameOnceHadBesideTheOldObject_movesNothing_whenItReturnsAlone() {
     UUID placeId = placeOnCity();
     runs.apply(tree(lorville(OLD), lorville(TWIN)), false);
-    City second = fixtures.city(HARBOUR, P4kStarmapFixtures.SYSTEM, "Krt Hurston");
-    SeenStarmapObject left = new SeenStarmapObject(placeOf(second, TWIN), TWIN);
-    runs.apply(partialTree(harbour(NEXT)), false);
-    adminService.relinkStoragePlace(
-        new StoragePlaceRelinker.Relink(
-            StarmapPlaceKind.CITY,
-            second.getId(),
+    runs.apply(tree(lorville(OLD)), false);
+
+    runs.apply(tree(lorville(TWIN)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void aNamesakeFirstListedByARunThatCouldNotReadEveryGuid_movesNothing_andOpensOneCase() {
+    UUID placeId = placeOnCity();
+    ObjectNode root = nodes(lorville(OLD), lorville(NEXT));
+    unread(root, OLD, "guid");
+    runs.apply(withoutStorage(root), false);
+
+    runs.apply(tree(lorville(NEXT)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void aMatchAfterTheObjectWasGoneForLongerThanOneRun_movesNothing_andOpensOneCase() {
+    UUID placeId = placeOnCity();
+    runs.apply(tree(), false);
+
+    runs.apply(tree(lorville(NEXT)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void anObjectAnAdminLinkedToAnOutpost_movesNothing_andOpensOneCase() {
+    UUID placeId = placeOnCity();
+    runs.apply(partialTree(lorville(NEXT)), false);
+    Outpost outpost = new Outpost();
+    outpost.setName("Krt Other Outpost");
+    outpost.setStarSystemName(P4kStarmapFixtures.SYSTEM);
+    outpost.setIsAvailableLive(true);
+    outpostRepository.saveAndFlush(outpost);
+    adminService.changeLink(
+        new StarmapLinkChange(
+            StarmapPlaceKind.OUTPOST,
+            outpost.getId(),
+            StarmapLinkAction.SET,
             P4kStarmapFixtures.seen(objectRepository.findByP4kUuid(NEXT).orElseThrow()),
-            left,
-            left.id(),
+            null,
+            false,
+            null,
             false));
 
-    runs.apply(tree(lorville(TWIN), harbour(NEXT)), false);
+    runs.apply(tree(lorville(NEXT)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void theCaseOfAnObjectAHeldBackSweepDidNotMark_asksForACheck() {
+    UUID placeId = placeOnCity();
+    runs.apply(tree(lorville(OLD), lorville(NEXT)), false);
+
+    runs.apply(shrunk(lorville(NEXT)), false);
+
+    assertHeldForReview(placeId);
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kDeletedAt()).isNull();
+    assertThat(reviewActions.options(source(cases().getFirst()), null).readiness())
+        .isEqualTo(P4kReviewReadiness.CHECK_REQUIRED);
+  }
+
+  @Test
+  void aSweepTheMassGuardHoldsBack_movesNoPlace_whoseCityUexRenamed() {
+    UUID placeId = placeOnCity();
+    city.setName(HARBOUR);
+    cityRepository.saveAndFlush(city);
+
+    runs.apply(shrunk(harbour(NEXT)), false);
 
     assertHeldForReview(placeId);
   }
@@ -452,16 +550,15 @@ class P4kStoragePlaceFollowTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"type", "parent", "position", "name"})
-  void aMatchWithAKeptValue_movesNothing_andOpensOneCase(String field) {
+  void aMatchTheCatalogueCannotReadFully_movesNothing(String field) {
     UUID placeId = placeOnCity();
-    runs.apply(partialTree(lorville(NEXT)), false);
-    runs.apply(tree(lorville(OLD)), false);
     ObjectNode root = nodes(lorville(NEXT));
     unreadFact(root, NEXT, field);
 
     runs.apply(withoutStorage(root), false);
 
-    assertHeldForReview(placeId);
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(OLD);
+    assertThat(moves()).isEmpty();
   }
 
   @Test
@@ -599,29 +696,16 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
-  void theCaseOfAnObjectAHeldBackSweepDidNotMark_asksForACheck() {
+  void aPreview_reportsNoMoveToAnObjectThatReturns() {
     UUID placeId = placeOnCity();
-    runs.apply(tree(lorville(OLD), lorville(NEXT)), false);
-
-    runs.apply(shrunk(lorville(NEXT)), false);
-
-    assertHeldForReview(placeId);
-    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kDeletedAt()).isNull();
-    assertThat(reviewActions.options(source(cases().getFirst()), null).readiness())
-        .isEqualTo(P4kReviewReadiness.CHECK_REQUIRED);
-  }
-
-  @Test
-  void aPreview_reportsTheMoveToAnObjectThatReturns() {
-    placeOnCity();
     runs.apply(partialTree(lorville(NEXT)), false);
     runs.apply(tree(lorville(OLD)), false);
     assertThat(objectRepository.findByP4kUuid(NEXT).orElseThrow().getP4kDeletedAt()).isNotNull();
 
-    assertThat(previewedMoves(tree(lorville(NEXT)))).isEqualTo(1);
+    assertThat(previewedMoves(tree(lorville(NEXT)))).isZero();
 
     runs.apply(tree(lorville(NEXT)), false);
-    assertThat(moves()).hasSize(1);
+    assertHeldForReview(placeId);
   }
 
   @Test
@@ -689,34 +773,6 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
-  void aStationLinkedToTheNewObjectOfAPlace_becomesItsStation() {
-    UUID placeId = placeOnCity();
-    SpaceStation station = new SpaceStation();
-    station.setName("Krt Lorville Gate");
-    station.setIsAvailableLive(true);
-    stationRepository.saveAndFlush(station);
-    runs.apply(partialTree(lorville(NEXT)), false);
-    StarmapObject successor = objectRepository.findByP4kUuid(NEXT).orElseThrow();
-    adminService.changeLink(
-        new StarmapLinkChange(
-            StarmapPlaceKind.SPACE_STATION,
-            station.getId(),
-            StarmapLinkAction.SET,
-            P4kStarmapFixtures.seen(successor),
-            null,
-            false,
-            null,
-            false));
-
-    runs.apply(tree(lorville(NEXT)), false);
-
-    Location place = locationRepository.findById(placeId).orElseThrow();
-    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(NEXT);
-    assertThat(place.getCity()).isEqualTo(city);
-    assertThat(place.getSpaceStation()).isEqualTo(station);
-  }
-
-  @Test
   void aPlaceWithoutACityOrStation_movesNowhere_andOpensOneCase() {
     UUID placeId = place(null, null);
 
@@ -769,20 +825,26 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
-  void theMassGuard_holdsTheMoveBack_untilTheAdminOverridesIt() {
+  void aPlaceTheMassGuardHeldBack_staysAReviewCase_afterTheOverride() {
     UUID placeId = placeOnCity();
-    byte[] shrunk =
-        P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(system(), hurston(), lorville(NEXT)));
+    runs.apply(shrunk(lorville(NEXT)), false);
+    assertHeldForReview(placeId);
 
-    runs.apply(shrunk, false);
-    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(OLD);
+    runs.apply(shrunk(lorville(NEXT)), false, true);
 
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void aMoveInARunWithTheMassGuardOverride_countsAsConfirmed() {
+    UUID placeId = placeOnCity();
     int shown =
-        runs.preview(shrunk).sweeps().stream()
+        runs.preview(shrunk(lorville(NEXT))).sweeps().stream()
             .filter(sweep -> sweep.kind() == P4kKind.STARMAP_OBJECT)
             .mapToInt(P4kImportResultDto.Sweep::toStamp)
             .sum();
-    UUID runId = runs.apply(shrunk, false, true).runId();
+
+    UUID runId = runs.apply(shrunk(lorville(NEXT)), false, true).runId();
 
     assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(NEXT);
     assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN))
@@ -791,29 +853,6 @@ class P4kStoragePlaceFollowTest {
         .singleElement()
         .satisfies(
             event -> assertThat(event.details()).contains("count=" + shown).contains("moved=1"));
-  }
-
-  @Test
-  void aMoveOffAnObjectAnEarlierRunMarked_isNotCountedAsConfirmed() {
-    UUID placeId = placeOnCity();
-    runs.apply(tree(), false);
-    byte[] shrunk =
-        P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(system(), hurston(), lorville(NEXT)));
-
-    UUID runId = runs.apply(shrunk, false, true).runId();
-
-    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(NEXT);
-    assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN))
-        .filteredOn(event -> runId.equals(event.subjectId()))
-        .filteredOn(event -> event.details().contains("kind=STARMAP_OBJECT"))
-        .singleElement()
-        .satisfies(event ->
-            assertThat(event.details())
-                .contains("count=" + FILLERS)
-                .contains(
-                    "sharePercent="
-                        + String.format(Locale.ROOT, "%.1f", 100.0 * FILLERS / (FILLERS + 2)))
-                .doesNotContain("moved="));
   }
 
   @Test

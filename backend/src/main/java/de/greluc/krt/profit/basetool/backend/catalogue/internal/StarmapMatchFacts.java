@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
-import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
@@ -41,7 +40,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param type the type
  * @param placed whether the object has a position
  * @param retired whether the object left the game or is hidden, so nothing links to it
- * @param stampedAt when a sweep marked the object as gone before the run, or {@code null}
+ * @param added whether the run adds the object, which had no row before it
  * @param unread the facts the catalogue does not confirm, whether the object keeps a stored value
  *     or has none
  */
@@ -51,7 +50,7 @@ record StarmapMatchFacts(
     @Nullable String type,
     boolean placed,
     boolean retired,
-    @Nullable Instant stampedAt,
+    boolean added,
     @NotNull @Unmodifiable Set<Fact> unread) {
 
   /** A fact a row is matched by. */
@@ -74,7 +73,7 @@ record StarmapMatchFacts(
    * @param type the type
    * @param placed whether the object has a position
    * @param retired whether nothing links to the object
-   * @param stampedAt when a sweep marked the object as gone before the run
+   * @param added whether the run adds the object
    * @param unread the facts the catalogue does not confirm
    */
   StarmapMatchFacts {
@@ -95,22 +94,26 @@ record StarmapMatchFacts(
         object.getType(),
         object.hasPosition(),
         object.isP4kRetired(),
-        object.getP4kDeletedAt(),
+        false,
         Set.of(Fact.PARENT));
   }
 
   /**
-   * Reads the facts of an object after a run that lists it. The run's writes do not change the
-   * result, but the object must still carry the stamp of an earlier sweep.
+   * Reads the facts of an object after a run that lists it; the run's writes do not change the
+   * result.
    *
    * @param object the stored or added object
    * @param record its catalogue record
    * @param parented whether the object has a parent after the run
+   * @param added whether the run adds the object
    * @return its facts
    */
   @NotNull
   static StarmapMatchFacts after(
-      @NotNull StarmapObject object, @NotNull P4kStarmapObjectDto record, boolean parented) {
+      @NotNull StarmapObject object,
+      @NotNull P4kStarmapObjectDto record,
+      boolean parented,
+      boolean added) {
     String stated = P4kLocalisedText.enOf(record.name());
     String name = P4kFields.leads(object.getName(), stated) ? stated : object.getName();
     String type = record.type().after(object.getType());
@@ -134,7 +137,7 @@ record StarmapMatchFacts(
         type,
         isPlaced(object, record),
         object.getP4kHiddenAt() != null,
-        object.getP4kDeletedAt(),
+        added,
         unread);
   }
 

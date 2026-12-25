@@ -71,7 +71,7 @@ public class P4kStarmapLinker {
   private final LocationRepository locationRepository;
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final P4kRunResolvedCases runResolvedCases;
-  private final StarmapNewcomers newcomers;
+  private final StarmapRunHistory runHistory;
 
   /**
    * What the run's links mean for the storage places.
@@ -146,7 +146,7 @@ public class P4kStarmapLinker {
         }
       }
       if (kind == StarmapPlaceKind.SPACE_STATION) {
-        outcome = settle(gone, successors(gone, carriers, pass), pass);
+        outcome = settle(gone, successors(gone, pass), pass);
       }
     }
     if (context.isApply()) {
@@ -168,20 +168,17 @@ public class P4kStarmapLinker {
    * Finds the new object each place without its object follows its station to.
    *
    * @param gone the places and their rows
-   * @param carriers the GUIDs of the objects a storage place sits on
    * @param pass the run's state, with every city and space station decided
    * @return the object's GUID by place, none unless the run marks the vanished objects
    */
   @NotNull
-  private Map<UUID, UUID> successors(
-      @NotNull StarmapGonePlaces gone, @NotNull Set<UUID> carriers, @NotNull LinkPass pass) {
-    if (!pass.absence().marked()) {
+  private Map<UUID, UUID> successors(@NotNull StarmapGonePlaces gone, @NotNull LinkPass pass) {
+    UUID preceding = runHistory.precedingComparison(pass.context().getRunId());
+    if (preceding == null || !pass.absence().marked()) {
       return Map.of();
     }
     return gone.successors(
-        (guid, place) -> newcomers.isNew(pass.tree(), guid, pass.guidById().get(place)),
-        carriers,
-        pass.run());
+        place -> pass.isLastListedBy(place, preceding), pass.tree()::isAdded, pass.run());
   }
 
   /**
@@ -333,6 +330,18 @@ public class P4kStarmapLinker {
       @NotNull Set<P4kRunResolvedCases.Found> found,
       @NotNull Set<UUID> undecided,
       @NotNull P4kImportContext context) {
+
+    /**
+     * Whether a run is the last one that listed the object of a storage place.
+     *
+     * @param place the place
+     * @param runId the run
+     * @return {@code true} when no later run listed it
+     */
+    boolean isLastListedBy(@NotNull UUID place, @NotNull UUID runId) {
+      StarmapObject object = tree.object(guidById.get(place));
+      return object != null && runId.equals(object.getP4kSeenRunId());
+    }
 
     /**
      * Returns the change report of the run.

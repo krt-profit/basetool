@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -53,11 +52,10 @@ final class StarmapLinkRun {
   /** The links of the rows decided so far, by row. */
   private final Map<UUID, UUID> linkByRow = new HashMap<>();
 
-  /** The objects the rows decided so far link to, by table. */
-  private final Map<StarmapPlaceKind, Set<UUID>> linkedObjects =
-      new EnumMap<>(StarmapPlaceKind.class);
-
-  /** The rows decided so far by the objects they match, whether they link to them or not. */
+  /**
+   * The rows decided so far by the objects that may be theirs, whether they link to them or not:
+   * those the import finds for them and the only one of their names.
+   */
   private final Map<UUID, Set<UUID>> rowsByMatch = new HashMap<>();
 
   /**
@@ -103,7 +101,11 @@ final class StarmapLinkRun {
       return new Decision(twin == null ? null : linkByRow.get(twin), List.of(), null);
     }
     List<UUID> found = candidates.find(row, row.linkedParents(links));
-    found.forEach(guid -> rowsByMatch.computeIfAbsent(guid, _ -> new HashSet<>()).add(row.id()));
+    found.forEach(guid -> claim(row, guid));
+    UUID certain = certain(row);
+    if (certain != null) {
+      claim(row, certain);
+    }
     if (found.size() == 1) {
       return new Decision(found.getFirst(), found, null);
     }
@@ -119,9 +121,19 @@ final class StarmapLinkRun {
   }
 
   /**
-   * Finds the object that is a row's beyond doubt ({@link StarmapSoleMatch}).
+   * Notes that an object may be a row's.
    *
-   * @param row a city or space station; the rows of the kinds before it must be recorded
+   * @param row the row
+   * @param guid the object
+   */
+  private void claim(@NotNull StarmapPlaceRow row, @NotNull UUID guid) {
+    rowsByMatch.computeIfAbsent(guid, _ -> new HashSet<>()).add(row.id());
+  }
+
+  /**
+   * Finds the only object that may be a row's by its names ({@link StarmapSoleMatch}).
+   *
+   * @param row the row; the rows of the kinds before it must be recorded
    * @return the object's GUID, or {@code null} for none and for a row whose star system links to no
    *     object
    */
@@ -141,23 +153,12 @@ final class StarmapLinkRun {
     if (link != null) {
       linked.put(row, link);
       linkByRow.put(row.id(), link);
-      linkedObjects.computeIfAbsent(row.kind(), _ -> new HashSet<>()).add(link);
     }
   }
 
   /**
-   * Whether a row of a table decided so far links to an object.
-   *
-   * @param kind the table
-   * @param guid the object
-   * @return {@code true} when the object is taken in the table
-   */
-  boolean isLinked(@NotNull StarmapPlaceKind kind, @NotNull UUID guid) {
-    return linkedObjects.getOrDefault(kind, Set.of()).contains(guid);
-  }
-
-  /**
-   * Whether a row decided so far other than the given ones matches an object, whatever it links to.
+   * Whether an object may be that of a row decided so far other than the given ones, whatever that
+   * row links to.
    *
    * @param guid the object
    * @param rows the ids of the rows to leave out

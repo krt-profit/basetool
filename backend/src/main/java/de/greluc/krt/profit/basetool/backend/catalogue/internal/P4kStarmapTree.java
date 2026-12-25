@@ -176,6 +176,17 @@ record P4kStarmapTree(
   }
 
   /**
+   * Whether the run adds an object, which had no row before it.
+   *
+   * @param guid the object
+   * @return {@code false} also for an object the tree does not hold
+   */
+  boolean isAdded(@NotNull UUID guid) {
+    StarmapMatchFacts object = facts.get(guid);
+    return object != null && object.added();
+  }
+
+  /**
    * Whether an object lies below another one, at any depth.
    *
    * @param guid the object

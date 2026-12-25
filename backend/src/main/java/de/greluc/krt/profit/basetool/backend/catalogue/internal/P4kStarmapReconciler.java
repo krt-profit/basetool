@@ -112,7 +112,11 @@ public class P4kStarmapReconciler {
       linkParent(pending, guid, byGuid, parents, context);
       facts.put(
           guid,
-          StarmapMatchFacts.after(pending.row(), pending.record(), parents.containsKey(guid)));
+          StarmapMatchFacts.after(
+              pending.row(),
+              pending.record(),
+              parents.containsKey(guid),
+              pending.writer() == null));
       if (storageStated) {
         linkStorageInventory(pending, byGuid, guidById, context);
       }

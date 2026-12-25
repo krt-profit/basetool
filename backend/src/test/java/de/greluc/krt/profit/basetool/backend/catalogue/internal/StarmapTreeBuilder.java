@@ -106,7 +106,7 @@ final class StarmapTreeBuilder {
         object.getType(),
         object.hasPosition(),
         object.isP4kRetired(),
-        object.getP4kDeletedAt(),
+        false,
         unread);
   }
 

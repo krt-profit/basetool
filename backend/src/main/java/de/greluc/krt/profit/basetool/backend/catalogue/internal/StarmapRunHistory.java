@@ -20,10 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,6 +37,23 @@ import org.springframework.stereotype.Component;
 class StarmapRunHistory {
 
   private final P4kImportRunRepository runRepository;
+
+  /**
+   * Returns the APPLY directly before a run, when that one compared the whole starmap.
+   *
+   * @param runId the run, or {@code null} for a preview, which is no run
+   * @return the APPLY's id, or {@code null} for none and for one that could not compare every
+   *     object
+   */
+  @Nullable
+  UUID precedingComparison(@Nullable UUID runId) {
+    return runRepository.findTop2ByOrderByAppliedAtDesc().stream()
+        .filter(run -> !Objects.equals(run.getId(), runId))
+        .findFirst()
+        .filter(run -> run.isJudged(P4kKind.STARMAP_OBJECT))
+        .map(P4kImportRun::getId)
+        .orElse(null);
+  }
 
   /**
    * Returns the newest APPLY that compared the whole starmap and every later one.
