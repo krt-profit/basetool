@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -118,28 +119,27 @@ final class StarmapGonePlaces {
   }
 
   /**
-   * Finds the object each place may follow its station to: the one every row of the place matches
-   * beyond doubt, when it carries no storage place, no other place matches it and no other row of
-   * the same tables links to it.
+   * Finds the object each place follows its station to, the conditions of REQ-P4K-116 in their
+   * order: {@link StarmapSoleMatch} has checked those of a single row.
    *
+   * @param newcomer whether an object, the first argument, is new against the object of a place
    * @param carriers the GUIDs of the objects a storage place sits on
    * @param run the run, with the other cities and space stations recorded
    * @return the object's GUID by place
    */
   @NotNull
   @Unmodifiable
-  Map<UUID, UUID> successors(@NotNull Set<UUID> carriers, @NotNull StarmapLinkRun run) {
-    Map<UUID, Long> claims =
-        held.values().stream()
-            .flatMap(entry ->
-                entry.matches().stream().flatMap(match -> match.found().stream()).distinct())
-            .collect(Collectors.groupingBy(guid -> guid, Collectors.counting()));
+  Map<UUID, UUID> successors(
+      @NotNull BiPredicate<UUID, UUID> newcomer,
+      @NotNull Set<UUID> carriers,
+      @NotNull StarmapLinkRun run) {
     Map<UUID, UUID> successors = new HashMap<>();
     held.forEach((place, entry) -> {
       UUID agreed = entry.agreed();
       if (agreed != null
-          && claims.getOrDefault(agreed, 0L) == 1L
+          && newcomer.test(agreed, place)
           && !carriers.contains(agreed)
+          && !run.isMatchedBeside(agreed, entry.rowIds())
           && entry.rows().stream().noneMatch(row -> run.isLinked(row.kind(), agreed))) {
         successors.put(place, agreed);
       }
@@ -176,6 +176,19 @@ final class StarmapGonePlaces {
     @Unmodifiable
     List<StarmapPlaceRow> rows() {
       return matches.stream().map(Match::row).toList();
+    }
+
+    /**
+     * Returns the ids of the rows of the place.
+     *
+     * @return the ids
+     */
+    @NotNull
+    @Unmodifiable
+    private Set<UUID> rowIds() {
+      return matches.stream()
+          .map(match -> match.row().id())
+          .collect(Collectors.toUnmodifiableSet());
     }
 
     /**

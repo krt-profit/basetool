@@ -58,6 +58,7 @@ class StarmapLinkRunTest {
     StarmapLinkRun run =
         new StarmapLinkRun(
             new StarmapCandidates(tree, Set.of()),
+            new StarmapSoleMatch(tree, Set.of()),
             new StarmapCaseRules(tree, terminals, storagePlaces),
             planets);
     run.record(

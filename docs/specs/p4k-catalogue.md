@@ -3856,30 +3856,39 @@ place (REQ-CATX-008). The change report lists the move, and it is an audit event
 
 The object is gone when the run's sweep marks it or an earlier one did; a sweep the mass guard holds
 back (REQ-P4K-012) moves nothing, and neither does a catalogue that lists an object without a readable
-GUID or one GUID twice. The match is beyond doubt when all of this holds:
+GUID or one GUID twice. The place then moves when every condition of this list holds, in the order the
+code checks them. The conditions 1 and 2 are about one row of the place, its city or its space station
+(`StarmapSoleMatch`); the others are about the place (`StarmapGonePlaces.successors`).
 
-- **By name and type.** One of the row's names finds the object, and the row's table accepts its type
-  (the first half of step 1 of REQ-P4K-035). An object of another type or another spelling is no
-  successor.
-- **New.** The last APPLY that listed the vanished object did not know the other one as an object of
-  the game: a later run stored it, or a sweep no later than that APPLY had marked it as gone and it is
-  back. An object the game had beside the vanished one is another place. Where the stored rows do not
-  tell, it is not new.
-- **For every row.** A place on a city and a space station moves only when both match the same object.
-  A row an admin linked matches none.
-- **Free.** The object carries no storage place, no other place without its object matches it, and no
-  other row of the same UEX table links to it after the run.
-- **Read in full.** The catalogue confirms the match's name, type, position and every parent up to the
-  star system, and no other object may be the real one (`StarmapCandidates.doubtful`): one in the row's
-  star system, or whose chain of parents has an open end, with an unconfirmed fact, a type the table
-  accepts or that is unconfirmed itself, and one of the row's names or an unconfirmed name. A kept value
-  is no confirmed value (REQ-P4K-003). A chain has an open end at a parent the catalogue cannot give, at
-  a link to a record the game does not have, at an object the run does not list, and in a circle.
+1. **One object only.** In the row's whole star system exactly one object may be the row's. An object may
+   be it when it carries one of the row's names (REQ-P4K-035: the UEX name, the name without its star
+   system, the nickname) in the normalised or the compact form, or a name the catalogue does not
+   confirm; when the row's table accepts its type or the catalogue does not confirm the type; and when
+   its parents lead to the star system or to an open end. An open end is a parent the catalogue cannot
+   give, a link to a record the game does not have, an object the run does not list, or a circle. No
+   object is preferred: neither a nearer nor a placed one, nor one found by an earlier name. An object
+   that left the game or that an admin hid does not count.
+2. **Confirmed.** The catalogue confirms its name, its type, its position and every parent up to the
+   star system. A kept value is no confirmed value (REQ-P4K-003); that the object has no position is one.
+3. **The same for every row.** The place's city and its space station have the same object. A row an
+   admin linked has none.
+4. **New.** The last APPLY that listed the vanished object compared the whole starmap with its catalogue
+   (`SWEPT` or `SKIPPED_MASS_GUARD`, so it was complete and every record had a readable GUID), and it did
+   not know the other object as one of the game: a later run stored it, or a sweep no later than that
+   APPLY had marked it as gone and it is back. An object the game had beside the vanished one is another
+   place. Where the stored rows do not tell, it is not new.
+5. **Without a place.** The object carries no storage place.
+6. **No other claim.** No other row of a city, a space station or a table linked before them matches the
+   object by the steps of REQ-P4K-035, also when the row keeps another link because its own place
+   protects it, and no other row of the place's own tables links to it after the run.
 
 Otherwise the place keeps its id, its stock and its mark „nicht mehr im Spiel" until an admin decides.
 When a row matches any object by the steps of REQ-P4K-035, the case is `STARMAP_LINK_PROTECTED` of the
-first such row, the city before the space station, and offers what the row matches first, objects of
-another type or spelling included; without a match it is `STORAGE_REGISTRATION_GONE` (REQ-P4K-088).
+first such row, the city before the space station; without a match it is `STORAGE_REGISTRATION_GONE`
+(REQ-P4K-088). The case asks for a check, also when one object fits exactly. It offers the exact matches
+below the row's nearest parent first, then what the row matches by another type or spelling, then every
+other object of condition 1 that carries a name of the row. The signals of an object show what fits:
+one below another parent lacks the matching parent.
 Several matches that later shrink to one move the place and close the case.
 
 The rule reads the facts as they are after the run, so a preview decides like the APPLY. The report
@@ -3907,7 +3916,15 @@ two rows and the feeds announce a place's entries once.
 - [x] A new object of a longer name or of another type moves nothing, and its review case offers it.
 - [x] An object the game had beside the vanished one moves nothing, also when both left the game and it
   returns alone.
-- [x] An object another city links to moves nothing.
+- [x] An object another city links to moves nothing, and neither does one the city of a living place
+  matches while that place protects its link.
+- [x] An object of the name below another parent, an unplaced duplicate, an object of the nickname or one
+  spelled without spaces beside the match moves nothing. The only object moves the place also when the
+  catalogue states that it has no position.
+- [x] After a last listing by a partial run, or by one with an object without a readable GUID, nothing
+  moves; after one the mass guard held back the place does.
+- [x] An object an admin moved to a younger row is not new.
+- [x] The review case of a vanished object asks for a check and offers the other objects of the name.
 - [x] A place on a city and a space station of which only the city matches moves nothing, in a second
   APPLY of the same catalogue either.
 - [x] A match with a kept name, type, position or parent moves nothing, and neither does one beside a
@@ -3920,9 +3937,10 @@ two rows and the feeds announce a place's entries once.
   the name gets its type in the run.
 - [x] A run that cannot tell whether the object left the game leaves an open link case open.
 
-**Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapCandidatesTest`,
+**Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapSoleMatchTest`, `P4kLocationReviewActionsTest`,
 `StarmapObjectMoverColumnsTest` · **Code:**
-`P4kStarmapLinker`, `StarmapGonePlaces`, `StarmapNewcomers`, `StarmapCandidates`, `StarmapMatchFacts`, `P4kStarmapAbsence`, `P4kStoragePlaceFollower`,
+`P4kStarmapLinker`, `StarmapSoleMatch`, `StarmapGonePlaces`, `StarmapNewcomers`, `StarmapMatchFacts`,
+`P4kStarmapAbsence`, `P4kStarmapReviewIndex`, `P4kStoragePlaceFollower`,
 `StarmapObjectMover`, `StarmapObjectReference`, `P4kSweeper` (V563) · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-117 — an admin moves a storage place to another object by relinking its station

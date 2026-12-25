@@ -38,5 +38,14 @@ public enum P4kSweepOutcome {
    * The sweep would have stamped or removed more than the mass guard allows ({@link P4kMassGuard})
    * and the admin did not override.
    */
-  SKIPPED_MASS_GUARD
+  SKIPPED_MASS_GUARD;
+
+  /**
+   * Whether the run compared every row of the kind with the catalogue.
+   *
+   * @return {@code true} for a kind the sweep marked or only the mass guard held back
+   */
+  boolean isJudged() {
+    return this == SWEPT || this == SKIPPED_MASS_GUARD;
+  }
 }

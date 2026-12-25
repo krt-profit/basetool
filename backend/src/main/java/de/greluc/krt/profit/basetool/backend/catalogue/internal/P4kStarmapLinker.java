@@ -121,6 +121,7 @@ public class P4kStarmapLinker {
     StarmapLinkRun run =
         new StarmapLinkRun(
             new StarmapCandidates(tree, absence.unlinkable()),
+            new StarmapSoleMatch(tree, absence.unlinkable()),
             new StarmapCaseRules(
                 tree, rows.getOrDefault(StarmapPlaceKind.TERMINAL, List.of()), carriers),
             rows.getOrDefault(StarmapPlaceKind.PLANET, List.of()));
@@ -177,12 +178,10 @@ public class P4kStarmapLinker {
     if (!pass.absence().marked()) {
       return Map.of();
     }
-    Map<UUID, UUID> successors = new HashMap<>(gone.successors(carriers, pass.run()));
-    successors
-        .entrySet()
-        .removeIf(entry ->
-            !newcomers.isNew(pass.tree(), entry.getValue(), pass.guidById().get(entry.getKey())));
-    return Map.copyOf(successors);
+    return gone.successors(
+        (guid, place) -> newcomers.isNew(pass.tree(), guid, pass.guidById().get(place)),
+        carriers,
+        pass.run());
   }
 
   /**

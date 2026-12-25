@@ -22,9 +22,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -71,6 +73,21 @@ final class StarmapNameKeys {
           }
         });
     return List.copyOf(names);
+  }
+
+  /**
+   * Lists the names of {@link #names} in their compact form.
+   *
+   * @param row the row
+   * @return the compact names, each once
+   */
+  @NotNull
+  @Unmodifiable
+  static Set<String> compactNames(@NotNull StarmapPlaceRow row) {
+    return names(row).stream()
+        .map(StarmapNames::compact)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**

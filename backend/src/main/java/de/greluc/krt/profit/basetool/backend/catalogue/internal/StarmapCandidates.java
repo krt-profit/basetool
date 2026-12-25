@@ -19,15 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapMatchFacts.Fact;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -50,9 +47,6 @@ final class StarmapCandidates {
   private final Map<String, List<StarmapMatchFacts>> byCompact = new HashMap<>();
   private final Map<String, List<StarmapMatchFacts>> byFolded = new HashMap<>();
 
-  /** The objects whose name the catalogue does not confirm, so each may be of any name. */
-  private final List<StarmapMatchFacts> anyNamed = new ArrayList<>();
-
   /**
    * Indexes the objects of a tree a row can link to by their name forms.
    *
@@ -61,15 +55,10 @@ final class StarmapCandidates {
    */
   StarmapCandidates(@NotNull P4kStarmapTree tree, @NotNull Set<UUID> gone) {
     this.tree = tree;
-    for (StarmapMatchFacts object : tree.facts().values()) {
-      if (!object.retired() && !gone.contains(object.guid())) {
-        index(byName, StarmapNames.normalise(object.name()), object);
-        index(byCompact, StarmapNames.compact(object.name()), object);
-        index(byFolded, StarmapNameKeys.folded(object.name()), object);
-        if (object.lacks(Fact.NAME)) {
-          anyNamed.add(object);
-        }
-      }
+    for (StarmapMatchFacts object : tree.linkable(gone)) {
+      index(byName, StarmapNames.normalise(object.name()), object);
+      index(byCompact, StarmapNames.compact(object.name()), object);
+      index(byFolded, StarmapNameKeys.folded(object.name()), object);
     }
   }
 
@@ -89,46 +78,6 @@ final class StarmapCandidates {
         !found.isEmpty() || scopes.isEmpty()
             ? found
             : spelledApart(row, scopes.getFirst(), scopes.getLast()));
-  }
-
-  /**
-   * Finds the object that is a row's beyond doubt (REQ-P4K-116): the only one of the row's names
-   * and type families, by neither another type nor another spelling, while no object is {@link
-   * #doubtful}.
-   *
-   * @param row the row
-   * @param scopes the GUIDs of the row's linked parents, nearest first and its star system last
-   * @return the object's GUID, or {@code null} for none
-   */
-  @Nullable
-  UUID certain(@NotNull StarmapPlaceRow row, @NotNull List<UUID> scopes) {
-    List<StarmapMatchFacts> found = typed(row, byNames(row, scopes));
-    return found.size() == 1 && doubtful(row, scopes).isEmpty() ? found.getFirst().guid() : null;
-  }
-
-  /**
-   * Finds the objects that may be the row's by a fact the catalogue does not confirm: those of the
-   * row's names or without a confirmed name that may be of the row's type families and lie in its
-   * star system. The row's own match is one of them when a fact of it is open.
-   *
-   * @param row the row
-   * @param scopes the GUIDs of the row's linked parents, nearest first and its star system last
-   * @return the GUIDs of the objects, none for a row without a scope
-   */
-  @NotNull
-  @Unmodifiable
-  Set<UUID> doubtful(@NotNull StarmapPlaceRow row, @NotNull List<UUID> scopes) {
-    if (scopes.isEmpty()) {
-      return Set.of();
-    }
-    UUID system = scopes.getLast();
-    return Stream.concat(
-            StarmapNameKeys.names(row).stream().flatMap(name -> named(name).stream()),
-            anyNamed.stream())
-        .filter(object -> object.lacks(Fact.TYPE) || row.kind().accepts(object.type()))
-        .filter(object -> isOpen(object, system))
-        .map(StarmapMatchFacts::guid)
-        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
@@ -259,21 +208,6 @@ final class StarmapCandidates {
   private static List<StarmapMatchFacts> typed(
       @NotNull StarmapPlaceRow row, @NotNull List<StarmapMatchFacts> objects) {
     return objects.stream().filter(o -> row.kind().accepts(o.type())).toList();
-  }
-
-  /**
-   * Whether an object may lie in a star system and the catalogue does not confirm all of it.
-   *
-   * @param object the object
-   * @param system the star system's GUID
-   * @return {@code false} for an object known to lie elsewhere and for one read in full
-   */
-  private boolean isOpen(@NotNull StarmapMatchFacts object, @NotNull UUID system) {
-    return switch (tree.reach(object.guid(), system)) {
-      case BELOW -> !object.unread().isEmpty();
-      case ELSEWHERE -> false;
-      case OPEN -> true;
-    };
   }
 
   /**

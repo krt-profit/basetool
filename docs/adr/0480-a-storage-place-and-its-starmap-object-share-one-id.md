@@ -34,9 +34,10 @@ unlinked, none shared its object and none was marked `reference_only`.
 3. **The place follows its station when the game changes the GUID.** When the old object is gone from
    a complete import and the UEX row matches exactly one new object without a place, the import puts
    the new GUID and game data on the place's row and keeps the id. Any other case is a review case.
-   Stock at the wrong place is the worst outcome, so the match must be beyond doubt: by one of the
-   row's names and its type, new against the vanished object, the same for the place's city and space
-   station, free, and confirmed by the catalogue in every fact (REQ-P4K-116).
+   Stock at the wrong place is the worst outcome, so the match must be beyond doubt: the only object of
+   the row's names and type in its star system, confirmed by the catalogue in every fact, the
+   same for the place's city and space station, new against the vanished object, and claimed by no other
+   row or place (the list in REQ-P4K-116).
 4. **An import neither clears nor moves the link of a place.** An administrator who relinks a station
    moves the place with it, after a confirmation.
 5. **`reference_only` is removed**, and with it `location.starmap_object_id`. Both columns go in the

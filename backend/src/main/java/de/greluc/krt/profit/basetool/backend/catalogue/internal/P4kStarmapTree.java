@@ -151,6 +151,20 @@ record P4kStarmapTree(
   }
 
   /**
+   * Lists the objects a UEX location row may link to.
+   *
+   * @param gone the GUIDs of the objects the run marks as gone
+   * @return the facts of the other objects that neither left the game nor are hidden
+   */
+  @NotNull
+  @Unmodifiable
+  List<StarmapMatchFacts> linkable(@NotNull Set<UUID> gone) {
+    return facts.values().stream()
+        .filter(object -> !object.retired() && !gone.contains(object.guid()))
+        .toList();
+  }
+
+  /**
    * Returns an object.
    *
    * @param guid the GUID, or {@code null}

@@ -41,6 +41,7 @@ import org.jetbrains.annotations.Unmodifiable;
 final class StarmapLinkRun {
 
   private final StarmapCandidates candidates;
+  private final StarmapSoleMatch soleMatch;
   private final StarmapCaseRules caseRules;
 
   /** The planet rows by UEX id, the twins of the orbits that share it. */
@@ -56,18 +57,24 @@ final class StarmapLinkRun {
   private final Map<StarmapPlaceKind, Set<UUID>> linkedObjects =
       new EnumMap<>(StarmapPlaceKind.class);
 
+  /** The rows decided so far by the objects they match, whether they link to them or not. */
+  private final Map<UUID, Set<UUID>> rowsByMatch = new HashMap<>();
+
   /**
    * Starts a run.
    *
    * @param candidates the candidate finder over the run's tree
+   * @param soleMatch the finder of an object beyond doubt over the run's tree
    * @param caseRules the rules for a row left unlinked
    * @param planets the UEX planet rows
    */
   StarmapLinkRun(
       @NotNull StarmapCandidates candidates,
+      @NotNull StarmapSoleMatch soleMatch,
       @NotNull StarmapCaseRules caseRules,
       @NotNull List<StarmapPlaceRow> planets) {
     this.candidates = candidates;
+    this.soleMatch = soleMatch;
     this.caseRules = caseRules;
     for (StarmapPlaceRow planet : planets) {
       Integer uexId = planet.uexId();
@@ -78,7 +85,8 @@ final class StarmapLinkRun {
   }
 
   /**
-   * Decides the link of a row the import owns; the rows of the kinds before it must be recorded.
+   * Decides the link of a row the import owns and notes what the row matches; the rows of the kinds
+   * before it must be recorded.
    *
    * @param row the row
    * @return the object it links to and the case it opens without one
@@ -95,6 +103,7 @@ final class StarmapLinkRun {
       return new Decision(twin == null ? null : linkByRow.get(twin), List.of(), null);
     }
     List<UUID> found = candidates.find(row, row.linkedParents(links));
+    found.forEach(guid -> rowsByMatch.computeIfAbsent(guid, _ -> new HashSet<>()).add(row.id()));
     if (found.size() == 1) {
       return new Decision(found.getFirst(), found, null);
     }
@@ -110,7 +119,7 @@ final class StarmapLinkRun {
   }
 
   /**
-   * Finds the object that is a row's beyond doubt ({@link StarmapCandidates#certain}).
+   * Finds the object that is a row's beyond doubt ({@link StarmapSoleMatch}).
    *
    * @param row a city or space station; the rows of the kinds before it must be recorded
    * @return the object's GUID, or {@code null} for none and for a row whose star system links to no
@@ -118,10 +127,8 @@ final class StarmapLinkRun {
    */
   @Nullable
   UUID certain(@NotNull StarmapPlaceRow row) {
-    Map<StarmapPlaceKind, Map<String, UUID>> links = linked.byKind();
-    return row.starSystemLink(links) == null
-        ? null
-        : candidates.certain(row, row.linkedParents(links));
+    UUID system = row.starSystemLink(linked.byKind());
+    return system == null ? null : soleMatch.find(row, system);
   }
 
   /**
@@ -147,6 +154,17 @@ final class StarmapLinkRun {
    */
   boolean isLinked(@NotNull StarmapPlaceKind kind, @NotNull UUID guid) {
     return linkedObjects.getOrDefault(kind, Set.of()).contains(guid);
+  }
+
+  /**
+   * Whether a row decided so far other than the given ones matches an object, whatever it links to.
+   *
+   * @param guid the object
+   * @param rows the ids of the rows to leave out
+   * @return {@code true} when another row may belong to the object
+   */
+  boolean isMatchedBeside(@NotNull UUID guid, @NotNull Set<UUID> rows) {
+    return !rows.containsAll(rowsByMatch.getOrDefault(guid, Set.of()));
   }
 
   /**
