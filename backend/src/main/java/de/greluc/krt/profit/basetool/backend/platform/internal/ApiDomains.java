@@ -205,6 +205,8 @@ public final class ApiDomains {
           Map.entry("RefineryOrderController", "refinery"),
           Map.entry("RefinerySettingsController", "refinery"),
           Map.entry("RefiningMethodController", "catalogue"),
+          Map.entry("FlightHistoryController", "traderoute"),
+          Map.entry("FlightsController", "traderoute"),
           Map.entry("SavedRoutesController", "traderoute"),
           Map.entry("SharedRoutesController", "traderoute"),
           Map.entry("StopRatingsController", "traderoute"),

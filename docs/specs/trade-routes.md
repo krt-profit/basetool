@@ -2834,10 +2834,13 @@ and channel shows the same state. The decision is recorded in
 
 **Acceptance**
 
-- [ ] Changing or deleting the source of a running flight changes nothing in the flight.
-- [ ] Deleting a hangar ship of a running flight shows its type, marked, in the flight, with the
+- [x] Changing or deleting the source of a running flight changes nothing in the flight.
+  *`FlightsTest`.*
+- [x] Deleting a hangar ship of a running flight shows its type, marked, in the flight, with the
   frozen values.
-- [ ] Taking over a smaller capacity than the cargo aboard is refused and changes nothing.
+  *`FlightsTest`.*
+- [x] Taking over a smaller capacity than the cargo aboard is refused and changes nothing.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-134 — "Losfliegen" starts a flight from a job result or a mission route's plan
 
@@ -2852,7 +2855,8 @@ and channel shows the same state. The decision is recorded in
 
 **Acceptance**
 
-- [ ] A start with a plan in the body, or with another member's job, is refused.
+- [x] A start with a plan in the body, or with another member's job, is refused.
+  *`FlightsControllerTest`.*
 - [ ] A mission flight starts with the stored plan, not with a recomputation.
 
 #### REQ-TRADE-135 — A member holds at most one personal flight
@@ -2868,8 +2872,9 @@ and channel shows the same state. The decision is recorded in
 
 **Acceptance**
 
-- [ ] A second start without naming the running flight answers `409`; naming it ends the old flight
+- [x] A second start without naming the running flight answers `409`; naming it ends the old flight
   as abandoned and starts the new one.
+  *`FlightsTest`.*
 - [ ] A member flying a mission flight still starts a personal flight.
 
 #### REQ-TRADE-136 — A mission route has at most one mission flight, flown by its whole fleet
@@ -2922,8 +2927,10 @@ and channel shows the same state. The decision is recorded in
 
 **Acceptance**
 
-- [ ] Two devices sending the same "Angekommen" both succeed and move the position once.
-- [ ] "Zurück" on a leg makes the stop's loading jobs editable again.
+- [x] Two devices sending the same "Angekommen" both succeed and move the position once.
+  *`FlightsTest`.*
+- [x] "Zurück" on a leg makes the stop's loading jobs editable again.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-139 — A loading job is ticked with an actual quantity and an optional actual price
 
@@ -2938,8 +2945,10 @@ and channel shows the same state. The decision is recorded in
 
 **Acceptance**
 
-- [ ] A sale above the commodity's cargo aboard is refused.
-- [ ] The earned profit counts ticked sales only.
+- [x] A sale above the commodity's cargo aboard is refused.
+  *`FlightsTest`.*
+- [x] The earned profit counts ticked sales only.
+  *`FlightLedgerTest`.*
 
 #### REQ-TRADE-140 — A deviating actual value re-plans the rest at once, as one step with its tick
 
@@ -2951,7 +2960,8 @@ and channel shows the same state. The decision is recorded in
 
 **Acceptance**
 
-- [ ] A purchase 10 SCU below plan re-plans the later sales; unticking restores the earlier plan.
+- [x] A purchase 10 SCU below plan re-plans the later sales; unticking restores the earlier plan.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-141 — Marks and the new-prices recheck work in a flight as flight state
 
@@ -2963,7 +2973,8 @@ and channel shows the same state. The decision is recorded in
 **Acceptance**
 
 - [ ] A mark set on one device shows on the member's other devices.
-- [ ] A price sync during a flight changes nothing until the click.
+- [x] A price sync during a flight changes nothing until the click.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-142 — A flight shows earned plus planned profit
 
@@ -2972,7 +2983,8 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] After every tick the total equals the earned profit plus the planned profit of the rest.
+- [x] After every tick the total equals the earned profit plus the planned profit of the rest.
+  *`FlightLedgerTest`.*
 
 ### Flight locking and live update
 
@@ -2989,7 +3001,8 @@ Einkaufswert" beside it.
 
 - [ ] Ticking two different loading jobs from two devices at once both succeed.
 - [ ] A position step and a concurrent mark both succeed.
-- [ ] Two writes of one loading-job row on one version: one answers `409`.
+- [x] Two writes of one loading-job row on one version: one answers `409`.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-144 — A flight's change reaches every viewing device in place
 
@@ -3016,8 +3029,10 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] An edit job on a flight sees the actual quantities of the ticked loading jobs.
-- [ ] An append is refused when the flown route holds the route limit.
+- [x] An edit job on a flight sees the actual quantities of the ticked loading jobs.
+  *`FlightEditTest`.*
+- [x] An append is refused when the flown route holds the route limit.
+  *`FlightEditTest`.*
 
 #### REQ-TRADE-146 — The server applies an edit result unless the flight changed meanwhile
 
@@ -3030,8 +3045,10 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] An edit job whose base route counter moved meanwhile applies nothing.
-- [ ] A tick of an unrelated loading job during an edit job does not stop its apply.
+- [x] An edit job whose base route counter moved meanwhile applies nothing.
+  *`FlightEditApplyTest`.*
+- [x] A tick of an unrelated loading job during an edit job does not stop its apply.
+  *`FlightEditApplyTest`.*
 
 #### REQ-TRADE-147 — Undo in a flight lives on the server until the next tick
 
@@ -3043,7 +3060,8 @@ Einkaufswert" beside it.
 **Acceptance**
 
 - [ ] An edit made on the desktop is undone from the phone.
-- [ ] After a tick, "Rückgängig" has nothing to undo.
+- [x] After a tick, "Rückgängig" has nothing to undo.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-148 — Write-back from a flight takes its content from the flight
 
@@ -3070,8 +3088,10 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 
 **Acceptance**
 
-- [ ] A write to an ended flight is refused.
-- [ ] A flight without a write for 7 days ends as expired at the next cleanup.
+- [x] A write to an ended flight is refused.
+  *`FlightsTest`.*
+- [x] A flight without a write for 7 days ends as expired at the next cleanup.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-150 — Ended personal flights stay in "Meine Flüge" for 90 days, at most 100
 
@@ -3085,8 +3105,10 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 
 **Acceptance**
 
-- [ ] The 101st entry deletes the oldest.
-- [ ] An entry holds no stop, leg or duration time.
+- [x] The 101st entry deletes the oldest.
+  *`FlightsTest`.*
+- [x] An entry holds no stop, leg or duration time.
+  *`FlightsTest``, ``UntimedRouteTest`.*
 
 #### REQ-TRADE-151 — A history entry is flown again through the planner or saved as a route
 
@@ -3118,8 +3140,10 @@ ship); it enters no pilot's history and is deleted with its mission route or its
 
 **Acceptance**
 
-- [ ] Deleting an account deletes its personal flight and history.
-- [ ] With the switch off, a running flight answers `404` and is there again once it is on.
+- [x] Deleting an account deletes its personal flight and history.
+  *`FlightsTest`.*
+- [x] With the switch off, a running flight answers `404` and is there again once it is on.
+  *`FlightsControllerTest`.*
 
 #### REQ-TRADE-154 — A daily job ends expired flights and deletes old history entries
 
@@ -3129,7 +3153,8 @@ REQ-TRADE-177.
 
 **Acceptance**
 
-- [ ] One run ends every expired flight and deletes every entry older than 90 days.
+- [x] One run ends every expired flight and deletes every entry older than 90 days.
+  *`FlightsTest`.*
 
 ### Flight surfaces
 
@@ -3617,7 +3642,8 @@ Each reports executions, duration, last success, items, step failures and `enabl
 
 **Acceptance**
 
-- [ ] A stale tick counts one conflict with `part="loading"`.
+- [x] A stale tick counts one conflict with `part="loading"`.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-181 — Warnings watch the data jobs and, while the switch is on, the engine
 

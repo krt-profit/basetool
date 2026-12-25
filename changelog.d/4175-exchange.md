@@ -1,4 +1,7 @@
 ### Added
+- **Trade routes: flights.** The server holds the route a member flies: position, traded quantities and
+  prices, marks and edit steps are the same on every device, a deviating quantity re-plans the rest,
+  and ended flights stay in the member's history for 90 days. New settings `traderoute.flight.*`.
 - **Exchange API: trade routes for connected applications.** An approved client can compute trade
   routes for the member as the route tool does, under scope `exchange.traderoutes.plan`. The routes
   answer only while the route tool is switched on, and no client holds the scopes yet.

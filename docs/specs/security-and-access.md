@@ -2487,7 +2487,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/starmap/places/**` | the caller's own and unit stock at a place, beside its details, trade and shops |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
 | `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
-| `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads, saved and shared routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080, REQ-TRADE-087); a share code opens the frozen copy behind it (REQ-TRADE-091). The aggregates of the stop ratings (REQ-TRADE-118); a member's own reports are theirs alone (REQ-TRADE-119), `POST …/ratings/reset` is `ADMIN` only (REQ-TRADE-120) |
+| `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads, saved and shared routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080, REQ-TRADE-087); a share code opens the frozen copy behind it (REQ-TRADE-091). The aggregates of the stop ratings (REQ-TRADE-118); a member's own reports are theirs alone (REQ-TRADE-119), `POST …/ratings/reset` is `ADMIN` only (REQ-TRADE-120). The member's running flight and flight history are theirs alone; another member's id answers as an unknown one (REQ-TRADE-133, REQ-TRADE-150) |
 
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
@@ -3880,6 +3880,11 @@ saved routes (`trade_route_saved.user_id`) follow the member, also beyond the li
 only refuses a further save. Its shared routes (`trade_route_shared.user_id`) follow as well, with
 their codes (`share_code.owner_id`). Its reports about stops (`trade_route_stop_rating.user_id`)
 follow, except where the surviving account reported on the same object on the same day.
+
+Its running flight (`trade_route_flight.user_id`) and its flight history
+(`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 250) follow. A member
+flies one route, so when both accounts fly one, the source account's flight first ends as abandoned
+and follows as a history entry (REQ-TRADE-135).
 
 #### Amendment (ADR-0298)
 

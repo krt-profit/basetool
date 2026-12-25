@@ -5424,7 +5424,7 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
 > `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
-> `stop_rating_cleanup` with its leg, the entry and alert leg of `traderoute_flight_cleanup`, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
+> `stop_rating_cleanup` and `traderoute_flight_cleanup` with their legs, the flight counters, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 
