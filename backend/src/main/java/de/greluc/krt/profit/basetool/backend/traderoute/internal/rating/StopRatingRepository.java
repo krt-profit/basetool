@@ -67,16 +67,18 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
           ON CONFLICT (user_id, rated_object, report_day) DO UPDATE
             SET id = excluded.id, rating = excluded.rating, reported_at = excluded.reported_at,
                 origin = excluded.origin,
-                counted_rating =
-                  CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
-                       THEN trade_route_stop_rating.rating
-                       ELSE coalesce(excluded.counted_rating,
-                                     trade_route_stop_rating.counted_rating) END,
-                counted_at =
-                  CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
-                       THEN trade_route_stop_rating.reported_at
-                       ELSE coalesce(excluded.counted_at,
-                                     trade_route_stop_rating.counted_at) END
+                (counted_rating, counted_at) =
+                  (SELECT counted.rating, counted.at
+                     FROM (VALUES
+                       (trade_route_stop_rating.rating,
+                        CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
+                             THEN trade_route_stop_rating.reported_at END),
+                       (trade_route_stop_rating.counted_rating, trade_route_stop_rating.counted_at),
+                       (excluded.counted_rating, excluded.counted_at)
+                     ) AS counted(rating, at)
+                    WHERE counted.at IS NOT NULL
+                    ORDER BY counted.at DESC
+                    LIMIT 1)
           """,
       nativeQuery = true)
   void report(

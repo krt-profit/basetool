@@ -51,10 +51,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -249,6 +251,39 @@ class StopRatingServiceTest {
     assertThat(ratingsAt("2954-06-15T11:00:00Z").bugsOf(terminal))
         .extracting(RatingAggregate::value)
         .isEqualTo(new BigDecimal("1.0"));
+  }
+
+  @Test
+  void ofTwoReportsThatMeetTheNewerValueThatCountedStays() {
+    report(4, "10:05", null, null);
+
+    report(1, "11:40", 2, "10:30");
+
+    assertThat(ratingsAt("2954-06-15T11:45:00Z").bugsOf(terminal))
+        .extracting(RatingAggregate::value)
+        .isEqualTo(new BigDecimal("2.0"));
+    assertThat(ratingsAt("2954-06-15T12:00:00Z").bugsOf(terminal))
+        .extracting(RatingAggregate::value)
+        .isEqualTo(new BigDecimal("1.0"));
+  }
+
+  private void report(int value, String time, @Nullable Integer counted, @Nullable String at) {
+    Instant reportedAt = Instant.parse("2954-06-15T" + time + ":00Z");
+    reports.report(
+        UUID.randomUUID(),
+        member,
+        RatingScale.BUGS.name(),
+        null,
+        terminal,
+        null,
+        null,
+        value,
+        reportedAt,
+        LocalDate.ofInstant(reportedAt, ZoneOffset.UTC),
+        "web",
+        counted,
+        at == null ? null : Instant.parse("2954-06-15T" + at + ":00Z"),
+        Instant.parse("2954-06-15T11:00:00Z"));
   }
 
   @Test
