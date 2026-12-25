@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapObjectReassignmentParticipant;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class StopRatingPlaceReassignment implements StarmapObjectReassignmentParticipant {
 
   private final StopRatingRepository reports;
+  private final Clock clock;
 
   /**
    * Deletes the reports about every named object and stores them again in the order they were made,
@@ -52,6 +55,7 @@ public class StopRatingPlaceReassignment implements StarmapObjectReassignmentPar
   public void reassignStarmapObjects(@NotNull Map<UUID, UUID> targets) {
     Set<UUID> places = new HashSet<>(targets.keySet());
     places.addAll(targets.values());
+    Instant lastFullHour = RatingLife.lastFullHour(clock.instant());
     List<StopRating> affected = reports.findByPlaceIdInOrderByReportedAtAscIdAsc(places);
     reports.deleteAllByIdInBatch(affected.stream().map(StopRating::getId).toList());
     for (StopRating report : affected) {
@@ -67,7 +71,10 @@ public class StopRatingPlaceReassignment implements StarmapObjectReassignmentPar
           report.getRating(),
           report.getReportedAt(),
           report.getReportDay(),
-          report.getOrigin());
+          report.getOrigin(),
+          report.getCountedRating() == null ? null : report.getCountedRating().intValue(),
+          report.getCountedAt(),
+          lastFullHour);
     }
   }
 }

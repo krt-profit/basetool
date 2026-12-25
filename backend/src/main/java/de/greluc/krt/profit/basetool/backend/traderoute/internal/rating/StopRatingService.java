@@ -45,6 +45,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Takes the members' reports about stops and shows what they add up to (REQ-TRADE-117 to
@@ -74,6 +75,7 @@ public class StopRatingService {
   private final TradeRouteProperties properties;
   private final TradeRouteLiveSync liveSync;
   private final Clock clock;
+  private final TransactionTemplate transaction;
 
   /**
    * Shows the danger of every place and the bugs of every terminal somebody rated.
@@ -83,7 +85,6 @@ public class StopRatingService {
    * @return the aggregates of the current data version
    */
   @NotNull
-  @Transactional(readOnly = true)
   public StopRatings show(@NotNull UUID memberId, @NotNull Set<UUID> availabilityAt) {
     RouteData current = data.current();
     return new StopRatings(
@@ -96,16 +97,20 @@ public class StopRatingService {
   }
 
   /**
-   * Stores a member's report. A second one on the same object and UTC day replaces the first.
+   * Stores a member's report. A second one on the same object and UTC day replaces the first. The
+   * route data is read before the transaction, which would hold its connection meanwhile.
    *
    * @param memberId the member
    * @param request what the member observed
    */
-  @Transactional
   public void report(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
     budget.spend(memberId);
+    new StopRatingRules(data.current().catalogue()).require(request.object());
+    transaction.executeWithoutResult(_ -> store(memberId, request));
+  }
+
+  private void store(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
     RatingObject object = request.object();
-    new StopRatingRules(data.current().catalogue()).require(object);
     Instant now = clock.instant();
     reports.report(
         UUID.randomUUID(),
@@ -118,7 +123,10 @@ public class StopRatingService {
         request.value(),
         now,
         LocalDate.ofInstant(now, ZoneOffset.UTC),
-        WEB);
+        WEB,
+        null,
+        null,
+        RatingLife.lastFullHour(now));
     liveSync.reportsChanged(memberId);
   }
 

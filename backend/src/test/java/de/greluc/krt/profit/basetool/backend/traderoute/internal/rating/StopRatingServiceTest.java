@@ -59,6 +59,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The members' reports about stops (REQ-TRADE-115 to REQ-TRADE-123, REQ-TRADE-127). */
 @SpringBootTest
@@ -81,6 +82,7 @@ class StopRatingServiceTest {
   @Autowired private SystemSettings settings;
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private TransactionTemplate transaction;
 
   private final UUID terminal = RouteWorld.id(DESK);
   private final UUID ore = RouteWorld.id(ORE);
@@ -215,15 +217,43 @@ class StopRatingServiceTest {
   @Test
   void aNewReportShowsAtOnceBesideTheUnchangedAggregates() {
     at("2954-06-14T00:00:00Z").report(member, new StopRatingRequest(bugs, 2));
-    StopRatings before = at(NOW.toString()).show(member, Set.of());
+    RouteRatings before = ratingsAt("2954-06-15T12:59:00Z");
 
     at(NOW.toString()).report(member, new StopRatingRequest(bugs, 5));
 
-    StopRatings after = at(NOW.toString()).show(member, Set.of());
-    assertThat(after.own()).containsExactly(new OwnLatestRating(bugs, 5, NOW));
-    assertThat(after.ratings()).isEqualTo(before.ratings());
-    assertThat(after.dataVersion()).isEqualTo(before.dataVersion());
+    assertThat(at(NOW.toString()).show(member, Set.of()).own())
+        .containsExactly(new OwnLatestRating(bugs, 5, NOW));
     assertThat(at(NOW.toString()).show(other, Set.of()).own()).isEmpty();
+    assertThat(before.byObject()).containsOnlyKeys(bugs);
+    assertThat(ratingsAt("2954-06-15T12:59:00Z")).isEqualTo(before);
+
+    at("2954-06-15T12:40:00Z").report(member, new StopRatingRequest(bugs, 1));
+
+    assertThat(ratingsAt("2954-06-15T12:59:00Z")).isEqualTo(before);
+    assertThat(ratingsAt("2954-06-15T13:00:00Z")).isNotEqualTo(before);
+  }
+
+  @Test
+  void aReplacedReportCountsUntilTheNextFullHour() {
+    at("2954-06-15T09:30:00Z").report(member, new StopRatingRequest(bugs, 4));
+    RouteRatings before = ratingsAt("2954-06-15T10:19:00Z");
+
+    at("2954-06-15T10:20:00Z").report(member, new StopRatingRequest(bugs, 2));
+    at("2954-06-15T10:40:00Z").report(member, new StopRatingRequest(bugs, 1));
+
+    assertThat(before.byObject()).containsOnlyKeys(bugs);
+    assertThat(ratingsAt("2954-06-15T10:59:00Z")).isEqualTo(before);
+    assertThat(ratingsAt("2954-06-15T11:00:00Z").bugsOf(terminal))
+        .extracting(RatingAggregate::value)
+        .isEqualTo(new BigDecimal("1.0"));
+  }
+
+  @Test
+  void aReplacedReportThatNeverCountedDoesNotCountLater() {
+    at("2954-06-15T10:05:00Z").report(member, new StopRatingRequest(bugs, 4));
+    at("2954-06-15T10:20:00Z").report(member, new StopRatingRequest(bugs, 2));
+
+    assertThat(ratingsAt("2954-06-15T10:59:00Z").byObject()).isEmpty();
   }
 
   @Test
@@ -331,7 +361,15 @@ class StopRatingServiceTest {
 
   private StopRatingService service(Instant time, RouteData current) {
     return new StopRatingService(
-        reports, () -> current, budget, names, patches, PROPERTIES, liveSync, clock(time));
+        reports,
+        () -> current,
+        budget,
+        names,
+        patches,
+        PROPERTIES,
+        liveSync,
+        clock(time),
+        transaction);
   }
 
   private RouteRatings ratingsAt(String time) {

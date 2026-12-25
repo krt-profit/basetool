@@ -95,6 +95,33 @@ public class StopRating {
   @Column(nullable = false, length = 64)
   private String origin;
 
+  /** The replaced value of the same day that counts until this one does. */
+  @Column(name = "counted_rating")
+  @Nullable
+  private Short countedRating;
+
+  /** When the replaced value was reported. */
+  @Column(name = "counted_at")
+  @Nullable
+  private Instant countedAt;
+
+  /**
+   * Finds the value that counts at a full hour.
+   *
+   * @param hour the time the aggregates stand for
+   * @return the report's own value once it is that old, else the one it replaced, or {@code null}
+   *     when neither is
+   */
+  @Nullable
+  Observation observedBy(@NotNull Instant hour) {
+    if (!reportedAt.isAfter(hour)) {
+      return new Observation(rating, reportedAt);
+    }
+    return countedRating == null || countedAt == null || countedAt.isAfter(hour)
+        ? null
+        : new Observation(countedRating, countedAt);
+  }
+
   /**
    * Names what the report rates.
    *
@@ -104,4 +131,12 @@ public class StopRating {
   public RatingObject object() {
     return new RatingObject(scale, placeId, terminalId, commodityId, side);
   }
+
+  /**
+   * What a member observed at one time.
+   *
+   * @param value the value on the scale
+   * @param at when it was reported
+   */
+  record Observation(int value, @NotNull Instant at) {}
 }

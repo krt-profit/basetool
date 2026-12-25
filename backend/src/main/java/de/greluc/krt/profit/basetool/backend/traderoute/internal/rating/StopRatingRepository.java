@@ -36,7 +36,8 @@ import org.springframework.data.repository.query.Param;
 interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
 
   /**
-   * Stores a report. It replaces the member's report on the same object of the same day.
+   * Stores a report. It replaces the member's report on the same object of the same day. What that
+   * one counted at the last full hour stays beside the new value (REQ-TRADE-127).
    *
    * @param id the report's id
    * @param userId the member
@@ -49,6 +50,9 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
    * @param reportedAt the time of the report
    * @param reportDay its UTC calendar day
    * @param origin through which client it came
+   * @param countedRating the value that counts until this one does, or {@code null}
+   * @param countedAt the time of that value, or {@code null}
+   * @param lastFullHour the time the current aggregates stand for
    */
   @Modifying(flushAutomatically = true)
   @Query(
@@ -56,13 +60,23 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
           """
           INSERT INTO trade_route_stop_rating
             (id, user_id, scale, place_id, terminal_id, commodity_id, side, rating, reported_at,
-             report_day, origin)
+             report_day, origin, counted_rating, counted_at)
           VALUES
             (:id, :userId, :scale, :placeId, :terminalId, :commodityId, :side, :rating,
-             :reportedAt, :reportDay, :origin)
+             :reportedAt, :reportDay, :origin, :countedRating, :countedAt)
           ON CONFLICT (user_id, rated_object, report_day) DO UPDATE
             SET id = excluded.id, rating = excluded.rating, reported_at = excluded.reported_at,
-                origin = excluded.origin
+                origin = excluded.origin,
+                counted_rating =
+                  CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
+                       THEN trade_route_stop_rating.rating
+                       ELSE coalesce(excluded.counted_rating,
+                                     trade_route_stop_rating.counted_rating) END,
+                counted_at =
+                  CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
+                       THEN trade_route_stop_rating.reported_at
+                       ELSE coalesce(excluded.counted_at,
+                                     trade_route_stop_rating.counted_at) END
           """,
       nativeQuery = true)
   void report(
@@ -76,17 +90,20 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
       @Param("rating") int rating,
       @Param("reportedAt") Instant reportedAt,
       @Param("reportDay") LocalDate reportDay,
-      @Param("origin") String origin);
+      @Param("origin") String origin,
+      @Param("countedRating") @Nullable Integer countedRating,
+      @Param("countedAt") @Nullable Instant countedAt,
+      @Param("lastFullHour") Instant lastFullHour);
 
   /**
-   * Finds every member's reports up to a time in a fixed order.
+   * Finds every member's reports with a value of up to a time in a fixed order.
    *
-   * @param until the latest time of a report
+   * @param until the latest time of the value
    * @return the reports
    */
   @Query(
       """
-      SELECT r FROM StopRating r WHERE r.reportedAt <= :until
+      SELECT r FROM StopRating r WHERE r.reportedAt <= :until OR r.countedAt <= :until
       ORDER BY r.userId, r.reportedAt, r.id
       """)
   List<StopRating> findReported(@Param("until") Instant until);
