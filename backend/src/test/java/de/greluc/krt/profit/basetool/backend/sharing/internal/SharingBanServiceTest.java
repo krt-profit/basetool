@@ -83,7 +83,7 @@ class SharingBanServiceTest {
     assertThat(bans.ban(member))
         .contains(new EndedShares(Map.of(ShareKind.LOADOUT, 2, ShareKind.ROUTE, 1)));
 
-    assertThat(bans.isBanned(member)).isTrue();
+    assertThat(shareCodes.isBanned(member)).isTrue();
     assertThat(shareCodes.codeOf(loadout)).isEmpty();
     assertThat(shareCodes.codeOf(route)).isEmpty();
     for (ShareKind kind : ShareKind.values()) {
@@ -95,7 +95,7 @@ class SharingBanServiceTest {
                       .isEqualTo(SharingProblemCode.SHARING_BANNED));
     }
     assertThat(shareCodes.codeOf(foreign)).contains(foreignCode);
-    assertThat(bans.isBanned(other)).isFalse();
+    assertThat(shareCodes.isBanned(other)).isFalse();
   }
 
   @Test
@@ -116,7 +116,7 @@ class SharingBanServiceTest {
     assertThat(bans.lift(member)).isTrue();
     assertThat(bans.lift(member)).isFalse();
 
-    assertThat(bans.isBanned(member)).isFalse();
+    assertThat(shareCodes.isBanned(member)).isFalse();
     assertThat(shareCodes.codeOf(loadout)).isEmpty();
     assertThatThrownBy(() -> lookup.open(ended.value(), member)).hasMessage("Share not found");
     assertThat(shareCodes.share(loadout, member)).isNotEqualTo(ended);
@@ -146,8 +146,8 @@ class SharingBanServiceTest {
 
     merge(member, survivor);
 
-    assertThat(bans.isBanned(survivor)).isTrue();
-    assertThat(bans.isBanned(member)).isFalse();
+    assertThat(shareCodes.isBanned(survivor)).isTrue();
+    assertThat(shareCodes.isBanned(member)).isFalse();
     assertThat(shareCodes.codeOf(shared)).isEmpty();
   }
 
@@ -160,7 +160,7 @@ class SharingBanServiceTest {
 
     merge(member, survivor);
 
-    assertThat(bans.isBanned(survivor)).isTrue();
+    assertThat(shareCodes.isBanned(survivor)).isTrue();
     assertThat(shareCodes.codeOf(brought)).isEmpty();
   }
 
@@ -172,7 +172,7 @@ class SharingBanServiceTest {
 
     merge(member, survivor);
 
-    assertThat(bans.isBanned(survivor)).isFalse();
+    assertThat(shareCodes.isBanned(survivor)).isFalse();
     assertThat(shareCodes.codeOf(brought)).contains(code);
   }
 
@@ -182,7 +182,7 @@ class SharingBanServiceTest {
 
     jdbc.update("DELETE FROM app_user WHERE id = ?", member);
 
-    assertThat(bans.isBanned(member)).isFalse();
+    assertThat(shareCodes.isBanned(member)).isFalse();
   }
 
   @Test

@@ -79,6 +79,12 @@ class ShareCodeService implements ShareCodes {
 
   @Override
   @Transactional(readOnly = true)
+  public boolean isBanned(@NotNull UUID memberId) {
+    return bans.isBanned(memberId);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public @NotNull Optional<ShareCode> codeOf(@NotNull ShareTarget target) {
     return shares
         .findByKindAndTargetId(target.kind(), target.id())

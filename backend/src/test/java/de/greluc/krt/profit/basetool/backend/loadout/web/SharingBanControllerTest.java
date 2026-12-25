@@ -91,7 +91,7 @@ class SharingBanControllerTest {
     ask(put(BANS + "/{id}", member.getId()), Roles.ADMIN).andExpect(status().isNoContent());
     ask(put(BANS + "/{id}", member.getId()), Roles.ADMIN).andExpect(status().isNoContent());
 
-    assertThat(bans.isBanned(member.getId())).isTrue();
+    assertThat(shareCodes.isBanned(member.getId())).isTrue();
     assertThat(shareCodes.codeOf(route)).isEmpty();
     List<Map<String, Object>> rows = audits();
     assertThat(rows).hasSize(1);
@@ -113,7 +113,7 @@ class SharingBanControllerTest {
     ask(delete(BANS + "/{id}", member.getId()), Roles.ADMIN).andExpect(status().isNoContent());
     ask(delete(BANS + "/{id}", member.getId()), Roles.ADMIN).andExpect(status().isNoContent());
 
-    assertThat(bans.isBanned(member.getId())).isFalse();
+    assertThat(shareCodes.isBanned(member.getId())).isFalse();
     List<Map<String, Object>> rows = audits();
     assertThat(rows).hasSize(1);
     assertThat(rows.getFirst())
@@ -140,7 +140,7 @@ class SharingBanControllerTest {
       ask(delete(BANS + "/{id}", member.getId()), role).andExpect(status().isForbidden());
     }
 
-    assertThat(bans.isBanned(member.getId())).isFalse();
+    assertThat(shareCodes.isBanned(member.getId())).isFalse();
   }
 
   private ShareTarget share(ShareKind kind) {

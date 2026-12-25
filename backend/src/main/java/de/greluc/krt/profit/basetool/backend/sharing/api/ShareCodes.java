@@ -45,6 +45,14 @@ public interface ShareCodes {
   ShareCode share(@NotNull ShareTarget target, @NotNull UUID ownerId);
 
   /**
+   * Tells whether a member is banned from sharing.
+   *
+   * @param memberId the member, an {@code app_user.id}
+   * @return {@code true} when {@link #share} refuses the member
+   */
+  boolean isBanned(@NotNull UUID memberId);
+
+  /**
    * Finds the code of a shared target.
    *
    * @param target the target

@@ -78,7 +78,7 @@ class SharingBanRaceTest {
   void aBanWaitsForAShareThatIsNotCommitted_andEndsIt() throws Exception {
     first(() -> shareCodes.share(target, member), () -> bans.ban(member));
 
-    assertThat(bans.isBanned(member)).isTrue();
+    assertThat(shareCodes.isBanned(member)).isTrue();
     assertThat(shareCodes.codeOf(target)).isEmpty();
   }
 

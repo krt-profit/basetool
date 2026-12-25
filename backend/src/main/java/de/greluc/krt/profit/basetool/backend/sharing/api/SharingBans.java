@@ -51,14 +51,6 @@ public interface SharingBans {
   boolean lift(@NotNull UUID memberId);
 
   /**
-   * Tells whether a member is banned.
-   *
-   * @param memberId the member, an {@code app_user.id}
-   * @return {@code true} when {@link ShareCodes#share} refuses the member
-   */
-  boolean isBanned(@NotNull UUID memberId);
-
-  /**
    * Lists the banned members, the latest ban first.
    *
    * @param page the page to read; its sort does not count

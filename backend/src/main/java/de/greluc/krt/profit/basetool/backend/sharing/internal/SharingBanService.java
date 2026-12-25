@@ -60,12 +60,6 @@ class SharingBanService implements SharingBans {
 
   @Override
   @Transactional(readOnly = true)
-  public boolean isBanned(@NotNull UUID memberId) {
-    return bans.isBanned(memberId);
-  }
-
-  @Override
-  @Transactional(readOnly = true)
   public @NotNull Page<SharingBan> list(@NotNull Pageable page) {
     return bans.findLatest(PageRequest.of(page.getPageNumber(), page.getPageSize()))
         .map(SharingBanRow::ban);
