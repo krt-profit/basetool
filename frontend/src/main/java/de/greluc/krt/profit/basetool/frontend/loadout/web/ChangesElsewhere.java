@@ -81,13 +81,11 @@ class ChangesElsewhere {
 
   private @NotNull Map<String, ChangedElsewhere.Slot> named(
       @NotNull List<ResolvedSlotDto> slots, @NotNull Locale locale) {
-    List<SlotNames.SlotName> slotNames = names.of(slots, locale);
     Map<String, ChangedElsewhere.Slot> bySlot = new HashMap<>();
-    for (int index = 0; index < slots.size(); index++) {
-      ResolvedSlotDto slot = slots.get(index);
+    for (ResolvedSlotDto slot : slots) {
       ChangedElsewhere.Slot above =
           slot.parentPath() == null ? null : bySlot.get(EquipmentChanges.key(slot.parentPath()));
-      String name = slotNames.get(index).text();
+      String name = names.of(slot, locale).text();
       bySlot.putIfAbsent(
           EquipmentChanges.key(slot.path()),
           new ChangedElsewhere.Slot(

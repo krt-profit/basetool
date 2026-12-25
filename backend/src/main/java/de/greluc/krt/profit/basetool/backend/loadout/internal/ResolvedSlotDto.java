@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotGroup;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotName;
 import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param path the port names from the ship down joined with {@code /}, the key of the slot
  * @param parentPath the path of the next listed slot above it, or {@code null}
- * @param kind the equipment it takes
+ * @param name the building blocks of its name, with the equipment it takes
  * @param group the group it is listed under
  * @param displayName the English display name, a game text, or {@code null}
  * @param displayNameDe the German display name, a game text, or {@code null}
@@ -50,7 +50,7 @@ import org.jetbrains.annotations.Nullable;
 public record ResolvedSlotDto(
     @NotNull String path,
     @Nullable String parentPath,
-    @NotNull LoadoutSlotKind kind,
+    @NotNull SlotName name,
     @NotNull LoadoutSlotGroup group,
     @Nullable String displayName,
     @Nullable String displayNameDe,

@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.MISSILE;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.SHIP;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.entry;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.ship;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
@@ -61,6 +62,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -108,17 +110,21 @@ class ShipLoadoutPageMvcTest {
                 false,
                 null,
                 List.of(
-                    slot("hardpoint_nose", null, LoadoutSlotKind.WEAPON_GUN, GUN),
+                    slot(
+                        "hardpoint_nose",
+                        null,
+                        named(LoadoutSlotKind.WEAPON_GUN, null, SlotPosition.NOSE),
+                        GUN),
                     slot(
                         "hardpoint_wing_left",
                         null,
-                        LoadoutSlotKind.WEAPON_GUN,
+                        named(LoadoutSlotKind.WEAPON_GUN, null),
                         GUN,
                         PartOrigin.STAND_IN,
                         entry(MISSILE, true)),
-                    slot("missile_1", null, LoadoutSlotKind.MISSILE, MISSILE),
-                    slot("missile_2", null, LoadoutSlotKind.MISSILE, MISSILE),
-                    slot("missile_3", null, LoadoutSlotKind.MISSILE, MISSILE)),
+                    slot("missile_1", null, named(LoadoutSlotKind.MISSILE, 1), MISSILE),
+                    slot("missile_2", null, named(LoadoutSlotKind.MISSILE, 2), MISSILE),
+                    slot("missile_3", null, named(LoadoutSlotKind.MISSILE, 3), MISSILE)),
                 List.of(new SlotPartDto("hardpoint_gone", GUN))));
     when(backendApiClient.post(
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))

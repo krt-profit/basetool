@@ -38,7 +38,9 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotName;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SumState;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ValueAssumption;
 import java.nio.charset.StandardCharsets;
@@ -81,22 +83,33 @@ final class LoadoutPageFixtures {
 
   static ResolvedSlotDto slot(
       String path, @Nullable String parent, LoadoutSlotKind kind, @Nullable LoadoutPartDto part) {
-    return slot(path, parent, kind, part, PartOrigin.DEFAULT, null);
+    return slot(path, parent, named(kind, null), part);
+  }
+
+  static ResolvedSlotDto slot(
+      String path, @Nullable String parent, SlotName name, @Nullable LoadoutPartDto part) {
+    return slot(path, parent, name, part, PartOrigin.DEFAULT, null);
+  }
+
+  /** The building blocks of a slot's name. */
+  static SlotName named(LoadoutSlotKind kind, @Nullable Integer number, SlotPosition... positions) {
+    return new SlotName(kind, List.of(positions), number);
   }
 
   static ResolvedSlotDto slot(
       String path,
       @Nullable String parent,
-      LoadoutSlotKind kind,
+      SlotName name,
       @Nullable LoadoutPartDto part,
       PartOrigin origin,
       @Nullable ResolvedEntryDto entry) {
+    LoadoutSlotKind kind = name.kind();
     LoadoutSlotGroup group =
         kind == LoadoutSlotKind.MISSILE || kind == LoadoutSlotKind.MISSILE_LAUNCHER
             ? LoadoutSlotGroup.MISSILES
             : LoadoutSlotGroup.WEAPONS;
     return new ResolvedSlotDto(
-        path, parent, kind, group, null, null, 1, 3, false, false, origin, part, false, entry,
+        path, parent, name, group, null, null, 1, 3, false, false, origin, part, false, entry,
         false, null);
   }
 

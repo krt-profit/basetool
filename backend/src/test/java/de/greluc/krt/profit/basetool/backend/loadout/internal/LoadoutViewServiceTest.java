@@ -106,7 +106,7 @@ class LoadoutViewServiceTest {
     assertThat(partAt(NOSE_GUN)).isEqualTo(parts.gun);
     assertThat(slot(NOSE_GUN).parentPath()).isEqualTo(NOSE);
     assertThat(slot(NOSE).parentPath()).isNull();
-    assertThat(slot(SHIELD).kind()).isEqualTo(LoadoutSlotKind.SHIELD);
+    assertThat(slot(SHIELD).name().kind()).isEqualTo(LoadoutSlotKind.SHIELD);
     assertThat(slot("cooler").fixed()).isTrue();
     assertThat(view.withoutSlot()).isEmpty();
     assertThat(view.paint()).isNull();

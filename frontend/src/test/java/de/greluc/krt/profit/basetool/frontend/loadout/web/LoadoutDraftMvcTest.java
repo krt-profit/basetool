@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.MISSILE;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.RACK;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.SHIP;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.noValues;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.part;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
@@ -56,6 +57,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -105,7 +107,12 @@ class LoadoutDraftMvcTest {
                 SHIP,
                 false,
                 null,
-                List.of(slot("hardpoint_nose", null, LoadoutSlotKind.WEAPON_GUN, OTHER_GUN)),
+                List.of(
+                    slot(
+                        "hardpoint_nose",
+                        null,
+                        named(LoadoutSlotKind.WEAPON_GUN, null, SlotPosition.NOSE),
+                        OTHER_GUN)),
                 List.of()));
     when(backendApiClient.post(
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))

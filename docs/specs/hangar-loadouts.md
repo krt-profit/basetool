@@ -757,17 +757,22 @@ slot's type followed by the position words found in the port name, such as „Wa
 links" / "weapon mount wing left".
 
 - Position words are `nose`, `wing`, `side`, `left`, `right`, `top`, `upper`, `bottom`, `lower`,
-  `front`, `rear`, `aft`, `outer`, `inner` and `center`. Other words are ignored.
-- A torpedo bay, a remote turret and point defence have type words of their own.
-- Names that are the same under one parent get a number.
+  `front`, `rear`, `aft`, `outer`, `inner` and `center`. Other words are ignored. Each has a word of
+  its own in either language: `top` is „Oberseite", `upper` is „oben".
+- Slots under one parent with the same kind and the same positions are numbered in game order. The
+  backend derives kind, positions and number once, for the pages and for the clients of the exchange
+  (REQ-LXCH-004), so a slot has the same number everywhere.
+- The page words them. A torpedo bay, a remote turret and point defence have type words of their own.
+  They do not change the number, so a remote turret can be a „2" without a „1" beside it.
 - Both word lists stand in the message bundles. The path stays the key; the name is never stored.
 
 **Acceptance**
 
 - [x] No two slots under one parent share a name, in either language.
 - [x] A port name without any known word gives the type word, numbered if needed.
+- [x] The page and the exchange give a slot the same number.
 
-**Tests:** `SlotNamesTest`
+**Tests:** `ResolvedLoadoutServiceTest`, `SlotNamesTest`
 
 #### REQ-LOADOUT-031 — Equal neighbours form one row
 

@@ -22,34 +22,22 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 
 /**
- * Derives the names of slots from their kind and the position words in their port names
+ * Words the names of slots, whose building blocks and numbers the backend derives
  * (REQ-LOADOUT-030). Both word lists stand in the message bundles.
  */
 @Component
 @RequiredArgsConstructor
 class SlotNames {
-
-  private static final Set<String> POSITIONS =
-      Set.of(
-          "nose", "wing", "side", "left", "right", "top", "upper", "bottom", "lower", "front",
-          "rear", "aft", "outer", "inner", "center");
 
   /** Splits a port name at everything but letters and at a change to upper case. */
   private static final Pattern WORD_BREAK = Pattern.compile("[^A-Za-z]+|(?<=[a-z])(?=[A-Z])");
@@ -64,12 +52,12 @@ class SlotNames {
   private final MessageSource messages;
 
   /**
-   * The name of one slot.
+   * The name of one slot in the page's language.
    *
    * @param words the word of its kind with its position words
-   * @param number its number among the slots of the same name under one parent, 0 for the only one
+   * @param number its number, or {@code null} for the only one
    */
-  record SlotName(@NotNull String words, int number) {
+  record Wording(@NotNull String words, @Nullable Integer number) {
 
     /**
      * Returns the name with its number.
@@ -78,31 +66,24 @@ class SlotNames {
      */
     @NotNull
     String text() {
-      return number == 0 ? words : words + " " + number;
+      return number == null ? words : words + " " + number;
     }
   }
 
   /**
-   * Names the slots of a loadout; no two under one parent share a name.
+   * Words the name of a slot; no two slots under one parent share a text.
    *
-   * @param slots the listed slots in game order
+   * @param slot the slot
    * @param locale the page's language
-   * @return the names in the order of the slots
+   * @return the name
    */
   @NotNull
-  @Unmodifiable
-  List<SlotName> of(@NotNull List<ResolvedSlotDto> slots, @NotNull Locale locale) {
-    List<Sibling> siblings =
-        slots.stream().map(slot -> new Sibling(slot.parentPath(), words(slot, locale))).toList();
-    Map<Sibling, Long> shared =
-        siblings.stream().collect(Collectors.groupingBy(name -> name, Collectors.counting()));
-    Map<Sibling, Integer> numbered = new HashMap<>();
-    List<SlotName> names = new ArrayList<>();
-    for (Sibling name : siblings) {
-      int number = shared.get(name) == 1 ? 0 : numbered.merge(name, 1, Integer::sum);
-      names.add(new SlotName(name.words(), number));
+  Wording of(@NotNull ResolvedSlotDto slot, @NotNull Locale locale) {
+    StringBuilder words = new StringBuilder(slotWord(slot, locale));
+    for (SlotPosition position : slot.name().positions()) {
+      words.append(' ').append(word(POSITION + position.name().toLowerCase(Locale.ROOT), locale));
     }
-    return List.copyOf(names);
+    return new Wording(words.toString(), slot.name().number());
   }
 
   /**
@@ -117,33 +98,28 @@ class SlotNames {
     return word(KIND + kind.name(), locale);
   }
 
-  private @NotNull String words(@NotNull ResolvedSlotDto slot, @NotNull Locale locale) {
-    String port = slot.path().substring(slot.path().lastIndexOf(PATH_SEPARATOR) + 1);
-    List<String> tokens =
-        Arrays.stream(WORD_BREAK.split(port)).map(word -> word.toLowerCase(Locale.ROOT)).toList();
-    StringBuilder name = new StringBuilder(slotWord(slot, tokens, locale));
-    tokens.stream()
-        .filter(POSITIONS::contains)
-        .distinct()
-        .forEach(position -> name.append(' ').append(word(POSITION + position, locale)));
-    return name.toString();
-  }
-
-  private @NotNull String slotWord(
-      @NotNull ResolvedSlotDto slot, @NotNull List<String> tokens, @NotNull Locale locale) {
+  /**
+   * Returns the word of a slot's kind. Each word of its own belongs to a single kind, so slots of
+   * two kinds never read the same.
+   *
+   * @param slot the slot
+   * @param locale the page's language
+   * @return the word
+   */
+  private @NotNull String slotWord(@NotNull ResolvedSlotDto slot, @NotNull Locale locale) {
+    LoadoutSlotKind kind = slot.name().kind();
     LoadoutPartDto part = slot.part();
-    return switch (slot.kind()) {
-      case TURRET, TURRET_BASE -> {
+    return switch (kind) {
+      case TURRET -> {
         if (part != null && POINT_DEFENCE_TURRET.equals(part.subType())) {
           yield word(KIND + "pointDefence", locale);
         }
-        yield tokens.contains(REMOTE)
-            ? word(KIND + "remoteTurret", locale)
-            : kind(slot.kind(), locale);
+        yield portSays(slot, REMOTE) ? word(KIND + "remoteTurret", locale) : kind(kind, locale);
       }
       case MISSILE_LAUNCHER ->
-          tokens.contains(TORPEDO) ? word(KIND + "torpedoBay", locale) : kind(slot.kind(), locale);
+          portSays(slot, TORPEDO) ? word(KIND + "torpedoBay", locale) : kind(kind, locale);
       case WEAPON_GUN,
+          TURRET_BASE,
           UTILITY_TURRET,
           TRACTOR_BEAM,
           WEAPON_MINING,
@@ -165,19 +141,16 @@ class SlotNames {
           RADAR,
           LIFE_SUPPORT_GENERATOR,
           MODULE ->
-          kind(slot.kind(), locale);
+          kind(kind, locale);
     };
+  }
+
+  private static boolean portSays(@NotNull ResolvedSlotDto slot, @NotNull String word) {
+    String port = slot.path().substring(slot.path().lastIndexOf(PATH_SEPARATOR) + 1);
+    return WORD_BREAK.splitAsStream(port).anyMatch(word::equalsIgnoreCase);
   }
 
   private @NotNull String word(@NotNull String key, @NotNull Locale locale) {
     return messages.getMessage(key, null, locale);
   }
-
-  /**
-   * What makes two slots share a name.
-   *
-   * @param parentPath the path of the slot above, or {@code null}
-   * @param words the name without a number
-   */
-  private record Sibling(@Nullable String parentPath, String words) {}
 }

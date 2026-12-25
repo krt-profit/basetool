@@ -122834,10 +122834,6 @@
             "type" : "string",
             "enum" : [ "WEAPONS", "MISSILES", "DEFENCE", "POWER_AND_COOLING", "DRIVE", "SYSTEMS" ]
           },
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "WEAPON_GUN", "TURRET", "TURRET_BASE", "UTILITY_TURRET", "TRACTOR_BEAM", "WEAPON_MINING", "MINING_MODIFIER", "SALVAGE_HEAD", "SALVAGE_MODIFIER", "EMP", "QUANTUM_INTERDICTION_GENERATOR", "MISSILE_LAUNCHER", "GROUND_VEHICLE_MISSILE_LAUNCHER", "BOMB_LAUNCHER", "MISSILE", "BOMB", "SHIELD", "POWER_PLANT", "COOLER", "QUANTUM_DRIVE", "JUMP_DRIVE", "FLIGHT_CONTROLLER", "RADAR", "LIFE_SUPPORT_GENERATOR", "MODULE" ]
-          },
           "maxSize" : {
             "type" : "integer",
             "format" : "int32"
@@ -122845,6 +122841,9 @@
           "minSize" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "name" : {
+            "$ref" : "#/components/schemas/SlotName"
           },
           "origin" : {
             "type" : "string",
@@ -124096,6 +124095,26 @@
           }
         },
         "required" : [ "slot" ]
+      },
+      "SlotName" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WEAPON_GUN", "TURRET", "TURRET_BASE", "UTILITY_TURRET", "TRACTOR_BEAM", "WEAPON_MINING", "MINING_MODIFIER", "SALVAGE_HEAD", "SALVAGE_MODIFIER", "EMP", "QUANTUM_INTERDICTION_GENERATOR", "MISSILE_LAUNCHER", "GROUND_VEHICLE_MISSILE_LAUNCHER", "BOMB_LAUNCHER", "MISSILE", "BOMB", "SHIELD", "POWER_PLANT", "COOLER", "QUANTUM_DRIVE", "JUMP_DRIVE", "FLIGHT_CONTROLLER", "RADAR", "LIFE_SUPPORT_GENERATOR", "MODULE" ]
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "positions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NOSE", "WING", "SIDE", "LEFT", "RIGHT", "TOP", "UPPER", "BOTTOM", "LOWER", "FRONT", "REAR", "AFT", "OUTER", "INNER", "CENTER" ]
+            }
+          }
+        }
       },
       "SlotPartDto" : {
         "type" : "object",

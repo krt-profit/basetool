@@ -88,15 +88,13 @@ class LoadoutTable {
       @NotNull List<ResolvedSlotDto> slots,
       @NotNull Map<String, List<RowValue>> values,
       @NotNull Locale locale) {
-    List<SlotNames.SlotName> slotNames = names.of(slots, locale);
     Set<String> parents = new HashSet<>();
     slots.stream().map(ResolvedSlotDto::parentPath).filter(Objects::nonNull).forEach(parents::add);
     Map<String, Placed> byPath = new HashMap<>();
     List<Placed> placed = new ArrayList<>();
-    for (int index = 0; index < slots.size(); index++) {
-      ResolvedSlotDto slot = slots.get(index);
+    for (ResolvedSlotDto slot : slots) {
       Placed above = slot.parentPath() == null ? null : byPath.get(slot.parentPath());
-      SlotNames.SlotName name = slotNames.get(index);
+      SlotNames.Wording name = names.of(slot, locale);
       Placed here =
           new Placed(
               new LoadoutRow(
@@ -166,7 +164,7 @@ class LoadoutTable {
    */
   private record Placed(
       @NotNull LoadoutRow row,
-      @NotNull SlotNames.SlotName name,
+      @NotNull SlotNames.Wording name,
       @NotNull LoadoutSlotGroup group,
       boolean joins) {
 
@@ -175,7 +173,7 @@ class LoadoutTable {
       ResolvedSlotDto two = other.row.slot();
       return other.joins
           && Objects.equals(one.parentPath(), two.parentPath())
-          && one.kind() == two.kind()
+          && one.name().kind() == two.name().kind()
           && Objects.equals(one.minSize(), two.minSize())
           && Objects.equals(one.maxSize(), two.maxSize())
           && one.fixed() == two.fixed()

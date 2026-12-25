@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.RACK;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.entry;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.messages;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -35,10 +36,12 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.RowValue;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** The groups and rows of the slot table (REQ-LOADOUT-028, REQ-LOADOUT-031). */
@@ -76,13 +79,13 @@ class LoadoutTableTest {
   @Test
   void twoRunsOfOneKind_eachNameTheirFirstAndLastSlot() {
     List<ResolvedSlotDto> slots = new ArrayList<>();
-    for (String port : List.of("left_1", "left_2", "right_1")) {
-      slots.add(slot("wing_" + port, null, LoadoutSlotKind.WEAPON_GUN, GUN));
-    }
-    slots.add(slot("nose", null, LoadoutSlotKind.WEAPON_GUN, null));
-    for (String port : List.of("top_1", "top_2", "bottom_1")) {
-      slots.add(slot("side_" + port, null, LoadoutSlotKind.WEAPON_GUN, GUN));
-    }
+    slots.add(gun("a", 1, SlotPosition.WING, SlotPosition.LEFT));
+    slots.add(gun("b", 2, SlotPosition.WING, SlotPosition.LEFT));
+    slots.add(gun("c", null, SlotPosition.WING, SlotPosition.RIGHT));
+    slots.add(slot("d", null, named(LoadoutSlotKind.WEAPON_GUN, null, SlotPosition.NOSE), null));
+    slots.add(gun("e", 1, SlotPosition.SIDE, SlotPosition.UPPER));
+    slots.add(gun("f", 2, SlotPosition.SIDE, SlotPosition.UPPER));
+    slots.add(gun("g", null, SlotPosition.SIDE, SlotPosition.LOWER));
 
     assertThat(table.bands(slots, Map.of(), Locale.GERMAN).getFirst().rows())
         .extracting(LoadoutRow::name)
@@ -112,7 +115,7 @@ class LoadoutTableTest {
           slot(
               "missile_" + index,
               null,
-              LoadoutSlotKind.MISSILE,
+              named(LoadoutSlotKind.MISSILE, index + 1),
               MISSILE,
               PartOrigin.STAND_IN,
               entry(GUN, true)));
@@ -152,6 +155,11 @@ class LoadoutTableTest {
         .containsExactly(alpha);
   }
 
+  private static ResolvedSlotDto gun(
+      String path, @Nullable Integer number, SlotPosition... positions) {
+    return slot(path, null, named(LoadoutSlotKind.WEAPON_GUN, number, positions), GUN);
+  }
+
   private List<LoadoutBand> bands(ResolvedSlotDto... slots) {
     return table.bands(List.of(slots), Map.of(), Locale.GERMAN);
   }
@@ -164,7 +172,7 @@ class LoadoutTableTest {
           slot(
               "rack/missile_" + index,
               "rack",
-              LoadoutSlotKind.MISSILE,
+              named(LoadoutSlotKind.MISSILE, index + 1),
               index == different ? null : MISSILE));
     }
     return table.bands(slots, Map.of(), Locale.GERMAN).getFirst().rows();
