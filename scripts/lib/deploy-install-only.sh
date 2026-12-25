@@ -2,8 +2,9 @@
 
 # deploy.sh --install-only (REQ-OPS-075): a release is installed under stopped applications and
 # nothing of it is started. INSTALL_ONLY_HOLD_FILE exists from the first change of such a run until
-# --reapply has passed the health gate; while it exists, no other run starts anything. It lists, one
-# per line, the units that kept running while their definition changed.
+# --reapply has passed the health gate; while it exists, no other deploy.sh run starts
+# anything; a reboot does start the units. It lists, one per line, the units that kept running while
+# their definition changed.
 
 INSTALL_ONLY_HOLD_FILE="${STATE_DIR}/install-only.hold"
 INSTALL_ONLY_PENDING="--install-only has run on this host and no release has been applied since"
@@ -45,7 +46,7 @@ another_release_command() {
 refuse_start_while_held() {
   local why
   install_only_hold_active || return 0
-  why="${INSTALL_ONLY_PENDING} — nothing is started, repaired or updated. Start the installed release with deploy.sh --reapply, or install another one first with $(another_release_command)"
+  why="${INSTALL_ONLY_PENDING} — this run starts, repairs and updates nothing (a reboot does start the services: docs/deployment.md, Troubleshooting). Start the installed release with deploy.sh --reapply, or install another one first with $(another_release_command)"
   [[ "${AUTOMATIC_RUN}" == "true" ]] || fail "${why}"
   log "${why}"
   exit 0
@@ -94,5 +95,5 @@ finish_install_only() {
     log "[${units[*]}] still run on their old definition; the run that applies the release restarts them"
   fi
   echo "${EXPECTED_MARKER}" >"${LAST_DEPLOYED_FILE}"
-  log "the release is installed and recorded, nothing was started — restore the databases, then deploy.sh --reapply; until it has passed, no other run starts anything"
+  log "the release is installed and recorded, nothing was started — restore the databases, then deploy.sh --reapply; until it has passed, no other deploy.sh run starts anything, but a reboot does"
 }

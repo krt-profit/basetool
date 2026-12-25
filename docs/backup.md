@@ -441,8 +441,9 @@ To stop halfway and run a release again: [*Giving the restore up*](#giving-the-r
    [`postgres-major-upgrade.md`](postgres-major-upgrade.md). A run that fails is repeated with the command it
    names. Do not run the Ansible role from an older tag before step 8, whatever a log line or an alert
    about the host scripts advises: the scripts of an older release know no hold, and the role enables
-   the deploy timer again. From here until step 7 only `deploy.sh --reapply` starts the release: the timer does nothing,
-   `deploy.sh` with `--force` or a `--tag` alone is refused, and the weekly container cleanup removes nothing.
+   the deploy timer again. From here until step 7 no `deploy.sh` run but `--reapply` starts the release: the
+   timer does nothing, `--force` or a `--tag` alone is refused, and the weekly container cleanup removes
+   nothing. A reboot does start the services: stop the four from above at once then.
 
    What still runs on this host (databases, Redis, edge, monitoring) holds the files and definitions from
    before steps 2 to 5, because a container keeps the file it was started with. Restart it;

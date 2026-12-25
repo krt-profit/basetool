@@ -4888,6 +4888,7 @@ scenario_wait_that_cannot_be_recorded_fails_the_run() {
   run_deploy -- "${T_LOOKUP_FAKE[@]}" || rc=$?
   assert_exit 1 "$rc" "Keycloak wait not recorded: the run fails"
   assert_contains "FATAL: ${T_STATE_DIR}/keycloak-unresolved.since cannot be written" "Keycloak wait not recorded: the message names the file"
+  assert_contains "Make it writable or remove it, then: deploy.sh --force" "Keycloak wait not recorded: the message names the command that repeats the run"
   assert_failure_metric "Keycloak wait not recorded: the failure is stamped"
   rm -rf "${tmp}"
 
@@ -4900,7 +4901,23 @@ scenario_wait_that_cannot_be_recorded_fails_the_run() {
   run_deploy -- "${fake[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
   assert_exit 1 "$rc" "mixed set, wait not recorded: the run fails"
   assert_contains "FATAL: ${T_STATE_DIR}/mixed-release.since cannot be written" "mixed set, wait not recorded: the message names the file"
+  assert_contains "Make it writable or remove it, then: deploy.sh --force" "mixed set, wait not recorded: the message names the command that repeats the run"
   assert_failure_metric "mixed set, wait not recorded: the failure is stamped"
+  rm -rf "${tmp}"
+
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  printf '[Container]\nContainerName=keycloak\nImage=%s:stable\n' "${KC_IMAGE}" >"${T_BUNDLE}/quadlet/systemd/keycloak.container"
+  mkdir "${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "new bundle, wait not recorded: the run fails"
+  assert_contains "Make it writable or remove it, then: deploy.sh --force" "new bundle, wait not recorded: the message names the command that repeats the run"
+  rmdir "${T_STATE_DIR}/keycloak-unresolved.since"
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || true
+  assert_contains "in backoff window" "new bundle, wait not recorded: the next tick does not retry"
+  run_deploy --force -- "${T_INSTALL_FAKE[@]}" || true
+  assert_contains "is not resolvable — waiting for it" "new bundle, wait not recorded: the named command does"
   rm -rf "${tmp}"
 }
 

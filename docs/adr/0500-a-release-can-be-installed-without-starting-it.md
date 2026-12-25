@@ -28,7 +28,7 @@ therefore deployed onto empty databases first and replaced them afterwards. That
 3. **A hold, `install-only.hold`, keeps the timer off it.** The record alone would make the next tick
    either bring the "missing" containers back or deploy whatever `:stable` names. It is set directly
    before the first change, so a refused install leaves the timer as it was.
-4. **While the hold exists, only `deploy.sh --reapply` starts anything, and it ends the install.** It
+4. **While the hold exists, no `deploy.sh` run but `--reapply` starts anything, and it ends the install.** It
    starts what is not running yet, restarts what ran on under an old definition, and passes the health
    gate. The timer's run does nothing; `--force` and a `--tag` without `--install-only` are refused.
 5. **The weekly container cleanup skips while the hold exists.** The images and networks of an installed,
@@ -45,6 +45,8 @@ therefore deployed onto empty databases first and replaced them afterwards. That
 - One way back for every release: stop, install, restore, apply. No release needs steps of its own.
 - A restore can start single units in its own order, and a tick or an enabled timer changes nothing
   meanwhile.
+- The hold binds `deploy.sh` and the container cleanup, not systemd: a reboot starts the installed units,
+  since they are `WantedBy=default.target`. The restore runbook says to stop them again then.
 - Another release during a hold takes two commands: `--tag <ref> --install-only`, then `--reapply`.
 - A hold that is forgotten also stops updates. No tick verifies the stack then, so
   `DeployHeartbeatStale` fires after an hour.

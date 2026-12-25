@@ -136,7 +136,7 @@ target_waited_seconds() {
 
 # Ends the run when wait record $1 cannot be written: without it the wait would start anew every tick.
 refuse_unrecorded_wait() {
-  refuse "$1 cannot be written by $(id -un), so the wait for the ${TARGET_TAG} set would never end; nothing was changed. Make it writable or remove it, the next tick retries"
+  refuse "$1 cannot be written by $(id -un), so the wait for the ${TARGET_TAG} set would never end; nothing was changed. Make it writable or remove it, then: $(repeat_command)"
 }
 
 assert_one_release_or_die() {

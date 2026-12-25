@@ -4864,10 +4864,13 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
   `--reapply`, `--install-only` and `--check-only` run:
   - a run without options, which is the timer's, contacts and changes nothing and exits 0;
   - every other run, `--force` and a `--tag` without `--install-only` included, is refused with exit 1
-    before anything is contacted. The databases may be empty or half restored, so exactly one command
-    starts the release, and another release is installed first;
+    before anything is contacted. The databases may be empty or half restored, so exactly one `deploy.sh`
+    command starts the release, and another release is installed first;
   - `container-cleanup.sh` removes nothing and stamps no success, since no container uses the images and
     networks of the installed release yet.
+
+  The hold binds these scripts, not systemd: a reboot starts the installed units, and the operator stops
+  them again ([`docs/backup.md`](../backup.md) → *Restoring*).
 - **`deploy.sh --reapply` applies the installed release** behind the health gate and removes the hold. A
   unit that ran on while its definition changed is restarted by it. The hold lists such a unit as soon
   as it is re-defined, so an installation that failed halfway and was repeated loses none.
