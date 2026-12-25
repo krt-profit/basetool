@@ -3246,6 +3246,9 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 
 **Acceptance**
 
+- [x] A unit route takes the content of the caller's flight under its own rights; another member's
+  flight and a stale route counter change nothing.
+  *`UnitRoutesControllerTest`.*
 - [ ] A fleet crew without `canManageMission` cannot update the mission route from the flight.
 
 ### Ending a flight and the flight history

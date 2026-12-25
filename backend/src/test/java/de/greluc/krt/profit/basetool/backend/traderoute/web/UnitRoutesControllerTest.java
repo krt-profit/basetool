@@ -337,6 +337,36 @@ class UnitRoutesControllerTest {
   }
 
   @Test
+  void aFlownRouteReplacesTheUnitRouteUnderItsRights() throws Exception {
+    String id = id(add(contributor, unit).andExpect(status().isCreated()));
+    User mate = memberOf("mate", unit);
+    String content = PATH + "/" + id + "/content";
+    String theirs = flown(fly(mate, id), 0);
+    String mine = flown(fly(contributor, id), 0);
+    String before = row(id);
+
+    perform(as(mate), put(content), theirs).andExpect(status().isForbidden());
+    perform(as(contributor), put(content), theirs).andExpect(status().isNotFound());
+    perform(as(contributor), put(content), mine.replace("\"routeCounter\":0", "\"routeCounter\":9"))
+        .andExpect(status().isConflict());
+    entityManager.flush();
+    assertThat(row(id)).isEqualTo(before);
+
+    perform(as(contributor), put(content), mine)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.contentVersion").value(1));
+    perform(as(contributor), get(FLIGHT), "").andExpect(status().isOk());
+    perform(
+            as(mate),
+            post(PATH),
+            theirs.replace(
+                "\"contentVersion\":0",
+                "\"name\":\"Flown\",\"owningOrgUnitId\":\"" + unit.getId() + "\""))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.name").value("Flown"));
+  }
+
+  @Test
   void openingAUnitRouteChangesNeitherItsContentNorItsCounters() throws Exception {
     String id = id(add(contributor, unit).andExpect(status().isCreated()));
     entityManager.flush();
@@ -430,6 +460,11 @@ class UnitRoutesControllerTest {
   private static String started(RouteBase source, String more) {
     return "{\"jobId\":\"%s\",\"routeIndex\":%d,\"sourceKind\":\"UNIT\"%s}"
         .formatted(source.jobId(), source.routeIndex(), more);
+  }
+
+  private static String flown(ResultActions started, long version) throws Exception {
+    return "{\"source\":{\"flightId\":\"%s\",\"routeCounter\":0},\"contentVersion\":%d}"
+        .formatted(id(started.andExpect(status().isCreated())), version);
   }
 
   private static String label(long version) {
