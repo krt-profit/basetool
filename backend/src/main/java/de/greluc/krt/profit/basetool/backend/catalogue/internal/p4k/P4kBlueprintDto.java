@@ -74,12 +74,15 @@ public record P4kBlueprintDto(
    * @param mandatory the mandatory cost, or {@code null}
    * @param optional the optional costs in stored order, or {@code null}
    * @param origin the strictest origin of every sourced cell of the tier (REQ-P4K-085)
+   * @param costsReadable whether the catalogue gives every cost of the tier with every cell of it
+   *     (REQ-P4K-003)
    */
   public record Tier(
       @NotNull P4kSourced<Integer> craftTimeSeconds,
       @Nullable CostLine mandatory,
       @Nullable List<CostLine> optional,
-      @NotNull P4kValueOrigin origin) {}
+      @NotNull P4kValueOrigin origin,
+      boolean costsReadable) {}
 
   /**
    * One cost line of a tier: a selection, a resource line or an item line.

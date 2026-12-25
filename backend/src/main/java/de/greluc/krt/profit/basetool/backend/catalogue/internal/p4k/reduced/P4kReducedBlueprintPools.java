@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -142,8 +143,8 @@ final class P4kReducedBlueprintPools {
    * @param guid the pool's GUID, or {@code null}
    * @param texts the text tables
    * @param complete whether the catalogue lists the reward sources of every pool
-   * @return the sources in the catalogue's order; {@link P4kGap#UNREADABLE} when a cell of one
-   *     cannot be read, {@link P4kGap#UNKNOWN} while sources may be missing
+   * @return the sources in the catalogue's order; {@link P4kGap#UNREADABLE} when a cell or the
+   *     title of one cannot be read, {@link P4kGap#UNKNOWN} while sources may be missing
    */
   @NotNull
   private P4kSourced<List<P4kBlueprintRewardSource>> rewardSources(
@@ -156,12 +157,14 @@ final class P4kReducedBlueprintPools {
     }
     List<P4kBlueprintRewardSource> listed =
         sources.getOrDefault(guid, List.of()).stream().map(source -> source.apply(texts)).toList();
-    return new P4kSourced<>(
-        listed,
-        listed.stream()
-            .map(P4kBlueprintRewardSource::origin)
-            .reduce(P4kValueOrigin::and)
-            .orElse(P4kValueOrigin.ENCRYPTED));
+    return P4kReducedTexts.whole(
+        new P4kSourced<>(
+            listed,
+            listed.stream()
+                .map(P4kBlueprintRewardSource::origin)
+                .reduce(P4kValueOrigin::and)
+                .orElse(P4kValueOrigin.ENCRYPTED)),
+        source -> Stream.of(source.title()));
   }
 
   /**

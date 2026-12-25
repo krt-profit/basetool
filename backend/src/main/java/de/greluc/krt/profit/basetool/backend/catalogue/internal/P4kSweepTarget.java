@@ -237,6 +237,16 @@ enum P4kSweepTarget {
   }
 
   /**
+   * The JPQL that loads those of a set of ids that still attest a column.
+   *
+   * @return the query text with the parameters {@code ids} and {@code none}, the empty origins
+   */
+  @NotNull
+  String attestedRowsByIdQuery() {
+    return rowsByIdQuery() + " AND e.p4kValueOrigins <> :none";
+  }
+
+  /**
    * The JPQL that reads the id and the name of a set of rows.
    *
    * @return the query text with the parameter {@code ids}, selecting {@code [id, name]} tuples

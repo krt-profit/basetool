@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.groups.Tuple;
@@ -138,6 +139,28 @@ class P4kItemValueGuardImportTest {
         .hasSize(2)
         .extracting(GameItemWeaponMode::getP4kValueOrigin)
         .containsOnlyNulls();
+  }
+
+  @Test
+  void theFireModesOfAStampedWeapon_doNotKeepTheHold() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    for (JsonNode row : P4kReducedRecords.rows(root, COMBAT_BASES)) {
+      ((ObjectNode) row).put(OWNER, UUID.randomUUID().toString());
+    }
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    gameItemRepository.findById(smg.getId()).orElseThrow().setP4kDeletedAt(Instant.EPOCH);
+    ObjectNode later = P4kTestCatalogues.tree();
+    P4kReducedRecords.unlistItem(later, SMG);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(later), false).runId();
+
+    assertThat(
+            P4kImportRuns.skippedSweeps(
+                P4kImportRuns.report(changeRepository, runId), P4kKind.ITEM, "weaponModes"))
+        .isEmpty();
+    assertThat(modeRepository.findByGameItemIdOrderByPosition(smg.getId())).hasSize(2);
   }
 
   @Test

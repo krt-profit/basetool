@@ -25,7 +25,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -88,6 +91,24 @@ final class P4kReducedTexts {
     return origin == text.origin()
         ? text
         : new P4kLocalisedText(text.key(), text.en(), text.de(), origin);
+  }
+
+  /**
+   * Gives up a list with an entry that names a text the catalogue cannot give.
+   *
+   * @param list the list, its texts resolved
+   * @param textsOf lists the texts of an entry, {@code null} for one it does not name
+   * @param <T> the entry type
+   * @return the list; {@link P4kGap#UNREADABLE} when {@link #resolve} could not give a text
+   */
+  @NotNull
+  static <T> P4kSourced<List<T>> whole(
+      @NotNull P4kSourced<List<T>> list,
+      @NotNull Function<T, Stream<@Nullable P4kLocalisedText>> textsOf) {
+    return list.map(entries ->
+        entries.stream().flatMap(textsOf).anyMatch(P4kLocalisedText::isUnreadable)
+            ? null
+            : entries);
   }
 
   /**

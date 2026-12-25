@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -60,7 +61,9 @@ final class P4kReducedPerkLists {
             className,
             recordPath,
             identityOrigin,
-            perks.map(read -> read.stream().map(perk -> perk.apply(texts)).toList())));
+            P4kReducedTexts.whole(
+                perks.map(read -> read.stream().map(perk -> perk.apply(texts)).toList()),
+                perk -> Stream.of(perk.name(), perk.description()))));
   }
 
   /**

@@ -37,6 +37,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -45,8 +46,9 @@ import org.springframework.stereotype.Component;
  * variantOf}, and a complete ships kind deletes the variants it no longer lists; one that lists no
  * variant at all deletes nothing, as the sweep skips an empty kind. Deleting more of them than the
  * mass guard allows needs the admin's override (REQ-P4K-012). A variant whose {@code variantOf}
- * cannot be read stays. A variant keeps the stricter origin of its identity and its {@code
- * variantOf}, and none while the catalogue does not confirm it (REQ-P4K-085).
+ * cannot be read stays, as does one the catalogue gives no class name of its own. A variant keeps
+ * the stricter origin of its identity and its {@code variantOf}, and none while the catalogue does
+ * not confirm it (REQ-P4K-085).
  */
 @Component
 @RequiredArgsConstructor
@@ -74,7 +76,7 @@ class P4kShipVariants {
       @NotNull P4kCatalogueHead head,
       @NotNull P4kImportContext context) {
     Map<UUID, ShipTypeP4kVariant> wanted = wanted(ships, context);
-    Set<UUID> unread = unread(ships);
+    Set<UUID> unread = unread(ships, context);
     P4kTableSweep sweep = new P4kTableSweep(P4kKind.SHIP, head, context);
     P4kSweepOutcome unlistedKept =
         sweep.keepsUnlisted(P4kKind.SHIP.getCatalogueField(), !wanted.isEmpty());
@@ -150,15 +152,20 @@ class P4kShipVariants {
   }
 
   /**
-   * Finds the ships whose {@code variantOf} the catalogue cannot read or does not tell about.
+   * Finds the ships about whose variant row the catalogue does not tell: their {@code variantOf}
+   * cannot be read or is not told about, or they name a base but no class name of their own.
    *
    * @param ships the catalogue's ships
+   * @param context the run
    * @return their GUIDs
    */
   @NotNull
-  private static Set<UUID> unread(@NotNull List<P4kShipDto> ships) {
+  private static Set<UUID> unread(
+      @NotNull List<P4kShipDto> ships, @NotNull P4kImportContext context) {
     return ships.stream()
-        .filter(ship -> ship.variantOf().keepsStored())
+        .filter(ship ->
+            ship.variantOf().keepsStored()
+                || (baseOf(ship) != null && classNameOf(ship, context) == null))
         .map(P4kShipDto::parsedGuid)
         .filter(Objects::nonNull)
         .collect(Collectors.toUnmodifiableSet());
@@ -178,23 +185,43 @@ class P4kShipVariants {
     Map<UUID, ShipTypeP4kVariant> wanted = new LinkedHashMap<>();
     for (P4kShipDto ship : ships) {
       UUID guid = ship.parsedGuid();
-      UUID base = P4kGuids.parse(ship.variantOf().value());
-      String className = StringNormalization.blankToNull(ship.className());
-      if (guid != null
-          && base != null
-          && !base.equals(guid)
-          && className != null
-          && !context.isRepeatedClassName(P4kKind.SHIP, className)) {
+      UUID base = baseOf(ship);
+      String className = classNameOf(ship, context);
+      if (guid != null && base != null && className != null) {
         wanted.put(
             guid,
             new ShipTypeP4kVariant(
-                guid,
-                className.strip(),
-                base,
-                ship.identityOrigin().and(ship.variantOf().origin())));
+                guid, className, base, ship.identityOrigin().and(ship.variantOf().origin())));
       }
     }
     return wanted;
+  }
+
+  /**
+   * Reads the base a ship names.
+   *
+   * @param ship the ship
+   * @return the base's GUID, or {@code null} for none and for the ship itself
+   */
+  @Nullable
+  private static UUID baseOf(@NotNull P4kShipDto ship) {
+    UUID base = P4kGuids.parse(ship.variantOf().value());
+    return base == null || base.equals(ship.parsedGuid()) ? null : base;
+  }
+
+  /**
+   * Reads the class name a ship has for itself.
+   *
+   * @param ship the ship
+   * @param context the run
+   * @return the class name, or {@code null} for none and for one the catalogue repeats
+   */
+  @Nullable
+  private static String classNameOf(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    String className = StringNormalization.blankToNull(ship.className());
+    return className == null || context.isRepeatedClassName(P4kKind.SHIP, className)
+        ? null
+        : className.strip();
   }
 
   /**

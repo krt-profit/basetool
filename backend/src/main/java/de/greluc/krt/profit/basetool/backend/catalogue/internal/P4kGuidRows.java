@@ -25,10 +25,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -81,8 +83,10 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   /**
    * Reconciles every record of the kind: a record without a GUID or a class name is reported
    * unmatched and a GUID the catalogue repeats is read once; the stored row of a GUID is matched
-   * and written, any other record adds a row. Once every row of the kind is known, {@code links}
-   * sets each row's links, then every row is stamped and every match counted.
+   * and written, any other record adds a row. The stored row of a GUID whose every record lacks a
+   * class name stays as it is, in an APPLY without its origins (REQ-P4K-085). Once every row of the
+   * kind is known, {@code links} sets each row's links, then every row is stamped and every match
+   * counted.
    *
    * @param records the catalogue's records of the kind
    * @param factory creates an empty row
@@ -98,14 +102,25 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
       @NotNull Consumer<Pending<R, E>> links,
       @NotNull P4kImportContext context) {
     Map<UUID, Pending<R, E>> run = new LinkedHashMap<>();
+    Set<UUID> nameless = new HashSet<>();
     for (R record : records) {
       UUID guid = record.parsedGuid();
       String className = record.className();
       if (guid == null || className == null || className.isBlank()) {
         context.getReport().unmatched(kind, record);
+        if (guid != null) {
+          nameless.add(guid);
+        }
       } else if (!run.containsKey(guid)) {
         run.put(guid, write(record, guid, factory, fields, context));
       }
+    }
+    if (context.isApply()) {
+      nameless.stream()
+          .filter(guid -> !run.containsKey(guid))
+          .map(byGuid::get)
+          .filter(Objects::nonNull)
+          .forEach(P4kKeyedRow::withdrawP4kOrigins);
     }
     run.values().forEach(links);
     run.forEach((guid, pending) -> {

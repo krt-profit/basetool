@@ -165,9 +165,10 @@ that the export does not list kept the attestations of its columns while the swe
 so did the ports of a loadout tree a run kept without its loadout.
 
 **Decision.** When the sweep of a kind is held back, an APPLY withdraws every attestation of the rows
-the catalogue does not list. A loadout tree loses the origins of its ports together with its digest,
-since the digest covers the origins; the next APPLY that lists the loadout writes the tree again
-(ADR-0336 Amendment 4). The sweep decides this for every kind in one place. A row it stamps keeps its
+the catalogue does not list, those of their list entries included. A row whose listed record has a GUID
+but no readable class name is treated alike. A loadout tree loses the origins of its ports
+together with its digest, since the digest covers the origins; the next APPLY that lists the loadout
+writes the tree again (ADR-0336 Amendment 4). The sweep decides this for every kind in one place. A row it stamps keeps its
 attestations: it is out of the game and shown as such.
 
 **Consequences.** An export of a selection, or one whose sweep the mass guard holds, hides the values

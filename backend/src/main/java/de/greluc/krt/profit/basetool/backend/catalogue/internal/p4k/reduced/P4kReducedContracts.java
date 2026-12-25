@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -202,10 +203,7 @@ final class P4kReducedContracts {
     P4kSourced<List<PendingPlace>> offeredPlaces =
         P4kReducedCells.sourcedIn(offer, "locations", P4kReducedContracts::places);
     P4kSourced<List<String>> localityGuids =
-        P4kReducedCells.sourcedIn(
-            offer,
-            "localityGuids",
-            node -> P4kReducedCells.sourcedList(node, P4kReducedCells::text));
+        P4kReducedCells.sourcedIn(offer, "localityGuids", P4kReducedCells::sourcedGuidList);
     P4kSourced<Boolean> brokerFallback =
         P4kReducedCells.sourcedIn(offer, "brokerFallback", P4kReducedCells::sourcedBool);
     P4kSourced<List<PendingPlace>> pickupPlaces = places(row.get("pickupPlaces"));
@@ -635,11 +633,13 @@ final class P4kReducedContracts {
      * Resolves the names of a list of places.
      *
      * @param places the places
-     * @return the places
+     * @return the places; unreadable when the tables lack the name of one
      */
     @NotNull
     P4kSourced<List<P4kContractDto.Place>> places(@NotNull P4kSourced<List<PendingPlace>> places) {
-      return places.map(listed -> listed.stream().map(this::place).toList());
+      return P4kReducedTexts.whole(
+          places.map(listed -> listed.stream().map(this::place).toList()),
+          place -> Stream.of(place.name()));
     }
 
     /**

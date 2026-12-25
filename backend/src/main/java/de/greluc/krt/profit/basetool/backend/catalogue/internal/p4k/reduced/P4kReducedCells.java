@@ -27,6 +27,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -221,6 +222,19 @@ final class P4kReducedCells {
     return links.value() != null && elements(node).stream().anyMatch(P4kReducedCells::isBrokenLink)
         ? P4kSourced.missing(P4kGap.UNREADABLE)
         : links;
+  }
+
+  /**
+   * Reads a list of GUID texts as a whole.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUIDs in stored order, as {@link #sourcedList} reads a list; an entry that is no
+   *     GUID makes the list unreadable
+   */
+  @NotNull
+  static P4kSourced<List<String>> sourcedGuidList(@Nullable JsonNode node) {
+    return sourcedList(node, P4kReducedCells::guid)
+        .map(guids -> guids.stream().anyMatch(Objects::isNull) ? null : guids);
   }
 
   private static boolean isBrokenLink(@NotNull JsonNode node) {
@@ -785,23 +799,6 @@ final class P4kReducedCells {
         .filter(tag -> !tag.isEmpty())
         .distinct()
         .toList();
-  }
-
-  /**
-   * Reads an array of record links.
-   *
-   * @param node the node, or {@code null}
-   * @return the GUIDs in stored order, an element {@link #link} reads none from as {@code null};
-   *     {@code null} when the value is no array
-   */
-  @Nullable
-  static List<String> links(@Nullable JsonNode node) {
-    if (!value(node).isArray()) {
-      return null;
-    }
-    List<String> out = new ArrayList<>();
-    list(node).forEach(element -> out.add(link(element)));
-    return out;
   }
 
   /**

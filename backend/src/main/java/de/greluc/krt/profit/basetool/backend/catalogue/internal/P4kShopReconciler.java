@@ -53,8 +53,8 @@ import org.springframework.stereotype.Component;
  * not tell about keeps the stored value and the item rows without an attestation (REQ-P4K-003). An
  * APPLY attests the origin of each value it stores in {@code shop}, and each item row keeps the
  * origin of its GUID (REQ-P4K-085); a preview reports the same and writes nothing. Removing more
- * item rows than the mass guard allows needs the admin's override (REQ-P4K-012). The terminal link
- * is {@link P4kShopLinker}'s.
+ * item rows than the mass guard allows needs the admin's override (REQ-P4K-012); the rows of a shop
+ * the sweep stamped do not count. The terminal link is {@link P4kShopLinker}'s.
  */
 @Component
 @RequiredArgsConstructor
@@ -218,6 +218,9 @@ public class P4kShopReconciler {
         }
       }
     }
+    byGuid.values().stream()
+        .filter(shop -> shop.getP4kDeletedAt() != null && !run.containsKey(shop.getP4kUuid()))
+        .forEach(shop -> storedItems.remove(shop.getId()));
     int known = storedItems.values().stream().mapToInt(Map::size).sum();
     int judged =
         run.values().stream()

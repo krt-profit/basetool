@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -75,6 +76,7 @@ class P4kTableHoldImportTest {
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
+  @Autowired private ShopRepository shopRepository;
 
   private P4kImportRuns runs;
 
@@ -170,6 +172,17 @@ class P4kTableHoldImportTest {
     /** The base of a listed ship is named by a text that is no GUID. */
     MALFORMED_BASE((root, ship) -> P4kReducedRecords.ship(root, ship).put(VARIANT_OF, "Aurora")),
 
+    /** The class name of a listed ship cannot be read. */
+    UNREADABLE_CLASS_NAME((root, ship) ->
+        P4kReducedRecords.ship(root, ship).set(CLASS_NAME, P4kCells.withState("unreadable"))),
+
+    /** Two listed ships carry one class name. */
+    REPEATED_CLASS_NAME((root, ship) ->
+        P4kReducedRecords.ship(root, ship)
+            .set(
+                CLASS_NAME,
+                P4kReducedRecords.ship(root, ENTRIES.getFirst()).get(CLASS_NAME).deepCopy())),
+
     /** The loadouts are not complete. */
     PARTIAL_LOADOUTS((root, _) -> P4kReducedRecords.partial(root, P4kReducedRecords.LOADOUTS)),
 
@@ -200,6 +213,9 @@ class P4kTableHoldImportTest {
 
   /** The cell of a ship's base. */
   private static final String VARIANT_OF = "variantOf";
+
+  /** The cell of a ship's class name. */
+  private static final String CLASS_NAME = "className";
 
   /** The cell of a loadout's owner. */
   private static final String ENTITY_GUID = "entityGuid";
@@ -277,7 +293,13 @@ class P4kTableHoldImportTest {
             P4kKind.SHIP,
             "shipVariants",
             P4kTableHoldImportTest::variants,
-            List.of(Gap.PARTIAL_SHIPS, Gap.NO_VARIANTS, Gap.UNREADABLE_BASE, Gap.MALFORMED_BASE)),
+            List.of(
+                Gap.PARTIAL_SHIPS,
+                Gap.NO_VARIANTS,
+                Gap.UNREADABLE_BASE,
+                Gap.MALFORMED_BASE,
+                Gap.UNREADABLE_CLASS_NAME,
+                Gap.REPEATED_CLASS_NAME)),
         new Table(
             P4kKind.SHIP, "loadouts", P4kTableHoldImportTest::shipsWithLoadouts, LOADOUT_GAPS),
         new Table(
@@ -328,6 +350,55 @@ class P4kTableHoldImportTest {
     assertThat(rows(table, P4kTestCatalogues.bytes(table.file().apply(ENTRIES)), false)).isEmpty();
 
     assertSwept(table);
+  }
+
+  /**
+   * Pairs each table whose rows outlive their owner with the gap that leaves the owner out.
+   *
+   * @return the pairs
+   */
+  @NotNull
+  static Stream<Arguments> tablesOutlivingTheirOwner() {
+    return tables()
+        .flatMap(table ->
+            table.gaps().stream()
+                .filter(gap -> gap == Gap.UNLISTED_ITEM || gap == Gap.UNLISTED_SHOP)
+                .map(gap -> Arguments.of(table, gap)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("tablesOutlivingTheirOwner")
+  void theRowsOfAStampedOwner_doNotKeepTheHold(@NotNull Table table, @NotNull Gap gap) {
+    hold(table);
+    assertThat(rows(table, withGap(table, gap), false)).isNotEmpty();
+    stampOwner(gap);
+
+    assertThat(rows(table, withGap(table, gap), false)).isEmpty();
+    assertThat(standing).isEmpty();
+  }
+
+  @ParameterizedTest
+  @MethodSource("tablesOutlivingTheirOwner")
+  void theRowsOfAStampedOwnerTheFileListsAgain_countInAPreviewAsInItsApply(
+      @NotNull Table table, @NotNull Gap gap) {
+    byte[] first = P4kTestCatalogues.bytes(table.file().apply(ENTRIES.subList(0, KNOWN)));
+    runs.apply(first, true, true);
+    List<String> held = rows(table, runs.previewWithReport(goneFile(table)).changes());
+    stampOwner(gap);
+
+    assertThat(rows(table, goneFile(table), false)).isNotEmpty().isEqualTo(held);
+  }
+
+  private void stampOwner(@NotNull Gap gap) {
+    if (gap == Gap.UNLISTED_SHOP) {
+      shopRepository.findAll().stream()
+          .filter(shop -> SHOP.equals(shop.getRegistryName()))
+          .forEach(shop -> shop.setP4kDeletedAt(Instant.EPOCH));
+    } else {
+      Stream.of(ENTRIES.getFirst(), ENTRIES.getLast())
+          .map(guid -> gameItemRepository.findByP4kUuid(guid).orElseThrow())
+          .forEach(item -> item.setP4kDeletedAt(Instant.EPOCH));
+    }
   }
 
   /**

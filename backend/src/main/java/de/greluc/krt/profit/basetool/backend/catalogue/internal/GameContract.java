@@ -414,4 +414,18 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  @Override
+  public void withdrawP4kOrigins() {
+    P4kKeyedRow.super.withdrawP4kOrigins();
+    pickupPlaces.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    offerPlaces.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    blueprintRewards.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    reputationGains.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    standingRequirements.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    fixedRewards.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    locationQueries = locationQueries.stream().map(entry -> entry.withOrigin(null)).toList();
+    locationPrerequisites =
+        locationPrerequisites.stream().map(entry -> entry.withOrigin(null)).toList();
+  }
 }

@@ -228,7 +228,15 @@ final class P4kReducedRowKeys {
                 owner,
                 Key.whole(OWNER_RECORD_INDEX),
                 Key.whole(COMPONENT_ORDINAL)),
-            Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.BLUEPRINTS), guid),
+            Keys.of(
+                P4kKind.BLUEPRINT,
+                Set.of(P4kReducedBlueprints.BLUEPRINTS),
+                guid,
+                Key.whole(RECORD_INDEX)),
+            Keys.of(
+                P4kKind.BLUEPRINT,
+                Set.of(P4kReducedBlueprints.TIERS, P4kReducedBlueprints.PRESENTATION),
+                new Key("blueprint.recordIndex", P4kReducedBlueprints::blueprintIndex)),
             Keys.of(P4kKind.BLUEPRINT_CATEGORY, Set.of(P4kReducedBlueprints.CATEGORIES), guid),
             Keys.of(P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, guid),
             Keys.of(

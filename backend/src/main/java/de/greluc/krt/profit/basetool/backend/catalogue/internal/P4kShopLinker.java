@@ -49,8 +49,9 @@ import org.springframework.stereotype.Component;
  * opens a review case unless its record names no place, it has no item list, or it has no match and
  * every terminal around it is linked to a shop. A shop an admin linked or unlinked by hand is left
  * alone. A run closes the cases of the shops it lists that it no longer finds; a shop a partial
- * catalogue leaves out keeps its case (REQ-P4K-006). The links are read as stored, so a preview
- * links against the starmap links of the last APPLY.
+ * catalogue leaves out, and an unlinked one whose item list or place cannot be read, keeps its case
+ * (REQ-P4K-006). The links are read as stored, so a preview links against the starmap links of the
+ * last APPLY.
  */
 @Component
 @RequiredArgsConstructor
@@ -85,8 +86,8 @@ public class P4kShopLinker {
     Set<UUID> taken = new HashSet<>();
     List<Match> matches = new ArrayList<>();
     for (P4kShopReconciler.Reconciled shop : shops) {
-      evaluated.add(shop.row().getP4kUuid());
       if (shop.row().isTerminalLinkManual()) {
+        evaluated.add(shop.row().getP4kUuid());
         UUID manual = shop.row().getTerminalId();
         if (manual != null) {
           taken.add(manual);
@@ -97,6 +98,9 @@ public class P4kShopLinker {
       UUID target = match.target();
       if (target != null) {
         taken.add(target);
+      }
+      if (target != null || tellsWhyUnlinked(shop.record())) {
+        evaluated.add(shop.row().getP4kUuid());
       }
       matches.add(match);
     }
@@ -111,6 +115,16 @@ public class P4kShopLinker {
       }
       runResolvedCases.settleWithin(KIND, REASONS, found, evaluated::contains, context.getNow());
     }
+  }
+
+  /**
+   * Whether the catalogue tells what decides on the case of a shop without a link.
+   *
+   * @param record the shop's record
+   * @return {@code false} while its item list or its place cannot be read
+   */
+  private static boolean tellsWhyUnlinked(@NotNull P4kShopDto record) {
+    return !record.itemList().keepsStored() && !record.starmapObjectGuid().keepsStored();
   }
 
   /**

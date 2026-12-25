@@ -110,6 +110,14 @@ public interface P4kKeyedRow {
   void setP4kValueOrigins(P4kValueOrigins p4kValueOrigins);
 
   /**
+   * Withdraws every origin the row holds: those of its columns and, in a row that owns lists, those
+   * of the list entries (REQ-P4K-085).
+   */
+  default void withdrawP4kOrigins() {
+    setP4kValueOrigins(P4kValueOrigins.NONE);
+  }
+
+  /**
    * Whether the row is out of the game or hidden, so it leaves every picker and its references show
    * the "no longer in the game" notice (REQ-P4K-013).
    *

@@ -177,14 +177,19 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   `unreadable`, in a preview and for a new row too. A text id the text tables do not hold is such a
   cell. A field its row lacks says nothing: the stored value stays, unreported. So do, without a
   row of the report, the cells of a commodity, a manufacturer and a blueprint category and the names
-  and descriptions of an item, a ship and a starmap object. A record link whose text is no GUID is
+  and descriptions of an item, a ship and a starmap object. A title, description, mission type or
+  contractor of a contract stated as absent keeps the stored text too. A record link whose text is no GUID is
   an unreadable cell as well, and a ship whose base record is such a link is taken neither for a base
   nor for a variant of its own. A loadout holding a port whose item cannot be read leaves its owner's
   stored tree as it is.
 - **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
   the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
-  read.
+  read. A text id the text tables do not hold and a GUID that is none make an entry unreadable too.
+- **A recipe is read whole or not at all.** A cell of the tier's costs that cannot be read, a cost the
+  tier names but no row states, or a line without the GUID of its resource or item keeps the stored
+  recipe and dismantle returns and reports both columns. The returns also need the dismantle link, the
+  process's efficiency and every GUID of the excluded resources.
 - **An item's list is written as a whole or not at all.** The fire modes, default mounts and
   declared ports of an item are lists. An APPLY writes such a list when the catalogue gives every
   row, key and value of it and the list's dataset is complete. Otherwise the stored list stays as it
@@ -204,9 +209,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
   dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
   datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
-  resource groups, resource types, manufacturers, shops (by their `key`), paints, blueprints and
-  their categories, blueprint pools, contracts, contract scenarios, cargo loading rules, factions,
-  faction reputations, standings, scopes, contexts and perk lists (`P4kReducedRowKeys`). A sub
+  resource groups, resource types, manufacturers, shops (by their `key`), paints, blueprints (also by
+  the record index that joins their tiers and their presentation) and their categories, blueprint
+  pools, contracts, contract scenarios, cargo loading rules, factions, faction reputations, standings, scopes, contexts and perk lists (`P4kReducedRowKeys`). A sub
   contract without a readable GUID of its own is such a row, never its contract.
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
   of p4kx 0.4 have no reader; such a file fails the gate as `schema_version`.
@@ -394,7 +399,8 @@ states:
   origins of all its ports and its digest, so the next APPLY that lists it writes it anew. A kept
   list a correction changes (REQ-P4K-092) has none either. A row of a kind the run neither lists nor
   stamps, because the kind is empty, partial, repeats a GUID or is held by the mass guard, loses every
-  attestation of its columns. The value stays in the Basetool, counts as `ENCRYPTED` and so leaves
+  attestation of its columns and of its list entries; so does a row whose listed record has a GUID but
+  no readable class name. The value stays in the Basetool, counts as `ENCRYPTED` and so leaves
   the public exchange until an APPLY confirms it. A row of a dataset that is not complete keeps its
   origin while the catalogue states the same values with the same origin.
 - **Blueprint stat base values** keep, per value, in `game_item_stat.p4k_value_origin` the
@@ -941,11 +947,16 @@ next APPLY of the same catalogue. A hold is per kind and per table below, and it
 - the admin applies with the box a preview that named the hold, whatever that run can judge;
 - an APPLY without the box judges every stored row and removes no more than 5 % of the smaller number.
 
+**The rows of a stamped owner do not count.** Item values, fire modes and the item rows of a shop stay
+when the sweep stamps their item or shop. As stamped rows do for a kind, they count neither for the
+share nor as rows a run must judge, so they keep no hold standing. They count again once the catalogue
+lists the owner again.
+
 An APPLY judges every row of a kind when it can sweep the kind: not partial, not empty, no repeated
 and no unreadable GUID. It judges every row of a table when it keeps none for another reason than the
 guard. Such reasons are an owner it does not list, because the owners are partial or empty or because
-the rows outlive their owner, and a list or value it cannot read. Otherwise the hold and its number stand, and
-the report says so in one `SWEEP_SKIPPED` row of the reason `MASS_GUARD_HOLD_STANDS`. Such an APPLY
+the rows outlive their owner, and a list, a value or a listed ship's class name it cannot read.
+Otherwise the hold and its number stand, and the report says so in one `SWEEP_SKIPPED` row of the reason `MASS_GUARD_HOLD_STANDS`. Such an APPLY
 still removes, within the guard, what the list of a listed item no longer names. A value p4kx can
 never read therefore keeps a hold until the admin uses the box.
 
@@ -1002,6 +1013,9 @@ result name it with a note and the stored number beside it, and the row's reason
   unreadable list or value of a listed item and with rows whose item is not listed; the report names
   the hold, and the next complete catalogue is held against the same number.
 - [x] An APPLY with partial items still removes the rows a listed item's list no longer names.
+- [x] The hold of item values, fire modes and shop rows ends once the sweep stamped the owners of the
+  rows nobody can judge; a preview counts the rows of a relisted owner as its APPLY does.
+- [x] A listed ship whose class name cannot be read or is repeated keeps its stored variant.
 - [x] With the box, an APPLY of a preview releases nothing once a run was applied since, for a
   kind and for a table, whether the preview named it or not; the result names the reason. Without a
   run in between the box releases what the preview named.
@@ -2251,8 +2265,8 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
   and the difference goes to `external_sync_report`.
 - **Pools:** `blueprintPools` become the blueprint pools (REQ-P4K-106).
 - **Unreadable cells** of the produced item, the category, the craft time, `defaultAvailable` and the
-  dismantle keep the stored values and their `p4k_*` mirrors (REQ-P4K-003). A recipe is written from
-  the cost lines the catalogue can read.
+  dismantle keep the stored values and their `p4k_*` mirrors (REQ-P4K-003). A recipe and the dismantle
+  returns are kept whole and reported when one of their cells cannot be read.
 - **Not imported:** `qualityDistributions`, `qualityQuantizations` and `crafters`.
 
 **Acceptance**
@@ -4190,7 +4204,8 @@ One candidate links; several or none leave the shop unlinked, one `UNMATCHED` ro
 REQ-P4K-060 says the case could settle nothing, one case `SHOP_LINK_AMBIGUOUS` or
 `SHOP_LINK_NOT_FOUND` of kind `SHOP` with the shop's GUID; a run that links the shop closes the
 case as `RESOLVED`, and a run whose catalogue leaves the shop out (a partial catalogue,
-REQ-P4K-006) leaves its case as it is. A shop whose record has no `starmapObjectGuid` has no place
+REQ-P4K-006) leaves its case as it is, as does one that cannot read the item list or the place of
+a shop it cannot link. A shop whose record has no `starmapObjectGuid` has no place
 to link by: it is one `UNMATCHED` row of the change report and opens no case (owner decision,
 2026-11-07), and a run closes such a shop's earlier case as `RESOLVED`. A link the run changes is a
 `CHANGED` row (`terminal_id`). The links are read as stored, so a preview links against the

@@ -164,5 +164,9 @@ without it the next APPLY that lists the loadout writes the tree and its origins
 Amendment 3 says of items that are not complete holds for the owner of each table: the paints, the
 shops and the ships.
 
+Rows that outlive a stamped owner — item values, fire modes and the item rows of a shop — do not count,
+neither for the share nor as rows a run must judge. The guard of the owners' kind decided on
+that removal, and no later run could judge the rows, so they would keep a hold standing for good.
+
 **Consequences.** An export that covers only some loadouts (selection `shipAndVehicleRoots`) hides
 the item trees from the public exchange until one that covers all of them is applied.

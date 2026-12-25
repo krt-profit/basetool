@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -164,10 +165,9 @@ final class P4kReducedBlueprints {
       case PROCESSES -> processes.add(process(row));
       case GLOBAL -> {
         if (global == null) {
-          JsonNode excluded = row.get("dismantleBlacklistResources");
           global =
               new P4kCraftingGlobalDto(
-                  P4kReducedCells.links(excluded), P4kReducedCells.strictest(excluded));
+                  P4kReducedCells.sourcedLinks(row.get("dismantleBlacklistResources")));
         }
       }
       default -> throw new IllegalArgumentException("Not a blueprint dataset: " + path);
@@ -227,7 +227,7 @@ final class P4kReducedBlueprints {
   @NotNull
   private static P4kSourced<P4kBlueprintDto.Dismantle> dismantle(@Nullable JsonNode cell) {
     JsonNode dismantle = P4kReducedCells.value(cell);
-    return dismantle.isObject()
+    return dismantle.isObject() && P4kReducedCells.unreadable(cell, "").isEmpty()
         ? new P4kSourced<>(
             new P4kBlueprintDto.Dismantle(
                 P4kReducedCells.text(dismantle.get("processGuid")),
@@ -307,14 +307,44 @@ final class P4kReducedBlueprints {
     List<P4kBlueprintDto.CostLine> optional = new ArrayList<>();
     P4kReducedCells.list(row.get("optional"))
         .forEach(position -> optional.add(costLine(position, costs, walk)));
+    JsonNode mandatoryPosition = P4kReducedCells.value(row.get("mandatory"));
+    P4kBlueprintDto.CostLine mandatory = costLine(mandatoryPosition, costs, walk);
+    boolean readable =
+        Stream.of("costs", "mandatory", "optional")
+                .allMatch(cell -> P4kReducedCells.unreadable(row.get(cell), "").isEmpty())
+            && (!mandatoryPosition.isObject() || isWhole(mandatory))
+            && optional.stream().allMatch(P4kReducedBlueprints::isWhole);
     return new ReadTier(
         P4kReducedCells.whole(row.get("tierIndex")),
         new P4kBlueprintDto.Tier(
             P4kReducedCells.sourcedInteger(row.get("craftTimeSeconds")),
-            costLine(P4kReducedCells.value(row.get("mandatory")), costs, walk),
+            mandatory,
             optional,
-            P4kReducedCells.strictest(row)),
+            P4kReducedCells.strictest(row),
+            readable),
         resources);
+  }
+
+  /**
+   * Whether a cost line and those below it are all there and each resource and item line names what
+   * it costs.
+   *
+   * @param line the cost line, or {@code null} for a position without one
+   * @return {@code false} when the tier states a cost the catalogue does not give
+   */
+  private static boolean isWhole(@Nullable P4kBlueprintDto.CostLine line) {
+    if (line == null) {
+      return false;
+    }
+    boolean named =
+        switch (line.kind()) {
+          case "resource" -> line.resourceGuid() != null;
+          case "item" -> line.itemGuid() != null;
+          case null, default -> true;
+        };
+    return named
+        && (line.options() == null
+            || line.options().stream().allMatch(P4kReducedBlueprints::isWhole));
   }
 
   /**
@@ -456,7 +486,7 @@ final class P4kReducedBlueprints {
    * @return the index, or {@code null}
    */
   @Nullable
-  private static Long blueprintIndex(@NotNull JsonNode row) {
+  static Long blueprintIndex(@NotNull JsonNode row) {
     return P4kReducedCells.whole(P4kReducedCells.value(row.get(BLUEPRINT)).get(RECORD_INDEX));
   }
 }

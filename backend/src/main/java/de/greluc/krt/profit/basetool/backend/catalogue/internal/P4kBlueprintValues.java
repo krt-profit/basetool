@@ -48,10 +48,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param defaultAvailable whether a player has the blueprint by default
  * @param dismantleTimeSeconds the dismantle time of the process the blueprint names
  * @param dismantleEfficiency the efficiency of that process
- * @param recipe the first tier's recipe, or {@code null} without a tier
- * @param recipeOrigin the origin of {@code recipe}
- * @param returns the dismantle returns, or {@code null} without a dismantle
- * @param returnsOrigin the origin of {@code returns}
+ * @param recipe the first tier's recipe
+ * @param returns the dismantle returns
  */
 record P4kBlueprintValues(
     @Nullable GameItem producedItem,
@@ -62,10 +60,8 @@ record P4kBlueprintValues(
     @NotNull P4kSourced<Boolean> defaultAvailable,
     @NotNull P4kSourced<Integer> dismantleTimeSeconds,
     @NotNull P4kSourced<Double> dismantleEfficiency,
-    @Nullable P4kBlueprintRecipe recipe,
-    @NotNull P4kValueOrigin recipeOrigin,
-    @Nullable List<P4kBlueprintRecipe.Return> returns,
-    @NotNull P4kValueOrigin returnsOrigin) {
+    @NotNull P4kSourced<P4kBlueprintRecipe> recipe,
+    @NotNull P4kSourced<List<P4kBlueprintRecipe.Return>> returns) {
 
   /**
    * The recipe: the requirement groups, their modifiers and lines and the recipe-wide modifiers.
@@ -143,6 +139,8 @@ record P4kBlueprintValues(
     values.put(DEFAULT_AVAILABLE, defaultAvailable);
     values.put(DISMANTLE_TIME, dismantleTimeSeconds);
     values.put(DISMANTLE_EFFICIENCY, dismantleEfficiency);
+    values.put(RECIPE, recipe);
+    values.put(RETURNS, returns);
     return values.entrySet().stream()
         .filter(entry -> entry.getValue().gap() == P4kGap.UNREADABLE)
         .map(Map.Entry::getKey)
@@ -177,13 +175,13 @@ record P4kBlueprintValues(
             .confirm(
                 RECIPE,
                 P4kRecipeOriginValues.of(P4kBlueprintRecipe.stored(row)),
-                P4kRecipeOriginValues.of(recipe),
-                recipeOrigin)
+                P4kRecipeOriginValues.of(recipe.value()),
+                recipe.origin())
             .confirm(
                 RETURNS,
                 P4kRecipeOriginValues.ofReturns(P4kBlueprintRecipe.storedReturns(row)),
-                P4kRecipeOriginValues.ofReturns(returns),
-                returnsOrigin);
+                P4kRecipeOriginValues.ofReturns(returns.value()),
+                returns.origin());
     origins = confirm(origins, PRODUCED_ITEM_GUID, row.getProducedItemGuid(), producedItemGuid);
     origins = confirm(origins, CATEGORY, row.getCategory(), category);
     origins = confirm(origins, CRAFT_TIME, row.getCraftTimeSeconds(), craftTimeSeconds);

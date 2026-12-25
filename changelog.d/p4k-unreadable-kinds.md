@@ -10,3 +10,5 @@
 - **P4K-Import.** Hat ein Datensatz keine lesbare GUID, markiert der Import in dieser Art nichts mehr
   als entfernt. Items, Schiffe und Loadouts, die ein unvollständiger Export nicht nennt, fehlen im
   öffentlichen Katalog, bis ein Import sie wieder bestätigt.
+- **P4K-Import.** Kann p4kx eine Zutat eines Blueprints nicht lesen, behält der Import das ganze
+  Rezept und die Rückgabe beim Zerlegen und meldet beides, statt die Zutat wegzulassen.

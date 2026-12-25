@@ -76,12 +76,14 @@ class P4kRecordPathsTest {
                 new P4kSourced<>(10, P4kValueOrigin.UNENCRYPTED),
                 first,
                 null,
-                P4kValueOrigin.UNENCRYPTED),
+                P4kValueOrigin.UNENCRYPTED,
+                true),
             new P4kBlueprintDto.Tier(
                 new P4kSourced<>(20, P4kValueOrigin.UNENCRYPTED),
                 null,
                 List.of(first, second),
-                P4kValueOrigin.UNENCRYPTED)),
+                P4kValueOrigin.UNENCRYPTED,
+                true)),
         new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED),
         P4kSourced.absent());
   }

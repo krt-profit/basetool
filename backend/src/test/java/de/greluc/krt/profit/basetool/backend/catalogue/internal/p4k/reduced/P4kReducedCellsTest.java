@@ -143,12 +143,14 @@ class P4kReducedCellsTest {
         json(
             "["
                 + cell("'" + GUID + "'", false)
-                + ",{'guid':'x','status':'dangling'},{'kind':'record','value':'"
+                + ",{'guid':'"
+                + GUID
+                + "','status':'dangling'},{'kind':'record','value':'"
                 + GUID
                 + "'}]");
 
-    assertThat(P4kReducedCells.links(links)).containsExactly(GUID, null, GUID);
-    assertThat(P4kReducedCells.links(json("'" + GUID + "'"))).isNull();
+    assertThat(P4kReducedCells.sourcedLinks(links).value()).containsExactly(GUID, null, GUID);
+    assertThat(P4kReducedCells.sourcedLinks(json("'" + GUID + "'")).value()).isNull();
   }
 
   @Test
@@ -225,7 +227,6 @@ class P4kReducedCellsTest {
     assertThat(P4kReducedCells.sourcedLink(json("{'guid':'1-2-3-4-5','status':'present'}")))
         .isEqualTo(unreadable);
     assertThat(P4kReducedCells.link(json("{'guid':'1-2-3-4-5','status':'present'}"))).isNull();
-    assertThat(P4kReducedCells.links(json("['Aurora']"))).containsExactly((String) null);
   }
 
   @Test
@@ -273,9 +274,15 @@ class P4kReducedCellsTest {
   }
 
   @Test
-  void aListOfLinksHoldingATextThatIsNoGuid_isUnreadableAsAWhole() {
+  void aListOfLinksOrGuidsHoldingATextThatIsNoGuid_isUnreadableAsAWhole() {
     String guid = "'0f000000-0000-4000-8000-00000000b001'";
 
+    assertThat(P4kReducedCells.sourcedGuidList(json("[" + guid + "]")).value()).hasSize(1);
+    assertThat(P4kReducedCells.sourcedGuidList(json("[]")).value()).isEmpty();
+    assertThat(P4kReducedCells.sourcedGuidList(json("[" + guid + ",'Aurora']")).gap())
+        .isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedCells.sourcedGuidList(json("[" + guid + ",3]")).gap())
+        .isEqualTo(P4kGap.UNREADABLE);
     assertThat(P4kReducedCells.sourcedLinks(json("[" + guid + "]")).value()).hasSize(1);
     assertThat(P4kReducedCells.sourcedLinks(json("[" + guid + ",'Aurora']")).gap())
         .isEqualTo(P4kGap.UNREADABLE);

@@ -25,9 +25,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -112,7 +114,8 @@ public class P4kSweeper {
     report.sweep(kind, P4kSweepOutcome.SWEPT, base, unlisted.size());
     unlisted.forEach(row -> report.vanished(kind, row));
     if (context.isApply()) {
-      change(target, unlisted, row -> row.setP4kDeletedAt(context.getNow()));
+      change(
+          target.rowsByIdQuery(), Map.of(), unlisted, row -> row.setP4kDeletedAt(context.getNow()));
     }
     return guarded;
   }
@@ -162,7 +165,8 @@ public class P4kSweeper {
   }
 
   /**
-   * Withdraws the origins of the rows an APPLY keeps although the catalogue does not list them.
+   * Withdraws the origins of the rows an APPLY keeps although the catalogue does not list them,
+   * those of their list entries included.
    *
    * @param target the kind's table
    * @param unlisted the rows
@@ -173,28 +177,34 @@ public class P4kSweeper {
       @NotNull List<P4kKnownRow> unlisted,
       @NotNull P4kImportContext context) {
     if (context.isApply()) {
-      change(target, unlisted, row -> row.setP4kValueOrigins(P4kValueOrigins.NONE));
+      change(
+          target.attestedRowsByIdQuery(),
+          Map.of("none", P4kValueOrigins.NONE),
+          unlisted,
+          P4kKeyedRow::withdrawP4kOrigins);
     }
   }
 
   /**
    * Changes rows through their entities, so the version and update time of a changed one move.
    *
-   * @param target the kind's table
+   * @param query the JPQL that loads the rows of the parameter {@code ids}
+   * @param parameters the query's other parameters
    * @param rows the rows
    * @param change the change
    */
   private void change(
-      @NotNull P4kSweepTarget target,
+      @NotNull String query,
+      @NotNull Map<String, Object> parameters,
       @NotNull List<P4kKnownRow> rows,
       @NotNull Consumer<P4kKeyedRow> change) {
     P4kLinkDiff.inChunks(
         rows.stream().map(P4kKnownRow::id).toList(),
-        ids ->
-            entityManager
-                .createQuery(target.rowsByIdQuery(), P4kKeyedRow.class)
-                .setParameter("ids", ids)
-                .getResultList()
-                .forEach(change));
+        ids -> {
+          TypedQuery<P4kKeyedRow> typed =
+              entityManager.createQuery(query, P4kKeyedRow.class).setParameter("ids", ids);
+          parameters.forEach(typed::setParameter);
+          typed.getResultList().forEach(change);
+        });
   }
 }

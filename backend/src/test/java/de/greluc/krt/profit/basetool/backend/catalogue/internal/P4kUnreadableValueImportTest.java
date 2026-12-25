@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.StreamSupport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,12 +38,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -59,6 +62,11 @@ class P4kUnreadableValueImportTest {
   private static final String CONTRACTS = "projections.contracts";
   private static final UUID BATTAGLIA = UUID.fromString("b74ed677-1f03-4e8e-abed-8896d3bc0e2d");
   private static final UUID VAUGHN = UUID.fromString("6876ee7a-114b-4414-9af1-bfdcdd303204");
+
+  /** The fixture's perk list whose perks name a text. */
+  private static final UUID PERKS = UUID.fromString("3d1543be-bfb7-471e-b985-ef34a7a711b0");
+
+  private static final String PERK_OWNER = "reputation_perk_list_id";
 
   /** The United Wayfarers Club, whose released contracts grant reputation. */
   private static final UUID WAYFARERS = UUID.fromString("f9a36b95-12b8-4fe3-a465-cec1d548c94b");
@@ -428,13 +436,202 @@ class P4kUnreadableValueImportTest {
         "craft_time_seconds",
         "is_available_by_default",
         "dismantle_time_seconds",
-        "dismantle_efficiency");
+        "dismantle_efficiency",
+        "dismantle_returns");
 
     assertThat(before).doesNotContainNull();
     assertThat(columns.stream().map(column -> new Column("blueprint", column, ARMS).value()))
         .containsExactlyElementsOf(before);
     assertThat(columns.stream().map(column -> new Column("blueprint", column, ARMS).isAttested()))
         .containsOnly(false);
+  }
+
+  @Test
+  void theOfferingLocalitiesStay_whenOneOfThemIsNoGuid() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    Column localities = new Column("game_contract", "offer_locality_guids", BATTAGLIA);
+    final String before = localities.value();
+    assertThat(localities.isAttested()).isTrue();
+    ObjectNode row = P4kReducedRecords.row(root, CONTRACTS, GUID, BATTAGLIA.toString());
+    JsonNode offer = P4kReducedRecords.value(row.get("offeredAt"));
+    ((ArrayNode) P4kReducedRecords.value(offer.get("localityGuids"))).add("Aurora");
+
+    assertReported(root, BATTAGLIA, "offer_locality_guids");
+
+    assertThat(localities.value()).isNotEqualTo("{}").isEqualTo(before);
+    assertThat(localities.isAttested()).isFalse();
+  }
+
+  /** A list whose entries name a text, and the first of those texts. */
+  private enum TextList {
+    PLACES(
+        BATTAGLIA, "pickup_places", "game_contract", "game_contract_pickup_place", "contract_id") {
+      @Override
+      ObjectNode textCell(@NotNull ObjectNode root) {
+        ObjectNode row = P4kReducedRecords.row(root, CONTRACTS, GUID, BATTAGLIA.toString());
+        return cell(first(row.get("pickupPlaces")).get("place"));
+      }
+    },
+    PERK_NAMES(PERKS, "perks", "reputation_perk_list", "reputation_perk", PERK_OWNER) {
+      @Override
+      ObjectNode textCell(@NotNull ObjectNode root) {
+        return cell(firstPerk(root).get("displayName"));
+      }
+    },
+    PERK_DESCRIPTIONS(PERKS, "perks", "reputation_perk_list", "reputation_perk", PERK_OWNER) {
+      @Override
+      ObjectNode textCell(@NotNull ObjectNode root) {
+        return cell(firstPerk(root).get("displayDescription"));
+      }
+    },
+    REWARD_SOURCE_TITLES(
+        VAUGHN, "reward_sources", "blueprint_pool", "blueprint_pool_reward_source", "pool_id") {
+      @Override
+      ObjectNode textCell(@NotNull ObjectNode root) {
+        return StreamSupport.stream(
+                P4kReducedRecords.rows(root, "declarations.blueprintRewardSources").spliterator(),
+                false)
+            .filter(P4kUnreadableValueImportTest::isVaughn)
+            .map(source -> cell(source.get("title")))
+            .findFirst()
+            .orElseThrow();
+      }
+    };
+
+    private final UUID guid;
+    private final String column;
+    private final String table;
+    private final String entryTable;
+    private final String owner;
+
+    TextList(
+        @NotNull UUID guid,
+        @NotNull String column,
+        @NotNull String table,
+        @NotNull String entryTable,
+        @NotNull String owner) {
+      this.guid = guid;
+      this.column = column;
+      this.table = table;
+      this.entryTable = entryTable;
+      this.owner = owner;
+    }
+
+    /**
+     * Finds the cell of the text id an entry names.
+     *
+     * @param root the catalogue tree
+     * @return the mutable cell
+     */
+    @NotNull
+    abstract ObjectNode textCell(@NotNull ObjectNode root);
+
+    @NotNull
+    private static ObjectNode cell(@NotNull JsonNode node) {
+      return (ObjectNode) node;
+    }
+
+    @NotNull
+    private static JsonNode first(@NotNull JsonNode list) {
+      return P4kReducedRecords.value(P4kReducedRecords.value(list).get(0));
+    }
+
+    @NotNull
+    private static JsonNode firstPerk(@NotNull ObjectNode root) {
+      ObjectNode row =
+          P4kReducedRecords.row(root, "definitions.reputationPerks", GUID, PERKS.toString());
+      return P4kReducedRecords.value(first(row.get("perks")).get("perk"));
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(TextList.class)
+  void theStoredEntriesStayUnattested_andAreReported_whenTheTablesLackATextOfOne(
+      @NotNull TextList list) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    final List<String> before = entries(list.table, list.guid, list.entryTable, list.owner);
+    assertThat(attestedEntries(list.table, list.guid, list.entryTable, list.owner)).isPositive();
+    list.textCell(root).put("value", "text:0:@krt_missing");
+
+    assertReported(root, list.guid, list.column);
+
+    assertThat(entries(list.table, list.guid, list.entryTable, list.owner))
+        .isNotEmpty()
+        .isEqualTo(before);
+    assertThat(attestedEntries(list.table, list.guid, list.entryTable, list.owner)).isZero();
+  }
+
+  /** What keeps the catalogue from giving the recipe or the dismantle returns whole. */
+  private enum RecipeGap {
+    RESOURCE(
+        List.of("requirement_groups", "dismantle_returns"),
+        root -> setState(P4kReducedRecords.meaning(casing(root)), "resourceGuid", UNREADABLE)),
+    QUANTITY(
+        List.of("requirement_groups", "dismantle_returns"),
+        root -> setState(P4kReducedRecords.meaning(casing(root)), "quantityScu", UNREADABLE)),
+    MISSING_COST(
+        List.of("requirement_groups", "dismantle_returns"),
+        root -> {
+          ObjectNode casing = casing(root);
+          P4kReducedRecords.costs(tier(root)).removeIf(cost -> cost == casing);
+        }),
+    EXCLUSION_LIST(
+        List.of("dismantle_returns"),
+        root -> setState(globals(root), "dismantleBlacklistResources", UNREADABLE)),
+    EXCLUDED_RESOURCE(
+        List.of("dismantle_returns"),
+        root ->
+            ((ArrayNode) P4kReducedRecords.value(globals(root).get("dismantleBlacklistResources")))
+                .add("Aurora"));
+
+    private final List<String> columns;
+    private final Consumer<ObjectNode> change;
+
+    RecipeGap(@NotNull List<String> columns, @NotNull Consumer<ObjectNode> change) {
+      this.columns = columns;
+      this.change = change;
+    }
+
+    @NotNull
+    private static ObjectNode tier(@NotNull ObjectNode root) {
+      return P4kReducedRecords.blueprintTiers(root, ARMS).getFirst();
+    }
+
+    @NotNull
+    private static ObjectNode casing(@NotNull ObjectNode root) {
+      return P4kReducedRecords.cost(tier(root), 0, 0);
+    }
+
+    @NotNull
+    private static ObjectNode globals(@NotNull ObjectNode root) {
+      return (ObjectNode) P4kReducedRecords.rows(root, "configurations.craftingGlobal").get(0);
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(RecipeGap.class)
+  void aBlueprintKeepsItsRecipeAndReturnsWhole_andReportsThem_whenOneOfTheirCellsCannotBeRead(
+      @NotNull RecipeGap gap) {
+    Blueprint blueprint = new Blueprint();
+    blueprint.setScwikiUuid(UUID.randomUUID());
+    blueprint.setScwikiKey(ARMS_KEY);
+    blueprintRepository.save(blueprint);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+    final P4kBlueprintRecipe recipe = P4kBlueprintRecipe.stored(blueprint);
+    final List<P4kBlueprintRecipe.Return> returns = P4kBlueprintRecipe.storedReturns(blueprint);
+    assertThat(recipe).isNotNull();
+    assertThat(returns).isNotEmpty();
+    ObjectNode root = P4kTestCatalogues.tree();
+    gap.change.accept(root);
+
+    assertReported(root, ARMS, gap.columns.toArray(String[]::new));
+
+    assertThat(P4kBlueprintRecipe.stored(blueprint)).isEqualTo(recipe);
+    assertThat(P4kBlueprintRecipe.storedReturns(blueprint)).isEqualTo(returns);
+    assertThat(gap.columns.stream().map(column -> new Column("blueprint", column, ARMS)))
+        .noneMatch(Column::isAttested);
   }
 
   /**
