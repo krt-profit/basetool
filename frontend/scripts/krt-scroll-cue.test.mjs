@@ -90,8 +90,7 @@ class Column extends Row {
 /** The document, or a container, that holds rows. */
 function root(rows) {
     return {
-        querySelectorAll: (selector) =>
-            rows.filter((row) => row.matches(selector)),
+        querySelectorAll: (selector) => rows.filter((row) => row.matches(selector)),
     };
 }
 
@@ -195,6 +194,17 @@ for (const selector of ['.tab-nav', '.map-top__row--chips']) {
     assert.deepEqual(row.edges(), [CLIPPED_START], 'and followed');
     page.swap(root([row]));
     page.swap(null);
+}
+
+{
+    const page = start([]);
+    const column = new Column('.measure', 300, [300, 300]);
+    for (const part of column.children) part.height = 200;
+    column.scrollTop = 0;
+    page.swap(root([column]));
+    assert.deepEqual(column.edges(), [CLIPPED_END], 'a column that a swap brings in is marked');
+    column.scrollDown(100);
+    assert.deepEqual(column.edges(), [CLIPPED_START], 'and followed downwards');
 }
 
 {
