@@ -21,13 +21,14 @@
  * Places the names of the map where there is room (REQ-MAP-012). It knows nothing of the page.
  */
 
+import { runsThrough } from '/js/starmap/starmap-courses.js';
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 import { markerBoxes, outerRadius } from '/js/starmap/starmap-rings.js';
 import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
-/** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
@@ -183,16 +184,22 @@ export function placeRowLabels(nodes, width, { selected, cursor, front, named },
 /**
  * Places the names of a level. The chosen object, the bodies and the places that stay single always
  * show theirs, shortened or over something else when there is no free spot; any other place shows it
- * only when there is one.
+ * only when there is one. Among the free spots one that no way runs through comes first.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
  * @param {SceneState & { single: Set<string> }} state the chosen object, the node the keyboard stands
  *     on, the only places that show a name, and the objects that must stay single
- * @param {MarkBox[]} marks the room of the badges and signs beside the nodes
+ * @param {{ marks: MarkBox[], lines: ScreenPoint[][] }} around the room of the badges and signs
+ *     beside the nodes, and the lines of the ways
  * @returns {MapLabel[]} the names
  */
-export function placeLabels(nodes, size, { selected, cursor, single, front, named }, marks) {
+export function placeLabels(
+    nodes,
+    size,
+    { selected, cursor, single, front, named },
+    { marks, lines },
+) {
     const taken = [
         ...markerBoxes(nodes, { selected, cursor }).map(({ box }) => box),
         ...marks.map(({ box }) => box),
@@ -220,9 +227,10 @@ export function placeLabels(nodes, size, { selected, cursor, single, front, name
         const beside = boxesOf(node, marks);
         const free = [node.name, shortName(node.name)]
             .flatMap((text) => spotsAround(node, text, fontSize, outer, beside))
-            .find((spot) => fit(spot.box) < 1);
+            .filter(({ box }) => fit(box) < 1);
         const spot =
-            free ||
+            free.find(({ box }) => !lines.some((line) => runsThrough(line, box))) ??
+            free[0] ??
             (orderOf(node) < ORDER.other
                 ? leastCovered(
                       spotsAround(node, shortName(node.name), fontSize, outer, beside),

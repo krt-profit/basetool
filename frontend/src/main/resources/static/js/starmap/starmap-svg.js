@@ -116,14 +116,12 @@ function bodyMark(node) {
 }
 
 /**
- * Draws a system of the overview around the origin, with its name and the number of its places.
+ * Draws a system of the overview around the origin.
  *
  * @param {MapNode} node the system
  * @returns {KrtHtml} the system
  */
 function systemMark(node) {
-    const [nameLine, countLine] = SYSTEM_LINES;
-    const count = node.count ?? 0;
     return krtHtml`${circle('map-system', node.r)}<g class="map-body map-body--star">${circle(
         'map-body__disc',
         node.r * 0.16,
@@ -132,11 +130,26 @@ function systemMark(node) {
             krtHtml`${circle('map-orbit', planet.orbit)}<g class="map-body"${toneAttribute(
                 planet.tone,
             )}>${circle('map-body__disc', planet.r, planet.x, planet.y)}</g>`,
-    )}<text class="map-label map-label--body" y="${px(node.r + nameLine)}" text-anchor="middle">${
+    )}`;
+}
+
+/**
+ * Draws the name of a system of the overview below it, with the number of its places.
+ *
+ * @param {MapNode} node the system
+ * @param {SceneState} state what the member chose
+ * @returns {KrtHtml} the texts
+ */
+function systemName(node, { selected }) {
+    const [nameLine, countLine] = SYSTEM_LINES;
+    const count = node.count ?? 0;
+    return krtHtml`<g${node.id === selected ? krtHtml` class="is-selected"` : ''} transform="translate(${px(
+        node.x,
+    )} ${px(node.y)})"><text class="map-label map-label--body" y="${px(node.r + nameLine)}" text-anchor="middle">${
         node.name
     }</text><text class="map-label" y="${px(node.r + countLine)}" text-anchor="middle"><tspan class="map-label__count">${
         count === 1 ? mapText('place') : mapText('places', count)
-    }</tspan></text>`;
+    }</tspan></text></g>`;
 }
 
 /**
@@ -221,7 +234,9 @@ export function sceneMarkup(scene) {
             line(type === 'trunk' ? 'map-branch map-branch--trunk' : `map-${type}`, from, to),
     )}${bodies.map((node) => nodeMark(node, scene.state))}${
         equator ? circle('map-equator', equator.r, equator.x, equator.y) : ''
-    }${pathsMarkup(scene.overlay)}${markers.map((node) =>
-        nodeMark(node, scene.state),
-    )}${scene.labels.map(labelMark)}${marksMarkup(scene.overlay)}`;
+    }${pathsMarkup(scene.overlay)}${markers.map((node) => nodeMark(node, scene.state))}${bodies
+        .filter(({ type }) => type === 'system')
+        .map((node) =>
+            systemName(node, scene.state),
+        )}${scene.labels.map(labelMark)}${marksMarkup(scene.overlay)}`;
 }

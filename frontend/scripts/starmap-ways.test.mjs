@@ -150,6 +150,46 @@ const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
 /** Whether two boxes overlap by more than their edges. */
 const covers = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
+/** Whether a line runs through a box. */
+const runsThrough = (points, [left, top, right, bottom]) =>
+    points.slice(1).some((to, index) =>
+        Array.from({ length: 401 }, (_, step) => step / 400).some((share) => {
+            const [x, y] = points[index].map((from, axis) => from + (to[axis] - from) * share);
+            return x > left && x < right && y > top && y < bottom;
+        }),
+    );
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const ends of [
+        ['west', 'hurston'],
+        ['west', 'to-pyro'],
+        ['hurston', 'to-pyro'],
+    ]) {
+        const data = { paths: [way(ends)] };
+        const { scene, overlay, markup } = draw(twoSystems(), 'stanton', data, {
+            view: new View(),
+        });
+        const { points } = overlay.paths[0].runs[0];
+        const struck = scene.labels.filter(({ box }) => runsThrough(points, box));
+        assert.deepEqual(
+            struck.map(({ text }) => text),
+            [],
+            `${name}: the way ${ends.join(' to ')} runs through no name`,
+        );
+        assert.equal(scene.labels.length, 4, `${name}: and every name shows`);
+        assert.ok(
+            markup.lastIndexOf('map-path__line') < markup.indexOf('class="map-label'),
+            `${name}: names lie over the ways`,
+        );
+    }
+    const between = { paths: [way(['west', 'ruin'])] };
+    const { markup } = draw(twoSystems(), null, between, { view: new View() });
+    assert.ok(
+        markup.lastIndexOf('map-path__line') < markup.indexOf('class="map-label'),
+        `${name}: so do the names of the systems`,
+    );
+    assert.equal(markup.match(/class="map-label map-label--body"/g).length, 2, name);
+}
 for (const [name, View] of Object.entries(VIEWS)) {
     const { scene, overlay, markup } = draw(
         twoSystems(),
@@ -709,7 +749,9 @@ for (const [name, View] of Object.entries(VIEWS)) {
     const [x, y] = spotOf(scene, 'to-pyro');
     assert.ok(x < width / 2, 'the mark is wider than its place allows');
     assert.equal(at[0], width / 2 + 2, 'it moves in from the edge of the map');
-    assert.ok(at[1] > y && at[1] - y < 50, 'and stays right below its place');
+    const [gap, name] = [Math.abs(at[1] - y), scene.labels.find(({ id }) => id === 'to-pyro')];
+    assert.ok(gap > 0 && gap < 50, 'and stays right above or below its place');
+    assert.ok(!covers([at[0] - width / 2, at[1] - 11, at[0] + width / 2, at[1] + 11], name.box));
 }
 
 {

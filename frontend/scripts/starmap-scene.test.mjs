@@ -956,7 +956,7 @@ for (const size of [PHONE, MOUSE]) {
             [{ ...planet, r, surface: 'DESERT' }],
             MOUSE,
             { ...NOTHING, single: new Set(), front: null },
-            [],
+            { marks: [], lines: [] },
         )[0].x - planet.x;
     near(nameOf(20), 25, 'a small body is its disc');
     near(nameOf(26), 35, 'a painted body has a light edge');

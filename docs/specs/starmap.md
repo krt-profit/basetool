@@ -119,7 +119,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   taken away, the focus goes to the button of the next one, else of the one before it, else to the
   filter button.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
-- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
+- Names lie over the ways of the layers and carry the canvas-coloured outline of the design system. Among
+  the free spots around its node a name takes one that no way runs through, if there is one. In *Schema*
+  the ways run beside the names.- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
   its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
@@ -140,6 +142,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
 - [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
   level lie on no name, marker, badge or button (`starmap-ways.test.mjs`).
+- [x] In all three views a way runs through no name that has another free spot, and a name lies over the
+  ways, the names of the systems in the overview too (`starmap-ways.test.mjs`).
 - [x] No button lies on a marker or name of a level as it opens, and no filter chip while enough room
   stays, in all three views (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
 - [x] However many rows of chips lie over a small map, more than the root of a level has a place beside

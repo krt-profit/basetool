@@ -25,7 +25,7 @@
 import { groupPlaces, pushApart } from '/js/starmap/starmap-crowding.js';
 import { liesOnScreen } from '/js/starmap/starmap-frame.js';
 import { placeLabels, placeRowLabels } from '/js/starmap/starmap-labels.js';
-import { placeMarks, placeOverlay } from '/js/starmap/starmap-overlay.js';
+import { leadOverlay, placeMarks, placeOverlay } from '/js/starmap/starmap-overlay.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
@@ -88,9 +88,11 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
     const state = { selected, cursor, front, named };
     const level = { frame, nodes, model, size };
     const { marks, boxes } = placeMarks(layers, level, { selected, cursor });
+    const led = leadOverlay(layers, level);
+    const lines = led.drawn.flatMap(({ runs }) => runs.map(({ points }) => points));
     const labels =
         frame.nameWidth === null
-            ? placeLabels(nodes, size, { ...state, single }, boxes)
+            ? placeLabels(nodes, size, { ...state, single }, { marks: boxes, lines })
             : placeRowLabels(nodes, frame.nameWidth, state, boxes);
     return {
         nodes,
@@ -100,7 +102,7 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
         equator: frame.equator,
         behind: frame.behind ?? new Set(),
         globe: frame.globe,
-        overlay: placeOverlay(layers, level, { labels, marks, boxes }),
+        overlay: placeOverlay(layers, level, { led, labels, marks, boxes }),
         state,
     };
 }

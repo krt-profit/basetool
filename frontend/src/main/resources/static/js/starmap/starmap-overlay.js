@@ -25,7 +25,7 @@
 import { joinBadges, placeBadges } from '/js/starmap/starmap-badges.js';
 import { liesOnScreen } from '/js/starmap/starmap-frame.js';
 import { lineUp, placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
-import { placeWays } from '/js/starmap/starmap-ways.js';
+import { leadWays, placeWays } from '/js/starmap/starmap-ways.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
@@ -34,7 +34,7 @@ import { placeWays } from '/js/starmap/starmap-ways.js';
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
-/** @import { MapAnchor, PlacedSign, PlacedWays } from '/js/starmap/starmap-ways.js' */
+/** @import { LedWays, MapAnchor, PlacedSign, PlacedWays } from '/js/starmap/starmap-ways.js' */
 
 /**
  * What a level shows of the layers besides their ways.
@@ -171,17 +171,28 @@ export function placeMarks(layers, level, state) {
 }
 
 /**
- * Places the ways between and around what already stands on the level.
+ * Leads the ways of the layers over the level.
  *
  * @param {LayerView} layers the data
  * @param {ComposedLevel} level the level
- * @param {{ labels: MapLabel[], marks: PlacedMarks, boxes: MarkBox[] }} placed the names, the
- *     marks and the room they take
+ * @returns {LedWays} the ways, without their texts and signs
+ */
+export function leadOverlay(layers, level) {
+    const { frame, model } = level;
+    return leadWays(layers.paths, { anchor: anchorsOf(level), frame, model, focus: frame.focus });
+}
+
+/**
+ * Places what belongs to the ways between and around what already stands on the level.
+ *
+ * @param {LayerView} layers the data
+ * @param {ComposedLevel} level the level
+ * @param {{ led: LedWays, labels: MapLabel[], marks: PlacedMarks, boxes: MarkBox[] }} placed the
+ *     ways, the names, the marks and the room they take
  * @returns {MapOverlay} the placed data of the layers
  */
-export function placeOverlay(layers, level, { labels, marks, boxes }) {
+export function placeOverlay(layers, level, { led, labels, marks, boxes }) {
     const { frame, nodes, model, size } = level;
-    const { focus } = frame;
     /** @type {ScreenBox[]} */
     const taken = [
         ...labels.map(({ box }) => box),
@@ -190,14 +201,6 @@ export function placeOverlay(layers, level, { labels, marks, boxes }) {
             .filter(({ own }) => !own)
             .map(({ x, y, r }) => /** @type {ScreenBox} */ ([x - r, y - r, x + r, y + r])),
     ];
-    const ways = placeWays(layers.paths, {
-        anchor: anchorsOf(level),
-        frame,
-        model,
-        focus,
-        size,
-        signs: layers.signs,
-        taken,
-    });
+    const ways = placeWays(led, { frame, model, size, signs: layers.signs, taken });
     return { ...ways, badges: marks.badges, signs: [...marks.signs, ...ways.signs] };
 }
