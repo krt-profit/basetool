@@ -1,0 +1,92 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The page "Routen" with the member's saved and shared routes (REQ-TRADE-107). */
+
+import { krtPageSections } from '/js/kernel/krt-page-sections.js';
+import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
+import {
+    copy,
+    deleteSaved,
+    openCodeDialog,
+    openRenameDialog,
+    openShareDialog,
+    revokeShare,
+} from '/js/traderoute/route-dialogs.js';
+
+const LISTS = '#route-lists';
+
+const lists = /** @type {HTMLElement} */ (document.querySelector(LISTS));
+
+/** Writes the codes of the list in groups. */
+function groupCodes() {
+    for (const code of lists.querySelectorAll('[data-share-code]')) {
+        code.textContent = groupedCode(code.getAttribute('data-share-code') ?? '');
+    }
+}
+
+const sections = krtPageSections.create({
+    topicClass: 'TRADE_ROUTES_OWN',
+    sections: {
+        saved: { container: LISTS, fragmentValue: 'results' },
+        shares: { container: LISTS, fragmentValue: 'results' },
+    },
+    pageUrl: () => location.pathname + location.search,
+    topic: lists.dataset.liveSyncTopic || null,
+    dict: () => ({ refreshError: lists.dataset.loadError || '' }),
+    keys: { refreshErrorKey: 'refreshError' },
+    receiver: { coalesceMs: 300 },
+});
+
+/**
+ * Draws the lists anew; the backend tells the member's other tabs.
+ *
+ * @param {'saved' | 'shares'} section what changed
+ */
+function refresh(section) {
+    sections.refresh(section, { broadcast: false });
+}
+
+/** @type {Record<string, (data: DOMStringMap) => void>} */
+const ACTIONS = {
+    share: ({ id = '', name = '' }) => openShareDialog({ savedRouteId: id }, name),
+    rename: ({ id = '', name = '', note = '', labelVersion }) =>
+        openRenameDialog({ id, name, note, labelVersion: Number(labelVersion) }, () =>
+            refresh('saved'),
+        ),
+    delete: ({ id = '', name = '', contentVersion }) =>
+        deleteSaved({ id, name, contentVersion: Number(contentVersion) }, () => refresh('saved')),
+    'copy-link': ({ code = '' }) => copy(shareLink('ROUTE', code), 'copied.link'),
+    'copy-code': ({ code = '' }) => copy(groupedCode(code), 'copied.code'),
+    revoke: ({ id = '' }) => revokeShare(id, () => refresh('shares')),
+};
+
+lists.addEventListener('click', (event) => {
+    const button = /** @type {Element} */ (event.target).closest('[data-route-row]');
+    if (!button) return;
+    const { dataset } = /** @type {HTMLElement} */ (button);
+    ACTIONS[dataset.routeRow ?? '']?.(dataset);
+});
+
+new MutationObserver(groupCodes).observe(lists, { childList: true });
+groupCodes();
+/** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(
+    'click',
+    openCodeDialog,
+);

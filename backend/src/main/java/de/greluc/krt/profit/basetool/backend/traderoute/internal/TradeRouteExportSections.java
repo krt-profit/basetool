@@ -97,7 +97,7 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 "Reported by the member: what a stop was like, by catalogue ids.",
                 """
                 SELECT r.scale, r.place_id, r.terminal_id, r.commodity_id, r.side, r.rating,
-                       r.reported_at, r.origin
+                       r.reported_at, r.origin, r.counted_rating, r.counted_at
                 FROM trade_route_stop_rating r
                 WHERE r.user_id = :userId
                 ORDER BY r.reported_at, r.id

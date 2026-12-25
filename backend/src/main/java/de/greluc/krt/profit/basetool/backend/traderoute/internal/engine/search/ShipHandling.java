@@ -48,6 +48,16 @@ public record ShipHandling(@Nullable LoadingJob unloading, @Nullable LoadingJob 
   }
 
   /**
+   * Lists the jobs.
+   *
+   * @return the unloading, then the loading, as far as there are any
+   */
+  @NotNull
+  public Stream<LoadingJob> jobs() {
+    return Stream.of(unloading, loading).filter(Objects::nonNull);
+  }
+
+  /**
    * Collects why the time of the jobs is an estimate.
    *
    * @return the reasons, empty when it is none
@@ -55,9 +65,6 @@ public record ShipHandling(@Nullable LoadingJob unloading, @Nullable LoadingJob 
   @NotNull
   @Unmodifiable
   public Set<StopEstimate> estimates() {
-    return Stream.of(unloading, loading)
-        .filter(Objects::nonNull)
-        .flatMap(job -> job.estimates().stream())
-        .collect(Collectors.toUnmodifiableSet());
+    return jobs().flatMap(job -> job.estimates().stream()).collect(Collectors.toUnmodifiableSet());
   }
 }

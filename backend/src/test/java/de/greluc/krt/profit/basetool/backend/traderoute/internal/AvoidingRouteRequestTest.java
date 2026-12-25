@@ -120,7 +120,7 @@ class AvoidingRouteRequestTest {
   void setUp() {
     RouteShip ship = new RouteShip(id("type"), 100, null, true, List.of());
     when(overheads.effective(MEMBER)).thenReturn(NO_MINUTES);
-    when(ships.resolve(any(), any()))
+    when(ships.resolve(any(), any(), any()))
         .thenReturn(
             List.of(
                 new FlyingShip(

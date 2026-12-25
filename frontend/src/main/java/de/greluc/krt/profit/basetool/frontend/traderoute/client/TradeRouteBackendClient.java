@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeDataJob;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsResponse;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsUpdateRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +36,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class TradeRouteBackendClient {
 
+  private static final String STATE = "/api/v1/trade-routes/state";
   private static final String SETTINGS = "/api/v1/trade-routes/admin/settings";
   private static final String JOBS = "/api/v1/trade-routes/admin/jobs";
 
@@ -43,6 +45,16 @@ public class TradeRouteBackendClient {
 
   /** Sends every call through the one filter chain and error mapping. */
   private final BackendApiClient backendApiClient;
+
+  /**
+   * Tells whether the route tool is on, for any signed-in member.
+   *
+   * @return the state, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public TradeRouteStateResponse state() {
+    return backendApiClient.get(STATE, TradeRouteStateResponse.class);
+  }
 
   /**
    * Reads the switch of the route tool.

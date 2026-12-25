@@ -70,8 +70,8 @@ class RatingAggregationTest {
 
     assertThat(rating.value()).isEqualByComparingTo("4.0");
     assertThat(rating.members()).isEqualTo(1);
-    assertThat(shareOf(rating, 5)).isEqualByComparingTo("66.7");
-    assertThat(shareOf(rating, 2)).isEqualByComparingTo("33.3");
+    assertThat(shareOf(rating, 5)).isEqualByComparingTo("67");
+    assertThat(shareOf(rating, 2)).isEqualByComparingTo("33");
     assertThat(shareOf(rating, 1)).isEqualByComparingTo("0");
   }
 
@@ -86,7 +86,7 @@ class RatingAggregationTest {
                 report(TWO, PLACE, 1, 14, 0.5)));
 
     assertThat(rating.value()).isEqualByComparingTo("3.7");
-    assertThat(shareOf(rating, 1)).isEqualByComparingTo("33.3");
+    assertThat(shareOf(rating, 1)).isEqualByComparingTo("33");
   }
 
   @Test
@@ -117,9 +117,9 @@ class RatingAggregationTest {
     assertThat(rating.value()).isEqualTo(new BigDecimal("60"));
     assertThat(rating.distribution())
         .containsExactly(
-            new RatingShare(100, new BigDecimal("40.0")),
-            new RatingShare(50, new BigDecimal("40.0")),
-            new RatingShare(0, new BigDecimal("20.0")));
+            new RatingShare(100, new BigDecimal("40")),
+            new RatingShare(50, new BigDecimal("40")),
+            new RatingShare(0, new BigDecimal("20")));
   }
 
   @Test

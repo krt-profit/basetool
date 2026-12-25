@@ -42,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TradeRouteProxyController {
 
   private final TradeRouteBackendClient tradeRoutes;
+  private final TradeRouteFeatureState featureState;
 
   /**
    * Forwards the switch of the route tool.
@@ -53,6 +54,8 @@ public class TradeRouteProxyController {
   @PreAuthorize("hasRole('ADMIN')")
   public TradeRouteSettingsResponse updateSettings(
       @RequestBody @Valid @NotNull TradeRouteSettingsUpdateRequest request) {
-    return tradeRoutes.updateSettings(request);
+    TradeRouteSettingsResponse stored = tradeRoutes.updateSettings(request);
+    featureState.evict();
+    return stored;
   }
 }

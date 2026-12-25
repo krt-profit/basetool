@@ -84,6 +84,8 @@ public record JobTicket(
         request,
         ships,
         vanished,
+        run.ahead(),
+        run.improvements(),
         run.result());
   }
 }

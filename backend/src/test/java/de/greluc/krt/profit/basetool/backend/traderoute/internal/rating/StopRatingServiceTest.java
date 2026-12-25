@@ -21,6 +21,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
@@ -61,6 +64,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The members' reports about stops (REQ-TRADE-115 to REQ-TRADE-123, REQ-TRADE-127). */
 @SpringBootTest
@@ -83,6 +87,7 @@ class StopRatingServiceTest {
   @Autowired private SystemSettings settings;
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private TransactionTemplate transaction;
 
   private final UUID terminal = RouteWorld.id(DESK);
   private final UUID ore = RouteWorld.id(ORE);
@@ -217,15 +222,43 @@ class StopRatingServiceTest {
   @Test
   void aNewReportShowsAtOnceBesideTheUnchangedAggregates() {
     at("2954-06-14T00:00:00Z").report(member, new StopRatingRequest(bugs, 2));
-    StopRatings before = at(NOW.toString()).show(member, Set.of());
+    RouteRatings before = ratingsAt("2954-06-15T12:59:00Z");
 
     at(NOW.toString()).report(member, new StopRatingRequest(bugs, 5));
 
-    StopRatings after = at(NOW.toString()).show(member, Set.of());
-    assertThat(after.own()).containsExactly(new OwnLatestRating(bugs, 5, NOW));
-    assertThat(after.ratings()).isEqualTo(before.ratings());
-    assertThat(after.dataVersion()).isEqualTo(before.dataVersion());
+    assertThat(at(NOW.toString()).show(member, Set.of()).own())
+        .containsExactly(new OwnLatestRating(bugs, 5, NOW));
     assertThat(at(NOW.toString()).show(other, Set.of()).own()).isEmpty();
+    assertThat(before.byObject()).containsOnlyKeys(bugs);
+    assertThat(ratingsAt("2954-06-15T12:59:00Z")).isEqualTo(before);
+
+    at("2954-06-15T12:40:00Z").report(member, new StopRatingRequest(bugs, 1));
+
+    assertThat(ratingsAt("2954-06-15T12:59:00Z")).isEqualTo(before);
+    assertThat(ratingsAt("2954-06-15T13:00:00Z")).isNotEqualTo(before);
+  }
+
+  @Test
+  void aReplacedReportCountsUntilTheNextFullHour() {
+    at("2954-06-15T09:30:00Z").report(member, new StopRatingRequest(bugs, 4));
+    RouteRatings before = ratingsAt("2954-06-15T10:19:00Z");
+
+    at("2954-06-15T10:20:00Z").report(member, new StopRatingRequest(bugs, 2));
+    at("2954-06-15T10:40:00Z").report(member, new StopRatingRequest(bugs, 1));
+
+    assertThat(before.byObject()).containsOnlyKeys(bugs);
+    assertThat(ratingsAt("2954-06-15T10:59:00Z")).isEqualTo(before);
+    assertThat(ratingsAt("2954-06-15T11:00:00Z").bugsOf(terminal))
+        .extracting(RatingAggregate::value)
+        .isEqualTo(new BigDecimal("1.0"));
+  }
+
+  @Test
+  void aReplacedReportThatNeverCountedDoesNotCountLater() {
+    at("2954-06-15T10:05:00Z").report(member, new StopRatingRequest(bugs, 4));
+    at("2954-06-15T10:20:00Z").report(member, new StopRatingRequest(bugs, 2));
+
+    assertThat(ratingsAt("2954-06-15T10:59:00Z").byObject()).isEmpty();
   }
 
   @Test
@@ -293,6 +326,22 @@ class StopRatingServiceTest {
   }
 
   @Test
+  void aResetTellsEachMemberWhoseListLosesAReportOnce() {
+    at("2954-06-14T12:00:00Z").report(member, new StopRatingRequest(bugs, 4));
+    at(NOW.toString()).report(member, new StopRatingRequest(bugs, 3));
+    at(NOW.toString())
+        .report(
+            other,
+            new StopRatingRequest(RatingObject.availability(terminal, ore, TradeSide.PURCHASE), 0));
+    TradeRouteLiveSync told = mock(TradeRouteLiveSync.class);
+
+    assertThat(new StopRatingReset(reports, names, recorder, told).reset(bugs)).isEqualTo(2);
+
+    verify(told).reportsChanged(member);
+    verifyNoMoreInteractions(told);
+  }
+
+  @Test
   void theCleanupDeletesExactlyWhatStoppedCountingAndCountsBothKinds() {
     RatingObject stock = RatingObject.availability(terminal, ore, TradeSide.PURCHASE);
     at("2954-01-01T00:00:00Z").report(member, new StopRatingRequest(bugs, 5));
@@ -333,7 +382,15 @@ class StopRatingServiceTest {
 
   private StopRatingService service(Instant time, RouteData current) {
     return new StopRatingService(
-        reports, () -> current, budget, names, patches, PROPERTIES, liveSync, clock(time));
+        reports,
+        () -> current,
+        budget,
+        names,
+        patches,
+        PROPERTIES,
+        liveSync,
+        clock(time),
+        transaction);
   }
 
   private RouteRatings ratingsAt(String time) {

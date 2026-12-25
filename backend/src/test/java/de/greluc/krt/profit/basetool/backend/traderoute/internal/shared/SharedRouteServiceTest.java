@@ -141,7 +141,7 @@ class SharedRouteServiceTest {
     RouteContent content = contentOf(shared);
     assertThat(shared.name()).isEqualTo("Ore run");
     assertThat(content.getRequest().ships())
-        .containsExactly(new RouteShipEntry(type, null, null, null, 8, 9_000L, null, crafted));
+        .containsExactly(new RouteShipEntry(type, null, null, null, 8, null, null, crafted));
     assertThat(content.getShips()).containsExactly(new RouteJobShip(type, null, 64, crafted, null));
     assertThat(
             jdbc.queryForObject(
@@ -281,16 +281,22 @@ class SharedRouteServiceTest {
   }
 
   @Test
+  void revokingAShareKeepsTheCopyOfTheRecipient() {
+    SharedRouteSummary shared = shareSaved(saveRoute(made.route()));
+    SavedRouteSummary copy = copyOf(shared);
+
+    service.revoke(member, shared.id());
+    entityManager.flush();
+    entityManager.clear();
+
+    isMissing(() -> lookup.open(shared.code(), other.memberId()));
+    assertThat(saved.list(other.memberId())).containsExactly(copy);
+  }
+
+  @Test
   void deletingAnAccountDeletesItsSharesAndKeepsTheCopiesOfTheRecipients() {
     SharedRouteSummary shared = shareSaved(saveRoute(made.route()));
-    SavedRouteSummary copy =
-        saved.save(
-            other,
-            new SavedRouteCreateRequest(
-                JobsForSaving.ended(jobs, other, contentOf(shared).getRoute()),
-                "copy",
-                null,
-                null));
+    SavedRouteSummary copy = copyOf(shared);
     entityManager.flush();
     entityManager.clear();
 
@@ -307,6 +313,14 @@ class SharedRouteServiceTest {
             event.getEventType() == TradeRouteAuditEventType.TRADE_ROUTES_PURGED_ON_USER_DELETION)
         .singleElement()
         .satisfies(event -> assertThat(event.getDetails()).isEqualTo("savedRoutes=1 shares=1"));
+  }
+
+  /** Lets the other member open a share and save what they see as their own route. */
+  private SavedRouteSummary copyOf(SharedRouteSummary shared) {
+    return saved.save(
+        other,
+        new SavedRouteCreateRequest(
+            JobsForSaving.ended(jobs, other, contentOf(shared).getRoute()), "copy", null, null));
   }
 
   private RouteContent contentOf(SharedRouteSummary shared) {

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteStateResponse;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSwitch;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -45,9 +46,9 @@ public class TradeRouteStateController {
   private final TradeRouteSwitch tool;
 
   /**
-   * Reads the switch.
+   * Reads the switch and the limit the list of saved routes shows.
    *
-   * @return whether the route tool is switched on
+   * @return whether the route tool is switched on, and the limit
    */
   @GetMapping
   @Operation(summary = "Read whether the route tool is switched on.")
@@ -57,6 +58,6 @@ public class TradeRouteStateController {
     @ApiResponse(responseCode = "403", description = "The caller is no member.")
   })
   public TradeRouteStateResponse readTradeRouteState() {
-    return new TradeRouteStateResponse(tool.isEnabled());
+    return new TradeRouteStateResponse(tool.isEnabled(), SavedRouteService.MAX_PER_MEMBER);
   }
 }

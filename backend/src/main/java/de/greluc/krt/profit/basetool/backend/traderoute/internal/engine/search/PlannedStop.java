@@ -19,9 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingJob;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -54,5 +61,36 @@ public record PlannedStop(
    */
   public double loadingSeconds() {
     return ships.stream().mapToDouble(ShipHandling::seconds).max().orElse(0);
+  }
+
+  /**
+   * Collects how the ships load and unload.
+   *
+   * @return the modes, empty when nothing is moved
+   */
+  @NotNull
+  @Unmodifiable
+  public Set<LoadingMode> loadingModes() {
+    return ships.stream()
+        .flatMap(ShipHandling::jobs)
+        .map(LoadingJob::mode)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
+   * Adds up what the terminal asks for loading and unloading on its own.
+   *
+   * @return the whole aUEC, or {@code null} when no job has a fee
+   */
+  @Nullable
+  public Long autoLoadFee() {
+    DoubleSummaryStatistics fees =
+        ships.stream()
+            .flatMap(ShipHandling::jobs)
+            .map(LoadingJob::fee)
+            .filter(Objects::nonNull)
+            .mapToDouble(Double::doubleValue)
+            .summaryStatistics();
+    return fees.getCount() == 0 ? null : Math.round(fees.getSum());
   }
 }

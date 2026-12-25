@@ -108,7 +108,8 @@ public class RouteContent {
 
   /**
    * Copies the content for others than its member: every ship travels as its type with the values
-   * the snapshot counts with, and nothing leads to a hangar ship or a loadout (REQ-TRADE-087).
+   * the snapshot counts with and without its starting capital, and nothing leads to a hangar ship
+   * or a loadout (REQ-TRADE-087).
    *
    * @return the copy
    */

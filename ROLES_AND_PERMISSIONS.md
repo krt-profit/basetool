@@ -1258,9 +1258,11 @@ of the selection (ADR-0329, REQ-PUR-023).
 ### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
 
 > **Partly implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). Built so
-> far, without pages of their own: the switch with its state read, the data jobs, route jobs, the own
-> stop overheads, saved routes, shares and stop ratings. The other rows below are the target the implementing slices pin in the authorization golden
-> (`authorization-matrix.txt`, REQ-SEC-074).
+> far: the switch with its state read, the data jobs, the pages `/trade-routes`,
+> `/trade-routes/routes` and `/trade-routes/code/{code}` with route jobs, the own stop overheads, saved
+> routes and shares, and, without a page of their own, the stop ratings. The other rows below are the
+> target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,
+> REQ-SEC-074).
 
 The route tool (`/trade-routes/...`, group „Handel", and the exchange family
 `/exchange/v1/trade-routes/**`) is off until an admin sets `traderoutes.enabled` on
@@ -1531,6 +1533,7 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 | Materialien, Material-Übersicht, Profitberechnung (`/materials/**`, `/materials/profit-calculation`) | `isAuthenticated()`; profit calculation `KRT_MEMBER`/`ADMIN` | always |
 | Mein Inventar, Meine Blueprints (`/personal-inventory/**`), Ruf with both tabs „Mein Ruf“ · „Org-Einheit“ (`/reputation/**`) | `isAuthenticated()` | always, „Mein Ruf“ in the personal menu („Persönlich“) of the drawer’s user row; the tab „Org-Einheit“ through quick search |
 | Sternenkarte (`/starmap`, `/starmap/overview`, `/starmap/systems/{id}`, REQ-MAP-035) | `isAuthenticated()`; read-only | none yet |
+| Routenplaner, Routen (`/trade-routes`, `/trade-routes/routes`, `/trade-routes/code/{code}`, REQ-TRADE-165) | `KRT_MEMBER`/`ADMIN` while `traderoutes.enabled` is on; off = 404 | with the same gate: „Routenplaner" in the group „Handel", „Routen" through quick search |
 | Star-Citizen-Links (`/sc-links`, REQ-UI-025) | `isAuthenticated()`; read-only | always, as a link in the footer |
 | Leitung (`/organisation/leitung`) | `@officerSurfaceGate.canOpenLeitung()` (page and every write proxy) | tab „Leitung" of Meine Einheit, if `canOpenLeitung` |
 | Meine Einheit → Bank (`/org-unit-bank/**`) | member-or-above | link „Meine Einheit" in the Staffel group for `ADMIN`/`LOGISTICIAN`/`MISSION_MANAGER`/`KRT_MEMBER` |

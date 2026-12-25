@@ -143,7 +143,6 @@ Both open the alternatives of the editing section.
 
 **Enforced by:** `RouteDeviationsTest`
 
-
 #### REQ-TRADE-007 — The data basis is the current stock, without restock
 
 The engine uses the current stock and demand only (`scu_buy`; `scu_sell_stock` / `scu_sell`). It
@@ -383,7 +382,7 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 **Acceptance**
 
 - [x] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
-- [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
+- [x] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
 - [x] A loadout of another ship of the member is refused; another member's answers like one that does
   not exist.
 - [x] A type with explicit values counts with them; values outside the bounds, or on a hangar ship,
@@ -684,7 +683,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] A detoured leg shows the instruction, the sequence and the extra time.
+- [x] A detoured leg shows the instruction, the sequence and the extra time.
 
 #### REQ-TRADE-031 — Gateways are positioned by the distance chain; large ships may find a tunnel closed
 
@@ -957,9 +956,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 #### REQ-TRADE-041 — A job reports its progress and ends at completion, deadline or stop
 
 - A live-sync topic per member signals every status change; the page fetches the job state with
-  `krtFetch` and polls every 2 s while the socket is down. The backend that gives a computation up,
-  because its lease expired, signals that as well. One that died signals nothing: the page asks by
-  itself once the deadline of a job it shows as running has passed, and shows it as aborted.
+  `krtFetch`. While it shows an unfinished job, it also asks by itself 2 s after the last answer, so a
+  lost socket or a backend that died leaves no job running on the page: it shows it as aborted. The
+  backend that gives a computation up, because its lease expired, signals that as well.
 - A search publishes **intermediate results**: the first after the exact 2-stop pass, then each
   improvement, at most one per second; the page replaces the route in place. One that could not be
   stored is published with the next second unless a better one came.
@@ -972,7 +971,7 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [ ] A search cut by the deadline returns its best route with the hint.
 - [x] A stopped search keeps the best route found so far.
 - [x] A computation given up for its lease is signalled to the members who wait for it.
-- [ ] The page finds out by itself, after the deadline, that a job's backend died.
+- [x] The page finds out by itself, after the deadline, that a job's backend died.
 
 **Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `LocalRunTest`
 
@@ -1001,6 +1000,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   the next minute. Exchange clients have a daily cap of their own
   ([REQ-TXCH-009](trade-routes-exchange.md#req-txch-009--starting-a-route-job-is-a-computation-with-a-daily-cap)).
 - Each job runs single-threaded.
+- A waiting job says how many jobs run before it in its lane (`ahead`), as of the moment it was read; a
+  running one says how many intermediate results it published (`improvements`).
 
 **Acceptance**
 
@@ -1624,10 +1625,14 @@ label is in both message bundles. Phone means up to 768 px.
 
 - Page head: eyebrow "Handel", title "Routenplaner", ghost actions "Gespeicherte Routen" with the
   count and "Code öffnen"; no CTA in the head.
-- From 1025 px two columns: the request box (400 px, 340 px up to 1180 px) sticky beside the result.
+- From 1025 px two columns: the request box (400 px, 340 px up to 1280 px) sticky beside the result.
   Up to 1024 px the request box sits above the result, collapsed to a one-line summary with
   "Aufklappen".
 - Nothing scrolls sideways at any width.
+- `GET /api/v1/trade-routes/choices` gives the page what a request can name on the current data version,
+  with the limits of a request; `GET /api/v1/trade-routes/choices/ships` the ship types and the member's
+  hangar ships with their hold and drive, a ship that cannot fly with its reason. Both are the caller's
+  own view.
 
 **Acceptance**
 
@@ -1680,7 +1685,7 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] A `503` for the long slot shows the wait from `Retry-After`; a waiting long job shows its
+- [x] A `503` for the long slot shows the wait from `Retry-After`; a waiting long job shows its
   queue position.
 
 #### REQ-TRADE-075 — The result shows tabs, a route card, key figures and warnings
@@ -1702,7 +1707,7 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] Each warning kind appears exactly when its condition holds.
+- [x] Each warning kind appears exactly when its condition holds.
 
 #### REQ-TRADE-076 — The stop timeline shows each stop, its cargo and each leg
 
@@ -1757,7 +1762,7 @@ illegal commodity in the danger tint; "neu", "geändert", "gekürzt", "eingefüg
 **Acceptance**
 
 - [ ] The index shows from 6 stops on phones only; a tap brings the tile below the bar.
-- [ ] Each chip's accessible name carries its state and signal.
+- [x] Each chip's accessible name carries its state and signal.
 
 #### REQ-TRADE-079 — Stop sequences as text shorten by one rule
 
@@ -1812,7 +1817,8 @@ routes page and route pages below.
 - The person search (REQ-SEC-060) finds the name like any other text. A hit in the note names the
   member and leaves the text out, as with a loadout's note (REQ-LOADOUT-051).
 - At most **50 saved routes** per member, a named constant; saving at the limit is refused with a
-  hint.
+  hint. A merge of two accounts keeps the routes of both, also beyond 50; a new one is refused until
+  fewer than 50 are left.
 - Deleting asks first and is then immediate and final; the route's shares stay (REQ-TRADE-092).
 
 **Acceptance**
@@ -1867,9 +1873,29 @@ routes page and route pages below.
 - An avoided connection or system no longer in the system graph is passed over and named in a hint;
   the stored request keeps it until the route is updated. A leg whose detour changed shows its
   detour marker (REQ-TRADE-030) and the hint "Umleitung geändert".
+- The type that stands in for such a hangar ship may have left the pickers, as long as its hold and its
+  quantum drive are known. When either is not, the reason is named like any other.
 - A reference that is gone and has no such fallback, such as a terminal, a category or a drive, makes
   the route "nicht berechenbar" (REQ-TRADE-085). The opening still answers with a job; its result is
-  the old snapshot with the reason, so the route can be edited from there.
+  the old snapshot with the **reason**, so the route can be edited from there. The reason is always
+  given, as a code of its own per case, and the ship it concerns is marked:
+
+  | Code | Reason |
+  | --- | --- |
+  | `TRADE_ROUTE_UNKNOWN_REFERENCE` | an id names nothing any more; the result says which one |
+  | `TRADE_ROUTE_SHIP_NOT_OFFERED` | a chosen catalogue type left the pickers |
+  | `TRADE_ROUTE_SHIP_NO_SPACESHIP` | the vehicle is no spaceship |
+  | `TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE` | the ship has no quantum drive |
+  | `TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED` | the chosen drive is no longer offered |
+  | `TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING` | the chosen drive does not fit the ship |
+  | `TRADE_ROUTE_SHIP_CARGO_UNKNOWN` | the ship's hold is not known |
+  | `TRADE_ROUTE_SHIP_NO_CARGO` | the ship has no hold for cargo |
+  | `TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY` | the reserve is larger than the hold |
+  | `TRADE_ROUTE_DRIVE_UNKNOWN` | a drive is unknown under an objective that needs flight times, or on a stand-in that left the pickers |
+  | `TRADE_ROUTE_END_EXCLUDED` | the start or the end is excluded as well |
+  | `TRADE_ROUTE_TOO_MANY_TERMINALS` | the request names more terminals than the route has stops |
+
+  A new search or edit is refused with the same codes.
 - The opened route is a working state in the planner with the saved route as its source
   (REQ-TRADE-048).
 
@@ -1879,22 +1905,30 @@ routes page and route pages below.
 - [x] A deleted hangar ship is computed as its type with the marker.
 - [x] A deleted picked loadout falls back to the active one and says so.
 - [x] An avoidance gone from the graph yields a hint, and the stored request still holds it.
+- [x] Each case that keeps the route from being computed names its code.
+- [x] A hangar ship's type that only left the pickers still computes; one with an unknown drive or
+  hold names that.
 
 **Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipResolverTest`,
-`SavedRoutesControllerTest`
-
+`RouteRequestResolverTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
 
 - Profit, duration and aUEC/h always stand old beside new, absolute and in percent.
 - **Hard deviations** are marked at their stop: sold out (buy grade 1, sell grade 7, or the
   member's own mark in the working state, REQ-TRADE-006), a commodity no longer sellable as planned,
-  a terminal missing or disabled, a stop no longer reachable, a price stale or expired, stock or
-  demand no longer covering the planned quantity, a hangar ship gone.
+  a terminal missing or disabled, a stop no longer reachable, a price stale or expired, a trade the
+  request's own filters keep out, stock or demand no longer covering the planned quantity, a hangar
+  ship gone.
+- **Filtered out** covers the request's commodity, price-age and availability filters. Such a trade
+  still stands in the market and is named as filtered out, not as missing.
+- Stock and demand are compared with the amount of **one run**, the one the plan holds: an offer that is
+  shared over the planned runs covers a run with its share.
 - A purchase whose planned sale is no longer possible is marked at the stop that buys: its commodity
   is no longer sellable as planned. An unknown demand is no deviation.
-- **A hangar ship left with 0 SCU by its loadout**, or with less than its reserve, is a hard deviation of the whole route: the old
-  snapshot stays, the route is "nicht berechenbar", and the ship does not drop out of its convoy.
+- **A hangar ship left with 0 SCU by its loadout**, or with less than its reserve, is a hard deviation
+  of the whole route: the old snapshot stays, the route is "nicht berechenbar", and the ship does not
+  drop out of its convoy. A ship that cannot fly for another reason (REQ-TRADE-084) is one as well.
 - A **price change** is highlighted from 10 % (`traderoute.deviation.price-change-percent`); a
   smaller one shows as numbers only.
 - New cargo lines, passed-over avoidances and changed detours are hints.
@@ -1905,9 +1939,10 @@ routes page and route pages below.
 
 - [x] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
 - [x] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+- [x] A trade the member's own filters keep out is named as filtered out.
+- [x] An offer that covers one run of the plan is no deviation.
 
 **Enforced by:** `RouteDeviationsTest`, `RouteReopeningTest`
-
 
 #### REQ-TRADE-086 — Opening refreshes a saved route's snapshot unless its content changed meanwhile
 
@@ -1934,7 +1969,6 @@ routes page and route pages below.
 
 **Enforced by:** `RouteReopeningTest`, `SavedRouteServiceTest`
 
-
 ### Shared routes
 
 Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md).
@@ -1950,6 +1984,8 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - Each ship travels as its type with its effective drive (REQ-TRADE-019) and its capacity
   (REQ-TRADE-018) as explicit values, crafted ones included, never as a hangar ship and never with
   the id, name, notes, acquisition or link of a loadout.
+- The **starting capital** stays with the sharer. The frozen stops and amounts stay as they are; a
+  recipient plans without a money limit until they enter their own amount, and the field is empty.
 - The content comes from a job result or a stored source, as in REQ-TRADE-080.
 - A member under a sharing ban (REQ-LOADOUT-042) cannot share; the page says why.
 
@@ -1958,6 +1994,7 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - [x] A share made from a convoy with a hangar ship holds only types with their effective values.
 - [x] Updating or deleting the source leaves the share unchanged.
 - [x] A recipient's response carries no sharer, note or hangar ship.
+- [x] A recipient's response carries no starting capital, whatever the share was made from.
 
 The backend shares a job result or a saved route (`POST /api/v1/trade-routes/shared`); unit and
 mission routes join with their sections. The refusal of a member under a sharing ban comes with the ban
@@ -2087,8 +2124,9 @@ Recorded in
   REQ-TRADE-082.
 - Its source is a computed result or a saved, shared or mission route ("Für Einheit"). Changing or
   deleting the source, or the contributor leaving the unit, leaves it as it is.
-- Its ship list holds types with their effective values, as a share does (REQ-TRADE-087); "Mit
-  meinem Schiff berechnen" sits beside it.
+- Its ship list holds types with their effective values and no starting capital, as a share does
+  (REQ-TRADE-087); "Mit meinem Schiff berechnen" sits beside it. A mission route keeps the starting
+  capital, because the mission's manager sets it there.
 - At most **100 unit routes** per org unit, a named constant; saving at the limit is refused with a
   hint.
 
@@ -2096,6 +2134,7 @@ Recorded in
 
 - [ ] A unit route made from a saved route with a hangar ship holds its type with the effective
   values.
+- [ ] A unit route carries no starting capital of its contributor.
 - [ ] The 101st unit route of a unit is refused.
 
 #### REQ-TRADE-094 — A unit route belongs to one org unit and is seen down the cascade
@@ -2380,7 +2419,7 @@ in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] Each deviation kind lands in its group of the box and on its timeline line.
+- [x] Each deviation kind lands in its group of the box and on its timeline line.
 
 #### REQ-TRADE-110 — An opened route's actions follow its source
 
@@ -2520,9 +2559,11 @@ spec).
   No surface shows the origin; it finds the reports of a misbehaving client.
 - A member reports the same object and scale as often as they visit. A second report of the same
   member on the same object, scale and side on the same **UTC calendar day** replaces the first: an
-  upsert on that key, so two concurrent reports of one member end as one row.
+  upsert on that key, so two concurrent reports of one member end as one row. What the replaced report
+  counted at the last full hour goes on counting until the next one (REQ-TRADE-127).
 - A member reports at most 60 times an hour on the web (`traderoute.ratings.report-budget`); beyond
-  it `429` with `Retry-After`. A client's reports count against the exchange write quota.
+  it `429` with `Retry-After`. A report that is refused, for example for an unknown object, counts
+  against that budget as well. A client's reports count against the exchange write quota.
 - Reports go with the account (`ON DELETE CASCADE` to `app_user`, REQ-DATA-008) and with their
   object: a deleted place, terminal or commodity takes its reports with it. A hidden terminal keeps
   its reports until they end.
@@ -2574,10 +2615,12 @@ spec).
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
   The new aggregate follows with the next data version.
 - A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
+- The open list "Meine Meldungen" of each member who loses a report follows without a reload.
 
 **Acceptance**
 
 - [x] A reset removes exactly the reports of its object and scale.
+- [x] A reset tells each member whose list loses a report, once, and nobody else.
 - [ ] A non-admin sees no reset and is refused by the backend.
 
 **Enforced by:** `StopRatingServiceTest`, `StopRatingsControllerTest`
@@ -2658,9 +2701,10 @@ spec).
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
 - Danger and bugs: the mean with one decimal, the member count and the age of the newest report
-  ("3,4 · 5 Mitglieder · vor 2 Tagen"); the detail shows the distribution over the five steps.
+  ("3,4 · 5 Mitglieder · vor 2 Tagen"); the detail shows the distribution over the five steps in
+  whole percent.
 - Availability: the reliability in percent with the member count and age; the detail shows the
-  three shares as a stacked bar.
+  three shares as a stacked bar, in whole percent.
 
 **Acceptance**
 
@@ -2671,8 +2715,11 @@ spec).
 #### REQ-TRADE-127 — Aggregates are built hourly into the data version
 
 - The aggregates stand for the last full hour, so every replica gets the same ones, and belong to
-  the data version
-  (REQ-TRADE-043), so routes, the stop ratings page and the result cache see the same values.
+  the data version (REQ-TRADE-043), so routes, the stop ratings page and the result cache see the same
+  values. A build follows within a quarter of an hour, so a report enters them after about 1 h 16 min
+  at the latest.
+- A report that replaces one of the same day enters at the next full hour. Until then the value that
+  counted at the last one stays in place with its time, so a correction takes no vote away.
 - A member's own new report shows at once beside the aggregate as "deine Meldung"; it enters the
   aggregate with the next build. A route result carries the aggregates of its data version at every
   stop and trade.
@@ -2680,12 +2727,15 @@ spec).
 **Acceptance**
 
 - [x] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
+- [x] Correcting a report on the same day leaves the aggregates of the hour as they are, member count
+  included.
 
 **Enforced by:** `StopRatingServiceTest`, `RouteDataKeeperTest`
 
 #### REQ-TRADE-128 — Rating thresholds exclude by place, terminal or commodity side
 
-- "Höchstens Gefahr X" and "höchstens Bugs Y" from 1 to 4.5 in half steps, compared with the mean;
+- "Höchstens Gefahr X" and "höchstens Bugs Y" from 1 to 4.5 in half steps, compared with the mean
+  **as shown**, rounded to one decimal;
   "mindestens Verfügbarkeit Z" from 10 % to 90 % in steps of 10 %. All off by default (REQ-TRADE-026).
 - A threshold applies only to an aggregate at or above its minimum count (REQ-TRADE-125).
 - Danger excludes every terminal of the place, bugs the terminal, availability that commodity on
@@ -3267,7 +3317,8 @@ On top of REQ-TRADE-165:
 - `traderoutes.enabled` is a runtime system setting on the pattern of `supply.enabled`
   ([ADR-0253](../adr/0253-material-supply-and-purchasing-are-two-modules.md)), **off by default**,
   with its own version; no migration turns it on.
-- The state read `GET /api/v1/trade-routes/state` answers whatever the switch.
+- The state read `GET /api/v1/trade-routes/state` answers whatever the switch. It also carries how
+  many saved routes a member may keep (REQ-TRADE-080), for the list of saved routes.
 - An admin flips it on the page "Handelsrouten" (`/admin/trade-routes`, group "Betrieb", `ADMIN`):
   the switch "Handelsrouten einschalten" with what off means and the current state, CTA
   "Speichern"; switching off asks first in the confirm dialog that names the consequence. Below, the
@@ -3366,7 +3417,7 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 
 - [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
 - [ ] A saved-route write from a client records its event with the client id.
-- [ ] A cleanup run that deleted nothing records no event.
+- [x] A cleanup run that deleted nothing records no event.
 - [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
 

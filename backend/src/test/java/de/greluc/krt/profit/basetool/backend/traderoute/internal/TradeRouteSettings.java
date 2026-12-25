@@ -47,7 +47,7 @@ public final class TradeRouteSettings {
   public static TradeRouteProperties withLimits(int search, int route) {
     TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
     return new TradeRouteProperties(
-        new TradeRouteProperties.Limits(search, route),
+        new TradeRouteProperties.StopLimits(search, route),
         defaults.availability(),
         defaults.snapshot(),
         defaults.time(),

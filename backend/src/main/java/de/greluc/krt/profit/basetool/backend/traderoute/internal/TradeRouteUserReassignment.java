@@ -27,9 +27,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The trade-route module's part of the account merge: the saved and the shared routes follow the
- * member; the stop overheads stay with the source account, so the surviving account keeps its own
- * (REQ-SEC-046).
+ * The trade-route module's part of the account merge: the saved routes, the shared routes and the
+ * stop reports follow the member, of two reports on one object and day only one; the stop overheads
+ * stay with the source account, so the surviving account keeps its own (REQ-SEC-046).
  */
 @Component
 class TradeRouteUserReassignment extends OwnedRowsReassignment {

@@ -23,8 +23,10 @@ import static de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.Edi
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
@@ -32,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
@@ -43,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShipDeviation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStopDeviation;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
@@ -67,6 +71,8 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /** What opening a stored route computes, compares and stores (REQ-TRADE-084 to REQ-TRADE-086). */
 class RouteReopeningTest {
@@ -165,6 +171,8 @@ class RouteReopeningTest {
     assertThat(result.routes()).containsExactly(stored.content().getRoute());
     assertThat(result.dataVersion()).isEqualTo("before");
     assertThat(result.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE);
+    assertThat(result.unknownReference())
+        .isEqualTo(new UnknownRouteReference("/edit/stops", RouteWorld.id("B")));
     assertThat(deviationsOf(opened).computable()).isFalse();
     assertThat(deviationsOf(opened).stops())
         .filteredOn(stop -> stop.obstacle() != null)
@@ -188,6 +196,78 @@ class RouteReopeningTest {
         .satisfies(ship ->
             assertThat(ship.kinds()).containsExactly(TradeRouteShipDeviation.Kind.NO_CARGO_SPACE));
     assertThat(refreshed).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = TradeRouteProblemCode.class,
+      names = {
+        "TRADE_ROUTE_SHIP_NOT_OFFERED",
+        "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE",
+        "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED",
+        "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING",
+        "TRADE_ROUTE_SHIP_CARGO_UNKNOWN",
+        "TRADE_ROUTE_SHIP_NO_CARGO",
+        "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY"
+      })
+  void aShipThatCannotFlyAnyMoreIsNamedWithTheReason(TradeRouteProblemCode code) {
+    RouteShipResolver fleet = mock(RouteShipResolver.class);
+    when(fleet.ownedShips(any(), any())).thenReturn(Set.of(HANGAR_SHIP));
+    when(fleet.resolve(any(), any(), any()))
+        .thenThrow(TradeRouteProblemException.ship(code, "refused", 0));
+
+    ReopenedRoute opened = open(market(150), fleet);
+
+    assertThat(opened.state()).isEqualTo(ReopenedRoute.State.NOT_COMPUTABLE);
+    assertThat(Objects.requireNonNull(opened.job().result()).refusal()).isEqualTo(code);
+    assertThat(deviationsOf(opened).ships())
+        .singleElement()
+        .returns(Set.of(TradeRouteShipDeviation.Kind.NOT_USABLE), TradeRouteShipDeviation::kinds);
+  }
+
+  @Test
+  void aChosenDriveThatIsGoneIsNamedWithItsId() {
+    UnknownRouteReference drive = new UnknownRouteReference("/ships/0/quantumDriveId", DRIVE);
+    RouteShipResolver fleet = mock(RouteShipResolver.class);
+    when(fleet.ownedShips(any(), any())).thenReturn(Set.of(HANGAR_SHIP));
+    when(fleet.resolve(any(), any(), any()))
+        .thenThrow(
+            TradeRouteProblemException.unknownReference("gone", drive.pointer(), drive.id()));
+
+    ReopenedRoute opened = open(market(150), fleet);
+
+    assertThat(Objects.requireNonNull(opened.job().result()))
+        .returns(TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE, TradeRouteResult::refusal)
+        .returns(drive, TradeRouteResult::unknownReference);
+  }
+
+  @Test
+  void anUnknownDriveUnderATimedObjectiveIsNamed() {
+    RouteContent content = stored.content();
+    stored =
+        new StoredRoute(
+            stored.id(),
+            7,
+            new RouteContent(
+                content.getRequest().withObjective(RouteObjective.PROFIT_PER_HOUR),
+                content.getShips(),
+                content.getRoute(),
+                "before"));
+    RouteWorld today = market(150).withoutDrives();
+
+    ReopenedRoute opened = open(today, true);
+
+    assertThat(Objects.requireNonNull(opened.job().result()).refusal())
+        .isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_DRIVE_UNKNOWN);
+  }
+
+  @Test
+  void onlyTheEntryOfTheLostHangarShipStandsIn() {
+    RouteShipResolver fleet = fleet(market(150), false);
+
+    open(market(150), fleet);
+
+    verify(fleet).resolve(any(), any(), eq(Set.of(0)));
   }
 
   @Test
@@ -283,6 +363,8 @@ class RouteReopeningTest {
         task.request(),
         task.ships(),
         task.vanished(),
+        0,
+        0,
         outcome.result());
   }
 

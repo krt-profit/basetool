@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.frontend.navigation.web.NavigationPreferenc
 import de.greluc.krt.profit.basetool.frontend.navigation.web.NavigationPreferencesReader;
 import de.greluc.krt.profit.basetool.frontend.purchasing.web.PurchasingFeatureState;
 import de.greluc.krt.profit.basetool.frontend.supply.web.SupplyFeatureState;
+import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteFeatureState;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -65,6 +66,7 @@ class SessionLossOnlyGuardConfinementTest {
               OrgUnitContextAdvice.class,
               SupplyFeatureState.class,
               PurchasingFeatureState.class,
+              TradeRouteFeatureState.class,
               NavigationPreferencesLoader.class,
               NavigationPreferencesReader.class)
           .map(Class::getName)

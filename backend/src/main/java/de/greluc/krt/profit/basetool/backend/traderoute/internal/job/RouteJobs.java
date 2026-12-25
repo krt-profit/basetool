@@ -186,7 +186,7 @@ public class RouteJobs {
   private Started begin(@NotNull RouteTask task, @NotNull JobOwner owner) {
     JobLane.Place place = lanes.take(LaneKind.of(task.kind(), task.stops()), owner);
     try {
-      RouteRun run = RouteRun.queued(task.currentUntil());
+      RouteRun run = RouteRun.queued(task.currentUntil(), place.ahead());
       JobTicket ticket = ticket(task, owner, run);
       store.lease(run.id());
       store.save(run);

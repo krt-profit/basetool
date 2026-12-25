@@ -38,7 +38,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
@@ -139,7 +138,8 @@ class RouteShipResolverTest {
             new OutfitCargo.Amount(240.5, List.of(0.125, 1.0, 32.0)),
             List.of()));
 
-    FlyingShip ship = resolver.resolve(List.of(stored(shipId, loadout)), MEMBER).getFirst();
+    FlyingShip ship =
+        resolver.resolve(List.of(stored(shipId, loadout)), MEMBER, Set.of()).getFirst();
 
     assertThat(ship.ship()).isEqualTo(new RouteShip(type.getId(), 240, null, true, List.of(1, 32)));
     assertThat(ship.drive()).isEqualTo(TestDrives.BEACON);
@@ -158,7 +158,8 @@ class RouteShipResolverTest {
     resolver.resolve(
         List.of(
             fromHangar(preset), new RouteShipEntry(null, null, factory, null, 0, null, none, null)),
-        MEMBER);
+        MEMBER,
+        Set.of());
 
     verify(outfits)
         .read(Map.of(preset, new LoadoutChoice.Active(), factory, new LoadoutChoice.Default()));
@@ -172,7 +173,7 @@ class RouteShipResolverTest {
     when(storedLoadouts.shipsOf(Set.of(foreign), MEMBER))
         .thenReturn(Map.of(foreign, UUID.randomUUID()));
 
-    assertThatThrownBy(() -> resolver.resolve(List.of(stored(shipId, foreign)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(stored(shipId, foreign)), MEMBER, Set.of()))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/loadout/loadoutId", foreign))
         .hasMessage("error.traderoute.unknown.loadout");
     verify(outfits, never()).read(any());
@@ -185,7 +186,7 @@ class RouteShipResolverTest {
     UUID loadout = UUID.randomUUID();
     lenient().when(storedLoadouts.shipsOf(any(), any())).thenReturn(Map.of(loadout, foreign));
 
-    assertThatThrownBy(() -> resolver.resolve(List.of(stored(foreign, loadout)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(stored(foreign, loadout)), MEMBER, Set.of()))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/hangarShipId", foreign));
     verifyNoInteractions(storedLoadouts, outfits);
   }
@@ -218,8 +219,8 @@ class RouteShipResolverTest {
     UUID shipId = hangarShip(MEMBER);
     outfit(shipId, carrying(new OutfitCargo.Amount(0, List.of())));
 
-    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
-        .isInstanceOf(BadRequestException.class)
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER, Set.of()))
+        .isInstanceOf(TradeRouteProblemException.class)
         .hasMessage("error.traderoute.ship.noCargoInLoadout");
   }
 
@@ -238,7 +239,7 @@ class RouteShipResolverTest {
     RouteShipValues values =
         new RouteShipValues(72, List.of(1, 8), true, RouteShipDrive.of(crafted));
 
-    FlyingShip ship = resolver.resolve(List.of(copied(values, null)), MEMBER).getFirst();
+    FlyingShip ship = resolver.resolve(List.of(copied(values, null)), MEMBER, Set.of()).getFirst();
 
     assertThat(ship.ship()).isEqualTo(new RouteShip(type.getId(), 62, null, true, List.of(1, 8)));
     assertThat(ship.known()).isEqualTo(crafted);
@@ -252,9 +253,13 @@ class RouteShipResolverTest {
   void theDriveOfACopiedShip() {
     RouteShipValues values = new RouteShipValues(72, List.of(), false, null);
 
-    assertThat(resolver.resolve(List.of(copied(values, null)), MEMBER).getFirst().known()).isNull();
+    assertThat(resolver.resolve(List.of(copied(values, null)), MEMBER, Set.of()).getFirst().known())
+        .isNull();
     assertThat(
-            resolver.resolve(List.of(copied(values, UUID.randomUUID())), MEMBER).getFirst().known())
+            resolver
+                .resolve(List.of(copied(values, UUID.randomUUID())), MEMBER, Set.of())
+                .getFirst()
+                .known())
         .isEqualTo(KNOWN);
   }
 
@@ -310,7 +315,7 @@ class RouteShipResolverTest {
         .isEqualTo(new RouteShip(type.getId(), CAPACITY, null, true, List.of(1, 8)));
     assertThat(
             resolver
-                .resolve(List.of(fromHangar(shipId)), MEMBER)
+                .resolve(List.of(fromHangar(shipId)), MEMBER, Set.of())
                 .getFirst()
                 .described()
                 .values()
@@ -322,11 +327,12 @@ class RouteShipResolverTest {
   @DisplayName("a capacity nothing states is refused as unknown, not as missing")
   void anUnknownCapacityIsRefusedAsUnknown() {
     type.setScu(null);
-    refuses("error.traderoute.ship.cargoUnknown");
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_CARGO_UNKNOWN, "error.traderoute.ship.cargoUnknown");
 
     UUID shipId = hangarShip(MEMBER);
     outfit(shipId, carrying(new OutfitCargo.Unknown()));
-    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER, Set.of()))
         .hasMessage("error.traderoute.ship.cargoUnknown");
   }
 
@@ -335,7 +341,7 @@ class RouteShipResolverTest {
   void aHoldThatTakesNoContainerIsNone() {
     UUID shipId = hangarShip(MEMBER);
     outfit(shipId, carrying(new OutfitCargo.Amount(20, List.of(0.125))));
-    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(shipId)), MEMBER, Set.of()))
         .hasMessage("error.traderoute.ship.noCargoInLoadout");
 
     outfit(shipId, carrying(new OutfitCargo.Amount(20, null)));
@@ -349,7 +355,7 @@ class RouteShipResolverTest {
     outfit(shipId, carrying(new OutfitCargo.Amount(20, null)));
 
     assertThat(ships(reserving(shipId, 20)).getFirst().plannedScu()).isZero();
-    assertThatThrownBy(() -> resolver.resolve(List.of(reserving(shipId, 21)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(reserving(shipId, 21)), MEMBER, Set.of()))
         .hasMessage("error.traderoute.ship.reserveAboveCapacity");
   }
 
@@ -375,13 +381,13 @@ class RouteShipResolverTest {
 
     assertThat(loadoutOf(fromHangar(shipId)).standIns()).containsExactly(drive, module, former);
     assertThat(loadoutOf(choosing).standIns()).containsExactly(module, former);
-    assertThat(resolver.resolve(List.of(choosing), MEMBER).getFirst().drive())
+    assertThat(resolver.resolve(List.of(choosing), MEMBER, Set.of()).getFirst().drive())
         .isEqualTo(TestDrives.TS_2);
   }
 
   private RouteJobLoadout loadoutOf(RouteShipEntry entry) {
     return Objects.requireNonNull(
-        resolver.resolve(List.of(entry), MEMBER).getFirst().described().loadout());
+        resolver.resolve(List.of(entry), MEMBER, Set.of()).getFirst().described().loadout());
   }
 
   private void outfit(UUID shipId, ShipOutfit outfit) {
@@ -427,7 +433,8 @@ class RouteShipResolverTest {
 
     resolver.resolve(
         List.of(ofType(type.getId(), null), ofType(type.getId(), null), fromHangar(shipId)),
-        MEMBER);
+        MEMBER,
+        Set.of());
 
     verify(quantumDrives).supportOf(type);
   }
@@ -452,10 +459,10 @@ class RouteShipResolverTest {
     UUID foreign = hangarShip(UUID.randomUUID());
     UUID missing = UUID.randomUUID();
 
-    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(foreign)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(foreign)), MEMBER, Set.of()))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/hangarShipId", foreign))
         .hasMessage("error.traderoute.unknown.hangarShip");
-    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(missing)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(fromHangar(missing)), MEMBER, Set.of()))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/hangarShipId", missing))
         .hasMessage("error.traderoute.unknown.hangarShip");
   }
@@ -466,7 +473,7 @@ class RouteShipResolverTest {
     UUID missing = UUID.randomUUID();
     when(shipTypes.findById(missing)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> resolver.resolve(List.of(ofType(missing, null)), MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(List.of(ofType(missing, null)), MEMBER, Set.of()))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/0/shipTypeId", missing))
         .hasMessage("error.traderoute.unknown.shipType");
   }
@@ -476,7 +483,43 @@ class RouteShipResolverTest {
   void aHiddenTypeIsRefused() {
     type.setHidden(true);
 
-    refuses("error.traderoute.ship.notOffered");
+    refuses(TradeRouteProblemCode.TRADE_ROUTE_SHIP_NOT_OFFERED, "error.traderoute.ship.notOffered");
+  }
+
+  @Test
+  @DisplayName(
+      "a type standing in for a lost hangar ship flies on when only the pickers dropped it")
+  void aHiddenTypeStandsInWhileItsValuesAreKnown() {
+    type.setHidden(true);
+
+    assertThat(standingIn()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("a stand-in that left the pickers is refused for what is unknown about it")
+  void aHiddenStandInIsRefusedForWhatIsUnknown() {
+    type.setHidden(true);
+    drives(_ -> UNKNOWN);
+    refusesStandIn(TradeRouteProblemCode.TRADE_ROUTE_DRIVE_UNKNOWN);
+
+    type.setHidden(false);
+    assertThat(standingIn()).hasSize(1);
+
+    type.setHidden(true);
+    drives(_ -> KNOWN);
+    type.setScu(null);
+    refusesStandIn(TradeRouteProblemCode.TRADE_ROUTE_SHIP_CARGO_UNKNOWN);
+  }
+
+  private List<FlyingShip> standingIn() {
+    return resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER, Set.of(0));
+  }
+
+  private void refusesStandIn(TradeRouteProblemCode code) {
+    assertThatThrownBy(this::standingIn)
+        .isInstanceOfSatisfying(
+            TradeRouteProblemException.class,
+            problem -> assertThat(problem.getProblemCode()).isEqualTo(code));
   }
 
   @ParameterizedTest
@@ -485,7 +528,8 @@ class RouteShipResolverTest {
   void anotherVehicleIsRefused(ShipVehicleKind kind) {
     type.setVehicleKind(kind);
 
-    refuses("error.traderoute.ship.noSpaceship");
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_SPACESHIP, "error.traderoute.ship.noSpaceship");
   }
 
   @Test
@@ -493,21 +537,23 @@ class RouteShipResolverTest {
   void aTypeWithoutAQuantumDriveIsRefused() {
     when(quantumDrives.supportOf(type)).thenReturn(QuantumDriveSupport.NONE);
 
-    refuses("error.traderoute.ship.noQuantumDrive");
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE,
+        "error.traderoute.ship.noQuantumDrive");
   }
 
   @Test
   @DisplayName("a type without cargo space, or with an ore hold only, is refused")
   void aTypeWithoutCargoSpaceIsRefused() {
     type.setScu(BigDecimal.ZERO);
-    refuses("error.traderoute.ship.noCargo");
+    refuses(TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_CARGO, "error.traderoute.ship.noCargo");
 
     type.setScu(new BigDecimal("32"));
     type.setIsMining(true);
-    refuses("error.traderoute.ship.noCargo");
+    refuses(TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_CARGO, "error.traderoute.ship.noCargo");
 
     type.setIsCargo(true);
-    assertThat(resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER)).hasSize(1);
+    assertThat(resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER, Set.of())).hasSize(1);
   }
 
   @Test
@@ -539,7 +585,7 @@ class RouteShipResolverTest {
     type.setFreightScu(BigDecimal.ZERO);
     type.setFreightComplete(true);
 
-    refuses("error.traderoute.ship.noCargo");
+    refuses(TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_CARGO, "error.traderoute.ship.noCargo");
   }
 
   @Test
@@ -551,8 +597,8 @@ class RouteShipResolverTest {
         new RouteShipEntry(type.getId(), null, null, null, CAPACITY + 1, null, null, null);
 
     assertThat(ships(all).getFirst().plannedScu()).isZero();
-    assertThatThrownBy(() -> resolver.resolve(List.of(more), MEMBER))
-        .isInstanceOf(BadRequestException.class)
+    assertThatThrownBy(() -> resolver.resolve(List.of(more), MEMBER, Set.of()))
+        .isInstanceOf(TradeRouteProblemException.class)
         .hasMessage("error.traderoute.ship.reserveAboveCapacity");
   }
 
@@ -567,7 +613,8 @@ class RouteShipResolverTest {
     List<FlyingShip> ships =
         resolver.resolve(
             List.of(ofType(type.getId(), null), ofType(type.getId(), drive), fromHangar(shipId)),
-            MEMBER);
+            MEMBER,
+            Set.of());
 
     assertThat(ships)
         .extracting(ship -> ship.ship().driveKnown())
@@ -597,11 +644,19 @@ class RouteShipResolverTest {
   @DisplayName("a ship carries its landing pad size, an unreadable one counts as unknown")
   void aShipCarriesItsSize() {
     type.setPadType("L");
-    assertThat(resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER).getFirst().size())
+    assertThat(
+            resolver
+                .resolve(List.of(ofType(type.getId(), null)), MEMBER, Set.of())
+                .getFirst()
+                .size())
         .isEqualTo(LandingPadSize.L);
 
     type.setPadType("huge");
-    assertThat(resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER).getFirst().size())
+    assertThat(
+            resolver
+                .resolve(List.of(ofType(type.getId(), null)), MEMBER, Set.of())
+                .getFirst()
+                .size())
         .isNull();
   }
 
@@ -610,7 +665,9 @@ class RouteShipResolverTest {
   void aDriveThatDoesNotFitIsRefused() {
     drives(_ -> new ShipDrive.Refused(DriveRefusal.DOES_NOT_FIT));
 
-    refuses("error.traderoute.ship.driveDoesNotFit");
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING,
+        "error.traderoute.ship.driveDoesNotFit");
   }
 
   @Test
@@ -618,7 +675,9 @@ class RouteShipResolverTest {
   void aWithdrawnDriveIsRefused() {
     drives(_ -> new ShipDrive.Refused(DriveRefusal.NOT_OFFERED));
 
-    refuses("error.traderoute.ship.driveNotOffered");
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED,
+        "error.traderoute.ship.driveNotOffered");
   }
 
   @Test
@@ -631,7 +690,7 @@ class RouteShipResolverTest {
             : new ShipDrive.Refused(DriveRefusal.NO_QUANTUM_DRIVE));
     List<RouteShipEntry> entries = List.of(ofType(type.getId(), null), ofType(type.getId(), item));
 
-    assertThatThrownBy(() -> resolver.resolve(entries, MEMBER))
+    assertThatThrownBy(() -> resolver.resolve(entries, MEMBER, Set.of()))
         .satisfies(thrown -> isUnknownReference(thrown, "/ships/1/quantumDriveId", item))
         .hasMessage("error.traderoute.unknown.quantumDrive");
   }
@@ -649,14 +708,21 @@ class RouteShipResolverTest {
   }
 
   private List<RouteShip> ships(RouteShipEntry entry) {
-    return resolver.resolve(List.of(entry), MEMBER).stream().map(FlyingShip::ship).toList();
+    return resolver.resolve(List.of(entry), MEMBER, Set.of()).stream()
+        .map(FlyingShip::ship)
+        .toList();
   }
 
-  private void refuses(String messageKey) {
+  private void refuses(TradeRouteProblemCode code, String messageKey) {
     RouteShipEntry entry = ofType(type.getId(), null);
 
-    assertThatThrownBy(() -> resolver.resolve(List.of(entry), MEMBER))
-        .isInstanceOf(BadRequestException.class)
+    assertThatThrownBy(() -> resolver.resolve(List.of(entry), MEMBER, Set.of()))
+        .isInstanceOfSatisfying(
+            TradeRouteProblemException.class,
+            problem -> {
+              assertThat(problem.getProblemCode()).isEqualTo(code);
+              assertThat(problem.getShipEntry()).isZero();
+            })
         .hasMessage(messageKey);
   }
 

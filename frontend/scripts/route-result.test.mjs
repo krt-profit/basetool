@@ -1,0 +1,275 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests of the shown route (REQ-TRADE-075 to REQ-TRADE-078, REQ-TRADE-109): tabs, key figures,
+ * warnings, timeline, stop index and deviations.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CHOICES, job, leg, load, route, SHIPS, stop, trade } from './route-harness.mjs';
+
+const {
+    RouteChoices,
+    aboard,
+    currentStop,
+    deviationGroups,
+    keyFigures,
+    routeCard,
+    routeTabs,
+    signalOf,
+    stopIndex,
+    timeline,
+    warningsOf,
+} = load(
+    ['route-choices', 'route-result', 'route-stop-index'],
+    [
+        'RouteChoices',
+        'aboard',
+        'currentStop',
+        'deviationGroups',
+        'keyFigures',
+        'routeCard',
+        'routeTabs',
+        'signalOf',
+        'stopIndex',
+        'timeline',
+        'warningsOf',
+    ],
+);
+
+const choices = new RouteChoices(CHOICES, SHIPS);
+
+const plain = () => route([stop('a', [trade('PURCHASE')]), stop('b', [trade('SALE')])]);
+const kinds = (shown, extra = {}) =>
+    warningsOf(shown, job([shown], extra), choices).map(({ kind }) => kind);
+
+test('a single route has no tabs, several name the best and number the others', () => {
+    assert.equal(routeTabs([plain()], 0), null);
+    const tabs = String(routeTabs([plain(), plain()], 1));
+
+    assert.match(tabs, /tab\.best/);
+    assert.match(tabs, /tab\.other&lt;1/);
+    assert.match(tabs, /aria-selected="true"[^>]*data-route-tab="1"/);
+});
+
+test('a plain route has no warning', () => {
+    assert.deepEqual(kinds(plain()), []);
+});
+
+test('each warning appears exactly when its condition holds', () => {
+    const [buy, sell] = plain().stops;
+    const withStops = (...stops) => route(stops);
+    const danger = (value, conclusive) => ({ ...sell, danger: { value, conclusive, members: 3 } });
+    const cases = {
+        detour: route([buy, sell], { legs: [leg({ detour: { extraSeconds: 90, closed: [] } })] }),
+        danger: withStops(buy, danger(3.5, true)),
+        demand: withStops(buy, { ...sell, trades: [trade('SALE', { offeredScu: null })] }),
+        stale: withStops({ ...buy, trades: [trade('PURCHASE', { age: 'STALE' })] }, sell),
+        care: withStops({ ...buy, trades: [trade('PURCHASE', { commodityId: 'spice' })] }, sell),
+        estimated: withStops({ ...buy, estimates: ['MISSING_BOX_SIZES'] }, sell),
+        marks: route([buy, sell], { marks: [{ terminalId: 'a' }] }),
+        forced: route([buy, sell], { missingForcedTerminalIds: ['c'] }),
+    };
+
+    for (const [kind, shown] of Object.entries(cases)) assert.deepEqual(kinds(shown), [kind]);
+    assert.deepEqual(kinds(withStops(buy, danger(3.4, true))), []);
+    assert.deepEqual(kinds(withStops(buy, danger(5, false))), []);
+    assert.deepEqual(kinds(plain(), { status: 'DEADLINE' }), ['cut']);
+    assert.deepEqual(kinds(plain(), { status: 'STOPPED' }), ['cut']);
+});
+
+test('the tile of the objective is accented and an estimate is marked', () => {
+    const figures = (objective, extra = {}) =>
+        String(
+            keyFigures({
+                route: route(plain().stops, extra),
+                job: job([], { request: { objective } }),
+                choices,
+            }),
+        );
+
+    assert.match(figures('MAX_PROFIT'), /route-figure--about" data-figure="profit"/);
+    assert.match(figures('FASTEST'), /route-figure--about" data-figure="duration"/);
+    assert.match(figures('FASTEST', { estimated: true }), /≈ 15 min/);
+    assert.match(figures('FASTEST', { seconds: null }), /duration\.unknown/);
+});
+
+test('a convoy adds a table per ship with its total, a single ship none', () => {
+    const share = { capital: 1, revenue: 2, profit: 1, profitPerHour: 1 };
+    const convoy = route(plain().stops, { ships: [share, share] });
+    const card = (shown, ships) =>
+        String(routeCard({ route: shown, job: job([shown], { ships }), choices }, []));
+
+    assert.match(
+        card(convoy, [{ shipTypeId: 'cutlass' }, { shipTypeId: 'cutlass' }]),
+        /convoy\.total/,
+    );
+    assert.doesNotMatch(card(plain(), [{ shipTypeId: 'cutlass' }]), /convoy\.total/);
+});
+
+test('the cargo aboard follows purchases and sales', () => {
+    const shown = route([
+        stop('a', [trade('PURCHASE', { scu: 40 })]),
+        stop('b', [trade('SALE', { scu: 30 }), trade('PURCHASE', { scu: 5 })]),
+        stop('c', [trade('SALE', { scu: 15 })]),
+    ]);
+
+    assert.deepEqual([...aboard(shown)], [40, 15]);
+});
+
+test('a stop shows its way of loading, its missing symbols and the fee that is not deducted', () => {
+    const shown = route([
+        stop('a', [trade('PURCHASE')], { autoLoadFee: 1234 }),
+        stop('b', [trade('SALE')], { loadingModes: [] }),
+    ]);
+    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+
+    assert.match(text, /time\.loading&lt;1 min\|mode\.AUTO_LOAD/);
+    assert.match(text, /time\.fee&lt;1\.234 aUEC/);
+    assert.match(text, /<s class="route-symbol">.*?armistice/);
+    assert.match(text, /leg\.aboard&lt;10\|46/);
+});
+
+test('a detour names the closed connection, the way flown and what it costs', () => {
+    const shown = route(plain().stops, {
+        legs: [
+            leg({
+                sections: [
+                    { kind: 'JUMP', tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' } },
+                    { kind: 'CROSSING', tunnel: { fromSystemName: 'Nyx', toSystemName: 'Pyro' } },
+                ],
+                detour: {
+                    extraSeconds: 120,
+                    closed: [
+                        {
+                            reason: 'AVOIDED_CONNECTION',
+                            tunnel: { fromSystemName: 'Stanton', toSystemName: 'Pyro' },
+                        },
+                    ],
+                },
+            }),
+        ],
+    });
+    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+
+    assert.match(text, /detour\.not&lt;Stanton – Pyro/);
+    assert.match(text, /detour\.via&lt;Nyx/);
+    assert.match(text, /detour\.extra&lt;2 min/);
+    assert.match(text, /leg\.crossing/);
+});
+
+test('the stop index shows from six stops on and names state and signal', () => {
+    const stops = (count) =>
+        Array.from({ length: count }, (_unused, index) =>
+            stop(`t${index}`, [], index === 2 ? { pinned: true, violations: ['DANGER'] } : {}),
+        );
+
+    assert.equal(stopIndex(route(stops(5))), null);
+    const bar = String(stopIndex(route(stops(6))));
+    assert.equal(bar.match(/data-route-jump/g).length, 6);
+    assert.match(bar, /index\.stop&lt;3\|Terminal t2&gt;, index\.pinned.*?index\.warning/);
+});
+
+test('the strongest signal of a stop wins, and an unchanged line is none', () => {
+    const line = (status) => ({ change: { lines: [{ status, buyTerminalId: 'a' }] }, marks: [] });
+    const at = (extra = {}) => ({ terminalId: 'a', violations: [], ...extra });
+
+    assert.equal(signalOf(at(), line('UNCHANGED')), null);
+    assert.equal(signalOf(at(), line('KEPT')), null);
+    assert.equal(signalOf(at(), line('CHANGED')), 'change');
+    assert.equal(signalOf(at(), line('NOT_SELLABLE_AS_PLANNED')), 'warning');
+    assert.equal(signalOf(at({ violations: ['BUGS'] }), { marks: [{ terminalId: 'a' }] }), 'mark');
+});
+
+test('the stop at the top of the timeline is the current one', () => {
+    assert.equal(currentStop([50, 400, 800]), 0);
+    assert.equal(currentStop([-300, 0, 400]), 1);
+    assert.equal(currentStop([-900, -500, -100]), 2);
+});
+
+/** A saved route opened on today's data. */
+function opened(deviations) {
+    const shown = plain();
+    return {
+        route: shown,
+        job: job([shown], { result: { routes: [shown], deviations }, vanished: 0 }),
+        choices,
+    };
+}
+
+/** What became of the purchase at the first stop. */
+const became = (extra) => ({
+    stop: 0,
+    obstacle: null,
+    trades: [
+        {
+            commodityId: 'gold',
+            commodityName: 'Gold',
+            side: 'PURCHASE',
+            kinds: [],
+            plannedScu: 10,
+            price: { before: 4, now: 5, difference: 1, percent: 25 },
+            priceHighlighted: false,
+            ...extra,
+        },
+    ],
+});
+
+test('each deviation lands in its group', () => {
+    const groups = (deviations) => deviationGroups(opened(deviations));
+
+    for (const kind of [
+        'SOLD_OUT',
+        'NO_DEMAND',
+        'NOT_SELLABLE',
+        'FILTERED_OUT',
+        'AMOUNT_SHORT',
+        'PRICE_STALE',
+        'PRICE_EXPIRED',
+    ]) {
+        const { hard, prices, hints } = groups({ stops: [became({ kinds: [kind] })] });
+        assert.match(hard[0], new RegExp(`deviation\\.${kind}`));
+        assert.deepEqual([prices.length, hints.length], [0, 0]);
+    }
+    assert.match(
+        groups({ stops: [{ stop: 1, obstacle: 'TERMINAL_GONE', trades: [] }] }).hard[0],
+        /obstacle\.TERMINAL_GONE/,
+    );
+    assert.equal(groups({ stops: [became({ priceHighlighted: true })] }).prices.length, 1);
+    assert.equal(groups({ stops: [became({})] }).prices.length, 0);
+    const ship = (kind) => groups({ ships: [{ ship: 0, kinds: [kind], plannedScuBefore: 46 }] });
+    assert.equal(ship('HANGAR_SHIP_GONE').hard.length, 1);
+    assert.equal(ship('NOT_USABLE').hard.length, 1);
+    assert.equal(ship('LOADOUT_CHANGED').hints.length, 1);
+    assert.equal(groups({ changedDetours: [0] }).hints.length, 1);
+});
+
+test('the timeline shows a deviation on its line', () => {
+    const text = (extra) => String(timeline(opened({ stops: [became(extra)] })));
+
+    assert.match(text({ kinds: ['SOLD_OUT'] }), /route-stop--broken/);
+    assert.match(text({}), /before&lt;4\|.*?\+25 %/);
+    assert.match(text({ priceHighlighted: true }), /<strong class="text-warning">before/);
+    assert.match(
+        text({ commodityId: 'spice', commodityName: 'Spice', kinds: ['SOLD_OUT'] }),
+        /route-cargo--dropped.*?<s>.*?Spice.*?deviation\.SOLD_OUT/,
+    );
+});

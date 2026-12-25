@@ -26,9 +26,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -66,6 +68,7 @@ class RouteDeviationsTest {
   private static final UUID HANGAR_SHIP = UUID.randomUUID();
   private static final UUID DRIVE = UUID.randomUUID();
   private static final int PLANNED = 100;
+  private static final RouteRequest ASKED = RouteWorld.request(5, false);
 
   /** Ore is bought at A for 100 and sold at B for 200. */
   private final TradeRoute stored = route(10_000, 1_800.0, null);
@@ -205,6 +208,34 @@ class RouteDeviationsTest {
   }
 
   @Test
+  void theAmountOfOnePlannedRunHasToCoverThePlan() {
+    RouteWorld today =
+        world().reports(purchase("100", 200L, 4, 0)).reports(sale("200", 500L, 3, 0));
+
+    assertThat(found(today, ASKED.withPlannedRuns(2)).stops()).isEmpty();
+    assertThat(onlyTrade(found(today, ASKED.withPlannedRuns(3)), 0))
+        .returns(66, TradeRouteTradeDeviation::remainingScu)
+        .returns(
+            Set.of(TradeRouteTradeDeviation.Kind.AMOUNT_SHORT), TradeRouteTradeDeviation::kinds);
+  }
+
+  @Test
+  void aTradeTheMembersOwnFiltersKeepOutIsNamed() {
+    RouteWorld today =
+        world().reports(purchase("100", 500L, 4, 0)).reports(sale("200", 500L, 3, 0));
+    RouteCommodityFilters withoutOre =
+        RouteCommodityFilters.DEFAULT.withExcludedIds(Set.of(id("ore")));
+
+    TradeRouteDeviations found = found(today, ASKED.withCommodities(withoutOre));
+
+    assertThat(onlyTrade(found, 0).kinds())
+        .containsExactlyInAnyOrder(
+            TradeRouteTradeDeviation.Kind.FILTERED_OUT, TradeRouteTradeDeviation.Kind.NOT_SELLABLE);
+    assertThat(onlyTrade(found, 1).kinds())
+        .containsExactly(TradeRouteTradeDeviation.Kind.FILTERED_OUT);
+  }
+
+  @Test
   void theMembersMarkCountsLikeTheData() {
     RouteWorld today =
         world().reports(purchase("100", 500L, 4, 0)).reports(sale("200", 500L, 3, 0));
@@ -298,7 +329,7 @@ class RouteDeviationsTest {
   void aHangarShipThatIsGoneCountsAsItsType() {
     RouteJobShip asType = new RouteJobShip(new UUID(1, 1), null, 120, values(120, DRIVE), null);
 
-    assertThat(ofShips(new ShipsToday(List.of(asType), Set.of(0), Set.of())))
+    assertThat(ofShips(new ShipsToday(List.of(asType), Set.of(0), Set.of(), Set.of())))
         .containsExactly(
             new TradeRouteShipDeviation(
                 0,
@@ -315,7 +346,7 @@ class RouteDeviationsTest {
         deviations.notComputable(
             baseline(stored),
             market(world()),
-            new ShipsToday(List.of(), Set.of(), Set.of(0)),
+            new ShipsToday(List.of(), Set.of(), Set.of(0), Set.of(0)),
             Set.of());
 
     assertThat(found.computable()).isFalse();
@@ -361,7 +392,7 @@ class RouteDeviationsTest {
     return deviations.between(
         baseline(stored),
         stored,
-        new MarketToday(today.data(), RouteWorld.NOW, List.of(marks)),
+        market(today, ASKED, marks),
         shipsToday(ship(PLANNED, DRIVE, false)));
   }
 
@@ -379,7 +410,16 @@ class RouteDeviationsTest {
   }
 
   private static MarketToday market(RouteWorld today) {
-    return new MarketToday(today.data(), RouteWorld.NOW, List.of());
+    return market(today, ASKED);
+  }
+
+  private static MarketToday market(RouteWorld today, RouteRequest asked, RouteMark... marks) {
+    return new MarketToday(today.data(), RouteWorld.NOW, List.of(marks), asked);
+  }
+
+  private TradeRouteDeviations found(RouteWorld today, RouteRequest asked) {
+    return deviations.between(
+        baseline(stored), stored, market(today, asked), shipsToday(ship(PLANNED, DRIVE, false)));
   }
 
   private static RouteMark mark(int remaining) {
@@ -421,7 +461,7 @@ class RouteDeviationsTest {
   }
 
   private static ShipsToday shipsToday(RouteJobShip ship) {
-    return new ShipsToday(List.of(ship), Set.of(), Set.of());
+    return new ShipsToday(List.of(ship), Set.of(), Set.of(), Set.of());
   }
 
   private static RouteJobShip ship(int scu, UUID drive, boolean chosenGone) {
@@ -502,6 +542,8 @@ class RouteDeviationsTest {
         0,
         0,
         0,
-        Set.of());
+        Set.of(),
+        Set.of(),
+        null);
   }
 }

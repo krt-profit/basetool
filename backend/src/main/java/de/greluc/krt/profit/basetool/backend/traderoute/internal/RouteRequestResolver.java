@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
@@ -70,14 +69,14 @@ public class RouteRequestResolver {
    * @param memberId the member who asks
    * @return the engine's query, the data to compute it on and the conditions of its legs
    * @throws TradeRouteProblemException when an id names nothing the member may use, the request
-   *     asks for more stops than a search plans, or its terminals cannot all reach each other
-   * @throws BadRequestException when a ship, the terminals or the objective do not go together
+   *     asks for more stops than a search plans, its terminals cannot all reach each other, or a
+   *     ship, the terminals or the objective do not go together
    */
   @NotNull
   public ResolvedRequest resolve(@NotNull RouteRequest request, @NotNull UUID memberId) {
     int maxStops = stopsOf(request);
     requireSearchable(maxStops);
-    return resolve(request, memberId, known -> RouteScope.ofSearch(known, maxStops));
+    return resolve(request, memberId, Set.of(), known -> RouteScope.ofSearch(known, maxStops));
   }
 
   /**
@@ -85,18 +84,19 @@ public class RouteRequestResolver {
    *
    * @param request the request
    * @param memberId the member who asks
+   * @param standIns the entries whose type stands in for a hangar ship the member no longer has
    * @param scoping chooses the stops, given the request without what nobody knows any more
    * @return the engine's query, the data to compute it on and the conditions of its legs
-   * @throws TradeRouteProblemException when an id names nothing the member may use or the stops
-   *     cannot all reach each other
-   * @throws BadRequestException when a ship, the terminals or the objective do not go together
+   * @throws TradeRouteProblemException when an id names nothing the member may use, the stops
+   *     cannot all reach each other, or a ship, the terminals or the objective do not go together
    */
   @NotNull
   public ResolvedRequest resolve(
       @NotNull RouteRequest request,
       @NotNull UUID memberId,
+      @NotNull Set<Integer> standIns,
       @NotNull Function<RouteRequest, RouteScope> scoping) {
-    List<FlyingShip> flying = ships.resolve(request.ships(), memberId);
+    List<FlyingShip> flying = ships.resolve(request.ships(), memberId, standIns);
     RouteData data = source.current();
     RouteSnapshot now = data.snapshotAt(clock.instant());
     TravelGeometry geometry = data.geometry();
@@ -210,20 +210,25 @@ public class RouteRequestResolver {
             .filter(Objects::nonNull)
             .anyMatch(query.excludedTerminalIds()::contains);
     if (excludedEnd) {
-      throw new BadRequestException("error.traderoute.terminals.endExcluded");
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_END_EXCLUDED, "error.traderoute.terminals.endExcluded");
     }
   }
 
   private static void requireRoomForNamedTerminals(@NotNull RouteQuery query) {
     if (query.namedTerminalIds().size() > query.maxStops()) {
-      throw new BadRequestException("error.traderoute.terminals.moreThanStops");
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_TOO_MANY_TERMINALS,
+          "error.traderoute.terminals.moreThanStops");
     }
   }
 
   private static void requireDrivesForTimes(@NotNull RouteQuery query) {
     boolean timed = query.objective().isTimed() || query.timeLimit() != null;
     if (timed && !query.ships().stream().allMatch(RouteShip::driveKnown)) {
-      throw new BadRequestException("error.traderoute.objective.unknownDrive");
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_DRIVE_UNKNOWN,
+          "error.traderoute.objective.unknownDrive");
     }
   }
 }

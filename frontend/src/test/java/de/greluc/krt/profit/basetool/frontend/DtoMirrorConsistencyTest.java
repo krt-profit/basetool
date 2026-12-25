@@ -112,7 +112,11 @@ class DtoMirrorConsistencyTest {
    * Each field is listed explicitly so a new backend-only field still fails.
    */
   private static final Map<String, Set<String>> ALLOWED_BACKEND_ONLY_FIELDS =
-      Map.of("MaterialCreateAjaxRequest", Set.of("isManualEntry"));
+      Map.ofEntries(
+          entry("MaterialCreateAjaxRequest", Set.of("isManualEntry")),
+          entry("SavedRouteContentRequest", Set.of("unknown")),
+          entry("SavedRouteCreateRequest", Set.of("unknown")),
+          entry("SharedRouteCreateRequest", Set.of("unknown")));
 
   /** A record declaration at the start of a line, nested ones included. */
   private static final Pattern RECORD_DECLARATION =
@@ -294,6 +298,22 @@ class DtoMirrorConsistencyTest {
     assertThat(pairing.pairs().get("AccountDto").backend()).containsExactly("a", "b");
   }
 
+  @Test
+  void aRecordInItsOwnFileIsTheTwinBeforeANestedOne(@TempDir Path root) throws IOException {
+    Path frontend = root.resolve("frontend");
+    Path backend = root.resolve("backend");
+    write(frontend.resolve("DriveDto.java"), "public record DriveDto(String a) {}");
+    write(backend.resolve("de/x/DriveDto.java"), "public record DriveDto(String a) {}");
+    write(
+        backend.resolve("de/x/Stats.java"),
+        "public record Stats(int c) { public record DriveDto(int b) {} }");
+
+    Pairing pairing = pair(javaSources(frontend), List.of(backend), Map.of(), Map.of());
+
+    assertThat(pairing.listErrors()).isEmpty();
+    assertThat(pairing.pairs().get("DriveDto").backend()).containsExactly("a");
+  }
+
   /**
    * One frontend record and its backend twin's components.
    *
@@ -344,7 +364,8 @@ class DtoMirrorConsistencyTest {
   }
 
   /**
-   * Pairs the frontend records of the given sources with their backend twins below several roots.
+   * Pairs the frontend records of the given sources with their backend twins below several roots. A
+   * record in a file of its own is the twin before a nested record of the same name.
    *
    * @param frontendSources the frontend sources, one top-level record each
    * @param backendRoots the source roots of the backend and its library modules, each walked
@@ -361,6 +382,7 @@ class DtoMirrorConsistencyTest {
       Map<String, String> unpairedByDesign)
       throws IOException {
     Map<String, List<List<String>>> backendRecords = new TreeMap<>();
+    Map<String, List<List<String>>> ownFileRecords = new TreeMap<>();
     List<Path> backendSources = new ArrayList<>();
     for (Path backendRoot : backendRoots) {
       backendSources.addAll(javaSources(backendRoot));
@@ -371,12 +393,15 @@ class DtoMirrorConsistencyTest {
       while (declaration.find()) {
         List<String> components = componentsAfter(source, declaration.end());
         if (components != null) {
-          backendRecords
-              .computeIfAbsent(declaration.group(1), k -> new ArrayList<>())
-              .add(components);
+          String name = declaration.group(1);
+          backendRecords.computeIfAbsent(name, k -> new ArrayList<>()).add(components);
+          if (file.endsWith(name + ".java")) {
+            ownFileRecords.computeIfAbsent(name, k -> new ArrayList<>()).add(components);
+          }
         }
       }
     }
+    backendRecords.putAll(ownFileRecords);
 
     Map<String, Pair> pairs = new TreeMap<>();
     List<String> unpaired = new ArrayList<>();

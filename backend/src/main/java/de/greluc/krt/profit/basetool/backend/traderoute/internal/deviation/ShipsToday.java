@@ -30,17 +30,20 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param ships what a route counts with for each ship today; empty when it cannot be computed
  * @param gone the positions of the hangar ships the member no longer has
- * @param withoutCargo the positions of the ships whose loadout leaves no room for cargo
+ * @param withoutCargo the positions of the hangar ships without room for cargo
+ * @param refused the positions of the ships that cannot fly the route any more
  */
 public record ShipsToday(
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     @NotNull @Unmodifiable Set<Integer> gone,
-    @NotNull @Unmodifiable Set<Integer> withoutCargo) {
+    @NotNull @Unmodifiable Set<Integer> withoutCargo,
+    @NotNull @Unmodifiable Set<Integer> refused) {
 
   /** Copies the collections. */
   public ShipsToday {
     ships = List.copyOf(ships);
     gone = Set.copyOf(gone);
     withoutCargo = Set.copyOf(withoutCargo);
+    refused = Set.copyOf(refused);
   }
 }

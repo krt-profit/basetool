@@ -23,9 +23,11 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -43,23 +45,27 @@ public class StopRatingReset {
   private final StopRatingRepository reports;
   private final StopRatingNames names;
   private final AuditRecorder auditRecorder;
+  private final TradeRouteLiveSync liveSync;
 
   /**
-   * Deletes the reports; the aggregate follows with the next data version.
+   * Deletes the reports and tells each member whose list loses one; the aggregate follows with the
+   * next data version.
    *
    * @param object what the reports rate; it may have left the catalogue
    * @return how many were removed
    */
   @Transactional
   public int reset(@NotNull RatingObject object) {
-    int removed =
+    List<UUID> members =
         reports.deleteAbout(
-            object.scale(),
+            object.scale().name(),
             object.placeId(),
             object.terminalId(),
             object.commodityId(),
-            object.side());
+            object.side() == null ? null : object.side().name());
+    int removed = members.size();
     if (removed > 0) {
+      Set.copyOf(members).forEach(liveSync::reportsChanged);
       UUID subject = object.placeId() == null ? object.terminalId() : object.placeId();
       auditRecorder.record(
           TradeRouteAuditEventType.STOP_RATINGS_RESET,

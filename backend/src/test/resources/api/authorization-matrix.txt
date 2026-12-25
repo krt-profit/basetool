@@ -877,6 +877,8 @@ GET /api/v1/terms/status | TermsController#getStatus | pre=isAuthenticated() | u
 GET /api/v1/trade-routes/admin/jobs | TradeRouteAdminController#listTradeDataJobs | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/trade-routes/admin/settings | TradeRouteAdminController#readTradeRouteSettings | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 PUT /api/v1/trade-routes/admin/settings | TradeRouteAdminController#updateTradeRouteSettings | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/trade-routes/choices | RouteChoicesController#readRouteChoices | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/choices/ships | RouteChoicesController#readRouteShipChoices | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/jobs/alternatives | RouteJobsController#startRouteAlternatives | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/jobs/candidates | RouteJobsController#startRouteCandidates | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/jobs/optimise | RouteJobsController#startRouteOptimisation | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated

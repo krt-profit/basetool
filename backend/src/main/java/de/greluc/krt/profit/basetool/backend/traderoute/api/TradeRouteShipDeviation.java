@@ -52,8 +52,10 @@ public record TradeRouteShipDeviation(
   public enum Kind {
     /** The member no longer has the hangar ship, so its type counts. */
     HANGAR_SHIP_GONE,
-    /** Its loadout leaves no room for cargo, so the route cannot be computed. */
+    /** The hangar ship has no room for cargo, so the route cannot be computed. */
     NO_CARGO_SPACE,
+    /** It cannot fly the route any more, for the reason the result's refusal names. */
+    NOT_USABLE,
     /** Its loadout gives it another hold or another quantum drive. */
     LOADOUT_CHANGED,
     /** The chosen loadout is gone, so the active one counts. */

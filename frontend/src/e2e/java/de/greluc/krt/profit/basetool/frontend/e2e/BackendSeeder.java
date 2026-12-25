@@ -3292,6 +3292,23 @@ public final class BackendSeeder {
   }
 
   /**
+   * Switches the route tool on. Safe to repeat.
+   *
+   * @param username Keycloak username of the (admin) test user
+   * @param password Keycloak password
+   */
+  public void switchTradeRoutesOn(String username, String password) {
+    String path = "/api/v1/trade-routes/admin/settings";
+    JsonObject settings =
+        JsonParser.parseString(getBody(username, password, path)).getAsJsonObject();
+    settings.addProperty("enabled", true);
+    int status = putForStatus(username, password, path, settings.toString());
+    if (status != 200) {
+      throw new IllegalStateException("The route tool must be switchable: " + status);
+    }
+  }
+
+  /**
    * Prepares the supply and purchasing surfaces for a deal: IRIDIUM may raise needs, a funding
    * account and the purchasing settings exist, the user holds a bank account role and is appointed
    * a delegate, and a purchasable need exists. Safe to repeat; an existing appointment is kept.

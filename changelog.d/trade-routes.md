@@ -1,0 +1,8 @@
+### Added
+
+- **Handelsrouten.** Der neue Routenplaner unter Handel sucht für bis zu zehn Schiffe die beste
+  Route mit bis zu zehn Stopps, nach Gewinn pro Stunde, höchstem Gewinn oder kürzester Dauer, und
+  zeigt Fracht, Preise, Flugzeiten und Umwege je Stopp.
+- **Handelsrouten.** Berechnete Routen lassen sich speichern, umbenennen und über einen Code oder
+  Link teilen. Beim Öffnen zeigt die Seite, was sich seit dem Speichern geändert hat. Das
+  Startkapital reist beim Teilen nicht mit.

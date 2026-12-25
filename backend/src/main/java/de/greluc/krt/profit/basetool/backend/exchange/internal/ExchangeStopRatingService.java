@@ -109,7 +109,6 @@ public class ExchangeStopRatingService {
    * @throws ExchangeProblemException when the terminal, its place or the commodity is unknown
    */
   @NotNull
-  @Transactional
   public ExchangeStopRatingReportDto report(
       @NotNull ExchangeCaller caller, @NotNull ExchangeStopRatingNewDto body) {
     TradeRouteReferenceReader.Resolved<StopRatingRequest> asked =

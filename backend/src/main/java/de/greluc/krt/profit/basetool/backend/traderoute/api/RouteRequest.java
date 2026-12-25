@@ -69,7 +69,7 @@ public record RouteRequest(
     boolean roundTrip,
     @With @Nullable UUID startTerminalId,
     @With @Nullable UUID endTerminalId,
-    @Nullable RouteObjective objective,
+    @With @Nullable RouteObjective objective,
     @Nullable @Min(1) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
@@ -79,7 +79,7 @@ public record RouteRequest(
     @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers,
     @With @Valid RouteAvoidances avoided,
-    @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns) {
+    @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {

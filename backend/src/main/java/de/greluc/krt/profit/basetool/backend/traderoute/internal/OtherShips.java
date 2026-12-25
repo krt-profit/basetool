@@ -62,7 +62,7 @@ public class OtherShips {
     }
     return new RouteContent(
         request,
-        resolver.resolve(ships, memberId).stream().map(FlyingShip::described).toList(),
+        resolver.resolve(ships, memberId, Set.of()).stream().map(FlyingShip::described).toList(),
         stored.getRoute(),
         stored.getDataVersion());
   }

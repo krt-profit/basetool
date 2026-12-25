@@ -1710,7 +1710,9 @@
       "side" : null,
       "rating" : 2,
       "reported_at" : "<instant>",
-      "origin" : "web"
+      "origin" : "web",
+      "counted_rating" : null,
+      "counted_at" : null
     } ],
     "truncated" : false
   }, {

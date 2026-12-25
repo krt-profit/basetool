@@ -19,13 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
-/** Tells which of a member's ships have which stored loadouts. */
+/** Lists a member's stored loadouts and tells which of their ships have which of them. */
 public interface StoredLoadouts {
 
   /**
@@ -49,4 +50,14 @@ public interface StoredLoadouts {
   @NotNull
   @Unmodifiable
   Set<UUID> withActiveLoadout(@NotNull Set<UUID> shipIds, @NotNull UUID ownerId);
+
+  /**
+   * Lists the loadouts of every ship of a member.
+   *
+   * @param ownerId the member
+   * @return the loadouts, the oldest of a ship first
+   */
+  @NotNull
+  @Unmodifiable
+  List<StoredLoadout> ofOwner(@NotNull UUID ownerId);
 }

@@ -50,6 +50,9 @@ class GeneratedDtoAgreementTest {
   private static final String GENERATED_PACKAGE =
       "de.greluc.krt.profit.basetool.frontend.contract.model";
 
+  /** What the generator puts before a field whose name it reserves, such as {@code object}. */
+  private static final String RESERVED_NAME_MARK = "^_";
+
   /** Mirrors whose backend schema has a different name, mapped to the schema each one mirrors. */
   private static final Map<String, String> ALIASES =
       Map.ofEntries(
@@ -225,7 +228,7 @@ class GeneratedDtoAgreementTest {
     }
     for (Field field : type.getDeclaredFields()) {
       if (!Modifier.isStatic(field.getModifiers()) && !field.isSynthetic()) {
-        names.add(field.getName());
+        names.add(field.getName().replaceFirst(RESERVED_NAME_MARK, ""));
       }
     }
     return names;

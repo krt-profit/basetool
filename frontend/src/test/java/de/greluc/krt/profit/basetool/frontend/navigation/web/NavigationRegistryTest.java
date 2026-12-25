@@ -152,6 +152,7 @@ class NavigationRegistryTest {
             "/refinery-orders",
             "/orders",
             "/materials",
+            "/trade-routes",
             "/materialboerse",
             "/supply/needs",
             "/purchasing/deals",

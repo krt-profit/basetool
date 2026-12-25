@@ -86,7 +86,7 @@ record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
         votes.size() >= minMembers.of(object.scale()),
         ageInDays(reports, at),
         object.scale().steps().stream()
-            .map(step -> new RatingShare(step, rounded(PERCENT * weightOf(step, votes) / total, 1)))
+            .map(step -> new RatingShare(step, rounded(PERCENT * weightOf(step, votes) / total, 0)))
             .toList());
   }
 
