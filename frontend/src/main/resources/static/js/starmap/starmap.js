@@ -527,8 +527,7 @@ function initStarmap() {
         heading.textContent = listHeading(state);
         grip.textContent = measuring.active ? measuring.heading() : heading.textContent;
         measuring.render();
-        const searching = search.term !== '' || document.activeElement === searchField;
-        panel.dataset.searching = String(searching);
+        markSearching();
         renderPlaceList(list, state);
         details.show(state.selected === state.focus ? null : state.selected);
         area.render();
@@ -581,6 +580,12 @@ function initStarmap() {
         if (said) map.say(said);
     }
 
+    /** Tells the sheet whether the member searches, so whether the search has the focus or a term. */
+    function markSearching() {
+        const searching = search.term !== '' || document.activeElement === searchField;
+        panel.dataset.searching = String(searching);
+    }
+
     /** Forgets the search. */
     function clearSearch() {
         search = { term: '', area: null };
@@ -590,6 +595,7 @@ function initStarmap() {
     /** Lists what the member typed, without a change of the map, and says how much was found. */
     function runSearch() {
         search = { term: searchField.value.trim(), area: map.place.focus };
+        markSearching();
         raiseSheet(panel);
         list.scrollTop = 0;
         render();
@@ -625,6 +631,7 @@ function initStarmap() {
     }
 
     searchField.addEventListener('input', runSearch);
+    searchField.addEventListener('focus', markSearching);
     // The list moves once the tap that took the focus has reached its row.
     searchField.addEventListener('blur', () => window.setTimeout(render, TAP_DELAY));
     crumbs.addEventListener('click', (event) => {

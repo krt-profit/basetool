@@ -518,6 +518,16 @@ for (const view of ['top', 'schema', 'globe']) {
     await page.click('starmap-list', { mapId: 'twin-a' });
     assert.equal(searching(), 'false');
 
+    panel.dataset.sheet = 'full';
+    page.document.activeElement = field;
+    field.fire('focus');
+    panel.dataset.sheet = 'half';
+    assert.equal(searching(), 'true', 'a lowered sheet keeps the empty field with the focus');
+    page.document.activeElement = null;
+    field.fire('blur');
+    await page.rest();
+    assert.equal(searching(), 'false');
+
     panel.dataset.sheet = 'peek';
     page.document.activeElement = field;
     await page.type('l');
