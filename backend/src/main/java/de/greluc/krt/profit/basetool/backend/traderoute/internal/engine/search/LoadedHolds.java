@@ -228,7 +228,7 @@ final class LoadedHolds {
           .forEach(ship ->
               IntStream.range(0, price.length)
                   .boxed()
-                  .sorted(Comparator.comparing((Integer landing) -> -price[landing]))
+                  .sorted(Comparator.comparingLong((Integer landing) -> -price[landing]))
                   .forEach(landing -> sell(ship, landing, load.scuPerShip().get(ship))));
     }
 

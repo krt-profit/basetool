@@ -163,13 +163,26 @@ final class BudgetProgram {
         own.add(variable(ship, path), loss);
         everyone.add(variable(ship, path), loss);
       }
-      own.add(program.variable(-1, Math.max(0, share)), -1);
+      own.add(program.variable(-1, Math.max(0, share + greatestLoss(ship))), -1);
       own.limit = -share;
       own.addTo(program);
     }
     everyone.limit = -total + Math.abs(total) * TOTAL_SLACK;
     everyone.addTo(program);
     return program.maximise();
+  }
+
+  /** Bounds what a ship can lose on the cargo aboard, which it sells at any price. */
+  private double greatestLoss(int ship) {
+    return choice.aboard().stream()
+        .mapToDouble(aboard ->
+            aboard.scu().get(ship)
+                * paths.subList(aboard.firstPath(), aboard.endPath()).stream()
+                    .mapToLong(path -> Math.max(0, -choice.worth(path)))
+                    .max()
+                    .orElse(0)
+                / MONEY_UNIT)
+        .sum();
   }
 
   /**

@@ -261,7 +261,7 @@ class UnderwayRouteTest {
     assertThat(found.getFirst().stops())
         .extracting(PlannedStop::terminalId)
         .containsExactly(Underway.ABOARD, id(1), id(3));
-    assertThat(found.getFirst().lots()).containsExactly(lot(ORE, 0, 3, 30, 100, 300));
+    assertThat(found.getFirst().lots()).containsExactly(lot(ORE, 0, 2, 30, 100, 300));
   }
 
   @Test
