@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.frontend.loadout.client;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ComparableLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutComparisonRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
@@ -39,6 +41,8 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValueReportRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
 import java.util.List;
 import java.util.UUID;
@@ -60,6 +64,8 @@ public class LoadoutBackendClient {
   private static final String SHIP = "/api/v1/loadouts/ships/{shipId}";
 
   private static final ParameterizedTypeReference<List<LoadoutPartDto>> PAINTS =
+      new ParameterizedTypeReference<>() {};
+  private static final ParameterizedTypeReference<List<ComparableLoadoutDto>> COMPARABLE =
       new ParameterizedTypeReference<>() {};
 
   private final BackendApiClient backendApiClient;
@@ -119,6 +125,38 @@ public class LoadoutBackendClient {
       @NotNull UUID shipId, @NotNull LoadoutCalculationRequest request) {
     return backendApiClient.post(
         SHIP + "/calculation", request, LoadoutCalculationDto.class, shipId);
+  }
+
+  /**
+   * Lists the caller's stored loadouts that a loadout of a ship can be compared with.
+   *
+   * @param shipId the ship
+   * @return the loadouts of its type, those of the ship first
+   */
+  public @Nullable List<ComparableLoadoutDto> comparable(@NotNull UUID shipId) {
+    return backendApiClient.get(SHIP + "/comparison", COMPARABLE, shipId);
+  }
+
+  /**
+   * Computes the values a loadout on view is compared with.
+   *
+   * @param shipId the ship
+   * @param request the basis and the loadout on view
+   * @return the values of the basis
+   */
+  public @Nullable LoadoutValuesDto compare(
+      @NotNull UUID shipId, @NotNull LoadoutComparisonRequest request) {
+    return backendApiClient.post(SHIP + "/comparison", request, LoadoutValuesDto.class, shipId);
+  }
+
+  /**
+   * Reports a wrong value of a loadout.
+   *
+   * @param loadoutId the loadout
+   * @param request the value, the number the game showed and the slots on view
+   */
+  public void reportValue(@NotNull UUID loadoutId, @NotNull LoadoutValueReportRequest request) {
+    backendApiClient.post(LOADOUT + "/value-reports", request, Void.class, loadoutId);
   }
 
   /**

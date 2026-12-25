@@ -20,21 +20,16 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBand;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutRow;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.MoveTarget;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedEntryDto;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Lists the slots an entry or a note can move to (REQ-LOADOUT-018). */
 final class MoveTargets {
-
-  private static final String BELOW = " › ";
 
   private MoveTargets() {}
 
@@ -48,30 +43,18 @@ final class MoveTargets {
    */
   static @NotNull List<MoveTarget> of(
       @NotNull List<LoadoutBand> bands, @NotNull Set<String> noted, @NotNull Locale locale) {
-    List<MoveTarget> targets = new ArrayList<>();
-    for (LoadoutBand band : bands) {
-      List<String> above = new ArrayList<>();
-      band.rows().stream()
-          .flatMap(row -> row.members().isEmpty() ? Stream.of(row) : row.members().stream())
-          .forEach(row -> {
-            above.subList(Math.min(row.depth(), above.size()), above.size()).clear();
-            above.add(row.name());
-            if (row.changeable()) {
-              targets.add(target(row, String.join(BELOW, above), noted, locale));
-            }
-          });
-    }
-    return targets;
+    return SlotTrails.of(bands).stream()
+        .filter(named -> named.row().changeable())
+        .map(named -> target(named, noted, locale))
+        .toList();
   }
 
   private static @NotNull MoveTarget target(
-      @NotNull LoadoutRow row,
-      @NotNull String name,
-      @NotNull Set<String> noted,
-      @NotNull Locale locale) {
-    String path = row.slot().path();
-    ResolvedEntryDto entry = row.slot().entry();
-    return new MoveTarget(path, name, entry != null, partOf(entry, locale), noted.contains(path));
+      @NotNull SlotTrails.Named named, @NotNull Set<String> noted, @NotNull Locale locale) {
+    String path = named.row().slot().path();
+    ResolvedEntryDto entry = named.row().slot().entry();
+    return new MoveTarget(
+        path, named.name(), entry != null, partOf(entry, locale), noted.contains(path));
   }
 
   private static @Nullable String partOf(@Nullable ResolvedEntryDto entry, @NotNull Locale locale) {

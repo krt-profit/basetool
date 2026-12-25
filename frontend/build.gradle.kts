@@ -1424,6 +1424,22 @@ val testShipLoadoutNotesJs =
     )
   }
 
+val testShipLoadoutValuesJs =
+  registerNodeScriptTest(
+    "testShipLoadoutValuesJs",
+    "Regression tests for the values bar and the report of a wrong value of the loadout page.",
+    "scripts/ship-loadout-values.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-values-bar.js"),
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/loadout/ship-loadout-value-report.js",
+      ),
+    )
+  }
+
 val testLoadoutSharingJs =
   registerNodeScriptTest(
     "testLoadoutSharingJs",
@@ -2293,6 +2309,7 @@ tasks.named("check").configure {
     testShipLoadoutsJs,
     testShipLoadoutDraftJs,
     testShipLoadoutNotesJs,
+    testShipLoadoutValuesJs,
     testLoadoutSharingJs,
     testRefusedShipTypesJs,
     testMissionTemplateSourceJs,

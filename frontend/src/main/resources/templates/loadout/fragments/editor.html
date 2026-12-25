@@ -196,27 +196,82 @@
         </section>
     </div>
     <aside class="lo-editor__values card" aria-labelledby="loadout-values-title" data-testid="loadout-values">
-        <h2 class="card-title" id="loadout-values-title" th:text="#{loadout.values.title}">Werte</h2>
-        <p th:if="${valueGroups == null}" class="alert alert-danger" role="alert" data-testid="loadout-values-error"
-           th:text="#{loadout.error.values}">Die Werte konnten nicht berechnet werden.</p>
-        <section th:each="group : ${valueGroups}" class="lo-values" data-testid="loadout-value-group">
-            <h3 th:text="#{__${'loadout.values.' + group.key()}__}">Schaden</h3>
-            <dl>
-                <div th:each="line : ${group.lines()}" class="lo-value" data-testid="loadout-value">
-                    <dt><span th:text="#{__${line.labelKey()}__}">Schaden pro Sekunde</span>
-                        <span th:if="${line.estimated()}" class="chip chip--info" data-testid="loadout-estimated" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
-                        <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" data-testid="loadout-incomplete" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span></dt>
-                    <dd th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</dd>
-                    <dd th:if="${!#lists.isEmpty(line.missing())}" class="lo-value__note"
-                        th:text="#{loadout.values.missing(${#strings.listJoin(line.missing(), ', ')})}">Ohne Wert: Radar.</dd>
+        <button type="button" class="lo-phonebar" data-trigger="loadout-values-toggle" data-testid="loadout-values-toggle"
+                aria-expanded="false" aria-controls="loadout-values-all">
+            <strong th:text="#{loadout.values.title}">Werte</strong>
+            <th:block th:if="${values != null}"><span th:each="line : ${values.inBrief()}" class="lo-phonebar__value"><span
+                    th:text="#{__${line.labelKey()}__}">DPS</span> <strong th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</strong>
+                <span th:if="${line.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
+                <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span></span></th:block>
+            <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg>
+        </button>
+        <div id="loadout-values-all" class="lo-values-all">
+            <h2 class="card-title" id="loadout-values-title" th:text="#{loadout.values.title}">Werte</h2>
+            <p th:if="${values == null}" class="alert alert-danger" role="alert" data-testid="loadout-values-error"
+               th:text="#{loadout.error.values}">Die Werte konnten nicht berechnet werden.</p>
+            <div th:if="${comparison != null}" class="form-group" data-testid="loadout-comparison">
+                <label for="loadout-basis" th:text="#{loadout.basis.label}">Vergleich mit</label>
+                <select id="loadout-basis" data-testid="loadout-basis">
+                    <option value="" th:text="#{loadout.basis.none}">Kein Vergleich</option>
+                    <option th:each="option : ${comparison.options()}" th:value="${option.value()}"
+                            th:selected="${option.value() == comparison.chosen()}" th:text="${option.name()}">Standard-Loadout</option>
+                </select>
+                <p th:if="${comparison.storedLoadout() and !comparison.unavailable()}" class="form-hint" data-testid="loadout-basis-assignment"
+                   th:text="#{loadout.basis.assignment}">Auf beiden Seiten gilt, wer bei diesem Loadout welche Waffe abfeuert.</p>
+                <p th:if="${comparison.unavailable()}" class="alert alert-warning" role="status" data-testid="loadout-basis-unavailable"
+                   th:text="#{loadout.basis.unavailable}">Damit l&auml;sst sich gerade nicht vergleichen.</p>
+            </div>
+            <th:block th:if="${values != null}">
+                <section th:each="group : ${values.groups()}" class="lo-values" data-testid="loadout-value-group">
+                    <h3 th:text="#{__${'loadout.values.' + group.key()}__}">Schaden</h3>
+                    <dl><th:block th:each="line : ${group.lines()}"><div th:replace="~{loadout/fragments/editor :: valueLine(${line})}"></div></th:block></dl>
+                    <ul th:if="${!#lists.isEmpty(group.assumptions())}" class="lo-assumptions" data-testid="loadout-assumptions">
+                        <li th:each="assumption : ${group.assumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
+                            <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
+                    </ul>
+                </section>
+                <section th:if="${!#lists.isEmpty(values.weaponGroups())}" class="lo-values" data-testid="loadout-weapon-groups">
+                    <h3 th:text="#{loadout.values.weaponGroups}">Schaden je Sch&uuml;tze</h3>
+                    <th:block th:each="fired : ${values.weaponGroups()}">
+                        <h4 class="lo-values__group" data-testid="loadout-weapon-group" th:text="${fired.name()}">Pilot</h4>
+                        <dl><th:block th:each="line : ${fired.lines()}"><div th:replace="~{loadout/fragments/editor :: valueLine(${line})}"></div></th:block></dl>
+                    </th:block>
+                </section>
+                <div class="lo-values">
+                    <p th:if="${!#lists.isEmpty(values.standIns())}" class="lo-assumptions" data-testid="loadout-stand-ins"
+                       th:text="#{loadout.values.standIns(${#strings.listJoin(values.standIns(), ', ')})}">Hier z&auml;hlt das Werksteil: Waffenplatz Nase.</p>
+                    <p th:if="${!#lists.isEmpty(values.withoutBlueprint())}" class="lo-assumptions" data-testid="loadout-without-blueprint"
+                       th:text="#{loadout.values.withoutBlueprint(${#strings.listJoin(values.withoutBlueprint(), ', ')})}">Ohne bekannten Blueprint, z&auml;hlt mit Werkswerten: Attrition-3.</p>
+                    <p class="lo-build" data-testid="loadout-values-source"
+                       th:text="${values.buildVersion() == null} ? #{loadout.values.formula(${values.formulaVersion()})} : #{loadout.values.source(${values.buildVersion()}, ${values.formulaVersion()})}">Spieldaten 4.8.0, Formeln Version 2</p>
+                    <th:block th:if="${draftBar != null and !#lists.isEmpty(values.reportable())}">
+                        <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-value-report-open"
+                                data-testid="loadout-value-report-open" th:text="#{loadout.valueReport.title}">Wert stimmt nicht</button>
+                        <template id="loadout-reportable-values">
+                            <option th:each="line : ${values.reportable()}" th:value="${line.kind().name()}"
+                                    th:text="|#{__${'loadout.reportable.' + line.kind().name()}__}: ${line.text()}|">DPS: 1.234</option>
+                        </template>
+                    </th:block>
                 </div>
-            </dl>
-            <ul th:if="${!#lists.isEmpty(group.assumptions())}" class="lo-assumptions" data-testid="loadout-assumptions">
-                <li th:each="assumption : ${group.assumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
-                    <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
-            </ul>
-        </section>
+            </th:block>
+        </div>
     </aside>
+</div>
+
+<div th:fragment="valueLine(line)" class="lo-value" data-testid="loadout-value">
+    <dt><span th:text="#{__${line.labelKey()}__}">Schaden pro Sekunde</span>
+        <span th:if="${line.estimated()}" class="chip chip--info" data-testid="loadout-estimated" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
+        <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" data-testid="loadout-incomplete" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span>
+        <span th:if="${line.disputed()}" class="chip chip--warning" data-testid="loadout-disputed" th:text="#{loadout.chip.disputed}">Strittig</span></dt>
+    <dd th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</dd>
+    <dd th:if="${line.difference() != null}" class="lo-value__difference" data-testid="loadout-difference"><span
+            th:text="#{loadout.basis.difference}">Unterschied:</span> <span th:text="${line.difference().text()}">+120</span>
+        <span th:if="${line.difference().estimated()}" th:text="|(#{loadout.value.estimated})|">(gesch&auml;tzt)</span></dd>
+    <dd th:if="${!#lists.isEmpty(line.types())}" class="lo-value__note" data-testid="loadout-damage-types"
+        th:text="${#strings.listJoin(line.types(), ' &middot; ')}">Physisch 1.000 &middot; Energie 234</dd>
+    <dd th:if="${!#lists.isEmpty(line.missing())}" class="lo-value__note"
+        th:text="#{loadout.values.missing(${#strings.listJoin(line.missing(), ', ')})}">Ohne Wert: Radar.</dd>
+    <dd th:if="${line.disputed()}" class="lo-value__note" th:text="#{loadout.values.disputed}">Drei Mitglieder haben im Spiel einen anderen Wert gesehen.</dd>
 </div>
 
 <div th:fragment="conflict" class="alert alert-warning" role="alert" data-testid="loadout-conflict">

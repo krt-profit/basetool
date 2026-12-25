@@ -27,5 +27,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param draft the draft the page holds
  * @param edit the edit, or {@code null} to render the draft as it is
+ * @param basis what the values are compared with, or {@code null} for no comparison
  */
-public record LoadoutEditForm(@NotNull LoadoutDraft draft, @Nullable LoadoutEdit edit) {}
+public record LoadoutEditForm(
+    @NotNull LoadoutDraft draft, @Nullable LoadoutEdit edit, @Nullable BasisChoice basis) {}

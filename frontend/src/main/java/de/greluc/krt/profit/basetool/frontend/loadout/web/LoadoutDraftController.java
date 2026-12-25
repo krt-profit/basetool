@@ -65,7 +65,7 @@ public class LoadoutDraftController {
    *
    * @param shipId the ship
    * @param loadoutId the loadout
-   * @param request the draft and the edit
+   * @param request the draft, the edit and what the values are compared with
    * @param locale the page's language
    * @param model receives what {@link ShipLoadoutPage#fillDraft} fills
    * @return the slots, the values and the save bar
@@ -81,7 +81,7 @@ public class LoadoutDraftController {
         request.edit() == null
             ? new LoadoutDrafts.Edited(request.draft(), List.of())
             : drafts.edit(loadoutId, request.draft(), request.edit());
-    page.fillDraft(model, shipId, loadoutId, edited, locale);
+    page.fillDraft(model, shipId, loadoutId, edited, request.basis(), locale);
     return WORKSPACE;
   }
 
@@ -90,7 +90,7 @@ public class LoadoutDraftController {
    *
    * @param shipId the ship
    * @param loadoutId the loadout
-   * @param draft the draft
+   * @param request the draft and what the values are compared with
    * @param locale the page's language
    * @param model receives what {@link ShipLoadoutPage#fillDraft} fills
    * @return the slots, the values and the save bar
@@ -99,11 +99,12 @@ public class LoadoutDraftController {
   public @NotNull String rebaseDraft(
       @PathVariable @NotNull UUID shipId,
       @PathVariable @NotNull UUID loadoutId,
-      @RequestBody @NotNull LoadoutDraft draft,
+      @RequestBody @NotNull LoadoutEditForm request,
       @NotNull Locale locale,
       @NotNull Model model) {
-    LoadoutDraft rebased = LoadoutDrafts.rebase(draft, saved(loadoutId));
-    page.fillDraft(model, shipId, loadoutId, new LoadoutDrafts.Edited(rebased, List.of()), locale);
+    LoadoutDraft rebased = LoadoutDrafts.rebase(request.draft(), saved(loadoutId));
+    LoadoutDrafts.Edited edited = new LoadoutDrafts.Edited(rebased, List.of());
+    page.fillDraft(model, shipId, loadoutId, edited, request.basis(), locale);
     return WORKSPACE;
   }
 

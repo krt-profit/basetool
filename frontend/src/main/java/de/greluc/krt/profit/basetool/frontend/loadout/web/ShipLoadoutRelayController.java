@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveOutcome;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValueReportRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
 import java.util.List;
 import java.util.Locale;
@@ -190,6 +191,26 @@ public class ShipLoadoutRelayController {
         "delete loadout (ajax)",
         () -> {
           loadouts.delete(loadoutId);
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Reports a wrong value of a loadout.
+   *
+   * @param loadoutId the loadout
+   * @param request the value, the number the game showed and the slots on view
+   * @return {@code 204}, or the relayed refusal
+   */
+  @PostMapping(value = "/{loadoutId}/value-reports", headers = AJAX)
+  public ResponseEntity<Object> reportLoadoutValue(
+      @PathVariable @NotNull UUID loadoutId,
+      @RequestBody @NotNull LoadoutValueReportRequest request) {
+    return relay(
+        log,
+        "report loadout value (ajax)",
+        () -> {
+          loadouts.reportValue(loadoutId, request);
           return ResponseEntity.noContent().build();
         });
   }

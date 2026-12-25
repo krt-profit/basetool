@@ -4,10 +4,8 @@
 > [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md),
 > [ADR-0501](../adr/0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md)
 > **Status:** In progress: the backend computes the values of a ship's slots on request
-> (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-007), and the loadout page shows the sums. The sums per
-> weapon group on the page, the comparison and the reports are specified and not implemented. The
-> decisions come from the wayfinder map
-> [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
+> (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-011), and the loadout page shows them. The decisions
+> come from the wayfinder map [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820). The formulas are those of p4kx's
 > formula version 2.
 
@@ -232,7 +230,7 @@ fires. The member assigns it back.
 - [x] A turret with four guns is one group.
 - [x] A weapon group and the pilot's group add up to the ship's sum.
 
-**Tests:** `WeaponGroupsTest`, `LoadoutCalculationServiceTest`
+**Tests:** `WeaponGroupsTest`, `LoadoutCalculationServiceTest`, `ValuePanelTest`
 
 ### Working with it
 
@@ -276,9 +274,17 @@ is another loadout. Differences then come from parts and quality alone.
 
 **Acceptance**
 
-- [ ] A loadout compared with itself shows no difference, whatever its assignment.
-- [ ] An incomplete sum shows no difference.
-- [ ] A loadout of another ship type and one the member may not see are refused as a basis.
+- [x] A loadout compared with itself shows no difference, whatever its assignment.
+- [x] An incomplete sum shows no difference.
+- [x] A loadout of another ship type and one the member may not see are refused as a basis.
+
+`GET /api/v1/loadouts/ships/{shipId}/comparison` lists the member's stored loadouts of the ship's
+type, at most 200, and `POST` to the same address computes the chosen basis. A loadout of another ship
+type is refused like one that does not exist. In the list the loadout on view stands for its saved
+state, so unsaved changes can be compared with it.
+
+**Tests:** `LoadoutComparisonServiceTest`, `LoadoutAccessMvcTest`, `ValuePanelTest`,
+`BasisChoiceTest`, `LoadoutDraftMvcTest`, `ship-loadout-draft.test.mjs`
 
 ### When the game shows something else
 
@@ -300,11 +306,13 @@ game showed, with an optional sentence on the setup.
 - [x] A calculator value sent along is ignored.
 - [x] Over the limit, the report is refused with the reason.
 
-**Tests:** `LoadoutValueReportServiceTest`, `LoadoutValueReportControllerTest`
+**Tests:** `LoadoutValueReportServiceTest`, `LoadoutValueReportControllerTest`,
+`LoadoutDraftMvcTest`, `ship-loadout-values.test.mjs`
 
 > Built: `POST /api/v1/loadouts/{loadoutId}/value-reports`, for the sums of REQ-LCALC-003 and the health of
 > the hull (`LoadoutValueKind`). A flow stated in several units has no one number and cannot be
-> reported. The control in the editor is open.
+> reported. The dialog in the editor sends the slots and the assignment on view, unsaved ones
+> included.
 
 #### REQ-LCALC-010 — Admins close reports as confirmed or rejected
 
@@ -340,8 +348,8 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 
 **Tests:** `LoadoutValueReportServiceTest`
 
-> Built: the mark, in the answers of the calculator and of a shared loadout (`disputed`). The pages do not
-> show it yet.
+> Built: the mark, in the answers of the calculator and of a shared loadout (`disputed`), and on
+> their pages.
 
 ## Specified elsewhere
 

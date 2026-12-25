@@ -15,7 +15,7 @@
 
     <div id="loadout-editor" data-testid="loadout-editor"
          th:data-live-sync-topic="${loadoutLiveSyncTopic}" th:data-page-url="${loadoutPageUrl}"
-         th:attr="data-created=#{loadout.saved.created},data-copied=#{loadout.saved.copied},data-labelled=#{loadout.saved.labelled},data-activated=#{loadout.saved.activated},data-deleted=#{loadout.saved.deleted},data-conflict=#{loadout.error.conflict},data-load-error=#{loadout.error.refresh},data-saved=#{loadout.saved.equipment},data-share-title=#{loadout.share.title},data-share-question=#{loadout.share.question},data-share-confirm=#{loadout.action.share},data-shared=#{loadout.share.started},data-end-question=#{loadout.share.endQuestion},data-end-confirm=#{loadout.share.end},data-share-ended=#{loadout.share.ended},data-link-copied=#{loadout.share.copied},data-link-error=#{loadout.share.copyError},data-note-saved=#{loadout.note.saved},data-note-deleted=#{loadout.note.deleted},data-note-title=#{loadout.note.delete},data-note-question=#{loadout.note.deleteQuestion},data-moved=#{loadout.move.done},data-move-stayed=#{loadout.move.stayed},data-move-unsaved=#{loadout.move.unsaved},data-move-submit=#{loadout.move.submit},data-move-replace=#{loadout.move.replace}">
+         th:attr="data-created=#{loadout.saved.created},data-copied=#{loadout.saved.copied},data-labelled=#{loadout.saved.labelled},data-activated=#{loadout.saved.activated},data-deleted=#{loadout.saved.deleted},data-conflict=#{loadout.error.conflict},data-load-error=#{loadout.error.refresh},data-saved=#{loadout.saved.equipment},data-share-title=#{loadout.share.title},data-share-question=#{loadout.share.question},data-share-confirm=#{loadout.action.share},data-shared=#{loadout.share.started},data-end-question=#{loadout.share.endQuestion},data-end-confirm=#{loadout.share.end},data-share-ended=#{loadout.share.ended},data-link-copied=#{loadout.share.copied},data-link-error=#{loadout.share.copyError},data-note-saved=#{loadout.note.saved},data-note-deleted=#{loadout.note.deleted},data-note-title=#{loadout.note.delete},data-note-question=#{loadout.note.deleteQuestion},data-moved=#{loadout.move.done},data-move-stayed=#{loadout.move.stayed},data-move-unsaved=#{loadout.move.unsaved},data-move-submit=#{loadout.move.submit},data-move-replace=#{loadout.move.replace},data-value-reported=#{loadout.valueReport.done}">
         <th:block th:replace="~{loadout/fragments/editor :: editor}"></th:block>
     </div>
 
@@ -90,6 +90,36 @@
                             data-modal-id="loadout-move-modal" th:text="#{general.cancel}">Abbrechen</button>
                     <button type="submit" class="btn btn--cta" data-testid="loadout-move-submit"
                             th:text="#{loadout.move.submit}">&Uuml;bertragen</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loadout-value-report-modal', titleKey='loadout.valueReport.title', body=~{::loadout-value-report-modal-body})}">
+        <th:block th:ref="loadout-value-report-modal-body">
+            <form id="loadout-value-report-form" class="no-track" data-testid="loadout-value-report-form">
+                <div class="krt-modal-body">
+                    <p class="form-hint" th:text="#{loadout.valueReport.hint}">Die Admins sehen Schiffstyp, Teile, Qualit&auml;t und Waffenzuordnung, wie sie gerade im Editor stehen. Name, Link und Notizen gehen nicht mit. Der Wert &auml;ndert sich dadurch nicht.</p>
+                    <div class="form-group">
+                        <label for="loadout-value-report-value" th:text="#{loadout.valueReport.value}">Welcher Wert?</label>
+                        <select id="loadout-value-report-value" name="value" required data-testid="loadout-value-report-value"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="loadout-value-report-shown" th:text="#{loadout.valueReport.shown}">Was zeigt das Spiel?</label>
+                        <input type="text" data-number-input id="loadout-value-report-shown" name="shown" min="0" max="1000000000000" step="0.01"
+                               inputmode="decimal" autocomplete="off" required data-testid="loadout-value-report-shown">
+                    </div>
+                    <div class="form-group">
+                        <label for="loadout-value-report-text" th:text="#{loadout.valueReport.text}">Was ist an deinem Aufbau besonders? (optional)</label>
+                        <textarea id="loadout-value-report-text" name="text" rows="3" maxlength="500" autocomplete="off"
+                                  data-testid="loadout-value-report-text"></textarea>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display"
+                            data-modal-id="loadout-value-report-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="loadout-value-report-submit"
+                            th:text="#{loadout.valueReport.send}">Melden</button>
                 </div>
             </form>
         </th:block>

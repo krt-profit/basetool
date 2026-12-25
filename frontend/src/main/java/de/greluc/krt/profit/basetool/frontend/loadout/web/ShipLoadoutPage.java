@@ -23,7 +23,9 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutNoteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.BasisChoice;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ChangedElsewhere;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ComparableLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBand;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationRequest;
@@ -72,6 +74,7 @@ class ShipLoadoutPage {
   private final LoadoutTable table;
   private final RowValues rowValues;
   private final ValuePanel valuePanel;
+  private final LoadoutComparisons comparisons;
   private final ChangesElsewhere changesElsewhere;
 
   /**
@@ -115,7 +118,7 @@ class ShipLoadoutPage {
           model,
           ship.shipId(),
           draft == null ? new LoadoutPreviewRequest(List.of(), null, List.of()) : draft.current(),
-          new Reads(ship.carriesLoadouts(), editable, selectedId),
+          new Reads(ship.carriesLoadouts(), editable, selectedId, null),
           locale);
     }
   }
@@ -124,11 +127,12 @@ class ShipLoadoutPage {
    * Fills the part of the model an edit changes.
    *
    * @param model receives {@code selectedId}, {@code draftBar}, {@code resolved}, {@code bands},
-   *     {@code provenance}, {@code noteBoard}, {@code moveTargets}, {@code valueGroups} and {@code
-   *     paints}, the last seven {@code null} when they could not be read
+   *     {@code provenance}, {@code noteBoard}, {@code moveTargets}, {@code values}, {@code
+   *     comparison} and {@code paints}; what could not be read is {@code null}
    * @param shipId the ship
    * @param loadoutId the loadout
    * @param edited the draft and the parts its last edit left without a slot
+   * @param basis what the values are compared with, or {@code null} for no comparison
    * @param locale the page's language
    */
   void fillDraft(
@@ -136,6 +140,7 @@ class ShipLoadoutPage {
       @NotNull UUID shipId,
       @NotNull UUID loadoutId,
       @NotNull LoadoutDrafts.Edited edited,
+      @Nullable BasisChoice basis,
       @NotNull Locale locale) {
     List<String> dropped =
         edited.dropped().stream()
@@ -146,7 +151,8 @@ class ShipLoadoutPage {
             .toList();
     model.addAttribute("selectedId", loadoutId);
     model.addAttribute("draftBar", bar(edited.draft(), dropped));
-    fillSlots(model, shipId, edited.draft().current(), new Reads(true, true, loadoutId), locale);
+    fillSlots(
+        model, shipId, edited.draft().current(), new Reads(true, true, loadoutId, basis), locale);
   }
 
   /**
@@ -180,10 +186,12 @@ class ShipLoadoutPage {
    * What the slot table needs beside the slots.
    *
    * @param values whether the ship has values to compute
-   * @param paints whether the member can choose a paint
-   * @param notesOf the loadout with the notes, or {@code null} for the default loadout
+   * @param editable whether the member can choose a paint and a comparison
+   * @param loadoutId the loadout, or {@code null} for the default loadout
+   * @param basis what the values are compared with, or {@code null} for no comparison
    */
-  private record Reads(boolean values, boolean paints, @Nullable UUID notesOf) {}
+  private record Reads(
+      boolean values, boolean editable, @Nullable UUID loadoutId, @Nullable BasisChoice basis) {}
 
   private void fillSlots(
       @NotNull Model model,
@@ -205,27 +213,43 @@ class ShipLoadoutPage {
                     null))
             : CompletableFuture.completedFuture(null);
     CompletableFuture<List<LoadoutPartDto>> paints =
-        reads.paints()
+        reads.editable()
             ? loader.loadAsync(() ->
                 SectionFallback.load(log, "loadout-paints", () -> loadouts.paints(shipId), null))
             : CompletableFuture.completedFuture(null);
     CompletableFuture<LoadoutNotesDto> written =
-        reads.notesOf() == null
+        reads.loadoutId() == null
             ? CompletableFuture.completedFuture(null)
             : loader.loadAsync(() ->
                 SectionFallback.load(
-                    log, "loadout-notes", () -> notes.notes(reads.notesOf()), null));
+                    log, "loadout-notes", () -> notes.notes(reads.loadoutId()), null));
     model.addAttribute("paints", paints.join());
+    CompletableFuture<List<ComparableLoadoutDto>> stored =
+        reads.editable()
+            ? loader.loadAsync(() -> comparisons.stored(shipId))
+            : CompletableFuture.completedFuture(List.of());
+    CompletableFuture<LoadoutValuesDto> basis =
+        loader.loadAsync(() -> comparisons.values(shipId, reads.basis(), state));
     LoadoutPreviewDto resolved = slots.join();
     LoadoutCalculationDto calculated = calculation.join();
     LoadoutValuesDto values = calculated == null ? null : calculated.values();
     model.addAttribute("resolved", resolved);
-    fillRows(model, resolved, rowValues.bySlot(values, locale), written.join(), locale);
+    List<LoadoutBand> bands =
+        fillRows(model, resolved, rowValues.bySlot(values, locale), written.join(), locale);
     model.addAttribute("provenance", resolved == null ? null : ProvenancePanels.of(resolved));
-    model.addAttribute("valueGroups", values == null ? null : valuePanel.groups(values, locale));
+    LoadoutValuesDto compared = basis.join();
+    Map<String, String> names = bands == null ? Map.of() : SlotTrails.byPath(bands);
+    model.addAttribute(
+        "values", calculated == null ? null : valuePanel.of(calculated, compared, names, locale));
+    model.addAttribute(
+        "comparison",
+        reads.editable() && reads.loadoutId() != null
+            ? comparisons.panel(
+                stored.join(), reads.loadoutId(), shipId, reads.basis(), compared, locale)
+            : null);
   }
 
-  private void fillRows(
+  private @Nullable List<LoadoutBand> fillRows(
       @NotNull Model model,
       @Nullable LoadoutPreviewDto resolved,
       @NotNull Map<String, List<RowValue>> values,
@@ -239,6 +263,7 @@ class ShipLoadoutPage {
     model.addAttribute("noteBoard", board);
     model.addAttribute("bands", bands);
     model.addAttribute("moveTargets", bands == null ? null : MoveTargets.of(bands, noted, locale));
+    return bands;
   }
 
   private @Nullable LoadoutPreviewDto resolve(

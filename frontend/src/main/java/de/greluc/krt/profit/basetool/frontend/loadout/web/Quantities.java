@@ -35,7 +35,13 @@ class Quantities {
   private static final double WHOLE_FROM = 100.0d;
 
   private static final int SMALL_AMOUNT_DECIMALS = 2;
-  private static final double METERS_PER_KILOMETER = 1_000.0d;
+
+  /** What a speed in metres per second is divided by for {@link #KILOMETER_PER_SECOND}. */
+  static final double METERS_PER_KILOMETER = 1_000.0d;
+
+  /** The unit quantum speeds are written in. */
+  static final String KILOMETER_PER_SECOND = "KILOMETER_PER_SECOND";
+
   private static final String UNIT = "loadout.unit.";
 
   private final MessageSource messages;
@@ -76,6 +82,6 @@ class Quantities {
    */
   @NotNull
   String quantumSpeed(double metersPerSecond, @NotNull Locale locale) {
-    return of(metersPerSecond / METERS_PER_KILOMETER, "KILOMETER_PER_SECOND", locale);
+    return of(metersPerSecond / METERS_PER_KILOMETER, KILOMETER_PER_SECOND, locale);
   }
 }

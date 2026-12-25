@@ -29,11 +29,13 @@ import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { hasUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { initValuesBar } from '/js/loadout/loadout-values-bar.js';
 import { STALE_WRITE, createLoadoutDraft } from '/js/loadout/ship-loadout-draft.js';
 import { initMoveDialog } from '/js/loadout/ship-loadout-move.js';
 import { initNotes } from '/js/loadout/ship-loadout-notes.js';
 import { initPartDialog } from '/js/loadout/ship-loadout-parts.js';
 import { initSharing } from '/js/loadout/ship-loadout-share.js';
+import { initValueReport } from '/js/loadout/ship-loadout-value-report.js';
 
 /** @typedef {ApiDto<'LoadoutDto'>} Loadout */
 /** @typedef {'create' | 'copy' | 'label'} LabelMode */
@@ -103,9 +105,11 @@ const draft = editor
 if (editor && draft) {
     initPartDialog({ sections, text: pageText, draft });
     initMoveDialog({ sections, text: pageText, draft, showOutcome });
+    initValueReport({ sections, text: pageText, draft });
     notes = initNotes({ editor, sections, text: pageText, draft });
 }
 initSharing({ sections, text: pageText, pageUrl, showOutcome });
+initValuesBar();
 
 /**
  * Shows the state another page saved and keeps what is not saved here.

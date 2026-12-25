@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutShareBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBand;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedLoadoutDto;
@@ -80,10 +81,12 @@ class SharedLoadoutPage {
     model.addAttribute("takeOverShips", ships);
     model.addAttribute("takeOverObstacle", ships == null ? null : obstacle(shared, ships));
     model.addAttribute("resolved", shared);
+    List<LoadoutBand> bands =
+        table.bands(shared.resolvedSlots(), rowValues.bySlot(values, locale), Set.of(), locale);
+    model.addAttribute("bands", bands);
     model.addAttribute(
-        "bands",
-        table.bands(shared.resolvedSlots(), rowValues.bySlot(values, locale), Set.of(), locale));
-    model.addAttribute("valueGroups", values == null ? null : valuePanel.groups(values, locale));
+        "values",
+        calculation == null ? null : valuePanel.of(calculation, SlotTrails.byPath(bands), locale));
   }
 
   private static @Nullable Obstacle obstacle(

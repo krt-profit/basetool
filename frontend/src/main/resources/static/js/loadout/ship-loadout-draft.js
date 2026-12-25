@@ -55,6 +55,7 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
  * @typedef {object} LoadoutDraft
  * @property {() => boolean} holdsChanges whether something is not saved
  * @property {() => object[]} entries what the slots hold, saved or not
+ * @property {() => object[]} assignments who fires the assigned mounts, saved or not
  * @property {(edit: DraftEdit) => Promise<void>} edit makes one edit
  * @property {(opts?: KrtSectionRefreshOpts) => Promise<boolean>} refresh renders the editor anew and
  *     keeps what is not saved; answers whether the editor was rendered
@@ -74,6 +75,11 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
  */
 export function createLoadoutDraft(page) {
     const { editor, sections } = page;
+
+    /** What the values are compared with, kept while the page is open; empty for nothing. */
+    let basis = '';
+    /** Whether {@link refresh} is under way, which renders the unsaved state itself. */
+    let refreshing = false;
 
     /** @returns {HTMLFormElement | null} the save bar, null while the loadout cannot be edited */
     function bar() {
@@ -118,6 +124,8 @@ export function createLoadoutDraft(page) {
         const open = openSlots(workspace);
         const focused = focusKey(workspace);
         krtFetch.setTrustedHtml(workspace, html);
+        const compared = document.getElementById('loadout-basis');
+        if (compared instanceof HTMLSelectElement) basis = compared.value;
         reopen(workspace, open);
         document.dispatchEvent(
             new CustomEvent('krt:swapped', { detail: { container: workspace } }),
@@ -151,7 +159,7 @@ export function createLoadoutDraft(page) {
      * @param {DraftEdit} edit the edit
      */
     function makeEdit(edit) {
-        return render('/draft', () => ({ draft: state(), edit }));
+        return render('/draft', () => ({ draft: state(), edit, basis: basis || null }));
     }
 
     /**
@@ -163,13 +171,28 @@ export function createLoadoutDraft(page) {
     async function refresh(opts) {
         const kept = holdsChanges() ? state() : null;
         const before = loadoutId();
-        const [shown] = await sections.refresh('loadouts', opts);
-        if (shown && kept && loadoutId() === before) {
-            await render('/draft', () => ({ draft: kept, edit: null }));
+        refreshing = true;
+        const [shown] = await sections.refresh('loadouts', opts).finally(() => {
+            refreshing = false;
+        });
+        const same = shown && loadoutId() === before;
+        if (same && kept) {
+            await render('/draft', () => ({ draft: kept, edit: null, basis: basis || null }));
         } else {
             guard();
+            if (shown) await compareAgain();
         }
         return shown;
+    }
+
+    /** Puts the comparison back, which the server leaves out when it renders the whole editor. */
+    async function compareAgain() {
+        if (basis && bar()) await rerender();
+    }
+
+    /** Renders the slots and values anew from the state here. */
+    function rerender() {
+        return render('/draft', () => ({ draft: state(), edit: null, basis: basis || null }));
     }
 
     /** Drops what is not saved and shows the stored loadout. */
@@ -234,8 +257,17 @@ export function createLoadoutDraft(page) {
 
     editor.addEventListener('change', (event) => {
         const select = event.target;
-        if (!(select instanceof HTMLSelectElement) || select.id !== 'loadout-paint-select') return;
-        void makeEdit({ kind: 'PAINT', itemId: select.value || null });
+        if (!(select instanceof HTMLSelectElement)) return;
+        if (select.id === 'loadout-paint-select') {
+            void makeEdit({ kind: 'PAINT', itemId: select.value || null });
+        } else if (select.id === 'loadout-basis') {
+            basis = select.value;
+            void rerender();
+        }
+    });
+
+    document.addEventListener('krt:swapped', (event) => {
+        if (event.detail.container === editor && !refreshing) void compareAgain();
     });
 
     krtEvents.on('click', 'loadout-slot-empty', (button) =>
@@ -277,19 +309,22 @@ export function createLoadoutDraft(page) {
             quality: field.value === '' ? null : Number(field.value),
         });
     });
-    krtEvents.on('click', 'loadout-draft-rebase', () => render('/draft/rebase', state));
+    krtEvents.on('click', 'loadout-draft-rebase', () =>
+        render('/draft/rebase', () => ({ draft: state(), edit: null, basis: basis || null })),
+    );
     krtEvents.on('click', 'loadout-draft-drop', drop);
 
     return {
         holdsChanges,
         entries: () => state()?.current.entries || [],
+        assignments: () => state()?.current.assignments || [],
         edit: makeEdit,
         refresh,
         guard,
         loadoutUrl,
         loadoutId,
         equipmentVersion: () => Number(state()?.equipmentVersion),
-        rerender: () => render('/draft', () => ({ draft: state(), edit: null })),
+        rerender,
     };
 }
 

@@ -90,7 +90,11 @@ function open() {
         HTMLSelectElement,
         HTMLInputElement,
         CustomEvent: class {},
-        document: { getElementById: (id) => elements[id] || null, dispatchEvent() {} },
+        document: {
+            getElementById: (id) => elements[id] || null,
+            dispatchEvent() {},
+            addEventListener: (type, fn) => (listeners[type] = fn),
+        },
     });
     vm.runInContext(flattenModule('loadout/ship-loadout-draft.js', STUBS), context);
     const sections = {
@@ -110,13 +114,17 @@ function open() {
         },
         async refresh() {
             page.refreshes += 1;
-            if (page.rendered) Object.assign(page.bar.dataset, barOf(SAVED, 0));
+            if (page.rendered) {
+                Object.assign(page.bar.dataset, barOf(SAVED, 0));
+                listeners['krt:swapped']({ detail: { container: editor } });
+            }
             return [page.rendered];
         },
     };
     const create = vm.runInContext('createLoadoutDraft', context);
+    const editor = { addEventListener: (type, fn) => (listeners[type] = fn) };
     const draft = create({
-        editor: { addEventListener: (type, fn) => (listeners[type] = fn) },
+        editor,
         pageUrl: '/page',
         sections,
         text: (name) => name,
@@ -136,7 +144,21 @@ function open() {
         page.answers['/page/one/draft'] = JSON.stringify(barOf(EMPTIED, 1));
         await page.handlers['loadout-slot-empty'](button);
     };
-    return { page, draft, button, submit, change };
+    /** Chooses what the values are compared with. */
+    const compare = async (value) => {
+        page.answers['/page/one/draft'] = JSON.stringify(barOf(SAVED, 0));
+        const select = Object.assign(new HTMLSelectElement(), { id: 'loadout-basis', value });
+        elements['loadout-basis'] = select;
+        listeners.change({ target: select });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return select;
+    };
+    /** Another page's change renders the whole editor anew. */
+    const swapped = async () => {
+        listeners['krt:swapped']({ detail: { container: editor } });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    return { page, draft, button, submit, change, compare, swapped };
 }
 
 const cases = {
@@ -151,6 +173,7 @@ const cases = {
                 payload: {
                     draft: { equipmentVersion: 4, saved: SAVED, current: SAVED },
                     edit: { kind: 'EMPTY', slots: ['nose'] },
+                    basis: null,
                 },
             },
         ]);
@@ -243,6 +266,35 @@ const cases = {
         assert.equal(page.sent.at(-1).payload.edit, null);
         assert.equal(draft.holdsChanges(), true);
         assert.equal(page.armed, true);
+    },
+    async 'the comparison goes with every edit and outlives a new rendering'() {
+        const { page, change, compare, swapped } = open();
+        await compare('DEFAULT');
+        assert.equal(page.sent.at(-1).payload.basis, 'DEFAULT');
+        await swapped();
+        assert.equal(page.sent.length, 2);
+        assert.equal(page.sent.at(-1).payload.basis, 'DEFAULT');
+        await change();
+        assert.equal(page.sent.at(-1).payload.basis, 'DEFAULT');
+    },
+    async 'a refresh compares again once, not twice'() {
+        const { page, draft, compare } = open();
+        await compare('DEFAULT');
+        await draft.refresh();
+        assert.equal(page.sent.length, 2);
+    },
+    async 'without a comparison a new rendering sends nothing'() {
+        const { page, swapped } = open();
+        await swapped();
+        assert.equal(page.sent.length, 0);
+    },
+    async 'a basis the server no longer offers is given up'() {
+        const { page, draft, compare } = open();
+        const select = await compare('gone');
+        select.value = '';
+        await draft.rerender();
+        await draft.rerender();
+        assert.equal(page.sent.at(-1).payload.basis, null);
     },
     async 'discarding shows the stored state and leaves the guard unarmed'() {
         const { page, draft, change } = open();

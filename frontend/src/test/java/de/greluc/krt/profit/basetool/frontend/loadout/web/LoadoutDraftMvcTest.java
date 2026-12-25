@@ -49,9 +49,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.Acquisition;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ComparableLoadoutDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBasis;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidateDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCandidatesDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutComparisonRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
@@ -66,6 +69,9 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSwapDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValueKind;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValueReportRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartRecipeDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.RecipeQualityDto;
@@ -84,8 +90,10 @@ import java.util.stream.IntStream;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -348,6 +356,71 @@ class LoadoutDraftMvcTest {
   }
 
   @Test
+  void aComparison_offersTheMembersLoadouts_andKeepsTheChosenOne() throws Exception {
+    UUID other = UUID.fromString("10ad0000-0000-4000-8000-000000000009");
+    when(backendApiClient.get(
+            eq(OF_SHIP + "/comparison"),
+            ArgumentMatchers.<ParameterizedTypeReference<List<ComparableLoadoutDto>>>any(),
+            eq(SHIP)))
+        .thenReturn(
+            List.of(
+                new ComparableLoadoutDto(LOADOUT, "Eskorte", SHIP, "Ada"),
+                new ComparableLoadoutDto(other, "Jagd", UUID.randomUUID(), "Bea")));
+    LoadoutComparisonRequest compared =
+        new LoadoutComparisonRequest(
+            LoadoutBasis.LOADOUT,
+            other,
+            List.of(new SlotEntryRequest("hardpoint_nose", GUN.itemId(), null, null, null)),
+            List.of());
+    when(backendApiClient.post(OF_SHIP + "/comparison", compared, LoadoutValuesDto.class, SHIP))
+        .thenReturn(noValues());
+
+    assertThat(
+            render(
+                "/draft", "{\"draft\":%s,\"edit\":null,\"basis\":\"%s\"}".formatted(DRAFT, other)))
+        .contains("Eskorte (gespeicherter Stand)")
+        .containsPattern("<option value=\"" + other + "\" selected=\"selected\">Jagd \\(Bea\\)")
+        .contains("data-testid=\"loadout-basis-assignment\"")
+        .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
+    verify(backendApiClient).post(OF_SHIP + "/comparison", compared, LoadoutValuesDto.class, SHIP);
+  }
+
+  @Test
+  void aBasisThatCannotBeRead_leavesTheValuesStanding() throws Exception {
+    assertThat(
+            render("/draft", "{\"draft\":%s,\"edit\":null,\"basis\":\"DEFAULT\"}".formatted(DRAFT)))
+        .contains("data-testid=\"loadout-basis-unavailable\"")
+        .contains("data-testid=\"loadout-value\"")
+        .doesNotContain("data-testid=\"loadout-difference\"");
+  }
+
+  @Test
+  void aBasisThatIsNone_isRefused() throws Exception {
+    send(post(PAGE + "/draft"), "{\"draft\":%s,\"edit\":null,\"basis\":\"else\"}".formatted(DRAFT))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void aReportOfAWrongValue_isRelayedWithTheSlotsOnView() throws Exception {
+    send(
+            post(PAGE + "/value-reports"),
+            "{\"value\":\"NOMINAL_DPS\",\"shown\":1100.5,\"text\":null," + STATE.substring(1))
+        .andExpect(status().isNoContent());
+
+    verify(backendApiClient)
+        .post(
+            OF_LOADOUT + "/value-reports",
+            new LoadoutValueReportRequest(
+                LoadoutValueKind.NOMINAL_DPS,
+                1100.5,
+                null,
+                List.of(new SlotEntryRequest("hardpoint_nose", GUN.itemId(), null, null, null)),
+                List.of()),
+            Void.class,
+            LOADOUT);
+  }
+
+  @Test
   void aDraftWithoutAChange_hidesTheSaveBar() throws Exception {
     assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
         .containsPattern("<form id=\"loadout-draft\"[^>]*data-changes=\"0\"[^>]*hidden");
@@ -375,7 +448,7 @@ class LoadoutDraftMvcTest {
   void aRebasedDraft_carriesTheNewCounter_andOnlyItsOwnChanges() throws Exception {
     savedElsewhere();
 
-    assertThat(render("/draft/rebase", DRAFT))
+    assertThat(render("/draft/rebase", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
         .contains("&quot;equipmentVersion&quot;:6")
         .contains("data-changes=\"0\"");
   }

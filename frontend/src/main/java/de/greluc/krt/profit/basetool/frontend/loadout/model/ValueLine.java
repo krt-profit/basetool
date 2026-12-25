@@ -29,24 +29,37 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param labelKey the message key of its label
  * @param text the formatted value with its unit, or {@code null} when it is unknown
+ * @param types the damage types it consists of, each with its share where there are several
  * @param missing the names of the parts that state no value, so the sum is incomplete
  * @param assumptions what it rests on; a value with none is evidenced
+ * @param difference how far it is from the basis, or {@code null} without a difference to show
+ * @param kind what a report of a wrong value names it, or {@code null} when it cannot be reported
+ * @param disputed whether three members reported it off (REQ-LCALC-011)
  */
 public record ValueLine(
     @NotNull String labelKey,
     @Nullable String text,
+    @NotNull @Unmodifiable List<String> types,
     @NotNull @Unmodifiable List<String> missing,
-    @NotNull @Unmodifiable List<ValueAssumption> assumptions) {
+    @NotNull @Unmodifiable List<ValueAssumption> assumptions,
+    @Nullable ValueDifference difference,
+    @Nullable LoadoutValueKind kind,
+    boolean disputed) {
 
   /**
    * Copies the lists.
    *
    * @param labelKey the message key of its label
    * @param text the formatted value
+   * @param types the damage types it consists of
    * @param missing the parts without a value
    * @param assumptions what it rests on
+   * @param difference how far it is from the basis
+   * @param kind what a report of a wrong value names it
+   * @param disputed whether three members reported it off
    */
   public ValueLine {
+    types = List.copyOf(types);
     missing = List.copyOf(missing);
     assumptions = List.copyOf(assumptions);
   }
@@ -58,5 +71,14 @@ public record ValueLine(
    */
   public boolean estimated() {
     return !assumptions.isEmpty();
+  }
+
+  /**
+   * Tells whether a member can report the value as wrong.
+   *
+   * @return {@code true} for a stated value a report can name
+   */
+  public boolean reportable() {
+    return kind != null && text != null;
   }
 }

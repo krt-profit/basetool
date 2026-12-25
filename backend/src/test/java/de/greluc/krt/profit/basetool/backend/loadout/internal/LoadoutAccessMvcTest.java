@@ -159,6 +159,13 @@ class LoadoutAccessMvcTest {
         request(
             "calculate",
             id -> json(post(SHIPS + "/calculation", id), "{\"entries\":[],\"assignments\":[]}")),
+        request("list comparable", id -> get(SHIPS + "/comparison", id)),
+        request(
+            "compare",
+            id ->
+                json(
+                    post(SHIPS + "/comparison", id),
+                    "{\"basis\":\"DEFAULT\",\"entries\":[],\"assignments\":[]}")),
         request("mark", id -> json(put(SHIPS + "/active", id), "{\"activeVersion\":0}")));
   }
 
@@ -177,8 +184,8 @@ class LoadoutAccessMvcTest {
   }
 
   @ParameterizedTest(name = "{0}")
-  @MethodSource("markOfALoadout")
-  void anotherMembersLoadout_isRefusedAsTheActiveOneLikeAnUnknownOne(
+  @MethodSource("loadoutsInABody")
+  void anotherMembersLoadout_namedInABody_isAnsweredLikeAnUnknownOne(
       String endpoint, Function<UUID, Function<UUID, MockHttpServletRequestBuilder>> request)
       throws Exception {
     assertAnsweredAlike(request.apply(strangersShip), loadout);
@@ -197,18 +204,26 @@ class LoadoutAccessMvcTest {
   }
 
   /**
-   * Lists the endpoint that names a loadout in its body, for one of the caller's ships.
+   * Lists the endpoints that name a loadout in their body, for one of the caller's ships.
    *
    * @return the endpoint's name and its request for a ship and a loadout id
    */
-  static @NotNull Stream<Arguments> markOfALoadout() {
+  static @NotNull Stream<Arguments> loadoutsInABody() {
     Function<UUID, Function<UUID, MockHttpServletRequestBuilder>> mark =
         own ->
             id ->
                 json(
                     put(SHIPS + "/active", own),
                     "{\"activeVersion\":0,\"loadoutId\":\"" + id + "\"}");
-    return Stream.of(Arguments.of("mark", mark));
+    Function<UUID, Function<UUID, MockHttpServletRequestBuilder>> compare =
+        own ->
+            id ->
+                json(
+                    post(SHIPS + "/comparison", own),
+                    "{\"basis\":\"LOADOUT\",\"entries\":[],\"assignments\":[],\"loadoutId\":\""
+                        + id
+                        + "\"}");
+    return Stream.of(Arguments.of("mark", mark), Arguments.of("compare", compare));
   }
 
   private void assertAnsweredAlike(

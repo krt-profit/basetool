@@ -27,6 +27,7 @@ import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { createModerator, initModeration } from '/js/loadout/loadout-moderation.js';
+import { initValuesBar } from '/js/loadout/loadout-values-bar.js';
 
 const TAKE_OVER_MODAL = 'loadout-take-over-modal';
 const REPORT_MODAL = 'loadout-report-modal';
@@ -71,6 +72,7 @@ function showRefusal(body) {
 }
 
 initModeration(createModerator({ sections, section: 'share', text: pageText }), pageText);
+initValuesBar();
 
 krtEvents.on('click', 'loadout-take-over-open', (button) => {
     const name = takeOverForm?.elements.namedItem('name');

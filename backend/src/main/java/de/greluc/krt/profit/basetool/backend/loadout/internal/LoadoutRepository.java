@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -281,6 +282,45 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
       "SELECT l FROM Loadout l JOIN Ship s ON s.id = l.shipId"
           + " WHERE l.id = :id AND s.owner.id = :ownerId")
   Optional<Loadout> findHeldBy(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
+
+  /**
+   * Finds a loadout of a member's ship of one type.
+   *
+   * @param id the loadout
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipTypeId the ship type
+   * @return the loadout, if a ship of the member of that type has it
+   */
+  @Query(
+      "SELECT l FROM Loadout l JOIN Ship s ON s.id = l.shipId"
+          + " WHERE l.id = :id AND s.owner.id = :ownerId AND s.shipType.id = :shipTypeId")
+  Optional<Loadout> findHeldOfType(
+      @Param("id") @Nullable UUID id,
+      @Param("ownerId") UUID ownerId,
+      @Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Lists the loadouts of a member's ships of one type.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipTypeId the ship type
+   * @param firstShipId the ship whose loadouts come first
+   * @param limit the most rows to read
+   * @return the loadouts with their ships
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.ComparableLoadoutDto(
+        l.id, l.name, s.id, s.name)
+      FROM Loadout l JOIN Ship s ON s.id = l.shipId
+      WHERE s.owner.id = :ownerId AND s.shipType.id = :shipTypeId
+      ORDER BY CASE WHEN s.id = :firstShipId THEN 0 ELSE 1 END, LOWER(l.name), l.id
+      """)
+  List<ComparableLoadoutDto> findComparable(
+      @Param("ownerId") UUID ownerId,
+      @Param("shipTypeId") UUID shipTypeId,
+      @Param("firstShipId") UUID firstShipId,
+      Limit limit);
 
   /**
    * Changes a loadout's paint, stamps the Build and raises the equipment counter, when the counter
