@@ -930,9 +930,11 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 
 #### The trade-route area (REQ-TRADE-170)
 
-> **Status: the vocabulary is built, most writes are not** ([`trade-routes.md`](trade-routes.md),
+> **Status: the vocabulary is built, some writes are open** ([`trade-routes.md`](trade-routes.md),
 > REQ-TRADE-170…175). The area, its types and the types of the **Missionen** entry exist, with their
-> filter entries and labels; so far the tool switch, the area's export and its purge record a row.
+> filter entries and labels. Saved routes, shares, the reset of ratings, the cleanup of reports, the
+> purge when an account is deleted, the tool switch, the area's export and its own purge record a
+> row. Open are unit routes, mission routes, mission flights and the client id of an exchange write.
 
 The coverage list gains the **Handelsrouten** area and entries in two existing areas:
 
