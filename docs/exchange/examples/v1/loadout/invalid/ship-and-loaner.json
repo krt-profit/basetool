@@ -1,0 +1,23 @@
+{
+  "loadoutId": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c02",
+  "loanerId": "4e2a9c7b-1d3f-4a5e-8b6c-7d8e9f0a1b2d",
+  "name": "Cargo run",
+  "version": 0,
+  "slotsVersion": 1,
+  "activeVersion": 0,
+  "active": false,
+  "shared": false,
+  "dormant": true,
+  "paint": {
+    "itemBt": "6d7e8f9a-0b1c-4d2e-9f3a-4b5c6d7e8f9a"
+  },
+  "slots": [
+    {
+      "slot": "hardpoint_shield_generator",
+      "itemBt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      "acquisition": "UNKNOWN"
+    }
+  ],
+  "assignments": [],
+  "shipId": "s-1"
+}

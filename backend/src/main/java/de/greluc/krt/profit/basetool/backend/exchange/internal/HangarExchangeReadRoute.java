@@ -33,6 +33,9 @@ public enum HangarExchangeReadRoute {
   /** The snapshot and the change feed of the member's loaners (REQ-XCH-058). */
   LOANERS("loaners"),
 
+  /** The snapshot and the change feed of the member's loadouts (REQ-LXCH-003). */
+  LOADOUTS("loadouts"),
+
   /** The loaner matrix, the same for every member (REQ-XCH-059). */
   LOANER_MATRIX("loaner_matrix");
 

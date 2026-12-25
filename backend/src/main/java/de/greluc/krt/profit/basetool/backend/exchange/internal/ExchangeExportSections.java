@@ -24,7 +24,9 @@ import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExp
 
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
 import java.util.List;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,6 +38,10 @@ public class ExchangeExportSections implements PersonalDataExportSection {
 
   @Override
   public @NotNull List<Section> sections() {
+    return Stream.of(connections(), writes(), links(), choices()).flatMap(List::stream).toList();
+  }
+
+  private static @NotNull @Unmodifiable List<Section> connections() {
     return List.of(
         new Section(
                 120,
@@ -67,7 +73,11 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                   JOIN exchange_client c ON c.id = r.exchange_client_id
                 WHERE r.user_id = :userId ORDER BY r.revoked_at
                 """)
-            .processedAs(Activity.CONNECTED_APPLICATIONS, Retention.CONNECTION, Source.MEMBER),
+            .processedAs(Activity.CONNECTED_APPLICATIONS, Retention.CONNECTION, Source.MEMBER));
+  }
+
+  private static @NotNull @Unmodifiable List<Section> writes() {
+    return List.of(
         new Section(
                 140,
                 "exchangeChanges",
@@ -125,7 +135,11 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                 Activity.CONNECTED_APPLICATIONS,
                 Retention.EXCHANGE_NINETY_DAYS,
                 Source.OTHER_MEMBERS,
-                Source.SYSTEM),
+                Source.SYSTEM));
+  }
+
+  private static @NotNull @Unmodifiable List<Section> links() {
+    return List.of(
         new Section(
                 170,
                 "exchangeShipLinks",
@@ -139,6 +153,20 @@ public class ExchangeExportSections implements PersonalDataExportSection {
             .processedAs(
                 Activity.CONNECTED_APPLICATIONS, Retention.SHIP_LINK, Source.CONNECTED_APPLICATION),
         new Section(
+                171,
+                "exchangeLoadoutLinks",
+                ART_15,
+                "Recorded when an installation of an external client links its own id for a loadout"
+                    + " to one of the member's loadouts.",
+                """
+                SELECT client_id, installation_key, external_id, loadout_id, created_at
+                FROM exchange_loadout_link WHERE user_id = :userId ORDER BY created_at
+                """)
+            .processedAs(
+                Activity.CONNECTED_APPLICATIONS,
+                Retention.LOADOUT_LINK,
+                Source.CONNECTED_APPLICATION),
+        new Section(
                 172,
                 "exchangeRefineryOrderKeys",
                 ART_15,
@@ -151,7 +179,11 @@ public class ExchangeExportSections implements PersonalDataExportSection {
             .processedAs(
                 Activity.CONNECTED_APPLICATIONS,
                 Retention.CLIENT_ORDER_KEY,
-                Source.CONNECTED_APPLICATION),
+                Source.CONNECTED_APPLICATION));
+  }
+
+  private static @NotNull @Unmodifiable List<Section> choices() {
+    return List.of(
         new Section(
                 175,
                 "connectedAppsNameWithholding",

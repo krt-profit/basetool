@@ -134,6 +134,9 @@ class DataExportEndStateTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
 
+  /** The key thumbprint of the subject's seeded installation. */
+  private static final String THUMBPRINT = "A".repeat(43);
+
   private User subject;
   private User other;
   private Squadron squadron;
@@ -440,6 +443,13 @@ class DataExportEndStateTest {
         "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
         ship.getId(),
         loadout);
+    jdbc.update(
+        "INSERT INTO exchange_loadout_link (id, user_id, client_id, installation_key, external_id,"
+            + " loadout_id) VALUES (?, ?, 'zzz-export-client', ?, 'ext-loadout-1', ?)",
+        UUID.randomUUID(),
+        subject.getId(),
+        THUMBPRINT,
+        loadout);
   }
 
   /** Seeds one running share of the subject and one of the other member. */
@@ -664,7 +674,6 @@ class DataExportEndStateTest {
             + " VALUES (?, 'zzz-export-client', 'Zzz Export Client', 'ACTIVE', now())",
         client);
     UUID installation = UUID.randomUUID();
-    String thumbprint = "A".repeat(43);
     jdbc.update(
         "INSERT INTO exchange_installation (id, exchange_client_id, user_id, key_thumbprint, label,"
             + " first_seen_at, last_seen_at, created_at) VALUES (?, ?, ?, ?, ?, now(), now(),"
@@ -672,7 +681,7 @@ class DataExportEndStateTest {
         installation,
         client,
         subject.getId(),
-        thumbprint,
+        THUMBPRINT,
         "Rechner von " + OTHER);
     jdbc.update(
         "INSERT INTO exchange_client_revocation (exchange_client_id, user_id, revoked_at)"
@@ -686,7 +695,7 @@ class DataExportEndStateTest {
             + " FALSE, ?, ?)",
         UUID.randomUUID(),
         subject.getId(),
-        thumbprint,
+        THUMBPRINT,
         UUID.randomUUID(),
         "{\"von\":\"" + OTHER + "\"}",
         "{\"an\":\"" + OTHER + "\"}");
@@ -709,7 +718,7 @@ class DataExportEndStateTest {
             + " ship_id) VALUES (?, ?, 'zzz-export-client', ?, 'ext-1', ?)",
         UUID.randomUUID(),
         subject.getId(),
-        thumbprint,
+        THUMBPRINT,
         ship.getId());
     jdbc.update(
         "INSERT INTO exchange_refinery_order_link (id, user_id, client_id, client_key,"

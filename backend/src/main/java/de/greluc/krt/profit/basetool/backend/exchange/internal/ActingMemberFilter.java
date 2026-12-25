@@ -144,6 +144,7 @@ public class ActingMemberFilter extends OncePerRequestFilter {
           "/api/v1/exchange/me/drafts/blueprints",
           "/api/v1/exchange/me/drafts/refinery-orders",
           "/api/v1/exchange/me/installation",
+          "/api/v1/exchange/me/loadouts",
           "/api/v1/exchange/me/loaners",
           "/api/v1/exchange/me/loaners/changes",
           "/api/v1/exchange/me/org-demand",

@@ -42,12 +42,11 @@ public interface MemberLoadoutReader {
    * @param after the id the page starts after, or {@code null} for the first page
    * @param size the most loadouts to answer, 1 to {@link #MAX_LOADOUTS}
    * @param notes whether the caller may know about the private notes
-   * @return the page, shorter than asked for only at the end
+   * @return the page, and whether another loadout follows it
    * @throws IllegalArgumentException when the size is out of range
    */
   @NotNull
-  @Unmodifiable
-  List<MemberLoadout> page(
+  MemberLoadoutPage page(
       @NotNull UUID memberId, @Nullable UUID after, int size, @NotNull NotesAccess notes);
 
   /**

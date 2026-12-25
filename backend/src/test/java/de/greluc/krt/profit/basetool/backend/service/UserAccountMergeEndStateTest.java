@@ -124,7 +124,7 @@ class UserAccountMergeEndStateTest {
     long targetRolesVersion = rolesVersion(target);
     long bystanderRolesVersion = rolesVersion(bystander);
     Map<Followed, Integer> sourceBefore = counts(source);
-    assertThat(sourceBefore).as("the source owns rows in every followed column").hasSize(29);
+    assertThat(sourceBefore).as("the source owns rows in every followed column").hasSize(30);
     assertThat(sourceBefore.values()).doesNotContain(0);
 
     mergeService.merge(source, target, admin);
@@ -761,6 +761,18 @@ class UserAccountMergeEndStateTest {
         user,
         external,
         ship);
+    UUID loadout = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?, 1, 'Merge')",
+        loadout,
+        ship);
+    jdbc.update(
+        "INSERT INTO exchange_loadout_link (id, user_id, client_id, installation_key, external_id,"
+            + " loadout_id) VALUES (?, ?, 'merge-client', 'inst', ?, ?)",
+        UUID.randomUUID(),
+        user,
+        external,
+        loadout);
     jdbc.update(
         "INSERT INTO exchange_refinery_order_link (id, user_id, client_id, client_key,"
             + " refinery_order_id) VALUES (?, ?, 'merge-client', ?, ?)",
@@ -886,6 +898,10 @@ class UserAccountMergeEndStateTest {
     EXCHANGE_SHIP_LINK(
         "exchange_ship_link.user_id",
         "SELECT count(*) FROM exchange_ship_link WHERE user_id = ?",
+        1),
+    EXCHANGE_LOADOUT_LINK(
+        "exchange_loadout_link.user_id",
+        "SELECT count(*) FROM exchange_loadout_link WHERE user_id = ?",
         1),
     EXCHANGE_REFINERY_ORDER_LINK(
         "exchange_refinery_order_link.user_id",

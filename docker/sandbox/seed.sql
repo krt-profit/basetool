@@ -332,6 +332,49 @@ VALUES ('5a4d0000-0000-4000-8000-000000002104', 0, now(), now(),
         '{5a4d0000-0000-4000-8000-000000001303}')
 ON CONFLICT DO NOTHING;
 
+-- The loadout family (REQ-XCH-029, REQ-LXCH-003): two gun slots on Sandbox Hauler, two guns, one of
+-- them hidden, and an active loadout on SBX Hauler One that sets both.
+UPDATE ship_type
+SET item_port_tags = '{}', required_item_tags = '{}'
+WHERE id = '5a4d0000-0000-4000-8000-000000001301';
+
+INSERT INTO ship_type_loadout_port (id, ship_type_id, parent_id, position, name, min_size, max_size,
+                                    types, flags, port_tags, required_tags, game_item_id)
+VALUES ('5a4d0000-0000-4000-8000-000000002501', '5a4d0000-0000-4000-8000-000000001301', NULL, 0,
+        'hardpoint_weapon_left', 2, 2, ARRAY['WeaponGun'], '{}', '{}', '{}', NULL),
+       ('5a4d0000-0000-4000-8000-000000002502', '5a4d0000-0000-4000-8000-000000001301', NULL, 1,
+        'hardpoint_weapon_right', 2, 2, ARRAY['WeaponGun'], '{}', '{}', '{}', NULL)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO game_item (id, version, name, manufacturer_id, kind, source_systems, p4k_type, p4k_size,
+                       p4k_hidden_at)
+VALUES ('5a4d0000-0000-4000-8000-000000002511', 0, 'Sandbox Repeater',
+        '5a4d0000-0000-4000-8000-000000001001', 'GENERIC', 'P4K', 'WeaponGun', 2, NULL),
+       ('5a4d0000-0000-4000-8000-000000002512', 0, 'Sandbox Retired Cannon',
+        '5a4d0000-0000-4000-8000-000000001001', 'GENERIC', 'P4K', 'WeaponGun', 2, now())
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO game_item_tags (game_item_id, tags, required_tags)
+VALUES ('5a4d0000-0000-4000-8000-000000002511', '{}', '{}'),
+       ('5a4d0000-0000-4000-8000-000000002512', '{}', '{}')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO ship_loadout (id, ship_id, place, name)
+VALUES ('5a4d0000-0000-4000-8000-000000002521', '5a4d0000-0000-4000-8000-000000002101', 1,
+        'Sandbox Escort')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO ship_loadout_entry (id, loadout_id, slot_path, item_id, acquisition)
+VALUES ('5a4d0000-0000-4000-8000-000000002531', '5a4d0000-0000-4000-8000-000000002521',
+        'hardpoint_weapon_left', '5a4d0000-0000-4000-8000-000000002511', 'LOOTED'),
+       ('5a4d0000-0000-4000-8000-000000002532', '5a4d0000-0000-4000-8000-000000002521',
+        'hardpoint_weapon_right', '5a4d0000-0000-4000-8000-000000002512', 'PLEDGE')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at)
+VALUES ('5a4d0000-0000-4000-8000-000000002101', '5a4d0000-0000-4000-8000-000000002521', now())
+ON CONFLICT DO NOTHING;
+
 INSERT INTO job_order (id, handle, priority, created_at, updated_at, version, status,
                        requesting_org_unit_id, responsible_org_unit_id, comment, type)
 VALUES ('5a4d0000-0000-4000-8000-000000002201', NULL, 2, now(), now(), 0, 'OPEN',

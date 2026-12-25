@@ -76,6 +76,9 @@ public final class ExchangeRoutes {
   /** The member's loaner feed below {@link #GATEWAY} (REQ-XCH-058, REQ-XCH-060). */
   public static final String MEMBER_LOANERS = MEMBER + "loaners";
 
+  /** The member's loadout feed below {@link #GATEWAY} (REQ-LXCH-003). */
+  public static final String MEMBER_LOADOUTS = MEMBER + "loadouts";
+
   /** The member's patch-change read below {@link #GATEWAY} (REQ-PATCH-050). */
   public static final String MEMBER_PATCH_CHANGE = MEMBER + "patch-change";
 
@@ -351,6 +354,7 @@ public final class ExchangeRoutes {
           write(HttpMethod.POST, GATEWAY + MEMBER_SHIPS + CHANGES, "exchange.hangar.write"),
           route(HttpMethod.GET, GATEWAY + MEMBER_LOANERS, "exchange.hangar.read"),
           write(HttpMethod.POST, GATEWAY + MEMBER_LOANERS + CHANGES, "exchange.hangar.write"),
+          route(HttpMethod.GET, GATEWAY + MEMBER_LOADOUTS, "exchange.loadouts.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_REFINERY_ORDERS, "exchange.refinery.read"),
           write(
               HttpMethod.POST,

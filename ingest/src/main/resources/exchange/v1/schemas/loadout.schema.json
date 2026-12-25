@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/loadout.schema.json",
+  "title": "Loadout",
+  "description": "One of the member's loadouts as it is stored: only the slots the member set. A slot that is not named holds the factory part.",
+  "type": "object",
+  "properties": {
+    "loadoutId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+    },
+    "externalId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The calling installation's own id for the loadout; absent until it links one."
+    },
+    "shipId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The member's ship the loadout belongs to; absent on a loaner's loadout."
+    },
+    "loanerId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The loaner the loadout belongs to; absent on a ship's loadout."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "erkulUrl": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "The member's link to the loadout on erkul.games. The Basetool never opens it."
+    },
+    "build": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "The game Build the slots were last saved against."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The counter of name and Erkul link."
+    },
+    "slotsVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The counter of slots, paint and weapon assignment."
+    },
+    "activeVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The counter of the ship's active mark, the same in every loadout of the ship."
+    },
+    "active": {
+      "type": "boolean",
+      "description": "Whether it is the ship's active loadout."
+    },
+    "shared": {
+      "type": "boolean",
+      "description": "Whether a share code opens it."
+    },
+    "shareCode": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "The code of the running share; only with exchange.loadouts.share."
+    },
+    "dormant": {
+      "type": "boolean",
+      "description": "Whether the ship's type carries no loadouts at present. Nothing in a dormant loadout is judged, so no entry has a status."
+    },
+    "paint": {
+      "type": "object",
+      "description": "The paint; absent for the factory one.",
+      "properties": {
+        "itemBt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      },
+      "required": [
+        "itemBt"
+      ]
+    },
+    "slots": {
+      "type": "array",
+      "maxItems": 500,
+      "description": "The slots the member set, by path.",
+      "items": {
+        "$ref": "#/$defs/slot"
+      }
+    },
+    "assignments": {
+      "type": "array",
+      "maxItems": 500,
+      "description": "Who fires a top mount, only where the member decided it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "assignment": {
+            "type": "string",
+            "enum": [
+              "PILOT",
+              "OWN_GROUP"
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "assignment"
+        ]
+      }
+    },
+    "notes": {
+      "type": "object",
+      "description": "The mark of the member's private notes, without their slots or texts; only with exchange.loadouts.notes.",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Opaque text that differs after every write of one of the notes."
+        }
+      },
+      "required": [
+        "count",
+        "revision"
+      ]
+    }
+  },
+  "required": [
+    "loadoutId",
+    "name",
+    "version",
+    "slotsVersion",
+    "activeVersion",
+    "active",
+    "shared",
+    "dormant",
+    "slots",
+    "assignments"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "shipId"
+      ]
+    },
+    {
+      "required": [
+        "loanerId"
+      ]
+    }
+  ],
+  "$defs": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "FITS",
+        "UNVERIFIED",
+        "SLOT_GONE",
+        "NO_LONGER_FITS",
+        "ITEM_RETIRED"
+      ],
+      "description": "How the entry stands against the current Build; absent in a dormant loadout."
+    },
+    "slot": {
+      "type": "object",
+      "description": "One slot the member set. Without itemBt the slot is explicitly empty.",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The slot's path: the port names from the ship down, joined with a slash."
+        },
+        "itemBt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "acquisition": {
+          "type": "string",
+          "enum": [
+            "PURCHASED",
+            "CRAFTED",
+            "PLEDGE",
+            "LOOTED",
+            "UNKNOWN"
+          ]
+        },
+        "blueprintGuid": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The blueprint a crafted part was made from."
+        },
+        "qualities": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "description": "The qualities of a crafted part. A recipe position that is not named has quality 500.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "$ref": "#/$defs/recipePosition"
+              },
+              "quality": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "position",
+              "quality"
+            ]
+          }
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      },
+      "required": [
+        "slot"
+      ]
+    },
+    "recipePosition": {
+      "type": "object",
+      "description": "One ingredient position of the recipe.",
+      "properties": {
+        "tierIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slotPath": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "mandatory",
+                  "optional",
+                  "option"
+                ]
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      },
+      "required": [
+        "tierIndex",
+        "slotPath"
+      ]
+    }
+  }
+}

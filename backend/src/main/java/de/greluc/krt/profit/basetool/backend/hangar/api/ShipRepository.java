@@ -150,6 +150,15 @@ public interface ShipRepository
   boolean isLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
+   * Tells which of some ships are loaners.
+   *
+   * @param ids the ships
+   * @return the ids of the loaners among them
+   */
+  @Query("SELECT s.id FROM Ship s WHERE s.id IN :ids AND" + IS_LOANER)
+  Set<UUID> findLoanerIdsAmong(@Param("ids") Collection<UUID> ids);
+
+  /**
    * Locks one of a member's loaners for an exchange loaner change set (REQ-XCH-060); another
    * member's loaner and an own ship are neither returned nor locked.
    *

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEntryView;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadout;
+import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutPage;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesMark;
@@ -61,14 +62,16 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
 
   @Override
   @Transactional(readOnly = true)
-  public @NotNull @Unmodifiable List<MemberLoadout> page(
+  public @NotNull MemberLoadoutPage page(
       @NotNull UUID memberId, @Nullable UUID after, int size, @NotNull NotesAccess notes) {
     if (size < 1) {
       throw new IllegalArgumentException("A page holds at least one loadout");
     }
     requireBounded(size);
-    return judged(
-        held.findPage(memberId, after == null ? BEFORE_FIRST : after, Limit.of(size)), notes);
+    List<HeldLoadout> found =
+        held.findPage(memberId, after == null ? BEFORE_FIRST : after, Limit.of(size + 1));
+    boolean more = found.size() > size;
+    return new MemberLoadoutPage(judged(more ? found.subList(0, size) : found, notes), more);
   }
 
   @Override

@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadout;
+import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutPage;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesMark;
@@ -109,11 +110,12 @@ class MemberLoadoutServiceTest {
     create(stranger, hangar.ship(stranger, parts.type).getId(), "Foreign");
 
     List<UUID> read = new ArrayList<>();
-    List<MemberLoadout> page = reader.page(member.getId(), null, 4, NotesAccess.WITHHELD);
-    assertThat(page).hasSize(4);
-    while (!page.isEmpty()) {
-      page.forEach(loadout -> read.add(loadout.id()));
+    MemberLoadoutPage page = reader.page(member.getId(), null, 4, NotesAccess.WITHHELD);
+    page.loadouts().forEach(loadout -> read.add(loadout.id()));
+    assertThat(read).hasSize(4);
+    while (page.more()) {
       page = reader.page(member.getId(), read.getLast(), 4, NotesAccess.WITHHELD);
+      page.loadouts().forEach(loadout -> read.add(loadout.id()));
     }
 
     assertThat(read).containsExactlyInAnyOrderElementsOf(own).doesNotHaveDuplicates();
@@ -299,7 +301,9 @@ class MemberLoadoutServiceTest {
   }
 
   private @NotNull List<MemberLoadout> firstPage() {
-    return reader.page(member.getId(), null, MemberLoadoutReader.MAX_LOADOUTS, NotesAccess.GRANTED);
+    return reader
+        .page(member.getId(), null, MemberLoadoutReader.MAX_LOADOUTS, NotesAccess.GRANTED)
+        .loadouts();
   }
 
   private void allStates() {

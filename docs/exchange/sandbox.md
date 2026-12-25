@@ -417,6 +417,8 @@ exchange off. The gateway sees a change within about 5 seconds.
   Cruiser and Sandbox Hauler each list Sandbox Loaner Fighter. Only a concept ship grants, so the
   row of the flight-ready Sandbox Hauler grants nothing. `sandbox-member` holds one loaner, a
   Sandbox Loaner Fighter granted by SBX Concept Cruiser One; `sandbox-member-2` holds none.
+- **Loadout.** SBX Hauler One carries the active loadout Sandbox Escort with two guns: a Sandbox
+  Repeater that fits and a Sandbox Retired Cannon the Basetool does not offer any more.
 - **Open orders.** A material order and an item order for IRIDIUM and a material order for Sandbox
   Squadron, with minimum qualities. Sandbox Squadron is under the active Profit area, and IRIDIUM
   is outside that hierarchy. `GET /exchange/v1/me/org-demand` shows `sandbox-member` the demand
@@ -495,7 +497,8 @@ The eleventh check of one member within an hour is `429 RATE_LIMITED` with `Retr
 ### Reading
 
 **Snapshot and feed.** Read `GET /exchange/v1/me/blueprints`, `/me/stock`, `/me/ships`,
-`/me/loaners`, `/me/refinery-orders`, `/me/org-demand`, `/me/org-units` and `/org-stock`, and
+`/me/loaners`, `/me/loadouts`, `/me/refinery-orders`, `/me/org-demand`, `/me/org-units` and
+`/org-stock`, and
 `GET /exchange/v1/catalog/locations` — each `200`.
 Page the snapshot until `hasMore` is `false`, keep `nextCursor`, and read again with
 `?cursor=<it>`: without changes in between, the feed is empty. Resolve with
@@ -539,6 +542,13 @@ row): your next pull carries it again with `hidden: true`, and showing it again 
 tombstone. Set it back to *Automatic*: the loaner is granted again as a new entry with a new
 `loanerId`. [`reset`](#start-reset-stop) brings back the seeded loaner. This scenario follows
 `SandboxSeedLoanerTest` and has not been run against a live sandbox yet.
+
+**Loadouts.** `GET /exchange/v1/me/loadouts` answers one loadout for `sandbox-member`: Sandbox
+Escort on SBX Hauler One, `active: true`, with `hardpoint_weapon_left` as `FITS` and
+`hardpoint_weapon_right` as `ITEM_RETIRED`. Keep the cursor, then rename the loadout in the web:
+your next pull carries it again with a higher `version`. Delete it: the next pull carries a
+tombstone. This scenario follows `SandboxSeedLoadoutTest` and has not been run against a live
+sandbox yet.
 
 **Loaner matrix.** `GET /exchange/v1/loaner-matrix` answers `items` with one entry, Sandbox Concept
 Cruiser with Sandbox Loaner Fighter, and `possibleLoaners` with two, Sandbox Concept Cruiser and

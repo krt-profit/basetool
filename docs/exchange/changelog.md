@@ -5,6 +5,13 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-24
 
+- **New: the loadout feed.** `GET /exchange/v1/me/loadouts` answers the member's loadouts as a
+  snapshot and a change feed with tombstones, under `exchange.loadouts.read`, at most 100 a page. A
+  loadout carries the slots the member set with how each part was got, its qualities and a `status`
+  against the current Build, the paint, the weapon assignment, three counters and whether it is
+  active, shared or dormant ([loadouts](resources/loadouts.md)). Additive: a new route, the schema
+  `loadout` and the page definition `loadoutPage`; the sandbox seeds a loadout
+  ([sandbox](sandbox.md)).
 - **New: four scopes for the member's loadouts.** `exchange.loadouts.read`, granted only with
   `exchange.hangar.read`, and `exchange.loadouts.write`, `.notes` and `.share`, each granted
   only with `exchange.loadouts.read` ([capabilities](README.md#capabilities)). No client has

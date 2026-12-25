@@ -71,6 +71,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
 | `GET /exchange/v1/me/ships` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-017 |
 | `GET /exchange/v1/me/loaners` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-058, REQ-XCH-060 |
+| `GET /exchange/v1/me/loadouts` | `exchange.loadouts.read` | REQ-LXCH-003 |
 | `GET /exchange/v1/me/refinery-orders` · `POST …/changes` | `exchange.refinery.read` / `.write` (+ `exchange.refinery.store` for store lines) | REQ-XCH-051, REQ-XCH-052, REQ-XCH-053 |
 | `GET /exchange/v1/me/store-choices/receivers` · `…/job-orders?material=` | `exchange.refinery.store` | REQ-XCH-054 |
 | `GET /exchange/v1/me/org-demand` | `exchange.demand.read` (+ `exchange.demand.details`) | REQ-XCH-018, REQ-XCH-047 |
@@ -1020,8 +1021,7 @@ The feeds are `ExchangeFeedResource`, whose constants are the `exchange_change.r
 resources a client writes are the separate `ExchangeResource` (REQ-XCH-022), each of which names its
 feed, so a switch over either type covers only the values it applies to. Loadouts add the feed
 `LOADOUT` and, for the clients that may read the private notes, `LOADOUT_NOTE`, both keyed by
-loadout id (REQ-LXCH-003); their rows are sequenced, the route that reads them is specified and not
-implemented. The feed names each loadout once, whichever of the two changed last. A loadout that
+loadout id, read by `GET /exchange/v1/me/loadouts` (REQ-LXCH-003). The feed names each loadout once, whichever of the two changed last. A loadout that
 goes with its ship is announced by a `BEFORE DELETE` trigger on `ship`, because the cascade has
 removed it before an `AFTER` trigger could read it.
 
@@ -3188,8 +3188,8 @@ it, so a rename on one side alone fails that side's build:
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
 - the five relay headers, the thirty-nine capability scopes (`exchange.orgstock.details` and
-  `exchange.demand.details` the two that gate no route of their own; the four `exchange.loadouts.*`
-  without a route), the gate codes with their statuses, the
+  `exchange.demand.details` the two that gate no route of their own; `exchange.loadouts.write`,
+  `.notes` and `.share` without a route), the gate codes with their statuses, the
   codes the gateway passes through (the shared `NOT_FOUND` of REQ-BXCH-002 and `NOT_BANK_STAFF` of REQ-BXCH-005 among them) and the
   four backend codes it translates;
 - the registry mirror document: the backend's writer must produce the seam's sample document, and

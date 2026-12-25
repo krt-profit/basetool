@@ -561,6 +561,20 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "exchangeLoadoutLinks",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "LOADOUT_LINK",
+    "sources" : [ "CONNECTED_APPLICATION" ],
+    "rows" : [ {
+      "client_id" : "zzz-export-client",
+      "installation_key" : "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "external_id" : "ext-loadout-1",
+      "loadout_id" : "<uuid>",
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "exchangeRefineryOrderKeys",
     "right" : "ART_15",
     "activity" : "CONNECTED_APPLICATIONS",

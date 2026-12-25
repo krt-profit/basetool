@@ -5199,8 +5199,9 @@ channel and client of every change to the member's synced data, kept 90 days, AD
 journal (`exchangeJournal`: client, resource, key, action and the entry before and after each
 client write, kept 90 days; the states scrubbed like other free text, since a note or a ship name
 can name somebody), what an admin's bulk undo left alone for the member (`exchangeBulkUndoSkips`:
-run, client, resource, reason and when the run started, kept 90 days) and the ship links
-(`exchangeShipLinks`: client, the installation's id for the ship, the ship and when it was linked)
+run, client, resource, reason and when the run started, kept 90 days), the ship links
+(`exchangeShipLinks`: client, the installation's id for the ship, the ship and when it was linked),
+the loadout links (`exchangeLoadoutLinks`: the same for a loadout, REQ-LXCH-003)
 and the refinery-order keys (`exchangeRefineryOrderKeys`: client, the client's key, the order and
 when the client created it)
 — REQ-XCH-007, -008, -013, -017, -022, -034.
@@ -5873,7 +5874,7 @@ The request lands in an admin queue; it is **never** carried out by the member's
 **Why a request and not a self-delete.** The deletion removes the Keycloak account, purges the
 member's warehouse stock, hangar, personal inventory, blueprints, notifications and grades — and,
 with the account row, the optional RSI handle (REQ-SEC-072) and the exchange's connections,
-revocations, change sequence, write journal, ship links and bulk-undo skips, whose foreign keys
+revocations, change sequence, write journal, ship and loadout links and bulk-undo skips, whose foreign keys
 cascade — and
 reassigns their missions and refinery orders to an admin (REQ-DATA-008). None of that is
 reversible. A control on one's own profile page that did all of it on one click would be the most

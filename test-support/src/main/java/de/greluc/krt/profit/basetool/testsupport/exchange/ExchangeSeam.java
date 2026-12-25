@@ -87,8 +87,8 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 66 relay operations on 63 backend paths, each with the gateway route that relays it, the
-   * capability both sides demand and the published schemas of its body and answer.
+   * The relay operations, each with the gateway route that relays it, the capability both sides
+   * demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
       List.of(
@@ -399,6 +399,14 @@ public final class ExchangeSeam {
               "change-result.schema.json"),
           new RelayOperation(
               "GET",
+              "/me/loadouts",
+              "/me/loadouts",
+              "exchange.loadouts.read",
+              true,
+              null,
+              "page.schema.json#/$defs/loadoutPage"),
+          new RelayOperation(
+              "GET",
               "/me/org-demand",
               "/me/org-demand",
               "exchange.demand.read",
@@ -707,11 +715,7 @@ public final class ExchangeSeam {
 
   /** The capability scopes the registry can grant although no route serves them (REQ-LXCH-002). */
   public static final @Unmodifiable Set<String> SCOPES_WITHOUT_ROUTE =
-      Set.of(
-          "exchange.loadouts.read",
-          "exchange.loadouts.write",
-          "exchange.loadouts.notes",
-          "exchange.loadouts.share");
+      Set.of("exchange.loadouts.write", "exchange.loadouts.notes", "exchange.loadouts.share");
 
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).

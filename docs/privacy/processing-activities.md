@@ -270,7 +270,7 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   [`external-exchange.md`](../specs/external-exchange.md)).
 - **Data held by the tool:** per installation the client, the DPoP key thumbprint, the
   client-supplied label (at most 40 characters, never logged or audited), first and last seen, and
-  the ship links; per refinery order a client created, the client's own key of it (client, key,
+  the ship and loadout links; per refinery order a client created, the client's own key of it (client, key,
   order id, created and retired time); per disconnected client the revocation time; the change sequence of the member's
   synced data (resource, key, channel, client, installation) with its tombstones, the member's
   loaners and hide marks included (resource `LOANER`); the write journal
@@ -365,7 +365,8 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Keycloak consent is an OAuth authorisation of the client, not a consent under Art. 6(1)(a) (owner
   decision 2026-09-28).
 - **Where:** `exchange_installation`, `exchange_client_revocation`, `exchange_change`,
-  `exchange_journal`, `exchange_ship_link`, `exchange_refinery_order_link`,
+  `exchange_journal`, `exchange_ship_link`, `exchange_loadout_link`,
+  `exchange_refinery_order_link`,
   `exchange_bulk_undo_run` / `exchange_bulk_undo_skip`, `exchange_name_withholding`,
   `exchange_job_order_fingerprint`; for job orders `job_order.created_by_client_id`,
   `created_by_member_id`, `create_idempotency_key` and `comment_client_id` and
@@ -374,8 +375,8 @@ and a granted erasure request clears matching names (REQ-SEC-062).
 - **Retention:** a connected installation for as long as it stays connected; a **disconnected
   installation with its label 90 days after the disconnection**, and a **client revocation 90 days
   after the revocation** (owner decision 2026-09-28, `ExchangeConnectionRetentionTask`, REQ-XCH-035;
-  each run is audited in „Verbundene Anwendungen" as counts only); a ship link until its
-  ship is deleted, at the latest with the account; the change sequence, the journal and the
+  each run is audited in „Verbundene Anwendungen" as counts only); a ship or loadout link until its
+  ship or loadout is deleted, at the latest with the account; the change sequence, the journal and the
   bulk-undo runs 90 days; a refinery-order key while its order exists, then until no journal or
   change-sequence entry refers to the order any more, so at most those 90 days longer (owner
   decision 2026-11-09, the nightly `exchange_change_retention` run, REQ-XCH-056). Every member row
@@ -489,7 +490,7 @@ The single table every other statement about retention must agree with.
 | Public catalogue: day counter per network pseudonym (Redis) | Until **one hour after the end of its UTC day**, at most 25 hours | Redis key expiry (REQ-CATX-017) | `PublicCatalogTransferCap.GRACE` (ingest) |
 | Public catalogue: access-log line with the network pseudonym | **31 days**, as the application logs | Loki compactor retention; journald (REQ-CATX-017) | — |
 | Public catalogue: network in the per-minute limit (memory) | At most **1 hour** without a request, never written | Bounded in-memory LRU (REQ-CATX-017) | `RateLimitBuckets.IDLE_EXPIRY` (ingest) |
-| Exchange: connected installation, ship links | While connected; a ship link until its ship is deleted, at the latest with the account | Disconnection, then the sweep above; `ON DELETE CASCADE` (REQ-DATA-008) | — |
+| Exchange: connected installation, ship and loadout links | While connected; a ship or loadout link until its ship or loadout is deleted, at the latest with the account | Disconnection, then the sweep above; `ON DELETE CASCADE` (REQ-DATA-008) | — |
 | Exchange change sequence, write journal, bulk-undo runs | **90 days** | `ExchangeChangeRetentionTask` (REQ-XCH-013/-022/-034) | `app.exchange.change-retention.max-age` |
 | Exchange refinery-order keys | While the order exists, then until no journal or change-sequence entry refers to it | `ExchangeChangeRetentionTask` (REQ-XCH-056); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.max-age` |
 | Exchange: creating member and key of a client-created job order | Until the order leaves the client set: **7 days** after closing, at most one nightly run later; an aUEC order not before its settlement closed; at the latest with the account | `JobOrderWindowTask` (REQ-OXCH-010); `ON DELETE SET NULL` | `app.exchange.job-order-window.cron` |

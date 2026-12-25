@@ -78,6 +78,8 @@ any exchange scope still passes.
 - [Ships](resources/ships.md) — the ship feed, links, upserts and removals.
 - [Loaners](resources/loaners.md) — the feed of the loaners the Basetool keeps from the member's
   ships, and the loaner matrix.
+- [Loadouts](resources/loadouts.md) — the feed of the member's loadouts: slots, paint, weapon
+  assignment and how each entry stands against the current Build.
 - [Org demand](resources/org-demand.md) — the anonymous open demand of the member's units.
 - [Org units](resources/org-units.md) — the org units the member directly belongs to.
 - [Org stock](resources/org-stock.md) — the shared warehouse stock of the member's units, and

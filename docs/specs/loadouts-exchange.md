@@ -110,14 +110,15 @@ copy of its own.
 
 **Acceptance**
 
-- [ ] An import that makes one entry stale brings that loadout into the next delta and no other.
+- [x] An import that makes one entry stale brings that loadout into the next delta and no other.
+  *`LoadoutConditionsTest`, `ExchangeLoadoutControllerTest`*
 - [x] A loadout saved while an import runs is announced. *`LoadoutConditionsTest`,
   `LoadoutImportWindowTest`*
 - [x] An item that starts or stops being offered outside an import names every loadout that holds it, once,
   and no other. *`LoadoutItemSelectabilityTest`, `LoadoutItemSyncTest`*
-- [ ] A patch change that clears an active mark brings the loadout into the feed with
-  the patch change (REQ-XCH-013).
-- [ ] A note write reaches the feed of a client with `.notes` only.
+- [x] A patch change that clears an active mark brings the loadout into the feed, and the tombstone of
+  one that went with its ship names the patch change (REQ-XCH-013). *`ExchangeLoadoutControllerTest`*
+- [x] A note write reaches the feed of a client with `.notes` only. *`ExchangeLoadoutControllerTest`*
 
 #### REQ-LXCH-004 — The resolved view shows every slot with the part that counts
 

@@ -1,0 +1,65 @@
+{
+  "loadoutId": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01",
+  "externalId": "vk-loadout-1",
+  "shipId": "4e2a9c7b-1d3f-4a5e-8b6c-7d8e9f0a1b2c",
+  "name": "Escort",
+  "erkulUrl": "https://www.erkul.games/loadout/AbCdEf12",
+  "build": "4.3.0-LIVE.10452200",
+  "version": 1,
+  "slotsVersion": 4,
+  "activeVersion": 2,
+  "active": true,
+  "shared": true,
+  "shareCode": "K7M2PQ9XWB",
+  "dormant": false,
+  "paint": {
+    "itemBt": "6d7e8f9a-0b1c-4d2e-9f3a-4b5c6d7e8f9a",
+    "status": "FITS"
+  },
+  "slots": [
+    {
+      "slot": "hardpoint_weapon_left/hardpoint_class_2",
+      "itemBt": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      "acquisition": "CRAFTED",
+      "blueprintGuid": "8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d",
+      "qualities": [
+        {
+          "position": {
+            "tierIndex": 0,
+            "slotPath": [
+              {
+                "type": "mandatory"
+              },
+              {
+                "type": "option",
+                "index": 1
+              }
+            ]
+          },
+          "quality": 730
+        }
+      ],
+      "status": "FITS"
+    },
+    {
+      "slot": "hardpoint_missile_rack",
+      "status": "FITS"
+    },
+    {
+      "slot": "hardpoint_shield_generator",
+      "itemBt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      "acquisition": "LOOTED",
+      "status": "ITEM_RETIRED"
+    }
+  ],
+  "assignments": [
+    {
+      "slot": "hardpoint_weapon_left",
+      "assignment": "PILOT"
+    }
+  ],
+  "notes": {
+    "count": 2,
+    "revision": "2.7"
+  }
+}
