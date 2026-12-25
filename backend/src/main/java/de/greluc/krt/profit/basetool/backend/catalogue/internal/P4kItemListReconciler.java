@@ -49,10 +49,9 @@ import org.jetbrains.annotations.Nullable;
  * stays, but for the value a correction gives the one stored entry it identifies ({@link
  * P4kRecordLists}). Removing more rows than the mass guard allows needs the admin's override
  * (REQ-P4K-012); without it those rows stay beside the written ones. A row kept without the
- * catalogue's confirmation loses its origin (REQ-P4K-085).
- *
- * @param <E> the entry as the catalogue's record holds it
- * @param <R> the values of a row with their origin, compared by all of them
+ * catalogue's confirmation loses its origin (REQ-P4K-085). {@code E} is the entry as the
+ * catalogue's record holds it; {@code R} is the values of a row with their origin, compared by all
+ * of them.
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
