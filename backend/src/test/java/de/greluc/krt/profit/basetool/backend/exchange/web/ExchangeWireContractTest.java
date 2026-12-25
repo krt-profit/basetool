@@ -123,6 +123,7 @@ import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoriti
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.RelayOperation;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -429,7 +430,7 @@ class ExchangeWireContractTest {
   @Test
   void everyPublishedRequestFixtureIsAcceptedAndEveryAnswerMatchesItsSchema() throws Exception {
     int sent = 0;
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (operation.requestSchema() == null
           || BANK_WRITES.contains(operation.relayPath())
           || JOB_ORDER_WRITES.contains(operation.relayPath())
@@ -492,7 +493,7 @@ class ExchangeWireContractTest {
               .getVersion());
     }
     Map<String, Integer> items = new TreeMap<>();
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (!"GET".equals(operation.method())
           || BANK_READS.contains(operation.relayPath())
           || JOB_ORDER_READS.contains(operation.relayPath())
@@ -553,7 +554,7 @@ class ExchangeWireContractTest {
   void everyTombstoneMatchesItsSchema() throws Exception {
     seed();
     Map<String, String> cursors = new TreeMap<>();
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (operation.paged()
           && !BANK_READS.contains(operation.relayPath())
           && !JOB_ORDER_READS.contains(operation.relayPath())) {
@@ -570,7 +571,7 @@ class ExchangeWireContractTest {
     jdbc.update("DELETE FROM ship WHERE owner_id = ?", member);
     deleteRefineryOrders();
     Map<String, Integer> removed = new TreeMap<>();
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (cursors.containsKey(operation.relayPath())) {
         String feed =
             read(

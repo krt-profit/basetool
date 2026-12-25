@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -92,11 +92,8 @@ public final class ExchangeSeam {
   /** The base capability every client holds. */
   public static final String CONNECT = "exchange.connect";
 
-  /**
-   * The 87 relay operations on 83 backend paths, each with the gateway route that relays it, the
-   * capability both sides demand and the published schemas of its body and answer.
-   */
-  public static final @Unmodifiable List<RelayOperation> OPERATIONS =
+  /** The relay operations outside the trade-route family. */
+  private static final @Unmodifiable List<RelayOperation> SHARED_OPERATIONS =
       List.of(
           new RelayOperation(
               "GET",
@@ -626,175 +623,15 @@ public final class ExchangeSeam {
               "exchange.joborders.write",
               false,
               "job-order-write.schema.json#/$defs/comment",
-              "job-order-write.schema.json#/$defs/written"),
-          new RelayOperation(
-              "GET",
-              "/trade-routes/catalog",
-              "/trade-routes/catalog",
-              "exchange.traderoutes.plan",
-              false,
-              null,
-              "trade-route-catalog.schema.json"),
-          new RelayOperation(
-              "GET",
-              "/trade-routes/settings",
-              "/trade-routes/settings",
-              "exchange.traderoutes.plan",
-              false,
-              null,
-              "trade-route-settings.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/search",
-              "/trade-routes/jobs/search",
-              "exchange.traderoutes.plan",
-              false,
-              "trade-route-request.schema.json",
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "GET",
-              "/trade-routes/jobs/{id}",
-              "/trade-routes/jobs/{id}",
-              "exchange.traderoutes.plan",
-              false,
-              null,
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/{id}/stop",
-              "/trade-routes/jobs/{id}/stop",
-              "exchange.traderoutes.plan",
-              false,
-              null,
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "GET",
-              "/trade-routes/saved-routes",
-              "/trade-routes/saved-routes",
-              "exchange.traderoutes.read",
-              false,
-              null,
-              "saved-trade-route-list.schema.json"),
-          new RelayOperation(
-              "GET",
-              "/trade-routes/saved-routes/{id}",
-              "/trade-routes/saved-routes/{id}",
-              "exchange.traderoutes.read",
-              false,
-              null,
-              "saved-trade-route.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/saved-routes",
-              "/trade-routes/saved-routes",
-              "exchange.traderoutes.write",
-              false,
-              "saved-trade-route-write.schema.json#/$defs/create",
-              "saved-trade-route-write.schema.json#/$defs/written"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/saved-routes/{id}/label",
-              "/trade-routes/saved-routes/{id}/label",
-              "exchange.traderoutes.write",
-              false,
-              "saved-trade-route-write.schema.json#/$defs/label",
-              "saved-trade-route-write.schema.json#/$defs/written"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/saved-routes/{id}/content",
-              "/trade-routes/saved-routes/{id}/content",
-              "exchange.traderoutes.write",
-              false,
-              "saved-trade-route-write.schema.json#/$defs/content",
-              "saved-trade-route-write.schema.json#/$defs/written"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/saved-routes/{id}/delete",
-              "/trade-routes/saved-routes/{id}/delete",
-              "exchange.traderoutes.write",
-              false,
-              "saved-trade-route-write.schema.json#/$defs/delete",
-              "saved-trade-route-write.schema.json#/$defs/deleted"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/open-saved",
-              "/trade-routes/jobs/open-saved",
-              "exchange.traderoutes.plan",
-              false,
-              "trade-route-open.schema.json#/$defs/saved",
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/open-shared",
-              "/trade-routes/jobs/open-shared",
-              "exchange.traderoutes.plan",
-              false,
-              "trade-route-open.schema.json#/$defs/shared",
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/replan",
-              "/trade-routes/jobs/replan",
-              "exchange.traderoutes.plan",
-              false,
-              "trade-route-step.schema.json#/$defs/replan",
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/optimise",
-              "/trade-routes/jobs/optimise",
-              "exchange.traderoutes.plan",
-              false,
-              "trade-route-step.schema.json#/$defs/optimise",
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/candidates",
-              "/trade-routes/jobs/candidates",
-              "exchange.traderoutes.plan",
-              false,
-              "trade-route-step.schema.json#/$defs/candidates",
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/jobs/alternatives",
-              "/trade-routes/jobs/alternatives",
-              "exchange.traderoutes.plan",
-              false,
-              "trade-route-step.schema.json#/$defs/alternatives",
-              "trade-route-job.schema.json"),
-          new RelayOperation(
-              "GET",
-              "/trade-routes/stop-ratings",
-              "/trade-routes/stop-ratings",
-              "exchange.stopratings.read",
-              false,
-              null,
-              "stop-ratings.schema.json"),
-          new RelayOperation(
-              "GET",
-              "/trade-routes/stop-ratings/mine",
-              "/trade-routes/stop-ratings/mine",
-              "exchange.stopratings.read",
-              false,
-              null,
-              "stop-rating-reports.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/stop-ratings/reports",
-              "/trade-routes/stop-ratings/reports",
-              "exchange.stopratings.write",
-              false,
-              "stop-rating-write.schema.json#/$defs/report",
-              "stop-rating-write.schema.json#/$defs/reported"),
-          new RelayOperation(
-              "POST",
-              "/trade-routes/stop-ratings/reports/{id}/delete",
-              "/trade-routes/stop-ratings/reports/{id}/delete",
-              "exchange.stopratings.write",
-              false,
-              "stop-rating-write.schema.json#/$defs/delete",
-              "stop-rating-write.schema.json#/$defs/deleted"));
+              "job-order-write.schema.json#/$defs/written"));
+
+  /**
+   * The 87 relay operations on 83 backend paths, each with the gateway route that relays it, the
+   * capability both sides demand and the published schemas of its body and answer.
+   */
+  public static final @Unmodifiable List<RelayOperation> OPERATIONS =
+      Stream.concat(SHARED_OPERATIONS.stream(), ExchangeTradeRouteSeam.OPERATIONS.stream())
+          .toList();
 
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
@@ -1105,81 +942,5 @@ public final class ExchangeSeam {
     Set<String> paths = new TreeSet<>();
     OPERATIONS.forEach(operation -> paths.add(RELAY_PREFIX + operation.relayPath()));
     return Set.copyOf(paths);
-  }
-
-  /**
-   * One operation of the relay seam.
-   *
-   * @param method the HTTP method on both sides
-   * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX} that relays it, empty for
-   *     the service document
-   * @param relayPath the backend path below {@link #RELAY_PREFIX}
-   * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
-   * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
-   * @param requestSchema the published schema of the body, or {@code null} for none
-   * @param responseSchema the published schema of the backend's answer, or of its {@code
-   *     answerMember}; {@code null} when the gateway stages the answer instead of relaying it
-   * @param answerMember the one member of the answer the gateway takes over, or {@code null} when
-   *     it relays the whole answer
-   */
-  public record RelayOperation(
-      @NotNull String method,
-      @NotNull String gatewayPath,
-      @NotNull String relayPath,
-      @NotNull String capability,
-      boolean paged,
-      @Nullable String requestSchema,
-      @Nullable String responseSchema,
-      @Nullable String answerMember) {
-
-    /**
-     * Creates an operation whose whole answer the gateway relays.
-     *
-     * @param method the HTTP method on both sides
-     * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX}
-     * @param relayPath the backend path below {@link #RELAY_PREFIX}
-     * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
-     * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
-     * @param requestSchema the published schema of the body, or {@code null} for none
-     * @param responseSchema the published schema of the answer, or {@code null} when it is staged
-     */
-    public RelayOperation(
-        @NotNull String method,
-        @NotNull String gatewayPath,
-        @NotNull String relayPath,
-        @NotNull String capability,
-        boolean paged,
-        @Nullable String requestSchema,
-        @Nullable String responseSchema) {
-      this(method, gatewayPath, relayPath, capability, paged, requestSchema, responseSchema, null);
-    }
-
-    /**
-     * Renders the backend side as {@code GET /api/v1/exchange/me/stock}.
-     *
-     * @return the method and the full backend path
-     */
-    public @NotNull String relayed() {
-      return method + " " + RELAY_PREFIX + relayPath;
-    }
-
-    /**
-     * Renders the gateway side as {@code GET /exchange/v1/me/stock}.
-     *
-     * @return the method and the full gateway path
-     */
-    public @NotNull String gateway() {
-      return method + " " + GATEWAY_PREFIX + gatewayPath;
-    }
-
-    /**
-     * Tells whether the operation admits any other usable capability until the end of the catalogue
-     * scope transition.
-     *
-     * @return {@code true} when {@link #SCOPE_TRANSITION_PATHS} lists the gateway route
-     */
-    public boolean scopeTransition() {
-      return SCOPE_TRANSITION_PATHS.contains(gatewayPath);
-    }
   }
 }
