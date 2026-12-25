@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.With;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -46,6 +47,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param ships what the route counts with for each of the member's ships
  * @param vanished how many avoided connections and systems there are no more; the request leaves
  *     them out
+ * @param target what its result is written to, in the words of the {@link ResultWriter}, or {@code
+ *     null} when it is only shown
  */
 public record JobTicket(
     @NotNull UUID id,
@@ -57,7 +60,8 @@ public record JobTicket(
     @NotNull String fingerprint,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    int vanished) {
+    int vanished,
+    @Nullable String target) {
 
   /** Copies the ships. */
   public JobTicket {

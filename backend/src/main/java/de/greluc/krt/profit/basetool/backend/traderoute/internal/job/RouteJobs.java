@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Clock;
@@ -31,6 +32,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -44,6 +46,7 @@ public class RouteJobs {
   private final RouteJobStore store;
   private final JobLanes lanes;
   private final RouteRunner runner;
+  private final ResultWriter writer;
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
   private final Clock clock;
@@ -103,7 +106,8 @@ public class RouteJobs {
   }
 
   /**
-   * Ends a job and keeps the best it found so far. A job that ended stays as it is.
+   * Ends a job and keeps the best it found so far, also in its target. A job that ended stays as it
+   * is.
    *
    * @param jobId the job
    * @param owner who asks
@@ -228,7 +232,7 @@ public class RouteJobs {
   @NotNull
   private Started splitOff(
       @NotNull JobTicket ticket, @NotNull RouteRun run, @NotNull RouteJobStatus how) {
-    RouteRun kept = run.leftBy(how, clock.instant());
+    RouteRun kept = run.leftBy(how, clock.instant()).withResult(written(ticket, run, how));
     JobTicket left = ticket.withRunId(kept.id());
     store.save(kept);
     store.save(left, kept);
@@ -239,6 +243,23 @@ public class RouteJobs {
       liveSync.jobsChanged(ticket.owner().memberId());
     }
     return new Started(left, kept);
+  }
+
+  /**
+   * Writes what a stopped job shows to its target. The computation is left first, so that it writes
+   * nothing more for this job.
+   */
+  @Nullable
+  private TradeRouteResult written(
+      @NotNull JobTicket ticket, @NotNull RouteRun run, @NotNull RouteJobStatus how) {
+    TradeRouteResult found = run.result();
+    if (ticket.target() == null) {
+      return found;
+    }
+    store.release(run.id(), JobHolder.of(ticket));
+    return found == null || how != RouteJobStatus.STOPPED
+        ? found
+        : writer.write(ticket, found, () -> true).orElseThrow();
   }
 
   @NotNull
@@ -254,7 +275,8 @@ public class RouteJobs {
         task.fingerprint(),
         task.request(),
         task.ships(),
-        task.vanished());
+        task.vanished(),
+        task.target());
   }
 
   @NotNull

@@ -24,7 +24,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import java.time.Instant;
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -39,6 +41,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param vanished how many avoided connections and systems there are no more; the request leaves
  *     them out
  * @param work the computation
+ * @param target what its result is written to, in the words of the {@link ResultWriter}, or {@code
+ *     null} when it is only shown
  */
 public record RouteTask(
     @NotNull RouteJobKind kind,
@@ -48,10 +52,35 @@ public record RouteTask(
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     int vanished,
-    @NotNull RouteWork work) {
+    @NotNull RouteWork work,
+    @With @Nullable String target) {
 
   /** Copies the ships. */
   public RouteTask {
     ships = List.copyOf(ships);
+  }
+
+  /**
+   * Creates a request whose result is only shown.
+   *
+   * @param kind what it computes
+   * @param stops the most stops it searches
+   * @param fingerprint what it computes and on which data
+   * @param currentUntil when the first price of its data changes its age band
+   * @param request the working request
+   * @param ships what the route counts with for each of the member's ships
+   * @param vanished how many avoided connections and systems there are no more
+   * @param work the computation
+   */
+  public RouteTask(
+      @NotNull RouteJobKind kind,
+      int stops,
+      @NotNull String fingerprint,
+      @NotNull Instant currentUntil,
+      @NotNull RouteRequest request,
+      @NotNull @Unmodifiable List<RouteJobShip> ships,
+      int vanished,
+      @NotNull RouteWork work) {
+    this(kind, stops, fingerprint, currentUntil, request, ships, vanished, work, null);
   }
 }

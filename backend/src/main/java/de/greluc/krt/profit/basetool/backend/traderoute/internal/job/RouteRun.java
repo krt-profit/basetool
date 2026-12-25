@@ -50,7 +50,7 @@ public record RouteRun(
     @NotNull Instant currentUntil,
     @With int ahead,
     int improvements,
-    @Nullable TradeRouteResult result) {
+    @With @Nullable TradeRouteResult result) {
 
   /** How long a finished result answers equal requests (REQ-TRADE-040). */
   static final Duration REUSED = Duration.ofMinutes(10);

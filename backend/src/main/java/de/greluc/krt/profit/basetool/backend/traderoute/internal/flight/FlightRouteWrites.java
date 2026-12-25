@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.EditedFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownRoute;
@@ -33,7 +34,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -63,47 +66,53 @@ class FlightRouteWrites implements FlightRoutes {
 
   @Override
   @Transactional
-  public @NotNull TradeRouteResult apply(
-      @NotNull FlightBase base,
+  public @NotNull Optional<TradeRouteResult> apply(
+      @NotNull EditedFlight edited,
       @NotNull JobOwner owner,
       @NotNull RouteRequest request,
-      @NotNull TradeRouteResult result) {
+      @NotNull TradeRouteResult result,
+      @NotNull BooleanSupplier wanted) {
     if (result.routes().isEmpty()) {
-      return result;
+      return Optional.of(result);
     }
     LoadedFlight now =
-        repository.lockOwn(base.flightId(), owner.memberId()).map(flights::loaded).orElse(null);
+        repository.lockOwn(edited.flightId(), owner.memberId()).map(flights::loaded).orElse(null);
+    if (!wanted.getAsBoolean()) {
+      return Optional.empty();
+    }
     TradeRoute route = result.routes().getFirst();
-    if (now == null || !isUntouched(now, base, route)) {
+    if (now == null || !isUntouched(now, edited, route)) {
       metrics.conflict(FlightMetrics.Part.ROUTE);
-      return TradeRouteResult.refused(
-          result.dataVersion(), TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
+      return Optional.of(
+          TradeRouteResult.refused(
+              result.dataVersion(), TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED));
     }
     steps.keep(now.flight());
     flights.write(
         flights.replacePlan(now, new FlightPlan(request, route, result.dataVersion())), owner);
-    return result;
+    return Optional.of(result);
   }
 
   /** Whether nothing the edited route changes was changed since the edit read the flight. */
   private static boolean isUntouched(
-      @NotNull LoadedFlight now, @NotNull FlightBase base, @NotNull TradeRoute route) {
+      @NotNull LoadedFlight now, @NotNull EditedFlight edited, @NotNull TradeRoute route) {
     List<UUID> terminals = route.stops().stream().map(TradeRouteStop::terminalId).toList();
-    if (now.flight().getRouteCounter() != base.routeCounter() || !now.agreesUpToHere(terminals)) {
+    if (now.flight().getRouteCounter() != edited.routeCounter() || !now.agreesUpToHere(terminals)) {
       return false;
     }
-    Map<FlownTrade.Key, FlownTrade> before = byKey(base.state().jobs());
+    Map<FlownTrade.Key, FlownTrade> before = byKey(edited.jobs());
     Map<FlownTrade.Key, FlownTrade> after = byKey(now.state().jobs());
-    Map<FlownTrade.Key, FlownTrade> edited = byKey(FlownRoute.plannedJobs(route.stops()));
+    Map<FlownTrade.Key, FlownTrade> planned = byKey(FlownRoute.plannedJobs(route.stops()));
     return Stream.concat(before.keySet().stream(), after.keySet().stream())
         .distinct()
         .filter(key -> !Objects.equals(before.get(key), after.get(key)))
-        .allMatch(key -> isPlannedAlike(after.get(key), edited.get(key)));
+        .allMatch(key -> isPlannedAlike(after.get(key), planned.get(key)));
   }
 
   private static boolean isPlannedAlike(@Nullable FlownTrade current, @Nullable FlownTrade edited) {
     return current != null
         && edited != null
+        && !current.isDeviating()
         && current.plannedScu() == edited.plannedScu()
         && current.plannedPrice() == edited.plannedPrice();
   }

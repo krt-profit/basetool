@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import org.jetbrains.annotations.NotNull;
 
 /** The running flights whose route another one can start from. */
@@ -46,16 +48,18 @@ public interface FlightRoutes {
    * Makes an edited route the route of its flight, unless the flight changed meanwhile
    * (REQ-TRADE-146).
    *
-   * @param base the flight as the edit found it
+   * @param edited the flight as the edit found it
    * @param owner who asked for the edit
    * @param request the request the edit leaves the route with
    * @param result what the edit computed
-   * @return the result, or the refusal when the flight changed
+   * @param wanted asked once the flight is locked; {@code false} leaves the flight as it is
+   * @return the result, or the refusal when the flight changed; nothing when it was not wanted
    */
   @NotNull
-  TradeRouteResult apply(
-      @NotNull FlightBase base,
+  Optional<TradeRouteResult> apply(
+      @NotNull EditedFlight edited,
       @NotNull JobOwner owner,
       @NotNull RouteRequest request,
-      @NotNull TradeRouteResult result);
+      @NotNull TradeRouteResult result,
+      @NotNull BooleanSupplier wanted);
 }

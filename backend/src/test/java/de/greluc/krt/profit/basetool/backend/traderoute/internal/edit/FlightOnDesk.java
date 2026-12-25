@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.ConvoyPosition;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.EditedFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
@@ -34,7 +35,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** A flight in memory that takes over every edited route. */
 final class FlightOnDesk implements FlightRoutes {
@@ -114,8 +117,12 @@ final class FlightOnDesk implements FlightRoutes {
   }
 
   @Override
-  public TradeRouteResult apply(
-      FlightBase base, JobOwner owner, RouteRequest request, TradeRouteResult result) {
+  public Optional<TradeRouteResult> apply(
+      EditedFlight edited,
+      JobOwner owner,
+      RouteRequest request,
+      TradeRouteResult result,
+      BooleanSupplier wanted) {
     if (!result.routes().isEmpty()) {
       TradeRoute route = result.routes().getFirst();
       state =
@@ -127,6 +134,6 @@ final class FlightOnDesk implements FlightRoutes {
               new FlownRoute(state).jobsOf(route.stops()));
       counter++;
     }
-    return result;
+    return Optional.of(result);
   }
 }

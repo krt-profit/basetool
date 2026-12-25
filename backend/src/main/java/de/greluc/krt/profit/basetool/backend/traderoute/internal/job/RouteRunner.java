@@ -63,6 +63,7 @@ class RouteRunner implements SmartLifecycle {
 
   private final RouteJobStore store;
   private final JobLanes lanes;
+  private final ResultWriter writer;
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
   private final Clock clock;
@@ -206,16 +207,40 @@ class RouteRunner implements SmartLifecycle {
           local
               .getWork()
               .run(local::improve, () -> local.isCancelled() || System.nanoTime() - start >= limit);
+      if (!isCutShort(local, outcome)) {
+        outcome = written(local, outcome);
+      }
     } catch (RuntimeException e) {
       log.error("Route computation {} failed.", local.id(), e);
+      outcome = null;
     } finally {
       finish(local, outcome);
     }
   }
 
+  /** Writes what was found to the target of its job; without a job that waits it ends aborted. */
+  private RouteWork.@Nullable Outcome written(
+      @NotNull LocalRun local, RouteWork.@NotNull Outcome found) {
+    return writer
+        .write(local.getStarter(), found.result(), () -> isAwaited(local))
+        .map(found::withResult)
+        .orElse(null);
+  }
+
+  /** Asks the store, since another replica may have ended the computation or taken its jobs off. */
+  private boolean isAwaited(@NotNull LocalRun local) {
+    return !local.isCancelled()
+        && store.renewLease(local.id())
+        && !store.holders(local.id()).isEmpty();
+  }
+
+  private static boolean isCutShort(@NotNull LocalRun local, RouteWork.@NotNull Outcome outcome) {
+    return !outcome.complete() && local.isCancelled();
+  }
+
   /** Stores the end; what cut a cancelled computation short takes care of its end itself. */
   private void finish(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
-    if (outcome != null && !outcome.complete() && local.isCancelled()) {
+    if (outcome != null && isCutShort(local, outcome)) {
       return;
     }
     UnaryOperator<RouteRun> end = outcome == null ? this::aborted : run -> ended(run, outcome);

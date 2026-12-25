@@ -28,7 +28,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteFingerprint;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
@@ -49,7 +48,7 @@ public class RouteEdits {
   private final JobBudget budget;
   private final EditPreparation preparation;
   private final RouteEditComputation computation;
-  private final FlightRoutes flights;
+  private final FlightResultWriter writer;
   private final RouteJobs jobs;
 
   /**
@@ -65,11 +64,8 @@ public class RouteEdits {
   public RouteJob replan(@NotNull RouteReplanRequest request, @NotNull JobOwner owner) {
     budget.spend(owner.memberId());
     PreparedEdit edit = preparation.replan(request, owner);
-    return start(
-        RouteJobKind.REPLAN,
-        edit,
-        owner,
-        applied(edit, owner, (_, stopped) -> computation.replan(edit, stopped)));
+    return startFlown(
+        RouteJobKind.REPLAN, edit, owner, (_, stopped) -> computation.replan(edit, stopped));
   }
 
   /**
@@ -86,11 +82,11 @@ public class RouteEdits {
   public RouteJob optimise(@NotNull RouteOptimiseRequest request, @NotNull JobOwner owner) {
     budget.spend(owner.memberId());
     PreparedEdit edit = preparation.optimise(request, owner);
-    return start(
+    return startFlown(
         RouteJobKind.OPTIMISE,
         edit,
         owner,
-        applied(edit, owner, (improved, stopped) -> computation.optimise(edit, improved, stopped)));
+        (improved, stopped) -> computation.optimise(edit, improved, stopped));
   }
 
   /**
@@ -131,20 +127,16 @@ public class RouteEdits {
         (_, stopped) -> computation.alternatives(edit, stopped));
   }
 
-  /** Lets the result of an edit in flight become the flight's route once it is found. */
+  /** Starts an edit whose result becomes the route of its flight, if it has one. */
   @NotNull
-  private RouteWork applied(
-      @NotNull PreparedEdit edit, @NotNull JobOwner owner, @NotNull RouteWork work) {
+  private RouteJob startFlown(
+      @NotNull RouteJobKind kind,
+      @NotNull PreparedEdit edit,
+      @NotNull JobOwner owner,
+      @NotNull RouteWork work) {
     FlightEdit flight = edit.flight();
-    return flight == null
-        ? work
-        : (improved, stopped) -> {
-          RouteWork.Outcome found = work.run(improved, stopped);
-          return new RouteWork.Outcome(
-              flights.apply(flight.base(), owner, edit.shownRequest(), found.result()),
-              found.complete(),
-              found.currentUntil());
-        };
+    String target = flight == null ? null : writer.targetOf(flight.base());
+    return jobs.start(taskOf(kind, edit, edit.fingerprint(), work).withTarget(target), owner);
   }
 
   @NotNull

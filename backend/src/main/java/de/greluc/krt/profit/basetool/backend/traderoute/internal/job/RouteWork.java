@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 
 /** What a route job computes, on one thread. */
@@ -49,5 +50,5 @@ public interface RouteWork {
    * @param currentUntil when the first price it uses changes its age band
    */
   record Outcome(
-      @NotNull TradeRouteResult result, boolean complete, @NotNull Instant currentUntil) {}
+      @With @NotNull TradeRouteResult result, boolean complete, @NotNull Instant currentUntil) {}
 }

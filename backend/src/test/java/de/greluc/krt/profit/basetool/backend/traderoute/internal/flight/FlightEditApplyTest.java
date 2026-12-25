@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.EditedFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import java.util.UUID;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /** What happens to an edit's result when the flight moved on meanwhile (REQ-TRADE-146). */
 @SpringBootTest
@@ -45,6 +47,7 @@ class FlightEditApplyTest {
   @Autowired private ApplicationContext context;
   @Autowired private FlightRoutes routes;
   @Autowired private FlightChanges changes;
+  @Autowired private JdbcTemplate jdbc;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private FlightWorld world;
@@ -66,7 +69,7 @@ class FlightEditApplyTest {
   void aTickTheEditedRoutePlansAlikeDoesNotStopIt() {
     world.tick(flight, bought());
 
-    TradeRouteResult applied = routes.apply(seen, world.owner, request, edited);
+    TradeRouteResult applied = apply(edited);
 
     assertThat(applied.refusal()).isNull();
     MemberFlight now = changes.show(world.member());
@@ -80,7 +83,7 @@ class FlightEditApplyTest {
   void aTickThatChangedTheRouteStopsIt() {
     MemberFlight ticked = world.tick(flight, bought(), 60, null);
 
-    TradeRouteResult refused = routes.apply(seen, world.owner, request, edited);
+    TradeRouteResult refused = apply(edited);
 
     assertThat(refused.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
     assertThat(changes.show(world.member()))
@@ -90,15 +93,41 @@ class FlightEditApplyTest {
   }
 
   @Test
+  void aDeviatingTickStopsItAlsoWhenNothingWasPlannedAnew() {
+    jdbc.update(
+        "UPDATE trade_route_flight_loading SET actual_scu = 60, actual_price = planned_price"
+            + " WHERE id = ?",
+        bought().id());
+
+    TradeRouteResult refused = apply(edited);
+
+    assertThat(refused.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
+  }
+
+  @Test
   void aStopReachedMeanwhileStopsAnEditThatReplacesIt() {
     UUID end = world.market.d;
     TradeRouteResult elsewhere = world.planned(request, world.market.a, end).result();
     MemberFlight arrived = world.on(flight, 2);
 
-    TradeRouteResult refused = routes.apply(seen, world.owner, request, elsewhere);
+    TradeRouteResult refused = apply(elsewhere);
 
     assertThat(refused.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
     assertThat(changes.show(world.member())).isEqualTo(arrived);
+  }
+
+  @Test
+  void anEditNobodyWaitsForChangesNothing() {
+    assertThat(routes.apply(EditedFlight.of(seen), world.owner, request, edited, () -> false))
+        .isEmpty();
+
+    assertThat(changes.show(world.member())).isEqualTo(flight);
+  }
+
+  private TradeRouteResult apply(TradeRouteResult result) {
+    return routes
+        .apply(EditedFlight.of(seen), world.owner, request, result, () -> true)
+        .orElseThrow();
   }
 
   private FlightLoadingJob bought() {

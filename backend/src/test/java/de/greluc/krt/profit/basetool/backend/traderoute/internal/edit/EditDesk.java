@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
@@ -48,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRou
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobTicket;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
@@ -59,6 +61,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Runs the edits of one member in a hand-made world at once, each job readable by the next. */
 final class EditDesk {
@@ -67,6 +70,7 @@ final class EditDesk {
 
   private final Map<UUID, RouteJob> readable = new HashMap<>();
   private final List<RouteTask> tasks = new ArrayList<>();
+  private final FlightResultWriter writer;
   private final RouteEdits edits;
   private boolean stopping;
 
@@ -88,6 +92,7 @@ final class EditDesk {
     when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
     RouteDescriber describer = new RouteDescriber(world);
     RouteDiffer differ = new RouteDiffer(world);
+    writer = new FlightResultWriter(flights, JsonMapper.builder().build());
     edits =
         new RouteEdits(
             mock(JobBudget.class),
@@ -98,7 +103,7 @@ final class EditDesk {
                 describer,
                 differ,
                 new StopChoices(describer, differ, world)),
-            flights,
+            writer,
             jobs);
   }
 
@@ -112,10 +117,25 @@ final class EditDesk {
 
   private RouteJob run(RouteTask task) {
     tasks.add(task);
+    UUID id = UUID.randomUUID();
     RouteWork.Outcome outcome = task.work().run(_ -> {}, () -> stopping);
+    JobTicket ticket =
+        new JobTicket(
+            id,
+            OWNER,
+            task.kind(),
+            task.stops(),
+            RouteWorld.NOW,
+            UUID.randomUUID(),
+            task.fingerprint(),
+            task.request(),
+            task.ships(),
+            task.vanished(),
+            task.target());
+    TradeRouteResult answered = writer.write(ticket, outcome.result(), () -> true).orElseThrow();
     RouteJob job =
         new RouteJob(
-            UUID.randomUUID(),
+            id,
             task.kind(),
             outcome.complete() ? RouteJobStatus.COMPLETED : RouteJobStatus.DEADLINE,
             RouteWorld.NOW,
@@ -127,7 +147,7 @@ final class EditDesk {
             task.vanished(),
             0,
             0,
-            outcome.result());
+            answered);
     readable.put(job.id(), job);
     return job;
   }

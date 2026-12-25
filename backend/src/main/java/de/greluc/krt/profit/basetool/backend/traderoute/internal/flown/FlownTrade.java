@@ -45,6 +45,15 @@ public record FlownTrade(
     return actual != null;
   }
 
+  /**
+   * Tells whether something else was traded than planned.
+   *
+   * @return {@code true} for a ticked job of another quantity or price
+   */
+  public boolean isDeviating() {
+    return actual != null && !actual.equals(new Actual(plannedScu, plannedPrice));
+  }
+
   /** Returns the actual quantity, else the planned one. */
   int scu() {
     return actual == null ? plannedScu : actual.scu();
