@@ -25,10 +25,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.exchange.RouteToolSwitchRow;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
@@ -44,7 +40,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
-import java.math.BigDecimal;
+import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
@@ -165,16 +161,7 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
    */
   @NotNull
   UUID shipType(int scu) {
-    ShipType type = new ShipType();
-    type.setP4kUuid(UUID.randomUUID());
-    type.setName("Trade exchange hauler " + UUID.randomUUID());
-    type.setVehicleKind(ShipVehicleKind.SPACESHIP);
-    type.setScu(BigDecimal.valueOf(scu));
-    type.setIsQuantumCapable(true);
-    UUID id =
-        committed.shipType(context.getBean(ShipTypeRepository.class).saveAndFlush(type).getId());
-    context.publishEvent(new TradeCatalogueChangedEvent());
-    return id;
+    return CommittedTradeMarket.hauler(context, committed, scu);
   }
 
   @NotNull

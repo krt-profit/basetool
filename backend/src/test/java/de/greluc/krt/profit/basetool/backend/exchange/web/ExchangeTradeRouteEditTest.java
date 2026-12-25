@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -65,13 +66,13 @@ class ExchangeTradeRouteEditTest {
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private ExchangeTradeRouteWorld world;
-  private ExchangeTradeMarket market;
+  private CommittedTradeMarket market;
   private UUID hauler;
 
   @BeforeEach
   void setUp() {
     world = new ExchangeTradeRouteWorld(context, committed);
-    market = new ExchangeTradeMarket(context, committed);
+    market = new CommittedTradeMarket(context, committed);
     hauler = world.shipType(100);
   }
 

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -61,10 +62,23 @@ public final class JobsForSaving {
       TradeRoute route,
       RouteRequest request,
       List<RouteJobShip> ships) {
-    RouteWork work =
-        (_, _) ->
-            new RouteWork.Outcome(
-                TradeRouteResult.ofRoutes(DATA_VERSION, List.of(route)), true, Instant.MAX);
+    return new RouteBase(
+        ended(jobs, owner, TradeRouteResult.ofRoutes(DATA_VERSION, List.of(route)), request, ships),
+        0);
+  }
+
+  /** Starts a job that finds why there is no route and waits for its end. */
+  public static UUID refused(RouteJobs jobs, JobOwner owner, TradeRouteProblemCode refusal) {
+    return ended(jobs, owner, TradeRouteResult.refused(DATA_VERSION, refusal), REQUEST, SHIPS);
+  }
+
+  private static UUID ended(
+      RouteJobs jobs,
+      JobOwner owner,
+      TradeRouteResult result,
+      RouteRequest request,
+      List<RouteJobShip> ships) {
+    RouteWork work = (_, _) -> new RouteWork.Outcome(result, true, Instant.MAX);
     UUID job =
         jobs.start(
                 new RouteTask(
@@ -79,6 +93,6 @@ public final class JobsForSaving {
                 owner)
             .id();
     await().pollInSameThread().until(() -> jobs.read(job, owner).status().isEnded());
-    return new RouteBase(job, 0);
+    return job;
   }
 }

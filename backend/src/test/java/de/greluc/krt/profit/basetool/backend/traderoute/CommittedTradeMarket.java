@@ -17,8 +17,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.exchange.web;
+package de.greluc.krt.profit.basetool.backend.traderoute;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
@@ -35,7 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Four committed terminals of one star system that trade two commodities. Ore is sold at A and
  * bought at B, C and D; gas is sold at A and B and bought at C and D.
  */
-final class ExchangeTradeMarket {
+public final class CommittedTradeMarket {
 
   private static final long SCU = 5_000;
 
@@ -43,19 +46,26 @@ final class ExchangeTradeMarket {
   private final JdbcTemplate jdbc;
   private final CommittedRows committed;
   private final String system = "Trade exchange system " + UUID.randomUUID();
-  final String stationName = "Trade exchange station " + UUID.randomUUID();
+  public final String stationName = "Trade exchange station " + UUID.randomUUID();
 
-  final UUID a;
-  final UUID b;
-  final UUID c;
-  final UUID d;
-  final UUID ore;
-  final UUID gas;
+  public final UUID a;
+  public final UUID b;
+  public final UUID c;
+  public final UUID d;
+  public final UUID ore;
+  public final UUID gas;
 
   /** The starmap object of the station terminal A stands at. */
-  final UUID station;
+  public final UUID station;
 
-  ExchangeTradeMarket(@NotNull ApplicationContext context, @NotNull CommittedRows committed) {
+  /**
+   * Commits the rows and lets the route tool read them.
+   *
+   * @param context the application under test
+   * @param committed removes the rows after the test
+   */
+  public CommittedTradeMarket(
+      @NotNull ApplicationContext context, @NotNull CommittedRows committed) {
     this.context = context;
     this.committed = committed;
     jdbc = context.getBean(JdbcTemplate.class);
@@ -82,8 +92,59 @@ final class ExchangeTradeMarket {
     publish();
   }
 
+  /**
+   * Commits a ship type that can fly a route.
+   *
+   * @param context the application under test
+   * @param committed removes the row after the test
+   * @param scu its cargo hold
+   * @return its id
+   */
+  @NotNull
+  public static UUID hauler(
+      @NotNull ApplicationContext context, @NotNull CommittedRows committed, int scu) {
+    ShipType type = new ShipType();
+    type.setP4kUuid(UUID.randomUUID());
+    type.setName("Trade exchange hauler " + UUID.randomUUID());
+    makeHauler(type);
+    type.setScu(BigDecimal.valueOf(scu));
+    UUID id =
+        committed.shipType(context.getBean(ShipTypeRepository.class).saveAndFlush(type).getId());
+    context.publishEvent(new TradeCatalogueChangedEvent());
+    return id;
+  }
+
+  /**
+   * Gives a ship type a hold of 100 SCU and a quantum drive.
+   *
+   * @param type the ship type
+   */
+  public static void makeHauler(@NotNull ShipType type) {
+    type.setVehicleKind(ShipVehicleKind.SPACESHIP);
+    type.setScu(BigDecimal.valueOf(100));
+    type.setIsQuantumCapable(true);
+  }
+
+  /**
+   * Changes what a terminal pays for a commodity.
+   *
+   * @param terminal the terminal
+   * @param commodity the commodity
+   * @param price aUEC per SCU
+   */
+  public void sellAt(@NotNull UUID terminal, @NotNull UUID commodity, @NotNull String price) {
+    jdbc.update(
+        "UPDATE material_price SET price_sell = ?, date_modified = ? WHERE terminal_id = ?"
+            + " AND material_id = ?",
+        new BigDecimal(price),
+        Timestamp.from(Instant.now()),
+        terminal,
+        commodity);
+    publish();
+  }
+
   /** Lets the route tool read the catalogue again. */
-  void publish() {
+  public void publish() {
     context.publishEvent(new TradeCatalogueChangedEvent());
   }
 

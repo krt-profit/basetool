@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
@@ -66,12 +67,12 @@ class ExchangeStopRatingsTest {
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private ExchangeTradeRouteWorld world;
-  private ExchangeTradeMarket market;
+  private CommittedTradeMarket market;
 
   @BeforeEach
   void setUp() {
     world = new ExchangeTradeRouteWorld(context, committed);
-    market = new ExchangeTradeMarket(context, committed);
+    market = new CommittedTradeMarket(context, committed);
   }
 
   @AfterEach
