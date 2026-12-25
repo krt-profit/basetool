@@ -271,7 +271,10 @@ class RouteLockOrderIntegrationTest {
       case SAVED_LABEL, UNIT_LABEL ->
           perform(put(path + "/" + route + "/label"), LABEL).andExpect(status().isOk());
       case SAVED_CONTENT, UNIT_CONTENT -> replaceContent(path, route);
-      case SAVED_DELETE, SHARED_REVOKE, UNIT_DELETE ->
+      case SAVED_DELETE, UNIT_DELETE ->
+          perform(delete(path + "/" + route).param("contentVersion", "0"), "")
+              .andExpect(status().isNoContent());
+      case SHARED_REVOKE ->
           perform(delete(path + "/" + route), "").andExpect(status().isNoContent());
       case null -> throw new IllegalArgumentException("No edit");
     }
