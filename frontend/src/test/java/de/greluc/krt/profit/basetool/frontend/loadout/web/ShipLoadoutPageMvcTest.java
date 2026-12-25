@@ -178,7 +178,8 @@ class ShipLoadoutPageMvcTest {
   void anAssumptionAndAGap_areReadableInThePageItself() throws Exception {
     assertThat(render(get(PAGE)))
         .contains("data-testid=\"loadout-estimated\"")
-        .contains("warten nach jedem Schuss die Pause aus den Spieldaten ab, auch nach dem letzten.")
+        .contains(
+            "warten nach jedem Schuss die Pause aus den Spieldaten ab, auch nach dem letzten.")
         .contains("etwa Displays oder Scheiben, verbrauchen nichts.")
         .contains("Ohne Wert: MSD-322 Rack");
   }
