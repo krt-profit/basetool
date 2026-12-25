@@ -19,6 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
 /** What the P4K sweep did with one kind of one run (REQ-P4K-011, REQ-P4K-012). */
 public enum P4kSweepOutcome {
 
@@ -47,5 +53,18 @@ public enum P4kSweepOutcome {
    */
   boolean isJudged() {
     return this == SWEPT || this == SKIPPED_MASS_GUARD;
+  }
+
+  /**
+   * Returns the outcomes of a run that compared every row of the kind with the catalogue.
+   *
+   * @return the outcomes {@link #isJudged()} holds for
+   */
+  @NotNull
+  @Unmodifiable
+  static Set<P4kSweepOutcome> judged() {
+    return Stream.of(values())
+        .filter(P4kSweepOutcome::isJudged)
+        .collect(Collectors.toUnmodifiableSet());
   }
 }

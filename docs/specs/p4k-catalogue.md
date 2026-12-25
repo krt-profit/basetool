@@ -3885,10 +3885,13 @@ code checks them. The conditions 1 and 2 are about one row of the place, its cit
 Otherwise the place keeps its id, its stock and its mark „nicht mehr im Spiel" until an admin decides.
 When a row matches any object by the steps of REQ-P4K-035, the case is `STARMAP_LINK_PROTECTED` of the
 first such row, the city before the space station; without a match it is `STORAGE_REGISTRATION_GONE`
-(REQ-P4K-088). The case asks for a check, also when one object fits exactly. It offers the exact matches
-below the row's nearest parent first, then what the row matches by another type or spelling, then every
-other object of condition 1 that carries a name of the row. The signals of an object show what fits:
-one below another parent lacks the matching parent.
+(REQ-P4K-088). When the newest APPLY that compared the whole starmap did not list the place's object,
+marked as gone or not, the case asks for a check, also when one object fits exactly. It offers up to 20
+objects: the exact matches below the row's nearest parent first, then what the row matches by another
+type or spelling, then every other object of any type that carries a name of the row, except those below
+the object of another UEX star system, and without an exact match also every object of a fitting type
+below the nearest parent. The signals of an object show what fits: one below another parent lacks the
+matching parent.
 Several matches that later shrink to one move the place and close the case.
 
 The rule reads the facts as they are after the run, so a preview decides like the APPLY. The report
@@ -3924,7 +3927,8 @@ two rows and the feeds announce a place's entries once.
 - [x] After a last listing by a partial run, or by one with an object without a readable GUID, nothing
   moves; after one the mass guard held back the place does.
 - [x] An object an admin moved to a younger row is not new.
-- [x] The review case of a vanished object asks for a check and offers the other objects of the name.
+- [x] The review case of a vanished object asks for a check, also when the mass guard kept its mark off,
+  and offers the other objects of the name, those without a readable type included.
 - [x] A place on a city and a space station of which only the city matches moves nothing, in a second
   APPLY of the same catalogue either.
 - [x] A match with a kept name, type, position or parent moves nothing, and neither does one beside a

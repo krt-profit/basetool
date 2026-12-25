@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,7 +42,7 @@ final class P4kStarmapReviewIndex {
   private final P4kStarmapTree tree;
   private final Map<UUID, StarmapPlaceRow> subjects = new HashMap<>();
   private final Map<String, List<StarmapObject>> byName = new HashMap<>();
-  private final Set<UUID> liveIds;
+  private final Set<UUID> inGame = new HashSet<>();
   private final Map<StarmapPlaceKind, Map<String, UUID>> links;
 
   /**
@@ -50,17 +51,24 @@ final class P4kStarmapReviewIndex {
    * @param tree the stored starmap
    * @param placeRows the source of UEX locations
    * @param subjectKinds the kinds whose review subjects are needed
+   * @param listings the newest APPLY that compared the whole starmap and every later one, empty
+   *     before the first
    */
   P4kStarmapReviewIndex(
       @NotNull P4kStarmapTree tree,
       @NotNull StarmapPlaceRows placeRows,
-      @NotNull Set<StarmapPlaceKind> subjectKinds) {
+      @NotNull Set<StarmapPlaceKind> subjectKinds,
+      @NotNull Set<UUID> listings) {
     this.tree = tree;
     StarmapParentLinks<UUID> linked = new StarmapParentLinks<>();
     Map<UUID, UUID> liveGuids = new HashMap<>();
     for (StarmapObject object : tree.all()) {
       if (!object.isP4kRetired()) {
         liveGuids.put(object.getId(), object.getP4kUuid());
+        UUID listing = object.getP4kSeenRunId();
+        if (listings.isEmpty() || (listing != null && listings.contains(listing))) {
+          inGame.add(object.getId());
+        }
         String name = StarmapNames.normalise(object.getName());
         if (name != null) {
           byName.computeIfAbsent(name, _ -> new ArrayList<>()).add(object);
@@ -82,7 +90,6 @@ final class P4kStarmapReviewIndex {
         }
       }
     }
-    liveIds = Set.copyOf(liveGuids.keySet());
     links = linked.byKind();
   }
 
@@ -142,8 +149,9 @@ final class P4kStarmapReviewIndex {
   }
 
   /**
-   * Finds the other objects that hold a storage place back from a move (REQ-P4K-116): those of a
-   * row's names and type anywhere in its star system, or without a star system.
+   * Finds the objects of any type that carry one of a row's names, among them those that hold a
+   * storage place back from a move (REQ-P4K-116). Left out are only those below the object another
+   * UEX star system links to.
    *
    * @param row the UEX source
    * @return the objects by their label, none for a row whose star system links to no object
@@ -168,13 +176,13 @@ final class P4kStarmapReviewIndex {
   }
 
   /**
-   * Whether an object is in the game.
+   * Whether an object is in the game by the newest APPLY that compared the whole starmap.
    *
    * @param objectId the object's id
-   * @return {@code false} for one that left the game or is hidden
+   * @return {@code false} for one that left the game, marked as gone or not, or is hidden
    */
-  boolean isLive(@NotNull UUID objectId) {
-    return liveIds.contains(objectId);
+  boolean isInGame(@NotNull UUID objectId) {
+    return inGame.contains(objectId);
   }
 
   /**

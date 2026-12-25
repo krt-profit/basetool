@@ -76,8 +76,9 @@ final class StarmapSoleMatch {
   @Nullable
   UUID find(@NotNull StarmapPlaceRow row, @NotNull UUID system) {
     List<StarmapMatchFacts> possible =
-        Stream.concat(namesakes(row), anyNamed.stream().filter(object -> mayFit(row, object)))
+        Stream.concat(namesakes(row), anyNamed.stream())
             .distinct()
+            .filter(object -> mayFit(row, object))
             .filter(object -> tree.reach(object.guid(), system) != Reach.ELSEWHERE)
             .toList();
     if (possible.size() != 1) {
@@ -90,8 +91,8 @@ final class StarmapSoleMatch {
   }
 
   /**
-   * Lists the objects of every star system that carry one of a row's names, also spelled with or
-   * without spaces, and may be of a type its table accepts.
+   * Lists the objects of every star system and type that carry one of a row's names, also spelled
+   * with or without spaces.
    *
    * @param row the row
    * @return the objects, each once
@@ -99,8 +100,7 @@ final class StarmapSoleMatch {
   @NotNull
   Stream<StarmapMatchFacts> namesakes(@NotNull StarmapPlaceRow row) {
     return StarmapNameKeys.compactNames(row).stream()
-        .flatMap(name -> byCompact.getOrDefault(name, List.of()).stream())
-        .filter(object -> mayFit(row, object));
+        .flatMap(name -> byCompact.getOrDefault(name, List.of()).stream());
   }
 
   /**

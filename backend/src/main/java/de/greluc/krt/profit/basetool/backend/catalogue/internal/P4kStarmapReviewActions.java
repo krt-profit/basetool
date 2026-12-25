@@ -58,6 +58,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   private final StoragePlaceRelinker storagePlaceRelinker;
   private final LocationRepository locationRepository;
   private final UexStoragePlaceRows uexStoragePlaceRows;
+  private final StarmapRunHistory runHistory;
 
   @Override
   public boolean supports(@NotNull P4kKind kind) {
@@ -76,7 +77,10 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     links.forEach(source -> kind(source.review()).ifPresent(kinds::add));
     P4kStarmapReviewIndex index =
         new P4kStarmapReviewIndex(
-            P4kStarmapTree.stored(objectRepository.findAll()), placeRows, kinds);
+            P4kStarmapTree.stored(objectRepository.findAll()),
+            placeRows,
+            kinds,
+            runHistory.sinceNewestComparison());
     Placed placed = placed();
     Map<UUID, P4kReviewReadiness> readiness = new HashMap<>();
     for (P4kReviewCaseSource source : links) {
@@ -102,7 +106,8 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     }
     P4kStarmapTree tree = P4kStarmapTree.stored(objectRepository.findAll());
     P4kStarmapReviewIndex index =
-        new P4kStarmapReviewIndex(tree, placeRows, Set.of(kind.orElseThrow()));
+        new P4kStarmapReviewIndex(
+            tree, placeRows, Set.of(kind.orElseThrow()), runHistory.sinceNewestComparison());
     StarmapPlaceRow row = index.subject(review.guid());
     Placed placed = placed();
     Match match = match(index, review, row, placed);
@@ -344,7 +349,8 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     }
 
     /**
-     * Whether the object of a location's storage place left the game or is hidden.
+     * Whether the object of a location's storage place left the game, marked as gone or not, or is
+     * hidden.
      *
      * @param row the location
      * @param index the current request's UEX and P4K lookup
@@ -353,7 +359,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     private boolean hasLostObject(
         @NotNull StarmapPlaceRow row, @NotNull P4kStarmapReviewIndex index) {
       StationStoragePlaceRow place = byStation.get(row.id());
-      return place != null && !index.isLive(place.getLocationId());
+      return place != null && !index.isInGame(place.getLocationId());
     }
 
     /**

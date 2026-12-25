@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
@@ -103,6 +104,7 @@ class P4kStoragePlaceFollowTest {
   @Autowired private CityRepository cityRepository;
   @Autowired private SpaceStationRepository stationRepository;
   @Autowired private LocationRepository locationRepository;
+  @Autowired private P4kStarmapReviewActions reviewActions;
   @Autowired private StarmapPlaceRows placeRows;
   @Autowired private StarmapAdminService adminService;
   @Autowired private ShipTypeRepository shipTypeRepository;
@@ -597,6 +599,19 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
+  void theCaseOfAnObjectAHeldBackSweepDidNotMark_asksForACheck() {
+    UUID placeId = placeOnCity();
+    runs.apply(tree(lorville(OLD), lorville(NEXT)), false);
+
+    runs.apply(shrunk(lorville(NEXT)), false);
+
+    assertHeldForReview(placeId);
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kDeletedAt()).isNull();
+    assertThat(reviewActions.options(source(cases().getFirst()), null).readiness())
+        .isEqualTo(P4kReviewReadiness.CHECK_REQUIRED);
+  }
+
+  @Test
   void aPreview_reportsTheMoveToAnObjectThatReturns() {
     placeOnCity();
     runs.apply(partialTree(lorville(NEXT)), false);
@@ -948,6 +963,16 @@ class P4kStoragePlaceFollowTest {
             "explicit"));
   }
 
+  /**
+   * Builds a catalogue that lacks the fillers, so the mass guard holds its sweep back.
+   *
+   * @param object the object beside the system and the planet
+   * @return the plain catalogue JSON
+   */
+  private static byte @NotNull [] shrunk(@NotNull ObjectNode object) {
+    return P4kTestCatalogues.bytes(P4kStarmapFixtures.catalogue(system(), hurston(), object));
+  }
+
   @NotNull
   private static ObjectNode nodes(@NotNull ObjectNode... objects) {
     List<ObjectNode> all = new ArrayList<>(List.of(system(), hurston()));
@@ -1119,6 +1144,34 @@ class P4kStoragePlaceFollowTest {
         .filter(c -> c.getStatus() == P4kReviewStatus.OPEN)
         .filter(c -> caseGuids.contains(c.getGuid()))
         .toList();
+  }
+
+  /**
+   * Reads the test city's link case as the review list hands it to its actions.
+   *
+   * @param review the case
+   * @return the case with what the link actions read of it
+   */
+  @NotNull
+  private static P4kReviewCaseDto source(@NotNull P4kReviewCase review) {
+    return new P4kReviewCaseDto(
+        Objects.requireNonNull(review.getId()),
+        0,
+        review.getKind(),
+        review.getGuid(),
+        review.getReason(),
+        review.getStatus(),
+        StarmapPlaceKind.CITY.getTable(),
+        LORVILLE,
+        null,
+        null,
+        null,
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        null,
+        null,
+        null,
+        null);
   }
 
   @NotNull
