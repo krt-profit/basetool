@@ -26,12 +26,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -47,6 +52,9 @@ class P4kReducedBlueprintsTest {
   /** Levels of a chain whose costs each offer the next twice: 2^13 - 1 costs to walk. */
   private static final int DOUBLINGS = 12;
 
+  /** More digits than the largest double has. */
+  private static final int BEYOND_DOUBLE = 400;
+
   private static final String GUID = "7f4599b0-a2b2-4178-8c7e-13292054ab20";
 
   @NotNull
@@ -61,11 +69,13 @@ class P4kReducedBlueprintsTest {
   private static ObjectNode cost(int position, int... options) {
     ObjectNode cost = MAPPER.createObjectNode();
     cost.set("position", position(position));
-    ArrayNode list = cost.putObject("meaning").put("type", "select").putArray("options");
+    ObjectNode meaning =
+        cost.putObject("meaning").put("type", "select").put("count", 1).putNull("debugName");
+    ArrayNode list = meaning.putArray("options");
     for (int option : options) {
       list.add(position(option));
     }
-    cost.putObject("context");
+    cost.putObject("context").putNull("quantityMultiplier").putArray("modifiers");
     return cost;
   }
 
@@ -80,11 +90,13 @@ class P4kReducedBlueprintsTest {
   }
 
   @NotNull
-  private static P4kReducedBlueprints withTier(@NotNull ObjectNode tier) {
+  private static P4kReducedBlueprints withTier(@NotNull ObjectNode... tiers) {
     P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
     blueprints.accept(
         P4kReducedBlueprints.BLUEPRINTS, MAPPER.createObjectNode().put("recordIndex", BLUEPRINT));
-    blueprints.accept(P4kReducedBlueprints.TIERS, tier);
+    for (ObjectNode tier : tiers) {
+      blueprints.accept(P4kReducedBlueprints.TIERS, tier);
+    }
     return blueprints;
   }
 
@@ -111,8 +123,7 @@ class P4kReducedBlueprintsTest {
     meaning.set("options", unreadable());
     ArrayNode modifiers = ((ObjectNode) cost.get("context")).putArray("modifiers");
     modifiers.add(unreadable());
-    ObjectNode modifier = modifiers.addObject();
-    modifier.putArray("ranges").addObject().put("startQuality", 0).set("atEnd", unreadable());
+    range(modifiers).set("atEnd", unreadable());
 
     P4kBlueprintDto.Tier tier = firstTier(tier(cost));
 
@@ -135,7 +146,7 @@ class P4kReducedBlueprintsTest {
     meaning.putObject("debugName").put("type", "gameText").put("sourceText", 7);
     ObjectNode context = (ObjectNode) cost.get("context");
     context.put("quantityMultiplier", "twice");
-    context.putArray("modifiers").addObject().putArray("ranges").addObject().put("atEnd", true);
+    range(context.putArray("modifiers")).put("atEnd", true);
 
     P4kBlueprintDto.Tier tier = firstTier(tier(cost));
 
@@ -179,7 +190,13 @@ class P4kReducedBlueprintsTest {
     ObjectNode whole = tier(cost(0));
     whole.set("craftTimeSeconds", MAPPER.readTree(P4kCells.cell("10")));
     ObjectNode dangling = whole.deepCopy();
-    ((ObjectNode) dangling.get("costs").get(0).get("meaning")).put("type", "resource");
+    ((ObjectNode) dangling.get("costs").get(0).get("meaning"))
+        .put("type", "resource")
+        .put("quantityScu", 1)
+        .putNull("minQuality")
+        .putObject("resourceGuid")
+        .put("status", "missing")
+        .putNull("guid");
 
     assertThat(firstTier(whole).origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
     assertThat(firstTier(dangling).origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
@@ -248,5 +265,175 @@ class P4kReducedBlueprintsTest {
     ObjectNode tier = tier(costs);
 
     assertThatThrownBy(() -> withTier(tier)).isInstanceOf(P4kCatalogueFormatException.class);
+  }
+
+  /**
+   * Adds a modifier with one range, both with every field.
+   *
+   * @param modifiers the list of modifiers
+   * @return the range
+   */
+  @NotNull
+  private static ObjectNode range(@NotNull ArrayNode modifiers) {
+    ObjectNode modifier = modifiers.addObject().put("propertyGuid", GUID);
+    return modifier
+        .putArray("ranges")
+        .addObject()
+        .put("kind", "multiplier")
+        .put("startQuality", 0)
+        .put("endQuality", 1000)
+        .put("atStart", 0.9)
+        .put("atEnd", 1.1);
+  }
+
+  /**
+   * Builds a cost of a kind with every field the kind has.
+   *
+   * @param kind the kind
+   * @return the cost
+   */
+  @NotNull
+  private static ObjectNode costOf(@NotNull String kind) {
+    ObjectNode cost = cost(0);
+    ObjectNode meaning = (ObjectNode) cost.get("meaning");
+    if (!"select".equals(kind)) {
+      meaning.removeAll();
+      meaning.put("type", kind).put(kind + "Guid", GUID).put("minQuality", 0);
+      meaning.put("resource".equals(kind) ? "quantityScu" : "quantityUnits", 1);
+    }
+    range((ArrayNode) cost.get("context").get("modifiers"));
+    return cost;
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "select, /meaning, count",
+    "select, /meaning, debugName",
+    "select, /meaning, options",
+    "resource, /meaning, resourceGuid",
+    "resource, /meaning, quantityScu",
+    "resource, /meaning, minQuality",
+    "item, /meaning, itemGuid",
+    "item, /meaning, quantityUnits",
+    "item, /meaning, minQuality",
+    "select, /context, quantityMultiplier",
+    "select, /context, modifiers",
+    "select, /context/modifiers/0, propertyGuid",
+    "select, /context/modifiers/0, ranges",
+    "select, /context/modifiers/0/ranges/0, kind",
+    "select, /context/modifiers/0/ranges/0, startQuality",
+    "select, /context/modifiers/0/ranges/0, endQuality",
+    "select, /context/modifiers/0/ranges/0, atStart",
+    "select, /context/modifiers/0/ranges/0, atEnd"
+  })
+  void aFieldTheRowLacks_leavesTheTierUnread(
+      @NotNull String kind, @NotNull String part, @NotNull String field) {
+    ObjectNode cost = costOf(kind);
+    assertThat(firstTier(tier(cost)).whole()).isTrue();
+
+    ((ObjectNode) cost.at(part)).remove(field);
+
+    assertThat(firstTier(tier(cost)).whole()).isFalse();
+  }
+
+  @Test
+  void aTierThatLacksItsListOfOptionalCosts_isUnread() {
+    ObjectNode tier = tier(cost(0));
+    tier.remove("optional");
+
+    assertThat(firstTier(tier).unread()).containsExactly("optional");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "7",
+        "true",
+        "[]",
+        "{}",
+        "{\"status\":\"present\"}",
+        "{\"status\":\"present\",\"guid\":7}",
+        "{\"kind\":\"record\",\"value\":5}"
+      })
+  void aStatLinkOfAnotherForm_isUnread(@NotNull String link) {
+    assertThat(modifierWithLink(link).unread()).containsExactly("propertyGuid");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "null",
+        "{\"status\":\"missing\",\"guid\":null}",
+        "{\"kind\":\"tag\",\"value\":\"stat\"}",
+        "{\"kind\":\"record\",\"value\":null}",
+        "{\"kind\":\"record\",\"value\":" + P4kCells.ABSENT + "}",
+        "{\"guid\":" + P4kCells.ABSENT + "}",
+        "{\"kind\":\"record\",\"value\":{\"status\":\"missing\",\"guid\":null}}"
+      })
+  void aStatLinkThatLeadsToNoRecord_isNoStat(@NotNull String link) {
+    P4kBlueprintDto.Modifier modifier = modifierWithLink(link);
+
+    assertThat(modifier.propertyGuid()).isNull();
+    assertThat(modifier.unread()).isEmpty();
+  }
+
+  @NotNull
+  private static P4kBlueprintDto.Modifier modifierWithLink(@NotNull String link) {
+    ObjectNode cost = costOf("select");
+    ((ObjectNode) cost.at("/context/modifiers/0")).set("propertyGuid", MAPPER.readTree(link));
+    P4kBlueprintDto.CostLine line = Objects.requireNonNull(firstTier(tier(cost)).mandatory());
+    return Objects.requireNonNull(line.modifiers()).getFirst();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/context/modifiers", "/context/modifiers/0/ranges"})
+  void aNullInAListOfParts_leavesTheTierUnread(@NotNull String list) {
+    ObjectNode cost = costOf("select");
+    ((ArrayNode) cost.at(list)).addNull();
+
+    assertThat(firstTier(tier(cost)).whole()).isFalse();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0, ", "1, 1", "1, 2"})
+  void tiersWhoseOrderIsUnknown_giveNoRecipeAndNoCraftTime(int first, @Nullable Integer second) {
+    ObjectNode one = tier(cost(0)).put("tierIndex", first);
+    ObjectNode other = tier(cost(0));
+    if (second == null) {
+      other.set("tierIndex", unreadable());
+    } else {
+      other.put("tierIndex", second);
+    }
+
+    P4kBlueprintDto blueprint =
+        withTier(one, other).blueprints(new P4kReducedTexts(), true).getFirst();
+
+    assertThat(blueprint.craftTimeSeconds()).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+    assertThat(blueprint.tiers())
+        .hasSize(2)
+        .allSatisfy(tier -> {
+          assertThat(tier.whole()).isFalse();
+          assertThat(tier.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+        });
+  }
+
+  @Test
+  void anOnlyTierWithAnUnreadableIndex_givesItsRecipe() {
+    ObjectNode only = tier(cost(0));
+    only.set("tierIndex", unreadable());
+
+    assertThat(firstTier(only).givesRecipe()).isTrue();
+  }
+
+  @Test
+  void aNumberBeyondTheRangeOfADouble_isUnread() {
+    ObjectNode cost = costOf("resource");
+    ((ObjectNode) cost.get("meaning"))
+        .set("quantityScu", MAPPER.readTree("9".repeat(BEYOND_DOUBLE)));
+
+    P4kBlueprintDto.CostLine line = Objects.requireNonNull(firstTier(tier(cost)).mandatory());
+
+    assertThat(line.quantityScu()).isNull();
+    assertThat(line.unread()).containsExactly("quantityScu");
   }
 }

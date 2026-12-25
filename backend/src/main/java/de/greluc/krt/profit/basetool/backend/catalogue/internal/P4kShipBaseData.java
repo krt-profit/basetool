@@ -71,6 +71,9 @@ class P4kShipBaseData {
   /** The scale of {@code ship_type.scu}. */
   private static final int SCU_SCALE = 3;
 
+  /** The digits the cargo columns hold in all. */
+  private static final int SCU_PRECISION = 10;
+
   /** The {@code external_sync_report} aggregate of a ship disagreement. */
   private static final String AGGREGATE = "ship_type";
 
@@ -134,10 +137,11 @@ class P4kShipBaseData {
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();
     }
-    if (ship.cargoScu().gap() == P4kGap.UNREADABLE) {
+    P4kSourced<BigDecimal> stated = cargo(ship);
+    if (stated.gap() == P4kGap.UNREADABLE) {
       context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
     }
-    BigDecimal cargo = cargo(ship);
+    BigDecimal cargo = stated.value();
     if (cargo == null) {
       return;
     }
@@ -157,7 +161,7 @@ class P4kShipBaseData {
    */
   void seed(@NotNull ShipType row, @NotNull P4kShipDto ship) {
     facts(row, ship, P4kShipBaseData::setPresent);
-    BigDecimal cargo = cargo(ship);
+    BigDecimal cargo = cargo(ship).value();
     if (cargo != null && cargoComplete(ship)) {
       row.setScu(cargo);
     }
@@ -172,7 +176,7 @@ class P4kShipBaseData {
    */
   void reportUnreadable(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     facts(new ShipType(), ship, new Unreadable(ship, context));
-    if (ship.cargoScu().gap() == P4kGap.UNREADABLE) {
+    if (cargo(ship).gap() == P4kGap.UNREADABLE) {
       context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
     }
   }
@@ -207,7 +211,7 @@ class P4kShipBaseData {
                 .confirm(
                     SCU,
                     row.getScu(),
-                    cargoComplete(ship) ? cargo(ship) : null,
+                    cargoComplete(ship) ? cargo(ship).value() : null,
                     ship.cargoScu().origin()));
     facts(row, ship, attestation);
     row.setP4kValueOrigins(attestation.origins);
@@ -231,7 +235,7 @@ class P4kShipBaseData {
       @NotNull P4kImportContext context) {
     if ((row.getManufacturer() != null
             && context.manufacturer(base.manufacturerGuid().value()) == null)
-        || (row.getScu() != null && (!cargoComplete(base) || base.cargoScu().value() == null))
+        || (row.getScu() != null && (!cargoComplete(base) || cargo(base).value() == null))
         || (row.getNameDe() != null && P4kFields.germanName(base.name()) == null)
         || (row.getNameKey() != null
             && P4kFields.storedNameKey(P4kLocalisedText.keyOf(base.name())) == null)
@@ -638,22 +642,23 @@ class P4kShipBaseData {
    * Returns a record's cargo in the scale of {@code ship_type.scu}.
    *
    * @param ship the record
-   * @return the cargo in SCU, or {@code null} when the record states none
+   * @return the cargo in SCU, unreadable when the column cannot hold it
    */
-  @Nullable
-  private static BigDecimal cargo(@NotNull P4kShipDto ship) {
-    return inCargoScale(ship.cargoScu().value());
+  @NotNull
+  private static P4kSourced<BigDecimal> cargo(@NotNull P4kShipDto ship) {
+    return ship.cargoScu().map(P4kShipBaseData::inCargoScale);
   }
 
   /**
    * Converts an amount to the scale of the cargo columns.
    *
-   * @param scu the amount in SCU, or {@code null}
-   * @return the scaled amount, or {@code null}
+   * @param scu the amount in SCU
+   * @return the scaled amount, or {@code null} when the columns cannot hold it
    */
   @Nullable
-  private static BigDecimal inCargoScale(@Nullable Double scu) {
-    return scu == null ? null : BigDecimal.valueOf(scu).setScale(SCU_SCALE, RoundingMode.HALF_UP);
+  private static BigDecimal inCargoScale(@NotNull Double scu) {
+    BigDecimal scaled = BigDecimal.valueOf(scu).setScale(SCU_SCALE, RoundingMode.HALF_UP);
+    return scaled.precision() > SCU_PRECISION ? null : scaled;
   }
 
   /**
