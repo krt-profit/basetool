@@ -71,6 +71,28 @@ test('the limits on ratings are those a request may name', async () => {
     ]);
 });
 
+test('a picker lists all its entries and says when none matches', async () => {
+    const page = await formWith({ ships: [TYPE] });
+    const own = page.document.getElementById('route-add-own');
+    const pickers = page.document.querySelectorAll('select').filter((field) => field.searchable);
+
+    assert.ok(pickers.length > 4);
+    for (const { searchable } of pickers) {
+        assert.equal(searchable.noResultsText, 'pick.none<{0}|{1}>');
+    }
+    assert.equal(own.searchable.maxResults, own.querySelectorAll('option').length - 1);
+});
+
+test('a group of toggles without a toggle is hidden', async () => {
+    const page = await formWith({ ships: [TYPE] });
+    const groups = page.document.querySelectorAll('.krt-toggles');
+
+    assert.ok(groups.some((group) => group.parentElement.hidden));
+    for (const group of groups) {
+        assert.equal(group.parentElement.hidden, group.childElementCount === 0);
+    }
+});
+
 test('a kept limit nobody can choose is dropped', async () => {
     const offers = { maxDanger: 5, maxBugs: 2.5, minAvailabilityPercent: 100 };
     const page = await formWith({ ships: [TYPE], offers });

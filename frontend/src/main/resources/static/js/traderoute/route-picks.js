@@ -160,7 +160,7 @@ export class RoutePicks {
     search(field, options, empty) {
         krtHtml.set(field, krtHtml`<option value="">${empty}</option>${options}`);
         field.disabled = false;
-        krtSearchableSelect(field, { maxResults: LISTED });
+        krtSearchableSelect(field, { maxResults: LISTED, noResultsText: routeText('pick.none') });
     }
 
     /**

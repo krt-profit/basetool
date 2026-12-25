@@ -153,24 +153,24 @@ function stopButtons(route, index, locked) {
     const name = route.stops?.[index].terminalName ?? '';
     const tool = (
         /** @type {string} */ action,
-        /** @type {string} */ sign,
+        /** @type {string} */ icon,
         /** @type {boolean} */ possible,
     ) =>
-        krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="${action}" data-stop="${index}" data-terminal="${terminalId}" aria-label="${routeText(
+        krtHtml`<button type="button" class="btn btn-ghost btn-icon" data-route-edit="${action}" data-stop="${index}" data-terminal="${terminalId}" aria-label="${routeText(
             `edit.${action}`,
             name,
         )}" title="${routeText(`edit.${action}`, name)}"${
             locked || !possible ? krtHtml` disabled` : ''
-        }>${sign}</button>`;
+        }><svg class="krt-icon" aria-hidden="true"><use href="${icon}"/></svg></button>`;
     return krtHtml`<div class="route-bar trade-stop__tools"><button type="button" class="krt-toggle" data-route-edit="pin" data-stop="${index}" data-terminal="${terminalId}" aria-pressed="${pinned}" aria-label="${routeText(
         'edit.pin',
         name,
     )}"${locked ? krtHtml` disabled` : ''}>${routeText('pin')}</button>${tool(
         'up',
-        '↑',
+        '#krt-icon-chevron-up',
         index > 0,
-    )}${tool('down', '↓', index < stops.length - 1)}${
-        canRemove(route) ? tool('remove', '✕', true) : ''
+    )}${tool('down', '#krt-icon-chevron-down', index < stops.length - 1)}${
+        canRemove(route) ? tool('remove', '#krt-icon-close', true) : ''
     }</div>`;
 }
 

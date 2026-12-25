@@ -98,9 +98,15 @@ export class RouteShips {
                     }</option>`,
             )}`,
         );
-        for (const field of [types, own]) {
+        for (const [field, { length }] of /** @type {const} */ ([
+            [types, this.choices.types],
+            [own, this.choices.own],
+        ])) {
             field.disabled = false;
-            krtSearchableSelect(field, { maxResults: this.choices.types.length || 1 });
+            krtSearchableSelect(field, {
+                maxResults: length || 1,
+                noResultsText: routeText('pick.none'),
+            });
         }
     }
 

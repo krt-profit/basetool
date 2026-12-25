@@ -189,6 +189,9 @@ export class RouteForm {
                 toggle('commodities.categoryIds', id, name),
             ),
         );
+        for (const place of this.form.querySelectorAll('.krt-toggles')) {
+            /** @type {HTMLElement} */ (place.parentElement).hidden = place.childElementCount === 0;
+        }
         const { searchStops } = this.choices.limits;
         krtHtml.set(
             this.part('[data-route-stops]'),

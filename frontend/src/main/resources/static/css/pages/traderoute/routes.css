@@ -70,7 +70,9 @@
     .route-columns__request {
         position: sticky;
         top: calc(var(--krt-header-height, 0px) + var(--space-3));
-        max-height: calc(100dvh - var(--krt-header-height, 0px) - var(--space-8));
+        max-height: calc(
+            100dvh - var(--krt-header-height, 0px) - var(--krt-footer-height, 0px) - 8rem
+        );
         overflow-y: auto;
         min-width: 0;
     }
@@ -88,9 +90,19 @@
     .route-places {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: var(--space-2) var(--space-4);
-        padding: 0;
         margin: 0 0 var(--space-2);
+    }
+
+    .route-status,
+    .route-request__line {
+        max-width: none;
+    }
+
+    .route-source,
+    .route-places {
+        padding: 0;
         list-style: none;
     }
 
@@ -140,6 +152,16 @@
 
     .route-request .krt-segmented__item {
         flex: 1 0 auto;
+    }
+
+    .route-request [data-route-stops] > .krt-segmented__item {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0;
+    }
+
+    .route-request .card-head > .route-request__open:first-of-type {
+        margin-left: auto;
     }
 
     .route-group {
@@ -226,15 +248,26 @@
     }
 
     .route-ship__head {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
         gap: 0 var(--space-3);
         overflow-wrap: anywhere;
     }
 
     .route-ship__head > button {
-        margin-left: auto;
+        grid-area: 1 / 2 / 3 / 3;
+    }
+
+    .route-fields :is(input, select),
+    .route-times input,
+    .rating-ask > select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .rating-ask > select {
+        margin-bottom: var(--space-3);
     }
 
     .route-fields {
@@ -513,11 +546,18 @@
         }
     }
 
+    .rating-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        margin: 0;
+    }
+
     .rating-filters,
     .rating-cards,
-    .rating-card,
     .rating-asks,
     .rating-goods,
+    .rating-object,
     .rating-shares,
     .rating-terminals {
         display: grid;

@@ -156,7 +156,7 @@ function convoyTable(source) {
             money(share.profit),
             rate(share.profitPerHour),
         ];
-        return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><th scope="row">${name}</th>${values.map(
+        return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><td>${name}</td>${values.map(
             (value, index) => krtHtml`<td data-label="${columns[index]}">${value}</td>`,
         )}</tr>`;
     };

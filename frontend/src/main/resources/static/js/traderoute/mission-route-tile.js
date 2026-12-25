@@ -76,14 +76,15 @@ function tileMarks({ priceChangePercent, fleetSelected, fleetChanged }) {
  * Renders a button that moves a route by one place.
  *
  * @param {'up' | 'down'} way where to
+ * @param {string} icon the symbol of the way
  * @param {MissionRoute} route the mission route
  * @param {boolean} possible whether there is a place
  * @returns {KrtHtml} the button
  */
-function mover(way, { name }, possible) {
+function mover(way, icon, { name }, possible) {
     return krtHtml`<button type="button" class="btn btn-icon btn-ghost" data-mission-move="${way}"${
         possible ? '' : krtHtml` disabled`
-    } aria-label="${routeText(`mission.${way}`, name ?? '')}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-${way}"/></svg></button>`;
+    } aria-label="${routeText(`mission.${way}`, name ?? '')}"><svg class="krt-icon" aria-hidden="true"><use href="${icon}"/></svg></button>`;
 }
 
 /**
@@ -102,7 +103,7 @@ export function routeTile(route, { index, count, manageable, open }) {
             note ? krtHtml`<p class="text-muted">${note}</p>` : ''
         }</div>${
             manageable
-                ? krtHtml`<div class="route-bar">${mover('up', route, index > 0)}${mover('down', route, index < count - 1)}</div>`
+                ? krtHtml`<div class="route-bar">${mover('up', '#krt-icon-chevron-up', route, index > 0)}${mover('down', '#krt-icon-chevron-down', route, index < count - 1)}</div>`
                 : ''
         }</div>
         <ul class="route-marks" aria-label="${routeText('mission.fleet')}">${ships.map(

@@ -20,6 +20,7 @@
 /** Tests of a mission's tiles, fleet form and crew card (REQ-TRADE-099, REQ-TRADE-112, REQ-TRADE-113). */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { job, load, route, stop, trade } from './route-harness.mjs';
 
@@ -179,6 +180,22 @@ test('the fleet table says why a unit cannot join and offers nothing for it', ()
     assert.ok(alpha.includes('<option value="gone" selected>'));
     assert.ok(beta.includes('refusal.NO_SHIP') && beta.includes(' disabled'));
     assert.ok(!beta.includes('data-fleet-field'));
+});
+
+test('a mission without units shows no fleet table', () => {
+    assert.equal(String(fleetTable([], missionRoute([]), new Map())), '');
+});
+
+test('the buttons that move a route show icons of the sprite', () => {
+    const sprite = readFileSync(
+        new URL('../src/main/resources/templates/kernel/fragments/icons.html', import.meta.url),
+        'utf8',
+    );
+    const place = { index: 1, count: 3, manageable: true, open: false };
+    const icons = [...String(routeTile(missionRoute([]), place)).matchAll(/href="#([^"]+)"/g)];
+
+    assert.equal(icons.length, 2);
+    for (const [, icon] of icons) assert.ok(sprite.includes(`id="${icon}"`), icon);
 });
 
 test('a reader sees the ships and stop times without a field', () => {

@@ -32,7 +32,8 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
     '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
-    '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
+    '/js/kernel/krt-searchable-select.js':
+        'export const krtSearchableSelect = (field, options) => { field.searchable = options; };',
     '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
         .map((name) => `export const ${name} = window.toasts.${name};`)
         .join('\n'),

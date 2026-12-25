@@ -114,6 +114,10 @@ class MiniElement {
         return this.childNodes.filter((node) => node.nodeType === 1);
     }
 
+    get childElementCount() {
+        return this.children.length;
+    }
+
     get parentElement() {
         return this.parentNode;
     }
