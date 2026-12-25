@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import java.util.Map;
 import java.util.Objects;
@@ -41,6 +42,19 @@ public record StopOverheads(
   public StopOverheads {
     overheadMinutes = Map.copyOf(overheadMinutes);
     convoySurchargeMinutes = Map.copyOf(convoySurchargeMinutes);
+  }
+
+  /**
+   * Joins the times per kind. Both must hold a value for every kind.
+   *
+   * @param overheads the overheads
+   * @param convoySurcharges the surcharges
+   * @return the times the engine computes with
+   */
+  @NotNull
+  public static StopOverheads of(
+      @NotNull KindMinutes overheads, @NotNull KindMinutes convoySurcharges) {
+    return new StopOverheads(overheads.byKind(), convoySurcharges.byKind());
   }
 
   /**

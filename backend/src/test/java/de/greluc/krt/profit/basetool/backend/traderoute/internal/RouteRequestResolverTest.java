@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
@@ -37,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
@@ -112,8 +114,8 @@ class RouteRequestResolverTest {
                   null,
                   NOW)));
 
-  private static final StopOverheads OWN_OVERHEADS =
-      new KindMinutes(1, 2, 3, 4).with(new KindMinutes(5, 6, 7, 8));
+  private static final RouteStopTimes OWN_TIMES =
+      new RouteStopTimes(new KindMinutes(1, 2, 3, 4), new KindMinutes(5, 6, 7, 8));
 
   private static final RouteData DATA =
       new RouteData(
@@ -131,7 +133,7 @@ class RouteRequestResolverTest {
   @BeforeEach
   void setUp() {
     lenient().when(ships.resolve(any(), any(), any())).thenReturn(List.of(ship(true)));
-    lenient().when(overheads.effective(MEMBER)).thenReturn(OWN_OVERHEADS);
+    lenient().when(overheads.effective(MEMBER)).thenReturn(OWN_TIMES);
     lenient().when(clock.instant()).thenReturn(NOW);
   }
 
@@ -181,7 +183,23 @@ class RouteRequestResolverTest {
   @DisplayName("the query computes with the stop overheads of the member who asks")
   void theQueryTakesTheMembersOverheads() {
     assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().overheads())
-        .isEqualTo(OWN_OVERHEADS);
+        .isEqualTo(StopOverheads.of(OWN_TIMES.stopOverheads(), OWN_TIMES.convoySurcharges()));
+  }
+
+  @Test
+  @DisplayName("stop times of the request count instead of the member's own")
+  void theQueryTakesTheRequestsStopTimes() {
+    RouteStopTimes asked = new RouteStopTimes(new KindMinutes(9, null, null, null), null);
+    KindMinutes overheadsWithDefaults = new KindMinutes(9, 5, 10, 5);
+    KindMinutes surcharges = new KindMinutes(1, 1, 2, 1);
+    when(overheads.withDefaults(asked))
+        .thenReturn(new RouteStopTimes(overheadsWithDefaults, surcharges));
+
+    ResolvedRequest resolved = resolver(10).resolve(new Draft().stopTimes(asked).build(), MEMBER);
+
+    assertThat(resolved.query().overheads())
+        .isEqualTo(StopOverheads.of(overheadsWithDefaults, surcharges));
+    assertThat(resolved.request().stopTimes()).isEqualTo(asked);
   }
 
   @Test
@@ -461,6 +479,7 @@ class RouteRequestResolverTest {
     private RouteCommodityFilters commodities = RouteCommodityFilters.DEFAULT;
     private RouteAvoidances avoided = RouteAvoidances.DEFAULT;
     private @Nullable Integer plannedRuns;
+    private @Nullable RouteStopTimes stopTimes;
 
     Draft start(UUID terminal) {
       start = terminal;
@@ -513,6 +532,11 @@ class RouteRequestResolverTest {
       return this;
     }
 
+    Draft stopTimes(RouteStopTimes times) {
+      stopTimes = times;
+      return this;
+    }
+
     Draft plannedRuns(int runs) {
       plannedRuns = runs;
       return this;
@@ -534,7 +558,8 @@ class RouteRequestResolverTest {
           commodities,
           RouteOfferFilters.DEFAULT,
           avoided,
-          plannedRuns);
+          plannedRuns,
+          stopTimes);
     }
 
     @Override

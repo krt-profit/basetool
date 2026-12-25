@@ -20,7 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -87,11 +88,23 @@ public class MemberStopOverheadsService {
    */
   @NotNull
   @Transactional(readOnly = true)
-  public StopOverheads effective(@NotNull UUID memberId) {
+  public RouteStopTimes effective(@NotNull UUID memberId) {
     StopOverheadsResponse own = read(memberId);
-    return own.stopOverheads()
-        .orElse(own.defaultStopOverheads())
-        .with(own.convoySurcharges().orElse(own.defaultConvoySurcharges()));
+    return withDefaults(new RouteStopTimes(own.stopOverheads(), own.convoySurcharges()));
+  }
+
+  /**
+   * Fills the kinds some times leave out with the defaults.
+   *
+   * @param times the times
+   * @return a value for every kind
+   */
+  @NotNull
+  public RouteStopTimes withDefaults(@NotNull RouteStopTimes times) {
+    RouteTimeSettings defaults = properties.time();
+    return new RouteStopTimes(
+        times.stopOverheads().orElse(defaults.stopOverhead().minutes()),
+        times.convoySurcharges().orElse(defaults.convoySurcharge().minutes()));
   }
 
   @NotNull
