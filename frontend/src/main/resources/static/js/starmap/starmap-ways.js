@@ -131,13 +131,14 @@ const EXIT_SEARCH = { step: 24, rings: 14, turns: 12 };
 
 /**
  * Splits a way into its steps. A view that leaves the waypoints out goes straight from one end or
- * gateway to the next.
+ * gateway to the next, and past a gateway it does not show.
  *
  * @param {LayerPath} path the way
  * @param {boolean} direct whether the waypoints are left out
+ * @param {(id: string) => boolean} missing whether the level lacks an object that lies on it
  * @returns {{ from: string, to: string, kind: WayKind }[]} the steps
  */
-function stepsOf({ points, ways = [] }, direct) {
+function stepsOf({ points, ways = [] }, direct, missing) {
     const steps = points.slice(1).map((to, index) => ({
         from: points[index],
         to,
@@ -148,8 +149,13 @@ function stepsOf({ points, ways = [] }, direct) {
     const joined = [];
     for (const step of steps) {
         const last = joined.at(-1);
-        if (last && last.kind !== 'tunnel' && step.kind !== 'tunnel') last.to = step.to;
-        else joined.push({ ...step });
+        const tunnel = last?.kind === 'tunnel' || step.kind === 'tunnel';
+        if (last && (!tunnel || missing(last.to))) {
+            last.to = step.to;
+            if (tunnel) last.kind = 'tunnel';
+        } else {
+            joined.push({ ...step });
+        }
     }
     return joined;
 }
@@ -382,8 +388,10 @@ export function placeWays(paths, ground) {
     const crossings = [];
     /** @type {Map<string, PlacedWays['points'][number]>} */
     const points = new Map();
+    const missing = (/** @type {string} */ id) =>
+        focus !== null && !anchor(id) && model.liesIn(id, focus);
     const led = paths.map((path) =>
-        stepsOf(path, frame.direct === true).flatMap((step) => {
+        stepsOf(path, frame.direct === true, missing).flatMap((step) => {
             const [start, end] = [anchor(step.from), anchor(step.to)];
             for (const stop of [start, end]) {
                 if (!stop?.dot || !stop.seen) continue;

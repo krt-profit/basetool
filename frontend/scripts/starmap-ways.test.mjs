@@ -296,6 +296,31 @@ for (const [name, View] of Object.entries(VIEWS)) {
 }
 
 {
+    const model = twoSystems();
+    for (const id of ['to-pyro', 'to-stanton']) model.objects.get(id).shownAtFirst = false;
+    const data = {
+        paths: [
+            way(['lorville', 'to-pyro', 'to-stanton', 'ruin'], {
+                ways: ['line', 'tunnel', 'line'],
+                next: 'B',
+            }),
+        ],
+    };
+    for (const [name, View] of Object.entries(VIEWS)) {
+        const marksOn = (level) => {
+            const { scene, overlay } = draw(model, level, data, { view: new View() });
+            assert.ok(!scene.nodes.some(({ id }) => id.startsWith('to-')), 'no gateway shows');
+            return overlay.exits.map(({ to, text }) => [to, text]);
+        };
+        assert.deepEqual(
+            marksOn('stanton'),
+            [['pyro', 'exit pyro · B ›']],
+            `${name}: the way leaves the system although its gateway is not shown`,
+        );
+        assert.deepEqual(marksOn('pyro'), [['stanton', '\u2039 entry stanton']], name);
+    }
+}
+{
     const arc = { paths: [way(['lorville', 'edmond'], { ways: ['arc'] })] };
     const { overlay } = draw(twoSystems(), 'hurston', arc);
     assert.ok(overlay.paths[0].runs[0].points.length > 8, 'an arc bends over the body');

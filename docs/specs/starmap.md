@@ -548,7 +548,8 @@ accepted this.
   that leaves waypoints out (*Schema*) joins the ends instead. A way there and a way back run beside
   each other, and an arc bends over its body.
 - Where a path leaves the level, a mark names the next level and leads there by tap, click or key.
-  Where it enters the level, a mark names the level it comes from in the same way.
+  Where it enters the level, a mark names the level it comes from in the same way. The mark stands at
+  the gateway; in *Schema*, when the gateway is not shown, at the nearest object of the way that is.
 - A layer can keep objects shown whose kind is off, and say which places keep their names.
 - The first layers are the two of REQ-MAP-021; the measurement and the trade route follow.
 - View, layers and star field share one menu on the map, whose button names the current view.
@@ -558,7 +559,7 @@ accepted this.
 - [x] A test layer with a path, a badge and a sign appears in all three views without a change in
   them.
 - [x] A path between two systems carries a mark at the gateway of either system
-  (`starmap-ways.test.mjs`).
+  (`starmap-ways.test.mjs`), also with the gateways switched off.
 
 #### REQ-MAP-032 — The page has three arrangements
 
