@@ -103,6 +103,15 @@ public record P4kBlueprintDto(
           && (mandatory == null || mandatory.whole())
           && P4kBlueprintDto.whole(optional, CostLine::whole);
     }
+
+    /**
+     * Whether the tier gives a recipe: it is whole and has a mandatory cost.
+     *
+     * @return {@code true} when the import can store its costs
+     */
+    public boolean givesRecipe() {
+      return mandatory != null && whole();
+    }
   }
 
   /**
@@ -144,17 +153,18 @@ public record P4kBlueprintDto(
     }
 
     /**
-     * Whether the line and those below it are all there and each resource and item line names what
-     * it costs.
+     * Whether the line and those below it are all there, each has a kind and each resource and item
+     * line the GUID of what it costs.
      *
      * @return {@code false} when a value of one of them is unread
      */
-    public boolean whole() {
+    private boolean whole() {
       boolean named =
           switch (kind) {
-            case "resource" -> resourceGuid != null;
-            case "item" -> itemGuid != null;
-            case null, default -> true;
+            case null -> false;
+            case "resource" -> P4kGuids.parse(resourceGuid) != null;
+            case "item" -> P4kGuids.parse(itemGuid) != null;
+            default -> true;
           };
       return named
           && unread.isEmpty()

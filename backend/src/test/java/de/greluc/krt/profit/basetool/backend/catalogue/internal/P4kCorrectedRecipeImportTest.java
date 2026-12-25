@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
@@ -31,11 +33,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,14 +136,14 @@ class P4kCorrectedRecipeImportTest {
 
   @Test
   void aCorrectionThatReplacesTheLineWithTheUnreadableCell_isStored() {
-    String resource = P4kReducedRecords.value(casing().get("resourceGuid")).toString();
+    String resource = casingResource();
     casing().set("resourceGuid", unreadable());
     P4kCorrection correction =
         correct(
             ROOT + ".options[0].options",
             0,
             "{\"kind\":\"resource\",\"resourceGuid\":%s,\"quantityScu\":%s}"
-                .formatted(guid(resource), SCU));
+                .formatted(resource, SCU));
 
     UUID runId = apply();
 
@@ -179,9 +182,10 @@ class P4kCorrectedRecipeImportTest {
         .contains(1.4);
   }
 
-  @Test
-  void aCorrectionThatLeavesALineWithoutItsResource_opensItsCaseAlone() {
-    P4kCorrection broken = correct(CASING + ".resourceGuid", null, "null");
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "\"Aurora\""})
+  void aCorrectionThatLeavesALineWithoutItsResource_opensItsCaseAlone(@NotNull String value) {
+    P4kCorrection broken = correct(CASING + ".resourceGuid", null, value);
     P4kCorrection correction = correct(LINER + ".quantityScu", null, "0.09");
 
     UUID runId = apply();
@@ -192,7 +196,147 @@ class P4kCorrectedRecipeImportTest {
   }
 
   @Test
-  void theCraftTimeOfATierWithAnUnreadableCost_isCorrectedOnItsOwn() {
+  void aLineACorrectionStatesWithoutAKind_opensItsCase() {
+    P4kCorrection correction =
+        correct(
+            ROOT + ".options[0].options",
+            0,
+            "{\"resourceGuid\":%s,\"quantityScu\":%s}".formatted(casingResource(), SCU));
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void aCostRowTheExportLacks_isSuppliedByACorrection_andStaysOutOfThePublicExchange() {
+    String resource = casingResource();
+    ObjectNode casing = P4kReducedRecords.cost(tier(), 0, 0);
+    P4kReducedRecords.costs(tier()).removeIf(cost -> cost == casing);
+    P4kCorrection correction =
+        correct(
+            ROOT + ".options[0].options",
+            0,
+            "{\"kind\":\"resource\",\"resourceGuid\":%s,\"quantityScu\":%s}"
+                .formatted(resource, SCU));
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(quantities()).contains(SCU);
+    assertThat(recipeOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aDanglingLink_isSuppliedByACorrection_andStaysOutOfThePublicExchange() {
+    String resource = casingResource();
+    ((ObjectNode) casing().get("resourceGuid"))
+        .putObject("value")
+        .put("status", "missing")
+        .putNull("guid");
+    P4kCorrection correction = correct(CASING + ".resourceGuid", null, resource);
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(stored()).isEqualTo(before);
+    assertThat(recipeOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aQuantityThatIsNoFiniteNumber_keepsTheRecipe_withoutItsAttestation() {
+    assertThat(recipeOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    ((ObjectNode) casing().get("quantityScu"))
+        .putObject("value")
+        .put("type", "f32")
+        .putNull("finite");
+
+    apply();
+
+    assertThat(stored()).isEqualTo(before);
+    assertThat(recipeOrigin()).isNull();
+  }
+
+  @Test
+  void aCellThatFeedsNoValueOfTheRecipe_holdsNothingBack() {
+    P4kReducedRecords.context(P4kReducedRecords.cost(tier()))
+        .set("compositionInclusion", unreadable());
+    P4kCorrection correction = correct(LINER + ".quantityScu", null, "0.09");
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(quantities()).contains(0.09);
+  }
+
+  @Test
+  void aCorrectionInATierWithoutAMandatoryCost_opensItsCase() {
+    ((ArrayNode) P4kReducedRecords.value(tier().get("optional")))
+        .add(P4kReducedRecords.costPosition(tier(), 1, 0));
+    tier().set("mandatory", P4kCells.withState("absent"));
+    P4kCorrection correction = correct("tiers[0].optional[0].quantityScu", null, "0.09");
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void theRemovalOfTheOnlyTier_opensItsCase() {
+    P4kCorrection correction = correct("tiers", 0, "null");
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void theRemovalOfTheFirstTier_isJudgedOnTheOneThatBecomesTheFirst() {
+    secondTier();
+    P4kCorrection correction = correct("tiers", 0, "null");
+
+    UUID runId = apply();
+
+    assertStored(correction, runId);
+    assertThat(quantities()).containsExactly(SCU, 0.02);
+  }
+
+  @Test
+  void theRemovalOfTheFirstTier_opensItsCase_whenTheNextOneIsUnread() {
+    P4kReducedRecords.meaning(costOfSecondTier(secondTier())).set("quantityScu", unreadable());
+    P4kCorrection correction = correct("tiers", 0, "null");
+
+    assertRefused(correction, apply());
+  }
+
+  @Test
+  void theCraftTimeInsideATier_whichNothingReads_opensItsCase() {
+    P4kCorrection correction = correct("tiers[0].craftTimeSeconds", null, "77");
+
+    assertRefused(correction, apply());
+    assertThat(blueprint.getCraftTimeSeconds()).isEqualTo(120);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {CASING, LINER})
+  void aCorrectedAndARefusedRecipe_reportAlikeInThePreview_andChangeNothingInASecondApply(
+      @NotNull String line) {
+    casing().set("quantityScu", unreadable());
+    correct(line + ".quantityScu", null, String.valueOf(SCU));
+    final List<P4kImportChange> preview =
+        runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
+
+    final List<P4kImportChange> first = P4kImportRuns.report(changeRepository, apply());
+    final P4kValueOrigins origins = blueprint.getP4kValueOrigins();
+    final P4kBlueprintRecipe stored = stored();
+    final List<P4kImportChange> second = P4kImportRuns.report(changeRepository, apply());
+
+    assertThat(P4kImportRuns.lines(ofArms(first), P4kKind.BLUEPRINT))
+        .isEqualTo(P4kImportRuns.lines(ofArms(preview), P4kKind.BLUEPRINT));
+    assertThat(ofArms(second))
+        .isNotEmpty()
+        .extracting(P4kImportChange::getChangeType)
+        .doesNotContain(P4kChangeType.CHANGED);
+    assertThat(stored()).isEqualTo(stored);
+    assertThat(blueprint.getP4kValueOrigins()).isEqualTo(origins);
+  }
+
+  @Test
+  void theCraftTimeOfABlueprintWithAnUnreadableCost_isCorrectedOnItsOwn() {
     casing().set("quantityScu", unreadable());
     P4kCorrection correction = correct("craftTimeSeconds", null, "77");
 
@@ -215,6 +359,11 @@ class P4kCorrectedRecipeImportTest {
     assertThat(P4kImportRuns.report(changeRepository, runId))
         .extracting(P4kImportChange::getChangeType)
         .doesNotContain(P4kChangeType.CORRECTED);
+  }
+
+  @NotNull
+  private static List<P4kImportChange> ofArms(@NotNull List<P4kImportChange> changes) {
+    return changes.stream().filter(change -> ARMS.equals(change.getGuid())).toList();
   }
 
   @NotNull
@@ -276,18 +425,51 @@ class P4kCorrectedRecipeImportTest {
   }
 
   /**
-   * Finds the GUID in the text of a link.
+   * Returns the GUID of the casing's resource.
    *
-   * @param link the link as JSON
    * @return the GUID as a JSON string
    */
   @NotNull
-  private static String guid(@NotNull String link) {
-    return Pattern.compile("\"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\"")
-        .matcher(link)
-        .results()
+  private String casingResource() {
+    return P4kReducedRecords.value(casing().get("resourceGuid")).toString();
+  }
+
+  @Nullable
+  private P4kValueOrigin recipeOrigin() {
+    return blueprint
+        .getP4kValueOrigins()
+        .originOf(P4kBlueprintValues.RECIPE, P4kRecipeOriginValues.of(stored()));
+  }
+
+  /**
+   * Adds a copy of the first tier as the second one, its casing with another quantity.
+   *
+   * @return the second tier's row
+   */
+  @NotNull
+  private ObjectNode secondTier() {
+    ObjectNode copy = tier().deepCopy();
+    P4kReducedRecords.meaning(P4kReducedRecords.cost(copy, 0, 0))
+        .set("quantityScu", copy.numberNode(SCU));
+    copy.findParents("tierIndex").forEach(holder -> ((ObjectNode) holder).put("tierIndex", 1));
+    P4kReducedRecords.rows(root, P4kReducedRecords.BLUEPRINT_TIERS).add(copy);
+    return copy;
+  }
+
+  /**
+   * Finds the resource line of the second tier's casing.
+   *
+   * @param tier the second tier's row
+   * @return the cost
+   */
+  @NotNull
+  private static ObjectNode costOfSecondTier(@NotNull ObjectNode tier) {
+    ObjectNode position = P4kReducedRecords.costPosition(tier, 0, 0).put("tierIndex", 1);
+    return P4kReducedRecords.costs(tier)
+        .valueStream()
+        .filter(cost -> position.equals(P4kReducedRecords.value(cost.get("position"))))
+        .map(ObjectNode.class::cast)
         .findFirst()
-        .orElseThrow()
-        .group();
+        .orElseThrow();
   }
 }
