@@ -88,7 +88,7 @@ class RouteContentTest {
     assertThat(copy.getRequest().ships())
         .containsExactly(
             new RouteShipEntry(CATERPILLAR, 2, null, null, 0, null, null, factory),
-            new RouteShipEntry(RETALIATOR, null, null, null, 8, 5_000L, null, crafted));
+            new RouteShipEntry(RETALIATOR, null, null, null, 8, null, null, crafted));
     assertThat(copy.getShips())
         .containsExactly(
             new RouteJobShip(CATERPILLAR, null, 576, factory, null),

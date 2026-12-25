@@ -77,8 +77,8 @@ public record RouteShipEntry(
   }
 
   /**
-   * Replaces the ships by their type with explicit values, so that nothing leads to a member's
-   * ship.
+   * Replaces the ships by their type with explicit values, so that nothing leads to a member's ship
+   * or tells the money they set.
    *
    * @param type the ships' type
    * @param effective what each of them can do
@@ -86,8 +86,7 @@ public record RouteShipEntry(
    */
   @NotNull
   public RouteShipEntry frozen(@NotNull UUID type, @NotNull RouteShipValues effective) {
-    return new RouteShipEntry(
-        type, count, null, null, reservedScu, startingCapital, null, effective);
+    return new RouteShipEntry(type, count, null, null, reservedScu, null, null, effective);
   }
 
   /**
