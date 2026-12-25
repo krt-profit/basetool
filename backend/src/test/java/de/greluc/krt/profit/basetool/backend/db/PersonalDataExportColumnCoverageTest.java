@@ -93,6 +93,7 @@ class PersonalDataExportColumnCoverageTest {
       "Which of the computed stops are planned anew; the sections export how far the flight got and"
           + " the request.";
 
+  private static final String ACTOR_ON_ORGANISATION_RECORD =
       "Names the member as the actor on an organisation's record; the act's section selects the"
           + " act, and the record's other columns describe the organisation (ADR-0415).";
 
