@@ -122,6 +122,7 @@ public class ResourceType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Override
   public void withdrawP4kOrigins() {
     P4kKeyedRow.super.withdrawP4kOrigins();
-    cargoContainers.replaceAll(entry -> entry.withP4kValueOrigin(null));
+    cargoContainers =
+        cargoContainers.stream().map(entry -> entry.withP4kValueOrigin(null)).toList();
   }
 }
