@@ -152,7 +152,7 @@ class RouteLockOrderIntegrationTest {
     UUID route = stored(edited);
 
     crossing(
-        () -> lockRow(edited.table, route),
+        () -> lockRow(edited.kind.table, route),
         () -> edit(edited, route),
         () -> accountMerge.merge(member.getId(), kept.getId(), admin.getId()));
   }
@@ -163,7 +163,7 @@ class RouteLockOrderIntegrationTest {
     UUID route = stored(edited);
 
     crossing(
-        () -> lockRow(edited.table, route),
+        () -> lockRow(edited.kind.table, route),
         () -> edit(edited, route),
         () -> {
           deletion.deleteUser(
@@ -255,22 +255,25 @@ class RouteLockOrderIntegrationTest {
   }
 
   private UUID stored(Edited edited) throws Exception {
-    String unitPart = edited == Edited.UNIT ? "\"owningOrgUnitId\":\"" + unit.getId() + "\"," : "";
+    String unitPart =
+        edited.kind == Kind.UNIT ? "\"owningOrgUnitId\":\"" + unit.getId() + "\"," : "";
     return id(
         perform(
-                post(ROUTES + edited.path),
+                post(ROUTES + edited.kind.path),
                 "{%s\"name\":\"Ore\",\"source\":%s}".formatted(unitPart, computed()))
             .andExpect(status().isCreated()),
         "$.id");
   }
 
-  /** Renames a saved or a unit route and revokes a shared one. */
   private void edit(Edited edited, UUID route) throws Exception {
-    String path = ROUTES + edited.path + "/" + route;
-    if (edited == Edited.SHARED) {
-      perform(delete(path), "").andExpect(status().isNoContent());
-    } else {
-      perform(put(path + "/label"), LABEL).andExpect(status().isOk());
+    String path = ROUTES + edited.kind.path;
+    switch (edited) {
+      case SAVED_LABEL, UNIT_LABEL ->
+          perform(put(path + "/" + route + "/label"), LABEL).andExpect(status().isOk());
+      case SAVED_CONTENT, UNIT_CONTENT -> replaceContent(path, route);
+      case SAVED_DELETE, SHARED_REVOKE, UNIT_DELETE ->
+          perform(delete(path + "/" + route), "").andExpect(status().isNoContent());
+      case null -> throw new IllegalArgumentException("No edit");
     }
   }
 
@@ -327,9 +330,23 @@ class RouteLockOrderIntegrationTest {
             .content(body));
   }
 
-  /** A kind of route a member's account holds, with its address and its table. */
+  /** What the author does with a route, by its kind. */
   @RequiredArgsConstructor
   private enum Edited {
+    SAVED_LABEL(Kind.SAVED),
+    SAVED_CONTENT(Kind.SAVED),
+    SAVED_DELETE(Kind.SAVED),
+    SHARED_REVOKE(Kind.SHARED),
+    UNIT_LABEL(Kind.UNIT),
+    UNIT_CONTENT(Kind.UNIT),
+    UNIT_DELETE(Kind.UNIT);
+
+    private final Kind kind;
+  }
+
+  /** A kind of route a member's account holds, with its address and its table. */
+  @RequiredArgsConstructor
+  private enum Kind {
     SAVED("saved", "trade_route_saved"),
     SHARED("shared", "trade_route_shared"),
     UNIT("unit", "trade_route_unit");
