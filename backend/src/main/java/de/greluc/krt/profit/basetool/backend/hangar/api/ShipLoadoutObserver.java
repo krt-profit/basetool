@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.ObserverSpi;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -81,6 +82,9 @@ public interface ShipLoadoutObserver {
    *
    * @param shipId the new ship
    * @param captured what {@link #capture(UUID)} returned for the deleted ship
+   * @return the loadouts that came back; those of a capture that kept no ids are left out
    */
-  void shipRestored(@NotNull UUID shipId, @NotNull JsonNode captured);
+  @NotNull
+  @Unmodifiable
+  List<RestoredLoadout> shipRestored(@NotNull UUID shipId, @NotNull JsonNode captured);
 }

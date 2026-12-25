@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerSettlement;
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
@@ -28,10 +29,12 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -108,10 +111,10 @@ public class HangarShipCommands implements ShipCommands {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void restoreLoadouts(
+  public @NotNull @Unmodifiable List<RestoredLoadout> restoreLoadouts(
       @NotNull UUID member, @NotNull UUID shipId, @NotNull JsonNode captured) {
     requireHeld(member, shipId);
-    shipLoadoutObserver.shipRestored(shipId, captured);
+    return shipLoadoutObserver.shipRestored(shipId, captured);
   }
 
   private void requireHeld(@NotNull UUID member, @NotNull UUID shipId) {

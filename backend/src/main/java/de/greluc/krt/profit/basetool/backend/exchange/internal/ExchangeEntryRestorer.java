@@ -19,13 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Sets one of the member's entries of one resource back to its state before a client's writes,
@@ -80,9 +83,26 @@ interface ExchangeEntryRestorer {
    * @param clientId the client whose writes are undone
    * @param stampableUnits the member's active direct units while they hold KRT Member, loaded on
    *     first use
+   * @param recreatedShips takes every deleted ship the undo stores again
    */
   record UndoScope(
       @NotNull UUID member,
       @NotNull String clientId,
-      @NotNull Supplier<Set<UUID>> stampableUnits) {}
+      @NotNull Supplier<Set<UUID>> stampableUnits,
+      @NotNull Consumer<RecreatedShip> recreatedShips) {}
+
+  /**
+   * A deleted ship an undo stored again.
+   *
+   * @param formerId the id it had
+   * @param id its id now
+   * @param loadouts the loadouts that came back with it
+   * @param identified whether {@code loadouts} names all of them; not so when the journal kept no
+   *     ids of them
+   */
+  record RecreatedShip(
+      @NotNull UUID formerId,
+      @NotNull UUID id,
+      @NotNull @Unmodifiable List<RestoredLoadout> loadouts,
+      boolean identified) {}
 }

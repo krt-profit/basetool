@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Puts a member's loadouts back into a state a {@link LoadoutStateReader} read (REQ-LXCH-008), as
@@ -33,24 +36,20 @@ import org.jetbrains.annotations.NotNull;
 public interface LoadoutRestorer {
 
   /**
-   * Creates a deleted loadout again on its ship, under a new id and without its notes and its
-   * share. It becomes active again when it was and the ship has no active loadout.
+   * Puts loadouts of one ship back together, so one may take the name or the place another of them
+   * gives up. A stored one gets name, link, slots, paint and weapon assignments back and keeps the
+   * active mark as it is; a deleted one is stored again under a new id, without its notes and its
+   * share, and becomes active again when it was and the ship has no active loadout. One whose name
+   * or place someone else took stays as it is, and so does every one that needs what it keeps.
    *
    * @param memberId the member's {@code app_user.id}
-   * @param state the loadout before it was deleted
-   * @return how it ended
+   * @param shipId the ship that gets them
+   * @param formers the loadouts with distinct earlier ids; of two that want one name the first gets
+   *     it
+   * @return how each ended, by its earlier id
    */
   @NotNull
-  LoadoutRestoration recreate(@NotNull UUID memberId, @NotNull LoadoutState state);
-
-  /**
-   * Puts name, link, slots, paint and weapon assignments of a stored loadout back. The active mark
-   * stays as it is.
-   *
-   * @param memberId the member's {@code app_user.id}
-   * @param state the earlier state
-   * @return how it ended
-   */
-  @NotNull
-  LoadoutRestoration putBack(@NotNull UUID memberId, @NotNull LoadoutState state);
+  @Unmodifiable
+  Map<UUID, LoadoutRestored> restore(
+      @NotNull UUID memberId, @NotNull UUID shipId, @NotNull List<LoadoutFormer> formers);
 }

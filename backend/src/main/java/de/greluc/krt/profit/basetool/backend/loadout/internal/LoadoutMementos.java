@@ -22,9 +22,11 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCounters;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +36,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,17 +79,27 @@ class LoadoutMementos {
    *
    * @param shipId the ship
    * @param captured the captured loadouts
+   * @return the stored loadouts whose former id and counters the capture kept
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void restore(@NotNull UUID shipId, @NotNull JsonNode captured) {
+  public @NotNull @Unmodifiable List<RestoredLoadout> restore(
+      @NotNull UUID shipId, @NotNull JsonNode captured) {
     LoadoutMemento memento = objectMapper.treeToValue(captured, LoadoutMemento.class);
     Ship ship = Entities.require(ships.findById(shipId), "Ship not found");
     Set<UUID> held = itemHold.hold(itemIds(memento.loadouts()));
+    List<RestoredLoadout> restored = new ArrayList<>();
     int place = 1;
     for (LoadoutMemento.Kept kept : memento.loadouts()) {
-      add(ship, place, kept, held);
+      UUID id = add(ship, place, kept, held);
+      LoadoutCounters counters = kept.counters();
+      if (kept.id() != null && counters != null) {
+        restored.add(
+            new RestoredLoadout(
+                kept.id(), id, counters.label(), counters.equipment(), counters.activeMark()));
+      }
       place++;
     }
+    return List.copyOf(restored);
   }
 
   /**
@@ -96,13 +109,14 @@ class LoadoutMementos {
    * @param ship the locked ship
    * @param place a free place of the ship
    * @param kept the captured loadout, whose name is free on the ship
+   * @return the id of the stored loadout
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void add(@NotNull Ship ship, int place, @NotNull LoadoutMemento.Kept kept) {
-    add(ship, place, kept, itemHold.hold(itemIds(List.of(kept))));
+  public @NotNull UUID add(@NotNull Ship ship, int place, @NotNull LoadoutMemento.Kept kept) {
+    return add(ship, place, kept, itemHold.hold(itemIds(List.of(kept))));
   }
 
-  private void add(
+  private @NotNull UUID add(
       @NotNull Ship ship, int place, @NotNull LoadoutMemento.Kept kept, @NotNull Set<UUID> held) {
     LoadoutEquipment wanted = equipmentOf(kept, held);
     Loadout loadout = new Loadout();
@@ -128,6 +142,7 @@ class LoadoutMementos {
         ship.getShipType().getName(),
         ship.getOwner().getId(),
         LoadoutOrigin.RESTORED.details(wanted.entries().size()));
+    return id;
   }
 
   /**
@@ -157,6 +172,9 @@ class LoadoutMementos {
   private @NotNull LoadoutMemento.Kept kept(@NotNull Loadout loadout, @NotNull ActiveLoadout mark) {
     LoadoutEquipment sets = equipment.of(loadout);
     return new LoadoutMemento.Kept(
+        loadout.getId(),
+        new LoadoutCounters(
+            loadout.getLabelVersion(), loadout.getEquipmentVersion(), mark.getMarkVersion()),
         loadout.getName(),
         loadout.getErkulUrl(),
         loadout.getPaintItemId(),

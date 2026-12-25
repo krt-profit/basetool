@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -246,9 +247,15 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
           unit == null
               ? shipCommands.addShipForClient(member, dto)
               : shipCommands.addShipForClientInOrgUnit(member, dto, unit.id());
-      if (loadouts != null) {
-        shipCommands.restoreLoadouts(member, added.getId(), loadouts);
-      }
+      List<RestoredLoadout> restored =
+          loadouts == null
+              ? List.of()
+              : shipCommands.restoreLoadouts(member, added.getId(), loadouts);
+      scope
+          .recreatedShips()
+          .accept(
+              new RecreatedShip(
+                  shipId, added.getId(), restored, loadouts == null || !restored.isEmpty()));
       return true;
     }
     Ship current = ship.get();

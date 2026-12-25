@@ -26,6 +26,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Gatherers;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -96,6 +99,9 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
       FROM Loadout l JOIN Ship s ON s.id = l.shipId
       """;
 
+  /** How many items {@link #findHeadersNamingAny} asks for at a time. */
+  int ITEMS_PER_QUERY = 500;
+
   /** Keeps the loadouts of one ship type together. */
   String BY_TYPE = " ORDER BY s.shipType.id, l.id";
 
@@ -128,6 +134,23 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
           + " WHERE e.loadoutId = l.id AND e.itemId IN :itemIds)"
           + BY_TYPE)
   List<LoadoutHeader> findHeadersNaming(@Param("itemIds") Collection<UUID> itemIds);
+
+  /**
+   * Lists the loadouts that hold one of any number of items, asking for {@link #ITEMS_PER_QUERY} at
+   * a time.
+   *
+   * @param itemIds the items
+   * @return the headers, each loadout once
+   */
+  default Collection<LoadoutHeader> findHeadersNamingAny(Collection<UUID> itemIds) {
+    return itemIds.stream()
+        .gather(Gatherers.windowFixed(ITEMS_PER_QUERY))
+        .map(this::findHeadersNaming)
+        .flatMap(List::stream)
+        .collect(
+            Collectors.toMap(LoadoutHeader::loadoutId, Function.identity(), (first, _) -> first))
+        .values();
+  }
 
   /**
    * Reads the type and the mark of some ships, those without a loadout included.
@@ -184,6 +207,31 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
    */
   @Query("SELECT l.id FROM Loadout l WHERE l.shipId = :shipId AND LOWER(l.name) = LOWER(:name)")
   Optional<UUID> findIdByShipIdAndName(@Param("shipId") UUID shipId, @Param("name") String name);
+
+  /**
+   * Spells names in the database's own lower case, by which the unique index compares them.
+   *
+   * @param names the names
+   * @return the names in lower case, in the same order
+   */
+  @Query(
+      value =
+          "SELECT lower(given.name) FROM unnest(CAST(:names AS text[]))"
+              + " WITH ORDINALITY AS given (name, place) ORDER BY given.place",
+      nativeQuery = true)
+  List<String> lowerCased(@Param("names") String[] names);
+
+  /**
+   * Gives a loadout a name no member sees, until the transaction gives it its own; no counter
+   * rises. Clears the persistence context.
+   *
+   * @param id the loadout
+   * @param name the name meanwhile
+   * @return the number of loadouts renamed
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("UPDATE Loadout l SET l.name = :name WHERE l.id = :id")
+  int park(@Param("id") UUID id, @Param("name") String name);
 
   /**
    * Changes a loadout's name and Erkul link and raises their counter, when the counter is the one

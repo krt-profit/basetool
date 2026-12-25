@@ -21,16 +21,20 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutFormer;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestoration;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestored;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestorer;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalInt;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +45,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class LoadoutRestoreService implements LoadoutRestorer {
 
+  private static final LoadoutRestored GONE = new LoadoutRestored(LoadoutRestoration.GONE, null);
+  private static final LoadoutRestored PLACE_TAKEN =
+      new LoadoutRestored(LoadoutRestoration.PLACE_TAKEN, null);
+
   private final ShipRepository ships;
   private final LoadoutRepository loadouts;
   private final LoadoutService labels;
@@ -49,49 +57,63 @@ public class LoadoutRestoreService implements LoadoutRestorer {
   private final LoadoutEquipmentWriter writer;
 
   @Override
-  public @NotNull LoadoutRestoration recreate(@NotNull UUID memberId, @NotNull LoadoutState state) {
-    Optional<Ship> held = ships.lockHeldBy(state.shipId(), memberId);
-    if (held.isEmpty()) {
-      return LoadoutRestoration.GONE;
+  public @NotNull @Unmodifiable Map<UUID, LoadoutRestored> restore(
+      @NotNull UUID memberId, @NotNull UUID shipId, @NotNull List<LoadoutFormer> formers) {
+    if (formers.isEmpty()) {
+      return Map.of();
     }
-    Ship ship = held.get();
-    OptionalInt place = labels.freePlace(ship.getId());
-    if (place.isEmpty() || isNameTaken(state)) {
-      return LoadoutRestoration.PLACE_TAKEN;
+    Map<UUID, LoadoutRestored> results = new HashMap<>();
+    if (ships.lockHeldBy(shipId, memberId).isEmpty()) {
+      formers.forEach(former -> results.put(former.state().id(), GONE));
+      return Map.copyOf(results);
     }
-    mementos.add(ship, place.getAsInt(), kept(state));
-    return LoadoutRestoration.RESTORED;
+    formers.forEach(former -> results.put(former.state().id(), PLACE_TAKEN));
+    LoadoutComeback comeback =
+        LoadoutComeback.plan(
+            loadouts.findByShipIdOrderByCreatedAtAscIdAsc(shipId),
+            formers,
+            this::lowerCased,
+            LoadoutService.MAX_PER_SHIP);
+    comeback.inTheWay().forEach(id -> loadouts.park(id, id.toString()));
+    for (LoadoutFormer former : comeback.possible()) {
+      UUID current = former.currentId();
+      UUID id =
+          current == null
+              ? recreate(memberId, shipId, former.state())
+              : putBack(memberId, current, former.state());
+      results.put(former.state().id(), new LoadoutRestored(LoadoutRestoration.RESTORED, id));
+    }
+    return Map.copyOf(results);
   }
 
-  @Override
-  public @NotNull LoadoutRestoration putBack(@NotNull UUID memberId, @NotNull LoadoutState state) {
-    UUID id = state.id();
-    Optional<Ship> held = loadouts.lockShipOf(id, memberId);
-    Optional<Loadout> stored = held.isEmpty() ? Optional.empty() : loadouts.findById(id);
-    if (held.isEmpty() || stored.isEmpty()) {
-      return LoadoutRestoration.GONE;
-    }
-    if (isNameTaken(state)) {
-      return LoadoutRestoration.PLACE_TAKEN;
-    }
+  private @NotNull List<String> lowerCased(@NotNull List<String> names) {
+    return loadouts.lowerCased(names.toArray(String[]::new));
+  }
+
+  private @NotNull UUID recreate(
+      @NotNull UUID memberId, @NotNull UUID shipId, @NotNull LoadoutState state) {
+    Ship ship = Entities.require(ships.lockHeldBy(shipId, memberId), "Ship not found");
+    return mementos.add(ship, labels.freePlace(shipId).orElseThrow(), kept(state));
+  }
+
+  private @NotNull UUID putBack(
+      @NotNull UUID memberId, @NotNull UUID id, @NotNull LoadoutState state) {
+    Ship ship =
+        Entities.require(loadouts.lockShipOf(id, memberId), LoadoutService.LOADOUT_NOT_FOUND);
+    Loadout stored = Entities.require(loadouts.findById(id), LoadoutService.LOADOUT_NOT_FOUND);
     LoadoutEquipmentChange change =
-        LoadoutEquipmentChange.between(store.of(stored.get()), mementos.stillHeld(kept(state)));
+        LoadoutEquipmentChange.between(store.of(stored), mementos.stillHeld(kept(state)));
     if (!change.isEmpty()) {
-      writer.write(memberId, held.get(), id, stored.get().getEquipmentVersion(), change);
+      writer.write(memberId, ship, id, stored.getEquipmentVersion(), change);
     }
     labels.restoreLabel(memberId, id, state.name(), state.erkulUrl());
-    return LoadoutRestoration.RESTORED;
-  }
-
-  private boolean isNameTaken(@NotNull LoadoutState state) {
-    return loadouts
-        .findIdByShipIdAndName(state.shipId(), state.name())
-        .filter(other -> !Objects.equals(other, state.id()))
-        .isPresent();
+    return id;
   }
 
   private static @NotNull LoadoutMemento.Kept kept(@NotNull LoadoutState state) {
     return new LoadoutMemento.Kept(
+        state.id(),
+        state.counters(),
         state.name(),
         state.erkulUrl(),
         state.paintItemId(),

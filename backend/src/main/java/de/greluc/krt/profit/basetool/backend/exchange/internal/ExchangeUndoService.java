@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeEntryRestorer.RecreatedShip;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
@@ -33,6 +34,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -83,7 +85,7 @@ public class ExchangeUndoService {
   private final ExchangeStockRestoration stockRestoration;
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
   private final ExchangeLoanerJournal loanerJournal;
-  private final ExchangeLoadoutJournal loadoutJournal;
+  private final ExchangeLoadoutUndo loadoutUndo;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -201,40 +203,46 @@ public class ExchangeUndoService {
               entry.getResource().name() + ':' + entry.getEntityKey(), _ -> new ArrayList<>())
           .add(entry);
     }
-    var stock = stockRestoration.prepare(member, groups.values(), pools);
-    List<ExchangeJournalEntry> loadoutWrites =
-        groups.values().stream()
-            .flatMap(List::stream)
-            .filter(entry -> entry.getResource() == ExchangeResource.LOADOUT)
-            .toList();
-    if (!loadoutWrites.isEmpty()) {
-      loadoutJournal.lockShips(member, loadoutWrites);
-    }
+    ExchangeStockRestoration.Action stock =
+        stockRestoration.prepare(member, groups.values(), pools);
+    List<RecreatedShip> recreatedShips = new ArrayList<>();
+    ExchangeEntryRestorer.UndoScope scope =
+        new ExchangeEntryRestorer.UndoScope(
+            member,
+            clientId,
+            SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)),
+            recreatedShips::add);
+    ExchangeLoadoutUndo.Run loadouts =
+        loadoutUndo.start(
+            scope, groups.values().stream().filter(ExchangeUndoService::concernsLoadouts).toList());
+    Map<String, String> reasons = new HashMap<>();
+    groups.forEach((key, group) -> {
+      if (!concernsLoadouts(group)) {
+        reasons.put(key, restore(scope, stock, group));
+      }
+    });
+    Map<String, String> loadoutReasons = loadouts.finish(recreatedShips);
     int restored = 0;
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
     Set<ExchangeResource> touched = EnumSet.noneOf(ExchangeResource.class);
     List<UUID> undone = new ArrayList<>();
     Set<UUID> refineryOrders = new LinkedHashSet<>();
-    ExchangeEntryRestorer.UndoScope scope =
-        new ExchangeEntryRestorer.UndoScope(
-            member,
-            clientId,
-            SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)));
-    for (List<ExchangeJournalEntry> group : groups.values()) {
+    for (Map.Entry<String, List<ExchangeJournalEntry>> entry : groups.entrySet()) {
+      List<ExchangeJournalEntry> group = entry.getValue();
       ExchangeJournalEntry newest = group.getFirst();
       ExchangeResource entryResource = newest.getResource();
       String reason =
-          (entryResource == ExchangeResource.STOCK || entryResource == ExchangeResource.ORG_STOCK)
-              ? stockRestoration.restore(stock, group)
-              : restorer(entryResource).restore(scope, group);
+          concernsLoadouts(group)
+              ? loadoutReasons.get(newest.getEntityKey())
+              : reasons.get(entry.getKey());
       if (reason != null) {
         skippedEntries.add(newest);
         skipped.add(new Skipped(newest.getId(), entryResource, reason));
         counter(clientId, entryResource, SKIPPED).increment();
         continue;
       }
-      group.forEach(entry -> undone.add(entry.getId()));
+      group.forEach(written -> undone.add(written.getId()));
       restored++;
       touched.add(entryResource);
       if (entryResource == ExchangeResource.REFINERY_ORDER) {
@@ -249,12 +257,26 @@ public class ExchangeUndoService {
     return new Outcome(restored, List.copyOf(skipped), List.copyOf(skippedEntries));
   }
 
+  private static boolean concernsLoadouts(@NotNull List<ExchangeJournalEntry> group) {
+    return group.getFirst().getResource() == ExchangeResource.LOADOUT;
+  }
+
+  private @Nullable String restore(
+      @NotNull ExchangeEntryRestorer.UndoScope scope,
+      @NotNull ExchangeStockRestoration.Action stock,
+      @NotNull List<ExchangeJournalEntry> group) {
+    ExchangeResource resource = group.getFirst().getResource();
+    return resource == ExchangeResource.STOCK || resource == ExchangeResource.ORG_STOCK
+        ? stockRestoration.restore(stock, group)
+        : restorer(resource).restore(scope, group);
+  }
+
   /**
    * Returns the restorer of a resource whose entries are set back one by one.
    *
    * @param resource the resource
    * @return its restorer
-   * @throws IllegalStateException for stock resources, whose entries are prepared together
+   * @throws IllegalStateException for stock and loadouts, whose entries are set back together
    */
   private @NotNull ExchangeEntryRestorer restorer(@NotNull ExchangeResource resource) {
     return switch (resource) {
@@ -264,7 +286,7 @@ public class ExchangeUndoService {
           throw new IllegalStateException("Stock entries are restored together");
       case REFINERY_ORDER -> refineryOrderJournal;
       case LOANER -> loanerJournal;
-      case LOADOUT -> loadoutJournal;
+      case LOADOUT -> throw new IllegalStateException("Loadouts are restored together");
       case LOADOUT_NOTE -> throw new IllegalStateException("A note is never undone");
     };
   }

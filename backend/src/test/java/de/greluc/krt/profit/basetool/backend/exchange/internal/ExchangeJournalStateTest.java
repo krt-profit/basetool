@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -55,6 +56,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -97,7 +99,7 @@ class ExchangeJournalStateTest {
   }
 
   private ExchangeEntryRestorer.UndoScope scope(Set<UUID> memberships) {
-    return new ExchangeEntryRestorer.UndoScope(MEMBER, CLIENT, () -> memberships);
+    return new ExchangeEntryRestorer.UndoScope(MEMBER, CLIENT, () -> memberships, _ -> {});
   }
 
   @Nested
@@ -226,6 +228,14 @@ class ExchangeJournalStateTest {
     private final UUID typeId = UUID.randomUUID();
     private final UUID locationId = UUID.randomUUID();
     private final UUID unitId = UUID.randomUUID();
+
+    @BeforeEach
+    void theHangarAddsShips() {
+      Ship added = new Ship();
+      added.setId(UUID.randomUUID());
+      lenient().when(commands.addShipForClient(any(), any())).thenReturn(added);
+      lenient().when(commands.addShipForClientInOrgUnit(any(), any(), any())).thenReturn(added);
+    }
 
     private Ship ship(UUID unit) {
       ShipType type = mock(ShipType.class);

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCounters;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.time.Instant;
@@ -48,6 +49,8 @@ record LoadoutMemento(@NotNull @Unmodifiable List<Kept> loadouts) {
   /**
    * One loadout.
    *
+   * @param id the loadout's id, or {@code null} in a memento that kept none
+   * @param counters its counters, or {@code null} in a memento that kept none
    * @param name the name
    * @param erkulUrl the Erkul link, or {@code null}
    * @param paintItemId the paint, or {@code null} for the factory one
@@ -57,6 +60,8 @@ record LoadoutMemento(@NotNull @Unmodifiable List<Kept> loadouts) {
    * @param assignments the weapon assignments it sets
    */
   record Kept(
+      @Nullable UUID id,
+      @Nullable LoadoutCounters counters,
       @NotNull String name,
       @Nullable String erkulUrl,
       @Nullable UUID paintItemId,
@@ -68,6 +73,8 @@ record LoadoutMemento(@NotNull @Unmodifiable List<Kept> loadouts) {
     /**
      * Copies the lists.
      *
+     * @param id the loadout's id
+     * @param counters its counters
      * @param name the name
      * @param erkulUrl the Erkul link
      * @param paintItemId the paint
