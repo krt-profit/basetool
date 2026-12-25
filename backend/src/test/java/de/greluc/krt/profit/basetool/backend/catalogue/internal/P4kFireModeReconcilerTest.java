@@ -63,7 +63,7 @@ class P4kFireModeReconcilerTest {
               null,
               null,
               900.0,
-              new WeaponModeDetails(null, new WeaponBurst(3, 0.3), null, null, null, null)));
+              new WeaponModeDetails(null, new WeaponBurst(3, 0.3), null, null, null, null, null)));
 
   private static final Mode SLUG =
       mode(

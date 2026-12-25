@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemFactValue;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -155,8 +156,28 @@ final class PartValueFixtures {
     mode.setPellets(damage == null ? null : 1);
     mode.setDamagePerPellet(total == null || total == 0 ? null : total);
     mode.setFireRate(fireRate);
-    mode.setDetails(new WeaponModeDetails(damage, burst, null, null, null, null));
+    mode.setDetails(new WeaponModeDetails(damage, burst, null, null, null, null, null));
     mode.setP4kValueOrigin(P4kValueOrigin.UNENCRYPTED);
+    return mode;
+  }
+
+  /**
+   * Builds an entry that holds steps of a fire sequence.
+   *
+   * @param position the entry's place in the weapon's list
+   * @param damage the damage of one projectile, or {@code null}
+   * @param fireRate the discharges per minute of the action the steps fire
+   * @param sequence the steps, or {@code null} when their timing is not stored
+   * @return the entry of the first fire mode, of no weapon in particular
+   */
+  static @NotNull GameItemWeaponMode sequence(
+      int position,
+      @Nullable DamageByType damage,
+      @Nullable Double fireRate,
+      @Nullable WeaponSequence sequence) {
+    GameItemWeaponMode mode =
+        mode(position, 0, WeaponFireModeKind.SEQUENCE, damage, fireRate, null);
+    mode.setDetails(mode.getDetails().withSequence(sequence));
     return mode;
   }
 

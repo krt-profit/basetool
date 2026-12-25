@@ -5797,6 +5797,13 @@ shows on its own. The import stores each kind in a table of its own, written by 
   which entries a weapon lists. A detail the rows of one entry disagree on is unknown, never the
   first of them: the `Looping` sequence of `TOAG_LaserRepeater_S3` fires one action without heat and
   one with 1200, and nothing in the record says which counts.
+- **Fire sequence.** An entry of a `sequence` mode states which steps of the sequence fire its shot:
+  the mode (`Individually`, `Automatically`, `Looping`), how many steps the whole sequence has, and of
+  each step its position from zero, its delay with the unit (`RPM` or `Seconds`) and its repetitions,
+  as the catalogue states them, a zero delay included. Rows that share one entry share its steps. An
+  entry holds steps only when every row it stands for is fired by a step of the sequence itself. A
+  delay the catalogue leaves out stays unstated. The nominal rate of the action stays the entry's
+  fire rate and never stands in for a delay. A mode or a unit the import does not know is unreadable.
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
   REQ-P4K-003) and keeps the item's stored row. This holds for every cell of a cargo grid the import
@@ -5848,6 +5855,10 @@ other assignment fits, for example:
   and keeps the stored pools.
 - [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
   charge for a charged one; a changed detail updates the entry.
+- [x] An entry of a sequence stores the delay, unit and repetitions of each of its steps, and two
+  steps with one shot are one entry with both steps; another mode stores none.
+- [x] A delay the catalogue cannot read and an unknown unit or mode keep the stored entries and are
+  reported, in a preview too; a corrected delay is stored.
 - [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
   ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
   one entry in which the differing value is unknown.
@@ -5873,7 +5884,7 @@ other assignment fits, for example:
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
 `GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `GameItemUnstatedDraw`,
-`ShipPowerPools`, `WeaponModeDetails`, V542–V545, V547, V609 · **Issues:** #4447, #4448, #4449, #4450, #4451
+`ShipPowerPools`, `WeaponModeDetails`, `P4kReducedWeaponSequences`, `WeaponSequence`, V542–V545, V547, V609 · **Issues:** #4447, #4448, #4449, #4450, #4451
 
 ### REQ-P4K-123 — what the catalogue states about a factory part that is no item is stored for the loadouts
 
