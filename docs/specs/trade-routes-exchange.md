@@ -66,7 +66,8 @@ The guiding rules:
 **Acceptance**
 
 - [ ] Every route of this spec is listed in `ExchangeRoutes` and the seam with its method and scope;
-  a path below the prefix no route serves is `404 NOT_FOUND` while the tool switch is on.
+  on the gateway, a path below the prefix no route serves is `404 NOT_FOUND` while the tool switch
+  is on.
 - [x] With the tool switch off every family path answers `404 TRADE_ROUTES_DISABLED` on the gateway
   and in the backend gate, before the quota and the cap; the global switch wins with `503`.
   *`ExchangeGateTest` on both sides, `ExchangeRegistryMirrorIntegrationTest`,
