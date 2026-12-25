@@ -59,6 +59,7 @@
     .measure__fields .form-group > select {
         box-sizing: border-box;
         width: 100%;
+        text-overflow: ellipsis;
     }
     .measure .route-stop {
         padding-inline: var(--space-3);

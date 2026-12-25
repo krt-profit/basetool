@@ -41,6 +41,8 @@ class StarmapPatternsTest {
 
   private static final String STARMAP_CSS = "static/css/kernel/starmap.css";
 
+  private static final String STARMAP_PAGE_CSS = "static/css/pages/starmap/starmap-page.css";
+
   /**
    * The symbols the starmap names: the eight kinds of place, the system, the body and the signs.
    */
@@ -149,6 +151,22 @@ class StarmapPatternsTest {
               .endsWith("> .map-page__stage > :is(.map-top, .map-controls, .map-bottom)");
           assertThat(CssRules.declares(rule.body(), "display", "none")).isTrue();
         });
+  }
+
+  @Test
+  void aNameTooLongForItsFieldEndsInAnEllipsis() throws IOException, URISyntaxException {
+    assertThat(
+            CssRules.declarations(
+                CssRules.read("static/css/kernel/pickers.css"),
+                ".krt-combobox .krt-combobox__input"))
+        .anySatisfy(
+            rule -> assertThat(CssRules.declares(rule, "text-overflow", "ellipsis")).isTrue());
+    assertThat(
+            CssRules.declarations(
+                CssRules.read(STARMAP_PAGE_CSS), ".measure__fields .form-group > select"))
+        .singleElement()
+        .satisfies(
+            rule -> assertThat(CssRules.declares(rule, "text-overflow", "ellipsis")).isTrue());
   }
 
   private static @NotNull String sprite() throws IOException, URISyntaxException {
