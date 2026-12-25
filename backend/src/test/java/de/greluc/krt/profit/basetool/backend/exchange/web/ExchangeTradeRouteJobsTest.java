@@ -175,6 +175,15 @@ class ExchangeTradeRouteJobsTest {
   }
 
   @Test
+  void aShipThatCannotFlyTheRouteNamesItsReason() throws Exception {
+    String ship = "{\"ships\":[{\"shipType\":{\"bt\":\"%s\"},\"reservedScu\":%d}]}";
+
+    assertRefused(
+        search(ship.formatted(hauler, 5_000)), 400, "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY");
+    assertRefused(search(ship.formatted(world.shipType(0), 0)), 400, "TRADE_ROUTE_SHIP_NO_CARGO");
+  }
+
+  @Test
   void moreStopsThanTheSearchLimitHaveACodeOfTheirOwn() throws Exception {
     assertRefused(
         search("{\"ships\":[%s],\"maxStops\":11}".formatted(ship())),
