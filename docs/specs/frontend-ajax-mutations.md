@@ -1384,7 +1384,8 @@ per-page sockets are forbidden for new surfaces (a second bespoke sync stack is 
 this requirement exists to prevent, #1102). A `subscribe` frame may carry `fallbackFirst: true`:
 for a class authorized by two reads, the relay then runs the fallback read first, for the subscribe
 and every re-authorization of that room, because the page performs that read itself; the verdict
-is the same either way. Covered topics and their section whitelists:
+is the same either way. Several listeners of one page may subscribe to the same room: they share its
+one subscription, each hears every signal, and the room is left with the last of them. Covered topics and their section whitelists:
 
 |          Topic           |                                                           Sections                                                            | Presence dots |                                        Subscribe authorization                                        |
 |--------------------------|-------------------------------------------------------------------------------------------------------------------------------|---------------|-------------------------------------------------------------------------------------------------------|
@@ -1800,12 +1801,14 @@ because an ordinary navigation also ends a socket after seconds and no threshold
 - [x] The end of an HTTP session (logout or expiry) closes every socket opened under it with `4401`
   and leaves the sockets of other sessions open.
 - [ ] A presence frame sent while its `subscribe` is still being authorized shows no dot.
+- [x] Two listeners of one room on a page both hear its changes, resyncs and denials; one that leaves
+  silences only itself, and the last one that leaves frees the room.
 - [x] A reconnect never overwrites an edited, unsaved form in a live-synced section, even with the
   focus elsewhere; the held-back section refreshes once the form is saved or reset, and sections
   without edits refresh on the resync as before.
 
 **Enforced by:** `krt-live-sync.test.mjs` (a section an unsaved form holds back, the pill that leaves
-it, the refresh when the mark is cleared) · `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
+it, the refresh when the mark is cleared, several listeners of one room) · `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
 whitelists, publish-without-subscription, per-session rate limit, topic cap, close cleanup, plus the
 F2/#1243 abuse bounds: per-user socket cap accept/refuse/decrement/per-user, per-topic publish
 throttle across publishers, idle-bucket reaping, the keepalive sweep and the socket-lifetime timer,
