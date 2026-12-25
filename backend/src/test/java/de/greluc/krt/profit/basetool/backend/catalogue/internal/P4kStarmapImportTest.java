@@ -594,7 +594,10 @@ class P4kStarmapImportTest {
     for (String name : List.of("Krt Clinic", "Krt Garage")) {
       types.addObject().put("guid", guidOf(name)).put("name", name);
     }
-    P4kReducedRecords.rows(root, JURISDICTIONS)
+    ((ObjectNode) P4kReducedRecords.catalog(root).get("definitions"))
+        .putObject("jurisdictions")
+        .put("availability", "available")
+        .putArray("rows")
         .addObject()
         .put("guid", guidOf(KRT_LAW))
         .put("name", P4kReducedRecords.text(root, "@krt_law", "Krt Law", "Krt Recht"));

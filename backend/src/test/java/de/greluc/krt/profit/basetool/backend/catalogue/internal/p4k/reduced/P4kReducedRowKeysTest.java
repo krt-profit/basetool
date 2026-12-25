@@ -78,7 +78,6 @@ class P4kReducedRowKeysTest {
     "projections.commodityPresentation,commodityGuid,commodities",
     "projections.resourceGroupParents,guid,resourceGroups",
     "definitions.starmapTypes,guid,starmapObjects",
-    "definitions.jurisdictions,guid,starmapObjects",
     "placements.starmapPlacements,objectGuid,starmapObjects",
     "definitions.blueprints,guid,blueprints",
     "definitions.blueprintCategories,guid,blueprintCategories",
@@ -153,6 +152,20 @@ class P4kReducedRowKeysTest {
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .containsExactly(
             new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 2));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"definitions.starmapAmenities", "definitions.jurisdictions"})
+  void aNamedRowWithoutAGuid_isCounted_andLeavesTheObjectsThatLinkToItComplete(
+      @NotNull String path) {
+    String objects = P4kKind.STARMAP_OBJECT.getCatalogueField();
+    keys.accept(path, row());
+
+    P4kCatalogueHead narrowed = keys.narrow(head(objects));
+
+    assertThat(narrowed.isComplete(objects)).isTrue();
+    assertThat(narrowed.unreadKeys())
+        .containsExactly(new P4kUnreadKey(P4kKind.STARMAP_OBJECT, path, "guid", 1));
   }
 
   @Test
