@@ -23,7 +23,13 @@
  * It knows nothing of the page.
  */
 
-import { lengthOf, movedRight, partedRuns, pointAlong } from '/js/starmap/starmap-courses.js';
+import {
+    gapBetween,
+    lengthOf,
+    movedRight,
+    partedRuns,
+    pointAlong,
+} from '/js/starmap/starmap-courses.js';
 import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
 import { EDGE, leastCovered, overlap, roomCost } from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
@@ -265,16 +271,29 @@ function beyond(near, line, taken) {
 }
 
 /**
- * Places the text of a way beside its longest line, where nothing else lies. It may stand
- * beyond a sign or badge, but only so far that it still seems to belong to its line.
+ * Measures the gap between the lines of a way and a box.
  *
- * @param {ScreenPoint[]} line the line
+ * @param {WayRun[]} runs the lines
+ * @param {ScreenBox} box the box
+ * @returns {number} the gap to the nearest line in pixels
+ */
+function gapTo(runs, box) {
+    return Math.min(...runs.map(({ points }) => gapBetween(points, box)));
+}
+
+/**
+ * Places the text of a way beside its longest line, where nothing else lies and no other way is
+ * nearer. It may stand beyond a sign or badge, but only so far that it still seems to belong to its
+ * line.
+ *
+ * @param {LedWay} way the way
  * @param {string} text the text
+ * @param {LedWay[]} others the other ways of the level
  * @param {Pick<WayGround, 'size' | 'taken'>} ground the level
  * @returns {{ at: ScreenPoint, text: string, box: ScreenBox } | null} the placed text, or null
  *     without a free spot
  */
-function placeText(line, text, { size, taken }) {
+function placeText({ runs, longest }, text, others, { size, taken }) {
     const width = text.length * WAY_TEXT.character;
     const [beside, above] = [width / 2 + WAY_TEXT.gap, WAY_TEXT.height / 2 + WAY_TEXT.gap];
     const spot = (/** @type {number} */ x, /** @type {number} */ y) => ({
@@ -282,7 +301,7 @@ function placeText(line, text, { size, taken }) {
         text,
         box: boxAround(x, y, width, WAY_TEXT.height),
     });
-    const places = TEXT_PLACES.map((share) => pointAlong(line, share).at);
+    const places = TEXT_PLACES.map((share) => pointAlong(longest, share).at);
     const near = places.flatMap(([x, y]) => [
         spot(x, y - above),
         spot(x, y + above),
@@ -297,7 +316,11 @@ function placeText(line, text, { size, taken }) {
             .map((middle) => spot(middle, y)),
     );
     const cost = roomCost(size, taken);
-    const free = [...near, ...far].find(({ box }) => cost(box) === 0);
+    const belongs = (/** @type {ScreenBox} */ box) => {
+        const own = gapTo(runs, box);
+        return others.every((other) => gapTo(other.runs, box) >= own);
+    };
+    const free = [...near, ...far].find(({ box }) => cost(box) === 0 && belongs(box));
     if (!free) return null;
     taken.push(free.box);
     return free;
@@ -453,13 +476,15 @@ export function placeWays({ drawn, points, crossings }, ground) {
     const signs = placeWaySigns(drawn, ground);
     const exits = placeExits(crossings, ground);
     return {
-        paths: drawn.map(({ path, runs, longest, middle }) => {
+        paths: drawn.map((way) => {
+            const { path, runs, middle } = way;
+            const others = drawn.filter((other) => other !== way);
             const text = (ground.frame.direct ? path.direct : undefined) ?? path.label;
             return {
                 runs,
                 state: path.state,
                 look: path.look,
-                label: text ? placeText(longest, text, ground) : null,
+                label: text ? placeText(way, text, others, ground) : null,
                 middle,
                 path,
             };

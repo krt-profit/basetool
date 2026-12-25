@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** A committed change of the catalogue reaches the travel geometry at once (REQ-TRADE-043). */
@@ -41,6 +43,7 @@ class TravelGeometryRefreshIntegrationTest {
   @Autowired private StarmapAdminService admin;
   @Autowired private TransactionTemplate transactions;
   @Autowired private TravelGeometrySource geometry;
+  @Autowired private ApplicationEventPublisher events;
 
   @Test
   @DisplayName("the geometry is replaced after the commit and not before it")
@@ -57,6 +60,7 @@ class TravelGeometryRefreshIntegrationTest {
     assertThat(geometry.current().version()).as("after the commit").isNotEqualTo(before);
   }
 
+  /** Stores a visible object that the kept geometry already holds. */
   private StarmapObject placedObject() {
     StarmapObject object = new StarmapObject();
     object.setP4kUuid(UUID.randomUUID());
@@ -65,8 +69,10 @@ class TravelGeometryRefreshIntegrationTest {
     object.setPositionX(1.0);
     object.setPositionY(2.0);
     object.setPositionZ(3.0);
+    object.setVisibilityOverride(StarmapVisibilityOverride.VISIBLE);
     StarmapObject stored = objects.saveAndFlush(object);
     committed.place(stored.getId());
+    events.publishEvent(new TravelDataChangedEvent());
     return stored;
   }
 }

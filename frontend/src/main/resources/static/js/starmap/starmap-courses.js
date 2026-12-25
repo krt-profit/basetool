@@ -209,3 +209,47 @@ export function runsThrough(points, [left, top, right, bottom]) {
         return enter < leave;
     });
 }
+
+/**
+ * Measures how far a point lies off a line.
+ *
+ * @param {ScreenPoint} point the point
+ * @param {ScreenPoint[]} points the points of the line
+ * @returns {number} the distance in pixels
+ */
+function distanceTo([x, y], points) {
+    return Math.min(
+        ...points.slice(1).map(([toX, toY], index) => {
+            const [fromX, fromY] = points[index];
+            const [dx, dy] = [toX - fromX, toY - fromY];
+            const square = dx * dx + dy * dy;
+            const along = square === 0 ? 0 : ((x - fromX) * dx + (y - fromY) * dy) / square;
+            const share = Math.max(0, Math.min(1, along));
+            return Math.hypot(x - fromX - dx * share, y - fromY - dy * share);
+        }),
+    );
+}
+
+/**
+ * Measures the gap between a line and a box.
+ *
+ * @param {ScreenPoint[]} points the points of the line
+ * @param {ScreenBox} box the box
+ * @returns {number} the gap in pixels, 0 when the line runs through the box
+ */
+export function gapBetween(points, box) {
+    if (runsThrough(points, box)) return 0;
+    const [left, top, right, bottom] = box;
+    const corners = /** @type {ScreenPoint[]} */ ([
+        [left, top],
+        [right, top],
+        [right, bottom],
+        [left, bottom],
+    ]);
+    return Math.min(
+        ...corners.map((corner) => distanceTo(corner, points)),
+        ...points.map(([x, y]) =>
+            Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)),
+        ),
+    );
+}
