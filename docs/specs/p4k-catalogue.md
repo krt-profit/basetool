@@ -1147,7 +1147,8 @@ type, field name, old value, new value, and the record's `class_name`, `name_en`
 
 The report also records skipped sweeps (partial, void census, mass guard), the identity mismatches
 of REQ-P4K-007, the unknown closed-set values per field (REQ-P4K-003), each concept-ship override
-that contradicts the run's result (`CONCEPT_OVERRIDE_CONTRADICTED`, REQ-P4K-081) and each
+that contradicts the run's result (`CONCEPT_OVERRIDE_CONTRADICTED`, REQ-P4K-081), each blueprint
+conflict of a covered item (`BLUEPRINT_CONFLICT`, REQ-P4K-028) and each
 disagreement the area rules route to it. `external_sync_report` receives only the run summary.
 Report rows hold identifiers, short names and fact values only, never a game text.
 
@@ -2314,12 +2315,44 @@ them. Other unmatched blueprints stay match-only and are listed as `UNMATCHED`.
 
 - [x] With the box ticked, a blueprint of an existing item is created; one whose item is unknown and
   not seeded is reported `UNMATCHED`.
+- [x] A blueprint naming a covered item is linked to the covering item when that item has no
+  blueprint of its own, also one known by default and one the SC Wiki listed first.
+- [x] A blueprint repeating the item's own is left out and reported `COVERED`; one with another
+  recipe or craft time is not linked and reported `BLUEPRINT_CONFLICT` with both blueprints named.
+- [x] Two covered items whose blueprints differ, for an item without one, are a conflict; two
+  identical ones link the same one. The order of the catalogue changes neither.
+- [x] A preview reports the same as the APPLY, and a second import changes nothing.
+- [x] A curator's correction of the produced item and a stored blueprint of the item win.
+- [x] The SC Wiki blueprint sync leaves the link in place.
+
+**Blueprints of a covered item.** An item record another item's row covers (REQ-P4K-054) has no row,
+so a blueprint naming it would have no item. Such a blueprint is decided against the covering
+item's other blueprints:
+
+- **None there:** it is linked to the covering item, which gives it its `output_item_id` and its
+  name. `produced_item_guid` keeps the GUID the record states (REQ-P4K-029), and the blueprint keeps
+  its own GUID, so the pools and contracts that name it reach it.
+- **An identical one there:** it is left out as a duplicate, `COVERED` in the report. Identical means
+  the same recipe and the same craft time, both known.
+- **A differing one there:** it is not linked. The report lists it as `BLUEPRINT_CONFLICT`: the row's
+  record is the blueprint, `old_value` the item's name and `new_value` the keys of the item's other
+  blueprints. It opens no review case.
+
+"There" means: a listed blueprint that names the item itself, an active stored blueprint of the item
+that this run does not retire, and a blueprint an earlier import linked. A link once made therefore
+stays, also when the item later gets a blueprint of its own; the report then lists the conflict if
+the two differ. When several blueprints of covered items compete for an item without one, they must
+all be identical; the one with the smallest GUID is linked. The origin of the link is the strictest
+one of the produced item's GUID and of the name, type, sub-type and size of both items
+(REQ-P4K-085).
 
 A created blueprint has no `scwiki_uuid` until the SC Wiki lists it; the Wiki sync then finds it by
 its P4K GUID or its key and fills the UUID. It is named through its produced item: `output_name` is
 the item's name.
 
-**Enforced by:** `P4kImportServiceSeedingTest` · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
+**Enforced by:** `P4kImportServiceSeedingTest`, `P4kCoveredBlueprintImportTest`,
+`ScWikiBlueprintSyncServiceTest`, `catalogue-admin.test.mjs` · **Code:** `P4kCoveredBlueprints`,
+`P4kBlueprintReconciler`, V556 · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
 
 ### REQ-P4K-029 — the import stores the produced item's GUID that keys a member's blueprints
 

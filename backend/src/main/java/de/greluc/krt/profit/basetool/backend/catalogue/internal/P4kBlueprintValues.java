@@ -35,7 +35,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The values the P4K leads on one blueprint (REQ-P4K-027).
  *
- * @param producedItem the produced item the run resolved, or {@code null}
+ * @param producedItem the item the run links the blueprint to, or {@code null}
+ * @param producedItemOrigin the origin of that link
  * @param producedItemGuid the produced item's GUID, or {@code null}
  * @param outputName the produced item's name the run leads, or {@code null}
  * @param category the blueprint category the run resolved, or {@code null}
@@ -49,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
  */
 record P4kBlueprintValues(
     @Nullable GameItem producedItem,
+    @NotNull P4kValueOrigin producedItemOrigin,
     @Nullable UUID producedItemGuid,
     @Nullable String outputName,
     @Nullable BlueprintCategory category,
@@ -122,9 +124,9 @@ record P4kBlueprintValues(
   /**
    * Attests the origin of each led column that holds the value the record states for it, and
    * removes the attestation of each that holds another (REQ-P4K-085). The output name takes the
-   * stricter origin of the produced item's GUID and of the item's own name; a dismantle value the
-   * stricter origin of the dismantle link and of the process's value. The recipe and the dismantle
-   * returns are attested as one value each, over the values only the P4K writes ({@link
+   * stricter origin of the link to the produced item and of the item's own name; a dismantle value
+   * the stricter origin of the dismantle link and of the process's value. The recipe and the
+   * dismantle returns are attested as one value each, over the values only the P4K writes ({@link
    * P4kRecipeOriginValues}).
    *
    * @param row the blueprint after the run's writes
@@ -141,8 +143,12 @@ record P4kBlueprintValues(
     row.setP4kValueOrigins(
         row.getP4kValueOrigins()
             .confirm(SCWIKI_KEY, row.getScwikiKey(), blueprint.key(), blueprint.identityOrigin())
-            .confirm(OUTPUT_ITEM, row.getOutputItem(), producedItem, item)
-            .confirm(OUTPUT_NAME, row.getOutputName(), outputName, item.and(itemNameOrigin()))
+            .confirm(OUTPUT_ITEM, row.getOutputItem(), producedItem, producedItemOrigin)
+            .confirm(
+                OUTPUT_NAME,
+                row.getOutputName(),
+                outputName,
+                producedItemOrigin.and(itemNameOrigin()))
             .confirm(PRODUCED_ITEM_GUID, row.getProducedItemGuid(), producedItemGuid, item)
             .confirm(CATEGORY, row.getCategory(), category, blueprint.categoryGuid().origin())
             .confirm(CRAFT_TIME, row.getCraftTimeSeconds(), craftTimeSeconds, craft)

@@ -29,15 +29,20 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,7 +55,8 @@ import org.springframework.stereotype.Component;
  * the recipe of the first tier and the dismantle returns; an output name an APPLY replaces stays a
  * name of the product (REQ-P4K-079). With the run's seeding box ticked an unmatched blueprint is
  * created when its produced item exists or the run creates it; every other unmatched blueprint is
- * reported {@code UNMATCHED}.
+ * reported {@code UNMATCHED}. {@link P4kCoveredBlueprints} decides over the blueprints of covered
+ * items.
  */
 @Component
 @RequiredArgsConstructor
@@ -76,9 +82,10 @@ public class P4kBlueprintReconciler {
       @NotNull P4kImportContext context) {
     Function<Blueprint, String> wikiKey =
         context.keys(P4kKind.BLUEPRINT, P4kRowKey.CLASS_NAME, Blueprint::getScwikiKey);
+    List<Blueprint> rows = blueprintRepository.findAll();
     P4kRowIndex<Blueprint> stored =
         new P4kRowIndex<>(
-            blueprintRepository.findAll(),
+            rows,
             context.p4kUuids(P4kKind.BLUEPRINT),
             Blueprint::getScwikiUuid,
             wikiKey,
@@ -100,14 +107,34 @@ public class P4kBlueprintReconciler {
             materialRepository,
             reviewCaseRepository);
     Map<UUID, P4kKeyedRow> items = context.stampedRows(P4kKind.ITEM);
+    List<P4kCoveredBlueprints.Listed> listed =
+        catalogue.blueprints().stream()
+            .map(blueprint -> {
+              UUID produced = P4kGuids.parse(blueprint.producedItemGuid().value());
+              P4kSourced<GameItem> covering = context.coveringItem(produced);
+              return new P4kCoveredBlueprints.Listed(
+                  blueprint,
+                  new P4kBlueprintRecipeReader(blueprint, catalogue.crafting(), links, context),
+                  covering == null ? producedItem(produced, items, context) : null,
+                  covering,
+                  storedRow(blueprint, stored, wikiKey));
+            })
+            .toList();
+    P4kCoveredBlueprints covered = P4kCoveredBlueprints.of(listed, kept(rows, catalogue));
     int resolved = 0;
-    for (P4kBlueprintDto blueprint : catalogue.blueprints()) {
-      P4kBlueprintRecipeReader reader =
-          new P4kBlueprintRecipeReader(blueprint, catalogue.crafting(), links, context);
+    for (P4kCoveredBlueprints.Listed entry : listed) {
+      P4kBlueprintDto blueprint = entry.blueprint();
+      P4kCoveredBlueprints.Outcome outcome = covered.outcome(blueprint);
+      if (outcome != null && !outcome.rivals().isEmpty()) {
+        context
+            .getReport()
+            .blueprintConflict(
+                blueprint, nameOf(outcome.covering().value(), context), outcome.rivals());
+      }
       P4kRowMatcher.Match<Blueprint> match =
           matcher.match(blueprint, blueprint.key(), null, true, context);
       if (match instanceof P4kRowMatcher.Matched<Blueprint>(Blueprint row, UUID guid)) {
-        P4kBlueprintValues values = values(blueprint, reader, items, context);
+        P4kBlueprintValues values = values(entry, outcome, context);
         boolean changed = enrich(row, blueprint, values, context);
         context.getReport().matched(P4kKind.BLUEPRINT, changed);
         if (context.isApply()) {
@@ -120,11 +147,81 @@ public class P4kBlueprintReconciler {
                 ? resolveWikiIngredients(row, context)
                 : values.recipe().resolvedLines();
       } else if (match instanceof P4kRowMatcher.Unmatched<Blueprint>(UUID guid)) {
-        resolved +=
-            unmatched(blueprint, guid, values(blueprint, reader, items, context), stored, context);
+        if (guid != null
+            && context.isCreateItemsAndShips()
+            && outcome != null
+            && outcome.isDuplicate()) {
+          context.getReport().covered(P4kKind.BLUEPRINT, blueprint);
+        } else {
+          resolved += unmatched(blueprint, guid, values(entry, outcome, context), stored, context);
+        }
       }
     }
     return resolved;
+  }
+
+  /**
+   * Finds the stored blueprint a record matches, without claiming it: by P4K GUID, SC Wiki UUID,
+   * else the only row of its key.
+   *
+   * @param blueprint the record
+   * @param stored the blueprint rows of the run
+   * @param wikiKey reads the SC Wiki key a blueprint holds within the run
+   * @return the row, or {@code null}
+   */
+  @Nullable
+  private static Blueprint storedRow(
+      @NotNull P4kBlueprintDto blueprint,
+      @NotNull P4kRowIndex<Blueprint> stored,
+      @NotNull Function<Blueprint, String> wikiKey) {
+    UUID guid = blueprint.parsedGuid();
+    if (guid == null) {
+      return null;
+    }
+    List<Blueprint> sameKey =
+        blueprint.key() == null ? List.of() : ofKey(stored, wikiKey, blueprint.key());
+    return stored
+        .byP4kUuid(guid)
+        .or(() -> stored.byWikiUuid(guid))
+        .orElse(sameKey.size() == 1 ? sameKey.getFirst() : null);
+  }
+
+  /**
+   * Returns the active blueprints this run does not retire: a complete catalogue retires those
+   * whose P4K GUID it no longer lists.
+   *
+   * @param rows the stored blueprints
+   * @param catalogue the catalogue
+   * @return the blueprints that stay
+   */
+  @NotNull
+  private static List<Blueprint> kept(
+      @NotNull List<Blueprint> rows, @NotNull P4kCatalogue catalogue) {
+    boolean complete = catalogue.head().isComplete(P4kKind.BLUEPRINT);
+    Set<UUID> guids =
+        catalogue.blueprints().stream()
+            .map(P4kBlueprintDto::parsedGuid)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toUnmodifiableSet());
+    return rows.stream()
+        .filter(row ->
+            row.getScwikiDeletedAt() == null
+                && row.getP4kDeletedAt() == null
+                && row.getP4kHiddenAt() == null)
+        .filter(row -> !complete || row.getP4kUuid() == null || guids.contains(row.getP4kUuid()))
+        .toList();
+  }
+
+  /**
+   * Returns the name an item holds within the run.
+   *
+   * @param item the item, or {@code null}
+   * @param context the run
+   * @return the name, or {@code null}
+   */
+  @Nullable
+  private static String nameOf(@Nullable GameItem item, @NotNull P4kImportContext context) {
+    return item == null ? null : context.key(P4kKind.ITEM, item, P4kRowKey.NAME, GameItem::getName);
   }
 
   /**
@@ -145,28 +242,30 @@ public class P4kBlueprintReconciler {
   }
 
   /**
-   * Reads the values the P4K leads on one blueprint.
+   * Reads the values the P4K leads on one blueprint; one of a covered item leads the covering item
+   * only when it is linked to it, and otherwise leaves the stored one.
    *
-   * @param blueprint the record
-   * @param reader the record's recipe reader
-   * @param items the items the run matched or created, by GUID
+   * @param entry the listed blueprint
+   * @param outcome what becomes of a blueprint of a covered item, {@code null} for any other
    * @param context the run
    * @return the values
    */
   @NotNull
   private P4kBlueprintValues values(
-      @NotNull P4kBlueprintDto blueprint,
-      @NotNull P4kBlueprintRecipeReader reader,
-      @NotNull Map<UUID, P4kKeyedRow> items,
+      @NotNull P4kCoveredBlueprints.Listed entry,
+      @Nullable P4kCoveredBlueprints.Outcome outcome,
       @NotNull P4kImportContext context) {
-    UUID producedGuid = P4kGuids.parse(blueprint.producedItemGuid().value());
-    GameItem producedItem = producedItem(producedGuid, items, context);
+    P4kBlueprintDto blueprint = entry.blueprint();
+    P4kBlueprintRecipeReader reader = entry.reader();
+    P4kSourced<GameItem> covering =
+        outcome != null && outcome.linked() ? outcome.covering() : P4kSourced.absent();
+    GameItem producedItem = outcome == null ? entry.item() : covering.value();
+    P4kValueOrigin guidOrigin = blueprint.producedItemGuid().origin();
     return new P4kBlueprintValues(
         producedItem,
-        producedGuid,
-        producedItem == null
-            ? null
-            : context.key(P4kKind.ITEM, producedItem, P4kRowKey.NAME, GameItem::getName),
+        outcome == null ? guidOrigin : guidOrigin.and(covering.origin()),
+        P4kGuids.parse(blueprint.producedItemGuid().value()),
+        nameOf(producedItem, context),
         context.blueprintCategory(blueprint.categoryGuid().value()),
         blueprint.craftTimeSeconds().value(),
         blueprint.defaultAvailable().value(),

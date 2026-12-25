@@ -162,6 +162,23 @@ public final class P4kImportReport {
   }
 
   /**
+   * Records a blueprint of a covered item that differs from the item's other blueprints
+   * (REQ-P4K-028).
+   *
+   * @param record the blueprint record
+   * @param itemName the covering item's name, or {@code null}
+   * @param rivals the keys of the differing blueprints
+   */
+  void blueprintConflict(
+      @NotNull P4kRecord record, @Nullable String itemName, @NotNull List<String> rivals) {
+    P4kImportChange change = row(P4kKind.BLUEPRINT, record, P4kChangeType.BLUEPRINT_CONFLICT);
+    change.setFieldName(P4kBlueprintValues.OUTPUT_ITEM);
+    change.setOldValue(shorten(itemName));
+    change.setNewValue(shorten(String.join(", ", rivals)));
+    add(change);
+  }
+
+  /**
    * Records a twin merged into the row that stays: a second ship type into the row of its GUID
    * (REQ-P4K-053), a leftover material into the material that takes its identity (REQ-P4K-076…078).
    *

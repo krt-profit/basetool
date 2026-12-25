@@ -91,6 +91,12 @@ final class P4kBlueprintRecipeReader {
   /** The run, for the unknown values. */
   @NotNull private final P4kImportContext context;
 
+  /** Whether {@link #recipe} has been read. */
+  private boolean recipeRead;
+
+  /** The recipe once it is read, {@code null} without one. */
+  @Nullable private P4kBlueprintRecipe recipe;
+
   /**
    * Creates the reader of one blueprint.
    *
@@ -111,12 +117,26 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
-   * Reads the recipe of the first tier.
+   * Returns the recipe of the first tier; it is read once, so its unknown values are reported once.
    *
    * @return the recipe, or {@code null} when the blueprint has no tier with a mandatory cost
    */
   @Nullable
   P4kBlueprintRecipe recipe() {
+    if (!recipeRead) {
+      recipe = readRecipe();
+      recipeRead = true;
+    }
+    return recipe;
+  }
+
+  /**
+   * Reads the recipe of the first tier.
+   *
+   * @return the recipe, or {@code null} when the blueprint has no tier with a mandatory cost
+   */
+  @Nullable
+  private P4kBlueprintRecipe readRecipe() {
     P4kBlueprintDto.Tier tier = tier(0);
     if (tier == null || tier.mandatory() == null) {
       return null;

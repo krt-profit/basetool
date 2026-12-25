@@ -152,6 +152,7 @@ public class P4kItemReconciler {
             className,
             context.keys(P4kKind.ITEM, P4kRowKey.NAME, GameItem::getName));
     context.indexItemRows(rows);
+    P4kItemCoverage coverage = P4kItemCoverage.of(items, stored, p4kUuid, className);
     P4kRowMatcher<GameItem> matcher =
         new P4kRowMatcher<>(
             P4kKind.ITEM,
@@ -162,7 +163,7 @@ public class P4kItemReconciler {
             rows::byClassName,
             rows::byName,
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
-            P4kItemCoverage.of(items, stored, p4kUuid, className));
+            coverage);
     Set<UUID> obtainable = obtainable(catalogue);
     seededRetirement.retire(stored, items, obtainable, context);
     matcher.forEachMovesFirst(
@@ -170,7 +171,7 @@ public class P4kItemReconciler {
         stored,
         context,
         gameItemRepository::flush,
-        item -> reconcileItem(item, obtainable, matcher, rows, context));
+        item -> reconcileItem(item, obtainable, matcher, coverage, rows, context));
     if (context.isApply()) {
       resolvedCases.settleRun(
           P4kKind.ITEM, SETTLED_REASONS, items, catalogue.head().isComplete(P4kKind.ITEM), context);
@@ -184,6 +185,7 @@ public class P4kItemReconciler {
    * @param item the record
    * @param obtainable the items a shop sells or a blueprint produces
    * @param matcher the run's item matcher
+   * @param coverage the run's item rules, which name the row covering a record
    * @param rows the item rows
    * @param context the run
    */
@@ -191,6 +193,7 @@ public class P4kItemReconciler {
       @NotNull P4kItemDto item,
       @NotNull Set<UUID> obtainable,
       @NotNull P4kRowMatcher<GameItem> matcher,
+      @NotNull P4kItemCoverage coverage,
       @NotNull P4kRowIndex<GameItem> rows,
       @NotNull P4kImportContext context) {
     String rawPlayability = item.playability();
@@ -209,7 +212,8 @@ public class P4kItemReconciler {
         context,
         rows,
         (row, _) -> enrich(row, item, values(item, context), context),
-        guid -> unmatched(item, guid, seeding, context));
+        guid -> unmatched(item, guid, seeding, context),
+        (row, guid) -> context.coverItem(guid, coverage.covering(guid, row)));
   }
 
   /**

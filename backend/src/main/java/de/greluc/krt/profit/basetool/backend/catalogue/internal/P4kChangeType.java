@@ -30,7 +30,8 @@ public enum P4kChangeType {
 
   /**
    * A catalogue record a stored row of its variant group or name already stands for, so it needs
-   * neither a row nor a review case (REQ-P4K-050).
+   * neither a row nor a review case (REQ-P4K-050), or a blueprint repeating the one its covering
+   * item has (REQ-P4K-028).
    */
   COVERED,
 
@@ -38,6 +39,13 @@ public enum P4kChangeType {
    * A second ship type of a record's ship, merged into the row holding the record (REQ-P4K-053).
    */
   MERGED,
+
+  /**
+   * A blueprint of a covered item whose recipe or craft time differs from the blueprints the
+   * covering item has or could take (REQ-P4K-028); {@code field_name} is {@code output_item_id},
+   * {@code old_value} names the item, {@code new_value} holds the keys of the differing blueprints.
+   */
+  BLUEPRINT_CONFLICT,
 
   /** A review case the run found (REQ-P4K-016); {@code field_name} holds its reason. */
   REVIEW,
@@ -108,6 +116,7 @@ public enum P4kChangeType {
       case ADDED, MERGED, CHANGED, VANISHED, REAPPEARED -> true;
       case UNMATCHED,
           COVERED,
+          BLUEPRINT_CONFLICT,
           REVIEW,
           IDENTITY_MISMATCH,
           UNKNOWN_VALUE,

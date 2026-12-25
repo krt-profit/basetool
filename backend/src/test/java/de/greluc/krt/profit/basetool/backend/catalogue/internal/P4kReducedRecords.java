@@ -1068,6 +1068,33 @@ final class P4kReducedRecords {
   }
 
   /**
+   * Appends a copy of a blueprint, its definition, its presentation and its tiers, under another
+   * GUID, class name and record index.
+   *
+   * @param root the envelope
+   * @param from the GUID of the blueprint to copy
+   * @param to the copy's GUID
+   * @param className the copy's class name
+   */
+  static void copyBlueprint(
+      @NotNull ObjectNode root, @NotNull UUID from, @NotNull UUID to, @NotNull String className) {
+    long index = 1;
+    for (JsonNode row : rows(root, BLUEPRINTS)) {
+      index = Math.max(index, value(row.get("recordIndex")).asLong() + 1);
+    }
+    for (String path : List.of(BLUEPRINT_PRESENTATION, BLUEPRINT_TIERS)) {
+      for (ObjectNode row : blueprintRows(root, path, from)) {
+        ObjectNode copy = row.deepCopy();
+        ((ObjectNode) value(copy.get("blueprint"))).put("recordIndex", index);
+        rows(root, path).add(copy);
+      }
+    }
+    copy(root, BLUEPRINTS, GUID, from.toString(), to.toString())
+        .put(CLASS_NAME, className)
+        .put("recordIndex", index);
+  }
+
+  /**
    * Finds the presentation of a blueprint: its {@code name} text id and the links {@code category}
    * and {@code producedItem}, its {@code ingredients}, {@code defaultAvailable} and {@code
    * dismantle}.

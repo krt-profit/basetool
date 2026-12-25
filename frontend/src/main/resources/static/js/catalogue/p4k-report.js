@@ -31,6 +31,7 @@ const TYPES = [
     'REAPPEARED',
     'UNMATCHED',
     'COVERED',
+    'BLUEPRINT_CONFLICT',
     'MERGED',
     'REVIEW',
     'IDENTITY_MISMATCH',
@@ -364,8 +365,8 @@ function fieldLabel(row) {
 
 /**
  * The value column of a report row: old → new, the counts of a skipped sweep, the unresolved ports
- * and issue codes of an incomplete loadout, or the sources' status and the override of a
- * contradicting concept-ship override.
+ * and issue codes of an incomplete loadout, the item and the other blueprints of a blueprint
+ * conflict, or the sources' status and the override of a contradicting concept-ship override.
  *
  * @param {P4kChange} row the row
  * @returns {string} the text
@@ -380,6 +381,11 @@ function valueChange(row) {
         return t('loadoutIssues')
             .replace('{0}', countText(row.newValue))
             .replace('{1}', row.oldValue || '–');
+    }
+    if (row.changeType === 'BLUEPRINT_CONFLICT') {
+        return t('blueprintConflict')
+            .replace('{0}', () => row.oldValue || '–')
+            .replace('{1}', () => row.newValue || '–');
     }
     if (row.changeType === 'CONCEPT_OVERRIDE_CONTRADICTED') {
         return t('conceptContradiction')

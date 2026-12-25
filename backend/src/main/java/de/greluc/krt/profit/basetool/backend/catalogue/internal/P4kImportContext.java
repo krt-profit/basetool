@@ -126,6 +126,9 @@ public final class P4kImportContext {
   /** The seeded rows this run retires before matching (REQ-P4K-052), per kind. */
   private final Map<P4kKind, Set<UUID>> retired = new EnumMap<>(P4kKind.class);
 
+  /** The item each covered record's row belongs to, with the origin of the coverage. */
+  private final Map<UUID, P4kSourced<GameItem>> coveredItems = new HashMap<>();
+
   /** The rows the run matched or created, per kind and P4K GUID. */
   private final Map<P4kKind, Map<UUID, P4kKeyedRow>> stamped = new EnumMap<>(P4kKind.class);
 
@@ -436,6 +439,27 @@ public final class P4kImportContext {
   @Unmodifiable
   public Map<UUID, P4kKeyedRow> stampedRows(@NotNull P4kKind kind) {
     return Map.copyOf(stamped.getOrDefault(kind, Map.of()));
+  }
+
+  /**
+   * Keeps the item whose row covers a listed item (REQ-P4K-054).
+   *
+   * @param guid the covered item's GUID
+   * @param item the covering item with the origin of the coverage
+   */
+  void coverItem(@NotNull UUID guid, @NotNull P4kSourced<GameItem> item) {
+    coveredItems.put(guid, item);
+  }
+
+  /**
+   * Returns the item whose row covers a listed item.
+   *
+   * @param guid the item's GUID, or {@code null}
+   * @return the covering item, or {@code null} when the run covered no item of the GUID
+   */
+  @Nullable
+  P4kSourced<GameItem> coveringItem(@Nullable UUID guid) {
+    return guid == null ? null : coveredItems.get(guid);
   }
 
   /**
