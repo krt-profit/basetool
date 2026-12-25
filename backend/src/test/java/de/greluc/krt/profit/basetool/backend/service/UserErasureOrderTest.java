@@ -55,6 +55,7 @@ class UserErasureOrderTest {
           "DELETE:InventoryUserErasure",
           "DELETE:LoadoutUserErasure",
           "DELETE:TradeRouteUserErasure",
+          "DELETE:FlightUserErasure",
           "DELETE:HangarUserErasure",
           "DELETE:PersonalInventoryErasureService",
           "DELETE:PersonalBlueprintUserErasure",

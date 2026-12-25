@@ -106,7 +106,8 @@ public class SavedRouteService implements MemberRoutes {
   @NotNull
   @Transactional
   public SavedRouteSummary save(@NotNull JobOwner owner, @NotNull SavedRouteCreateRequest request) {
-    return save(
+    requireRoom(owner.memberId());
+    return created(
         owner.memberId(),
         contentOf(request.source(), owner),
         new SavedRouteLabel(request.name(), request.note()));
@@ -125,11 +126,22 @@ public class SavedRouteService implements MemberRoutes {
   @Transactional
   public SavedRouteSummary save(
       @NotNull UUID memberId, @NotNull RouteContent content, @NotNull SavedRouteLabel label) {
+    requireRoom(memberId);
+    return created(memberId, content, label);
+  }
+
+  /** Locks the member's routes, so that a flight a route is saved from is locked after them. */
+  private void requireRoom(@NotNull UUID memberId) {
     routes.lockLimit(memberId);
     if (routes.countByUserId(memberId) >= MAX_PER_MEMBER) {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_SAVED_LIMIT_REACHED, "error.traderoute.saved.limit");
     }
+  }
+
+  @NotNull
+  private SavedRouteSummary created(
+      @NotNull UUID memberId, @NotNull RouteContent content, @NotNull SavedRouteLabel label) {
     SavedRoute route = new SavedRoute();
     route.setUserId(memberId);
     route.setName(label.name());

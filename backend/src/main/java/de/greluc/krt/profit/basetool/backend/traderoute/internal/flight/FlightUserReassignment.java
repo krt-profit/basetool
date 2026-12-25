@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
+import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import java.util.List;
 import java.util.UUID;
@@ -36,14 +37,17 @@ import org.springframework.transaction.annotation.Transactional;
  * of which the surviving account keeps as many flights as any member.
  */
 @Component
-class FlightUserReassignment extends OwnedRowsReassignment {
+@Transactional(propagation = Propagation.MANDATORY)
+class FlightUserReassignment extends OwnedRowsReassignment
+    implements PreparedUserReassignmentParticipant {
 
-  private static final int POSITION = 250;
+  private static final int POSITION = 260;
 
   private final FlightRepository repository;
   private final EndedFlightRepository history;
   private final RunningFlights flights;
   private final FlightEnding ending;
+  private final FlightLocks locks;
 
   /**
    * Declares the columns.
@@ -53,13 +57,15 @@ class FlightUserReassignment extends OwnedRowsReassignment {
    * @param history the ended flights
    * @param flights loads them
    * @param ending ends them
+   * @param locks locks them before the account rows
    */
   FlightUserReassignment(
       @NotNull OwnedRowsMover mover,
       @NotNull FlightRepository repository,
       @NotNull EndedFlightRepository history,
       @NotNull RunningFlights flights,
-      @NotNull FlightEnding ending) {
+      @NotNull FlightEnding ending,
+      @NotNull FlightLocks locks) {
     super(
         mover,
         POSITION,
@@ -71,12 +77,16 @@ class FlightUserReassignment extends OwnedRowsReassignment {
     this.history = history;
     this.flights = flights;
     this.ending = ending;
+    this.locks = locks;
   }
 
   @Override
-  @Transactional(propagation = Propagation.MANDATORY)
+  public void prepareMerge(@NotNull UUID source, @NotNull UUID target) {
+    locks.forMembers(source, target);
+  }
+
+  @Override
   public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
-    repository.lockStart(target);
     if (repository.countByUserId(target) > 0) {
       repository
           .lockByUserId(source)

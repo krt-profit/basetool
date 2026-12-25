@@ -53,7 +53,8 @@ public final class HeldRows {
   }
 
   /**
-   * Runs a statement in a transaction, starts the calls, and commits once all of them wait.
+   * Runs a statement in a transaction, starts each call once those before it wait, and commits once
+   * all of them wait.
    *
    * @param calls the calls, each on a thread of its own
    * @param statement what takes the locks
@@ -72,8 +73,10 @@ public final class HeldRows {
       try (PreparedStatement lock = holder.prepareStatement(statement)) {
         lock.setObject(1, argument);
         lock.execute();
-        calls.forEach(call -> running.add(threads.submit(call)));
-        await().until(() -> waiting() >= before + calls.size());
+        for (Callable<T> call : calls) {
+          running.add(threads.submit(call));
+          await().until(() -> waiting() >= before + running.size());
+        }
       } finally {
         holder.commit();
         holder.setAutoCommit(true);

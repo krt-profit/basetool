@@ -3882,9 +3882,12 @@ their codes (`share_code.owner_id`). Its reports about stops (`trade_route_stop_
 follow, except where the surviving account reported on the same object on the same day.
 
 Its running flight (`trade_route_flight.user_id`) and its flight history
-(`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 250) follow. A member
+(`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 260) follow. A member
 flies one route, so when both accounts fly one, the source account's flight first ends as abandoned
-and follows as a history entry (REQ-TRADE-135).
+and follows as a history entry (REQ-TRADE-135). The merge and the account deletion take the start locks
+of the accounts and then their flights before the account rows, since starting and ending a flight lock
+the flight first and reference the account afterwards. No writer of a flight locks a saved, shared or
+unit route after the flight.
 
 #### Amendment (ADR-0298)
 
