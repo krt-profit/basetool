@@ -45,11 +45,20 @@ class P4kReducedBlueprintsTest {
   private static final int DOUBLINGS = 12;
 
   @NotNull
+  private static ObjectNode position(int option) {
+    ObjectNode position = MAPPER.createObjectNode().put("tierIndex", 0);
+    position.putObject("root").put("type", "mandatory");
+    position.putArray("options").add(option);
+    return position;
+  }
+
+  @NotNull
   private static ObjectNode cost(int position, int... options) {
-    ObjectNode cost = MAPPER.createObjectNode().put("position", position);
+    ObjectNode cost = MAPPER.createObjectNode();
+    cost.set("position", position(position));
     ArrayNode list = cost.putObject("meaning").put("type", "select").putArray("options");
     for (int option : options) {
-      list.add(option);
+      list.add(position(option));
     }
     cost.putObject("context");
     return cost;
@@ -57,12 +66,8 @@ class P4kReducedBlueprintsTest {
 
   @NotNull
   private static ObjectNode tier(ObjectNode... costs) {
-    ObjectNode tier =
-        MAPPER
-            .createObjectNode()
-            .put("tierIndex", 0)
-            .put("craftTimeSeconds", 10)
-            .put("mandatory", 0);
+    ObjectNode tier = MAPPER.createObjectNode().put("tierIndex", 0).put("craftTimeSeconds", 10);
+    tier.set("mandatory", position(0));
     tier.putObject("blueprint").put("recordIndex", BLUEPRINT);
     tier.putArray("costs").addAll(List.of(costs));
     tier.putArray("optional");
