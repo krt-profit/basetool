@@ -136,8 +136,13 @@ class TradeRoutesE2eTest {
             page.evaluate(
                 "document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
 
+        Locator pin = page.locator("[data-route-edit='pin'][data-stop='0']");
+        pin.click();
+        assertThat(pin).hasAttribute("aria-pressed", "true");
+
         page.reload();
         assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(pin).hasAttribute("aria-pressed", "true");
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-phone");
         throw failure;
@@ -182,6 +187,62 @@ class TradeRoutesE2eTest {
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "mission-routes");
         E2eSupport.dump(watching, "mission-routes-watching");
+        throw failure;
+      }
+    }
+  }
+
+  /** Puts a found route into a unit's list, sees it in another tab and opens its page. */
+  @Test
+  void aRouteJoinsTheListOfAUnitAndOpensOnItsPage() {
+    String name = "E2E Unit " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page list = context.newPage();
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes?tab=unit");
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        page.locator("[data-route-action='unit']").click();
+        page.locator("#route-unit-name").fill(name);
+        page.locator("[data-testid='route-unit-modal-submit']").click();
+        assertThat(page.locator("#route-unit-modal")).isHidden();
+
+        Locator row = list.locator("[data-testid='unit-route-row']").filter(named(name));
+        assertThat(row).hasCount(1);
+        row.locator("a").first().click();
+        assertThat(list.locator("#route-title")).containsText(name);
+        assertThat(list.locator(".route-stop")).hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "unit-routes");
+        E2eSupport.dump(list, "unit-routes-list");
+        throw failure;
+      }
+    }
+  }
+
+  /** Reports how dangerous a place is and finds the report among the member's own. */
+  @Test
+  void aReportAboutAPlaceShowsAmongTheOwnOnes() {
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings");
+        page.locator("[data-testid='rated-place']")
+            .filter(named("E2E Trade Mine"))
+            .locator("a")
+            .first()
+            .click();
+        page.locator("[data-testid='rated-danger'] [data-rating-report]").first().click();
+        page.locator("[data-rating-ask]").first().click();
+        page.locator("[data-testid='rating-report-submit']").click();
+        assertThat(page.locator("#rating-report-modal")).isHidden();
+
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings?tab=mine");
+        assertThat(page.locator("#rating-reports tbody tr").filter(named("E2E Trade Mine")))
+            .hasCount(1);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-ratings");
         throw failure;
       }
     }
