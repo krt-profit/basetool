@@ -18,6 +18,7 @@ import {
 import {
     modeLineKey,
     namesSeveralAmmunitions,
+    nominalDpsLabel,
 } from '/js/personalinventory/personal-inventory-blueprint-weapon-modes.js';
 
 /**
@@ -213,13 +214,13 @@ export function createQualityView(recipe, url, dict, lang, units) {
         }
         if (values.nominalDps != null) {
             parts.push(
-                `${krtI18nText(dict.modeNominalDps, 'krtBlueprintsRecipeI18n.modeNominalDps')} ${formatStatNumber(values.nominalDps, lang)}`,
+                `${nominalDpsLabel(mode, dict)} ${formatStatNumber(values.nominalDps, lang)}`,
             );
         }
         const out = document.createElement('output');
         out.textContent = parts.join(' · ');
         if (values.nominalDps != null) {
-            appendEstimatedMark(out, values.fireRateAssumptions);
+            appendEstimatedMark(out, values.nominalDpsAssumptions);
         }
         line.appendChild(out);
         return line;

@@ -102,7 +102,10 @@ final class WeaponValues {
       @NotNull CountedPart weapon,
       @NotNull List<WeaponFireMode> entries) {
     NominalProjectile.Channels perSecond =
-        SequenceDps.of(entries, damage -> damageAtQuality(damage, weapon.quality()));
+        SequenceDps.of(
+            entries,
+            entries.getFirst().modeIndex(),
+            damage -> damageAtQuality(damage, weapon.quality()));
     return values
         .withNominalDps(perSecond)
         .withNominalDpsAssumptions(

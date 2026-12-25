@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -119,7 +120,7 @@ public class CraftedItemValueService implements CraftedItemValues {
   @NotNull
   RecipeQualityResponse valuesOf(@NotNull Blueprint recipe, @NotNull RecipeQualityRequest request) {
     GameItem item = recipe.getOutputItem();
-    return RecipeQualities.of(recipe, baseStats(item), weaponModes(item), request);
+    return RecipeQualities.of(recipe, baseStats(item), storedModes(item), request);
   }
 
   /**
@@ -148,11 +149,13 @@ public class CraftedItemValueService implements CraftedItemValues {
    */
   @NotNull
   List<BlueprintWeaponModeDto> weaponModes(@Nullable GameItem outputItem) {
-    if (outputItem == null || outputItem.getId() == null) {
-      return List.of();
-    }
-    return gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(outputItem.getId()).stream()
-        .map(BlueprintWeaponModeDto::of)
-        .toList();
+    return BlueprintWeaponModeDto.of(storedModes(outputItem));
+  }
+
+  @NotNull
+  private List<GameItemWeaponMode> storedModes(@Nullable GameItem outputItem) {
+    return outputItem == null || outputItem.getId() == null
+        ? List.of()
+        : gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(outputItem.getId());
   }
 }

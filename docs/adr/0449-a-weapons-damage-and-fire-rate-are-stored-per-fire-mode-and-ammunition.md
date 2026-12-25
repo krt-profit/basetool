@@ -266,5 +266,9 @@ stored list merges the steps that fire one and the same shot into one entry.
 4. **A step says whether it fires a single shot.** The formula covers no burst, and the burst timing
    of an entry does not tell: rows that disagree on it state none. The mark on the step survives the
    merge.
-5. **No migration.** Entries stored before hold no sequence until the next APPLY of an export of
+5. **One formula for both views.** `SequenceDps` (`catalogue.api`) computes the damage per second of a
+   sequence for the loadout page and for the recipe view, so a gun has one value. It replaces the
+   value from the action's rate that Amendment 6 gave a sequence. Every entry of the mode states it,
+   under a name of its own, since it belongs to none of them alone.
+6. **No migration.** Entries stored before hold no sequence until the next APPLY of an export of
    p4kx 0.5.7 or later.

@@ -2463,7 +2463,9 @@ column (`P4K`, `SCWIKI`):
   p4kx weapon projection (`formulaVersion` 1): `alpha`, projectiles per discharge times the damage
   of one projectile, and `nominalDps`, alpha times the discharges per minute over 60. A burst,
   charged, beam or tool entry has neither, and a missing input leaves them `null` (ADR-0449
-  Amendment 6). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
+  Amendment 6). The `nominalDps` of a sequence is that of all its steps (REQ-P4K-119, REQ-LCALC-004),
+  the same on each entry of the mode, and `nominalDpsAssumptions` names what it rests on (ADR-0449
+  Amendment 7). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
   against them;
 - the catalogue carries the raw damage multiplier; the `1 − multiplier` mitigation conversion stays
   in the Basetool for both sources;
@@ -2504,7 +2506,8 @@ column (`P4K`, `SCWIKI`):
 - [x] The flight distance is imported per entry in metres; an unreadable or non-positive one is
   unstated and counted as `unstated` by the gauge.
 - [x] The derived alpha and damage per second equal p4kx's projection for every `nominalBullet`
-  row of the fixture.
+  row of the fixture; for a sequence's row, whose damage per second is that of one action, the alpha
+  alone.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,

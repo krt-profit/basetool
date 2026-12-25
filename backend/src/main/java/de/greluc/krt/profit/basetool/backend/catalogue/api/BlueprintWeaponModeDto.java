@@ -20,9 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The base values of one fire mode and ammunition of a blueprint's crafted weapon, before
@@ -54,8 +57,11 @@ import org.jetbrains.annotations.Nullable;
  *     unstated
  * @param alpha the damage of one discharge, {@code pellets × damagePerPellet}; {@code null} for a
  *     mode the p4kx weapon projection does not model or an unstated input
- * @param nominalDps the theoretical damage per second, {@code alpha × fireRate / 60}; {@code null}
- *     where {@code alpha} or the fire rate is
+ * @param nominalDps the theoretical damage per second, {@code alpha × fireRate / 60}, {@code null}
+ *     where {@code alpha} or the fire rate is; for a sequence that of all its steps by {@link
+ *     SequenceDps}, the same on each entry of the mode
+ * @param nominalDpsAssumptions the assumptions the damage per second rests on, empty when it is
+ *     evidenced or not given
  */
 public record BlueprintWeaponModeDto(
     int modeIndex,
@@ -74,19 +80,38 @@ public record BlueprintWeaponModeDto(
     @Nullable Double collectionRate,
     @Nullable Double flightDistance,
     @Nullable Double alpha,
-    @Nullable Double nominalDps) {
+    @Nullable Double nominalDps,
+    @NotNull @Unmodifiable List<ValueAssumption> nominalDpsAssumptions) {
 
   /** The one damage channel of a stored entry, whose damage per projectile is a single total. */
   private static final String DAMAGE_CHANNEL = "total";
 
   /**
-   * Maps a stored entry to its DTO, deriving the alpha and the theoretical damage per second.
+   * Maps the stored entries of a weapon, deriving the alpha and the theoretical damage per second.
    *
-   * @param mode the stored entry
-   * @return the DTO carrying the entry's mode, ammunition role and values, tool values included
+   * @param weapon every stored entry of the weapon
+   * @return one DTO per entry in the same order, carrying its mode, ammunition role and values,
+   *     tool values included
    */
   @NotNull
-  public static BlueprintWeaponModeDto of(@NotNull GameItemWeaponMode mode) {
+  @Unmodifiable
+  public static List<BlueprintWeaponModeDto> of(@NotNull List<GameItemWeaponMode> weapon) {
+    List<WeaponFireMode> entries = weapon.stream().map(WeaponFireMode::of).toList();
+    return weapon.stream()
+        .map(mode -> of(mode, SequenceDps.of(entries, mode.getModeIndex(), Function.identity())))
+        .toList();
+  }
+
+  /**
+   * Maps a stored entry to its DTO.
+   *
+   * @param mode the stored entry
+   * @param sequence the damage per second of the sequence the entry belongs to, or {@code null}
+   * @return the DTO
+   */
+  @NotNull
+  private static BlueprintWeaponModeDto of(
+      @NotNull GameItemWeaponMode mode, @Nullable NominalProjectile.Channels sequence) {
     NominalProjectile.Values projection =
         projection(
             mode.getModeKind(), mode.getPellets(), mode.getDamagePerPellet(), mode.getFireRate());
@@ -107,12 +132,31 @@ public record BlueprintWeaponModeDto(
         mode.getCollectionRate(),
         mode.getFlightDistance(),
         projection == null ? null : NominalProjectile.total(projection.alpha()),
-        projection == null ? null : NominalProjectile.total(projection.nominalDps()));
+        nominalDps(projection, sequence),
+        sequence == null ? List.of() : List.of(ValueAssumption.SEQUENCE_TIMING));
+  }
+
+  /**
+   * Picks the theoretical damage per second of an entry.
+   *
+   * @param projection the values the entry has by {@link #projection}, or {@code null}
+   * @param sequence the damage per second of the sequence the entry belongs to, or {@code null}
+   * @return that of the sequence, else that of the projection, or {@code null} without either
+   */
+  @Nullable
+  public static Double nominalDps(
+      @Nullable NominalProjectile.Values projection,
+      @Nullable NominalProjectile.Channels sequence) {
+    if (sequence != null) {
+      return sequence.total();
+    }
+    return projection == null ? null : NominalProjectile.total(projection.nominalDps());
   }
 
   /**
    * Derives a mode's alpha and theoretical damage per second as the p4kx weapon projection does
-   * ({@code formulaVersion} 1), through {@link NominalProjectile}.
+   * ({@code formulaVersion} 1), through {@link NominalProjectile}. A sequence has an alpha but no
+   * damage per second here, since the delays of its steps decide that, not the fire rate.
    *
    * @param kind the mode's kind
    * @param pellets the projectiles per discharge, or {@code null}
@@ -138,6 +182,7 @@ public record BlueprintWeaponModeDto(
     }
     Map<String, Double> damage = new HashMap<>();
     damage.put(DAMAGE_CHANNEL, damagePerPellet);
-    return NominalProjectile.ofStored(damage, pellets, fireRate);
+    return NominalProjectile.ofStored(
+        damage, pellets, kind == WeaponFireModeKind.SEQUENCE ? null : fireRate);
   }
 }

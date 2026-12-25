@@ -64,6 +64,18 @@ export function showMark(mark, factor, additive) {
 }
 
 /**
+ * Lists the assumptions behind the values a recipe view marks.
+ *
+ * @param {BpValueAssumption[] | null | undefined} fireRate the assumptions of a changed fire rate
+ * @param {ApiDto<'BlueprintWeaponModeDto'>[]} modes the crafted weapon's fire-mode entries
+ * @returns {BpValueAssumption[]} each assumption once
+ */
+export function markedAssumptions(fireRate, modes) {
+    const ofModes = modes.flatMap((mode) => mode.nominalDpsAssumptions || []);
+    return [...new Set([...(fireRate || []), ...ofModes])];
+}
+
+/**
  * Renders the note that explains the mark without a tooltip.
  *
  * @param {BpValueAssumption[] | null | undefined} assumptions the assumptions of the marked values

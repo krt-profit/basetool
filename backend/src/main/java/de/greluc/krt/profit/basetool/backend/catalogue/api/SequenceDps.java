@@ -51,16 +51,25 @@ public final class SequenceDps {
   private record Discharges(@NotNull NominalProjectile.Channels alpha, double seconds, int shots) {}
 
   /**
-   * Computes the damage per second of a fire sequence from the entries that hold its steps.
+   * Computes the damage per second of a fire mode from the entries that hold its steps.
    *
-   * @param entries every entry of the sequence's fire mode
+   * @param weapon the entries of the weapon, those of the fire mode complete
+   * @param modeIndex the fire mode's slot
    * @param damageAtQuality what the crafting quality makes of the damage of one type; it gives
    *     {@code null} for a change that is unknown
-   * @return the damage per second by type, or {@code null} unless the entries hold every step
-   *     exactly once, the mode is known and no input of a step is missing or invalid
+   * @return the damage per second by type, or {@code null} unless the fire mode is a sequence, its
+   *     entries hold every step exactly once, what the trigger does is known and no input of a step
+   *     is missing or invalid
    */
   public static @Nullable NominalProjectile.Channels of(
-      @NotNull List<WeaponFireMode> entries, @NotNull Function<Double, Double> damageAtQuality) {
+      @NotNull List<WeaponFireMode> weapon,
+      int modeIndex,
+      @NotNull Function<Double, Double> damageAtQuality) {
+    List<WeaponFireMode> entries =
+        weapon.stream()
+            .filter(entry ->
+                entry.modeIndex() == modeIndex && entry.kind() == WeaponFireModeKind.SEQUENCE)
+            .toList();
     WeaponSequence whole = entries.isEmpty() ? null : entries.getFirst().statedDetails().sequence();
     if (whole == null || whole.mode() == null) {
       return null;

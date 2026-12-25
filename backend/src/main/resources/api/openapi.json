@@ -104737,6 +104737,13 @@
             "type" : "number",
             "format" : "double"
           },
+          "nominalDpsAssumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+            }
+          },
           "pellets" : {
             "type" : "integer",
             "format" : "int32"
@@ -122517,6 +122524,13 @@
           "nominalDps" : {
             "type" : "number",
             "format" : "double"
+          },
+          "nominalDpsAssumptions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SHIP_WEAPON_FIRE_RATE", "SEQUENCE_TIMING", "UNDEFINED_PART_DRAWS_NOTHING", "SHIELD_DAMAGE_TYPES" ]
+            }
           }
         }
       },

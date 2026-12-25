@@ -1077,7 +1077,7 @@ class P4kReducedWeaponModesTest {
                     mode.details()))
             .toList();
     assertThat(entries).hasSize(1);
-    return SequenceDps.of(entries, Function.identity());
+    return SequenceDps.of(entries, 0, Function.identity());
   }
 
   /**

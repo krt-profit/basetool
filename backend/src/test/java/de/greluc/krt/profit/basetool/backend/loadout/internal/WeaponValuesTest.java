@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedValue;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
@@ -109,6 +110,20 @@ class WeaponValuesTest {
     assertThat(gun.nominalDpsAssumptions()).containsExactly(ValueAssumption.SEQUENCE_TIMING);
     assertThat(gun.fireRate()).isEqualTo(240.0);
     assertThat(gun.fireRateAssumptions()).containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
+  }
+
+  @Test
+  void theRecipeView_showsTheSameDps() {
+    List<GameItemWeaponMode> weapon =
+        List.of(entry(0, 5.0, sequence(2, 0)), entry(1, 7.0, sequence(2, 1)));
+
+    LoadoutWeaponDto gun = gun(weapon.toArray(GameItemWeaponMode[]::new));
+
+    assertThat(BlueprintWeaponModeDto.of(weapon))
+        .allSatisfy(mode -> {
+          assertThat(mode.nominalDps()).isEqualTo(gun.nominalDps().total());
+          assertThat(mode.nominalDpsAssumptions()).isEqualTo(gun.nominalDpsAssumptions());
+        });
   }
 
   private static @NotNull LoadoutWeaponDto gun(@NotNull GameItemWeaponMode... entries) {

@@ -67,7 +67,8 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 - [x] A value without a rule is absent from the answer, not empty or zero.
 
 The answer carries the assumptions of a value; an empty list means evidenced. The recipe view shows the
-same mark on one crafted ship weapon (REQ-INV-075).
+same mark on one crafted ship weapon, and the same DPS with it for a gun that fires a sequence
+(REQ-INV-075).
 
 **Tests:** `RecipeQualitiesTest`, `CraftedItemValueServiceTest`, `GameItemFactTest`,
 `LoadoutCalculationServiceTest`

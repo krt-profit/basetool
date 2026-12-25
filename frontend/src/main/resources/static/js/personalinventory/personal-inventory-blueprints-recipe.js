@@ -14,6 +14,7 @@ import {
 } from '/js/personalinventory/personal-inventory-blueprint-stats.js';
 import {
     assumptionNote,
+    markedAssumptions,
     estimatedMark,
     showMark,
 } from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
@@ -502,7 +503,10 @@ function renderRecipe(recipe, id) {
         const changesFireRate = recipeModifiers
             .concat(...groups.map((g) => g.modifiers || []))
             .some((m) => modeStatOf(m.propertyKey) === 'fireRate');
-        const note = changesFireRate ? assumptionNote(basis.fireRateAssumptions, i18n()) : null;
+        const note = assumptionNote(
+            markedAssumptions(changesFireRate ? basis.fireRateAssumptions : [], basis.modes),
+            i18n(),
+        );
         if (note) {
             pane.appendChild(note);
         }
