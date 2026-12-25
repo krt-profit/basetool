@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoadoutCalculationService {
 
   /** The version of p4kx's formula contract every value follows (REQ-LCALC-002). */
-  static final int FORMULA_VERSION = 2;
+  static final int FORMULA_VERSION = 3;
 
   private final LoadoutShips ships;
   private final LoadoutEquipmentRules rules;

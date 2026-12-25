@@ -47,7 +47,7 @@ class ValuePanelTest {
     ValueLine dps = groups.getFirst().lines().get(1);
     assertThat(dps.text()).isEqualTo("1.234");
     assertThat(dps.estimated()).isTrue();
-    assertThat(groups.getFirst().assumptions()).containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
+    assertThat(groups.getFirst().assumptions()).containsExactly(ValueAssumption.SEQUENCE_TIMING);
   }
 
   @Test

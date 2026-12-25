@@ -155,7 +155,7 @@ final class LoadoutPageFixtures {
         new LoadoutSumDto<>(SumState.COMPLETE, alpha, List.of(), List.of());
     LoadoutSumDto<Channels> dpsSum =
         new LoadoutSumDto<>(
-            SumState.COMPLETE, dps, List.of(ValueAssumption.SEQUENCE_STEP_RATE), List.of());
+            SumState.COMPLETE, dps, List.of(ValueAssumption.SEQUENCE_TIMING), List.of());
     LoadoutSumDto<Map<String, Double>> drawn =
         new LoadoutSumDto<>(
             SumState.PARTIAL,
@@ -175,9 +175,10 @@ final class LoadoutPageFixtures {
                     1,
                     alpha,
                     dps,
+                    List.of(ValueAssumption.SEQUENCE_TIMING),
                     null,
                     null,
-                    List.of(ValueAssumption.SEQUENCE_STEP_RATE),
+                    List.of(),
                     null,
                     null,
                     null,

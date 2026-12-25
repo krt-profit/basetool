@@ -29,10 +29,10 @@ public enum ValueAssumption {
   SHIP_WEAPON_FIRE_RATE,
 
   /**
-   * A gun whose fire mode is a sequence fires at the rate of its step; the catalogue does not state
-   * the delay between its steps.
+   * Each repetition of a sequence's step fires once and advances after its delay, the last one
+   * included; triggers and restarts add no time.
    */
-  SEQUENCE_STEP_RATE,
+  SEQUENCE_TIMING,
 
   /**
    * A part the export mounts without defining it, such as a display or a window, draws neither

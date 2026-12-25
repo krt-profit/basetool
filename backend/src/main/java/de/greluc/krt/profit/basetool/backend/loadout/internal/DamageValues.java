@@ -87,7 +87,7 @@ final class DamageValues {
     weapons.stream()
         .filter(weapon -> weapon.beam() == null)
         .forEach(
-            weapon -> sum.add(weapon.part(), weapon.nominalDps(), weapon.fireRateAssumptions()));
+            weapon -> sum.add(weapon.part(), weapon.nominalDps(), weapon.nominalDpsAssumptions()));
     return sum.total();
   }
 
