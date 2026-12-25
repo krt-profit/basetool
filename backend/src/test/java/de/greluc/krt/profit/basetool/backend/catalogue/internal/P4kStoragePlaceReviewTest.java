@@ -296,6 +296,22 @@ class P4kStoragePlaceReviewTest {
   }
 
   @Test
+  void anUnreadableRegistration_closesTheCaseOfAnObjectWithoutAnOfferedPlace() {
+    runs.apply(restStopRegistered(true, false), true);
+    Location place = place("Storage Review Rest Stop");
+    runs.apply(noRegistration(), true);
+    place.setHidden(true);
+    locationRepository.saveAndFlush(place);
+
+    runs.apply(restStopUnreadable(), true);
+
+    assertThat(storageCase(P4kStorageRows.REST_STOP))
+        .get()
+        .extracting(P4kReviewCase::getResolution)
+        .isEqualTo(P4kReviewResolution.RESOLVED);
+  }
+
+  @Test
   void aRedirectTheCatalogueCannotRead_opensNoCase() {
     runs.apply(starRedirected(), true);
     Location place = new Location();

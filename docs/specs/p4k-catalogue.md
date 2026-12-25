@@ -3484,8 +3484,9 @@ is hidden from players (`visibleToPlayer` `false`) or holds impounded goods (`im
 `true`). Such an object opens one review case `STORAGE_REGISTRATION_GONE` of kind
 `STARMAP_OBJECT` (REQ-P4K-016) with the object's GUID and row; the report names it by the curated
 name of its place. A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new
-game data, and one whose link case that requirement opens gets no second case. A run closes the case
-once the storage is back or no offered place sits on the object, and reopens a case it closed; a run
+game data, and one whose link case that requirement opens gets no second case. Every run closes the
+case of an object no offered place sits on, whatever its catalogue states. With a place on the object a
+run closes the case once the storage is back, and reopens a case it closed; a run
 that does not state the registrations checks only the objects a complete starmap catalogue no longer
 lists, and a partial starmap catalogue settles only the objects it lists. A registration or redirect the
 catalogue states and cannot give (REQ-P4K-003) is no missing one: it opens no case and, unless the other
@@ -3511,7 +3512,8 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 - [x] An object a complete starmap catalogue no longer lists opens the case for the place on it.
 - [x] A run that does not state the registrations opens no case for an object it lists and leaves an
   open one open.
-- [x] A registration or a redirect the catalogue cannot read opens no case and leaves an open one open.
+- [x] A registration or a redirect the catalogue cannot read opens no case and leaves an open one open,
+  unless no offered place sits on the object any more.
 - [x] Hide hides the places, not the object, and audits the case and each place; keep leaves them
   offered, and the next APPLY does not reopen the case.
 - [x] The workspace shows the object's starmap path, offers no proposal and asks for a decision.
