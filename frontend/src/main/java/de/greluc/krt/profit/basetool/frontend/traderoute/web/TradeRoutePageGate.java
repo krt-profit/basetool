@@ -38,8 +38,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * them by the domain package of their controller, so a new one is closed without naming it; only
  * {@link AnswersWhileSwitchedOff} opens one.
  *
- * <p>While the switch is unknown a request passes and the backend's own gate decides. Every page of
- * the tool must therefore take the route data it shows from a backend call of the same request.
+ * <p>A switch that is neither remembered nor readable is an outage: the backend's failure goes to
+ * the error handler, so no page claims that the tool is switched off.
  */
 @Component
 @RequiredArgsConstructor
@@ -71,16 +71,15 @@ public class TradeRoutePageGate implements HandlerInterceptor, WebMvcConfigurer 
    * @param response the response
    * @param handler the chosen handler
    * @return {@code true}
-   * @throws BackendServiceException with {@code TRADE_ROUTES_DISABLED} while the switch is off
+   * @throws BackendServiceException with {@code TRADE_ROUTES_DISABLED} while the switch is off, or
+   *     with the backend's failure while nobody knows the switch
    */
   @Override
   public boolean preHandle(
       @NotNull HttpServletRequest request,
       @NotNull HttpServletResponse response,
       @NotNull Object handler) {
-    if (handler instanceof HandlerMethod method
-        && isGated(method.getBeanType())
-        && tool.switchedOff()) {
+    if (handler instanceof HandlerMethod method && isGated(method.getBeanType()) && !tool.isOn()) {
       throw new BackendServiceException(
           "The route tool is switched off",
           null,

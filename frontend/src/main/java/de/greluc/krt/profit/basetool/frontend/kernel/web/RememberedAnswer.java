@@ -31,10 +31,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * An answer of the backend about one surface, remembered for a short while, because the sidebar
- * asks on every page. A failed or empty read is unknown and is not remembered, so a member the
- * backend refuses never hides the surface from everyone else. A session gate's refusal is such a
- * failure, because the sidebar also renders on the pages a gate leaves open; only a lost session
- * propagates (ADR-0385). An answer read before an eviction is not remembered after it.
+ * asks on every page. A failed or empty read is not remembered, so a member the backend refuses
+ * never hides the surface from everyone else. For {@link #current()} a session gate's refusal is
+ * such a failure, because the sidebar also renders on the pages a gate leaves open; only a lost
+ * session propagates (ADR-0385). An answer read before an eviction is not remembered after it.
  *
  * @param <T> what the backend answers
  */
@@ -70,23 +70,31 @@ public final class RememberedAnswer<T> {
   }
 
   /**
-   * Returns the remembered answer, or asks the backend.
+   * Returns the remembered answer, or asks the backend; a failed read is unknown.
    *
    * @return the answer, or {@code null} while it is unknown
    */
   public @Nullable T current() {
-    Remembered<T> last = remembered.get();
-    if (last.answer() != null && nanoClock.getAsLong() - last.readAt() < TTL.toNanos()) {
-      return last.answer();
-    }
-    T answer;
     try {
-      answer = backend.get();
+      return read();
     } catch (RuntimeException e) {
       SectionFallback.rethrowIfReauthenticationRequired(e);
       log.debug("State of {} unavailable: {}", surface, e.getMessage());
       return null;
     }
+  }
+
+  /**
+   * Returns the remembered answer, or asks the backend and lets its failure through.
+   *
+   * @return the answer, or {@code null} when it had no body
+   */
+  public @Nullable T read() {
+    Remembered<T> last = remembered.get();
+    if (last.answer() != null && nanoClock.getAsLong() - last.readAt() < TTL.toNanos()) {
+      return last.answer();
+    }
+    T answer = backend.get();
     if (answer != null) {
       remembered.compareAndSet(last, new Remembered<>(answer, nanoClock.getAsLong()));
     }

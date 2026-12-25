@@ -19,13 +19,13 @@
     <div id="route-lists" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-load-error="#{traderoute.routes.refreshError}">
     <th:block th:fragment="routeLists">
         <nav class="tab-nav" th:aria-label="#{traderoute.routes.tabs}">
-            <a class="tab" th:href="@{/trade-routes/routes}" th:classappend="${activeTab == 'saved'} ? 'active'" th:attr="aria-current=${activeTab == 'saved'} ? 'page' : null" data-testid="route-tab-saved"><span th:text="#{traderoute.routes.tab.saved}">Gespeichert</span> <span class="tab-count" th:text="${savedRouteLimit == null} ? ${savedRoutes.size()} : (${savedRoutes.size()} + '/' + ${savedRouteLimit})">3/50</span></a>
+            <a class="tab" th:href="@{/trade-routes/routes}" th:classappend="${activeTab == 'saved'} ? 'active'" th:attr="aria-current=${activeTab == 'saved'} ? 'page' : null" data-testid="route-tab-saved"><span th:text="#{traderoute.routes.tab.saved}">Gespeichert</span> <span class="tab-count" th:text="${savedRoutes.size()} + '/' + ${savedRouteLimit}">3/50</span></a>
             <a class="tab" th:href="@{/trade-routes/routes(tab='shared')}" th:classappend="${activeTab == 'shared'} ? 'active'" th:attr="aria-current=${activeTab == 'shared'} ? 'page' : null" data-testid="route-tab-shared"><span th:text="#{traderoute.routes.tab.shared}">Von mir geteilt</span> <span class="tab-count" th:text="${sharedRoutes.size()}">1</span></a>
         </nav>
 
         <th:block th:if="${activeTab == 'saved'}">
-            <p class="form-hint" th:if="${savedRouteLimit != null and savedRoutes.size() < savedRouteLimit}" th:text="#{traderoute.routes.places(${savedRoutes.size()}, ${savedRouteLimit})}" data-testid="route-places">3 von 50 Pl&auml;tzen</p>
-            <p class="alert alert-warning" th:if="${savedRouteLimit != null and savedRoutes.size() >= savedRouteLimit}" th:text="#{traderoute.routes.full(${savedRoutes.size()}, ${savedRouteLimit})}" data-testid="route-places">50 von 50 Pl&auml;tzen</p>
+            <p class="form-hint" th:if="${savedRoutes.size() < savedRouteLimit}" th:text="#{traderoute.routes.places(${savedRoutes.size()}, ${savedRouteLimit})}" data-testid="route-places">3 von 50 Pl&auml;tzen</p>
+            <p class="alert alert-warning" th:unless="${savedRoutes.size() < savedRouteLimit}" th:text="#{traderoute.routes.full(${savedRoutes.size()}, ${savedRouteLimit})}" data-testid="route-places">50 von 50 Pl&auml;tzen</p>
             <div class="card card--flush" th:unless="${savedRoutes.isEmpty()}">
                 <table class="data-table data-table--stack">
                     <thead><tr>

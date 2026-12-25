@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.frontend.support.RouteToolAddresses;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsResponse;
@@ -43,6 +45,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -102,11 +105,33 @@ class TradeRoutePageGateTest {
   }
 
   @Test
-  void anUnknownSwitchLeavesTheDecisionToTheBackend() throws Exception {
-    when(backendApiClient.get(STATE, TradeRouteStateResponse.class))
-        .thenThrow(new IllegalStateException("down"));
+  void anUnreadableSwitchIsAnOutageAndNoSwitchedOffTool() throws Exception {
+    stateFailsWith(HttpStatus.SERVICE_UNAVAILABLE);
+
+    laterPage()
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value(not("TRADE_ROUTES_DISABLED")));
+  }
+
+  @Test
+  void aStateWithoutABodyIsAnOutageToo() throws Exception {
+    laterPage().andExpect(status().isBadGateway());
+  }
+
+  @Test
+  void aRememberedSwitchKeepsAnsweringThroughAnOutage() throws Exception {
+    toolIs(true);
+    laterPage().andExpect(status().isOk());
+    stateFailsWith(HttpStatus.SERVICE_UNAVAILABLE);
 
     laterPage().andExpect(status().isOk());
+  }
+
+  @Test
+  void aCallerTheBackendRefusesTheStateIsRefusedAndSeesNoOutage() throws Exception {
+    stateFailsWith(HttpStatus.FORBIDDEN);
+
+    laterPage().andExpect(status().isForbidden());
   }
 
   @Test
@@ -154,7 +179,7 @@ class TradeRoutePageGateTest {
   @WithMockUser(roles = "ADMIN")
   void savingTheSwitchForgetsTheRememberedOne() throws Exception {
     toolIs(false);
-    assertThat(featureState.switchedOff()).isTrue();
+    assertThat(featureState.isOn()).isFalse();
     toolIs(true);
     when(backendApiClient.put(any(), any(), eq(TradeRouteSettingsResponse.class)))
         .thenReturn(new TradeRouteSettingsResponse(true, 1));
@@ -175,6 +200,11 @@ class TradeRoutePageGateTest {
   private void toolIs(boolean on) {
     when(backendApiClient.get(STATE, TradeRouteStateResponse.class))
         .thenReturn(new TradeRouteStateResponse(on, 50));
+  }
+
+  private void stateFailsWith(HttpStatus status) {
+    when(backendApiClient.get(STATE, TradeRouteStateResponse.class))
+        .thenThrow(new BackendServiceException("refused", null, status.value()));
   }
 
   private ResultActions laterPage() throws Exception {

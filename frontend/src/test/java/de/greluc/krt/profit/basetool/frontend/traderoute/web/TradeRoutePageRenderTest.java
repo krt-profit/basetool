@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
@@ -132,19 +133,6 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
-  void withTheLimitUnknownTheListSaysNothingAboutPlaces() throws Exception {
-    featureState.evict();
-    when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
-        .thenThrow(new IllegalStateException("down"));
-    stored(List.of(saved("Morgenrunde", null)), List.of());
-
-    assertThat(page("/trade-routes/routes"))
-        .contains("Morgenrunde")
-        .doesNotContain("data-testid=\"route-places\"")
-        .doesNotContain("??");
-  }
-
-  @Test
   void theSharedRoutesShowTheirCodeAndWhatTheMemberCanDo() throws Exception {
     stored(List.of(), List.of(shared()));
 
@@ -211,6 +199,21 @@ class TradeRoutePageRenderTest {
   @WithMockUser(roles = "GUEST")
   void aGuestReachesNoPage(String path) throws Exception {
     mockMvc.perform(get(path)).andExpect(status().isForbidden());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/trade-routes", "/trade-routes/routes", "/trade-routes/code/R7KQ2M9XPD"})
+  void whileNobodyKnowsTheSwitchAPageShowsTheOutage(String path) throws Exception {
+    featureState.evict();
+    when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
+        .thenThrow(new BackendServiceException("down", null, 503));
+
+    mockMvc
+        .perform(get(path).locale(Locale.GERMAN))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .doesNotContain("nicht eingeschaltet", "id=\"route-"));
   }
 
   private void switched(boolean on) {

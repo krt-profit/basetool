@@ -19,11 +19,12 @@
 
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedAnswer;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.TradeRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
@@ -45,7 +46,7 @@ public class TradeRouteFeatureState {
   }
 
   /**
-   * Tells whether the entries of the route tool are shown.
+   * Tells whether other pages offer the route tool. A failed read hides it.
    *
    * @return {@code true} while the backend says the tool is on
    */
@@ -55,28 +56,36 @@ public class TradeRouteFeatureState {
   }
 
   /**
-   * Tells whether the pages of the route tool are closed.
+   * Tells whether the pages of the route tool open.
    *
-   * @return {@code true} while the backend says the tool is off, {@code false} when it is on or
-   *     could not be asked
+   * @return {@code true} while the backend says the tool is on
+   * @throws BackendServiceException when nobody knows, which is an outage and no switched-off tool
    */
-  public boolean switchedOff() {
-    TradeRouteStateResponse state = tool.current();
-    return state != null && !state.enabled();
+  boolean isOn() {
+    return known().enabled();
   }
 
   /**
    * Tells how many saved routes a member may have.
    *
-   * @return the limit, or {@code null} when the backend could not be asked
+   * @return the limit
+   * @throws BackendServiceException when the state cannot be read
    */
-  public @Nullable Integer savedRouteLimit() {
-    TradeRouteStateResponse state = tool.current();
-    return state == null ? null : state.savedRouteLimit();
+  public int savedRouteLimit() {
+    return known().savedRouteLimit();
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */
   public void evict() {
     tool.evict();
+  }
+
+  private @NotNull TradeRouteStateResponse known() {
+    TradeRouteStateResponse state = tool.read();
+    if (state == null) {
+      throw new BackendServiceException(
+          "The trade route state came without a body", null, HttpStatus.BAD_GATEWAY.value());
+    }
+    return state;
   }
 }

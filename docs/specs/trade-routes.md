@@ -3363,10 +3363,12 @@ itself
   `404 TRADE_ROUTES_DISABLED`: route jobs, saved, shared, unit and mission routes, stop ratings,
   flights and the history, web and exchange (REQ-TXCH-001). One guard before every controller of the
   module decides this, so a new endpoint is closed unless it is marked to answer.
-- The web pages have the same guard before every controller of their domain. It closes them only when
-  the backend says that the tool is off; while the switch cannot be read, the backend's guard
-  decides. The web app remembers the answer for 30 seconds, so a flip reaches every running copy
-  within that time.
+- The web pages have the same guard before every controller of their domain. The web app remembers the
+  switch for 30 seconds, so a flip reaches every running copy within that time, and a remembered
+  switch keeps answering through an outage.
+- While the switch is neither remembered nor readable, every page of the tool answers with the outage
+  page, never with "nicht eingeschaltet" and never with an empty planner; the navigation hides the
+  tool.
 - The navigation group "Handel" shows none of the route tool's pages, the quick access included;
   the mission page shows no tab "Routen"; no running-flight bar shows.
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
