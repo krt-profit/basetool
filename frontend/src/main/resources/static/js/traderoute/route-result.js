@@ -40,6 +40,7 @@ import { warningsOf } from '/js/traderoute/route-warnings.js';
  * @property {string} key the name of its text
  * @property {'btn--cta' | 'btn-outline' | 'btn-ghost'} kind how it looks
  * @property {boolean} [disabled] whether it cannot be pressed now
+ * @property {string} [reason] why it cannot be pressed
  */
 
 /** The figure each objective is about. */
@@ -204,10 +205,10 @@ export function routeCard(source, buttons, tab = null) {
             ships.length > 1 ? routeText('convoy', ships.length) : shipLabel(source, 0)
         }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p>${driveVersions(ships)}</div>
         <div class="route-actions">${buttons.map(
-            ({ id, key, kind, disabled }) =>
+            ({ id, key, kind, disabled, reason }) =>
                 krtHtml`<button type="button" class="btn ${kind}" data-route-action="${id}"${
                     disabled ? krtHtml` disabled` : ''
-                }>${routeText(key)}</button>`,
+                }${reason ? krtHtml` title="${reason}"` : ''}>${routeText(key)}</button>`,
         )}</div></div>
         ${editing?.bar}
         ${job.result ? refusalBox(job.result) : ''}

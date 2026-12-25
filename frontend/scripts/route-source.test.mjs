@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { job, load, route, stop } from './route-harness.mjs';
+import { job, LIMITS, load, route, stop } from './route-harness.mjs';
 
 const { RouteHistory, draftOf, plannerButtons, readWork, storeWork, updateSource, workOf } = load(
     ['route-source'],
@@ -90,7 +90,7 @@ function opened(source, { edit = false } = {}) {
 }
 
 const named = (work) =>
-    plannerButtons(work).map(({ key, kind, disabled }) =>
+    plannerButtons(work, LIMITS.searchStops).map(({ key, kind, disabled }) =>
         [key, kind === 'btn--cta' ? 'cta' : '', disabled ? 'off' : ''].filter(Boolean).join(' '),
     );
 
@@ -101,9 +101,27 @@ test('each source offers its own actions before an edit', () => {
         'action.share',
         'action.unit',
         'action.searchAgain',
+        'action.optimise',
     ]);
     assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.unit']);
     assert.deepEqual(named(opened(UNIT)), ['action.saveOwn cta', 'action.share']);
+});
+
+test('a saved route is searched around its fixed stops only while one is free and few enough', () => {
+    const optimise = (stops) => {
+        const work = opened(SAVED);
+        work.job = job([route(stops)]);
+        return plannerButtons(work, 3).find(({ id }) => id === 'optimise');
+    };
+    const pinned = (id) => stop(id, [], { pinned: true });
+
+    assert.equal(optimise([pinned('a'), stop('b', []), pinned('c')]).disabled, false);
+    const fixed = optimise([pinned('a'), pinned('b')]);
+    assert.equal(fixed.disabled, true);
+    assert.match(fixed.reason, /optimise\.fixed/);
+    const long = optimise(['a', 'b', 'c', 'd'].map((id) => stop(id, [])));
+    assert.equal(long.disabled, true);
+    assert.match(long.reason, /optimise\.long<3/);
 });
 
 test('an edited unit route is updated by who may manage it and saved anew by everyone', () => {

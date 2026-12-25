@@ -173,6 +173,23 @@ test('after a reload the member can start an aborted search again', async () => 
         answers: { [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }) },
     });
     await page.press('[data-route-retry]');
+test('an opened saved route is searched around its fixed stops', async () => {
+    const page = await planner({
+        data: { savedRoute: 'r1' },
+        answers: {
+            'POST /api/proxy/trade-routes/saved/r1/open': () => ({
+                status: 202,
+                body: { job: found('open', { result: { routes: [SHOWN] } }), route: SAVED },
+            }),
+            [`POST ${JOBS}/optimise`]: () => ({ status: 202, body: found('better') }),
+        },
+    });
+    await page.press('[data-route-action="optimise"]');
+
+    const { edit } = page.asked(`POST ${JOBS}/optimise`)[0].payload;
+    assert.deepEqual(edit.base, { jobId: 'open', routeIndex: 0 });
+});
+
 
     assert.equal(page.asked(`POST ${JOBS}/search`)[0].payload.maxStops, 3);
     assert.equal(page.kept().job.id, 'new');

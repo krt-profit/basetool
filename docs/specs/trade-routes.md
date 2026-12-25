@@ -2534,8 +2534,8 @@ in both message bundles. Phone means up to 768 px.
 #### REQ-TRADE-110 — An opened route's actions follow its source
 
 - **Saved:** CTA Losfliegen, Teilen, Für Einheit, "Mit diesen Einstellungen neu suchen" and "Mit
-  festen Stopps optimieren"; after an edit CTA "Gespeicherte Route aktualisieren" and "Als neue
-  speichern".
+  festen Stopps optimieren", which works like "Rest optimieren" (REQ-TRADE-058) and is disabled for
+  the same reasons; after an edit CTA "Gespeicherte Route aktualisieren" and "Als neue speichern".
 - **Unit:** CTA Losfliegen, "Als meine Route speichern", "Mit meinem Schiff berechnen", "Im Planer
   bearbeiten" and Teilen; after an edit CTA "Einheitsroute aktualisieren" for whoever may manage the
   entry, "Als neue Einheitsroute speichern" and "Als meine Route speichern" for everyone.

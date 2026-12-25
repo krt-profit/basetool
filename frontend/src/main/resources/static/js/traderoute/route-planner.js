@@ -158,7 +158,7 @@ export class RoutePlanner {
         this.view = new RouteView(parts, choices, work, {
             fetch: ports.fetch,
             keepWork: ports.keepWork,
-            buttons: plannerButtons,
+            buttons: (shown) => plannerButtons(shown, choices.limits.searchStops),
             onAction: (action) => this.act(action),
             follow: ports.follow,
             ratings: ports.ratings,
@@ -277,6 +277,7 @@ export class RoutePlanner {
         if (action === 'share') this.ports.share(this.view);
         if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
+        if (action === 'optimise') this.editor.act(action);
     }
 
     /**

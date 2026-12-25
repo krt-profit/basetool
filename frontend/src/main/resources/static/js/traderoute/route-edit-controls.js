@@ -113,6 +113,18 @@ export function editedStatus(history, { job }) {
 }
 
 /**
+ * Tells why the free stops of a route cannot be searched (REQ-TRADE-058).
+ *
+ * @param {Route} route the route
+ * @param {number} searchStops the most stops a search plans
+ * @returns {string | undefined} the reason, or undefined when they can
+ */
+export function searchObstacle(route, searchStops) {
+    if ((route.stops ?? []).length > searchStops) return routeText('optimise.long', searchStops);
+    return editStops(route).every(({ pinned }) => pinned) ? routeText('optimise.fixed') : undefined;
+}
+
+/**
  * Renders the pin bar.
  *
  * @param {Route} route the route
@@ -123,11 +135,7 @@ function pinBar(route, { locked, searchStops }) {
     const stops = editStops(route);
     const fixed = stops.filter(({ pinned }) => pinned).length;
     const long = (route.stops ?? []).length > searchStops;
-    const reason = long
-        ? routeText('optimise.long', searchStops)
-        : fixed === stops.length
-          ? routeText('optimise.fixed')
-          : undefined;
+    const reason = searchObstacle(route, searchStops);
     return krtHtml`<div class="route-bar" data-testid="route-pins"><span>${routeText(
         'pins',
         fixed,
