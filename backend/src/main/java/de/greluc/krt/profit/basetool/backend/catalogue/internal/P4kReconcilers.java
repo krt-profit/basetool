@@ -77,9 +77,9 @@ class P4kReconcilers {
    * blueprints and their pools (REQ-P4K-106), then the paints and the ship loadouts (REQ-P4K-040,
    * REQ-P4K-041), the starmap tree and its UEX links when the catalogue lists starmap objects
    * (REQ-P4K-034, REQ-P4K-035), then the storage places against the registrations when it states
-   * them completely (REQ-P4K-088), the shops with their item lists and terminal links when it lists
-   * shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089, REQ-P4K-090), then the
-   * contracts and contract scenarios (REQ-P4K-109).
+   * them completely (REQ-P4K-088), the shops with their item lists and terminal links
+   * (REQ-P4K-042…044), and the reputation records (REQ-P4K-089, REQ-P4K-090), then the contracts
+   * and contract scenarios (REQ-P4K-109).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -112,8 +112,7 @@ class P4kReconcilers {
     blueprintCategoryReconciler.reconcile(catalogue.blueprintCategories(), context);
     final int ingredientsResolved = blueprintReconciler.reconcile(catalogue, types, context);
     blueprintPoolReconciler.reconcile(catalogue.blueprintPools(), context);
-    paintReconciler.reconcile(
-        catalogue.paints(), catalogue.head().isComplete(P4kCatalogue.PAINTS), context);
+    paintReconciler.reconcile(catalogue, context);
     loadoutReconciler.reconcile(loadouts, catalogue, context);
     if (context.isApply()) {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));
@@ -131,12 +130,10 @@ class P4kReconcilers {
             context);
       }
     }
-    if (!catalogue.shops().isEmpty()) {
-      shopLinker.link(
-          shopReconciler.reconcile(catalogue.shops(), context),
-          catalogue.starmapObjects(),
-          context);
-    }
+    shopLinker.link(
+        shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),
+        catalogue.starmapObjects(),
+        context);
     reputationReconciler.reconcile(
         catalogue.reputation(), catalogue.head().isComplete(P4kCatalogue.EARNED_SCOPES), context);
     contractReconciler.reconcile(catalogue.contracts().contracts(), context);

@@ -121,6 +121,7 @@ final class P4kReducedShipCargo {
   private static Facts facts(@NotNull JsonNode row) {
     JsonNode cargo = P4kReducedCells.field(row, "cargo");
     boolean installedComplete = Boolean.TRUE.equals(P4kReducedCells.bool(cargo.get("scuComplete")));
+    P4kSourced<Double> installed = P4kReducedCells.sourcedNumber(cargo.get("scu"));
     Long ship = P4kReducedCells.whole(row.get("shipRecordIndex"));
     List<JsonNode> rows = P4kReducedCells.list(cargo.get("mounts"));
     List<P4kCargoMount> mounts = new ArrayList<>(rows.size());
@@ -146,9 +147,7 @@ final class P4kReducedShipCargo {
         role(cargo.path("freight")),
         new P4kShipCargo(
             freightComplete,
-            installedComplete
-                ? P4kReducedCells.sourcedNumber(cargo.get("scu"))
-                : P4kSourced.absent(),
+            installedComplete || installed.value() == null ? installed : P4kSourced.absent(),
             role(cargo.path("crafting")),
             role(cargo.path("mining")),
             mounts),

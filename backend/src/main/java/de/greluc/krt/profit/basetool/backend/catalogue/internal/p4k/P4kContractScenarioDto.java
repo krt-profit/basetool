@@ -32,29 +32,15 @@ import org.jetbrains.annotations.Nullable;
  * @param className the Record name, e.g. {@code RoX_ScenarioProgress}
  * @param recordPath the record path without {@code .xml}
  * @param identityOrigin the origin of the GUID, the class name and the record path
- * @param factionTiers the reward tiers per faction, in the catalogue's order; {@code null} when the
- *     catalogue states no list
+ * @param factionTiers the reward tiers per faction, in the catalogue's order
  */
 public record P4kContractScenarioDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
     @NotNull P4kValueOrigin identityOrigin,
-    @Nullable List<FactionTiers> factionTiers)
+    @NotNull P4kSourced<List<FactionTiers>> factionTiers)
     implements P4kRecord {
-
-  /**
-   * Copies the list.
-   *
-   * @param guid the Record GUID
-   * @param className the Record name
-   * @param recordPath the record path
-   * @param identityOrigin the identity's origin
-   * @param factionTiers the reward tiers per faction, or {@code null}
-   */
-  public P4kContractScenarioDto {
-    factionTiers = factionTiers == null ? null : List.copyOf(factionTiers);
-  }
 
   /**
    * Returns no name: a scenario has none.

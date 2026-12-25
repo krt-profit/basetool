@@ -20,7 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -135,6 +138,38 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
         && Objects.equals(
             P4kMatchKeys.fold(ownItem.subType().value()), P4kMatchKeys.fold(item.subType().value()))
         && Objects.equals(ownItem.size().value(), item.size().value());
+  }
+
+  /**
+   * Pairs a covering row with the origin of the facts that let it {@linkplain #covers cover} an
+   * item: the name, type, sub-type and size of both records (REQ-P4K-085).
+   *
+   * @param guid the covered item's GUID
+   * @param row the covering row
+   * @return the row with the strictest origin of those facts
+   */
+  @NotNull
+  P4kSourced<GameItem> covering(@NotNull UUID guid, @NotNull GameItem row) {
+    UUID owner = owner(row);
+    return P4kSourced.of(
+        row,
+        coverOrigin(records.get(guid)).and(coverOrigin(owner == null ? null : records.get(owner))));
+  }
+
+  /**
+   * Returns the strictest origin of the facts the coverage compares of one record.
+   *
+   * @param item the record, or {@code null}
+   * @return the origin, {@link P4kValueOrigin#ENCRYPTED} without a record
+   */
+  @NotNull
+  private static P4kValueOrigin coverOrigin(@Nullable P4kItemDto item) {
+    return item == null
+        ? P4kValueOrigin.ENCRYPTED
+        : P4kLocalisedText.originOf(item.name())
+            .and(item.type().origin())
+            .and(item.subType().origin())
+            .and(item.size().origin());
   }
 
   /**

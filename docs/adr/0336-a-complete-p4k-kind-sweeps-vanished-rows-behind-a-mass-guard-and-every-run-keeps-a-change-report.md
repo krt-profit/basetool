@@ -4,6 +4,7 @@
   join the sweep with their areas). Amendment 1 (2026-12-18): a later complete run replaces a
   kind's `UNMATCHED` report rows. Amendment 2 (2026-12-23): the mass guard covers the tables of item
   values. Amendment 3 (2026-12-23): a held run does not raise the number the guard measures against.
+  Amendment 4 (2026-12-23): the guard covers the loadout trees and link rows too.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-011…016), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -149,3 +150,23 @@ rows without the box.
 
 **Consequences.** The guard gets stricter only while a hold stands. An admin who neither ticks the box
 nor uploads a catalogue that removes less keeps being asked.
+
+## Amendment 4 (2026-12-23) — the mass guard covers the loadout trees and the link rows
+
+**Context.** The loadout trees of ships and items, the ships of a paint, the items of a shop and the
+ship variants are written by the import alone, like the tables of Amendment 2, and a run removed any
+number of them unseen.
+
+**Decision.** Each of them is guarded and reported like a table of item values, under the kind it
+belongs to. A loadout counts as one tree, however many ports it has. A tree the run keeps
+unconfirmed loses the origins of its ports and its digest: the digest covers the origins, so
+without it the next APPLY that lists the loadout writes the tree and its origins again. What
+Amendment 3 says of items that are not complete holds for the owner of each table: the paints, the
+shops and the ships.
+
+Rows that outlive a stamped owner — item values, fire modes and the item rows of a shop — do not count,
+neither for the share nor as rows a run must judge. The guard of the owners' kind decided on
+that removal, and no later run could judge the rows, so they would keep a hold standing for good.
+
+**Consequences.** An export that covers only some loadouts (selection `shipAndVehicleRoots`) hides
+the item trees from the public exchange until one that covers all of them is applied.

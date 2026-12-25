@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
  *     none
  * @param tiers every tier in stored order; {@code null} when the file has none
  * @param defaultAvailable whether a player has the blueprint by default
- * @param dismantle the dismantle process and the tier the produced item returns, or {@code null}
+ * @param dismantle the dismantle process and the tier the produced item returns
  */
 public record P4kBlueprintDto(
     @Nullable String guid,
@@ -56,7 +56,7 @@ public record P4kBlueprintDto(
     @Nullable List<Ingredient> ingredients,
     @Nullable List<Tier> tiers,
     @NotNull P4kSourced<Boolean> defaultAvailable,
-    @Nullable Dismantle dismantle)
+    @NotNull P4kSourced<Dismantle> dismantle)
     implements P4kRecord {
 
   /**
@@ -74,12 +74,15 @@ public record P4kBlueprintDto(
    * @param mandatory the mandatory cost, or {@code null}
    * @param optional the optional costs in stored order, or {@code null}
    * @param origin the strictest origin of every sourced cell of the tier (REQ-P4K-085)
+   * @param costsReadable whether the catalogue gives every cost of the tier with every cell of it
+   *     (REQ-P4K-003)
    */
   public record Tier(
       @NotNull P4kSourced<Integer> craftTimeSeconds,
       @Nullable CostLine mandatory,
       @Nullable List<CostLine> optional,
-      @NotNull P4kValueOrigin origin) {}
+      @NotNull P4kValueOrigin origin,
+      boolean costsReadable) {}
 
   /**
    * One cost line of a tier: a selection, a resource line or an item line.
@@ -155,8 +158,6 @@ public record P4kBlueprintDto(
    *
    * @param processGuid the {@code dismantleProcesses} GUID
    * @param tierIndex the index into {@code tiers} of the tier the produced item returns
-   * @param origin the origin of the link (REQ-P4K-085)
    */
-  public record Dismantle(
-      @Nullable String processGuid, @Nullable Integer tierIndex, @NotNull P4kValueOrigin origin) {}
+  public record Dismantle(@Nullable String processGuid, @Nullable Integer tierIndex) {}
 }

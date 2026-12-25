@@ -71,7 +71,7 @@ class P4kLinkValueOriginReaderTest {
     P4kPaintDto paint = paint(read(P4kTestCatalogues.reducedTree()));
 
     assertThat(paint.itemOrigin()).isEqualTo(UNENCRYPTED);
-    assertThat(paint.shipGuids())
+    assertThat(Objects.requireNonNull(paint.shipGuids().value()))
         .containsExactly(
             new P4kSourced<>("204a6ce4-1634-4f87-9955-04c70e44c8af", ENCRYPTED),
             new P4kSourced<>("8f262a17-633f-43d8-8689-ff345d723b24", ENCRYPTED),
@@ -91,7 +91,7 @@ class P4kLinkValueOriginReaderTest {
     P4kPaintDto paint = paint(read(root));
 
     assertThat(paint.itemOrigin()).isEqualTo(ENCRYPTED);
-    assertThat(Objects.requireNonNull(paint.shipGuids()))
+    assertThat(Objects.requireNonNull(paint.shipGuids().value()))
         .extracting(P4kSourced::origin)
         .containsExactly(ENCRYPTED, UNENCRYPTED, ENCRYPTED);
   }
@@ -108,7 +108,7 @@ class P4kLinkValueOriginReaderTest {
             .findFirst()
             .orElseThrow();
 
-    assertThat(Objects.requireNonNull(shop.itemGuids()))
+    assertThat(Objects.requireNonNull(shop.itemGuids().value()))
         .containsExactly(
             new P4kSourced<>("6d14787a-8e7d-4595-b80c-ae6f85450b79", ENCRYPTED),
             new P4kSourced<>("d86099d1-e57e-4e73-b966-534c9410f04e", ENCRYPTED),

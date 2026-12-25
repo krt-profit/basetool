@@ -93,7 +93,7 @@ public final class P4kImportReport {
   /** The mutable counts per kind. */
   private final Map<P4kKind, Tally> tallies = new EnumMap<>(P4kKind.class);
 
-  /** What the run did with the tables of item values, in run order. */
+  /** What the run did with the guarded tables, in run order. */
   private final List<P4kImportResultDto.Sweep> tableSweeps = new ArrayList<>();
 
   /** The holds of earlier runs this one leaves standing. */
@@ -159,6 +159,23 @@ public final class P4kImportReport {
    */
   public void covered(@NotNull P4kKind kind, @NotNull P4kRecord record) {
     add(row(kind, record, P4kChangeType.COVERED));
+  }
+
+  /**
+   * Records a blueprint of a covered item that differs from the item's other blueprints
+   * (REQ-P4K-028).
+   *
+   * @param record the blueprint record
+   * @param itemName the covering item's name, or {@code null}
+   * @param rivals the keys of the differing blueprints
+   */
+  void blueprintConflict(
+      @NotNull P4kRecord record, @Nullable String itemName, @NotNull List<String> rivals) {
+    P4kImportChange change = row(P4kKind.BLUEPRINT, record, P4kChangeType.BLUEPRINT_CONFLICT);
+    change.setFieldName(P4kBlueprintValues.OUTPUT_ITEM);
+    change.setOldValue(shorten(itemName));
+    change.setNewValue(shorten(String.join(", ", rivals)));
+    add(change);
   }
 
   /**
@@ -302,15 +319,17 @@ public final class P4kImportReport {
   }
 
   /**
-   * Records what the run did with the rows of a table of item values whose item no longer states
-   * one, and a report row when it kept them (REQ-P4K-119).
+   * Records what the run did with the rows of a kind's table the catalogue no longer supports, and
+   * a report row when it kept them (REQ-P4K-012).
    *
-   * @param dataset the completeness key of the table
+   * @param kind the kind the table belongs to
+   * @param dataset the table's name in the report
    * @param outcome whether the rows were removed or why they were kept
    * @param base the table's rows the share is taken of
    * @param toRemove the rows the run removes, or would have removed
    */
   void sweepTable(
+      @NotNull P4kKind kind,
       @NotNull String dataset,
       @NotNull P4kSweepOutcome outcome,
       P4kMassGuard.@NotNull Base base,
@@ -318,8 +337,8 @@ public final class P4kImportReport {
     int removed = outcome == P4kSweepOutcome.SWEPT ? toRemove : 0;
     tableSweeps.add(
         new P4kImportResultDto.Sweep(
-            P4kKind.ITEM, dataset, outcome, base.rows(), toRemove, removed, 0, stored(base)));
-    addSkippedSweep(P4kKind.ITEM, dataset, outcome, base, toRemove);
+            kind, dataset, outcome, base.rows(), toRemove, removed, 0, stored(base)));
+    addSkippedSweep(kind, dataset, outcome, base, toRemove);
   }
 
   /**
@@ -358,7 +377,7 @@ public final class P4kImportReport {
    * Adds the report row of a skipped sweep; it names a base that counts fewer rows than are stored.
    *
    * @param kind the kind
-   * @param dataset the completeness key of a table, {@code null} for the kind itself
+   * @param dataset the name of a table, {@code null} for the kind itself
    * @param outcome the outcome; a sweep that ran has no row
    * @param base the rows the share is taken of
    * @param toRemove the rows it would have stamped or removed
@@ -396,7 +415,7 @@ public final class P4kImportReport {
   }
 
   /**
-   * Returns what the run did with the tables of item values.
+   * Returns what the run did with the guarded tables.
    *
    * @return the sweep results in run order
    */

@@ -27,8 +27,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -144,9 +146,99 @@ final class P4kReducedCells {
    */
   @NotNull
   static P4kSourced<Double> sourcedNumberIn(@Nullable JsonNode container, @NotNull String name) {
-    return value(container).isMissingNode()
-        ? P4kSourced.missing(gap(container))
-        : sourcedNumber(child(container, name)).and(origin(container));
+    return sourcedIn(container, name, P4kReducedCells::sourcedNumber).and(origin(container));
+  }
+
+  /**
+   * Reads a field of a container that may hold none.
+   *
+   * @param container the container's node, or {@code null}
+   * @param name the field
+   * @param reader reads the field's node
+   * @param <T> the value type
+   * @return the field's value with its own origin; the gap of the container when it holds no object
+   */
+  @NotNull
+  static <T> P4kSourced<T> sourcedIn(
+      @Nullable JsonNode container,
+      @NotNull String name,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return value(container).isObject()
+        ? reader.apply(child(container, name))
+        : P4kSourced.missing(gap(container));
+  }
+
+  /**
+   * Reads a field of a plain row with the origin the row's {@code fieldOrigins} map states for it.
+   *
+   * @param row the row
+   * @param field the field
+   * @param reader reads the field's node
+   * @param <T> the value type
+   * @return the value with its origin; without one, the field's gap
+   */
+  @NotNull
+  static <T> P4kSourced<T> sourcedField(
+      @NotNull JsonNode row,
+      @NotNull String field,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    P4kSourced<T> read = reader.apply(row.path(field));
+    return read.value() == null
+        ? read
+        : new P4kSourced<>(read.value(), fieldOrigin(row, "/" + field));
+  }
+
+  /**
+   * Reads a list whose entries only tell together what the source states.
+   *
+   * @param node the node, or {@code null}
+   * @param reader reads an entry as stored, {@code null} for one that holds no value
+   * @param <T> the entry type
+   * @return the entries in stored order with the strictest origin of the list; {@link
+   *     P4kGap#UNREADABLE} when a cell inside cannot be read, and the node's gap when it holds no
+   *     list
+   */
+  @NotNull
+  static <T> P4kSourced<List<T>> sourcedList(
+      @Nullable JsonNode node, @NotNull Function<JsonNode, @Nullable T> reader) {
+    if (!value(node).isArray()) {
+      return P4kSourced.missing(gap(node));
+    }
+    return unreadable(node, "").isEmpty()
+        ? new P4kSourced<>(elements(node).stream().<T>map(reader).toList(), strictest(node))
+        : P4kSourced.missing(P4kGap.UNREADABLE);
+  }
+
+  /**
+   * Reads a list of record links.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUIDs in stored order, a dangling link read as {@code null}, as {@link
+   *     #sourcedList} reads a list; a link whose text is no GUID makes the list unreadable
+   */
+  @NotNull
+  static P4kSourced<List<String>> sourcedLinks(@Nullable JsonNode node) {
+    P4kSourced<List<String>> links = sourcedList(node, P4kReducedCells::link);
+    return links.value() != null && elements(node).stream().anyMatch(P4kReducedCells::isBrokenLink)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : links;
+  }
+
+  /**
+   * Reads a list of GUID texts as a whole.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUIDs in stored order, as {@link #sourcedList} reads a list; an entry that is no
+   *     GUID makes the list unreadable
+   */
+  @NotNull
+  static P4kSourced<List<String>> sourcedGuidList(@Nullable JsonNode node) {
+    return sourcedList(node, P4kReducedCells::guid)
+        .map(guids -> guids.stream().anyMatch(Objects::isNull) ? null : guids);
+  }
+
+  private static boolean isBrokenLink(@NotNull JsonNode node) {
+    return text(linkGuid(node)) != null && link(node) == null;
   }
 
   /**
@@ -324,6 +416,18 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads a GUID with its origin.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUID as the catalogue writes it and the origin of its cell; {@link
+   *     P4kGap#UNREADABLE} for a text that is no GUID
+   */
+  @NotNull
+  static P4kSourced<String> sourcedGuid(@Nullable JsonNode node) {
+    return sourcedText(node).map(P4kReducedCells::guidText);
+  }
+
+  /**
    * Reads the text id of a localised value, {@code {type: localized, reference: <id>}}, with the
    * origin of its cell.
    *
@@ -385,20 +489,17 @@ final class P4kReducedCells {
   }
 
   /**
-   * Reads an array of texts, each element with the origin of its own cell.
+   * Reads an array of GUIDs, each element with the origin of its own cell.
    *
    * @param node the node, or {@code null}
-   * @return the texts in stored order, a non-text element read as the absent value; {@code null}
-   *     when the value is no array
+   * @return the GUIDs in stored order, each element as {@link #sourcedGuid} reads it
    */
-  @Nullable
-  static List<P4kSourced<String>> sourcedTexts(@Nullable JsonNode node) {
-    if (!value(node).isArray()) {
-      return null;
-    }
-    List<P4kSourced<String>> out = new ArrayList<>();
-    elements(node).forEach(element -> out.add(sourcedText(element)));
-    return out;
+  @NotNull
+  static P4kSourced<List<P4kSourced<String>>> sourcedGuids(@Nullable JsonNode node) {
+    return value(node).isArray()
+        ? new P4kSourced<>(
+            elements(node).stream().map(P4kReducedCells::sourcedGuid).toList(), strictest(node))
+        : P4kSourced.missing(gap(node));
   }
 
   /**
@@ -423,7 +524,7 @@ final class P4kReducedCells {
   static P4kSourced<String> sourcedLink(@Nullable JsonNode node) {
     JsonNode guid = linkGuid(node);
     if (guid != null) {
-      return sourced(text(guid), guid).map(P4kReducedCells::guidText);
+      return sourcedGuid(guid);
     }
     return value(node).isObject() ? P4kSourced.absent() : P4kSourced.missing(gap(node));
   }
@@ -698,23 +799,6 @@ final class P4kReducedCells {
         .filter(tag -> !tag.isEmpty())
         .distinct()
         .toList();
-  }
-
-  /**
-   * Reads an array of record links.
-   *
-   * @param node the node, or {@code null}
-   * @return the GUIDs in stored order, an element {@link #link} reads none from as {@code null};
-   *     {@code null} when the value is no array
-   */
-  @Nullable
-  static List<String> links(@Nullable JsonNode node) {
-    if (!value(node).isArray()) {
-      return null;
-    }
-    List<String> out = new ArrayList<>();
-    list(node).forEach(element -> out.add(link(element)));
-    return out;
   }
 
   /**

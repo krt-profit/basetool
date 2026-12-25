@@ -59,3 +59,15 @@ catalogue also holds `blueprintPools`, `qualityDistributions`, `qualityQuantizat
 Point 6 no longer covers `blueprintPools`: the import stores them with their slots, total weight
 and reward sources as the kind `BLUEPRINT_POOL` (REQ-P4K-106). `qualityDistributions`,
 `qualityQuantizations` and `crafters` stay unimported.
+
+## Amendment 2 (2026-12-24) — a blueprint of a covered item goes to the covering item
+
+Point 4 left out a blueprint whose produced item has no row because another item's row covers it
+(REQ-P4K-054). In the LIVE export these are 42 blueprints: 34 items lost their only blueprint, 7
+repeat the item's own and 1 differs from it. The owner decided: the 34 are linked to the covering
+item, the 7 are left out as duplicates, and the differing one is reported as a conflict with both
+blueprints named (REQ-P4K-028). A blueprint the item already has always wins, and the result does
+not depend on the order of the catalogue.
+
+Rejected: linking every blueprint, which gives one item two recipes without saying so, and giving
+the covered records rows of their own, which brings the duplicate items back.

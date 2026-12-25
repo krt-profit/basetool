@@ -183,4 +183,10 @@ public class GameFaction extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  @Override
+  public void withdrawP4kOrigins() {
+    P4kKeyedRow.super.withdrawP4kOrigins();
+    friendlyFire.replaceAll(entry -> entry.withP4kValueOrigin(null));
+  }
 }

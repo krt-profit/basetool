@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
@@ -77,7 +76,8 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
         items,
         records,
         context,
-        context.isApply() ? storedDigests(digestRepository) : Map.of(),
+        storedDigests(digestRepository),
+        portRepository.findShipTypeIds(),
         entityManager,
         texts);
     this.portRepository = portRepository;
@@ -192,13 +192,19 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
   @Override
   void deleteTrees(@NotNull List<UUID> ownerIds) {
     portRepository.deleteTrees(ownerIds);
-    digestRepository.deleteDigests(ownerIds);
+    deleteDigests(ownerIds);
   }
 
   @Override
-  void deleteTreesExcept(@NotNull Set<UUID> kept) {
-    portRepository.deleteTreesExcept(kept);
-    digestRepository.deleteDigestsExcept(kept);
+  void deleteDigests(@NotNull List<UUID> ownerIds) {
+    digestRepository.deleteDigests(ownerIds);
+  }
+
+  @NotNull
+  @Override
+  P4kRowAttestations attestations(@NotNull EntityManager entityManager) {
+    return new P4kRowAttestations(
+        entityManager, ShipTypeLoadoutPort.class, "shipTypeId", PORT_ORIGINS);
   }
 
   @Override

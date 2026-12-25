@@ -80,13 +80,21 @@ class P4kReducedRowKeysTest {
     "definitions.starmapTypes,guid,starmapObjects",
     "placements.starmapPlacements,objectGuid,starmapObjects",
     "definitions.blueprints,guid,blueprints",
+    "definitions.blueprints,recordIndex,blueprints",
+    "configurations.blueprintTiers,blueprint.recordIndex,blueprints",
+    "projections.blueprintPresentation,blueprint.recordIndex,blueprints",
     "definitions.blueprintCategories,guid,blueprintCategories",
     "configurations.cargoLoadingGlobals,guid,cargoLoadingRules",
     "configurations.shopCommodityGlobals,guid,cargoLoadingRules",
     "definitions.resourceTypes,guid,resourceTypes",
     "shops,key,shops",
+    "paints,itemGuid,paints",
     "definitions.blueprintPools,guid,blueprintPools",
+    "projections.blueprintPoolWeights,pool.guid,blueprintPools",
+    "declarations.blueprintRewardSources,pool.guid,blueprintPools",
     "projections.contracts,guid,contracts",
+    "projections.contracts,guid,earnedScopes",
+    "projections.missionTitles,contract,contracts",
     "contractScenarios,guid,contractScenarios",
     "definitions.factions,guid,factions",
     "definitions.factionReputations,guid,factionReputations",
@@ -138,16 +146,35 @@ class P4kReducedRowKeysTest {
                 P4kKind.ITEM, P4kReducedItemStats.Paths.RESISTANCE_MACROS, "source.guid", 1));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"", "1-2-3-4-5", "Aurora"})
+  void aTextThatIsNoGuid_namesNoPaintContractFactionOrPool(@NotNull String text) {
+    ObjectNode pool = row();
+    pool.putObject("pool").put("guid", text);
+    keys.accept(P4kReducedListings.PAINTS, row().put("itemGuid", text));
+    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", text).put("debugName", "Haul"));
+    keys.accept(
+        P4kReducedGameFactions.FACTIONS, row().put("guid", text).put("className", "Hurston"));
+    keys.accept(P4kReducedBlueprintPools.WEIGHTS, pool);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactlyInAnyOrder(
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedListings.PAINTS, "itemGuid", 1),
+            new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 1),
+            new P4kUnreadKey(P4kKind.GAME_FACTION, P4kReducedGameFactions.FACTIONS, "guid", 1),
+            new P4kUnreadKey(
+                P4kKind.BLUEPRINT_POOL, P4kReducedBlueprintPools.WEIGHTS, "pool.guid", 1));
+  }
+
   @Test
   void aSubContractWithoutAReadableGuid_isNotTakenForItsContract() {
-    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", GUID));
+    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", GUID).put("debugName", "Haul"));
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
-    ObjectNode sub = row().put("guid", GUID);
+    ObjectNode sub = row().put("guid", GUID).put("debugName", "Haul");
     sub.set("subContractGuid", P4kCells.withState("unreadable"));
 
     keys.accept(P4kReducedContracts.CONTRACTS, sub);
-    keys.accept(
-        P4kReducedContracts.CONTRACTS, row().put("guid", GUID).put("subContractGuid", "no-guid"));
+    keys.accept(P4kReducedContracts.CONTRACTS, sub.deepCopy().put("subContractGuid", "no-guid"));
 
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .containsExactly(

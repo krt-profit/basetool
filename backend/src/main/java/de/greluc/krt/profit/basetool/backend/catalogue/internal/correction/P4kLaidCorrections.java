@@ -168,12 +168,25 @@ final class P4kLaidCorrections {
     applied.stream()
         .filter(correction ->
             !P4kUnreadStats.settled(corrected(), corrections, correction.path().place())
-                || !kept.holds(correction.path(), corrected))
+                || !kept.holds(correction.path(), corrected)
+                || leavesListUnread(correction))
         .forEach(unfit::add);
     if (unfit.isEmpty()) {
       lists.forEach(list -> unfit.addAll(refused(list)));
     }
     return unfit;
+  }
+
+  /**
+   * Tells whether a corrected entry lies in a list another entry leaves unread, which the run keeps
+   * as stored.
+   *
+   * @param correction the correction
+   * @return {@code true} when an entry of its list cannot be read
+   */
+  private boolean leavesListUnread(@NotNull P4kPlannedCorrection correction) {
+    return correction.index() != null
+        && P4kRecordPaths.hasUnreadEntry(corrected, correction.path());
   }
 
   /**

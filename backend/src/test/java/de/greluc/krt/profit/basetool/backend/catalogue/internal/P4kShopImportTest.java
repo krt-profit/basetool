@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -169,7 +170,7 @@ class P4kShopImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
     P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT).removeAll();
 
-    runs.apply(P4kTestCatalogues.bytes(root), false);
+    runs.apply(P4kTestCatalogues.bytes(root), false, true);
 
     assertThat(availableAt(shield)).isEmpty();
     assertThat(shop(P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT)).hasItemList())
@@ -190,15 +191,48 @@ class P4kShopImportTest {
   }
 
   @Test
+  void aCatalogueWithoutShops_keepsTheShopsAndTheirLists_andWithdrawsTheirOrigins() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    final UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
+    final int shops = shopRepository.findAll().size();
+    assertThat(availableAt(shield)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(shop(dumpers).getP4kValueOrigins()).isNotEqualTo(P4kValueOrigins.NONE);
+    assertThat(shopItemRepository.findAll())
+        .isNotEmpty()
+        .allSatisfy(link -> assertThat(link.getP4kValueOrigin()).isNotNull());
+    final int links = shopItemRepository.findAll().size();
+    P4kShopFixtures.shops(root).removeAll();
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(availableAt(shield)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(shopRepository.findAll())
+        .hasSize(shops)
+        .allSatisfy(shop -> {
+          assertThat(shop.getP4kDeletedAt()).isNull();
+          assertThat(shop.getP4kValueOrigins()).isEqualTo(P4kValueOrigins.NONE);
+        });
+    assertThat(shopItemRepository.findAll())
+        .hasSize(links)
+        .allSatisfy(link -> assertThat(link.getP4kValueOrigin()).isNull());
+  }
+
+  @Test
   void anUnknownKind_readsAsNull_andIsCounted() {
     ObjectNode root = P4kTestCatalogues.tree();
+    final int unreadable = unknownValues(runs.preview(P4kTestCatalogues.bytes(root)));
     P4kShopFixtures.shop(root, P4kShopFixtures.TDD).put("kind", "spaceport_kiosk");
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
 
     assertThat(shop(P4kShopFixtures.guid(root, P4kShopFixtures.TDD)).getKind()).isNull();
+    assertThat(unknownValues(result)).isEqualTo(unreadable + 1);
+  }
+
+  private static int unknownValues(@NotNull P4kImportResultDto result) {
     assertThat(result.shops()).isNotNull();
-    assertThat(result.shops().unknownValues()).isEqualTo(1);
+    return result.shops().unknownValues();
   }
 
   @Test

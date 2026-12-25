@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kMirroredFacts.Fact;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
@@ -28,19 +29,26 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
  * Imports the catalogue's perk lists (REQ-P4K-090): each list is matched by its P4K GUID or added,
- * and its perks replace the stored ones whenever the catalogue states the list. A perk's scope,
- * standing or reward item the catalogue does not list is left out, and its texts are written as the
- * catalogue states them.
+ * and its perks mirror the catalogue's; a list the catalogue cannot read or does not tell about
+ * keeps the stored perks without an attestation. A perk's scope, standing or reward item the
+ * catalogue does not list is left out, and its texts are written as the catalogue states them.
  */
 @Component
 @RequiredArgsConstructor
 public class P4kPerkListReconciler {
+
+  /** The columns a list is saved with. */
+  private static final P4kMirroredFacts<P4kReputationPerkListDto, ReputationPerkList> IDENTITY =
+      new P4kMirroredFacts<>(
+          List.of(
+              Fact.className(ReputationPerkList::getClassName, ReputationPerkList::setClassName)));
 
   private final ReputationPerkListRepository perkListRepository;
   private final EntityManager entityManager;
@@ -64,47 +72,28 @@ public class P4kPerkListReconciler {
     Targets targets = new Targets(standings, scopes, items);
     P4kGuidRows<ReputationPerkList> lists =
         new P4kGuidRows<>(P4kKind.REPUTATION_PERK_LIST, perkListRepository);
+    P4kMirroredFacts<P4kReputationPerkListDto, ReputationPerkList> perks =
+        new P4kMirroredFacts<>(
+            List.of(
+                Fact.entries(
+                    "perks",
+                    row -> row.getPerks().stream().map(targets::stored).toList(),
+                    (row, listed) -> row.setPerks(listed.stream().map(targets::toRow).toList()),
+                    record ->
+                        record
+                            .perks()
+                            .map(listed -> listed.stream().map(targets::incoming).toList()),
+                    perk -> perk.withOrigin(null))));
     lists.reconcile(
         records,
         ReputationPerkList::new,
-        (record, row, writer) ->
-            writer.mirror(
-                P4kReportColumns.CLASS_NAME,
-                row.getClassName(),
-                record.className(),
-                row::setClassName),
-        pending -> linkPerks(pending, targets),
+        IDENTITY::mirror,
+        pending -> {
+          pending.attest(IDENTITY);
+          pending.mirror(perks);
+        },
         context);
     return lists;
-  }
-
-  /**
-   * Sets a list's perks, each with its origin, and, in an APPLY, attests the origin of the list's
-   * class name (REQ-P4K-114).
-   *
-   * @param pending the list of the run
-   * @param targets the rows of the run the perks name
-   */
-  private static void linkPerks(
-      @NotNull P4kGuidRows.Pending<P4kReputationPerkListDto, ReputationPerkList> pending,
-      @NotNull Targets targets) {
-    ReputationPerkList row = pending.row();
-    P4kReputationPerkListDto record = pending.record();
-    List<P4kReputationPerk> incoming = record.perks();
-    pending.links(
-        "perks",
-        row.getPerks().stream().map(targets::stored).toList(),
-        incoming == null ? null : incoming.stream().map(targets::incoming).toList(),
-        perks -> row.setPerks(perks.stream().map(targets::toRow).toList()));
-    if (pending.context().isApply()) {
-      row.setP4kValueOrigins(
-          row.getP4kValueOrigins()
-              .confirm(
-                  P4kReportColumns.CLASS_NAME,
-                  row.getClassName(),
-                  record.className(),
-                  record.identityOrigin()));
-    }
   }
 
   /**
@@ -209,5 +198,5 @@ public class P4kPerkListReconciler {
       @Nullable String description,
       @Nullable String descriptionDe,
       @Nullable UUID rewardItemId,
-      @Nullable P4kValueOrigin origin) {}
+      @With @Nullable P4kValueOrigin origin) {}
 }

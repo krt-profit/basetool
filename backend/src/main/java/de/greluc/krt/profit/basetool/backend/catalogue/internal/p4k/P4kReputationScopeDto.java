@@ -37,8 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param initialReputation the reputation a player starts the scope with
  * @param reputationCeiling the highest reputation the scope reaches
  * @param standingGuids the GUIDs of the scope's standings in ladder order, a dangling link read as
- *     {@code null}; {@code null} when the catalogue states no ladder
- * @param standingsOrigin the strictest origin of the ladder and its links
+ *     {@code null}, with the strictest origin of the ladder and its links
  */
 public record P4kReputationScopeDto(
     @Nullable String guid,
@@ -49,8 +48,7 @@ public record P4kReputationScopeDto(
     @Nullable P4kLocalisedText name,
     @NotNull P4kSourced<Long> initialReputation,
     @NotNull P4kSourced<Long> reputationCeiling,
-    @Nullable List<String> standingGuids,
-    @NotNull P4kValueOrigin standingsOrigin)
+    @NotNull P4kSourced<List<String>> standingGuids)
     implements P4kRecord {
 
   /**

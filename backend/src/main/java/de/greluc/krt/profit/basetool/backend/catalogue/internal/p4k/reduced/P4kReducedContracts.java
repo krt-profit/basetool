@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -121,6 +122,9 @@ final class P4kReducedContracts {
   /** The field naming the GUID of a faction or a standing requirement's faction reputation. */
   private static final String GUID = "guid";
 
+  /** The field holding the value of a layered value. */
+  private static final String VALUE = "value";
+
   /** The field naming the layer of a layered value or a location link. */
   private static final String LEVEL = "level";
 
@@ -180,8 +184,8 @@ final class P4kReducedContracts {
     JsonNode guidCell = row.get(GUID);
     JsonNode subCell = row.get("subContractGuid");
     String guid = rowGuid(row);
-    String contractGuid = P4kReducedCells.text(guidCell);
-    String subContractGuid = P4kReducedCells.text(subCell);
+    P4kSourced<String> contractGuid = P4kReducedCells.sourcedText(guidCell);
+    P4kSourced<String> subContractGuid = P4kReducedCells.sourcedText(subCell);
     String debugName = P4kReducedCells.text(row.get("debugName"));
     P4kValueOrigin identityOrigin =
         P4kReducedCells.origin(guidCell)
@@ -195,35 +199,31 @@ final class P4kReducedContracts {
     P4kContractDto.Release release = release(row);
     P4kContractDto.Cooldowns cooldowns = cooldowns(row);
     P4kContractDto.Rules rules = rules(row);
-    List<PendingPlace> offeredPlaces =
-        places(P4kReducedCells.field(row.get("offeredAt"), "locations"));
-    List<String> localityGuids =
-        P4kReducedCells.list(P4kReducedCells.field(row.get("offeredAt"), "localityGuids")).stream()
-            .map(P4kReducedCells::text)
-            .toList();
+    JsonNode offer = row.get("offeredAt");
+    P4kSourced<List<PendingPlace>> offeredPlaces =
+        P4kReducedCells.sourcedIn(offer, "locations", P4kReducedContracts::places);
+    P4kSourced<List<String>> localityGuids =
+        P4kReducedCells.sourcedIn(offer, "localityGuids", P4kReducedCells::sourcedGuidList);
     P4kSourced<Boolean> brokerFallback =
-        unmarked(
-            P4kReducedCells.bool(P4kReducedCells.field(row.get("offeredAt"), "brokerFallback")));
-    List<PendingPlace> pickupPlaces = places(row.get("pickupPlaces"));
-    List<BlueprintReward> blueprintRewards = blueprintRewards(row.get("blueprintRewards"));
-    List<ReputationGain> reputationGains = reputationGains(row.get("reputationGains"));
-    List<StandingRequirement> standingRequirements = standingRequirements(row);
-    List<FixedReward> fixedRewards = fixedRewards(row.get("fixedRewards"));
-    List<LocationQuery> locationQueries = locationQueries(row.get("locationQueries"));
-    List<LocationPrerequisite> locationPrerequisites =
-        locationPrerequisites(row.get("locationPrerequisites"));
-    P4kSourced<String> handler =
-        P4kSourced.of(
-            P4kReducedCells.text(row.get("handler")), P4kReducedCells.fieldOrigin(row, "/handler"));
-    P4kSourced<String> generatorGuid = unmarked(P4kReducedCells.text(row.get("generatorGuid")));
-    P4kSourced<String> generatorPath =
-        unmarked(P4kReducedCells.text(row.get("generatorRecordPath")));
-    P4kSourced<String> templateGuid =
-        P4kSourced.of(
-            P4kReducedCells.text(row.get("templateGuid")),
-            P4kReducedCells.fieldOrigin(row, "/templateGuid"));
-    P4kSourced<String> brokerEntryGuid = unmarked(P4kReducedCells.text(row.get("brokerEntryGuid")));
-    P4kSourced<String> missionTypeGuid = unmarked(P4kReducedCells.text(row.get("missionTypeGuid")));
+        P4kReducedCells.sourcedIn(offer, "brokerFallback", P4kReducedCells::sourcedBool);
+    P4kSourced<List<PendingPlace>> pickupPlaces = places(row.get("pickupPlaces"));
+    P4kSourced<List<BlueprintReward>> blueprintRewards =
+        P4kReducedCells.sourcedList(
+            row.get("blueprintRewards"), P4kReducedContracts::blueprintReward);
+    P4kSourced<List<ReputationGain>> reputationGains = reputationGains(row.get("reputationGains"));
+    P4kSourced<List<StandingRequirement>> standingRequirements = standingRequirements(row);
+    P4kSourced<List<FixedReward>> fixedRewards = fixedRewards(row.get("fixedRewards"));
+    P4kSourced<List<LocationQuery>> locationQueries =
+        P4kReducedCells.sourcedList(row.get("locationQueries"), P4kReducedContracts::locationQuery);
+    P4kSourced<List<LocationPrerequisite>> locationPrerequisites =
+        P4kReducedCells.sourcedList(
+            row.get("locationPrerequisites"), P4kReducedContracts::locationPrerequisite);
+    P4kSourced<String> handler = fieldText(row, "handler");
+    P4kSourced<String> generatorGuid = P4kReducedCells.sourcedText(row.get("generatorGuid"));
+    P4kSourced<String> generatorPath = P4kReducedCells.sourcedText(row.get("generatorRecordPath"));
+    P4kSourced<String> templateGuid = fieldText(row, "templateGuid");
+    P4kSourced<String> brokerEntryGuid = P4kReducedCells.sourcedText(row.get("brokerEntryGuid"));
+    P4kSourced<String> missionTypeGuid = P4kReducedCells.sourcedText(row.get("missionTypeGuid"));
     P4kSourced<String> minStanding = fieldText(row, "minStandingGuid");
     P4kSourced<String> maxStanding = fieldText(row, "maxStandingGuid");
     P4kSourced<Double> timeToComplete = P4kReducedCells.sourcedNumber(row.get("timeToComplete"));
@@ -253,15 +253,30 @@ final class P4kReducedContracts {
             timeToComplete,
             buyIn,
             rules,
-            new P4kContractDto.Offer(
-                localityGuids, offeredPlaces.stream().map(texts::place).toList(), brokerFallback),
-            pickupPlaces.stream().map(texts::place).toList(),
+            new P4kContractDto.Offer(localityGuids, texts.places(offeredPlaces), brokerFallback),
+            texts.places(pickupPlaces),
             blueprintRewards,
             reputationGains,
             standingRequirements,
             fixedRewards,
             locationQueries,
             locationPrerequisites);
+  }
+
+  /**
+   * Reads the GUID a contract row is keyed by: the sub-contract GUID of a sub contract, the
+   * contract GUID of any other row.
+   *
+   * @param row the contract row
+   * @return the GUID, or {@code null} when it cannot be read, a sub-contract GUID that cannot be
+   *     read included
+   */
+  @Nullable
+  static String rowGuid(@NotNull JsonNode row) {
+    P4kSourced<String> sub = P4kReducedCells.sourcedGuid(row.get("subContractGuid"));
+    return sub.value() != null || sub.gap() == P4kGap.UNREADABLE
+        ? sub.value()
+        : P4kReducedCells.guid(row.get(GUID));
   }
 
   /**
@@ -272,13 +287,22 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static P4kContractDto.Factions factions(@NotNull JsonNode row) {
-    JsonNode giver = P4kReducedCells.value(row.get("giverFaction"));
+    JsonNode giver = row.get("giverFaction");
     return new P4kContractDto.Factions(
-        unmarked(P4kReducedCells.text(P4kReducedCells.field(row.get("faction"), GUID))),
-        unmarked(
-            P4kReducedCells.text(
-                P4kReducedCells.field(P4kReducedCells.field(giver, "faction"), GUID))),
-        unmarked(P4kReducedCells.text(P4kReducedCells.field(giver, "source"))));
+        guidIn(row.get("faction")),
+        P4kReducedCells.sourcedIn(giver, "faction", P4kReducedContracts::guidIn),
+        P4kReducedCells.sourcedIn(giver, "source", P4kReducedCells::sourcedText));
+  }
+
+  /**
+   * Reads the GUID a faction object names.
+   *
+   * @param faction the object, or {@code null}
+   * @return the GUID
+   */
+  @NotNull
+  private static P4kSourced<String> guidIn(@Nullable JsonNode faction) {
+    return P4kReducedCells.sourcedIn(faction, GUID, P4kReducedCells::sourcedText);
   }
 
   /**
@@ -326,7 +350,8 @@ final class P4kReducedContracts {
         layeredBool(row.get("illegal")),
         layeredBool(row.get("onceOnly")),
         new Layered<>(
-            P4kReducedCells.sourcedInteger(child(row.get("maxPlayersPerInstance"), "value")),
+            P4kReducedCells.sourcedIn(
+                row.get("maxPlayersPerInstance"), VALUE, P4kReducedCells::sourcedInteger),
             layer(row.get("maxPlayersPerInstance"))),
         layeredBool(row.get("availableInPrison")),
         layeredBool(row.get("canReacceptAfterAbandoning")),
@@ -342,7 +367,8 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static Layered<Boolean> layeredBool(@Nullable JsonNode node) {
-    return new Layered<>(P4kReducedCells.sourcedBool(child(node, "value")), layer(node));
+    return new Layered<>(
+        P4kReducedCells.sourcedIn(node, VALUE, P4kReducedCells::sourcedBool), layer(node));
   }
 
   /**
@@ -353,19 +379,7 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static P4kSourced<String> layer(@Nullable JsonNode node) {
-    return P4kReducedCells.sourcedText(child(node, "layer"));
-  }
-
-  /**
-   * Returns a field of a plain object as stored, so a cell inside it keeps its marker.
-   *
-   * @param node the object, or {@code null}
-   * @param name the field name
-   * @return the field, or {@code null} when the node is no object
-   */
-  @Nullable
-  private static JsonNode child(@Nullable JsonNode node, @NotNull String name) {
-    return node == null ? null : node.get(name);
+    return P4kReducedCells.sourcedIn(node, "layer", P4kReducedCells::sourcedText);
   }
 
   /**
@@ -376,32 +390,32 @@ final class P4kReducedContracts {
    * @return the places in the catalogue's order
    */
   @NotNull
-  private static List<PendingPlace> places(@Nullable JsonNode node) {
-    return P4kReducedCells.list(node).stream()
-        .map(place ->
-            new PendingPlace(
-                P4kReducedCells.text(place.get("starmapObjectGuid")),
-                P4kReducedCells.text(place.get("objectType")),
-                P4kReducedCells.sourcedText(place.get("place"))))
-        .toList();
+  private static P4kSourced<List<PendingPlace>> places(@Nullable JsonNode node) {
+    return P4kReducedCells.sourcedList(
+        node,
+        cell -> {
+          JsonNode place = P4kReducedCells.value(cell);
+          return new PendingPlace(
+              P4kReducedCells.text(place.get("starmapObjectGuid")),
+              P4kReducedCells.text(place.get("objectType")),
+              P4kReducedCells.sourcedText(place.get("place")));
+        });
   }
 
   /**
-   * Reads the blueprint rewards, plain values without a marker.
+   * Reads a blueprint reward, plain values without a marker.
    *
-   * @param node the list, or {@code null}
-   * @return the rewards in the catalogue's order
+   * @param cell the reward's cell
+   * @return the reward
    */
   @NotNull
-  private static List<BlueprintReward> blueprintRewards(@Nullable JsonNode node) {
-    return P4kReducedCells.list(node).stream()
-        .map(reward ->
-            new BlueprintReward(
-                P4kReducedCells.text(reward.get("poolGuid")),
-                P4kReducedCells.text(reward.get("source")),
-                P4kReducedCells.number(reward.get("chance")),
-                UNMARKED))
-        .toList();
+  private static BlueprintReward blueprintReward(@NotNull JsonNode cell) {
+    JsonNode reward = P4kReducedCells.value(cell);
+    return new BlueprintReward(
+        P4kReducedCells.text(reward.get("poolGuid")),
+        P4kReducedCells.text(reward.get("source")),
+        P4kReducedCells.number(reward.get("chance")),
+        UNMARKED);
   }
 
   /**
@@ -411,18 +425,18 @@ final class P4kReducedContracts {
    * @return the gains in the catalogue's order
    */
   @NotNull
-  private static List<ReputationGain> reputationGains(@Nullable JsonNode node) {
-    List<ReputationGain> gains = new ArrayList<>();
-    for (JsonNode cell : P4kReducedCells.elements(node)) {
-      JsonNode gain = P4kReducedCells.value(cell);
-      gains.add(
-          new ReputationGain(
+  private static P4kSourced<List<ReputationGain>> reputationGains(@Nullable JsonNode node) {
+    P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
+    return P4kReducedCells.sourcedList(
+        node,
+        cell -> {
+          JsonNode gain = P4kReducedCells.value(cell);
+          return new ReputationGain(
               P4kReducedCells.text(gain.get("factionReputationGuid")),
               P4kReducedCells.text(gain.get("scopeGuid")),
               P4kReducedCells.whole(gain.get("amount")),
-              P4kReducedCells.strictest(cell).and(P4kReducedCells.origin(node))));
-    }
-    return gains;
+              P4kReducedCells.strictest(cell).and(listOrigin));
+        });
   }
 
   /**
@@ -432,8 +446,21 @@ final class P4kReducedContracts {
    * @return the requirements in the catalogue's order
    */
   @NotNull
-  private static List<StandingRequirement> standingRequirements(@NotNull JsonNode row) {
-    List<JsonNode> entries = P4kReducedCells.list(row.get("standingRequirements"));
+  private static P4kSourced<List<StandingRequirement>> standingRequirements(@NotNull JsonNode row) {
+    return P4kReducedCells.sourcedList(row.get("standingRequirements"), P4kReducedCells::value)
+        .map(entries -> standingRequirements(row, entries));
+  }
+
+  /**
+   * Reads the entries of the standing requirements.
+   *
+   * @param row the contract row
+   * @param entries the entries
+   * @return the requirements in the catalogue's order
+   */
+  @NotNull
+  private static List<StandingRequirement> standingRequirements(
+      @NotNull JsonNode row, @NotNull List<JsonNode> entries) {
     List<StandingRequirement> requirements = new ArrayList<>(entries.size());
     for (int index = 0; index < entries.size(); index++) {
       JsonNode entry = entries.get(index);
@@ -471,63 +498,55 @@ final class P4kReducedContracts {
    * @return the rewards in the catalogue's order
    */
   @NotNull
-  private static List<FixedReward> fixedRewards(@Nullable JsonNode node) {
-    List<FixedReward> rewards = new ArrayList<>();
-    for (JsonNode cell : P4kReducedCells.elements(node)) {
-      JsonNode reward = P4kReducedCells.value(cell);
-      rewards.add(
-          new FixedReward(
+  private static P4kSourced<List<FixedReward>> fixedRewards(@Nullable JsonNode node) {
+    P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
+    return P4kReducedCells.sourcedList(
+        node,
+        cell -> {
+          JsonNode reward = P4kReducedCells.value(cell);
+          return new FixedReward(
               P4kReducedCells.text(reward.get("currency")),
               P4kReducedCells.whole(reward.get("amount")),
               P4kReducedCells.whole(reward.get("max")),
               P4kReducedCells.bool(reward.get("plusBonuses")),
-              P4kReducedCells.strictest(cell).and(P4kReducedCells.origin(node))));
-    }
-    return rewards;
+              P4kReducedCells.strictest(cell).and(listOrigin));
+        });
   }
 
   /**
-   * Reads the location queries, opaque links, each with the strictest origin of its cells; an entry
+   * Reads a location query, an opaque link, with the strictest origin of its cells; an entry
    * written as plain JSON has none and reads as encrypted.
    *
-   * @param node the list, or {@code null}
-   * @return the queries in the catalogue's order
+   * @param cell the query's cell
+   * @return the query
    */
   @NotNull
-  private static List<LocationQuery> locationQueries(@Nullable JsonNode node) {
-    return P4kReducedCells.elements(node).stream()
-        .map(cell -> {
-          JsonNode query = P4kReducedCells.value(cell);
-          return new LocationQuery(
-              P4kReducedCells.text(query.get(VARIABLE)),
-              P4kReducedCells.text(query.get(TOKEN)),
-              P4kReducedCells.text(query.get(LEVEL)),
-              P4kReducedCells.text(query.get("queryGuid")),
-              P4kReducedCells.strictest(cell));
-        })
-        .toList();
+  private static LocationQuery locationQuery(@NotNull JsonNode cell) {
+    JsonNode query = P4kReducedCells.value(cell);
+    return new LocationQuery(
+        P4kReducedCells.text(query.get(VARIABLE)),
+        P4kReducedCells.text(query.get(TOKEN)),
+        P4kReducedCells.text(query.get(LEVEL)),
+        P4kReducedCells.text(query.get("queryGuid")),
+        P4kReducedCells.strictest(cell));
   }
 
   /**
-   * Reads the location prerequisites, opaque links, each with the strictest origin of its cells; an
-   * entry written as plain JSON has none and reads as encrypted.
+   * Reads a location prerequisite, an opaque link, with the strictest origin of its cells; an entry
+   * written as plain JSON has none and reads as encrypted.
    *
-   * @param node the list, or {@code null}
-   * @return the prerequisites in the catalogue's order
+   * @param cell the prerequisite's cell
+   * @return the prerequisite
    */
   @NotNull
-  private static List<LocationPrerequisite> locationPrerequisites(@Nullable JsonNode node) {
-    return P4kReducedCells.elements(node).stream()
-        .map(cell -> {
-          JsonNode prerequisite = P4kReducedCells.value(cell);
-          return new LocationPrerequisite(
-              P4kReducedCells.text(prerequisite.get(VARIABLE)),
-              P4kReducedCells.text(prerequisite.get(TOKEN)),
-              P4kReducedCells.text(prerequisite.get(LEVEL)),
-              P4kReducedCells.text(prerequisite.get("locationLevelType")),
-              P4kReducedCells.strictest(cell));
-        })
-        .toList();
+  private static LocationPrerequisite locationPrerequisite(@NotNull JsonNode cell) {
+    JsonNode prerequisite = P4kReducedCells.value(cell);
+    return new LocationPrerequisite(
+        P4kReducedCells.text(prerequisite.get(VARIABLE)),
+        P4kReducedCells.text(prerequisite.get(TOKEN)),
+        P4kReducedCells.text(prerequisite.get(LEVEL)),
+        P4kReducedCells.text(prerequisite.get("locationLevelType")),
+        P4kReducedCells.strictest(cell));
   }
 
   /**
@@ -539,8 +558,7 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static P4kSourced<String> fieldText(@NotNull JsonNode row, @NotNull String field) {
-    return P4kSourced.of(
-        P4kReducedCells.text(row.get(field)), P4kReducedCells.fieldOrigin(row, "/" + field));
+    return P4kReducedCells.sourcedField(row, field, P4kReducedCells::sourcedText);
   }
 
   /**
@@ -552,36 +570,7 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static P4kSourced<Boolean> fieldBool(@NotNull JsonNode row, @NotNull String field) {
-    return P4kSourced.of(
-        P4kReducedCells.bool(row.get(field)), P4kReducedCells.fieldOrigin(row, "/" + field));
-  }
-
-  /**
-   * Pairs a plain value with the origin of a value the catalogue states no marker for.
-   *
-   * @param value the value, or {@code null}
-   * @param <T> the value type
-   * @return the value with the origin {@link #UNMARKED}
-   */
-  @NotNull
-  private static <T> P4kSourced<T> unmarked(@Nullable T value) {
-    return P4kSourced.of(value, UNMARKED);
-  }
-
-  /**
-   * Reads the GUID a contract row is keyed by: the sub-contract GUID of a sub contract, the
-   * contract GUID of any other row.
-   *
-   * @param row the contract row
-   * @return the GUID, or {@code null} when it cannot be read, a sub-contract GUID that cannot be
-   *     read included
-   */
-  @Nullable
-  static String rowGuid(@NotNull JsonNode row) {
-    JsonNode sub = row.get("subContractGuid");
-    boolean isSubContract =
-        P4kReducedCells.text(sub) != null || P4kReducedCells.gap(sub) == P4kGap.UNREADABLE;
-    return P4kReducedCells.guid(isSubContract ? sub : row.get(GUID));
+    return P4kReducedCells.sourcedField(row, field, P4kReducedCells::sourcedBool);
   }
 
   /**
@@ -638,6 +627,19 @@ final class P4kReducedContracts {
     P4kLocalisedText description(@Nullable String sourceKey) {
       P4kSourced<String> id = sourceKey == null ? null : descriptionIds.get(sourceKey);
       return id == null ? null : tables.resolve(id);
+    }
+
+    /**
+     * Resolves the names of a list of places.
+     *
+     * @param places the places
+     * @return the places; unreadable when the tables lack the name of one
+     */
+    @NotNull
+    P4kSourced<List<P4kContractDto.Place>> places(@NotNull P4kSourced<List<PendingPlace>> places) {
+      return P4kReducedTexts.whole(
+          places.map(listed -> listed.stream().map(this::place).toList()),
+          place -> Stream.of(place.name()));
     }
 
     /**

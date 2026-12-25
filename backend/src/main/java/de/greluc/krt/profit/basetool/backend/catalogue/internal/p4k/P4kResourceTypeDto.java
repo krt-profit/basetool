@@ -34,12 +34,12 @@ import org.jetbrains.annotations.Nullable;
  * @param recordPath the record path without {@code .xml}
  * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param name the localised name
- * @param groupGuids the GUIDs of the resource groups that list the type, or {@code null}
- * @param groupsOrigin the strictest origin of the list and its GUIDs (REQ-P4K-085)
+ * @param groupGuids the GUIDs of the resource groups that list the type, with the strictest origin
+ *     of the list and its GUIDs (REQ-P4K-085)
  * @param validateDefaultCargoBox whether the game checks the default cargo box of the type; the
  *     absent value when the catalogue states none
  * @param cargoContainers the default cargo containers in the catalogue's order, a slot without an
- *     entity class kept; {@code null} when the catalogue states no list
+ *     entity class kept
  */
 public record P4kResourceTypeDto(
     @Nullable String guid,
@@ -47,26 +47,7 @@ public record P4kResourceTypeDto(
     @Nullable String recordPath,
     @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
-    @Nullable List<String> groupGuids,
-    @NotNull P4kValueOrigin groupsOrigin,
+    @NotNull P4kSourced<List<String>> groupGuids,
     @NotNull P4kSourced<Boolean> validateDefaultCargoBox,
-    @Nullable List<P4kResourceTypeCargoContainer> cargoContainers)
-    implements P4kRecord {
-
-  /**
-   * Copies the container list.
-   *
-   * @param guid the Record GUID
-   * @param className the Record name
-   * @param recordPath the record path
-   * @param identityOrigin the identity's origin
-   * @param name the localised name
-   * @param groupGuids the group GUIDs, or {@code null}
-   * @param groupsOrigin the origin of the group list
-   * @param validateDefaultCargoBox the default cargo box check
-   * @param cargoContainers the default cargo containers, or {@code null}
-   */
-  public P4kResourceTypeDto {
-    cargoContainers = cargoContainers == null ? null : List.copyOf(cargoContainers);
-  }
-}
+    @NotNull P4kSourced<List<P4kResourceTypeCargoContainer>> cargoContainers)
+    implements P4kRecord {}

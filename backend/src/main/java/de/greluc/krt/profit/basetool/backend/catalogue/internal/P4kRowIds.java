@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -42,13 +43,18 @@ final class P4kRowIds {
   /** The row id per P4K GUID. */
   private final Map<UUID, UUID> idByGuid;
 
+  /** The ids of the stamped rows the run does not match. */
+  private final Set<UUID> retired;
+
   /**
    * Wraps a filled index.
    *
    * @param idByGuid the row id per P4K GUID
+   * @param retired the ids of the stamped rows the run does not match
    */
-  private P4kRowIds(@NotNull Map<UUID, UUID> idByGuid) {
+  private P4kRowIds(@NotNull Map<UUID, UUID> idByGuid, @NotNull Set<UUID> retired) {
     this.idByGuid = idByGuid;
+    this.retired = retired;
   }
 
   /**
@@ -83,6 +89,7 @@ final class P4kRowIds {
       @NotNull P4kKind kind,
       @NotNull P4kImportContext context) {
     Map<UUID, UUID> idByGuid = new HashMap<>();
+    Set<UUID> retired = new HashSet<>();
     Map<UUID, P4kKeyedRow> stamped = context.stampedRows(kind);
     Set<UUID> updatedRows =
         stamped.values().stream()
@@ -94,14 +101,19 @@ final class P4kRowIds {
         .getResultList()
         .stream()
         .filter(row -> !updatedRows.contains(row.id()))
-        .forEach(row -> idByGuid.put(row.guid(), row.id()));
+        .forEach(row -> {
+          idByGuid.put(row.guid(), row.id());
+          if (row.stamped()) {
+            retired.add(row.id());
+          }
+        });
     for (Map.Entry<UUID, P4kKeyedRow> entry : stamped.entrySet()) {
       UUID id = entry.getValue().getId();
       if (id != null) {
         idByGuid.put(entry.getKey(), id);
       }
     }
-    return new P4kRowIds(idByGuid);
+    return new P4kRowIds(idByGuid, retired);
   }
 
   /**
@@ -114,5 +126,15 @@ final class P4kRowIds {
   UUID id(@Nullable String guid) {
     UUID parsed = P4kGuids.parse(guid);
     return parsed == null ? null : idByGuid.get(parsed);
+  }
+
+  /**
+   * Whether an earlier sweep stamped a row as gone and the run does not match it.
+   *
+   * @param id the row id
+   * @return {@code true} for a row the catalogue no longer lists
+   */
+  boolean isRetired(@NotNull UUID id) {
+    return retired.contains(id);
   }
 }

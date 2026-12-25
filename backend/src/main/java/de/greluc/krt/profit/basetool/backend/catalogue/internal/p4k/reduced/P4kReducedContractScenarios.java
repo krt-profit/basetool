@@ -80,20 +80,13 @@ final class P4kReducedContractScenarios {
    */
   @NotNull
   private static P4kContractScenarioDto scenario(@NotNull JsonNode row) {
-    JsonNode tiers = row.get("factionRewardTiers");
-    List<FactionTiers> factionTiers = null;
-    if (P4kReducedCells.value(tiers).isArray()) {
-      factionTiers =
-          P4kReducedCells.elements(tiers).stream()
-              .map(P4kReducedContractScenarios::factionTiers)
-              .toList();
-    }
     return new P4kContractScenarioDto(
         P4kReducedCells.text(row.get(GUID)),
         P4kReducedCells.text(row.get("className")),
         P4kReducedCells.text(row.get("recordPath")),
         P4kReducedCells.identityOrigin(row),
-        factionTiers);
+        P4kReducedCells.sourcedList(
+            row.get("factionRewardTiers"), P4kReducedContractScenarios::factionTiers));
   }
 
   /**

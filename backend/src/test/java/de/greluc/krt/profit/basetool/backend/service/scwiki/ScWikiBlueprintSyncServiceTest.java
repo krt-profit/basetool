@@ -40,6 +40,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasService;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.BlueprintOutputNameOverrides;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ScWikiBlueprintGapFiller;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ScWikiBlueprintSyncService;
@@ -1035,6 +1037,26 @@ class ScWikiBlueprintSyncServiceTest {
 
     assertEquals(detail.uuid(), seeded.getScwikiUuid());
     verify(blueprintRepository).save(seeded);
+  }
+
+  @Test
+  void aP4kBlueprintLinkedToACoveringItem_keepsItsItem() throws IOException {
+    ScWikiBlueprintDto detail = capturedDetail();
+    GameItem covering = gameItem(UUID.randomUUID());
+    covering.setP4kUuid(UUID.randomUUID());
+    Blueprint linked = new Blueprint();
+    linked.setP4kUuid(detail.uuid());
+    linked.setProducedItemGuid(UUID.randomUUID());
+    linked.setOutputItem(covering);
+    linked.setP4kValueOrigins(
+        P4kValueOrigins.NONE.confirm(
+            "output_item_id", covering, covering, P4kValueOrigin.UNENCRYPTED));
+    when(blueprintRepository.findByP4kUuid(detail.uuid())).thenReturn(Optional.of(linked));
+
+    service.upsertBlueprintWithinTransaction(
+        detail.uuid(), detail, UUID.randomUUID(), Instant.now());
+
+    assertSame(covering, linked.getOutputItem());
   }
 
   @Test

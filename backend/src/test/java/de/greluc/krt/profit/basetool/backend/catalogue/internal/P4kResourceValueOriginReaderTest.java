@@ -123,13 +123,14 @@ class P4kResourceValueOriginReaderTest {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     P4kResourceTypeDto ouratite = find(read(root).resourceTypes(), OURATITE);
     assertThat(ouratite.identityOrigin()).isEqualTo(UNENCRYPTED);
-    assertThat(ouratite.groupsOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(ouratite.groupGuids().origin()).isEqualTo(UNENCRYPTED);
 
     ObjectNode type =
         P4kReducedRecords.row(root, "definitions.resourceTypes", "guid", OURATITE.toString());
     ((ObjectNode) type.get("groupGuids")).put(MARKER, true);
 
-    assertThat(find(read(root).resourceTypes(), OURATITE).groupsOrigin()).isEqualTo(ENCRYPTED);
+    assertThat(find(read(root).resourceTypes(), OURATITE).groupGuids().origin())
+        .isEqualTo(ENCRYPTED);
   }
 
   @Test

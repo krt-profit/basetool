@@ -25,6 +25,7 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -49,5 +50,5 @@ public record GameContractStandingRequirement(
     @Column(name = "scope_guid") @Nullable UUID scopeGuid,
     @Column(name = "min_standing_guid") @Nullable UUID minStandingGuid,
     @Column(name = "max_standing_guid") @Nullable UUID maxStandingGuid,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

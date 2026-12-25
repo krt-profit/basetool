@@ -191,7 +191,7 @@ final class ScmdbP4kRecords {
         null,
         tiers,
         sourced(true),
-        null);
+        P4kSourced.absent());
   }
 
   /**
@@ -205,7 +205,8 @@ final class ScmdbP4kRecords {
   static P4kBlueprintDto.Tier tier(
       @Nullable P4kBlueprintDto.CostLine mandatory,
       @Nullable List<P4kBlueprintDto.CostLine> optional) {
-    return new P4kBlueprintDto.Tier(sourced(60), mandatory, optional, P4kValueOrigin.UNENCRYPTED);
+    return new P4kBlueprintDto.Tier(
+        sourced(60), mandatory, optional, P4kValueOrigin.UNENCRYPTED, true);
   }
 
   /**

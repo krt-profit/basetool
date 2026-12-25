@@ -189,11 +189,51 @@ class P4kUnreadableKeyImportTest {
     assertPortTreeStays(loadout -> loadout.put("entityGuid", "Aurora"));
   }
 
-  private void assertPortTreeStays(@NotNull Consumer<ObjectNode> change) {
+  @Test
+  void aShipsPortTreeStaysWithoutItsOrigins_whenAnItemOfItsLoadoutIsNoGuid() {
+    ShipType titan = storedTitan();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final long ports = ports(titan);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.addPort(P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP), "krt")
+        .put("itemGuid", "Aurora");
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(P4kImportRuns.report(changeRepository, result.runId()))
+        .filteredOn(change -> "ports.itemGuid".equals(change.getFieldName()))
+        .singleElement()
+        .extracting(P4kImportChange::getKind, P4kImportChange::getNewValue)
+        .containsExactly(P4kKind.SHIP, "unreadable");
+    assertThat(ports).isPositive();
+    assertThat(ports(titan)).isEqualTo(ports);
+    assertThat(attestedPorts(titan)).isZero();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+
+    assertThat(ports(titan)).isEqualTo(ports);
+    assertThat(attestedPorts(titan)).isEqualTo(ports);
+  }
+
+  private long attestedPorts(@NotNull ShipType ship) {
+    entityManager.flush();
+    entityManager.clear();
+    return loadoutPortRepository.findAll().stream()
+        .filter(port -> ship.getId().equals(port.getShipTypeId()))
+        .filter(port -> port.getP4kValueOrigin() != null)
+        .count();
+  }
+
+  @NotNull
+  private ShipType storedTitan() {
     ShipType titan = new ShipType();
     titan.setName("Avenger Titan");
     titan.setClassName("AEGS_Avenger_Titan");
-    shipTypeRepository.save(titan);
+    return shipTypeRepository.save(titan);
+  }
+
+  private void assertPortTreeStays(@NotNull Consumer<ObjectNode> change) {
+    ShipType titan = storedTitan();
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     final long ports = ports(titan);
     ObjectNode root = P4kTestCatalogues.tree();

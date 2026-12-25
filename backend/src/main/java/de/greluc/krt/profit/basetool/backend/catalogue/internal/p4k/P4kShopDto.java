@@ -46,8 +46,8 @@ import org.jetbrains.annotations.Nullable;
  * @param brand the brand folder
  * @param commodityExchange whether the shop is a commodity exchange or terminal
  * @param inventory the stem of the inventory file, absent while the item list is unknown
- * @param itemGuids the item GUIDs of the inventory file, each with the origin of its own cell;
- *     {@code null} exactly when unknown
+ * @param itemGuids the item GUIDs of the inventory file, each with the origin or the gap of its own
+ *     cell; {@link #itemList} reads them as one value
  * @param containers the names of the containers from the system root down to the one holding the
  *     shop, or {@code null}
  */
@@ -64,7 +64,7 @@ public record P4kShopDto(
     @NotNull P4kSourced<String> brand,
     @NotNull P4kSourced<Boolean> commodityExchange,
     @NotNull P4kSourced<String> inventory,
-    @Nullable List<P4kSourced<String>> itemGuids,
+    @NotNull P4kSourced<List<P4kSourced<String>>> itemGuids,
     @Nullable List<String> containers)
     implements P4kRecord {
 
@@ -82,6 +82,19 @@ public record P4kShopDto(
   public static UUID guidOf(@NotNull String key) {
     return UUID.nameUUIDFromBytes(
         (GUID_PREFIX + key.strip().toLowerCase(Locale.ROOT)).getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * Reads the item list as a whole.
+   *
+   * @return the item GUIDs, or {@link P4kGap#UNREADABLE} when one of them cannot be read
+   */
+  @NotNull
+  public P4kSourced<List<P4kSourced<String>>> itemList() {
+    List<P4kSourced<String>> guids = itemGuids.value();
+    return guids != null && guids.stream().anyMatch(P4kSourced::keepsStored)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : itemGuids;
   }
 
   /**
@@ -138,25 +151,5 @@ public record P4kShopDto(
   public String reportName() {
     String registry = registryName.value();
     return registry == null || registry.isBlank() ? entityName.value() : registry;
-  }
-
-  /**
-   * Parses {@link #entityGuid()}.
-   *
-   * @return the GUID, or {@code null} when absent or not a UUID
-   */
-  @Nullable
-  public UUID parsedEntityGuid() {
-    return P4kGuids.parse(entityGuid.value());
-  }
-
-  /**
-   * Whether the shop's item list is known: the catalogue writes {@code null} for an unknown list,
-   * which never means "sells nothing".
-   *
-   * @return {@code true} when {@link #itemGuids()} is a list, an empty one included
-   */
-  public boolean hasItemList() {
-    return itemGuids != null;
   }
 }

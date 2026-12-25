@@ -32,15 +32,14 @@ import org.jetbrains.annotations.Nullable;
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
  * @param identityOrigin the origin of the GUID, the class name and the record path
- * @param perks the perks, entries without a perk left out; {@code null} when the catalogue states
- *     no list
+ * @param perks the perks, entries without a perk left out
  */
 public record P4kReputationPerkListDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
     @NotNull P4kValueOrigin identityOrigin,
-    @Nullable List<P4kReputationPerk> perks)
+    @NotNull P4kSourced<List<P4kReputationPerk>> perks)
     implements P4kRecord {
 
   /**

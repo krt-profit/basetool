@@ -116,4 +116,10 @@ public class GameContractScenario extends AbstractEntity<UUID> implements P4kKey
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  @Override
+  public void withdrawP4kOrigins() {
+    P4kKeyedRow.super.withdrawP4kOrigins();
+    tiers.replaceAll(entry -> entry.withP4kValueOrigin(null));
+  }
 }

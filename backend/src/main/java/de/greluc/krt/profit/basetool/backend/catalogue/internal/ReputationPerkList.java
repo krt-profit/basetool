@@ -110,4 +110,10 @@ public class ReputationPerkList extends AbstractEntity<UUID> implements P4kKeyed
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  @Override
+  public void withdrawP4kOrigins() {
+    P4kKeyedRow.super.withdrawP4kOrigins();
+    perks.replaceAll(entry -> entry.withP4kValueOrigin(null));
+  }
 }

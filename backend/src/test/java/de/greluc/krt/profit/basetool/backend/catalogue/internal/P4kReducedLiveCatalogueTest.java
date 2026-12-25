@@ -161,7 +161,7 @@ class P4kReducedLiveCatalogueTest {
         .isNotEmpty()
         .allSatisfy(type -> {
           assertThat(type.className()).isNotBlank();
-          assertThat(type.groupGuids()).hasSize(1);
+          assertThat(type.groupGuids().value()).hasSize(1);
         });
   }
 
