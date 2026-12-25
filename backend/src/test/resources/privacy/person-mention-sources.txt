@@ -434,6 +434,7 @@ exempt-table|reputation_standing
 exempt-table|resource_type
 exempt-table|resource_type_cargo_container
 exempt-table|share_code
+exempt-table|sharing_ban
 exempt-table|ship_loadout_entry
 exempt-table|ship_loadout_weapon_assignment
 exempt-table|ship_type
