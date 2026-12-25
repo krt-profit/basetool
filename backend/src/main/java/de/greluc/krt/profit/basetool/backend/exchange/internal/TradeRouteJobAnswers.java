@@ -78,7 +78,7 @@ class TradeRouteJobAnswers {
         job.deadlineSeconds(),
         requests.shown(job.request()),
         ships(job.ships()),
-        loadouts.areDefaultsOnly(),
+        TradeRouteLoadouts.isDefaultsOnly(job),
         job.vanished(),
         result == null ? null : names.named(known -> result(result, known)));
   }
