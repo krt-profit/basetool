@@ -555,7 +555,10 @@ class P4kPledgeReconcilerIntegrationTest {
     ShipType fresh = row("Fresh");
     P4kCatalogue catalogue =
         catalogue(List.of(entry(slug("Fresh"), null, null, IN_PRODUCTION)), true);
-    P4kImportContext context = apply(catalogue, new P4kApplyChoices(false, true, false));
+    P4kImportContext context = apply(catalogue, false);
+    context.setMassGuard(
+        new P4kMassGuard(
+            Map.of(), Map.of(), Map.of(new P4kMassGuard.Guarded(P4kKind.SHIP_PLEDGE, null), 2)));
 
     assertThat(pledgeReconciler.reconcile(catalogue, context)).isTrue();
 
@@ -972,13 +975,12 @@ class P4kPledgeReconcilerIntegrationTest {
   @NotNull
   private static P4kImportContext apply(
       @NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
-    return apply(catalogue, new P4kApplyChoices(createItemsAndShips, false, false));
-  }
-
-  @NotNull
-  private static P4kImportContext apply(
-      @NotNull P4kCatalogue catalogue, @NotNull P4kApplyChoices choices) {
-    return P4kImportContext.forApply(catalogue, NOW, UUID.randomUUID(), choices, Set.of());
+    return P4kImportContext.forApply(
+        catalogue,
+        NOW,
+        UUID.randomUUID(),
+        new P4kApplyChoices(createItemsAndShips, false, false),
+        Set.of());
   }
 
   @NotNull
@@ -1029,7 +1031,7 @@ class P4kPledgeReconcilerIntegrationTest {
   @NotNull
   private static Sweep sweep(
       @NotNull P4kSweepOutcome outcome, int known, int toStamp, int vanished) {
-    return new Sweep(P4kKind.SHIP_PLEDGE, null, outcome, known, toStamp, vanished, 0);
+    return new Sweep(P4kKind.SHIP_PLEDGE, null, outcome, known, toStamp, vanished, 0, null);
   }
 
   @NotNull

@@ -578,6 +578,9 @@ accepted this.
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
   page is a size container and arranges itself by container queries (REQ-UI-009).
+- The page fills the window between the header and the footer, on a phone the tab bar, and does not
+  scroll. Only in a window too low for its least height it scrolls, and its end comes to lie above the
+  footer or the tab bar.
 
 **Acceptance**
 
@@ -587,6 +590,8 @@ accepted this.
   (`StarmapMeasuringE2eTest`).
 - [x] The search keeps its field while it is used, whatever the height of the sheet; a hit that became
   a point clears it, a refused one does not (`starmap-measure.test.mjs`).
+- [x] The page scrolls only in a low window, and there the map can be scrolled out from under the
+  footer or the tab bar, its buttons included.
 
 ### Address, jumps and access
 

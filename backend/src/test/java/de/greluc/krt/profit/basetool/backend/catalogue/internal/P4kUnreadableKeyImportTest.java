@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -180,6 +181,15 @@ class P4kUnreadableKeyImportTest {
 
   @Test
   void aShipsPortTreeStays_whenTheOwnerOfItsLoadoutCannotBeRead() {
+    assertPortTreeStays(loadout -> loadout.set("entityGuid", P4kCells.withState("unreadable")));
+  }
+
+  @Test
+  void aShipsPortTreeStays_whenTheOwnerOfItsLoadoutIsNoGuid() {
+    assertPortTreeStays(loadout -> loadout.put("entityGuid", "Aurora"));
+  }
+
+  private void assertPortTreeStays(@NotNull Consumer<ObjectNode> change) {
     ShipType titan = new ShipType();
     titan.setName("Avenger Titan");
     titan.setClassName("AEGS_Avenger_Titan");
@@ -187,8 +197,7 @@ class P4kUnreadableKeyImportTest {
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     final long ports = ports(titan);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP)
-        .set("entityGuid", P4kCells.withState("unreadable"));
+    change.accept(P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP));
 
     assertReported(root, P4kKind.SHIP, P4kReducedRecords.LOADOUTS, "entityGuid");
 

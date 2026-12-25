@@ -14,6 +14,12 @@ const OPEN_CASE_TOASTS = {
     CORRECT_P4K_GUID: 'reviewCorrectionQueued',
     CANCEL_SHIP_REPAIR: 'reviewCorrectionCancelled',
 };
+/**
+ * The texts of the actions whose refusal has one of its own.
+ *
+ * @type {Partial<Record<NonNullable<Candidate['action']>, string>>}
+ */
+const CONFLICT_TOASTS = { MOVE_STORAGE_PLACE: 'relinkConflict' };
 const SYNTHETIC_GUID_REASONS = [
     'NO_RESOURCE_GROUP',
     'PRODUCT_KEY_UNRESOLVED',
@@ -259,6 +265,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
         };
         const appliedCase = caseId;
         const followUp = OPEN_CASE_TOASTS[candidate.action];
+        const refused = CONFLICT_TOASTS[candidate.action] || 'conflict';
         sections
             .write({
                 sectionKey: 'review',
@@ -268,7 +275,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
                 submitter: button,
                 toast: false,
                 onConflict() {
-                    showFrontendErrorToast(t('conflict'));
+                    showFrontendErrorToast(t(refused));
                     onConflict();
                     return true;
                 },

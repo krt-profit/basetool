@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionOverlay;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRunSettlement;
@@ -36,7 +37,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompressi
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -49,6 +49,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -89,6 +90,7 @@ public class P4kImportService {
   private final P4kProductKeyReview productKeyReview;
   private final P4kConceptOverrideCheck conceptOverrideCheck;
   private final P4kConceptMarks conceptMarks;
+  private final P4kMassGuardHistory massGuardHistory;
   private final P4kImportRunRepository runRepository;
   private final P4kImportRecorder recorder;
   private final P4kReviewCaseRepository reviewCaseRepository;
@@ -104,9 +106,28 @@ public class P4kImportService {
    * @param jobId the APPLY job
    * @param createdBy the administrator who uploaded the catalogue
    * @param choices the boxes the administrator ticked
+   * @param preview the result of the applied preview, which names what the mass-guard box releases;
+   *     {@code null} when none can be read
    */
   public record P4kApplyRequest(
-      @NotNull UUID jobId, @NotNull UUID createdBy, @NotNull P4kApplyChoices choices) {}
+      @NotNull UUID jobId,
+      @NotNull UUID createdBy,
+      @NotNull P4kApplyChoices choices,
+      @Nullable P4kImportResultDto preview) {
+
+    /**
+     * Decides what the mass guard releases in this run (REQ-P4K-012).
+     *
+     * @param newestRunId the newest applied run, {@code null} before the first
+     * @return the release, an empty one without the box
+     */
+    @NotNull
+    private P4kMassGuardRelease release(@Nullable UUID newestRunId) {
+      return choices.overrideMassGuard()
+          ? P4kMassGuardRelease.ofBox(preview, newestRunId)
+          : P4kMassGuardRelease.none(newestRunId);
+    }
+  }
 
   /**
    * What a preview computed: its result and the change report an APPLY would write.
@@ -123,26 +144,33 @@ public class P4kImportService {
    *
    * @param payload the stored upload
    * @return the result with {@code dryRun = true} and no run, and the report rows
-   * @throws BadRequestException when the payload is no readable reduced LIVE catalogue, or its
-   *     Build is older than that of the last applied run, which an APPLY would refuse
+   * @throws P4kImportRefusedException when the payload is no readable reduced LIVE catalogue, or
+   *     its Build is older than that of the last applied run, which an APPLY would refuse
    */
   @NotNull
   public P4kPreview previewImport(byte @NotNull [] payload) {
     P4kCatalogue raw = read(payload);
     P4kBuild build = requireBuild(raw.head());
     buildOrder.refuseOlder(build);
+    final P4kMassGuardRelease release = P4kMassGuardRelease.none(newestRunId());
     P4kCorrectionOverlay.Result corrections = correctionOverlay.overlay(raw);
     P4kCatalogue catalogue = corrections.catalogue();
     P4kImportContext context =
         P4kImportContext.forPreview(
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
+    context.setMassGuard(massGuardHistory.guard(release.released()));
     context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
     sweepAndFollow(catalogue, context, reconciled);
     return new P4kPreview(
-        result(catalogue, build, context, reconciled.ingredientsResolved()),
+        result(catalogue, build, context, reconciled.ingredientsResolved(), release),
         context.getReport().changes());
+  }
+
+  @Nullable
+  private UUID newestRunId() {
+    return buildOrder.newestAppliedRun().map(P4kImportRun::getId).orElse(null);
   }
 
   /**
@@ -160,8 +188,8 @@ public class P4kImportService {
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
    * @return the result with the run id
-   * @throws BadRequestException when the payload is unreadable, its Build is older than that of the
-   *     last applied run, or it is that run's Build and the admin did not override
+   * @throws P4kImportRefusedException when the payload is unreadable, its Build is older than that
+   *     of the last applied run, or it is that run's Build and the admin did not override
    */
   @Transactional
   @NotNull
@@ -176,6 +204,8 @@ public class P4kImportService {
         correctionOverlay.overlay(raw).withFindings(scmdbFindings);
     P4kCatalogue catalogue = corrections.catalogue();
     final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
+    final P4kMassGuardRelease release = request.release(newestRunId());
+    final P4kMassGuard massGuard = massGuardHistory.guard(release.released());
     Instant now = Instant.now();
     P4kImportRun run =
         runRepository.save(
@@ -189,6 +219,7 @@ public class P4kImportService {
             run.getId(),
             request.choices(),
             reviewCaseRepository.findAdminClosedKeys());
+    context.setMassGuard(massGuard);
     context.indexCorrections(corrections.applied());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
@@ -197,11 +228,12 @@ public class P4kImportService {
     final int unmatchedRowsDropped =
         recorder.record(run.getId(), context.getReport(), run.completeKinds());
     correctionSettlement.settle(corrections, run.getId(), context.getNow());
-    P4kImportResultDto result = result(catalogue, build, context, reconciled.ingredientsResolved());
+    P4kImportResultDto result =
+        result(catalogue, build, context, reconciled.ingredientsResolved(), release);
     if (admission.reapplied()) {
       auditReapplied(run);
     }
-    auditOverrides(run, overridden, context.getReport());
+    auditOverrides(run, overridden, context);
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
     int pendingMarks = conceptMarks.notePending(guids, run.getId(), now);
     auditRecorder.record(
@@ -227,7 +259,7 @@ public class P4kImportService {
    * Sweeps the complete kinds, reads the RSI identities and the pledge dataset (REQ-P4K-087),
    * reviews the remaining materials, hands the blueprints' produced-item GUIDs to the modules keyed
    * by them (REQ-P4K-029) and reports the concept-ship overrides that contradict the run's result
-   * (REQ-P4K-081).
+   * (REQ-P4K-081) and the mass guard's holds it leaves standing (REQ-P4K-012).
    *
    * @param catalogue the catalogue
    * @param context the run
@@ -246,6 +278,7 @@ public class P4kImportService {
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
     conceptOverrideCheck.report(context.getReport());
+    context.getMassGuard().standing().forEach(context.getReport()::holdStands);
     return overridden;
   }
 
@@ -286,7 +319,7 @@ public class P4kImportService {
       P4kCatalogueHead head = read(payload, reader::readHead);
       P4kBuild build = head == null ? null : head.build();
       return build == null ? null : P4kChangeNumber.parse(build.changeNumber());
-    } catch (BadRequestException _) {
+    } catch (P4kImportRefusedException _) {
       return null;
     }
   }
@@ -296,7 +329,7 @@ public class P4kImportService {
    *
    * @param payload the stored upload, compressed
    * @return the catalogue
-   * @throws BadRequestException when it cannot be read or passes a size limit
+   * @throws P4kImportRefusedException when it cannot be read or passes a size limit
    */
   @NotNull
   private P4kCatalogue read(byte @NotNull [] payload) {
@@ -311,7 +344,7 @@ public class P4kImportService {
    * @param step reads the decompressed content
    * @param <T> what the step returns
    * @return the step's result
-   * @throws BadRequestException when it cannot be read or passes a size limit
+   * @throws P4kImportRefusedException when it cannot be read or passes a size limit
    */
   @Nullable
   private <T> T read(byte @NotNull [] payload, @NotNull Function<InputStream, T> step) {
@@ -319,9 +352,11 @@ public class P4kImportService {
         P4kCompression.openDecompressed(payload, properties.decompressedLimitBytes())) {
       return step.apply(in);
     } catch (P4kCatalogueFormatException e) {
-      throw new BadRequestException("The stored catalogue is not readable catalogue JSON.", e);
+      throw new P4kImportRefusedException(
+          P4kImportFailure.UNREADABLE, "The stored catalogue is not readable catalogue JSON.", e);
     } catch (P4kContentTooLargeException e) {
-      throw new BadRequestException("The stored catalogue exceeds a size limit.", e);
+      throw new P4kImportRefusedException(
+          P4kImportFailure.TOO_LARGE, "The stored catalogue exceeds a size limit.", e);
     } catch (IOException e) {
       throw new UncheckedIOException("Reading an in-memory catalogue failed.", e);
     }
@@ -332,14 +367,15 @@ public class P4kImportService {
    *
    * @param head the head
    * @return the Build
-   * @throws BadRequestException when the head breaks a gate rule
+   * @throws P4kImportRefusedException when the head breaks a gate rule
    */
   @NotNull
   private static P4kBuild requireBuild(@NotNull P4kCatalogueHead head) {
     P4kRejectionReason refusal = P4kUploadGate.headRefusal(head);
     P4kBuild build = head.build();
     if (refusal != null || build == null) {
-      throw new BadRequestException(
+      throw new P4kImportRefusedException(
+          P4kImportFailure.UNSUPPORTED,
           "The stored catalogue is no complete LIVE catalogue in a format the import reads.");
     }
     return build;
@@ -422,6 +458,7 @@ public class P4kImportService {
    * @param build the Build
    * @param context the run
    * @param ingredientsResolved the ingredient lines the blueprints resolved
+   * @param release what the mass guard released
    * @return the result
    */
   @NotNull
@@ -429,7 +466,8 @@ public class P4kImportService {
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kBuild build,
       @NotNull P4kImportContext context,
-      int ingredientsResolved) {
+      int ingredientsResolved,
+      @NotNull P4kMassGuardRelease release) {
     P4kCatalogueHead head = catalogue.head();
     P4kImportReport report = context.getReport();
     P4kPatchVersion patch = P4kPatchVersion.of(build);
@@ -473,7 +511,10 @@ public class P4kImportService {
                 Arrays.stream(P4kKind.values()).map(report::sweepResult),
                 report.tableSweeps().stream())
             .toList(),
-        P4kSweeper.MASS_GUARD_PERCENT);
+        P4kMassGuard.PERCENT,
+        report.standingHolds(),
+        release.basedOnRunId(),
+        release.ignoredAfter(context.getMassGuard()));
   }
 
   /**
@@ -492,43 +533,78 @@ public class P4kImportService {
   }
 
   /**
-   * Records an audit event for every kind and table swept on the admin's mass-guard override.
+   * Records an audit event for every kind and table swept on the admin's mass-guard override, and
+   * for every earlier hold it ended beside them.
    *
    * @param run the run
    * @param kinds the kinds swept only because of the override
-   * @param report the run's report, which holds the sweeps of the tables
+   * @param context the run's context, whose report holds the sweeps of the tables
    */
   private void auditOverrides(
-      @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportReport report) {
-    kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind)));
+      @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind), context.movedRows(kind)));
     report.tableSweeps().stream()
         .filter(sweep ->
             sweep.outcome() == P4kSweepOutcome.SWEPT
-                && P4kSweeper.exceedsMassGuard(sweep.known(), sweep.toStamp()))
-        .forEach(sweep -> auditOverride(run, sweep));
+                && P4kMassGuard.exceeds(sweep.known(), sweep.toStamp()))
+        .forEach(sweep -> auditOverride(run, sweep, 0));
+    context.getMassGuard().ended().forEach(hold -> auditEndedHold(run, hold));
   }
 
   /**
    * Records the audit event of a kind or table swept on the admin's mass-guard override
-   * (REQ-P4K-012).
+   * (REQ-P4K-012). It counts the rows the admin confirmed, those included that took another record
+   * over instead of being marked.
    *
    * @param run the run
    * @param sweep the sweep result
+   * @param moved the rows of the kind that took another record over
    */
-  private void auditOverride(@NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep) {
-    double share = sweep.known() == 0 ? 0 : 100.0 * sweep.toStamp() / sweep.known();
-    AuditDetails details = AuditDetails.of("kind", sweep.kind().name());
-    if (sweep.dataset() != null) {
-      details = details.with("dataset", sweep.dataset());
+  private void auditOverride(
+      @NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep, int moved) {
+    int confirmed = sweep.toStamp() + moved;
+    double share = sweep.known() == 0 ? 0 : 100.0 * confirmed / sweep.known();
+    UnaryOperator<AuditDetails> beside =
+        moved == 0 ? UnaryOperator.identity() : details -> details.with("moved", moved);
+    auditMassGuard(
+        run,
+        sweep.kind(),
+        sweep.dataset(),
+        details ->
+            beside.apply(
+                details
+                    .with("count", confirmed)
+                    .with("sharePercent", String.format(Locale.ROOT, "%.1f", share))));
+  }
+
+  /**
+   * Records the audit event of an earlier run's hold the admin's mass-guard override ended although
+   * the run did not judge every row of the kind or table (REQ-P4K-012).
+   *
+   * @param run the run
+   * @param hold the hold
+   */
+  private void auditEndedHold(@NotNull P4kImportRun run, P4kImportResultDto.@NotNull Hold hold) {
+    auditMassGuard(
+        run, hold.kind(), hold.dataset(), details -> details.with("endedHoldOf", hold.known()));
+  }
+
+  private void auditMassGuard(
+      @NotNull P4kImportRun run,
+      @NotNull P4kKind kind,
+      @Nullable String dataset,
+      @NotNull UnaryOperator<AuditDetails> counts) {
+    AuditDetails details = AuditDetails.of("kind", kind.name());
+    if (dataset != null) {
+      details = details.with("dataset", dataset);
     }
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
         run.getId(),
-        sweep.kind().name(),
+        kind.name(),
         null,
-        details
-            .with("count", sweep.toStamp())
-            .with("sharePercent", String.format(Locale.ROOT, "%.1f", share)));
+        counts.apply(details));
   }
 
   /**
@@ -605,7 +681,11 @@ public class P4kImportService {
   @NotNull
   private static AuditDetails auditDetails(
       @NotNull P4kImportRun run, @NotNull P4kImportResultDto result) {
-    return AuditDetails.of("branch", run.getBuildBranch())
+    AuditDetails details = AuditDetails.of("branch", run.getBuildBranch());
+    if (result.massGuardIgnored() != null) {
+      details = details.with("massGuardIgnored", result.massGuardIgnored().name());
+    }
+    return details
         .with("change", run.getChangeNumber())
         .with("createItemsAndShips", result.createItemsAndShips())
         .with("manufacturers", counts(result.manufacturers()))

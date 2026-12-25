@@ -97,6 +97,29 @@ class StarmapE2eTest {
           + " || count.getBoundingClientRect().right > inner + 0.5;"
           + "}).map(tile => tile.textContent)";
 
+  /** Waits until the page knows the heights of its header and its footer. */
+  private static final String CHROME_IS_MEASURED =
+      "() => ['--krt-header-height', '--krt-footer-height'].every(name =>"
+          + " getComputedStyle(document.documentElement).getPropertyValue(name).trim() !== '')";
+
+  /**
+   * Scrolls to the end of the page and measures how much of the map lies under the footer or the
+   * tab bar, whichever is fixed to the bottom.
+   */
+  private static final String COVERED_AT_THE_END =
+      "() => {"
+          + " window.scrollTo(0, document.documentElement.scrollHeight);"
+          + " const bar = ['.krt-footer', '.mobile-tabbar'].map(it => document.querySelector(it))"
+          + " .find(it => it && getComputedStyle(it).display !== 'none'"
+          + " && getComputedStyle(it).position === 'fixed');"
+          + " return document.querySelector('.map-page').getBoundingClientRect().bottom"
+          + " - bar.getBoundingClientRect().top;"
+          + "}";
+
+  /** Measures how far the page scrolls. */
+  private static final String SCROLL_RANGE =
+      "() => document.documentElement.scrollHeight - document.documentElement.clientHeight";
+
   private static Playwright playwright;
   private static Browser browser;
 
@@ -363,6 +386,43 @@ class StarmapE2eTest {
         Assertions.assertEquals(List.of(), page.evaluate(OVERFULL_TILES));
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "starmap-tiles");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * The map ends above the footer or the tab bar, and the page scrolls only in a window too low for
+   * the least height of the map.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "375, 812, false",
+    "1280, 800, false",
+    "375, 360, true",
+    "844, 390, true",
+    "1280, 420, true"
+  })
+  void theMapFillsTheWindowAboveItsLowerBar(int width, int height, boolean scrolls) {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(width, height)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap");
+        assertThat(row(page, SYSTEM)).isAttached();
+        page.waitForFunction(CHROME_IS_MEASURED);
+        double covered = ((Number) page.evaluate(COVERED_AT_THE_END)).doubleValue();
+        Assertions.assertTrue(covered <= 1, () -> "the bar covers " + covered + "px of the map");
+        int range = ((Number) page.evaluate(SCROLL_RANGE)).intValue();
+        Assertions.assertEquals(scrolls, range > 0, () -> "the page scrolls by " + range + "px");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-footer");
         throw failure;
       }
     }

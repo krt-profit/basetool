@@ -107,6 +107,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "material_external_alias.external_name",
         "material_external_alias.source_system",
         "p4k_import_job.error_message",
+        "p4k_import_job.failure_reason",
         "p4k_import_job.kind",
         "p4k_import_job.result_json",
         "p4k_import_job.source_filename",

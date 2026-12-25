@@ -5,8 +5,16 @@
         margin-top: var(--space-6);
     }
 
+    .p4k-corrections-head {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
     .p4k-corrections-filters {
+        display: flex;
+        flex-wrap: wrap;
         align-items: end;
+        gap: var(--space-3);
     }
 
     .p4k-corrections-filters .form-group {
@@ -15,7 +23,7 @@
         margin: 0;
     }
 
-    .p4k-corrections-filters select {
+    .p4k-corrections-filters .form-input {
         inline-size: 100%;
     }
 

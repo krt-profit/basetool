@@ -40,6 +40,7 @@ import {
 } from '/js/catalogue/catalogue-link-admin.js';
 import {
     PAGE_URL,
+    joinFacts,
     objectName,
     readJson,
     readList,
@@ -315,7 +316,7 @@ function openStorageDialog(o) {
     if (objectLabel) objectLabel.textContent = objectName(o);
     const objectKey = $('starmap-storage-object-key');
     if (objectKey) {
-        objectKey.textContent = [o.className, o.starSystem].filter(Boolean).join(' · ');
+        objectKey.textContent = joinFacts(o.className, o.starSystem);
     }
     const name = $('starmap-storage-name');
     const uexPlace = 'uexPlaces' in o ? o.uexPlaces?.[0] : null;
@@ -586,6 +587,24 @@ function changeLink(p, action, object, submitter, effect) {
     });
 }
 
+/**
+ * Renders an object the link dialog offers, with what tells it from others of its name.
+ *
+ * @param {StarmapObject} o the object
+ * @returns {KrtHtml} the list entry
+ */
+function candidateRow(o) {
+    return krtHtml`<li data-testid="starmap-link-candidate"><span><span class="cell-title">${objectName(
+        o,
+    )}</span> <span class="cell-sub data-value--mono">${joinFacts(
+        o.className,
+        o.type,
+        o.starSystem,
+    )}</span></span><button type="button" class="btn btn-ghost btn-xs" data-candidate-id="${
+        o.id
+    }">${t('pick')}</button></li>`;
+}
+
 /** Loads the first page of the objects matching the picker's search as link candidates. */
 function loadCandidates() {
     const query = filterValue('starmap-link-search');
@@ -600,16 +619,7 @@ function loadCandidates() {
             showCandidates(
                 'starmap-link-candidates',
                 'starmap-link-empty',
-                candidates.map(
-                    (o) =>
-                        krtHtml`<li data-testid="starmap-link-candidate"><span><span class="cell-title">${objectName(
-                            o,
-                        )}</span> <span class="cell-sub data-value--mono">${o.className || ''} · ${
-                            o.type || ''
-                        } · ${o.starSystem || ''}</span></span><button type="button" class="btn btn-ghost btn-xs" data-candidate-id="${
-                            o.id
-                        }">${t('pick')}</button></li>`,
-                ),
+                candidates.map(candidateRow),
             );
         },
     );

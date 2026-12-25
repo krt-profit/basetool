@@ -1,9 +1,10 @@
 @layer base, components, page, utilities;
 
 @layer page {
-    .starmap-main {
+    .starmap-main,
+    body:has(.mobile-tabbar) .starmap-main {
         max-width: none;
-        padding: 0;
+        padding: 0 0 calc(var(--krt-footer-height, 0px) + var(--krt-tabbar-height));
     }
     .map-top__row:has(> .map-filter) {
         position: relative;

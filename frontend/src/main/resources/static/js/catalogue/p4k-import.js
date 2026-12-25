@@ -5,14 +5,21 @@ import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { openReport, refreshAfterApply } from '/js/catalogue/p4k-report.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
+import { createJobPoll } from '/js/catalogue/p4k-job-poll.js';
+
+/** @import { ApplyAttempt, JobPollEnd } from '/js/catalogue/p4k-job-poll.js' */
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
 /** @typedef {ApiDto<'P4kImportResultDto'>} P4kResult */
 /** @typedef {ApiDto<'Build'>} P4kBuild */
 /** @typedef {ApiDto<'BuildCheck'>} P4kBuildCheck */
 /** @typedef {ApiDto<'Sweep'>} P4kSweep */
+/** @typedef {ApiDto<'Hold'>} P4kHold */
 
 const APPLY_MODAL = 'krt-p4k-apply-modal';
+
+/** The statuses that leave open whether the APPLY job was created: the answer came too late. */
+const UNCONFIRMED_STATUSES = [502, 504];
 
 /** @type {HTMLInputElement | null} */
 let fileInput = null;
@@ -45,17 +52,19 @@ let applyCheck = null;
 let lastJobs = [];
 /** @type {string | null} */
 let applyTargetId = null;
-/** @type {number | null} */
-let pollTimer = null;
 
 let gated = false;
 
-/**
- * The ids of the APPLY jobs the last poll saw queued or running; one that leaves the set finished.
- *
- * @type {Set<string>}
- */
-let activeApplyIds = new Set();
+const jobPoll = createJobPoll({
+    read: () => readJobs(jobsUrl()),
+    onJobs(jobs) {
+        lastJobs = jobs;
+        renderJobs(jobs);
+        if (jobPoll.state() !== 'idle') showPollEnd(null);
+    },
+    onApplied: refreshAfterApply,
+    onEnd: showPollEnd,
+});
 
 /**
  * Looks up an element by id.
@@ -78,16 +87,14 @@ function jobsUrl() {
 /**
  * Reads a jobs-proxy answer as JSON, or resolves to null when the answer is not job data.
  *
- * A null response means `krtFetch.get` handed the answer to the re-auth or consent gate or
- * refused it as redirected; that and a non-OK or unparseable answer yield null, which makes the
- * callers disarm the poll.
+ * A null response means `krtFetch.get` handed the answer to a gate or refused it as redirected;
+ * that and a non-OK or unparseable answer yield null, which the poll counts as a failed read.
  *
  * @param {Response | null} resp the jobs-proxy response
  * @returns {Promise<any> | null} the parsed body, or null when the answer is not job data
  */
 function readJson(resp) {
-    if (!resp) return gateTookOver();
-    if (!resp.ok) return null;
+    if (!resp || !resp.ok) return null;
     return resp.json().catch(() => {
         return null;
     });
@@ -100,19 +107,16 @@ function readJson(resp) {
  * @returns {Promise<any>} the parsed body, or null when the answer is not job data
  */
 function readJobs(url) {
-    return krtFetch.get(url, { accept: 'application/json' }).then(readJson);
+    return krtFetch.get(url, { accept: 'application/json', onGate: gateTookOver }).then(readJson);
 }
 
 /**
- * Records that a gate is navigating the page away and disarms the poll, so the departing page
+ * Records that a gate is navigating the page away and ends the poll, so the departing page
  * cannot keep re-requesting the resource that just refused it.
- *
- * @returns {null} always null, so readJson's callers take their "not job data" path
  */
 function gateTookOver() {
     gated = true;
-    stopPolling();
-    return null;
+    jobPoll.leave();
 }
 
 function toastError() {
@@ -167,7 +171,7 @@ function init() {
     if (applyCancelBtn) applyCancelBtn.addEventListener('click', cancelApply);
     if (!jobsBody) return;
     jobsBody.addEventListener('click', onJobsClick);
-    loadJobs();
+    jobPoll.refresh();
 }
 
 function pickFile() {
@@ -255,63 +259,28 @@ function upload() {
             }
             toastOk(krtI18nText(i18n().toastUploaded, 'krtP4kImportI18n.toastUploaded'));
             resetFile();
-            loadJobs();
+            followNewJob();
         });
 }
 
-function loadJobs() {
-    readJobs(jobsUrl())
-        .then((jobs) => {
-            if (!Array.isArray(jobs)) {
-                stopPolling();
-                return;
-            }
-            lastJobs = jobs;
-            renderJobs(jobs);
-            pollControl(jobs);
-        })
-        .catch(() => {});
-}
-
 /**
- * Tells whether a job is still queued or running.
+ * Says above the job list why the page no longer follows it, or takes the note away.
  *
- * @param {P4kJob | null | undefined} job the job
- * @returns {boolean} true while the job is pending or running
+ * @param {JobPollEnd | null} end why, or null for no note
  */
-function isActive(job) {
-    return !!job && (job.status === 'PENDING' || job.status === 'RUNNING');
+function showPollEnd(end) {
+    const note = $('krt-p4k-poll-note');
+    if (!note) return;
+    note.hidden = !end;
+    note.textContent = end
+        ? krtI18nText(i18n()[`poll.${end}`], `krtP4kImportI18n.poll.${end}`)
+        : '';
 }
 
-/**
- * Arms the poll while any job is active and disarms it otherwise, and refreshes the run list, the
- * review list and the due banner once an APPLY the poll saw active has finished; a finished PREVIEW
- * changes none of them.
- *
- * @param {P4kJob[]} jobs the current jobs
- */
-function pollControl(jobs) {
-    const anyActive = jobs.some(isActive);
-    const applying = new Set(
-        jobs.filter((j) => j.kind === 'APPLY' && isActive(j)).map((j) => j.id || ''),
-    );
-    if ([...activeApplyIds].some((id) => !applying.has(id))) refreshAfterApply();
-    activeApplyIds = applying;
-    if (anyActive && !pollTimer) {
-        pollTimer = window.setInterval(loadJobs, 3000);
-    } else if (!anyActive) {
-        stopPolling();
-    }
-}
-
-/**
- * Disarms the poll timer; idempotent.
- */
-function stopPolling() {
-    if (pollTimer) {
-        window.clearInterval(pollTimer);
-        pollTimer = null;
-    }
+/** Follows the job the server just created. */
+function followNewJob() {
+    showPollEnd(null);
+    jobPoll.followNew();
 }
 
 /**
@@ -327,7 +296,7 @@ function statusChip(job) {
         case 'SUCCEEDED':
             return 'chip--success';
         case 'FAILED':
-            return 'chip--danger';
+            return job.applied ? 'chip--warning' : 'chip--danger';
         default:
             return 'chip--muted';
     }
@@ -349,12 +318,13 @@ function renderJobs(jobs) {
     /** @type {KrtHtml[]} */
     const html = [];
     jobs.forEach((job) => {
+        const build = buildCell(job);
         html.push(
             krtHtml`<tr data-testid="p4k-job-row"><td><span class="cell-title">${
                 job.sourceFilename || ''
-            }</span><span class="cell-sub">${formatTimestamp(job.createdAt)}</span></td><td data-label="${
-                buildHeader
-            }">${buildCell(job)}</td><td data-label="${
+            }</span><span class="cell-sub">${formatTimestamp(job.createdAt)}</span></td>${
+                build ? krtHtml`<td data-label="${buildHeader}">${build}</td>` : krtHtml`<td></td>`
+            }<td data-label="${
                 kindHeader
             }">${kindLabel(job)}</td><td class="cell-status"><span class="chip ${statusChip(
                 job,
@@ -472,7 +442,9 @@ function statusLabel(job) {
         case 'SUCCEEDED':
             return krtI18nText(i18n().statusSucceeded, 'krtP4kImportI18n.statusSucceeded');
         case 'FAILED':
-            return krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
+            return job.applied
+                ? krtI18nText(i18n().statusApplied, 'krtP4kImportI18n.statusApplied')
+                : krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
         default:
             return job.status || '';
     }
@@ -594,16 +566,31 @@ function renderBuild(build) {
 }
 
 /**
+ * Why a job failed: that its data are applied when only the work after the commit is missing, the
+ * text of a known reason, else the stored message (REQ-P4K-122).
+ *
+ * @param {P4kJob} job the failed job
+ * @returns {string} the text
+ */
+function failureText(job) {
+    if (job.applied) {
+        return krtI18nText(i18n()['failure.applied'], 'krtP4kImportI18n[failure.applied]');
+    }
+    if (job.failureReason) {
+        const key = `failure.${job.failureReason}`;
+        return krtI18nText(i18n()[key], `krtP4kImportI18n.${key}`);
+    }
+    return job.errorMessage || krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed');
+}
+
+/**
  * Summary column text of a job.
  *
  * @param {P4kJob} job the job
  * @returns {string} the summary
  */
 function summaryText(job) {
-    if (job.status === 'FAILED')
-        return (
-            job.errorMessage || krtI18nText(i18n().statusFailed, 'krtP4kImportI18n.statusFailed')
-        );
+    if (job.status === 'FAILED') return failureText(job);
     if (job.status === 'SUCCEEDED')
         return `${String(createdTotal(job.result))} ${krtI18nText(
             i18n().colCreated,
@@ -777,6 +764,7 @@ function renderResult(result) {
     }
 
     renderSweeps(result.sweeps || []);
+    renderResultHolds(result);
 
     const ingredientsEl = $('krt-p4k-ingredients');
     if (ingredientsEl) ingredientsEl.textContent = String(result.ingredientsResolved || 0);
@@ -807,7 +795,7 @@ function kindText(kind) {
 /**
  * Localised name of what a sweep covers: a kind, or a kind's table of item values.
  *
- * @param {P4kSweep} sweep the sweep result
+ * @param {P4kSweep | P4kHold} sweep the sweep result or the hold
  * @returns {string} the name
  */
 function sweepName(sweep) {
@@ -830,6 +818,22 @@ function sweepText(outcome) {
 }
 
 /**
+ * Says that a sweep was measured against the rows before an import the mass guard held back, and
+ * how many are stored (REQ-P4K-012).
+ *
+ * @param {P4kSweep} sweep the sweep result
+ * @returns {string} the note, empty for a sweep measured against the stored rows
+ */
+function heldBaseText(sweep) {
+    return sweep.stored == null
+        ? ''
+        : krtI18nText(i18n()['sweep.heldBase'], 'krtP4kImportI18n[sweep.heldBase]').replace(
+              '{0}',
+              String(sweep.stored),
+          );
+}
+
+/**
  * Renders what the sweep did, or would do, per kind and per table of item values (REQ-P4K-011,
  * REQ-P4K-012, REQ-P4K-119).
  *
@@ -844,7 +848,9 @@ function renderSweeps(sweeps) {
             (s) =>
                 krtHtml`<tr><th scope="row">${sweepName(s)}</th><td>${sweepText(
                     s.outcome,
-                )}</td><td>${s.known}</td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
+                )}</td><td>${s.known}<span class="cell-sub">${heldBaseText(
+                    s,
+                )}</span></td><td>${s.toStamp}</td><td>${s.vanished}</td><td>${
                     s.reappeared
                 }</td></tr>`,
         ),
@@ -852,42 +858,105 @@ function renderSweeps(sweeps) {
 }
 
 /**
+ * Says in the result panel why the ticked mass-guard box did not count, or not everywhere, and
+ * lists the holds of earlier imports that still stand (REQ-P4K-012).
+ *
+ * @param {P4kResult} result the import result
+ */
+function renderResultHolds(result) {
+    const note = $('krt-p4k-mass-guard-ignored');
+    if (note) {
+        const key = `massGuardIgnored.${result.massGuardIgnored}`;
+        note.hidden = !result.massGuardIgnored;
+        note.textContent = result.massGuardIgnored
+            ? krtI18nText(i18n()[key], `krtP4kImportI18n.${key}`)
+            : '';
+    }
+    renderGuarded('krt-p4k-result-holds', holdEntries(result.standingHolds || []));
+}
+
+/**
+ * Lists holds by their name and the rows they are measured against.
+ *
+ * @param {P4kHold[]} holds the holds
+ * @returns {KrtHtml[]} one entry per hold
+ */
+function holdEntries(holds) {
+    return holds.map((hold) => krtHtml`<li>${sweepName(hold)}: ${standingText(hold)}</li>`);
+}
+
+/**
  * Lists the kinds and tables whose sweep the mass guard would hold back, with the rows it would
- * stamp or remove.
+ * stamp or remove, and below them the holds of earlier imports this one would leave standing. The
+ * box ends both, so it shows for either; an outdated preview shows a note instead, because its box
+ * would release nothing.
  *
  * @param {P4kResult | undefined} result the preview result
+ * @param {boolean} [outdated] whether an import was applied since the preview
  */
-function renderMassGuard(result) {
-    const list = $('krt-p4k-mass-guard');
-    const wrap = $('krt-p4k-mass-guard-wrap');
+function renderMassGuard(result, outdated = false) {
+    const note = $('krt-p4k-mass-guard-outdated');
+    if (note) note.hidden = !outdated;
     const held = ((result && result.sweeps) || []).filter(
         (s) => s.outcome === 'SKIPPED_MASS_GUARD',
     );
-    if (wrap) wrap.hidden = held.length === 0;
+    const standing = (result && result.standingHolds) || [];
+    const wrap = $('krt-p4k-mass-guard-wrap');
+    if (wrap) wrap.hidden = outdated || (held.length === 0 && standing.length === 0);
     const hint = $('krt-p4k-mass-guard-hint');
     if (hint) {
         const percent = result && result.massGuardPercent != null ? result.massGuardPercent : '';
         hint.textContent = (hint.dataset.template || '').replace('{0}', String(percent));
     }
-    if (!list) return;
-    krtHtml.set(
-        list,
+    renderGuarded(
+        'krt-p4k-mass-guard',
         held.map(
             (s) =>
-                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known}</li>`,
+                krtHtml`<li>${sweepName(s)}: <span class="data-value">${s.toStamp}</span> / ${s.known} <span class="cell-sub">${heldBaseText(s)}</span></li>`,
         ),
+    );
+    renderGuarded('krt-p4k-mass-guard-standing', holdEntries(standing));
+}
+
+/**
+ * Fills one list of the mass guard and hides it with its hint when it is empty.
+ *
+ * @param {string} id the list's id, also the start of the id of its hint
+ * @param {KrtHtml[]} entries the entries
+ */
+function renderGuarded(id, entries) {
+    const list = $(id);
+    const hint = $(`${id}-hint`);
+    if (hint) hint.hidden = entries.length === 0;
+    if (!list) return;
+    list.hidden = entries.length === 0;
+    krtHtml.set(list, entries);
+}
+
+/**
+ * Says how many rows there were before the import whose removal is held back.
+ *
+ * @param {P4kHold} hold the hold
+ * @returns {string} the text
+ */
+function standingText(hold) {
+    return krtI18nText(i18n()['massGuard.before'], 'krtP4kImportI18n[massGuard.before]').replace(
+        '{0}',
+        String(hold.known),
     );
 }
 
 /**
  * Opens the apply dialog for a preview job, with the job read afresh so its Build check reflects
- * the runs applied since the list was last read; the listed job stands in when the read fails.
+ * the runs applied since the list was last read; the listed job stands in when the read fails. The
+ * list is read again as well, so it holds an APPLY of the preview another tab started.
  *
  * @param {string} id the job id
  */
 function openApply(id) {
     const listed = findJob(id);
     if (!listed) return;
+    jobPoll.refresh();
     readJobs(`${jobsUrl()}/${encodeURIComponent(id)}`)
         .then((fresh) => {
             if (gated) return;
@@ -907,7 +976,7 @@ function showApply(job) {
     if (createNewEl) createNewEl.checked = false;
     if (markAnywayEl) markAnywayEl.checked = false;
     if (reapplyEl) reapplyEl.checked = false;
-    renderMassGuard(job.result);
+    renderMassGuard(job.result, !!job.outdated);
     if (wouldCreateEl) wouldCreateEl.textContent = String(wouldCreate(job.result));
     renderApplyBuild(job.result ? job.result.build : null);
     renderBuildNotice(job.buildCheck || null);
@@ -983,8 +1052,45 @@ function cancelApply() {
     krtModal.close(APPLY_MODAL);
 }
 
+/**
+ * Reports an APPLY request that brought no job, and reads the job list again. An APPLY of the
+ * preview that already waits or runs, or an answer that did not arrive, closes the dialog; for the
+ * latter the page watches the list for the job that may still appear.
+ *
+ * @param {number | null} status the HTTP status, null without an answer
+ * @param {ApplyAttempt} attempt the refused attempt
+ */
+function applyRefused(status, attempt) {
+    const running = status === 409;
+    const unconfirmed = status === null || UNCONFIRMED_STATUSES.includes(status);
+    if (running) {
+        showFrontendErrorToast(krtI18nText(i18n().applyActive, 'krtP4kImportI18n.applyActive'));
+    } else if (unconfirmed) {
+        jobPoll.awaitUnconfirmed(attempt);
+        showFrontendErrorToast(
+            krtI18nText(i18n().applyUnconfirmed, 'krtP4kImportI18n.applyUnconfirmed'),
+        );
+    } else {
+        toastError();
+    }
+    if ((running || unconfirmed) && isApplyOpenFor(attempt.previewId)) cancelApply();
+    if (!unconfirmed) jobPoll.refresh();
+}
+
+/**
+ * Tells whether the apply dialog still shows a preview.
+ *
+ * @param {string} previewId the preview
+ * @returns {boolean} false once the dialog was cancelled or opened for another one
+ */
+function isApplyOpenFor(previewId) {
+    return applyTargetId === previewId;
+}
+
 function confirmApply() {
     if (!applyTargetId) return;
+    const attempt = jobPoll.attempt(applyTargetId);
+    showPollEnd(null);
     const createNew = !!(createNewEl && createNewEl.checked);
     const markAnyway = !!(markAnywayEl && markAnywayEl.checked);
     const reapply = !!(reapplyEl && reapplyEl.checked);
@@ -993,7 +1099,7 @@ function confirmApply() {
         overrideMassGuard: String(markAnyway),
         overrideAppliedBuild: String(reapply),
     });
-    const url = `${jobsUrl()}/${encodeURIComponent(applyTargetId)}/apply?${params.toString()}`;
+    const url = `${jobsUrl()}/${encodeURIComponent(attempt.previewId)}/apply?${params.toString()}`;
 
     let reported = false;
     krtFetch
@@ -1002,14 +1108,14 @@ function confirmApply() {
             url,
             submitter: applyConfirmBtn,
             toast: false,
-            onError() {
+            onError(status) {
                 reported = true;
-                toastError();
+                applyRefused(status, attempt);
                 return true;
             },
             onNetworkError() {
                 reported = true;
-                toastError();
+                applyRefused(null, attempt);
                 return true;
             },
         })
@@ -1020,9 +1126,8 @@ function confirmApply() {
                 return;
             }
             toastOk(krtI18nText(i18n().toastApplyStarted, 'krtP4kImportI18n.toastApplyStarted'));
-            krtModal.close(APPLY_MODAL);
-            applyTargetId = null;
-            loadJobs();
+            if (isApplyOpenFor(attempt.previewId)) cancelApply();
+            followNewJob();
         });
 }
 

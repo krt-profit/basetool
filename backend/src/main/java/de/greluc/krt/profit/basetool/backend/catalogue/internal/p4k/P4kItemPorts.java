@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -35,7 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *     reading
  */
 public record P4kItemPorts(
-    @NotNull @Unmodifiable List<P4kItemPort> ports, @NotNull @Unmodifiable Set<String> unreadable) {
+    @NotNull @Unmodifiable List<@Valid P4kItemPort> ports,
+    @NotNull @Unmodifiable Set<String> unreadable) {
 
   /** The field of the catalogue an unreadable value is reported under. */
   public static final String FIELD = "itemPorts";

@@ -151,8 +151,8 @@ showing such a value as unencrypted.
 **Decision.** One rule holds for a stat, a fire mode, an item fact, a default mount, a declared port
 and a row of a value table: an APPLY withdraws the origin of every row it keeps without the catalogue
 stating it alike, and the next APPLY that states it attests it again. The origin columns of these
-tables are therefore nullable (`V554`), and no origin counts as `ENCRYPTED`. A list that a correction
-completes has none.
+tables are therefore nullable (`V554`), and no origin counts as `ENCRYPTED`. A kept list that a
+correction changes has none.
 
 **Consequences.** Such a value leaves the public exchange until an export confirms it, and stays for
 members. An export with an incomplete dataset hides that dataset's values until a complete one is

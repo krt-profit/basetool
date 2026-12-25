@@ -76,13 +76,19 @@ abstract class P4kItemRowReconciler<R, V> {
    */
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<P4kItemReading<V>> readings = readings(catalogue, context);
-    Plan<R> plan = plan(catalogue, readings, context);
     P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kSweepOutcome unlistedKept =
+        sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
+    Plan<R> plan = plan(catalogue, readings, unlistedKept == null, context);
     boolean listed = listsEveryValue(catalogue.head());
+    int unjudged = plan.unconfirmed().size();
     boolean removes =
         listed
-            ? sweep.removes(dataset, plan.stored(), plan.removed().size())
-            : sweep.removes(dataset, dataset, plan.stored(), 0);
+            ? sweep.removesListed(
+                dataset,
+                unlistedKept,
+                new P4kTableSweep.Rows(plan.stored(), plan.removed().size(), unjudged))
+            : sweep.removes(dataset, dataset, new P4kTableSweep.Rows(plan.stored(), 0, unjudged));
     if (!context.isApply()) {
       return;
     }
@@ -141,8 +147,9 @@ abstract class P4kItemRowReconciler<R, V> {
   /**
    * Compares the stored rows with the readings.
    *
-   * @param catalogue the catalogue, for its items and their completeness
+   * @param catalogue the catalogue, for its items
    * @param readings what each of the catalogue's items says, in catalogue order
+   * @param unlistedGo whether the catalogue no longer supports the row of an item it does not list
    * @param context the run
    * @return the changes
    */
@@ -150,6 +157,7 @@ abstract class P4kItemRowReconciler<R, V> {
   private Plan<R> plan(
       @NotNull P4kCatalogue catalogue,
       @NotNull List<P4kItemReading<V>> readings,
+      boolean unlistedGo,
       @NotNull P4kImportContext context) {
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     Map<UUID, R> stored = storedRows();
@@ -188,10 +196,9 @@ abstract class P4kItemRowReconciler<R, V> {
         }
       }
     }
-    boolean itemsListed = catalogue.head().isComplete(P4kKind.ITEM) && !catalogue.items().isEmpty();
     stored.keySet().stream()
         .filter(itemId -> !listed.contains(itemId))
-        .forEach(itemsListed ? plan.removed()::add : plan.unconfirmed()::add);
+        .forEach(unlistedGo ? plan.removed()::add : plan.unconfirmed()::add);
     return plan;
   }
 

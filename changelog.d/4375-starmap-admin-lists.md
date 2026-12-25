@@ -7,3 +7,5 @@
   und deine Eingaben bleiben erhalten. Der Dialog zeigt Klassenname und System des Objekts.
 - **Sternenkarte (Admin):** Die Suche nach Objekten und nach UEX-Orten ignoriert Leerzeichen: „Area 18“
   findet „Area18“.
+- **Sternenkarte (Admin):** Fehlt einem Objekt im Verknüpfungsdialog der Typ oder das System, steht dort
+  kein loses Trennzeichen mehr.
