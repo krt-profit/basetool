@@ -42,7 +42,7 @@ public class SupplyFeatureState {
             "supply",
             () -> {
               SupplyStateDto state = supplyClient.state();
-              return state != null && state.enabled();
+              return state == null ? null : state.enabled();
             });
   }
 

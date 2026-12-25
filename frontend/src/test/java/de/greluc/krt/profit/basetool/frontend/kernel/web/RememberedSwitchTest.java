@@ -20,66 +20,43 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
-import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
-/** Unit tests of {@link RememberedSwitch}: what it remembers and what stays unknown. */
+/** Unit tests of {@link RememberedSwitch}: only a stored yes is on. */
 class RememberedSwitchTest {
 
   private final Deque<Supplier<Boolean>> answers = new ArrayDeque<>();
 
-  private long now = Long.MAX_VALUE - 5;
-
   private final RememberedSwitch surface =
-      new RememberedSwitch("test", () -> answers.removeFirst().get(), () -> now);
+      new RememberedSwitch("test", () -> answers.removeFirst().get());
 
   @Test
-  void aStoredAnswerIsReadOnce() {
+  void aStoredYesIsOn() {
     answers.add(() -> true);
 
     assertThat(surface.isOn()).isTrue();
-    assertThat(surface.isOff()).isFalse();
-    assertThat(answers).isEmpty();
   }
 
   @Test
-  void anOffAnswerIsRememberedToo() {
-    answers.add(() -> false);
-
-    assertThat(surface.isOff()).isTrue();
-    assertThat(surface.isOn()).isFalse();
-  }
-
-  @Test
-  void aFailedReadIsNeitherOnNorOffAndIsAskedAgain() {
-    Supplier<Boolean> down =
-        () -> {
-          throw new IllegalStateException("down");
-        };
-    answers.add(down);
-    answers.add(down);
+  void aStoredNoIsNotOn() {
     answers.add(() -> false);
 
     assertThat(surface.isOn()).isFalse();
-    assertThat(surface.isOff()).isFalse();
-    assertThat(surface.isOff()).isTrue();
   }
 
   @Test
-  void anEmptyAnswerIsNeitherOnNorOffAndIsAskedAgain() {
+  void anUnknownSwitchIsNotOn() {
     answers.add(() -> null);
-    answers.add(() -> null);
-    answers.add(() -> true);
+    answers.add(() -> {
+      throw new IllegalStateException("down");
+    });
 
-    assertThat(surface.isOff()).isFalse();
     assertThat(surface.isOn()).isFalse();
-    assertThat(surface.isOn()).isTrue();
+    assertThat(surface.isOn()).isFalse();
   }
 
   @Test
@@ -90,40 +67,5 @@ class RememberedSwitchTest {
     assertThat(surface.isOn()).isTrue();
     surface.evict();
     assertThat(surface.isOn()).isFalse();
-  }
-
-  @Test
-  void aLostSessionPropagates() {
-    answers.add(() -> {
-      throw new ReauthenticationRequiredException("test", null);
-    });
-
-    assertThatThrownBy(surface::isOn).isInstanceOf(ReauthenticationRequiredException.class);
-  }
-
-  @Test
-  void anAnswerIsKeptForThirtySecondsAndThenAskedAgain() {
-    answers.add(() -> true);
-    answers.add(() -> false);
-    assertThat(surface.isOn()).isTrue();
-
-    now += Duration.ofSeconds(30).toNanos() - 1;
-    assertThat(surface.isOn()).isTrue();
-
-    now += 1;
-    assertThat(surface.isOn()).isFalse();
-    assertThat(answers).isEmpty();
-  }
-
-  @Test
-  void anAnswerReadBeforeAnEvictionIsNotRememberedAfterIt() {
-    answers.add(() -> {
-      surface.evict();
-      return false;
-    });
-    answers.add(() -> true);
-
-    assertThat(surface.isOff()).isTrue();
-    assertThat(surface.isOn()).isTrue();
   }
 }

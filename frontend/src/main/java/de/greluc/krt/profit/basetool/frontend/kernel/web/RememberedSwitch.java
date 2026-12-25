@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
-import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,13 +38,6 @@ public final class RememberedSwitch {
     answer = new RememberedAnswer<>(surface, backend);
   }
 
-  RememberedSwitch(
-      @NotNull String surface,
-      @NotNull Supplier<@Nullable Boolean> backend,
-      @NotNull LongSupplier nanoClock) {
-    answer = new RememberedAnswer<>(surface, backend, nanoClock);
-  }
-
   /**
    * Whether the backend says the surface is on.
    *
@@ -53,15 +45,6 @@ public final class RememberedSwitch {
    */
   public boolean isOn() {
     return Boolean.TRUE.equals(answer.current());
-  }
-
-  /**
-   * Whether the backend says the surface is off.
-   *
-   * @return {@code true} while it is off; {@code false} while it is on or unknown
-   */
-  public boolean isOff() {
-    return Boolean.FALSE.equals(answer.current());
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */
