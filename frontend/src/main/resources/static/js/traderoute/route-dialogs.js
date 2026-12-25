@@ -25,14 +25,10 @@ import { groupedCode, lookUpShareCode, shareLink } from '/js/kernel/krt-share-co
 import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
+
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
 /** @typedef {ApiDto<'SharedRouteSummary'>} SharedRoute */
-
-/**
- * What a new saved or shared route is made from.
- *
- * @typedef {{ jobId: string, routeIndex: number }} ComputedRoute
- */
 
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';

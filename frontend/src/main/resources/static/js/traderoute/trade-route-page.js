@@ -27,11 +27,12 @@ import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { countSavedRoutes, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
+import { sharedSource } from '/js/traderoute/route-source.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { GROUPS, groupSummary } from '/js/traderoute/route-summary.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { RouteView } from '/js/traderoute/route-view.js';
-import { storeWork, workOf } from '/js/traderoute/route-work.js';
+import { isStored, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { RouteWork } from '/js/traderoute/route-work.js' */
@@ -58,8 +59,9 @@ function part(id) {
  * @param {RouteWork} work the working state
  * @returns {RouteButton[]} the actions, the main one first
  */
-export function sharedButtons({ job, shown, saved }) {
-    const stored = saved.includes(shown);
+export function sharedButtons(work) {
+    const { job } = work;
+    const stored = isStored(work);
     const running = !job || !isEnded(job);
     return [
         {
@@ -106,13 +108,15 @@ async function start() {
         storeWork(() => window.sessionStorage, work);
         window.location.assign(address);
     };
-    const save = async () =>
+    const save = async () => {
+        const route = view.shownRoute();
         openSaveDialog(
-            view.shownRoute(),
+            route,
             work.source?.name ?? '',
             { saved: await countSavedRoutes(), limit: choices.limits.savedRoutes },
-            () => view.markSaved(work.shown),
+            () => view.markSaved(route),
         );
+    };
     const view = new RouteView(
         { status: part('route-status'), news: part('route-news'), result },
         choices,
@@ -142,8 +146,9 @@ async function start() {
         onData: () => view.showNews(),
     });
     await view.open('/api/proxy/trade-routes/shared/open', { code }, (body) => {
-        work.source = { kind: 'shared', id: null, name: body.name, note: null, code: body.code };
+        work.source = sharedSource(body);
         work.draft = draftOf(body.job.request);
+        work.asked = draftOf(body.job.request);
         part('route-title').textContent = body.name;
         part('route-facts-code').textContent = groupedCode(body.code);
         krtHtml.set(

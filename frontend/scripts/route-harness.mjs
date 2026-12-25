@@ -34,7 +34,7 @@ const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` }
  */
 export function load(modules, names) {
     globalThis.window = { krtRouteI18n: TEXTS, krtI18nText: (value) => value };
-    globalThis.document = { documentElement: { lang: 'de' } };
+    globalThis.document = { documentElement: { lang: 'de' }, addEventListener: () => {} };
     const source = flattenModule(modules.map((name) => `traderoute/${name}.js`));
     return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);
 }
@@ -46,6 +46,7 @@ export const LIMITS = {
     shortSearchStops: 5,
     routeStops: 10,
     savedRoutes: 50,
+    historySteps: 50,
     deadlineSeconds: 60,
 };
 
@@ -75,7 +76,15 @@ export const CHOICES = {
 
 /** The ships of the tests. */
 export const SHIPS = {
-    own: [{ id: 'mine', name: 'Rosi', typeName: 'Hull C', shipTypeId: 'hull', scu: 4608 }],
+    own: [
+        {
+            id: 'mine',
+            name: 'Rosi',
+            typeName: 'Hull C',
+            shipTypeId: 'hull',
+            scu: 4608,
+        },
+    ],
     types: [{ id: 'cutlass', name: 'Cutlass', scu: 46, drive: 'KNOWN' }],
 };
 

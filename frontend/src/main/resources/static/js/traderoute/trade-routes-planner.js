@@ -21,14 +21,20 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
+import { showKrtConfirm } from '/js/kernel/toast.js';
+import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
 import { openCodeDialog, openSaveDialog, openShareDialog } from '/js/traderoute/route-dialogs.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
+import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
 import { countSavedRoutes, readDrives, readRouteChoices } from '/js/traderoute/route-reads.js';
+import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
 
+/** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { SavedAs } from '/js/traderoute/route-planner.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { RouteWork } from '/js/traderoute/route-work.js' */
 
@@ -51,9 +57,14 @@ function part(id) {
     return /** @type {HTMLElement} */ (document.getElementById(id));
 }
 
-/** @returns {RouteWork} the tab's working state, or a new one with the form's last values */
-function startingWork() {
-    const work = readWork(tabStorage);
+/**
+ * Opens the working state.
+ *
+ * @param {number} historySteps the most edit steps of a route
+ * @returns {RouteWork} the tab's working state, or a new one with the form's last values
+ */
+function startingWork(historySteps) {
+    const work = readWork(tabStorage, historySteps);
     if (work) return work;
     const draft = readForm(browserStorage);
     draft.avoided = readRouteAvoidances(browserStorage);
@@ -103,16 +114,17 @@ function bindRequestBox(collapsed) {
  * Asks how many routes the member keeps and opens the dialog that saves the shown one.
  *
  * @param {RouteView} view the result
+ * @param {SavedAs} onSaved hears of the saved route
  */
-async function save(view) {
+async function save(view, onSaved) {
     const route = view.shownRoute();
     const saved = await countSavedRoutes();
     openSaveDialog(
         route,
-        view.routes()[route.routeIndex].title ?? '',
+        view.title(),
         { saved, limit: view.choices.limits.savedRoutes },
-        () => {
-            view.markSaved(route.routeIndex);
+        (stored) => {
+            onSaved(stored, route);
             showSavedCount();
         },
     );
@@ -124,11 +136,32 @@ async function save(view) {
  * @param {RouteView} view the result
  */
 function share(view) {
-    const source = view.shownRoute();
-    openShareDialog(
-        { source },
-        view.work.source?.name ?? view.routes()[source.routeIndex].title ?? '',
+    openShareDialog({ source: view.shownRoute() }, view.work.source?.name ?? view.title());
+}
+
+/** The dialogs of the editor, once one was asked for. */
+let dialogs = /** @type {{ stop: StopDialog, mark: MarkDialog } | null} */ (null);
+
+/**
+ * Finds the dialogs that edit a route.
+ *
+ * @param {RouteEditor} editor edits the shown route
+ * @returns {{ stop: StopDialog, mark: MarkDialog }} the dialogs
+ */
+function dialogsOf(editor) {
+    if (dialogs) return dialogs;
+    const ports = {
+        fetch: krtFetch,
+        later: (/** @type {() => void} */ run, /** @type {number} */ delay) =>
+            window.setTimeout(run, delay),
+        cancel: (/** @type {number} */ handle) => window.clearTimeout(handle),
+    };
+    const stop = new StopDialog(editor, { ...ports, storage: tabStorage });
+    const mark = new MarkDialog(editor, ports, (position, commodityId) =>
+        stop.open(position, commodityId),
     );
+    dialogs = { stop, mark };
+    return dialogs;
 }
 
 /** Reads the choices and starts the planner, or offers to try again. */
@@ -150,7 +183,7 @@ async function start() {
     loading.hidden = true;
     const result = part('route-result');
     const { savedRoute, liveSyncTopic } = page.dataset;
-    const work = startingWork();
+    const work = startingWork(choices.limits.historySteps);
     const opening = savedRoute && work.source?.id !== savedRoute;
     const collapse = bindRequestBox(
         window.location.hash !== SHIPS && (Boolean(savedRoute) || work.job !== null),
@@ -161,6 +194,8 @@ async function start() {
             source: part('route-source'),
             status: part('route-status'),
             news: part('route-news'),
+            changed: part('route-changed'),
+            begin: part('route-begin'),
             result,
         },
         choices,
@@ -173,7 +208,13 @@ async function start() {
                 storeRouteAvoidances(browserStorage, draft.avoided);
             },
             keepWork: (kept) => storeWork(tabStorage, kept),
+            storage: tabStorage,
+            confirm: showKrtConfirm,
+            insertStop: (editor, position) => dialogsOf(editor).stop.open(position),
+            markTrade: (editor, trade) => dialogsOf(editor).mark.open(trade),
+            otherWay: (editor, trade) => dialogsOf(editor).mark.offer(trade),
             save,
+            conflicted: askAboutConflict,
             share,
             follow: bindStopIndex(result),
         },
@@ -183,31 +224,26 @@ async function start() {
         collapse();
         planner.search();
     });
+    part('route-build').addEventListener('click', () => {
+        if (work.draft.startTerminalId) collapse();
+        planner.build();
+    });
     part('route-reset').addEventListener('click', () => planner.reset());
     part('route-times').addEventListener('click', () => openStopTimes());
     hearRoutes(liveSyncTopic, {
         onOwn: (sections) => {
-            if (sections.includes('jobs')) planner.view.jobs.signalled();
+            if (sections.includes('jobs')) planner.signalled();
             if (sections.includes('saved')) showSavedCount();
         },
         onResync: () => {
-            planner.view.jobs.signalled();
+            planner.signalled();
             showSavedCount();
         },
         onData: () => planner.view.showNews(),
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
     if (opening) {
-        planner.open(`/api/proxy/trade-routes/saved/${savedRoute}/open`, undefined, (body) => ({
-            job: body.job,
-            source: {
-                kind: 'saved',
-                id: body.route.id,
-                name: body.route.name,
-                note: body.route.note,
-                code: null,
-            },
-        }));
+        planner.openSaved(savedRoute);
     }
 }
 

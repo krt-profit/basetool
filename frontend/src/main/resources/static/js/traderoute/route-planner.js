@@ -23,18 +23,22 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { RouteEditor } from '/js/traderoute/route-editor.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
-import { isEnded } from '/js/traderoute/route-job.js';
-import { draftOf, firstGap, freshDraft } from '/js/traderoute/route-request.js';
+import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { plannerButtons, savedSource, updateSource } from '/js/traderoute/route-source.js';
+import { StartScreen } from '/js/traderoute/route-start.js';
 import { RouteView } from '/js/traderoute/route-view.js';
+import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
+/** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
-/** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { ViewParts } from '/js/traderoute/route-view.js' */
-/** @import { RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { Conflict } from '/js/traderoute/route-source.js' */
+/** @import { ComputedRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
 
 /** The group of the form each gap of a request belongs to. */
 const GROUP_OF_GAP = /** @type {const} */ ({
@@ -46,6 +50,12 @@ const GROUP_OF_GAP = /** @type {const} */ ({
 });
 
 /**
+ * Hears of a new saved route.
+ *
+ * @typedef {(route: ApiDto<'SavedRouteSummary'>, computed: ComputedRoute) => void} SavedAs
+ */
+
+/**
  * What the planner works with.
  *
  * @typedef {object} PlannerPorts
@@ -54,46 +64,28 @@ const GROUP_OF_GAP = /** @type {const} */ ({
  *     drives that fit a ship type
  * @property {(draft: RouteDraft) => void} keepForm remembers the form's last values
  * @property {(work: RouteWork) => void} keepWork remembers the working state of the tab
- * @property {(view: RouteView) => void} save saves the shown route
+ * @property {() => Storage} storage opens the storage of the tab
+ * @property {(view: RouteView, onSaved: SavedAs) => void} save saves the shown route
+ * @property {(conflict: Conflict) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
+ *     of an update whose route changed or is gone
  * @property {(view: RouteView) => void} share shares the shown route
+ * @property {(editor: RouteEditor, position: number) => void} insertStop lets the member choose a
+ *     terminal for a further stop
+ * @property {(editor: RouteEditor, trade: TradeAtStop) => void} markTrade asks how much of a trade
+ *     is left
+ * @property {(editor: RouteEditor, trade: TradeAtStop) => void} otherWay offers another way for a
+ *     marked trade
+ * @property {(title: string, text: string, label: string) => Promise<boolean>} confirm asks the
+ *     member
  * @property {() => void} follow marks the stop at the top of the timeline after a redraw
  */
-
-/**
- * Names the actions of the planner's result (REQ-TRADE-075, REQ-TRADE-110).
- *
- * @param {RouteWork} work the working state
- * @returns {RouteButton[]} the actions, the main one first
- */
-export function plannerButtons({ job, shown, saved, source }) {
-    const running = !job || !isEnded(job);
-    const opened = source !== null && Boolean(job?.result?.deviations);
-    const stored = saved.includes(shown) || (opened && source?.kind === 'saved');
-    return [
-        {
-            id: 'save',
-            key: stored ? 'action.saved' : 'action.save',
-            kind: 'btn--cta',
-            disabled: stored || running,
-        },
-        { id: 'share', key: 'action.share', kind: 'btn-ghost', disabled: running },
-        ...(opened
-            ? [
-                  {
-                      id: 'search',
-                      key: 'action.searchAgain',
-                      kind: /** @type {const} */ ('btn-ghost'),
-                  },
-              ]
-            : []),
-    ];
-}
 
 /** Lets a member state a request, search and see the result. */
 export class RoutePlanner {
     /**
-     * @param {ViewParts & { form: HTMLElement, source: HTMLElement }} parts the parts of the page: the
-     *     request box, the bar that names an opened route and the parts of the result
+     * @param {ViewParts & { form: HTMLElement, source: HTMLElement, changed: HTMLElement,
+     *     begin: HTMLElement }} parts the parts of the page: the request box, the bar that names an
+     *     opened route, the bar of a changed request, the start screen and the parts of the result
      * @param {RouteChoices} choices the choices
      * @param {RouteWork} work the working state to start with
      * @param {PlannerPorts} ports what the planner works with
@@ -102,18 +94,134 @@ export class RoutePlanner {
         this.parts = parts;
         this.work = work;
         this.ports = ports;
+        this.choices = choices;
+        this.locked = false;
+        this.editor = new RouteEditor(work, choices, {
+            fetch: ports.fetch,
+            later: (run, delay) => window.setTimeout(run, delay),
+            cancel: (handle) => window.clearTimeout(handle),
+            changeDraft: (change) => this.changeDraft(change),
+            onInsert: (position) => ports.insertStop(this.editor, position),
+            onMark: (trade) => ports.markTrade(this.editor, trade),
+            onAlternatives: (trade) => ports.otherWay(this.editor, trade),
+            onStep: () => this.view.showStep(),
+            onWaiting: () => this.showWaiting(),
+            onRefused: (refusal, again) => {
+                this.view.again = again;
+                this.view.renderResult();
+                this.view.showRefusal(refusal);
+            },
+            onFailed: (text) => {
+                this.view.renderResult();
+                this.view.showProblem(text);
+            },
+        });
         this.view = new RouteView(parts, choices, work, {
             fetch: ports.fetch,
             keepWork: ports.keepWork,
             buttons: plannerButtons,
             onAction: (action) => this.act(action),
             follow: ports.follow,
+            editor: this.editor,
+            onDrawn: () => {
+                this.renderChanged();
+                this.begin?.render();
+            },
         });
         this.form = new RouteForm(parts.form, choices, work.draft, {
             readDrives: ports.readDrives,
             onChange: (draft) => this.takeDraft(draft),
         });
+        this.begin = new StartScreen(parts.begin, this.editor, {
+            fetch: ports.fetch,
+            later: (run, delay) => window.setTimeout(run, delay),
+            cancel: (handle) => window.clearTimeout(handle),
+            storage: ports.storage,
+        });
+        this.begin.render();
         this.renderSource();
+        parts.changed.addEventListener('click', (event) => {
+            const button = /** @type {Element} */ (event.target).closest('button');
+            if (button?.dataset.routeChanged === 'search') this.search();
+            if (button?.dataset.routeChanged === 'replan') this.replanRequest();
+        });
+    }
+
+    /** Hears the signal that some job of the member changed. */
+    signalled() {
+        this.view.jobs.signalled();
+        this.editor.jobs.signalled();
+    }
+
+    /** Shows that an edit runs, and the controls it locks. */
+    showWaiting() {
+        const locked = this.editor.isLocked();
+        if (locked !== this.locked) this.view.renderResult();
+        this.locked = locked;
+        this.view.renderStatus();
+    }
+
+    /** Shows the bar about a changed request while the form differs from it (REQ-TRADE-062). */
+    renderChanged() {
+        const { asked } = stateOf(this.work) ?? {};
+        const shown = this.view?.routes().length > 0 && !this.editor.isLocked();
+        this.parts.changed.hidden = !shown || !asked || sameDraft(this.work.draft, asked);
+    }
+
+    /**
+     * Changes what the form asks for.
+     *
+     * @param {(draft: RouteDraft) => RouteDraft} change the change
+     */
+    changeDraft(change) {
+        const draft = change(this.work.draft);
+        this.form.show(draft);
+        this.takeDraft(draft);
+    }
+
+    /** Plans the cargo of the shown stops anew for the request of the form (REQ-TRADE-062). */
+    replanRequest() {
+        if (this.showGap()) return;
+        this.editor.ask({
+            request: structuredClone(this.work.draft),
+            what: 'request',
+        });
+    }
+
+    /**
+     * Opens the group of the form that keeps the request from being sent.
+     *
+     * @param {string[]} [allowed] the gaps that do not matter
+     * @returns {boolean} whether one does
+     */
+    showGap(allowed = []) {
+        const gap = firstGap(this.work.draft);
+        if (!gap || allowed.includes(gap)) return false;
+        this.form.openGroup(GROUP_OF_GAP[gap]);
+        this.view.showProblem(routeText(`missing.${gap}`));
+        return true;
+    }
+
+    /**
+     * Asks before a new route discards edits or shortens the shown one (REQ-TRADE-048,
+     * REQ-TRADE-064).
+     *
+     * @param {boolean} [building] whether the new one is built, which no number of stops limits
+     * @returns {Promise<boolean>} whether the new one may take its place
+     */
+    async mayDiscard(building = false) {
+        const { maxStops } = this.work.draft;
+        const stops = this.view.routes()[this.work.shown]?.stops?.length ?? 0;
+        const reasons = [
+            this.editor.edited().length > 0 && routeText('discard.edits'),
+            !building && stops > maxStops && routeText('discard.stops', stops, maxStops),
+        ].filter(Boolean);
+        if (reasons.length === 0) return true;
+        return this.ports.confirm(
+            routeText('discard.title'),
+            reasons.join(' '),
+            routeText('discard'),
+        );
     }
 
     /**
@@ -122,9 +230,65 @@ export class RoutePlanner {
      * @param {string} action the action
      */
     act(action) {
-        if (action === 'save') this.ports.save(this.view);
+        if (action === 'save') this.save();
+        if (action === 'update') this.update();
         if (action === 'share') this.ports.share(this.view);
         if (action === 'search') this.search();
+    }
+
+    /**
+     * Saves the shown route as a new one. Of two saved routes, the new one is the source from then
+     * on.
+     */
+    save() {
+        this.ports.save(this.view, (route, computed) => {
+            if (this.work.source?.kind === 'saved') {
+                this.work.source = savedSource(route, computed);
+                this.renderSource();
+            }
+            this.view.markSaved(computed);
+        });
+    }
+
+    /** Writes the shown route back to its source (REQ-TRADE-067, REQ-TRADE-106). */
+    async update() {
+        await updateSource(this.work, this.view.shownRoute(), {
+            fetch: this.ports.fetch,
+            onStored: () => {
+                this.renderSource();
+                this.view.keep();
+                this.view.renderResult();
+            },
+            onConflict: (conflict) => this.settle(conflict),
+        });
+    }
+
+    /**
+     * Lets the member choose what becomes of an update that met another content or none.
+     *
+     * @param {Conflict} conflict what the update met
+     */
+    async settle(conflict) {
+        const id = this.work.source?.id;
+        const way = await this.ports.conflicted(conflict);
+        if (way === 'save') this.save();
+        if (way === 'reload' && id) await this.openSaved(id);
+    }
+
+    /**
+     * Opens an own saved route.
+     *
+     * @param {string} id the route
+     */
+    async openSaved(id) {
+        await this.open(
+            `/api/proxy/trade-routes/saved/${id}/open`,
+            undefined,
+            ({ job, route }) => ({
+                job,
+                source: savedSource(route, { jobId: job.id, routeIndex: 0 }),
+            }),
+        );
     }
 
     /**
@@ -136,6 +300,7 @@ export class RoutePlanner {
         this.work.draft = draft;
         this.ports.keepForm(draft);
         this.view.keep();
+        this.renderChanged();
     }
 
     /** Gives the form the values of a fresh one. */
@@ -147,13 +312,45 @@ export class RoutePlanner {
 
     /** Searches routes for the request of the form. */
     async search() {
-        const gap = firstGap(this.work.draft);
-        if (gap) {
-            this.form.openGroup(GROUP_OF_GAP[gap]);
-            this.view.showProblem(routeText(`missing.${gap}`));
+        if (this.showGap() || !(await this.mayDiscard())) return;
+        const asked = structuredClone(this.work.draft);
+        if (!(await this.view.ask('search', asked))) return;
+        this.work.asked = asked;
+        this.view.keep();
+        this.renderChanged();
+    }
+
+    /**
+     * Starts a route the member builds stop by stop (REQ-TRADE-068). With an end terminal the start
+     * and the end are the first route.
+     */
+    async build() {
+        const { work } = this;
+        const { startTerminalId, endTerminalId } = work.draft;
+        if (!startTerminalId) {
+            this.form.askForStart(routeText('missing.start'));
             return;
         }
-        await this.view.ask('search', this.work.draft);
+        if (this.showGap(['terminals']) || !(await this.mayDiscard(true))) return;
+        const built = structuredClone(work.draft);
+        if (endTerminalId) {
+            const stops = [startTerminalId, endTerminalId].map((terminalId) => ({
+                terminalId,
+                pinned: true,
+            }));
+            const edit = { request: built, stops };
+            if (!(await this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }))) return;
+            work.asked = built;
+            work.built = built;
+            work.source = null;
+        } else {
+            this.view.jobs.leave();
+            this.editor.leave();
+            startBuilding(work, built);
+        }
+        this.renderSource();
+        this.view.keep();
+        this.view.render();
     }
 
     /**
@@ -168,6 +365,7 @@ export class RoutePlanner {
             const { job, source } = read(body);
             this.work.source = source;
             this.work.draft = draftOf(job.request);
+            this.work.asked = draftOf(job.request);
             this.form.show(this.work.draft);
             this.renderSource();
             return job;

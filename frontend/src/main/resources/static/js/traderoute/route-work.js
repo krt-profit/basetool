@@ -19,6 +19,7 @@
 
 /** Keeps the working state of the browser tab and the form's last values (REQ-TRADE-027, REQ-TRADE-048). */
 
+import { RouteHistory } from '/js/traderoute/route-history.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
@@ -33,6 +34,16 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @property {string | null} note its note, only of an own saved route
  * @property {string | null} id its id, only of an own saved route
  * @property {string | null} code its share code, only of a shared route
+ * @property {number | null} contentVersion the content the working state builds on, only of an own
+ *     saved route
+ * @property {string | null} stored the computed route the source holds, named by `keyOf`, only of an
+ *     own saved route
+ */
+
+/**
+ * A route of a job's result, which a stored route is made from.
+ *
+ * @typedef {{ jobId: string, routeIndex: number }} ComputedRoute
  */
 
 /**
@@ -41,9 +52,22 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @typedef {object} RouteWork
  * @property {RouteDraft} draft the working request
  * @property {RouteJob | null} job the job whose result shows
+ * @property {RouteDraft | null} asked the request the job answers, as the form stated it
  * @property {number} shown the position of the shown route
+ * @property {Record<number, RouteHistory>} edits the edit steps of each route by its position
+ * @property {RouteDraft | null} built the request a route is built stop by stop from, null for a
+ *     computed or an opened one
  * @property {RouteSource | null} source the stored route it was opened from
- * @property {number[]} saved the positions of the routes saved from the result
+ * @property {string[]} saved the routes stored from this state, each named by `keyOf`
+ */
+
+/**
+ * The route a tab shows: the computed one or the one of its last edit step.
+ *
+ * @typedef {object} ShownState
+ * @property {RouteJob} job the job it comes from
+ * @property {number} index its position in the result of that job
+ * @property {RouteDraft | null} asked the request it answers
  */
 
 /** The key of the tab's working state. */
@@ -90,22 +114,94 @@ function store(storage, key, value) {
  * @returns {RouteWork} the state without a result
  */
 export function workOf(draft, source = null) {
-    return { draft, job: null, shown: 0, source, saved: [] };
+    return {
+        draft,
+        job: null,
+        asked: null,
+        shown: 0,
+        edits: {},
+        built: null,
+        source,
+        saved: [],
+    };
+}
+
+/**
+ * Empties a working state for a route that is built stop by stop.
+ *
+ * @param {RouteWork} work the working state
+ * @param {RouteDraft} built the request to build from
+ */
+export function startBuilding(work, built) {
+    Object.assign(work, workOf(work.draft), { built });
+}
+
+/**
+ * Finds what a tab shows.
+ *
+ * @param {RouteWork} work the working state
+ * @param {number} [tab] the position of the route, the shown one when left out
+ * @returns {ShownState | null} the state of its route, or null without a result
+ */
+export function stateOf({ job, asked, shown, edits }, tab = shown) {
+    const step = edits[tab]?.current();
+    if (step?.job) return { job: step.job, index: step.index, asked: step.asked };
+    return job ? { job, index: tab, asked } : null;
+}
+
+/**
+ * Names what a stored route is made from.
+ *
+ * @param {ShownState} state the state of the route
+ * @returns {ComputedRoute} the job and the position in its result
+ */
+export function computedRoute({ job, index }) {
+    return { jobId: /** @type {string} */ (job.id), routeIndex: index };
+}
+
+/**
+ * Names a computed route for the list of stored ones.
+ *
+ * @param {ComputedRoute} route the route
+ * @returns {string} the name
+ */
+export function keyOf({ jobId, routeIndex }) {
+    return `${jobId}:${routeIndex}`;
+}
+
+/**
+ * Whether the shown route was stored as it is.
+ *
+ * @param {RouteWork} work the working state
+ * @returns {boolean} true once it was stored
+ */
+export function isStored(work) {
+    const state = stateOf(work);
+    return state !== null && work.saved.includes(keyOf(computedRoute(state)));
 }
 
 /**
  * Reads the working state of the tab.
  *
  * @param {() => Pick<Storage, 'getItem'>} storage opens the tab's storage
+ * @param {number} steps the most edit steps of a route
  * @returns {RouteWork | null} the state, or null when the tab has none
  */
-export function readWork(storage) {
+export function readWork(storage, steps) {
     const work = read(storage, WORK_KEY);
     if (!work?.draft) return null;
     return {
         draft: draftOf(work.draft),
         job: work.job?.id ? work.job : null,
+        asked: work.asked ? draftOf(work.asked) : null,
         shown: Number.isInteger(work.shown) ? work.shown : 0,
+        edits: Object.fromEntries(
+            Object.entries(work.edits ?? {}).map(([tab, kept]) => [
+                tab,
+                RouteHistory.from(kept, steps),
+            ]),
+        ),
+        built: work.built ? draftOf(work.built) : null,
         source: work.source?.kind ? work.source : null,
         saved: Array.isArray(work.saved) ? work.saved : [],
     };

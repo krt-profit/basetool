@@ -77,11 +77,19 @@ test('a plain route has no warning', () => {
 test('each warning appears exactly when its condition holds', () => {
     const [buy, sell] = plain().stops;
     const withStops = (...stops) => route(stops);
-    const danger = (value, conclusive) => ({ ...sell, danger: { value, conclusive, members: 3 } });
+    const danger = (value, conclusive) => ({
+        ...sell,
+        danger: { value, conclusive, members: 3 },
+    });
     const cases = {
-        detour: route([buy, sell], { legs: [leg({ detour: { extraSeconds: 90, closed: [] } })] }),
+        detour: route([buy, sell], {
+            legs: [leg({ detour: { extraSeconds: 90, closed: [] } })],
+        }),
         danger: withStops(buy, danger(3.5, true)),
-        demand: withStops(buy, { ...sell, trades: [trade('SALE', { offeredScu: null })] }),
+        demand: withStops(buy, {
+            ...sell,
+            trades: [trade('SALE', { offeredScu: null })],
+        }),
         stale: withStops({ ...buy, trades: [trade('PURCHASE', { age: 'STALE' })] }, sell),
         care: withStops({ ...buy, trades: [trade('PURCHASE', { commodityId: 'spice' })] }, sell),
         estimated: withStops({ ...buy, estimates: ['MISSING_BOX_SIZES'] }, sell),
@@ -153,8 +161,14 @@ test('a detour names the closed connection, the way flown and what it costs', ()
         legs: [
             leg({
                 sections: [
-                    { kind: 'JUMP', tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' } },
-                    { kind: 'CROSSING', tunnel: { fromSystemName: 'Nyx', toSystemName: 'Pyro' } },
+                    {
+                        kind: 'JUMP',
+                        tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' },
+                    },
+                    {
+                        kind: 'CROSSING',
+                        tunnel: { fromSystemName: 'Nyx', toSystemName: 'Pyro' },
+                    },
                 ],
                 detour: {
                     extraSeconds: 120,
@@ -189,7 +203,10 @@ test('the stop index shows from six stops on and names state and signal', () => 
 });
 
 test('the strongest signal of a stop wins, and an unchanged line is none', () => {
-    const line = (status) => ({ change: { lines: [{ status, buyTerminalId: 'a' }] }, marks: [] });
+    const line = (status) => ({
+        change: { lines: [{ status, buyTerminalId: 'a' }] },
+        marks: [],
+    });
     const at = (extra = {}) => ({ terminalId: 'a', violations: [], ...extra });
 
     assert.equal(signalOf(at(), line('UNCHANGED')), null);
@@ -245,7 +262,9 @@ test('each deviation lands in its group', () => {
         'PRICE_STALE',
         'PRICE_EXPIRED',
     ]) {
-        const { hard, prices, hints } = groups({ stops: [became({ kinds: [kind] })] });
+        const { hard, prices, hints } = groups({
+            stops: [became({ kinds: [kind] })],
+        });
         assert.match(hard[0], new RegExp(`deviation\\.${kind}`));
         assert.deepEqual([prices.length, hints.length], [0, 0]);
     }

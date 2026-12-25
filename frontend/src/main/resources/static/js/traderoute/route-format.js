@@ -21,7 +21,7 @@
 
 import { routeText } from '/js/traderoute/route-text.js';
 
-const SECONDS_PER_MINUTE = 60;
+export const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 const HOURS_PER_DAY = 24;
 const MILLIS_PER_MINUTE = 60_000;

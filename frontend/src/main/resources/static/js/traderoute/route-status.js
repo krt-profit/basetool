@@ -100,6 +100,19 @@ function open(job, long, now) {
 }
 
 /**
+ * Renders that something is asked for.
+ *
+ * @param {string} key the name of the text
+ * @returns {{ tint: 'info', markup: KrtHtml }} the line
+ */
+export function workingStatus(key) {
+    return {
+        tint: 'info',
+        markup: krtHtml`<span class="krt-spinner" aria-hidden="true"></span><span>${routeText(key)}</span>`,
+    };
+}
+
+/**
  * Renders the state of a job.
  *
  * @param {RouteJob} job the job

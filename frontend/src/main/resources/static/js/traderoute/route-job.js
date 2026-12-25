@@ -30,6 +30,9 @@ export const ASK_AFTER = 2_000;
 /** How many reads in a row may fail before the job counts as lost. */
 const PATIENCE = 5;
 
+/** The refusal of a job that cannot be read any more. */
+export const JOB_EXPIRED = 'TRADE_ROUTE_JOB_EXPIRED';
+
 /** The statuses of a job that still changes. */
 const OPEN = ['QUEUED', 'RUNNING'];
 

@@ -29,17 +29,22 @@ import { CHOICES, load, SHIPS } from './route-harness.mjs';
 
 const {
     RouteChoices,
+    RouteHistory,
     chooseObjective,
     chooseRoundTrip,
     draftOf,
     firstGap,
     freshDraft,
     groupSummary,
+    isStored,
+    computedRoute,
+    keyOf,
     readForm,
     readWork,
     requestSummary,
     sameConnection,
     sameDraft,
+    stateOf,
     storeForm,
     storeWork,
     workOf,
@@ -47,17 +52,22 @@ const {
     ['route-choices', 'route-summary', 'route-work'],
     [
         'RouteChoices',
+        'RouteHistory',
         'chooseObjective',
         'chooseRoundTrip',
         'draftOf',
         'firstGap',
         'freshDraft',
         'groupSummary',
+        'isStored',
+        'computedRoute',
+        'keyOf',
         'readForm',
         'readWork',
         'requestSummary',
         'sameConnection',
         'sameDraft',
+        'stateOf',
         'storeForm',
         'storeWork',
         'workOf',
@@ -150,7 +160,10 @@ test('the first gap keeps a request from being sent', () => {
 });
 
 test('the order inside a list of ids makes no other request, the order of the ships does', () => {
-    const one = draftOf({ forcedTerminalIds: ['a', 'b'], ships: [{ shipTypeId: 'x' }] });
+    const one = draftOf({
+        forcedTerminalIds: ['a', 'b'],
+        ships: [{ shipTypeId: 'x' }],
+    });
     const other = draftOf({
         forcedTerminalIds: ['b', 'a'],
         ships: [{ shipTypeId: 'x', count: 1 }],
@@ -175,7 +188,11 @@ test('each group sums up its values', () => {
         startTerminalId: 'a',
         objective: 'MAX_PROFIT',
         timeLimitMinutes: 90,
-        places: { starSystemIds: ['pyro'], locationKinds: ['CITY'], refuellingOnly: true },
+        places: {
+            starSystemIds: ['pyro'],
+            locationKinds: ['CITY'],
+            refuellingOnly: true,
+        },
         forcedTerminalIds: ['b'],
         excludedTerminalIds: ['c'],
         avoided: { connections: [{}], starSystemIds: ['x', 'y'] },
@@ -207,11 +224,44 @@ test('the line of the collapsed box names ships, stops and objective', () => {
 
 test('the tab keeps its working state', () => {
     const tab = storage();
-    const work = { ...workOf(freshDraft()), job: { id: 'job', status: 'COMPLETED' }, shown: 2 };
+    const work = {
+        ...workOf(freshDraft()),
+        job: { id: 'job', status: 'COMPLETED' },
+        shown: 2,
+    };
+    work.asked = freshDraft();
+    work.edits[2] = new RouteHistory(50);
+    work.edits[2].add({
+        job: { id: 'edit' },
+        index: 0,
+        asked: null,
+        what: 'removed',
+        how: 'replan',
+    });
     storeWork(tab, work);
 
-    assert.deepEqual(readWork(tab), work);
-    assert.equal(readWork(storage()), null);
+    assert.deepEqual(readWork(tab, 50), work);
+    assert.equal(readWork(storage(), 50), null);
+});
+
+test('a tab shows its last edit step, any other the computed route', () => {
+    const work = { ...workOf(freshDraft()), job: { id: 'job' }, shown: 1 };
+    work.edits[1] = new RouteHistory(50);
+    work.edits[1].add({
+        job: { id: 'edit' },
+        index: 0,
+        asked: null,
+        what: 'removed',
+        how: 'replan',
+    });
+
+    assert.equal(keyOf(computedRoute(stateOf(work))), 'edit:0');
+    assert.equal(keyOf(computedRoute(stateOf(work, 0))), 'job:0');
+    work.saved.push('job:1');
+    assert.equal(isStored(work), false);
+    work.edits[1].undo();
+    assert.equal(isStored(work), true);
+    assert.equal(stateOf(workOf(freshDraft())), null);
 });
 
 test('the form keeps its last values without the avoided places', () => {
@@ -229,5 +279,5 @@ test('a storage that refuses leaves a fresh form', () => {
     storeForm(refusing, freshDraft());
 
     assert.deepEqual(readForm(refusing), freshDraft());
-    assert.equal(readWork(refusing), null);
+    assert.equal(readWork(refusing, 50), null);
 });

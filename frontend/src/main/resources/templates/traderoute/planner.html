@@ -30,7 +30,26 @@
             <div class="route-source" id="route-source" hidden data-testid="route-source"></div>
             <div class="alert alert-info route-status" id="route-status" role="status" hidden data-testid="route-status"></div>
             <div class="alert alert-info route-status" id="route-news" role="status" hidden data-testid="route-news"></div>
-            <div id="route-result" class="route-result" data-testid="route-result"></div>        </section>
+            <div class="alert alert-warning route-status" id="route-changed" role="status" hidden data-testid="route-changed">
+                <span th:text="#{traderoute.planner.changed}">Die Anfrage passt nicht mehr zur gezeigten Route.</span>
+                <button type="button" class="btn btn-outline" data-route-changed="search" th:text="#{traderoute.planner.changed.search}">Neu suchen</button>
+                <button type="button" class="btn btn-ghost" data-route-changed="replan" th:text="#{traderoute.planner.changed.replan}">Nur Fracht neu planen</button>
+            </div>
+            <section id="route-begin" class="card route-begin" aria-labelledby="route-begin-title" hidden data-testid="route-begin">
+                <div class="card-head">
+                    <div><h2 class="card-title" id="route-begin-title" th:text="#{traderoute.page.tab.built}">Eigene Route</h2><p class="text-muted" th:text="#{traderoute.begin.empty}">Start &middot; noch keine Route</p></div>
+                    <div class="route-actions">
+                        <button type="button" class="btn btn--cta" disabled aria-describedby="route-begin-hint" th:text="#{traderoute.page.action.save}">Speichern</button>
+                        <button type="button" class="btn btn-ghost" data-route-start="redo" disabled th:text="#{traderoute.page.edit.redo}">Wiederholen</button>
+                    </div>
+                </div>
+                <p class="form-hint" id="route-begin-hint" th:text="#{traderoute.begin.hint}">Erst mit zwei Stopps</p>
+                <div class="card card--inset route-stop route-stop--pinned"><h3 class="route-stop__name" data-route-start="name"></h3><div class="route-marks"><span class="route-mark route-mark--info" th:text="#{traderoute.page.marker.start}">Start</span></div></div>
+                <h3 class="section-title"><span th:text="#{traderoute.begin.second}">Zweiten Stopp w&auml;hlen</span> &middot; <span th:text="#{traderoute.begin.from}">ab</span> <span data-route-start="name"></span></h3>
+                <div class="route-panel" data-route-start="panel"></div>
+            </section>
+            <div id="route-result" class="route-result" data-testid="route-result"></div>
+        </section>
     </div>
     </div>
 
@@ -38,6 +57,9 @@
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: shareDialog}"></th:block>
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: codeDialog}"></th:block>
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: timesDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: stopDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: markDialogs}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: conflictDialog}"></th:block>
 </main>
 </th:block>
 

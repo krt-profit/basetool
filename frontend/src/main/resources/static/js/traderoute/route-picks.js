@@ -21,8 +21,8 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
-import { decimal } from '/js/traderoute/route-format.js';
 import { keep } from '/js/traderoute/route-request.js';
+import { terminalLabel } from '/js/traderoute/route-terminal-label.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices, TerminalChoice } from '/js/traderoute/route-choices.js' */
@@ -49,26 +49,6 @@ const LISTS = {
     included: { of: 'commodity', ids: (draft) => draft.commodities.includedIds },
     banned: { of: 'commodity', ids: (draft) => draft.commodities.excludedIds },
 };
-
-/**
- * Describes a terminal in one line: where it is and how members rate it.
- *
- * @param {TerminalChoice} terminal the terminal
- * @returns {string} the line
- */
-export function terminalLabel({ name, locationKind, starSystemName, danger, bugs }) {
-    const mean = (/** @type {{ value?: number } | null | undefined} */ rating) =>
-        rating?.value === undefined ? null : decimal(rating.value, 1);
-    return [
-        name,
-        routeText(`kind.${locationKind}`),
-        starSystemName,
-        mean(danger) && routeText('option.danger', /** @type {string} */ (mean(danger))),
-        mean(bugs) && routeText('option.bugs', /** @type {string} */ (mean(bugs))),
-    ]
-        .filter(Boolean)
-        .join(' · ');
-}
 
 /**
  * Renders the options of the terminals.

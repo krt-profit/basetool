@@ -166,6 +166,7 @@ export class RouteForm {
             chooseObjective(draft, 'MAX_PROFIT');
             draft.timeLimitMinutes = null;
         }
+        this.clearStartError();
         draft.maxStops = Math.min(draft.maxStops, choices.limits.searchStops);
         this.renderControls(timeless);
         this.part('[data-route-end-field]').hidden = draft.roundTrip;
@@ -352,6 +353,35 @@ export class RouteForm {
                     : Number(empty)
                 : Math.min(Math.max(Number(text), least), most);
         field.value = holder[name] === null ? '' : String(holder[name]);
+    }
+
+    /** @returns {HTMLElement} the searchable input that chooses the start */
+    startInput() {
+        return this.part('.form-group:has([data-route-end="start"]) .krt-combobox__input');
+    }
+
+    /**
+     * Opens the group of the start and says that building needs one (REQ-TRADE-068).
+     *
+     * @param {string} text what the field says
+     */
+    askForStart(text) {
+        this.openGroup('route');
+        const error = this.part('[data-route-start-error]');
+        const field = this.startInput();
+        error.textContent = text;
+        error.hidden = false;
+        field.setAttribute('aria-describedby', error.id);
+        field.setAttribute('aria-invalid', 'true');
+        field.focus();
+        field.scrollIntoView({ block: 'center' });
+    }
+
+    /** Takes back that a start is missing, once there is one. */
+    clearStartError() {
+        if (!this.draft.startTerminalId) return;
+        this.part('[data-route-start-error]').hidden = true;
+        this.startInput().removeAttribute('aria-invalid');
     }
 
     /**

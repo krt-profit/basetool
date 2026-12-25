@@ -25,6 +25,70 @@
         </th:block>
     </th:block>
 </th:block>
+<th:block th:fragment="stopDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-stop-modal', titleKey='traderoute.stop.title', titleId='route-stop-modal-title', variant='krt-modal--wide', body=~{::stopDialog-body})}">
+        <th:block th:ref="stopDialog-body">
+            <div class="krt-modal-body route-stop-dialog">
+                <p id="route-stop-where" class="text-muted" data-testid="route-stop-where"></p>
+                <div id="route-stop-panel" class="route-panel" tabindex="-1" data-testid="route-stop-panel"></div>
+                <div class="form-group">
+                    <label class="form-label" for="route-stop-search" th:text="#{traderoute.stop.search}">Oder ein Terminal nennen</label>
+                    <input type="search" id="route-stop-search" autocomplete="off" aria-controls="route-stop-found" data-testid="route-stop-search">
+                </div>
+                <div id="route-stop-found" aria-live="polite"></div>
+            </div>
+            <div class="krt-modal-foot">
+                <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-stop-modal" th:text="#{general.cancel}">Abbrechen</button>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
+<th:block th:fragment="conflictDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-conflict-modal', titleKey='traderoute.page.conflict.changed.title', titleId='route-conflict-modal-title', body=~{::conflictDialog-body})}">
+        <th:block th:ref="conflictDialog-body">
+            <div class="krt-modal-body"><p id="route-conflict-modal-text"></p></div>
+            <div class="krt-modal-foot">
+                <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-conflict-modal" th:text="#{general.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-outline" id="route-conflict-modal-reload" data-testid="route-conflict-reload" th:text="#{traderoute.conflict.reload}">Neu laden</button>
+                <button type="button" class="btn btn--cta" id="route-conflict-modal-save" data-testid="route-conflict-save" th:text="#{traderoute.conflict.save}">Als neue speichern</button>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
+<th:block th:fragment="markDialogs">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-mark-modal', titleKey='traderoute.mark.title', titleId='route-mark-modal-title', body=~{::markDialog-body})}">
+        <th:block th:ref="markDialog-body">
+            <form id="route-mark-form" class="no-track">
+                <div class="krt-modal-body">
+                    <p id="route-mark-what"></p>
+                    <div class="form-group">
+                        <label class="form-label" for="route-mark-left"><span id="route-mark-left-label"></span> (SCU)</label>
+                        <input type="text" data-number-input inputmode="numeric" min="0" step="1" id="route-mark-left" autocomplete="off" aria-describedby="route-mark-hint" data-testid="route-mark-left">
+                        <p class="form-hint" id="route-mark-hint" th:text="#{traderoute.mark.hint}">Gilt nur f&uuml;r diese Route.</p>
+                    </div>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-mark-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="route-mark-submit" th:text="#{traderoute.mark.submit}">Markieren</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-other-way-modal', titleKey='traderoute.way.title', titleId='route-other-way-modal-title', variant='krt-modal--wide', body=~{::otherWay-body})}">
+        <th:block th:ref="otherWay-body">
+            <div class="krt-modal-body route-stop-dialog">
+                <p id="route-other-way-what"></p>
+                <p id="route-other-way-free" class="form-hint" aria-live="polite"></p>
+                <div id="route-other-way-list" data-testid="route-other-way-list"></div>
+            </div>
+            <div class="krt-modal-foot">
+                <button type="button" class="btn btn-ghost" id="route-other-way-insert" data-testid="route-other-way-insert" th:text="#{traderoute.way.insert}">Neuen Stopp einf&uuml;gen</button>
+                <button type="button" class="btn btn-outline" id="route-other-way-replan" data-testid="route-other-way-replan" th:text="#{traderoute.way.replan}">Fracht neu planen</button>
+                <button type="button" class="btn btn--cta" id="route-other-way-take" data-testid="route-other-way-take" th:text="#{traderoute.way.take}">&Uuml;bernehmen</button>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
 <th:block th:fragment="renameDialog">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-rename-modal', titleKey='traderoute.rename.title', titleId='route-rename-modal-title', body=~{::renameDialog-body})}">
         <th:block th:ref="renameDialog-body">

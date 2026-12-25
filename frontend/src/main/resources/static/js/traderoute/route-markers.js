@@ -37,6 +37,7 @@ const TINTS = {
     noDemand: 'danger',
     new: 'success',
     changed: 'info',
+    edited: 'accent',
     reduced: 'warning',
     inserted: 'info',
     appended: 'info',

@@ -64,7 +64,10 @@ const accepted = async () => ({ ok: true, status: 202, body: running() });
 const failure = (status) => Object.assign(new Error('read'), { status });
 
 test('a started job is followed until it ends', async () => {
-    const { jobs, did } = follower({ write: accepted, reads: [running(), job([])] });
+    const { jobs, did } = follower({
+        write: accepted,
+        reads: [running(), job([])],
+    });
 
     assert.equal(await jobs.start('search', {}), true);
     jobs.signalled();
@@ -146,7 +149,11 @@ test('the answer of a job the page left is dropped', async () => {
 });
 
 test('a waiting long search shows its place in the queue', () => {
-    const waiting = running({ status: 'QUEUED', ahead: 2, request: { maxStops: 6 } });
+    const waiting = running({
+        status: 'QUEUED',
+        ahead: 2,
+        request: { maxStops: 6 },
+    });
     const text = String(jobStatus(waiting, 5, 0).markup);
 
     assert.match(text, /status\.waitingLong/);
@@ -170,7 +177,10 @@ test('a running search shows its phase, its time and its intermediate results', 
 });
 
 test('an ended search tells how it ended', () => {
-    const times = { startedAt: '2026-01-01T00:00:00Z', endedAt: '2026-01-01T00:00:03.500Z' };
+    const times = {
+        startedAt: '2026-01-01T00:00:00Z',
+        endedAt: '2026-01-01T00:00:03.500Z',
+    };
     const state = (status) => jobStatus(job([{}, {}], { ...times, status }), 5, 0);
 
     assert.equal(state('COMPLETED').tint, 'success');

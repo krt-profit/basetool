@@ -26,14 +26,21 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { time } from '/js/traderoute/route-format.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { routeCard, routeTabs } from '/js/traderoute/route-result.js';
-import { jobStatus, openedStatus, refusalStatus } from '/js/traderoute/route-status.js';
+import {
+    jobStatus,
+    openedStatus,
+    refusalStatus,
+    workingStatus,
+} from '/js/traderoute/route-status.js';
 import { stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { computedRoute, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { JobRefusal, RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
-/** @import { RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { ComputedRoute, RouteWork, ShownState } from '/js/traderoute/route-work.js' */
 
 /** How often the status line counts on, in milliseconds. */
 const TICK = 1_000;
@@ -57,6 +64,8 @@ const TICK = 1_000;
  *     main one first
  * @property {(action: string) => void} onAction hears a pressed action
  * @property {() => void} follow marks the stop at the top of the timeline after a redraw
+ * @property {RouteEditor} [editor] edits the routes, left out where nobody does
+ * @property {() => void} [onDrawn] hears that the result was drawn
  * @property {(refusal: JobRefusal) => boolean} [onRefused] hears why a job did not start; true when
  *     it said so itself
  */
@@ -95,7 +104,8 @@ export class RouteView {
         const { status, result, news } = this.parts;
         status.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
-            if (button?.hasAttribute('data-route-stop')) this.jobs.stop();
+            if (button?.hasAttribute('data-route-stop') && !this.ports.editor?.stop())
+                this.jobs.stop();
             if (button?.hasAttribute('data-route-retry')) this.again();
         });
         news.addEventListener('click', (event) => {
@@ -103,9 +113,10 @@ export class RouteView {
         });
         result.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
-            const { routeTab, routeAction } = button?.dataset ?? {};
+            const { routeTab, routeAction, routeEdit } = button?.dataset ?? {};
             if (routeTab !== undefined) this.showTab(Number(routeTab));
             if (routeAction !== undefined) this.ports.onAction(routeAction);
+            if (routeEdit !== undefined) this.ports.editor?.act(routeEdit, button?.dataset);
         });
         result.addEventListener('keydown', (event) => this.moveTab(event));
     }
@@ -128,17 +139,27 @@ export class RouteView {
         shown?.focus();
     }
 
-    /** @returns {ApiDto<'TradeRoute'>[]} the routes of the shown result */
+    /** @returns {ApiDto<'TradeRoute'>[]} the route of each tab, an edited one as edited */
     routes() {
-        return this.work.job?.result?.routes ?? [];
+        const { work } = this;
+        const shownAt = (/** @type {number} */ tab) => {
+            const state = stateOf(work, tab);
+            return state?.job.result?.routes?.[state.index];
+        };
+        const computed = work.job?.result?.routes;
+        if (computed) return computed.map((route, tab) => shownAt(tab) ?? route);
+        const built = work.built && shownAt(0);
+        return built ? [built] : [];
     }
 
-    /** @returns {{ jobId: string, routeIndex: number }} what a stored route is made from */
+    /** @returns {string} the stop sequence of the shown route */
+    title() {
+        return this.routes()[this.work.shown]?.title ?? '';
+    }
+
+    /** @returns {ComputedRoute} what a stored route is made from */
     shownRoute() {
-        return {
-            jobId: /** @type {string} */ (this.work.job?.id),
-            routeIndex: this.work.shown,
-        };
+        return computedRoute(/** @type {ShownState} */ (stateOf(this.work)));
     }
 
     /** Remembers the working state. */
@@ -151,12 +172,12 @@ export class RouteView {
      *
      * @param {string} kind the kind of job as its address names it
      * @param {unknown} payload the body of the request
-     * @returns {Promise<void>} settles once the job runs or was refused
+     * @returns {Promise<boolean>} whether it runs
      */
     async ask(kind, payload) {
         this.again = () => this.ask(kind, payload);
         this.showStarting();
-        await this.jobs.start(kind, payload);
+        return this.jobs.start(kind, payload);
     }
 
     /**
@@ -177,6 +198,10 @@ export class RouteView {
     async recheck() {
         const route = this.routes()[this.work.shown];
         if (!route) return;
+        if (this.ports.editor) {
+            this.ports.editor.ask({ what: 'checked' });
+            return;
+        }
         const stops = (route.stops ?? []).slice(0, route.roundTrip ? -1 : undefined);
         await this.ask('replan', {
             edit: {
@@ -197,7 +222,10 @@ export class RouteView {
     takeJob(job) {
         const { work } = this;
         if (work.job?.id !== job.id) {
+            this.ports.editor?.leave();
             work.saved = [];
+            work.edits = {};
+            work.built = null;
             work.shown = 0;
         }
         work.job = job;
@@ -215,18 +243,25 @@ export class RouteView {
     showTab(index) {
         this.work.shown = index;
         this.keep();
-        this.renderResult();
+        this.render();
     }
 
     /**
-     * Notes that a route of the result is saved.
+     * Notes that a route is stored.
      *
-     * @param {number} index its position
+     * @param {ComputedRoute} route the route
      */
-    markSaved(index) {
-        if (!this.work.saved.includes(index)) this.work.saved.push(index);
+    markSaved(route) {
+        this.work.saved.push(keyOf(route));
         this.keep();
         this.renderResult();
+    }
+
+    /** Draws another state of the shown route. */
+    showStep() {
+        this.parts.news.hidden = true;
+        this.keep();
+        this.render();
     }
 
     /** Draws the status line and the result. */
@@ -239,13 +274,27 @@ export class RouteView {
     renderStatus() {
         this.stopTicking();
         const { job, source } = this.work;
-        if (!job) return;
+        const edited = !job || isEnded(job) ? this.ports.editor?.status() : null;
+        if (edited) {
+            this.showStatus(edited.tint, edited.markup);
+            if (edited.running) this.tick();
+            return;
+        }
+        if (!job) {
+            this.parts.status.hidden = true;
+            return;
+        }
         const { tint, markup } =
             source && isEnded(job) && job.result?.deviations
                 ? openedStatus(job, source.kind)
                 : jobStatus(job, this.choices.limits.shortSearchStops, Date.now());
         this.showStatus(tint, markup);
-        if (!isEnded(job)) this.ticking = window.setTimeout(() => this.renderStatus(), TICK);
+        if (!isEnded(job)) this.tick();
+    }
+
+    /** Draws the status line again a little later. */
+    tick() {
+        this.ticking = window.setTimeout(() => this.renderStatus(), TICK);
     }
 
     /**
@@ -264,10 +313,8 @@ export class RouteView {
     /** Says that a job is asked for. */
     showStarting() {
         this.stopTicking();
-        this.showStatus(
-            'info',
-            krtHtml`<span class="krt-spinner" aria-hidden="true"></span><span>${routeText('status.starting')}</span>`,
-        );
+        const { tint, markup } = workingStatus('status.starting');
+        this.showStatus(tint, markup);
     }
 
     /** Ends the counting of the status line. */
@@ -308,7 +355,7 @@ export class RouteView {
     /** Says that newer prices are there, once a result shows (REQ-TRADE-008). */
     showNews() {
         const { news } = this.parts;
-        const { job } = this.work;
+        const { job } = stateOf(this.work) ?? {};
         if (!job || !isEnded(job) || this.routes().length === 0) return;
         news.hidden = false;
         krtHtml.set(
@@ -322,24 +369,52 @@ export class RouteView {
     /** Draws the shown route with its tabs, or why there is none. */
     renderResult() {
         const { result } = this.parts;
-        const { job, shown } = this.work;
+        const { shown } = this.work;
+        const { job } = stateOf(this.work) ?? {};
         const routes = this.routes();
+        result.hidden = this.work.built !== null && routes.length === 0;
         if (!job || routes.length === 0) {
             const text = !job ? 'result.empty' : isEnded(job) ? 'result.none' : 'result.running';
             krtHtml.set(
                 result,
                 krtHtml`<div class="card route-empty"><p>${routeText(text)}</p></div>`,
             );
+            this.ports.onDrawn?.();
             return;
         }
         const route = routes[shown];
-        krtHtml.set(
-            result,
-            krtHtml`${routeTabs(routes, shown)}${stopIndex(route)}${routeCard(
-                { route, job, choices: this.choices },
-                this.ports.buttons(this.work),
-            )}`,
+        const { editor } = this.ports;
+        this.keepFocus(() =>
+            krtHtml.set(
+                result,
+                krtHtml`${routeTabs(routes, shown, editor?.edited(), this.work.built !== null)}${stopIndex(route)}${routeCard(
+                    { route, job, choices: this.choices, editing: editor?.controls() },
+                    this.ports.buttons(this.work),
+                )}`,
+            ),
         );
         this.ports.follow();
+        this.ports.onDrawn?.();
+    }
+
+    /**
+     * Draws the result and gives the focus back to the edit button that had it.
+     *
+     * @param {() => void} draw draws the result
+     */
+    keepFocus(draw) {
+        const { result } = this.parts;
+        const held = result.contains(document.activeElement)
+            ? /** @type {HTMLElement} */ (document.activeElement)
+            : null;
+        const { routeEdit, terminal } = held?.dataset ?? {};
+        draw();
+        if (!routeEdit) return;
+        const at = terminal ? `[data-terminal="${terminal}"]` : '';
+        const again = /** @type {HTMLButtonElement | null} */ (
+            result.querySelector(`[data-route-edit="${routeEdit}"]${at}`)
+        );
+        const next = again && !again.disabled ? again : result.querySelector('#route-card');
+        /** @type {HTMLElement | null} */ (next)?.focus();
     }
 }

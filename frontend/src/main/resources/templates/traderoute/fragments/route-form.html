@@ -23,7 +23,7 @@
                 <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.stops}">Stopps</legend><div class="krt-segmented" data-route-stops></div>
                     <p class="form-hint" data-route-long hidden></p><p class="form-hint" data-route-later></p></fieldset>
                 <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="roundTrip"><span th:text="#{traderoute.form.roundTrip}">traderoute.form.roundTrip</span></label>
-                <div class="form-group"><label class="form-label" for="route-start" th:text="#{traderoute.form.start}">Start</label><select id="route-start" data-route-end="start" disabled></select></div>
+                <div class="form-group"><label class="form-label" for="route-start" th:text="#{traderoute.form.start}">Start</label><select id="route-start" data-route-end="start" disabled></select><p class="field-error" id="route-start-error" data-route-start-error role="alert" hidden></p></div>
                 <div class="form-group" data-route-end-field><label class="form-label" for="route-end" th:text="#{traderoute.form.end}">Ende</label><select id="route-end" data-route-end="end" disabled></select></div>
                 <p class="form-hint" data-route-end-back hidden><span th:text="#{traderoute.form.end}">Ende</span>: <span th:text="#{traderoute.form.end.back}">zur&uuml;ck zum Start</span></p>
             </div>
@@ -105,6 +105,7 @@
     </div>
     <div class="route-request__foot">
         <button type="button" class="btn btn--cta" id="route-search" data-testid="route-search" th:text="#{traderoute.form.search}">Route berechnen</button>
+        <button type="button" class="btn btn-outline" id="route-build" data-testid="route-build" th:text="#{traderoute.form.build}">Stopp f&uuml;r Stopp bauen</button>
         <button type="button" class="btn btn-ghost" id="route-times" data-testid="route-times" th:text="#{traderoute.form.times}">Meine Stoppzeiten</button>
     </div>
 </div>
