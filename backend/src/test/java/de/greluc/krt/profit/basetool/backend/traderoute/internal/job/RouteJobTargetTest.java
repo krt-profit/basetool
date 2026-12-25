@@ -200,6 +200,68 @@ class RouteJobTargetTest {
   }
 
   @Test
+  void aStopThatIsDecidedAfterTheWorkerLeavesTheJobToItsResult() {
+    TroubledStore redis = new TroubledStore(shared);
+    JobReplica stopping = replica(redis.store(), Duration.ofMinutes(1));
+    Held held = new Held();
+    RouteJob job = here.jobs.start(edit("a", held), MEMBER);
+    improve(held, "best");
+    beat();
+    redis.justBefore(
+        "claim",
+        "decided:" + job.id(),
+        () -> {
+          held.letGo.set(true);
+          awaitEnd(job);
+        });
+
+    RouteJob stopped = stopping.jobs.stop(job.id(), MEMBER);
+
+    assertThat(stopped.status()).isEqualTo(RouteJobStatus.COMPLETED);
+    assertThat(stopped.result()).isEqualTo(TestTasks.result("best"));
+    assertThat(here.jobs.read(job.id(), MEMBER)).isEqualTo(stopped);
+    assertThat(target.asked).isEqualTo(1);
+    assertThat(target.written).containsExactly(TestTasks.result("best"));
+  }
+
+  @Test
+  void aWorkerThatIsDecidedAfterTheStopWritesNothing() {
+    TroubledStore stopStore = new TroubledStore(shared);
+    TroubledStore workStore = new TroubledStore(shared);
+    JobReplica stopping = replica(stopStore.store(), Duration.ofMinutes(1));
+    JobReplica working = replica(workStore.store(), Duration.ofMinutes(1));
+    Held held = new Held();
+    RouteJob job = working.jobs.start(edit("a", held), MEMBER);
+    improve(held, "best");
+    working.beat();
+    String decision = "decided:" + job.id();
+    CountDownLatch workerSawItsJob = new CountDownLatch(1);
+    stopStore.justBefore(
+        "claim",
+        decision,
+        () -> {
+          held.letGo.set(true);
+          await().until(() -> workerSawItsJob.getCount() == 0);
+        });
+    workStore.justBefore(
+        "claim",
+        decision,
+        () -> {
+          workerSawItsJob.countDown();
+          await().until(() -> shared.read(decision).isPresent());
+        });
+
+    RouteJob stopped = stopping.jobs.stop(job.id(), MEMBER);
+
+    assertThat(stopped.status()).isEqualTo(RouteJobStatus.STOPPED);
+    assertThat(stopped.result()).isEqualTo(TestTasks.result("best"));
+    assertThat(here.jobs.read(job.id(), MEMBER)).isEqualTo(stopped);
+    assertThat(target.asked).isEqualTo(2);
+    assertThat(target.written).containsExactly(TestTasks.result("best"));
+    working.runner.stop();
+  }
+
+  @Test
   void aRefusedResultIsGivenToNoLaterRequest() {
     Held held = new Held();
     RouteTask before = edit("a", held);

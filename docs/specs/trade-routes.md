@@ -3165,7 +3165,7 @@ Einkaufswert" beside it.
   | Job | undecided | decided for a computation of its own | the first stop or replacement | first decision in the store |
   | Job | decided | nothing else; a further stop answers with what it shows | nobody | – |
   | Computation | waiting, running | running | its worker | lease in the store |
-  | Computation | running | writing: no job leaves it any more | its worker, still leased and not cancelled | flight lock |
+  | Computation | running | writing: no job leaves it any more, except one dropped beyond the kept jobs (REQ-TRADE-039) | its worker, still leased and not cancelled | flight lock |
   | Computation | writing | completed or deadline; aborted when no job was decided for it or its writer refuses | its worker | lease, first end in the store |
   | Computation | waiting, running, writing | aborted | whoever reads it after its lease ran out | first end in the store |
   | Computation of a stopped edit | running with its own lease | stopped with what the write answered; aborted when it fails or the lease runs out before the write | the stop that split it off | flight lock for the write, first end in the store |
@@ -3195,6 +3195,9 @@ Einkaufswert" beside it.
   *`RouteJobTargetTest`.*
 - [x] A computation that lost its job or its lease to another replica writes nothing.
   *`RouteJobTargetTest`, `FlightEditApplyTest`.*
+- [x] When a stop and the end of the computation decide at the same moment, either order gives one
+  write and one end.
+  *`RouteJobTargetTest`.*
 - [x] Of two stops of one edit the second answers what the first stored; a stop during the write
   leaves the write's result; a failing write ends the job aborted, as does one whose process died.
   *`RouteJobTargetTest`.*
