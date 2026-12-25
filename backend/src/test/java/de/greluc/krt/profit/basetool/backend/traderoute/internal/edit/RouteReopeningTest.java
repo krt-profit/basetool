@@ -354,6 +354,17 @@ class RouteReopeningTest {
   }
 
   @Test
+  void anOpeningThatRefreshesTheSnapshotSharesNoComputationThatDoesNot() {
+    RouteWorld today = market(180);
+    reopening(today, fleet(today, true)).reopen(stored, OWNER, admission, null);
+
+    open(today, true);
+
+    assertThat(tasks).extracting(RouteTask::fingerprint).doesNotHaveDuplicates();
+    assertThat(refreshed).hasSize(1);
+  }
+
+  @Test
   void aRefusedOpeningStartsNothing() {
     IllegalStateException refusal = new IllegalStateException("not for this client");
     admission =

@@ -114,7 +114,7 @@ public class SavedRouteOpening {
             stored.computedAs(otherShips.on(stored.content(), ships, memberId)),
             owner,
             admission.check(),
-            _ -> {});
+            null);
     return new SavedRouteOpened(routes.markOpened(memberId, stored, null), reopened.job());
   }
 

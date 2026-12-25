@@ -2004,7 +2004,9 @@ routes page and route pages below.
 - The refresh is written only while the content version is the one read when the open started, and
   bumps no counter. When the content changed meanwhile, the newer save wins and the refresh is
   dropped.
-- A computation that was stopped or ran into its deadline refreshes nothing.
+- A computation that was stopped or ran into its deadline refreshes nothing. An opening that
+  refreshes the snapshot shares no computation with one that does not, such as an opening with other
+  ships.
 - Opening also sets "Zuletzt geöffnet" and stores how much of the route still stood, for the marker
   of the list (REQ-TRADE-107).
 - Edits after opening enter the saved route only through "Gespeicherte Route aktualisieren" or "Als

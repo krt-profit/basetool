@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -75,7 +76,10 @@ class SavedRouteOpeningTest {
     when(reopening.reopen(any(), any(), any(), any()))
         .thenAnswer(call -> {
           call.<Consumer<MemberHoldings>>getArgument(2).accept(MemberHoldings.NONE);
-          call.<Consumer<RouteContent>>getArgument(3).accept(today);
+          Consumer<RouteContent> refreshed = call.getArgument(3);
+          if (refreshed != null) {
+            refreshed.accept(today);
+          }
           return new ReopenedRoute(mock(RouteJob.class), ReopenedRoute.State.COMPUTABLE);
         });
   }
@@ -97,6 +101,15 @@ class SavedRouteOpeningTest {
 
     verify(routes).refresh(any(), any(), same(today));
     verify(routes).markOpened(any(), any(), any());
+  }
+
+  @Test
+  void anOpeningWithOtherShipsRefreshesNothing() {
+    opening.openWith(OWNER, ROUTE, SHIPS, new RouteAdmission(VERSION, _ -> {}));
+
+    verify(reopening).reopen(any(), any(), any(), isNull());
+    verify(routes, never()).refresh(any(), any(), any());
+    verify(routes).markOpened(any(), any(), isNull());
   }
 
   @Test

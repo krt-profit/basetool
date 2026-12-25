@@ -96,7 +96,7 @@ public class RouteReopening {
    * @param admission looks at what counts in the job before it starts; what it throws reaches the
    *     caller and no job starts
    * @param refreshed takes the stored request with today's route once the computation ran to its
-   *     end, on the thread that computed it
+   *     end, on the thread that computed it, or {@code null} when nothing is stored
    * @return the job
    * @throws TradeRouteProblemException when the member's budget is used up or the fast lane has no
    *     room
@@ -106,7 +106,7 @@ public class RouteReopening {
       @NotNull StoredRoute stored,
       @NotNull JobOwner owner,
       @NotNull Consumer<MemberHoldings> admission,
-      @NotNull Consumer<RouteContent> refreshed) {
+      @Nullable Consumer<RouteContent> refreshed) {
     return reopen(stored, owner, RouteEcho.FULL, admission, refreshed);
   }
 
@@ -123,7 +123,7 @@ public class RouteReopening {
   @NotNull
   public ReopenedRoute reopen(
       @NotNull StoredRoute stored, @NotNull JobOwner owner, @NotNull RouteEcho echo) {
-    return reopen(stored, owner, echo, _ -> {}, _ -> {});
+    return reopen(stored, owner, echo, _ -> {}, null);
   }
 
   @NotNull
@@ -132,7 +132,7 @@ public class RouteReopening {
       @NotNull JobOwner owner,
       @NotNull RouteEcho echo,
       @NotNull Consumer<MemberHoldings> admission,
-      @NotNull Consumer<RouteContent> refreshed) {
+      @Nullable Consumer<RouteContent> refreshed) {
     budget.spend(owner.memberId());
     RouteContent content = stored.content();
     List<RouteShipEntry> asked = content.getRequest().ships();
@@ -162,7 +162,8 @@ public class RouteReopening {
                 gone,
                 Set.of(),
                 Set.of()),
-            edit.inputs());
+            edit.inputs(),
+            refreshed != null);
     RouteTask task =
         RouteEdits.taskOf(
             RouteJobKind.REPLAN,
@@ -179,7 +180,7 @@ public class RouteReopening {
       @NotNull PreparedEdit edit,
       @NotNull Inputs inputs,
       @NotNull RouteRequest storedRequest,
-      @NotNull Consumer<RouteContent> refreshed,
+      @Nullable Consumer<RouteContent> refreshed,
       @NotNull BooleanSupplier stopped) {
     RouteWork.Outcome outcome = computation.replan(edit, stopped);
     TradeRouteResult result = outcome.result();
@@ -194,7 +195,7 @@ public class RouteReopening {
                 edit.inputs().marks(),
                 edit.request().request()),
             inputs.ships());
-    if (outcome.complete()) {
+    if (refreshed != null && outcome.complete()) {
       refreshed.accept(
           new RouteContent(storedRequest, inputs.ships().ships(), route, result.dataVersion()));
     }
@@ -340,21 +341,24 @@ public class RouteReopening {
   }
 
   /**
-   * Everything a computed result depends on beside the request. The route's id is part of it, since
-   * the computation also writes the route's new snapshot.
+   * Everything a computed result depends on beside the request. The route's id and whether its
+   * snapshot is refreshed are part of it, so that an opening that refreshes the snapshot never
+   * shares a computation that does not.
    *
    * @param routeId the stored route
    * @param contentVersion the counter of its content
    * @param baseline what the result is compared with
    * @param ships what became of the ships
    * @param edit the stops and the cargo so far
+   * @param refreshes whether the computation writes the route's new snapshot
    */
   public record Inputs(
       @NotNull UUID routeId,
       long contentVersion,
       @NotNull RouteBaseline baseline,
       @NotNull ShipsToday ships,
-      @NotNull EditInputs edit) {}
+      @NotNull EditInputs edit,
+      boolean refreshes) {}
 
   /**
    * Everything the answer to a route that cannot be computed depends on.

@@ -30,6 +30,7 @@ import org.jetbrains.annotations.NotNull;
  * @param id its id
  * @param contentVersion the counter of its content
  * @param content the content
+ * @param basedOn which of the member's own things count in the route the result is compared with
  */
 public record StoredRoute(
     @NotNull UUID id,
