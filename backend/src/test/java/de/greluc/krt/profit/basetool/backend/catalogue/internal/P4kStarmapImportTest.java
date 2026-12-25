@@ -460,12 +460,14 @@ class P4kStarmapImportTest {
     jurisdiction(changed, "jurisdictions/krt/unnamed");
     byte[] catalogue = P4kTestCatalogues.bytes(withAmenities(changed));
 
-    UUID preview = runs.preview(catalogue).runId();
+    List<P4kImportChange> previewed = runs.previewWithReport(catalogue).changes();
 
     assertThat(stored(PLANET).getNavIcon()).isEqualTo("Planet");
-    assertThat(planetRows(preview))
+    UUID runId = runs.apply(catalogue, false).runId();
+    assertThat(planetRows(previewed))
         .isNotEmpty()
-        .containsExactlyInAnyOrderElementsOf(planetRows(runs.apply(catalogue, false).runId()));
+        .containsExactlyInAnyOrderElementsOf(
+            planetRows(P4kImportRuns.report(changeRepository, runId)));
   }
 
   @Test
@@ -499,19 +501,19 @@ class P4kStarmapImportTest {
 
     assertThat(stored(PLANET).getJurisdictionName()).isEqualTo("Krt Law");
     assertThat(stored(PLANET).getJurisdictionNameDe()).isNull();
-    assertThat(planetRows(runId))
+    assertThat(planetRows(P4kImportRuns.report(changeRepository, runId)))
         .containsExactly(tuple(P4kChangeType.CHANGED, "jurisdiction_name_de", "Krt Recht", null));
   }
 
   /**
-   * Reads what a run reported about the planet.
+   * Reads what a report says about the planet.
    *
-   * @param runId the run
+   * @param changes the report rows of a preview or an APPLY
    * @return the type, column, old and new value of each row
    */
   @NotNull
-  private List<Tuple> planetRows(@NotNull UUID runId) {
-    return P4kImportRuns.report(changeRepository, runId).stream()
+  private static List<Tuple> planetRows(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
         .filter(change -> PLANET.equals(change.getGuid()))
         .map(change ->
             tuple(
