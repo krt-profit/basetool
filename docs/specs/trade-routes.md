@@ -171,7 +171,8 @@ run the page says "unbekannt". A result that a page restores from an older data 
 hint at once.
 
 **Enforced by:** `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`,
-`RouteFingerprintTest`, `:frontend:testRoutePlannerJs`
+`UexCommodityPriceRunIntegrationTest` (an unknown terminal or commodity keeps the run a successful
+one), `RouteFingerprintTest`, `:frontend:testRoutePlannerJs`
 
 ### Travel and loading time
 
