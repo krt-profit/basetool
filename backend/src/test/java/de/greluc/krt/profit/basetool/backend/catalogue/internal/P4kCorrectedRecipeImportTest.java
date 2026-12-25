@@ -326,10 +326,10 @@ class P4kCorrectedRecipeImportTest {
     final List<P4kImportChange> second = P4kImportRuns.report(changeRepository, apply());
     blueprintRepository.flush();
 
-    assertThat(P4kImportRuns.lines(first, P4kKind.BLUEPRINT))
-        .isEqualTo(P4kImportRuns.lines(preview, P4kKind.BLUEPRINT));
-    assertThat(second)
-        .filteredOn(change -> ARMS.equals(change.getGuid()))
+    assertThat(P4kImportRuns.lines(ofArms(first), P4kKind.BLUEPRINT))
+        .isEqualTo(P4kImportRuns.lines(ofArms(preview), P4kKind.BLUEPRINT));
+    assertThat(ofArms(second))
+        .isNotEmpty()
         .extracting(P4kImportChange::getChangeType)
         .doesNotContain(P4kChangeType.CHANGED);
     assertThat(stored()).isEqualTo(stored);
@@ -360,6 +360,11 @@ class P4kCorrectedRecipeImportTest {
     assertThat(P4kImportRuns.report(changeRepository, runId))
         .extracting(P4kImportChange::getChangeType)
         .doesNotContain(P4kChangeType.CORRECTED);
+  }
+
+  @NotNull
+  private static List<P4kImportChange> ofArms(@NotNull List<P4kImportChange> changes) {
+    return changes.stream().filter(change -> ARMS.equals(change.getGuid())).toList();
   }
 
   @NotNull

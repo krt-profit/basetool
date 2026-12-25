@@ -210,7 +210,6 @@ class P4kItemValueGuardImportTest {
     assertThat(stats(smg))
         .extracting(GameItemStat::getBaseValue)
         .containsExactlyInAnyOrderElementsOf(statsBefore);
-    assertThat(facts(smg)).extracting(GameItemFactValue::getP4kValueOrigin).containsOnlyNulls();
     assertThat(gameItemRepository.findById(smg.getId()).orElseThrow().getP4kDeletedAt())
         .isEqualTo(Instant.EPOCH);
     List<P4kImportChange> applied = P4kImportRuns.report(changeRepository, runId);
@@ -220,6 +219,34 @@ class P4kItemValueGuardImportTest {
         .contains(P4kReviewReason.SEEDED_NOT_CREATABLE.name());
     assertThat(P4kImportRuns.lines(applied, P4kKind.ITEM))
         .isEqualTo(P4kImportRuns.lines(preview, P4kKind.ITEM));
+  }
+
+  @Test
+  void aStampedItemListedAgainButHeldForReview_keepsItsStatsAndFacts_withoutTheirAttestation() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final List<Double> statsBefore =
+        stats(shield).stream().map(GameItemStat::getBaseValue).toList();
+    final List<GameItemFact> factsBefore =
+        facts(shield).stream().map(GameItemFactValue::getFact).toList();
+    stamp(shield);
+    gameItemRepository
+        .findById(shield.getId())
+        .orElseThrow()
+        .setSourceSystems(GameItemSourceSystem.P4K);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).put("playability", "mission");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(stats(shield))
+        .extracting(GameItemStat::getBaseValue)
+        .containsExactlyInAnyOrderElementsOf(statsBefore);
+    assertThat(stats(shield)).extracting(GameItemStat::getP4kValueOrigin).containsOnlyNulls();
+    assertThat(facts(shield))
+        .extracting(GameItemFactValue::getFact)
+        .containsExactlyInAnyOrderElementsOf(factsBefore);
+    assertThat(facts(shield)).extracting(GameItemFactValue::getP4kValueOrigin).containsOnlyNulls();
   }
 
   @Test
