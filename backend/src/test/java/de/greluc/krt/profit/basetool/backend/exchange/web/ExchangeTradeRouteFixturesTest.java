@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -49,8 +50,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Sends every published request example of the trade-route family to the backend. The examples name
- * rows nobody committed, so an answer is a refusal by the family's own code; one by the validation
- * means that the backend reads the body in another way than its schema.
+ * rows nobody committed, so an answer is a refusal by the family's own code or an unknown row; one
+ * by the validation means that the backend reads the body in another way than its schema.
  */
 @SpringBootTest
 class ExchangeTradeRouteFixturesTest {
@@ -58,6 +59,7 @@ class ExchangeTradeRouteFixturesTest {
   private static final Path EXAMPLES = Path.of("../docs/exchange/examples/v1");
   private static final String FAMILY = "/trade-routes";
   private static final String FAMILY_CODE = "TRADE_ROUTE_";
+  private static final String UNKNOWN_ROW = "NOT_FOUND";
 
   @Autowired private WebApplicationContext context;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
@@ -81,6 +83,7 @@ class ExchangeTradeRouteFixturesTest {
             .map(ExchangeCapability::getScope)
             .collect(Collectors.joining(","));
     Set<String> folders = new HashSet<>();
+    List<String> misread = new ArrayList<>();
     for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       String schema = operation.requestSchema();
       if (!operation.relayPath().startsWith(FAMILY + "/") || schema == null) {
@@ -97,12 +100,14 @@ class ExchangeTradeRouteFixturesTest {
       for (Path example : examples) {
         MockHttpServletResponse answer =
             world.send(path, Files.readString(example, StandardCharsets.UTF_8), capabilities);
-        assertThat(json(answer).path("code").asString(FAMILY_CODE))
-            .as("%s %s: %s", path, example.getFileName(), answer.getContentAsString())
-            .startsWith(FAMILY_CODE);
+        String code = json(answer).path("code").asString(FAMILY_CODE);
+        if (!code.startsWith(FAMILY_CODE) && !UNKNOWN_ROW.equals(code)) {
+          misread.add(path + " " + example.getFileName() + ": " + answer.getContentAsString());
+        }
       }
       folders.add(folder);
     }
+    assertThat(misread).isEmpty();
     assertThat(folders).hasSizeGreaterThanOrEqualTo(12);
   }
 

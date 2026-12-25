@@ -141,15 +141,19 @@ class ExchangeTradeRouteReadsTest {
         .isEqualTo(403);
   }
 
-  @Test
-  void aPathNoRouteServesIsUnknownWhileTheToolIsOn() throws Exception {
-    assertThat(world.read("/nothing", PLAN).getStatus()).isEqualTo(404);
-    assertThat(ExchangeTradeRouteWorld.json(world.read("/nothing", PLAN)).path("code").asString())
-        .isNotEqualTo("TRADE_ROUTES_DISABLED");
+  /** The gateway answers such a path itself; nobody acts for a member on a path no route serves. */
+  @ParameterizedTest
+  @ValueSource(strings = {"", "/nothing", "/jobs/nothing/at-all"})
+  void aPathNoRouteServesIsRefusedWhateverTheSwitchSays(String path) throws Exception {
+    ExchangeTradeRouteWorld.assertRefused(world.read(path, PLAN), 403, "ACTING_MEMBER_REFUSED");
+
+    world.switchTool(false);
+
+    ExchangeTradeRouteWorld.assertRefused(world.read(path, PLAN), 403, "ACTING_MEMBER_REFUSED");
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {CATALOG, SETTINGS, "", "/nothing", "/jobs/nothing/at-all"})
+  @ValueSource(strings = {CATALOG, SETTINGS})
   void aSwitchedOffToolHasNoRoutes(String path) throws Exception {
     world.switchTool(false);
 
