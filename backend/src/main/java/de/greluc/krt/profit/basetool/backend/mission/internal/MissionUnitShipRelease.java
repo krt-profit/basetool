@@ -63,6 +63,7 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
   private final ApplicationEventPublisher eventPublisher;
   private final UserService userService;
   private final LiveSyncPublisher liveSync;
+  private final MissionChosenLoadouts chosenLoadouts;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -104,6 +105,7 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
       unit.setShip(null);
       missionUnitRepository.save(unit);
       report(release, cause, actor);
+      chosenLoadouts.shipLeft(unit.getId());
     }
     return units.size();
   }

@@ -187,7 +187,8 @@ class LoadoutShareServiceTest {
 
     assertUnknown(share);
     assertThat(shareCodes.codeOf(new ShareTarget(ShareKind.LOADOUT, escort.id()))).isEmpty();
-    assertThat(details("LOADOUT_DELETED")).containsExactly("entries=0 shared=true");
+    assertThat(details("LOADOUT_DELETED"))
+        .containsExactly("entries=0 shared=true missionChoices=0");
     assertThat(details("LOADOUT_SHARE_ENDED")).isEmpty();
   }
 

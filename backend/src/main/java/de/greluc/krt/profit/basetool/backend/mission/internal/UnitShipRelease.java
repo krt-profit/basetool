@@ -55,7 +55,7 @@ public record UnitShipRelease(
     @Nullable String shipTypeName) {
 
   /** The mission statuses after which a lost ship no longer leaves a gap in the plan. */
-  private static final Set<String> FINISHED_STATUSES = Set.of("COMPLETED", "CANCELLED");
+  static final Set<String> FINISHED_STATUSES = Set.of("COMPLETED", "CANCELLED");
 
   /**
    * Captures what a loaded unit names before its ship is cleared.

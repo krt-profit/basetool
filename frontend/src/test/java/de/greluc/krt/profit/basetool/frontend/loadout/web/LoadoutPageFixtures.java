@@ -135,7 +135,8 @@ final class LoadoutPageFixtures {
                 2L,
                 Instant.parse("2026-12-14T17:30:00Z"))),
         List.of(),
-        new LoadoutSharingDto(false, List.of()));
+        new LoadoutSharingDto(false, List.of()),
+        List.of());
   }
 
   /** The values of a part that states none. */

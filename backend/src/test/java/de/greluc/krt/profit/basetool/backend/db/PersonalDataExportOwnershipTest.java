@@ -62,7 +62,8 @@ class PersonalDataExportOwnershipTest {
           "loadouts", "ship",
           "loadoutSlots", "ship",
           "loadoutNotes", "ship",
-          "loadoutWeaponAssignments", "ship");
+          "loadoutWeaponAssignments", "ship",
+          "missionLoadoutChoices", "ship");
 
   private static final String PLANTED_CLASS =
       "de.greluc.krt.profit.basetool.backend.mission.internal.PlantedExportSections";

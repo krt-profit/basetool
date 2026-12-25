@@ -54,6 +54,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMissionDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
@@ -211,6 +212,29 @@ class ShipLoadoutPageMvcTest {
         .contains("die Führung der Einheit des Schiffs")
         .contains("data-active=\"true\"")
         .doesNotContain("data-testid=\"loadout-activate\"");
+  }
+
+  @Test
+  void theDeleteButton_carriesTheMissionsWithThatChoice() throws Exception {
+    ShipLoadoutsDto plain = ship(null, true);
+    shipIs(
+        new ShipLoadoutsDto(
+            plain.shipId(),
+            plain.shipName(),
+            plain.shipTypeName(),
+            true,
+            plain.active(),
+            plain.loadouts(),
+            plain.needAttention(),
+            plain.sharing(),
+            List.of(
+                new LoadoutMissionDto(LOADOUT, "Aurora"),
+                new LoadoutMissionDto(LOADOUT, "Borealis"),
+                new LoadoutMissionDto(SHIP, "Foreign"))));
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-missions=\"Aurora, Borealis\"")
+        .contains("data-testid=\"loadout-delete-missions\"");
   }
 
   @Test

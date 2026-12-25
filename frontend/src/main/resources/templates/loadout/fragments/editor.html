@@ -40,7 +40,7 @@
                         </th:block>
                         <button type="button" class="overflow-menu__item overflow-menu__item--danger" role="menuitem"
                                 data-trigger="loadout-delete" data-testid="loadout-delete-open"
-                                th:attr="data-loadout-id=${selected.id()},data-name=${selected.name()},data-active=${selectedActive}"
+                                th:attr="data-loadout-id=${selected.id()},data-name=${selected.name()},data-active=${selectedActive},data-missions=${#strings.listJoin(shipLoadouts.missionsOf(selected.id()), ', ')}"
                                 th:text="#{loadout.action.delete}">L&ouml;schen</button>
                     </th:block>
                 </th:block>

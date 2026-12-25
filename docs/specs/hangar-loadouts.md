@@ -683,7 +683,7 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 **Acceptance**
 
 - [x] A ship without loadouts opens on the default loadout, and taking it over makes an inactive one.
-- [ ] The delete confirmation names the unfinished missions with that choice, and none without.
+- [x] The delete confirmation names the unfinished missions with that choice, and none without.
 - [x] The page of another member's ship is refused.
 - [x] After a conflict the name dialog keeps the typed text, names what is stored only when it could be
   read, and saves with the next press; a loadout that can no longer be named closes it with a message.
@@ -1045,7 +1045,7 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 | Event type | When | Details beyond the subject |
 | --- | --- | --- |
 | `LOADOUT_CREATED` | a loadout is created, copied, taken over from a share or restored by an undo | which of the four; number of entries |
-| `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries |
+| `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries; whether it was shared; number of choices for missions it ended |
 | `LOADOUT_LABEL_CHANGED` | name or Erkul link changed | which of the two, never the value |
 | `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, or an entry was moved, one row each | slots set, emptied and reset; whether paint or assignment changed; the version written |
 | `LOADOUT_ACTIVE_CHANGED` | the member sets or clears the active mark | set or cleared |

@@ -286,7 +286,7 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   module's `ActingMemberFilter` answers), `inventory.api.InventoryProblemCode` (`OVER_ALLOCATION`),
   `joborder.api.JobOrderProblemCode` (`PRODUCTION_ALLOCATION`, `MONEY_PROVISION_REFUSED`),
   `refinery.api.RefineryProblemCode` (`MISSION_PARTICIPANT_REQUIRED`),
-  `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`),
+  `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`; `MISSION_FINISHED`, REQ-MISSION-040),
   `scope.api.ScopeProblemCode` (`OWNER_ORG_UNIT_REQUIRED`), `supply.api.SupplyProblemCode` (the
   `SUPPLY_*` codes), `purchasing.api.PurchasingProblemCode` (the `PURCHASING_*` codes),
   `traderoute.api.TradeRouteProblemCode` (the `TRADE_ROUTE_*` codes, REQ-TXCH-021),

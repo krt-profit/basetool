@@ -290,6 +290,10 @@ krtEvents.on('click', 'loadout-delete', (button) => {
     if (name) name.textContent = button.dataset.name || '';
     const active = deleteForm.querySelector('[data-delete-active]');
     if (active instanceof HTMLElement) active.hidden = button.dataset.active !== 'true';
+    const missions = deleteForm.querySelector('[data-delete-missions]');
+    const names = deleteForm.querySelector('[data-delete-mission-names]');
+    if (missions instanceof HTMLElement) missions.hidden = !button.dataset.missions;
+    if (names) names.textContent = button.dataset.missions || '';
     krtModal.open(DELETE_MODAL);
 });
 

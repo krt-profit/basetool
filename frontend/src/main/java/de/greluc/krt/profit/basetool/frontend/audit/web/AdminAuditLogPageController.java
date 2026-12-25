@@ -275,6 +275,7 @@ public class AdminAuditLogPageController {
                   "MISSION_PARTICIPANT_CHECKED_OUT",
                   "MISSION_UNIT_ADDED",
                   "MISSION_UNIT_UPDATED",
+                  "MISSION_UNIT_LOADOUT_CHOSEN",
                   "MISSION_UNIT_REMOVED",
                   "MISSION_CREW_ADDED",
                   "MISSION_CREW_UPDATED",

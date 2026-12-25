@@ -73,6 +73,8 @@ class MissionUnitShipReleaseTest {
   @Mock private UserService userService;
   @Mock private LiveSyncPublisher liveSync;
 
+  @Mock private MissionChosenLoadouts chosenLoadouts;
+
   @InjectMocks private MissionUnitShipRelease release;
 
   @Test

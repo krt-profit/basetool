@@ -64,6 +64,8 @@ class MissionStructureShipNoticeTest {
   @Mock private MissionNotificationPublisher notificationPublisher;
   @Mock private de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder auditRecorder;
 
+  @Mock private MissionChosenLoadouts chosenLoadouts;
+
   @InjectMocks private MissionStructureService service;
 
   @BeforeEach

@@ -86,7 +86,8 @@ class LoadoutControllerTest {
             ACTIVE,
             List.of(STORED),
             List.of(STORED.id()),
-            new LoadoutSharingDto(false, List.of()));
+            new LoadoutSharingDto(false, List.of()),
+            List.of());
     LoadoutCreateRequest request = new LoadoutCreateRequest("Escort", null);
     when(service.view(CALLER, SHIP)).thenReturn(view);
     when(commands.create(CALLER, SHIP, request)).thenReturn(STORED);

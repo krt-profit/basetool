@@ -101,6 +101,11 @@ function open() {
         '[data-stored-link]': new HTMLElement(),
     };
     const fields = { name: new HTMLElement(), erkulUrl: new HTMLElement() };
+    const deletion = new HTMLElement();
+    deletion.found = {
+        '[data-delete-missions]': new HTMLElement(),
+        '[data-delete-mission-names]': new HTMLElement(),
+    };
     const form = new HTMLElement();
     form.found = { '[data-stored-label]': box };
     form.elements = { namedItem: (name) => fields[name] };
@@ -108,7 +113,7 @@ function open() {
     const elements = {
         'loadout-editor': editor,
         'loadout-label-form': form,
-        'loadout-delete-form': new HTMLElement(),
+        'loadout-delete-form': deletion,
         'loadout-shown': shown,
     };
     const document = new HTMLElement();
@@ -139,7 +144,7 @@ function open() {
         await form.listeners.submit({ preventDefault() {} });
         return page.writes.at(-1);
     };
-    return { page, editor, shown, heading, box, fields, document, store, submit };
+    return { page, editor, shown, heading, box, fields, deletion, document, store, submit };
 }
 
 /** Opens the name dialog on the first state of the loadout. */
@@ -151,6 +156,20 @@ function openNaming(it) {
 }
 
 const cases = {
+    'the delete dialog names the missions with that choice, and none without'() {
+        const it = open();
+        const ask = (missions) =>
+            it.page.handlers['loadout-delete'](new HTMLElement({ loadoutId: 'one', missions }));
+        const line = it.deletion.found['[data-delete-missions]'];
+        ask('Aurora, Borealis');
+        assert.equal(line.hidden, false);
+        assert.equal(
+            it.deletion.found['[data-delete-mission-names]'].textContent,
+            'Aurora, Borealis',
+        );
+        ask('');
+        assert.equal(line.hidden, true);
+    },
     async 'a stale save shows what is stored and takes over its counter'() {
         const it = open();
         openNaming(it);

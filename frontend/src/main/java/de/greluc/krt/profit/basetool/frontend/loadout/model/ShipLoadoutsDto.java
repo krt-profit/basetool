@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param needAttention the loadouts with a stale entry, a stale paint or a flagged quality, in the
  *     order of {@code loadouts} (REQ-LOADOUT-022)
  * @param sharing which loadouts the owner shares by code (REQ-LOADOUT-037)
+ * @param missions the unfinished missions the owner chose a loadout for (REQ-MISSION-040)
  */
 @DtoMirror
 public record ShipLoadoutsDto(
@@ -49,7 +50,8 @@ public record ShipLoadoutsDto(
     @NotNull ActiveLoadoutDto active,
     @NotNull @Unmodifiable List<LoadoutDto> loadouts,
     @NotNull @Unmodifiable List<UUID> needAttention,
-    @NotNull LoadoutSharingDto sharing) {
+    @NotNull LoadoutSharingDto sharing,
+    @NotNull @Unmodifiable List<LoadoutMissionDto> missions) {
 
   /**
    * Copies the lists.
@@ -62,10 +64,25 @@ public record ShipLoadoutsDto(
    * @param loadouts the ship's loadouts
    * @param needAttention the loadouts with a stale entry
    * @param sharing which loadouts are shared
+   * @param missions the unfinished missions with a chosen loadout
    */
   public ShipLoadoutsDto {
     loadouts = List.copyOf(loadouts);
     needAttention = List.copyOf(needAttention);
+    missions = List.copyOf(missions);
+  }
+
+  /**
+   * Names the unfinished missions a loadout is chosen for.
+   *
+   * @param loadoutId the loadout
+   * @return the missions' names, the earliest planned first
+   */
+  public @NotNull @Unmodifiable List<String> missionsOf(@NotNull UUID loadoutId) {
+    return missions.stream()
+        .filter(mission -> loadoutId.equals(mission.loadoutId()))
+        .map(LoadoutMissionDto::missionName)
+        .toList();
   }
 
   /**

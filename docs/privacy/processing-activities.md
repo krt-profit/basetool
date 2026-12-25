@@ -78,6 +78,9 @@ requires it and duplicating it into further files spreads personal data for no g
   REQ-LOADOUT-051),
   `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
   like the loadout),
+  `mission_unit_loadout_choice` (which of them the member chose for an own ship in a mission, no free
+  text; read by the member and through the missions module, exported and erased with the ship,
+  REQ-MISSION-040),
   `share_code` (the code that opens a loadout or route the member shares, and since when; exported,
   deleted when the member ends the share or with the account), beside `issued_share_code` (every code
   ever handed out, without a member or a target, so that none is used twice),

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMissionDto;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -40,6 +41,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param needAttention the loadouts with a stale entry, a stale paint or a flagged quality, in the
  *     order of {@code loadouts} (REQ-LOADOUT-022)
  * @param sharing which loadouts the owner shares by code (REQ-LOADOUT-037)
+ * @param missions the unfinished missions the owner chose a loadout for (REQ-MISSION-040)
  */
 public record ShipLoadoutsDto(
     @NotNull UUID shipId,
@@ -49,7 +51,8 @@ public record ShipLoadoutsDto(
     @NotNull ActiveLoadoutDto active,
     @NotNull @Unmodifiable List<LoadoutDto> loadouts,
     @NotNull @Unmodifiable List<UUID> needAttention,
-    @NotNull LoadoutSharingDto sharing) {
+    @NotNull LoadoutSharingDto sharing,
+    @NotNull @Unmodifiable List<LoadoutMissionDto> missions) {
 
   /**
    * Copies the lists.
@@ -62,9 +65,11 @@ public record ShipLoadoutsDto(
    * @param loadouts the ship's loadouts
    * @param needAttention the loadouts that carry the flag
    * @param sharing which loadouts are shared
+   * @param missions the unfinished missions with a chosen loadout
    */
   public ShipLoadoutsDto {
     loadouts = List.copyOf(loadouts);
     needAttention = List.copyOf(needAttention);
+    missions = List.copyOf(missions);
   }
 }

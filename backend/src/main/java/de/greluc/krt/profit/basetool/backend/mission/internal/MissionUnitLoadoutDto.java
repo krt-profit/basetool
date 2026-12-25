@@ -1,0 +1,35 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.mission.internal;
+
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * What the owner of a unit's ship chose for the mission (REQ-MISSION-040).
+ *
+ * @param unitId the unit
+ * @param shipId the caller's ship the unit carries
+ * @param loadoutId the chosen loadout, or {@code null} when the active one counts
+ * @param choiceVersion the counter of the choice, echoed by the next write
+ */
+public record MissionUnitLoadoutDto(
+    @NotNull UUID unitId, @NotNull UUID shipId, @Nullable UUID loadoutId, long choiceVersion) {}

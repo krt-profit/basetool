@@ -175,6 +175,7 @@ mission_template_objective mission
 mission_template_step mission
 mission_template_unit mission
 mission_unit mission
+mission_unit_loadout_choice mission
 moon catalogue
 navigation_appearance navigation
 navigation_dashboard_layout navigation

@@ -395,7 +395,8 @@ Two crew-board writes that REQ-MISSION-007 assumed already lock-safe were not, a
 
 ### REQ-MISSION-040 — The owner chooses the loadout of their ship for a mission
 
-**Specified, not implemented** (map #4316). On the unit their own ship is assigned to, the owner finds
+**In progress:** the choice and its rules are built; its control comes with the units' loadout view
+(REQ-LOADOUT-033). On the unit their own ship is assigned to, the owner finds
 „Mein Loadout für diesen Einsatz", preset to the active loadout, with a hint who sees it.
 
 - Only the owner of the ship chooses, neither a manager nor an admin, and only among the loadouts of
@@ -409,13 +410,27 @@ Two crew-board writes that REQ-MISSION-007 assumed already lock-safe were not, a
   fitted in the game.
 - The choice has a version of its own: it never collides with an edit of the unit or its crew
   (REQ-MISSION-016).
-- A completed or cancelled mission takes no choice.
+- A completed or cancelled mission takes no choice (`409 MISSION_FINISHED`).
+- A unit that carries no ship of the caller, or whose mission does not have them on its roster, answers
+  like an unknown unit, for a manager and an admin as well. A dormant loadout is not chosen.
+- Assigning another ship ends the choice for good: it does not come back with the former ship. The
+  counter goes on, so a page that still shows the former choice is refused as stale.
+- Other modules read a mission's ships with the choice, or else the active loadout, through
+  `mission.api.MissionLoadoutReader` in one query. It leaves out a ship whose owner is off the roster and
+  answers nothing for a finished mission.
+- Each change is `MISSION_UNIT_LOADOUT_CHOSEN` with the unit and whether a loadout was chosen or the
+  choice taken back, never which one.
 
 **Acceptance**
 
-- [ ] A choice by a manager, by an admin for a member's ship, and of another ship's loadout are refused.
-- [ ] Choosing while a manager edits the unit conflicts with neither.
-- [ ] Assigning another ship removes the choice; deleting the chosen loadout falls back to the active one.
+- [x] A choice by a manager, by an admin for a member's ship, and of another ship's loadout are refused.
+- [x] Choosing while a manager edits the unit conflicts with neither.
+- [x] Assigning another ship removes the choice; deleting the chosen loadout falls back to the active one.
+- [x] While the owner is off the roster the choice is stored and shows nothing; a finished mission takes and
+  shows none.
+- [x] A choice and the deletion of its loadout at the same time leave the active one.
+
+**Tests:** `MissionLoadoutChoiceMvcTest`, `MissionLoadoutChoiceRaceTest`
 
 ### REQ-MISSION-032 — Check in and check out every participant at once
 

@@ -5227,6 +5227,7 @@ except the market interest, which the member registered:
 | `orgUnitsAsGrandAdmiral`      | `org_unit.grand_admiral_user_id`                        | unit name, shorthand, kind                                                                                                   |
 | `missionsAsPartyLead`         | `mission.party_lead_user_id`                            | mission name (scrubbed), status, planned start and end                                                                       |
 | `missionUnitResponsibilities` | `mission_unit.responsible_user_id`                      | mission and unit name (both scrubbed), ship type, high-value flag; not the unit's note or ship                               |
+| `missionLoadoutChoices` | the loadouts the member chose for own ships in missions (REQ-LOADOUT-050) | mission and loadout name (both scrubbed), ship type, times |
 | `marketRequestInterests`      | `material_exchange_request_interest.interested_user_id` | request kind, item or material, when; not the requester (`ART_15_20`)                                                        |
 | `bankAccountBookingGrants`    | `bank_account_grant.user_id`                            | account number and name (scrubbed), deposit / withdraw / transfer rights; not who granted them                               |
 | `bankApprovalLimits`          | `bank_account_approval_limit.grantee_user_id`           | account number and name (scrubbed), the limit                                                                                |

@@ -99,6 +99,9 @@ public class MissionStructureService {
   /** Publishes the mission notifications (REQ-MISSION-021…029). */
   private final MissionNotificationPublisher notificationPublisher;
 
+  /** Takes the owner's loadout choice back when a unit gets another ship. */
+  private final MissionChosenLoadouts chosenLoadouts;
+
   /**
    * Adds a unit (top-level team grouping) to a mission.
    *
@@ -378,7 +381,8 @@ public class MissionStructureService {
 
   /**
    * Tells the owners when a unit's ship changed (REQ-HANGAR-005): the new ship's owner hears that
-   * the ship was assigned, the former ship's owner loses the assignment notice.
+   * the ship was assigned, the former ship's owner loses the assignment notice. The loadout chosen
+   * for the former ship goes (REQ-MISSION-040).
    *
    * @param mission the managed mission
    * @param unit the unit after the update
@@ -393,6 +397,7 @@ public class MissionStructureService {
       return;
     }
     if (previousShip != null) {
+      chosenLoadouts.shipLeft(unit.getId());
       notificationPublisher.shipUnassigned(unit.getId(), previousShip);
     }
     if (current != null) {

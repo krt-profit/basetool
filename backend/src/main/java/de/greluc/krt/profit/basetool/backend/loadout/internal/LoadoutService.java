@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ChosenLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopied;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
@@ -76,6 +77,7 @@ public class LoadoutService {
   private final LoadoutNoteStore notes;
   private final LoadoutConditions conditions;
   private final LoadoutShares shares;
+  private final ChosenLoadoutObserver chosenLoadouts;
   private final AuditRecorder auditRecorder;
 
   /**
@@ -83,8 +85,8 @@ public class LoadoutService {
    *
    * @param userId the member's {@code app_user.id}
    * @param shipId the ship
-   * @return the ship's loadouts, which of them is active, which need attention, which are shared
-   *     and whether its type carries any
+   * @return the ship's loadouts, which of them is active, which need attention, which are shared,
+   *     which are chosen for a mission and whether its type carries any
    * @throws NotFoundException when the member has no such ship
    */
   @Transactional(readOnly = true)
@@ -99,6 +101,7 @@ public class LoadoutService {
             .filter(LoadoutCondition::needsAttention)
             .map(LoadoutCondition::loadoutId)
             .collect(Collectors.toUnmodifiableSet());
+    List<UUID> listedIds = listed.stream().map(LoadoutDto::id).toList();
     return new ShipLoadoutsDto(
         shipId,
         ship.getName(),
@@ -106,8 +109,9 @@ public class LoadoutService {
         ships.carriesLoadouts(ship),
         activeLoadouts.of(shipId),
         listed,
-        listed.stream().map(LoadoutDto::id).filter(flagged::contains).toList(),
-        shares.of(userId, listed.stream().map(LoadoutDto::id).toList()));
+        listedIds.stream().filter(flagged::contains).toList(),
+        shares.of(userId, listedIds),
+        listedIds.isEmpty() ? List.of() : chosenLoadouts.unfinishedMissions(listedIds));
   }
 
   /**
@@ -217,8 +221,8 @@ public class LoadoutService {
   }
 
   /**
-   * Deletes a loadout, a dormant one included; none is active when it was the active one, and its
-   * share ends.
+   * Deletes a loadout, a dormant one included; none is active when it was the active one, its share
+   * ends, and the missions it was chosen for take the active one again.
    *
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout
@@ -238,13 +242,16 @@ public class LoadoutService {
     long entries = equipment.count(loadoutId);
     activeLoadouts.release(ship.getId(), loadoutId);
     boolean shared = shares.end(loadoutId);
+    int choices = chosenLoadouts.beforeLoadoutDeleted(loadoutId);
     loadouts.delete(loadout);
     auditRecorder.record(
         LoadoutAuditEventType.LOADOUT_DELETED,
         loadoutId,
         ship.getShipType().getName(),
         userId,
-        AuditDetails.of(LoadoutOrigin.ENTRIES, entries).with("shared", shared));
+        AuditDetails.of(LoadoutOrigin.ENTRIES, entries)
+            .with("shared", shared)
+            .with("missionChoices", choices));
   }
 
   /**
