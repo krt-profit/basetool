@@ -1,0 +1,160 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** What an edit step did to the plan before it (REQ-TRADE-051, REQ-TRADE-057). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { comparedFigures } from '/js/traderoute/route-deviations.js';
+import { decimal, money, signed } from '/js/traderoute/route-format.js';
+import { shipLabel } from '/js/traderoute/route-timeline.js';
+import { countText, routeText } from '/js/traderoute/route-text.js';
+
+/** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
+
+/** @typedef {ApiDto<'TradeRouteChangeLine'>} ChangeLine */
+/** @typedef {ApiDto<'TradeRouteDifference'>} Difference */
+
+/** The groups of the change list in their order, with the statuses each one holds. */
+const CHANGE_GROUPS = /** @type {const} */ ([
+    ['unsellable', ['NOT_SELLABLE_AS_PLANNED']],
+    ['dropped', ['DROPPED']],
+    ['changed', ['CHANGED', 'REDUCED']],
+    ['new', ['NEW']],
+]);
+
+/** The statuses of a line that stayed as it was. */
+const SAME = ['UNCHANGED', 'KEPT'];
+
+/**
+ * Whether an edit left a purchase and its sale as they were.
+ *
+ * @param {ChangeLine} line the line of the change
+ * @returns {boolean} true when nothing changed
+ */
+export function isUnchanged({ status }) {
+    return SAME.includes(status ?? '');
+}
+
+/**
+ * Compares two values.
+ *
+ * @param {number | null | undefined} before the old value
+ * @param {number | null | undefined} now the new value
+ * @returns {Difference} both with their difference, which an unknown value has none of
+ */
+function compared(before, now) {
+    if (typeof before !== 'number' || typeof now !== 'number') {
+        return { before: before ?? undefined, now: now ?? undefined };
+    }
+    const difference = now - before;
+    return {
+        before,
+        now,
+        difference,
+        percent: before === 0 ? undefined : (difference / Math.abs(before)) * 100,
+    };
+}
+
+/**
+ * Sorts the changed lines into the groups of the list.
+ *
+ * @param {ChangeLine[]} lines the lines of the change
+ * @returns {{ groups: [string, ChangeLine[]][], same: number }} the groups that hold a line, and how
+ *     many lines stayed as they were
+ */
+export function changeGroups(lines) {
+    /** @type {[string, ChangeLine[]][]} */
+    const groups = CHANGE_GROUPS.map(([name, statuses]) => [
+        name,
+        lines.filter(({ status }) => statuses.some((one) => one === status)),
+    ]);
+    return {
+        groups: groups.filter(([, held]) => held.length > 0),
+        same: lines.filter(isUnchanged).length,
+    };
+}
+
+/**
+ * Writes the amount of a changed line.
+ *
+ * @param {ChangeLine} line the line
+ * @returns {string} the old and the new amount, one of them where there is no other
+ */
+function amount({ status, scuBefore = 0, scuAfter = 0 }) {
+    if (status === 'NEW') return `${decimal(scuAfter)} SCU`;
+    if (scuAfter === 0) return `${decimal(scuBefore)} SCU`;
+    return `${decimal(scuBefore)} → ${decimal(scuAfter)} SCU`;
+}
+
+/**
+ * Renders the figures, the change list and what each ship of a convoy earns beside the plan before.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @returns {KrtHtml | null} the block, or null for a route without a plan before it
+ */
+export function changeBlock(source) {
+    const { route } = source;
+    const { change } = route;
+    if (!change) return null;
+    const { before = {}, lines = [], keptPlan } = change;
+    const { groups, same } = changeGroups(lines);
+    const unsellable = lines.filter(({ status }) => status === 'NOT_SELLABLE_AS_PLANNED').length;
+    const reduced = lines.filter(({ status }) => status === 'REDUCED').length;
+    const ships = route.ships ?? [];
+    return krtHtml`<section class="route-changes" aria-label="${routeText('changes')}">
+        ${source.editing?.step ? krtHtml`<p class="text-muted">${source.editing.step}</p>` : ''}
+        ${
+            keptPlan
+                ? krtHtml`<div class="route-kept"><p><strong>${routeText('kept.title')}</strong> ${routeText(
+                      'kept.text',
+                      unsellable,
+                      reduced,
+                  )}</p><button type="button" class="btn btn-outline" data-route-edit="replan">${routeText(
+                      'kept.replan',
+                  )}</button></div>`
+                : ''
+        }
+        ${comparedFigures({
+            profit: compared(before.profit, route.profit),
+            seconds: compared(before.seconds, route.seconds),
+            profitPerHour: compared(before.profitPerHour, route.profitPerHour),
+        })}
+        ${groups.map(
+            ([name, held]) =>
+                krtHtml`<div data-change="${name}"><h4>${routeText(`change.${name}`)}</h4><ul>${held.map(
+                    (line) =>
+                        krtHtml`<li>${line.commodityName} · ${line.buyTerminalName} → ${line.sellTerminalName}: ${amount(line)}</li>`,
+                )}</ul></div>`,
+        )}
+        <p class="form-hint">${
+            groups.length === 0 ? routeText('change.none') : countText('change.same', same)
+        }</p>
+        ${
+            ships.length > 1
+                ? krtHtml`<p class="form-hint"><strong>${routeText('perShip')}:</strong> ${ships
+                      .map((ship, index) => {
+                          const old = before.profitPerShip?.[index] ?? 0;
+                          const now = ship.profit ?? 0;
+                          return `${shipLabel(source, index)} ${money(old)} → ${money(now)} (${signed(now - old, money)})`;
+                      })
+                      .join(' · ')}</p>`
+                : ''
+        }
+    </section>`;
+}
