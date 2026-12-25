@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceDto;
@@ -86,6 +87,7 @@ public class P4kReviewService {
   private final P4kCatalogueRevision revision;
   private final LocationService locationService;
   private final P4kCorrectionService correctionService;
+  private final ItemSelectabilityAnnouncer selectability;
 
   /** This service's proxy, so a resolution's transaction runs inside the lock. */
   private final ObjectProvider<P4kReviewService> self;
@@ -417,7 +419,14 @@ public class P4kReviewService {
             .createQuery(P4kSweepTarget.of(kind).rowsByIdQuery(), P4kKeyedRow.class)
             .setParameter("ids", List.of(rowId))
             .getResultList();
+    ItemSelectability before =
+        ItemSelectability.of(
+            rows.stream()
+                .filter(GameItem.class::isInstance)
+                .map(GameItem.class::cast)
+                .toArray(GameItem[]::new));
     rows.forEach(row -> row.setP4kHiddenAt(now));
+    selectability.announceChanges(before);
     if (kind == P4kKind.ITEM && !rows.isEmpty()) {
       adminLiveSync.itemsChanged();
     }

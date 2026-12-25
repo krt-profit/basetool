@@ -108,6 +108,19 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<LoadoutHeader> findHeadersOf(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Lists the loadouts that hold some items in a slot or as their paint.
+   *
+   * @param itemIds the items; never empty
+   * @return the headers, those of one ship type together
+   */
+  @Query(
+      HEADERS
+          + " WHERE l.paintItemId IN :itemIds OR EXISTS (SELECT 1 FROM LoadoutEntry e"
+          + " WHERE e.loadoutId = l.id AND e.itemId IN :itemIds)"
+          + BY_TYPE)
+  List<LoadoutHeader> findHeadersNaming(@Param("itemIds") Collection<UUID> itemIds);
+
+  /**
    * Reads the type and the mark of some ships, those without a loadout included.
    *
    * @param shipIds the ships

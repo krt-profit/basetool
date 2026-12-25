@@ -95,6 +95,7 @@ public class ScWikiItemSyncService {
   private final ScWikiItemStatFollowUp statFollowUp;
   private final ItemReconciliationService itemReconciliationService;
   private final ScWikiItemFieldWriter fieldWriter;
+  private final ItemSelectabilityAnnouncer selectability;
 
   /** Registry the orphan-sweep stand-down counter binds to. */
   private final MeterRegistry meterRegistry;
@@ -241,12 +242,14 @@ public class ScWikiItemSyncService {
       item.setKind(GameItemKind.GENERIC);
       item.setSourceSystems(GameItemSourceSystem.WIKI_ONLY);
     }
+    final ItemSelectability before = isNew ? ItemSelectability.of() : ItemSelectability.of(item);
     item.setExternalUuid(uuid);
     fieldWriter.apply(item, dto, runId, now);
     if (item.getSourceSystems() == GameItemSourceSystem.UEX_ONLY) {
       item.setSourceSystems(GameItemSourceSystem.BOTH);
     }
     gameItemRepository.save(item);
+    selectability.announceChanges(before);
     gameItemStatWriter.write(item, dto, runId);
     return isNew ? ClosureOutcome.CREATED : ClosureOutcome.FILLED;
   }
@@ -429,6 +432,7 @@ public class ScWikiItemSyncService {
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public int restoreKnownItemsWithinTransaction(
       @NotNull Set<UUID> presentKnown, @NotNull UUID runId, @NotNull Instant now) {
+    Set<UUID> before = selectability.unselectable();
     List<UUID> ids = new ArrayList<>(presentKnown);
     int restored = 0;
     for (int start = 0; start < ids.size(); start += SyncChunkWriter.DEFAULT_CHUNK_SIZE) {
@@ -436,6 +440,7 @@ public class ScWikiItemSyncService {
       restored += gameItemRepository.restoreKnownWikiItems(ids.subList(start, end), now);
     }
     if (restored > 0) {
+      selectability.announceChangesSince(before);
       syncReportService.logScwikiEvent(
           runId,
           SyncEventType.SOURCE_RECORDS_RESTORED,
@@ -457,7 +462,10 @@ public class ScWikiItemSyncService {
    */
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public int markBackfillOrphansWithinTransaction(Set<UUID> seenExternalUuids, Instant now) {
-    return gameItemRepository.markScwikiDeletedExcept(seenExternalUuids, now);
+    Set<UUID> before = selectability.unselectable();
+    int marked = gameItemRepository.markScwikiDeletedExcept(seenExternalUuids, now);
+    selectability.announceChangesSince(before);
+    return marked;
   }
 
   private List<KindPass> kindPasses() {
@@ -734,8 +742,10 @@ public class ScWikiItemSyncService {
         reconciled = true;
       }
     }
+    ItemSelectability before = ItemSelectability.of(item);
     item.setKind(GameItemKind.mergeMoreSpecific(item.getKind(), passKind));
     fieldWriter.apply(item, dto, runId, now);
+    selectability.announceChanges(before);
     BackfillOutcome outcome = reconciled ? BackfillOutcome.RECONCILED : BackfillOutcome.UPDATED;
     if (item.getSourceSystems() == GameItemSourceSystem.UEX_ONLY) {
       item.setSourceSystems(GameItemSourceSystem.BOTH);
@@ -775,9 +785,11 @@ public class ScWikiItemSyncService {
             uexRow, passKind, resolvedManufacturer, dto.className())) {
       return null;
     }
+    final ItemSelectability before = ItemSelectability.of(uexRow);
     uexRow.setExternalUuid(dto.uuid());
     uexRow.setKind(GameItemKind.mergeMoreSpecific(uexRow.getKind(), passKind));
     fieldWriter.apply(uexRow, dto, runId, now);
+    selectability.announceChanges(before);
     uexRow.setSourceSystems(GameItemSourceSystem.BOTH);
     gameItemRepository.save(uexRow);
     gameItemStatWriter.write(uexRow, dto, runId);

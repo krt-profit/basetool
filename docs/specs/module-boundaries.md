@@ -130,7 +130,14 @@ REQ-HANGAR-037).
 The module `loadout` (rank 8, ADR-0490) depends on `hangar`, `blueprint` and `catalogue` and on lower
 ranks. An applied P4K import calls `catalogue.api.CatalogueApplyObserver` (`@ObserverSpi`) before it
 writes and after its last write; `LoadoutImportObserver` compares the loadouts with it
-(REQ-LOADOUT-022). For the calculator it reads the values of the parts through
+(REQ-LOADOUT-022). Every other catalogue write that starts or stops offering an item calls
+`catalogue.api.ItemSelectabilityObserver` (`@ObserverSpi`) once with those items in its transaction, and
+`LoadoutItemSelectability` finds the loadouts that hold them. Both publish
+`loadout.api.events.LoadoutStatusesChanged`, which the exchange's `ExchangeLoadoutStatusFeed` turns into
+feed entries (REQ-LXCH-003). The exchange (rank 12) reads loadouts through `loadout.api` alone:
+`MemberLoadoutReader` for the pages, `ResolvedLoadoutReader` for one resolved loadout,
+`LoadoutStateReader` for the counters a write compares, `LoadoutNoteReader` for the notes, and
+`sharing.api.ShareCodes.codesOf` for the running shares; it writes through `LoadoutBatch`. For the calculator it reads the values of the parts through
 `catalogue.api.LoadoutItemValuesReader` and the effect of a crafted part's qualities through
 `blueprint.api.CraftedItemValues` (REQ-LCALC-003). It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
 member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship

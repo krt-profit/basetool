@@ -3,7 +3,8 @@
 > [ADR-0216](../adr/0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md),
 > [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
 > [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> **Status:** Partly implemented: the slot kinds, the scopes and the change log of the feed; no route is
+> served. The decisions come from the wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820).
 
@@ -95,7 +96,13 @@ entry carries:
 
 Each entry and the paint have a **status**: fits, unverified, slot gone, no longer fits, or item
 retired. In a dormant loadout nothing is judged, so nothing has a status. A loadout comes again in
-the feed when an import changes a status, and when the active mark, a share or its dormancy changes.
+the feed when a status changes, and when the active mark, a share or its dormancy changes. A status
+changes with an import, and when the catalogue starts or stops offering an item outside one: an admin
+hides it or offers it again, a review or a merge decides, or an SC Wiki or UEX sync drops it or lists it
+again. Each such change names a loadout once and refreshes its owner's open pages.
+
+A loadout saved while such a change is open is compared again after the commit, in a transaction of its
+own. A failure there never touches the change; the entry then comes with the next change of the loadout.
 
 **A patch change that clears an active mark leaves the loadout.** A ship that a wipe takes takes its
 loadouts along (REQ-LOADOUT-019); their tombstones name the patch change, and a client may keep a
@@ -104,6 +111,10 @@ copy of its own.
 **Acceptance**
 
 - [ ] An import that makes one entry stale brings that loadout into the next delta and no other.
+- [x] A loadout saved while an import runs is announced. *`LoadoutConditionsTest`,
+  `LoadoutImportWindowTest`*
+- [x] An item that starts or stops being offered outside an import names every loadout that holds it, once,
+  and no other. *`LoadoutItemSelectabilityTest`, `LoadoutItemSyncTest`*
 - [ ] A patch change that clears an active mark brings the loadout into the feed with
   the patch change (REQ-XCH-013).
 - [ ] A note write reaches the feed of a client with `.notes` only.

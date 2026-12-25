@@ -123,6 +123,7 @@ class ScWikiClientRunHistoryTest {
             new ScWikiItemStatFollowUp(client, properties, stats, report),
             reconciliation,
             new ScWikiItemFieldWriter(new ItemClassResolver(metrics), report),
+            mock(ItemSelectabilityAnnouncer.class),
             metrics,
             self);
     history =

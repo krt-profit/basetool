@@ -73,6 +73,7 @@ public class ItemReconciliationService {
   private final SyncReportService reports;
   private final P4kMergeConflictRecorder p4kConflicts;
   private final AuditRecorder auditRecorder;
+  private final ItemSelectabilityAnnouncer selectability;
 
   /**
    * Consolidates a uniquely matched uuid-less UEX row into an existing Wiki identity.
@@ -145,6 +146,7 @@ public class ItemReconciliationService {
       return null;
     }
     final String archive = redirects.snapshot(uexItemId, target.getId());
+    final ItemSelectability before = ItemSelectability.of(target);
     final P4kItemParticipation moved =
         retiredGuid != null && survivorGuid == null
             ? P4kItemParticipation.detach(source, retiredGuid)
@@ -158,6 +160,7 @@ public class ItemReconciliationService {
     target.setUexItemId(uexId);
     items.saveAndFlush(target);
     retire(source, target, archive, null, ItemReconciliationService::isNewer);
+    selectability.announceChanges(before);
     if (runId != null) {
       reports.logScwikiEvent(
           runId,
@@ -202,10 +205,12 @@ public class ItemReconciliationService {
     boolean listed = UexItemTwins.holdsLiveListing(twin, census);
     boolean takeover = listed && !UexItemTwins.holdsLiveListing(target, census);
     String archive = redirects.snapshot(twinId, targetId);
+    ItemSelectability before = ItemSelectability.of(target);
     int references =
         takeover
             ? takeOverListing(twin, target, archive)
             : retire(twin, target, archive, twinUexId, (_, _) -> false);
+    selectability.announceChanges(before);
     reports.logUexEvent(
         runId,
         SyncEventType.SOURCE_RECORDS_MERGED,

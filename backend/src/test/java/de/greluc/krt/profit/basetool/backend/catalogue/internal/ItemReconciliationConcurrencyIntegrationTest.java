@@ -72,6 +72,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
   @Autowired private P4kMergeConflictRecorder p4kConflicts;
   @Autowired private StockCommands stock;
   @Autowired private AuditRecorder auditRecorder;
+  @Autowired private ItemSelectabilityAnnouncer selectability;
 
   @Test
   void busyStockInsertCanCommitBeforeAFreshMergeRescansAllReferences() throws Exception {
@@ -102,7 +103,8 @@ class ItemReconciliationConcurrencyIntegrationTest {
             observed,
             reports,
             p4kConflicts,
-            auditRecorder);
+            auditRecorder,
+            selectability);
 
     try (var pool = Executors.newFixedThreadPool(2)) {
       var booking =

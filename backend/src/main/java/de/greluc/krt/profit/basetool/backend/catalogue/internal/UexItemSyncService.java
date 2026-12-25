@@ -103,6 +103,8 @@ public class UexItemSyncService {
   /** Merges the UEX-only rows without a game UUID into their game rows (REQ-DATA-044). */
   private final UexItemTwinMerger twinMerger;
 
+  private final ItemSelectabilityAnnouncer selectability;
+
   /**
    * Runs the full UEX item sync: refreshes the category table, then walks every game-related
    * category. Holds no transaction itself; an empty response leaves a category's local data intact.
@@ -202,9 +204,7 @@ public class UexItemSyncService {
           tally.failed,
           tally.rejected);
     } else {
-      marked =
-          chunkWriter.inNewTransaction(
-              () -> gameItemRepository.markUexDeletedExcept(seenUexItemIds, now));
+      marked = chunkWriter.inNewTransaction(() -> markUnlistedItems(seenUexItemIds, now));
       if (marked > 0) {
         log.info("Marked {} game_item row(s) uex_deleted (no longer in UEX feed)", marked);
       }
@@ -252,6 +252,20 @@ public class UexItemSyncService {
     syncReportService.pruneRuns(SyncSourceSystem.UEX);
 
     return itemsProcessed;
+  }
+
+  /**
+   * Marks the items the complete feed no longer lists, in the caller's transaction.
+   *
+   * @param listed the UEX item ids of the feed
+   * @param now the time of the deletion
+   * @return the number of items marked
+   */
+  private int markUnlistedItems(@NotNull Set<Integer> listed, @NotNull Instant now) {
+    Set<UUID> before = selectability.unselectable();
+    int marked = gameItemRepository.markUexDeletedExcept(listed, now);
+    selectability.announceChangesSince(before);
+    return marked;
   }
 
   /**
@@ -428,6 +442,7 @@ public class UexItemSyncService {
       item = new GameItem();
       item.setSourceSystems(GameItemSourceSystem.UEX_ONLY);
     }
+    final ItemSelectability before = created ? ItemSelectability.of() : ItemSelectability.of(item);
 
     UUID externalUuid = UexValues.parseUuid(dto.uuid());
     if (item.getExternalUuid() == null
@@ -489,6 +504,7 @@ public class UexItemSyncService {
       item.setSourceSystems(GameItemSourceSystem.BOTH);
     }
 
+    selectability.announceChanges(before);
     return new ItemWriteOutcome(gameItemRepository.save(item), created, false);
   }
 
@@ -530,8 +546,10 @@ public class UexItemSyncService {
               dto.uuid(),
               row.getId(),
               row.getExternalUuid());
+          ItemSelectability before = ItemSelectability.of(row);
           row.setUexItemId(null);
           gameItemRepository.saveAndFlush(row);
+          selectability.announceChanges(before);
         });
   }
 

@@ -29,8 +29,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Brings the loadouts of which an import changed a status into the loadout feed again, in the
- * import's transaction and attributed to whoever runs it (REQ-LXCH-003).
+ * Brings the loadouts of which the catalogue changed a status into the loadout feed again, in the
+ * publisher's transaction and attributed to whoever runs it (REQ-LXCH-003).
  */
 @Component
 @RequiredArgsConstructor

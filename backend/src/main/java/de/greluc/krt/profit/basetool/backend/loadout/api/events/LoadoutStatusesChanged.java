@@ -25,9 +25,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * An import changed how loadouts stand against the Build: the status of an entry or paint, or
- * whether the loadout is dormant (REQ-LXCH-003). Published inside the import's transaction, in as
- * many events as {@link #MAX_LOADOUTS} asks for.
+ * The catalogue changed how loadouts stand: the status of an entry or paint, or whether the loadout
+ * is dormant (REQ-LXCH-003). Published inside a transaction, in as many events as {@link
+ * #MAX_LOADOUTS} asks for.
  *
  * @param loadoutIds the loadouts of any member, at most {@link #MAX_LOADOUTS}
  */

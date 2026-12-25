@@ -46,6 +46,7 @@ class P4kItemReviewActions implements P4kReviewActionProvider {
 
   private final GameItemRepository items;
   private final ItemReconciliationService reconciliation;
+  private final ItemSelectabilityAnnouncer selectability;
 
   @Override
   public boolean supports(@NotNull P4kKind kind) {
@@ -177,7 +178,9 @@ class P4kItemReviewActions implements P4kReviewActionProvider {
         && candidate.targetId().equals(wiki.getId())
         && wiki.getP4kUuid() == null
         && items.findByP4kUuid(review.guid()).isEmpty()) {
+      ItemSelectability before = ItemSelectability.of(wiki);
       wiki.setP4kUuid(review.guid());
+      selectability.announceChanges(before);
       return;
     }
     if (candidate.action() != P4kReviewAction.MERGE_ITEM
