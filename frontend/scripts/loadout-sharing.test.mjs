@@ -1,0 +1,245 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Regression tests for sharing a loadout and for what administrators do about a share
+ * (REQ-LOADOUT-037, REQ-LOADOUT-043): nothing is sent without the confirmation, a close carries the
+ * number the page showed, and a conflict loads the list anew. The transport, the sections and the
+ * toasts are recording stand-ins.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+
+const STUBS = {
+    '/js/kernel/event-delegation.js':
+        'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
+    '/js/kernel/krt-fetch.js':
+        'const krtFetch = { swap(opts) { __page.swaps.push(opts); return Promise.resolve(true); } };',
+    '/js/kernel/krt-modal.js':
+        'const krtModal = { open(id) { __page.modals.push(id); }, close() {} };',
+    '/js/kernel/krt-page-sections.js': [
+        'const krtPageSections = { create() { return {',
+        '  refresh(section, opts) { __page.refreshes.push(`${section} ${opts.broadcast}`); return Promise.resolve([true]); },',
+        '  write(opts) { __page.writes.push(opts); return Promise.resolve(__page.writeAnswer); },',
+        '}; } };',
+    ].join('\n'),
+    '/js/kernel/toast.js': [
+        'function showFrontendErrorToast(m) { __page.errors.push(m); }',
+        'function showFrontendSuccessToast(m) { __page.successes.push(m); }',
+        'function showKrtConfirm(...texts) { __page.questions.push(texts); return Promise.resolve(__page.confirmed); }',
+    ].join('\n'),
+};
+
+/** An element with data and listeners. */
+class HTMLElement {
+    constructor(dataset = {}) {
+        this.dataset = dataset;
+        this.listeners = {};
+    }
+
+    addEventListener(type, fn) {
+        this.listeners[type] = fn;
+    }
+
+    closest() {
+        return this;
+    }
+}
+
+/**
+ * Runs scripts of the loadout pages.
+ *
+ * @param {string | string[]} entry the module or modules below `static/js`
+ * @returns {{ page: any, run: (code: string) => any }} what the page recorded, and its context
+ */
+function open(entry) {
+    const page = {
+        handlers: {},
+        writes: [],
+        refreshes: [],
+        swaps: [],
+        modals: [],
+        errors: [],
+        successes: [],
+        questions: [],
+        copied: [],
+        shown: [],
+        confirmed: true,
+        writeAnswer: { ok: true },
+    };
+    const container = new HTMLElement({
+        loadError: 'load failed',
+        closed: 'closed',
+        ended: 'ended',
+        banned: 'banned',
+        lifted: 'lifted',
+        banTitle: 'Ban',
+        banQuestion: 'Ban them?',
+        endTitle: 'End',
+        endQuestion: 'End it?',
+    });
+    const context = vm.createContext({
+        __page: page,
+        HTMLElement,
+        HTMLFormElement: class extends HTMLElement {},
+        HTMLAnchorElement: class extends HTMLElement {},
+        Element: HTMLElement,
+        URL,
+        document: { getElementById: () => container },
+        location: { pathname: '/page', search: '', origin: 'https://basetool.test' },
+        navigator: {
+            clipboard: {
+                writeText(text) {
+                    page.copied.push(text);
+                    return page.clipboardError ? Promise.reject(new Error()) : Promise.resolve();
+                },
+            },
+        },
+    });
+    vm.runInContext(flattenModule(entry, STUBS), context);
+    return { page, run: (code) => vm.runInContext(code, context) };
+}
+
+/** Opens the owner's controls. */
+function openOwner() {
+    const it = open(['kernel/krt-page-sections.js', 'loadout/ship-loadout-share.js']);
+    it.run(`initSharing({
+        sections: krtPageSections.create(),
+        text: (name) => name,
+        pageUrl: '/page',
+        showOutcome: (id) => { __page.shown.push(id); return Promise.resolve(); },
+    })`);
+    return it;
+}
+
+const ROW = { loadoutId: 'one', openReports: '3', outcome: 'REJECTED' };
+
+const cases = {
+    async 'sharing asks first and then shows the running share'() {
+        const { page } = openOwner();
+        page.confirmed = false;
+        await page.handlers['loadout-share'](new HTMLElement(ROW));
+        assert.equal(page.writes.length, 0);
+
+        page.confirmed = true;
+        await page.handlers['loadout-share'](new HTMLElement(ROW));
+        assert.equal(page.writes[0].method, 'PUT');
+        assert.equal(page.writes[0].url, '/page/one/share');
+        assert.deepEqual(page.shown, ['one']);
+    },
+    async 'ending a share asks first and deletes it'() {
+        const { page } = openOwner();
+        await page.handlers['loadout-share-end'](new HTMLElement(ROW));
+        assert.equal(page.questions.length, 1);
+        assert.equal(page.writes[0].method, 'DELETE');
+    },
+    async 'a refused share says why and shows no outcome'() {
+        const { page } = openOwner();
+        page.writeAnswer = { ok: false };
+        await page.handlers['loadout-share'](new HTMLElement(ROW));
+        assert.equal(page.writes[0].onConflict({ detail: 'banned by an admin' }), true);
+        assert.deepEqual(page.errors, ['banned by an admin']);
+        assert.deepEqual(page.shown, []);
+    },
+    async 'the copied link is absolute, and a refused clipboard is reported'() {
+        const { page } = openOwner();
+        const button = new HTMLElement({ link: '/loadouts/code/R1KQ' });
+        await page.handlers['loadout-share-copy'](button);
+        assert.deepEqual(page.copied, ['https://basetool.test/loadouts/code/R1KQ']);
+        assert.deepEqual(page.successes, ['linkCopied']);
+
+        page.clipboardError = true;
+        await page.handlers['loadout-share-copy'](button);
+        assert.deepEqual(page.errors, ['linkError']);
+    },
+    async 'closing reports sends the number the page showed and loads the list anew'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        await page.handlers['loadout-reports-close'](new HTMLElement(ROW));
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(page.writes[0].url, '/admin/loadout-reports/shares/one/close');
+        assert.equal(page.writes[0].payload.outcome, 'REJECTED');
+        assert.equal(page.writes[0].payload.openReports, 3);
+        assert.deepEqual(page.refreshes, ['reports false']);
+    },
+    async 'closing the reports of a value names the value in full'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        await page.handlers['value-reports-close'](
+            new HTMLElement({
+                shipTypeId: 'type',
+                value: 'ALPHA',
+                buildVersion: '4.8.0',
+                formulaVersion: '2',
+                openReports: '4',
+                outcome: 'CONFIRMED',
+            }),
+        );
+        assert.equal(
+            JSON.stringify(page.writes[0].payload),
+            '{"reported":{"shipTypeId":"type","value":"ALPHA","buildVersion":"4.8.0","formulaVersion":2},"outcome":"CONFIRMED","openReports":4}',
+        );
+    },
+    async 'a conflict names itself and loads the list anew'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        page.writeAnswer = { ok: false };
+        await page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'moth' }));
+        assert.deepEqual(page.refreshes, []);
+        assert.equal(await page.writes[0].onConflict({}), true);
+        assert.deepEqual(page.errors, ['load failed']);
+        assert.deepEqual(page.refreshes, ['reports false']);
+    },
+    async 'a ban and an ended share need the confirmation, and the ban names the member'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        page.confirmed = false;
+        const button = new HTMLElement({ memberId: 'm1', name: 'Moth', loadoutId: 'one' });
+        await page.handlers['loadout-sharing-ban'](button);
+        await page.handlers['loadout-member-share-end'](button);
+        assert.equal(page.writes.length, 0);
+        assert.equal(page.questions[0][0], 'Ban: Moth');
+
+        page.confirmed = true;
+        await page.handlers['loadout-sharing-ban'](button);
+        await page.handlers['loadout-member-share-end'](button);
+        assert.deepEqual(
+            page.writes.map((write) => `${write.method} ${write.url}`),
+            ['PUT /admin/loadout-reports/bans/m1', 'DELETE /admin/loadout-reports/shares/one'],
+        );
+    },
+    async 'the reports of a value open once they are loaded'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        await page.handlers['value-reports-open'](new HTMLElement({ url: '/reports' }));
+        assert.equal(page.swaps[0].url, '/reports');
+        assert.deepEqual(page.modals, ['value-reports-modal']);
+    },
+};
+let failures = 0;
+for (const [name, run] of Object.entries(cases)) {
+    try {
+        await run();
+        console.log(`ok - ${name}`);
+    } catch (e) {
+        failures += 1;
+        console.error(`not ok - ${name}\n${e.stack}`);
+    }
+}
+if (failures > 0) {
+    console.error(`${failures} failed`);
+    process.exit(1);
+}

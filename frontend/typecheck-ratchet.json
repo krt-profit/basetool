@@ -266,8 +266,12 @@
       "leadership/leitung.js"
     ],
     "loadout": [
+      "loadout/admin-loadout-reports.js",
+      "loadout/loadout-moderation.js",
+      "loadout/shared-loadout.js",
       "loadout/ship-loadout-draft.js",
       "loadout/ship-loadout-parts.js",
+      "loadout/ship-loadout-share.js",
       "loadout/ship-loadouts.js"
     ],
     "materialexchange": [

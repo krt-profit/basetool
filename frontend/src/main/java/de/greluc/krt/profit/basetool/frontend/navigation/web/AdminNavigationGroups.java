@@ -77,6 +77,8 @@ final class AdminNavigationGroups {
                     .testId("nav-admin-org-structure"),
                 of("admin.privacy", "/admin/person-search", "nav.admin.privacy")
                     .testId("nav-admin-person-search"),
+                of("admin.loadoutreports", "/admin/loadout-reports", "admin.loadoutReports.title")
+                    .testId("nav-admin-loadout-reports"),
                 of("admin.members.list", "/members", "nav.admin.tab.members").with(PALETTE_ONLY),
                 of(
                         "admin.discordregistrations",

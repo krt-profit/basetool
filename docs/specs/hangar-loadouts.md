@@ -902,11 +902,11 @@ REQ-TRADE-090.
 - [ ] Every member with the code reads the loadout; a visitor without a login signs in first.
 - [ ] A change by the owner shows on an open share page without a reload.
 
-**Tests:** `LoadoutShareServiceTest`, `LoadoutShareControllerTest`, `LoadoutAccessMvcTest`
+**Tests:** `LoadoutShareServiceTest`, `LoadoutShareControllerTest`, `LoadoutAccessMvcTest`,
+`SharedLoadoutMvcTest`, `ShipLoadoutPageMvcTest`, `loadout-sharing.test.mjs`
 
-> Built: the owner's side, `PUT` and `DELETE /api/v1/loadouts/{loadoutId}/share`. The answer of
-> `GET /api/v1/loadouts/ships/{shipId}` carries the running shares and whether the owner is banned. The
-> page of a share and the controls of the editor are open.
+The owner's side is `PUT` and `DELETE /api/v1/loadouts/{loadoutId}/share`. The answer of
+`GET /api/v1/loadouts/ships/{shipId}` carries the running shares and whether the owner is banned.
 
 #### REQ-LOADOUT-038 — A share shows the build, not how the owner got it
 
@@ -927,13 +927,13 @@ REQ-TRADE-090.
 
 - [x] The answer has no field for a quality, an acquisition, a link, a note or, but for an admin, the
   owner.
-- [ ] The hint stands on a share whose loadout has no quality.
+- [x] The hint stands on a share whose loadout has no quality.
 
-**Tests:** `SharedLoadoutServiceTest`
+**Tests:** `SharedLoadoutServiceTest`, `SharedLoadoutMvcTest`
 
 > Built: `POST /api/v1/loadouts/shared` with the code in the body, at one lookup of the budget per read.
 > The provenance is dropped before anything is resolved or calculated. A dormant loadout answers with
-> `dormant` and without slots, paint and values. The page and the comparison are open.
+> `dormant` and without slots, paint and values. The comparison is open.
 
 #### REQ-LOADOUT-039 — A recipient takes a shared loadout over as an own one
 
@@ -954,11 +954,11 @@ included. Without such a ship the member can only view the share.
 - [x] A share with a stale entry, a ship of another type and a ship with ten loadouts are refused.
 - [x] A save of the owner at the same moment never leaves a mixture of two states.
 
-**Tests:** `LoadoutTakeOverServiceTest`, `LoadoutNamesTest`
+**Tests:** `LoadoutTakeOverServiceTest`, `LoadoutNamesTest`, `SharedLoadoutMvcTest`
 
-> Built: `POST /api/v1/loadouts/shared/take-over`, which answers `409` with
-> `LOADOUT_SHARE_OF_OTHER_SHIP_TYPE`, `LOADOUT_SHARE_STALE` or `LOADOUT_LIMIT_REACHED`, and
-> `GET /api/v1/loadouts/shared/ships` with the own ships of a type. The page is open.
+`POST /api/v1/loadouts/shared/take-over` answers `409` with `LOADOUT_SHARE_OF_OTHER_SHIP_TYPE`,
+`LOADOUT_SHARE_STALE` or `LOADOUT_LIMIT_REACHED`; `GET /api/v1/loadouts/shared/ships` lists the own ships
+of a type.
 
 #### REQ-LOADOUT-040 — A share lasts until something ends it
 
@@ -1003,12 +1003,12 @@ is never used again.
 - [x] No answer to the owner tells of a report.
 
 **Tests:** `LoadoutShareReportServiceTest`, `LoadoutShareReportControllerTest`,
-`LoadoutShareReportRaceTest`
+`LoadoutShareReportRaceTest`, `SharedLoadoutMvcTest`
 
-> Built: the endpoints. A member reports with `POST /api/v1/loadouts/shared/reports`; an admin lists
-> `GET /api/v1/loadouts/reported-shares`, closes with `POST …/{loadoutId}/close` and ends a share with
-> `DELETE …/{loadoutId}/share`. Closing names the number of open reports the admin saw and answers `409`
-> when another one came. „Melden" and the admin page are open.
+> Built: everything but the member hangar. A member reports with `POST /api/v1/loadouts/shared/reports`;
+> an admin lists `GET /api/v1/loadouts/reported-shares`, closes with `POST …/{loadoutId}/close` and ends a
+> share with `DELETE …/{loadoutId}/share`. Closing names the number of open reports the admin saw and
+> answers `409` when another one came.
 
 #### REQ-LOADOUT-042 — An admin can ban a member from sharing
 
@@ -1025,11 +1025,10 @@ refuses new ones until an admin lifts it. Lifting revives no code.
 - [x] A share started at the same moment as the ban does not survive it.
 
 **Tests:** `SharingBanServiceTest`, `SharingBanRaceTest`, `ShareLookupServiceTest`,
-`SharingBanControllerTest`
+`SharingBanControllerTest`, `ShipLoadoutPageMvcTest`
 
-> Built: the ban itself with its endpoints for admins, `GET /api/v1/loadouts/sharing-bans` and `PUT` and
-> `DELETE …/{memberId}`; a refused share answers `409` with `SHARING_BANNED`. The page and the reason in
-> place of „Teilen" are open.
+The endpoints for admins are `GET /api/v1/loadouts/sharing-bans` and `PUT` and `DELETE …/{memberId}`; a
+refused share answers `409` with `SHARING_BANNED`.
 
 #### REQ-LOADOUT-043 — One admin page holds reports and bans
 
@@ -1040,8 +1039,12 @@ bans or lifts.
 
 **Acceptance**
 
-- [ ] Only an admin opens the page and calls its endpoints.
+- [x] Only an admin opens the page and calls its endpoints.
 - [ ] A ban set on the page, on a share or in the member hangar shows in the third tab.
+
+**Tests:** `AdminLoadoutReportsMvcTest`, `SharingBanControllerTest`, `loadout-sharing.test.mjs`
+
+> Built: the page `/admin/loadout-reports`. The member hangar's action is open.
 
 ### Audit, notices and live update
 

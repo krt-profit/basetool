@@ -1322,12 +1322,12 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 > the caller from the token); another member's ship or loadout answers `404`. The owner shares an own
 > loadout by code and ends the share (`/api/v1/loadouts/{loadoutId}/share`, `isAuthenticated()`), and an
 > admin lists, sets and lifts sharing bans (`/api/v1/loadouts/sharing-bans`, `ADMIN`). Every signed-in member with the code reads a shared loadout
-> and takes it over onto an own ship of the same type (`/api/v1/loadouts/shared`, `isAuthenticated()`);
+> and takes it over onto an own ship of the same type (`/api/v1/loadouts/shared`, the page `/loadouts/code/{code}`, `isAuthenticated()`);
 > only an admin reads the owner there. The same member may report it
 > (`/api/v1/loadouts/shared/reports`, `isAuthenticated()`); an admin lists and closes the reports and ends
 > any share (`/api/v1/loadouts/reported-shares`, `ADMIN`). The owner reports a wrong value of an own loadout
 > (`/api/v1/loadouts/{loadoutId}/value-reports`, `isAuthenticated()`), and an admin lists and closes these
-> reports (`/api/v1/loadouts/reported-values`, `ADMIN`). The owner of a ship on a mission's roster chooses its loadout for the
+> reports (`/api/v1/loadouts/reported-values`, `ADMIN`), both on the page `/admin/loadout-reports`. The owner of a ship on a mission's roster chooses its loadout for the
 > mission (`/api/v1/missions/{missionId}/units/{unitId}/loadout`, `isAuthenticated()`); a unit without a ship
 > of the caller answers `404`, for managers and admins as well. Every signed-in member looks
 > up a share code (`/api/v1/share-codes/lookup`, `isAuthenticated()`, 30 a minute per member,

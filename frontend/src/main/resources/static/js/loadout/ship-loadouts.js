@@ -31,6 +31,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { hasUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { STALE_WRITE, createLoadoutDraft } from '/js/loadout/ship-loadout-draft.js';
 import { initPartDialog } from '/js/loadout/ship-loadout-parts.js';
+import { initSharing } from '/js/loadout/ship-loadout-share.js';
 
 /** @typedef {ApiDto<'LoadoutDto'>} Loadout */
 /** @typedef {'create' | 'copy' | 'label'} LabelMode */
@@ -89,6 +90,7 @@ const draft = editor
     ? createLoadoutDraft({ editor, pageUrl, sections, text: pageText, focusShown })
     : null;
 if (draft) initPartDialog({ sections, text: pageText, draft });
+initSharing({ sections, text: pageText, pageUrl, showOutcome });
 
 /**
  * Shows the state another page saved and keeps what is not saved here.

@@ -32,6 +32,21 @@
     .lo-tabs .chip {
         margin-left: var(--space-2);
     }
+    .lo-share {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+    }
+    .lo-text {
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+    .lo-shared-name {
+        margin: 0 0 var(--space-1);
+        overflow-wrap: anywhere;
+    }
     .lo-facts {
         max-width: 95ch;
         margin: 0 0 var(--space-4);

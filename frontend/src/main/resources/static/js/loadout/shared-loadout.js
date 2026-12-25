@@ -1,0 +1,115 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The page behind a share code (REQ-LOADOUT-037): it follows the owner's changes in place, takes the
+ * loadout over onto an own ship and reports it.
+ */
+
+import { krtEvents } from '/js/kernel/event-delegation.js';
+import { krtModal } from '/js/kernel/krt-modal.js';
+import { krtPageSections } from '/js/kernel/krt-page-sections.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { createModerator, initModeration } from '/js/loadout/loadout-moderation.js';
+
+const TAKE_OVER_MODAL = 'loadout-take-over-modal';
+const REPORT_MODAL = 'loadout-report-modal';
+
+const container = document.getElementById('shared-loadout');
+const takeOverForm = /** @type {HTMLFormElement | null} */ (
+    document.getElementById('loadout-take-over-form')
+);
+const reportForm = /** @type {HTMLFormElement | null} */ (
+    document.getElementById('loadout-report-form')
+);
+
+/**
+ * Reads a text the page carries for its script.
+ *
+ * @param {string} name the data attribute's name
+ * @returns {string} the text, empty without one
+ */
+function pageText(name) {
+    return container?.dataset[name] || '';
+}
+
+const sections = krtPageSections.create({
+    topicClass: 'LOADOUT_SHARE',
+    sections: { share: { container: '#shared-loadout', fragmentValue: 'share' } },
+    pageUrl: () => location.pathname,
+    topic: container?.dataset.liveSyncTopic || null,
+    dict: () => ({ refreshError: pageText('loadError') }),
+    keys: { refreshErrorKey: 'refreshError' },
+    receiver: { coalesceMs: 1500 },
+});
+
+/**
+ * Names the refusal in the reader's language.
+ *
+ * @param {any} body the problem body
+ * @returns {boolean} true, since the refusal is shown
+ */
+function showRefusal(body) {
+    showFrontendErrorToast(body?.detail || pageText('loadError'));
+    return true;
+}
+
+initModeration(createModerator({ sections, section: 'share', text: pageText }), pageText);
+
+krtEvents.on('click', 'loadout-take-over-open', (button) => {
+    const name = takeOverForm?.elements.namedItem('name');
+    if (!(name instanceof HTMLInputElement)) return;
+    name.value = button.dataset.name || '';
+    krtModal.open(TAKE_OVER_MODAL, { focus: name });
+});
+
+krtEvents.on('click', 'loadout-report-open', () => {
+    reportForm?.reset();
+    krtModal.open(REPORT_MODAL);
+});
+
+takeOverForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(takeOverForm);
+    const shipId = String(form.get('shipId') || '');
+    const result = await sections.write({
+        method: 'POST',
+        url: `${location.pathname}/take-over`,
+        payload: { shipId, name: String(form.get('name') || '').trim() },
+        onConflict: showRefusal,
+    });
+    if (!result.ok) return;
+    const taken = /** @type {ApiDto<'LoadoutDto'>} */ (result.body);
+    location.assign(
+        `/hangar/ships/${encodeURIComponent(shipId)}/loadouts?loadout=${encodeURIComponent(taken.id || '')}`,
+    );
+});
+
+reportForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = String(new FormData(reportForm).get('text') || '').trim();
+    const result = await sections.write({
+        method: 'POST',
+        url: `${location.pathname}/reports`,
+        payload: { text: text || null },
+        successMessage: pageText('reported'),
+        onConflict: showRefusal,
+    });
+    if (result.ok) krtModal.close(REPORT_MODAL);
+});

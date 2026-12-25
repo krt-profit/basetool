@@ -86,6 +86,19 @@ public record ShipLoadoutsDto(
   }
 
   /**
+   * Finds the running share of a loadout.
+   *
+   * @param loadoutId the loadout
+   * @return the share, or {@code null} while it is not shared
+   */
+  public @Nullable LoadoutShareDto shareOf(@NotNull UUID loadoutId) {
+    return sharing.shares().stream()
+        .filter(share -> loadoutId.equals(share.loadoutId()))
+        .findFirst()
+        .orElse(null);
+  }
+
+  /**
    * Names the ship in the page's heading.
    *
    * @return the name the member gave it, or the name of its type without one

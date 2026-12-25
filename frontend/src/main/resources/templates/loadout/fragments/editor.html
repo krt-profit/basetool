@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<th:block th:fragment="editor">
+<th:block th:fragment="editor" th:with="share=${selected == null ? null : shipLoadouts.shareOf(selected.id())}">
     <p class="lo-subtitle" data-testid="loadout-ship-type" th:data-page-heading="#{loadout.page.heading(${shipLoadouts.shownName()})}"
        th:text="${shipLoadouts.shipTypeName()}">Constellation Andromeda</p>
     <div class="lo-bar">
@@ -37,6 +37,9 @@
                             <button type="button" class="overflow-menu__item" role="menuitem" data-trigger="loadout-copy"
                                     data-testid="loadout-copy-open" th:attr="data-loadout-id=${selected.id()},data-name=${selected.name()}"
                                     th:text="#{loadout.action.copy}">Kopieren</button>
+                            <button th:if="${share == null}" type="button" class="overflow-menu__item" role="menuitem" data-trigger="loadout-share"
+                                    data-testid="loadout-share-open" th:attr="data-loadout-id=${selected.id()}"
+                                    th:disabled="${shipLoadouts.sharing().banned()}" th:text="#{loadout.action.share}">Teilen</button>
                         </th:block>
                         <button type="button" class="overflow-menu__item overflow-menu__item--danger" role="menuitem"
                                 data-trigger="loadout-delete" data-testid="loadout-delete-open"
@@ -47,6 +50,21 @@
             </th:block>
         </div>
     </div>
+
+    <div th:if="${share != null}" class="alert alert-info lo-share" data-testid="loadout-shared"
+         th:with="shareLink=@{/loadouts/code/{code}(code=${share.code()})}">
+        <span><strong th:text="#{loadout.share.running}">Geteilt.</strong>
+            <span th:text="#{loadout.share.code}">Code:</span> <code data-testid="loadout-share-code" th:text="${share.code()}">R1KQ-2M9X-0D</code>
+            <a th:href="${shareLink}" data-testid="loadout-share-link" th:text="#{loadout.share.open}">Geteilte Ansicht &ouml;ffnen</a></span>
+        <span class="lo-actions">
+            <button type="button" class="btn btn-outline btn-xs" data-trigger="loadout-share-copy" data-testid="loadout-share-copy"
+                    th:data-link="${shareLink}" th:text="#{loadout.share.copy}">Link kopieren</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-share-end" data-testid="loadout-share-end"
+                    th:data-loadout-id="${selected.id()}" th:text="#{loadout.share.end}">Freigabe beenden</button>
+        </span>
+    </div>
+    <p th:if="${selected != null and shipLoadouts.sharing().banned()}" class="alert alert-warning" data-testid="loadout-share-banned"
+       th:text="#{loadout.share.banned}">Ein Admin hat das Teilen f&uuml;r dich gesperrt.</p>
 
     <p th:if="${loadoutGone}" class="alert alert-info" role="status" data-testid="loadout-gone"
        th:text="#{loadout.gone}">Dieses Loadout gibt es nicht mehr. Du siehst das Standard-Loadout.</p>
@@ -84,68 +102,7 @@
         </ul>
     </section>
 
-    <div th:if="${resolved != null and !resolved.dormant()}" class="lo-editor">
-        <div class="lo-editor__slots">
-            <section th:each="band : ${bands}" class="card card--flush lo-band" data-testid="loadout-band"
-                     th:with="headingId=|loadout-band-${band.group().name()}|" th:attr="aria-labelledby=${headingId}">
-                <h2 class="lo-band__title" th:id="${headingId}" th:text="#{__${'loadout.group.' + band.group().name()}__}">Waffen</h2>
-                <ul class="lo-rows">
-                    <li th:each="row : ${band.rows()}">
-                        <th:block th:if="${#lists.isEmpty(row.members())}">
-                            <th:block th:replace="~{loadout/fragments/editor :: slotItem(${row})}"></th:block>
-                        </th:block>
-                        <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run">
-                            <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block><svg
-                                class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
-                            <ul class="lo-rows">
-                                <li th:each="member : ${row.members()}"><th:block th:replace="~{loadout/fragments/editor :: slotItem(${member})}"></th:block></li>
-                            </ul>
-                        </details>
-                    </li>
-                </ul>
-            </section>
-            <section class="card card--flush lo-band" aria-labelledby="loadout-band-paint" data-testid="loadout-paint">
-                <h2 class="lo-band__title" id="loadout-band-paint" th:text="#{loadout.group.paint}">Lackierung</h2>
-                <div class="lo-row lo-indent-0">
-                    <span class="lo-row__part" th:text="${resolved.paint() == null} ? #{loadout.paint.factory} : ${resolved.paint().part().displayName(#locale)}">Lackierung ab Werk</span>
-                    <span th:if="${resolved.paint() != null and resolved.paint().stale()}" class="chip chip--warning" th:text="#{loadout.chip.paintStale}">Nicht mehr im Spiel</span>
-                </div>
-                <div th:if="${draftBar != null and paints != null and !#lists.isEmpty(paints)}" class="lo-panel form-group"
-                     th:with="chosen=${resolved.paint() == null ? null : resolved.paint().part().itemId()}">
-                    <label for="loadout-paint-select" th:text="#{loadout.paint.choose}">Lackierung w&auml;hlen</label>
-                    <select id="loadout-paint-select" data-testid="loadout-paint-select">
-                        <option value="" th:selected="${chosen == null}" th:text="#{loadout.paint.factory}">Lackierung ab Werk</option>
-                        <option th:if="${resolved.paint() != null and resolved.paint().stale()}" th:value="${chosen}" selected
-                                th:text="${resolved.paint().part().displayName(#locale)}">Alte Lackierung</option>
-                        <option th:each="paint : ${paints}" th:value="${paint.itemId()}" th:selected="${paint.itemId() == chosen}"
-                                th:text="${paint.displayName(#locale)}">Carbon</option>
-                    </select>
-                </div>
-            </section>
-        </div>
-        <aside class="lo-editor__values card" aria-labelledby="loadout-values-title" data-testid="loadout-values">
-            <h2 class="card-title" id="loadout-values-title" th:text="#{loadout.values.title}">Werte</h2>
-            <p th:if="${valueGroups == null}" class="alert alert-danger" role="alert" data-testid="loadout-values-error"
-               th:text="#{loadout.error.values}">Die Werte konnten nicht berechnet werden.</p>
-            <section th:each="group : ${valueGroups}" class="lo-values" data-testid="loadout-value-group">
-                <h3 th:text="#{__${'loadout.values.' + group.key()}__}">Schaden</h3>
-                <dl>
-                    <div th:each="line : ${group.lines()}" class="lo-value" data-testid="loadout-value">
-                        <dt><span th:text="#{__${line.labelKey()}__}">Schaden pro Sekunde</span>
-                            <span th:if="${line.estimated()}" class="chip chip--info" data-testid="loadout-estimated" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
-                            <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" data-testid="loadout-incomplete" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span></dt>
-                        <dd th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</dd>
-                        <dd th:if="${!#lists.isEmpty(line.missing())}" class="lo-value__note"
-                            th:text="#{loadout.values.missing(${#strings.listJoin(line.missing(), ', ')})}">Ohne Wert: Radar.</dd>
-                    </div>
-                </dl>
-                <ul th:if="${!#lists.isEmpty(group.assumptions())}" class="lo-assumptions" data-testid="loadout-assumptions">
-                    <li th:each="assumption : ${group.assumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
-                        <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
-                </ul>
-            </section>
-        </aside>
-    </div>
+    <div th:replace="${resolved != null and !resolved.dormant()} ? ~{loadout/fragments/editor :: table} : ~{}"></div>
 
     <th:block th:if="${draftBar != null}">
         <p th:if="${!#lists.isEmpty(draftBar.dropped())}" class="alert alert-warning" role="status" data-testid="loadout-dropped"
@@ -162,6 +119,69 @@
         </form>
     </th:block>
 </th:block>
+
+<div th:fragment="table" class="lo-editor">
+    <div class="lo-editor__slots">
+        <section th:each="band : ${bands}" class="card card--flush lo-band" data-testid="loadout-band"
+                 th:with="headingId=|loadout-band-${band.group().name()}|" th:attr="aria-labelledby=${headingId}">
+            <h2 class="lo-band__title" th:id="${headingId}" th:text="#{__${'loadout.group.' + band.group().name()}__}">Waffen</h2>
+            <ul class="lo-rows">
+                <li th:each="row : ${band.rows()}">
+                    <th:block th:if="${#lists.isEmpty(row.members())}">
+                        <th:block th:replace="~{loadout/fragments/editor :: slotItem(${row})}"></th:block>
+                    </th:block>
+                    <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run">
+                        <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block><svg
+                            class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
+                        <ul class="lo-rows">
+                            <li th:each="member : ${row.members()}"><th:block th:replace="~{loadout/fragments/editor :: slotItem(${member})}"></th:block></li>
+                        </ul>
+                    </details>
+                </li>
+            </ul>
+        </section>
+        <section class="card card--flush lo-band" aria-labelledby="loadout-band-paint" data-testid="loadout-paint">
+            <h2 class="lo-band__title" id="loadout-band-paint" th:text="#{loadout.group.paint}">Lackierung</h2>
+            <div class="lo-row lo-indent-0">
+                <span class="lo-row__part" th:text="${resolved.paint() == null} ? #{loadout.paint.factory} : ${resolved.paint().part().displayName(#locale)}">Lackierung ab Werk</span>
+                <span th:if="${resolved.paint() != null and resolved.paint().stale()}" class="chip chip--warning" th:text="#{loadout.chip.paintStale}">Nicht mehr im Spiel</span>
+            </div>
+            <div th:if="${draftBar != null and paints != null and !#lists.isEmpty(paints)}" class="lo-panel form-group"
+                 th:with="chosen=${resolved.paint() == null ? null : resolved.paint().part().itemId()}">
+                <label for="loadout-paint-select" th:text="#{loadout.paint.choose}">Lackierung w&auml;hlen</label>
+                <select id="loadout-paint-select" data-testid="loadout-paint-select">
+                    <option value="" th:selected="${chosen == null}" th:text="#{loadout.paint.factory}">Lackierung ab Werk</option>
+                    <option th:if="${resolved.paint() != null and resolved.paint().stale()}" th:value="${chosen}" selected
+                            th:text="${resolved.paint().part().displayName(#locale)}">Alte Lackierung</option>
+                    <option th:each="paint : ${paints}" th:value="${paint.itemId()}" th:selected="${paint.itemId() == chosen}"
+                            th:text="${paint.displayName(#locale)}">Carbon</option>
+                </select>
+            </div>
+        </section>
+    </div>
+    <aside class="lo-editor__values card" aria-labelledby="loadout-values-title" data-testid="loadout-values">
+        <h2 class="card-title" id="loadout-values-title" th:text="#{loadout.values.title}">Werte</h2>
+        <p th:if="${valueGroups == null}" class="alert alert-danger" role="alert" data-testid="loadout-values-error"
+           th:text="#{loadout.error.values}">Die Werte konnten nicht berechnet werden.</p>
+        <section th:each="group : ${valueGroups}" class="lo-values" data-testid="loadout-value-group">
+            <h3 th:text="#{__${'loadout.values.' + group.key()}__}">Schaden</h3>
+            <dl>
+                <div th:each="line : ${group.lines()}" class="lo-value" data-testid="loadout-value">
+                    <dt><span th:text="#{__${line.labelKey()}__}">Schaden pro Sekunde</span>
+                        <span th:if="${line.estimated()}" class="chip chip--info" data-testid="loadout-estimated" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
+                        <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" data-testid="loadout-incomplete" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span></dt>
+                    <dd th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</dd>
+                    <dd th:if="${!#lists.isEmpty(line.missing())}" class="lo-value__note"
+                        th:text="#{loadout.values.missing(${#strings.listJoin(line.missing(), ', ')})}">Ohne Wert: Radar.</dd>
+                </div>
+            </dl>
+            <ul th:if="${!#lists.isEmpty(group.assumptions())}" class="lo-assumptions" data-testid="loadout-assumptions">
+                <li th:each="assumption : ${group.assumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
+                    <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
+            </ul>
+        </section>
+    </aside>
+</div>
 
 <div th:fragment="conflict" class="alert alert-warning" role="alert" data-testid="loadout-conflict">
     <p><strong th:text="#{loadout.conflict.title}">Dieses Loadout wurde inzwischen woanders ge&auml;ndert. Nichts wurde gespeichert, deine &Auml;nderungen sind noch da.</strong></p>

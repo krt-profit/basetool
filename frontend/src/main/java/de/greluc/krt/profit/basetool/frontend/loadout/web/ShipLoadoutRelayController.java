@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutShareBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
@@ -56,6 +57,7 @@ public class ShipLoadoutRelayController {
   private static final String AJAX = "X-Requested-With=XMLHttpRequest";
 
   private final LoadoutBackendClient loadouts;
+  private final LoadoutShareBackendClient shares;
 
   /**
    * Creates a loadout that equals the default loadout.
@@ -149,6 +151,34 @@ public class ShipLoadoutRelayController {
         "delete loadout (ajax)",
         () -> {
           loadouts.delete(loadoutId);
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Shares a loadout by code, or answers with its running share.
+   *
+   * @param loadoutId the loadout
+   * @return the share, or the relayed refusal
+   */
+  @PutMapping(value = "/{loadoutId}/share", headers = AJAX)
+  public ResponseEntity<Object> shareLoadout(@PathVariable @NotNull UUID loadoutId) {
+    return relay(log, "share loadout (ajax)", () -> ResponseEntity.ok(shares.share(loadoutId)));
+  }
+
+  /**
+   * Ends the share of a loadout.
+   *
+   * @param loadoutId the loadout
+   * @return {@code 204}, or the relayed refusal
+   */
+  @DeleteMapping(value = "/{loadoutId}/share", headers = AJAX)
+  public ResponseEntity<Object> endLoadoutShare(@PathVariable @NotNull UUID loadoutId) {
+    return relay(
+        log,
+        "end loadout share (ajax)",
+        () -> {
+          shares.endShare(loadoutId);
           return ResponseEntity.noContent().build();
         });
   }

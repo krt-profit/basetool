@@ -57,6 +57,8 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMissionDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSharingDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
@@ -88,6 +90,7 @@ class ShipLoadoutPageMvcTest {
 
   private static final UUID MEMBER = UUID.fromString("5e5e5e5e-0000-4000-8000-000000000011");
   private static final String PAGE = "/hangar/ships/" + SHIP + "/loadouts";
+  private static final String CODE = "R1KQ-2M9X-0D";
   private static final String OF_SHIP = "/api/v1/loadouts/ships/{shipId}";
   private static final String OF_LOADOUT = "/api/v1/loadouts/{loadoutId}";
   private static final LoadoutDto STORED =
@@ -362,6 +365,57 @@ class ShipLoadoutPageMvcTest {
     send(put(PAGE + "/" + LOADOUT + "/label"), "{\"name\":\"Eskorte\",\"labelVersion\":1}")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("OPTIMISTIC_LOCK"));
+  }
+
+  @Test
+  void aSharedLoadout_showsItsCodeAndLink_insteadOfTheMenuEntry() throws Exception {
+    shipIs(sharing(new LoadoutSharingDto(false, List.of(new LoadoutShareDto(LOADOUT, CODE)))));
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-testid=\"loadout-share-code\"")
+        .contains(CODE)
+        .contains("href=\"/loadouts/code/" + CODE + "\"")
+        .contains("data-testid=\"loadout-share-end\"")
+        .doesNotContain("data-testid=\"loadout-share-open\"");
+  }
+
+  @Test
+  void anUnsharedLoadout_canBeShared_unlessTheMemberIsBanned() throws Exception {
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-testid=\"loadout-share-open\"")
+        .doesNotContain("data-testid=\"loadout-share-banned\"");
+
+    shipIs(sharing(new LoadoutSharingDto(true, List.of())));
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-testid=\"loadout-share-banned\"")
+        .containsPattern("(?s)<button[^>]*data-testid=\"loadout-share-open\"[^>]*disabled");
+  }
+
+  @Test
+  void sharingAndEndingIt_areRelayed() throws Exception {
+    when(backendApiClient.put(OF_LOADOUT + "/share", null, LoadoutShareDto.class, LOADOUT))
+        .thenReturn(new LoadoutShareDto(LOADOUT, CODE));
+
+    send(put(PAGE + "/" + LOADOUT + "/share"), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value(CODE));
+    send(delete(PAGE + "/" + LOADOUT + "/share"), "").andExpect(status().isNoContent());
+    verify(backendApiClient).delete(OF_LOADOUT + "/share", Void.class, LOADOUT);
+  }
+
+  private static ShipLoadoutsDto sharing(LoadoutSharingDto sharing) {
+    ShipLoadoutsDto plain = ship(null, true);
+    return new ShipLoadoutsDto(
+        plain.shipId(),
+        plain.shipName(),
+        plain.shipTypeName(),
+        true,
+        plain.active(),
+        plain.loadouts(),
+        plain.needAttention(),
+        sharing,
+        plain.missions());
   }
 
   private void shipIs(ShipLoadoutsDto ship) {

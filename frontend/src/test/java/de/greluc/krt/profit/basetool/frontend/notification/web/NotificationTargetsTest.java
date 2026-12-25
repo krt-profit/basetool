@@ -216,6 +216,14 @@ class NotificationTargetsTest {
   @Test
   void adminAndOfficerPagesLinkOnlyForViewersWhoCanOpenThem() {
     assertEquals(
+        "/admin/loadout-reports",
+        NotificationTargets.targetOf("LOADOUT_SHARE_REPORTED", "LOADOUT_REPORT", ID, ADMIN));
+    assertNull(target("LOADOUT_SHARE_REPORTED", "LOADOUT_REPORT"));
+    assertEquals(
+        "/admin/loadout-reports?tab=values",
+        NotificationTargets.targetOf("LOADOUT_VALUE_DISPUTED", "LOADOUT_VALUE", ID, ADMIN));
+    assertNull(target("LOADOUT_VALUE_DISPUTED", "LOADOUT_VALUE"));
+    assertEquals(
         "/admin/discord-registrations?focus=" + ID,
         NotificationTargets.targetOf(
             "DISCORD_REGISTRATION_PENDING", "DISCORD_REGISTRATION", ID, ADMIN));
