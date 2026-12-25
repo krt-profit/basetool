@@ -109,7 +109,7 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                        CASE WHEN resource = 'ORG_STOCK' THEN (after_state::jsonb - 'holder')::text
                             ELSE after_state END AS after_state,
                        recorded_at, undone_at
-                FROM exchange_journal WHERE user_id = :userId ORDER BY recorded_at
+                FROM exchange_journal WHERE user_id = :userId ORDER BY recorded_at, seq
                 """)
             .processedAs(
                 Activity.CONNECTED_APPLICATIONS,

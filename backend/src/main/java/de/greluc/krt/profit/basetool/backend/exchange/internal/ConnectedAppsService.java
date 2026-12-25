@@ -123,7 +123,7 @@ public class ConnectedAppsService {
     List<ExchangeJournalEntry> allWrites = new ArrayList<>();
     for (String clientId : byClient.keySet()) {
       List<ExchangeJournalEntry> latest =
-          journalRepository.findTop10ByUserIdAndClientIdOrderByRecordedAtDescIdDesc(
+          journalRepository.findTop10ByUserIdAndClientIdOrderByRecordedAtDescSeqDesc(
               member, clientId);
       writes.put(clientId, latest);
       allWrites.addAll(latest);

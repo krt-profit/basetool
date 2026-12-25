@@ -141,7 +141,7 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
    * @param clientId the client
    * @return at most ten writes, newest first
    */
-  List<ExchangeJournalEntry> findTop10ByUserIdAndClientIdOrderByRecordedAtDescIdDesc(
+  List<ExchangeJournalEntry> findTop10ByUserIdAndClientIdOrderByRecordedAtDescSeqDesc(
       UUID userId, String clientId);
 
   /**
@@ -154,9 +154,16 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
    * @param since the point in time
    * @return the first write, or empty
    */
-  Optional<ExchangeJournalEntry>
-      findFirstByUserIdAndClientIdAndResourceAndEntityKeyAndRecordedAtAfterOrderByRecordedAtAsc(
-          UUID userId, String clientId, ExchangeResource resource, String entityKey, Instant since);
+  @Query(
+      "SELECT e FROM ExchangeJournalEntry e WHERE e.userId = :userId AND e.clientId = :clientId"
+          + " AND e.resource = :resource AND e.entityKey = :entityKey AND e.recordedAt > :since"
+          + " ORDER BY e.recordedAt ASC, e.seq ASC LIMIT 1")
+  Optional<ExchangeJournalEntry> findFirstWriteAfter(
+      @Param("userId") UUID userId,
+      @Param("clientId") String clientId,
+      @Param("resource") ExchangeResource resource,
+      @Param("entityKey") String entityKey,
+      @Param("since") Instant since);
 
   /**
    * The scope filter the bulk undo queries share; a {@code null} parameter matches everything but

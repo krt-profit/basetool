@@ -25,11 +25,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -169,6 +171,36 @@ class ExchangeJournalServiceIntegrationTest {
     assertThat(undoable)
         .extracting(ExchangeJournalEntry::getEntityKey)
         .containsExactly("second", "first");
+  }
+
+  @Test
+  void theWritesOfOneSet_keepTheirOrder_onTheMembersPageAndInTheExport() {
+    inTransaction(() -> {
+      add("first");
+      add("second");
+      add("third");
+    });
+    jdbc.update(
+        "UPDATE exchange_journal SET id = ? WHERE user_id = ? AND entity_key = 'first'",
+        new UUID(-1L, ThreadLocalRandom.current().nextLong()),
+        caller.member());
+    String export =
+        new ExchangeExportSections()
+            .sections().stream()
+                .filter(section -> section.key().equals("exchangeJournal"))
+                .map(PersonalDataExportSection.Section::sql)
+                .findFirst()
+                .orElseThrow()
+                .replace(":userId", "?");
+
+    assertThat(
+            journalRepository.findTop10ByUserIdAndClientIdOrderByRecordedAtDescSeqDesc(
+                caller.member(), caller.clientId()))
+        .extracting(ExchangeJournalEntry::getEntityKey)
+        .containsExactly("third", "second", "first");
+    assertThat(jdbc.queryForList(export, caller.member()))
+        .extracting(row -> row.get("entity_key"))
+        .containsExactly("first", "second", "third");
   }
 
   @Test

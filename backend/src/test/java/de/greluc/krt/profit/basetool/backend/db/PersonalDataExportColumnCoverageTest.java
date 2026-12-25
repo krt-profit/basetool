@@ -201,7 +201,6 @@ class PersonalDataExportColumnCoverageTest {
               "exchange_journal.batch_id",
               "Groups the writes of one client request; no fact beyond the exported rows."),
           Map.entry("exchange_journal.tx", "See exchange_change.tx."),
-          Map.entry("exchange_journal.seq", "Only orders the writes of one transaction."),
           Map.entry(
               "inventory_item.quantity_provenance",
               "Maps the row's quantity to the stock rows it came from, which can be other"

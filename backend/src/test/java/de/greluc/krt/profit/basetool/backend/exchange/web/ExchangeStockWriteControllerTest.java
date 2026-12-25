@@ -55,6 +55,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Gatherers;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -886,6 +888,93 @@ class ExchangeStockWriteControllerTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
     assertThat(total(laranite)).isEqualTo(55.0);
+  }
+
+  @Test
+  void cutsInStepsOfOneSet_countByWhatIsLeftInTheEnd() throws Exception {
+    UUID laranite = material("SCU", null);
+    List<String> places = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      UUID place = location(null);
+      row(laranite, place, 500, 100, null);
+      places.add(locationName(place));
+    }
+
+    change(twoCuts(laranite, places, "30", "5"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+
+    assertThat(total(laranite)).isEqualTo(500.0);
+  }
+
+  @Test
+  void aRiseTakenBackInTheSameSet_isNoMove() throws Exception {
+    UUID laranite = material("SCU", null);
+    StringBuilder ops = new StringBuilder();
+    for (int i = 0; i < 5; i++) {
+      UUID place = location(null);
+      row(laranite, place, 500, 10, null);
+      ops.append(op(laranite, locationName(place), 500, "0", "10", "SCU")).append(',');
+    }
+    UUID risen = location(null);
+    row(laranite, risen, 500, 50, null);
+    ops.append(op(laranite, locationName(risen), 500, "100", "50", "SCU"))
+        .append(',')
+        .append(op(laranite, locationName(risen), 500, "50", "100", "SCU"));
+
+    change("{\"ops\":[" + ops + "]}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+
+    assertThat(total(laranite)).isEqualTo(100.0);
+  }
+
+  @Test
+  void theWindowStart_isTheFirstWriteOfASet_whateverTheOrderOfTheRows() throws Exception {
+    UUID laranite = material("SCU", null);
+    List<String> places = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      UUID place = location(null);
+      row(laranite, place, 500, 100, null);
+      places.add(locationName(place));
+    }
+    change(twoCuts(laranite, places, "50", "40")).andExpect(status().isOk());
+    jdbc
+        .queryForList(
+            "SELECT id FROM exchange_journal WHERE user_id = ? ORDER BY seq", UUID.class, member)
+        .stream()
+        .gather(Gatherers.windowFixed(2))
+        .forEach(steps ->
+            jdbc.update(
+                "UPDATE exchange_journal SET id = ? WHERE id = ?",
+                UUID.randomUUID(),
+                steps.getFirst()));
+
+    change(batch(laranite, places, "9", "40"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+  }
+
+  /**
+   * Builds one change set cutting lots of 100 in two steps.
+   *
+   * @param material the material
+   * @param places the location names
+   * @param first what each lot holds after the first step
+   * @param second what each lot holds in the end
+   * @return the change set as JSON
+   */
+  private static @NotNull String twoCuts(
+      @NotNull UUID material,
+      @NotNull List<String> places,
+      @NotNull String first,
+      @NotNull String second) {
+    return places.stream()
+        .map(place ->
+            op(material, place, 500, first, "100", "SCU")
+                + ","
+                + op(material, place, 500, second, first, "SCU"))
+        .collect(Collectors.joining(",", "{\"ops\":[", "]}"));
   }
 
   /**
