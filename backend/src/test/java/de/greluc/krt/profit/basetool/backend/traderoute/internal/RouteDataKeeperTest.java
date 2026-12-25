@@ -136,19 +136,55 @@ class RouteDataKeeperTest {
 
   @Test
   void equalDataHasTheSameVersionOnEveryReplica() {
-    RouteDataKeeper other =
-        new RouteDataKeeper(
-            reader,
-            ratings,
-            geometries,
-            tool,
-            liveSync,
-            properties,
-            new TradePriceLimits(7, 15),
-            clock,
-            new RecordingTransactionManager());
+    assertThat(replica().current().version()).isEqualTo(keeper.current().version());
+  }
 
-    assertThat(other.current().version()).isEqualTo(keeper.current().version());
+  @Test
+  void theTimeOfThePricesOutlivesARestart() {
+    when(reader.pricesSyncedAt()).thenReturn(START.minus(Duration.ofHours(1)));
+    final RouteData before = keeper.current();
+    when(clock.instant()).thenReturn(START.plus(Duration.ofHours(1)));
+
+    RouteData restarted = replica().current();
+
+    assertThat(restarted.version()).isEqualTo(before.version());
+    assertThat(restarted.pricesSyncedAt())
+        .isEqualTo(before.pricesSyncedAt())
+        .isEqualTo(START.minus(Duration.ofHours(1)));
+  }
+
+  @Test
+  void aSyncThatConfirmsEveryPriceMovesTheirTimeOnEveryReplicaAndIsNoNewVersion() {
+    when(reader.pricesSyncedAt()).thenReturn(START.minus(Duration.ofHours(1)));
+    RouteDataKeeper other = replica();
+    final RouteData before = keeper.current();
+    other.current();
+    when(reader.pricesSyncedAt()).thenReturn(START);
+
+    assertThat(List.of(keeper.current(), other.current()))
+        .allSatisfy(data -> {
+          assertThat(data.version()).isEqualTo(before.version());
+          assertThat(data.pricesSyncedAt()).isEqualTo(START);
+        });
+    verify(liveSync, never()).dataVersionBuilt();
+  }
+
+  @Test
+  void withoutARecordedSyncNobodyKnowsTheTimeOfThePrices() {
+    assertThat(keeper.current().pricesSyncedAt()).isNull();
+  }
+
+  private RouteDataKeeper replica() {
+    return new RouteDataKeeper(
+        reader,
+        ratings,
+        geometries,
+        tool,
+        liveSync,
+        properties,
+        new TradePriceLimits(7, 15),
+        clock,
+        new RecordingTransactionManager());
   }
 
   @Test

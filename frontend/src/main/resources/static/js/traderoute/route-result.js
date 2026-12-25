@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { age, duration, money, rate } from '/js/traderoute/route-format.js';
+import { changeBlock } from '/js/traderoute/route-changes.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
 import { shipLabel, timeline } from '/js/traderoute/route-timeline.js';
@@ -42,15 +43,21 @@ import { warningsOf } from '/js/traderoute/route-warnings.js';
  */
 
 /** The figure each objective is about. */
-const FIGURE_OF = { PROFIT_PER_HOUR: 'perHour', MAX_PROFIT: 'profit', FASTEST: 'duration' };
+const FIGURE_OF = {
+    PROFIT_PER_HOUR: 'perHour',
+    MAX_PROFIT: 'profit',
+    FASTEST: 'duration',
+};
 
 /**
  * Names a tab.
  *
  * @param {number} index the position of its route
- * @returns {string} the best route or a numbered alternative
+ * @param {boolean} built whether the member builds it stop by stop
+ * @returns {string} the member's own route, the best route or a numbered alternative
  */
-function tabName(index) {
+function tabName(index, built) {
+    if (built) return routeText('tab.built');
     return index === 0 ? routeText('tab.best') : routeText('tab.other', index);
 }
 
@@ -59,16 +66,19 @@ function tabName(index) {
  *
  * @param {Route[]} routes the routes
  * @param {number} shown the position of the shown one
- * @returns {KrtHtml | null} the tabs, or null for a single route
+ * @param {number[]} [edited] the positions of the edited ones
+ * @param {boolean} [built] whether the member builds the route stop by stop
+ * @returns {KrtHtml | null} the tabs, or null for a single computed route
  */
-export function routeTabs(routes, shown) {
-    if (routes.length < 2) return null;
+export function routeTabs(routes, shown, edited = [], built = false) {
+    if (routes.length < 2 && !built) return null;
     return krtHtml`<div class="tab-nav route-tabs" role="tablist" aria-label="${routeText('tabs')}">${routes.map(
         ({ profitPerHour, profit, seconds, stops = [] }, index) => {
             const active = index === shown;
             return krtHtml`<button type="button" class="tab${active ? ' active' : ''}" role="tab" id="route-tab-${index}" aria-controls="route-card" aria-selected="${active}" tabindex="${active ? 0 : -1}" data-route-tab="${index}"><span>${tabName(
                 index,
-            )}</span> <span class="route-tabs__figures">${
+                built,
+            )}</span>${edited.includes(index) && !built ? krtHtml` ${marker('edited')}` : ''} <span class="route-tabs__figures">${
                 profitPerHour === null || profitPerHour === undefined
                     ? money(profit)
                     : rate(profitPerHour)
@@ -138,7 +148,7 @@ function convoyTable(source) {
     const row = (
         /** @type {string} */ name,
         /** @type {ApiDto<'TradeRouteShare'>} */ share,
-        /** @type {boolean} */ total,
+        /** @type {string} */ role,
     ) => {
         const values = [
             money(share.capital),
@@ -146,7 +156,7 @@ function convoyTable(source) {
             money(share.profit),
             rate(share.profitPerHour),
         ];
-        return krtHtml`<tr${total ? krtHtml` class="route-total"` : ''}><th scope="row">${name}</th>${values.map(
+        return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><th scope="row">${name}</th>${values.map(
             (value, index) => krtHtml`<td data-label="${columns[index]}">${value}</td>`,
         )}</tr>`;
     };
@@ -155,8 +165,8 @@ function convoyTable(source) {
     )}</caption><thead><tr><th scope="col">${routeText('ship')}</th>${columns.map(
         (name) => krtHtml`<th scope="col">${name}</th>`,
     )}</tr></thead><tbody>${ships.map((share, index) =>
-        row(shipLabel(source, index), share, false),
-    )}${row(routeText('convoy.total'), { capital, revenue, profit, profitPerHour }, true)}</tbody></table></section>`;
+        row(shipLabel(source, index), share, source.fleet?.[index]?.own ? 'route-own' : ''),
+    )}${row(routeText('convoy.total'), { capital, revenue, profit, profitPerHour }, 'route-total')}</tbody></table></section>`;
 }
 
 /**
@@ -164,14 +174,19 @@ function convoyTable(source) {
  *
  * @param {TimelineSource} source what the route is drawn from
  * @param {RouteButton[]} buttons what the member can do with it, the main action first
+ * @param {number | null} [tab] the position of its tab, null without tabs
  * @returns {KrtHtml} the card with figures, warnings, convoy and timeline
  */
-export function routeCard(source, buttons) {
-    const { route, job, choices } = source;
+export function routeCard(source, buttons, tab = null) {
+    const { route, job, choices, editing } = source;
     const ships = job.ships ?? [];
     const warnings = warningsOf(route, job, choices);
     const deviations = job.result?.deviations;
-    return krtHtml`<article class="card route-card" id="route-card" aria-labelledby="route-card-title">
+    return krtHtml`<section class="card route-card" id="route-card" tabindex="-1"${
+        tab === null
+            ? krtHtml` aria-labelledby="route-card-title"`
+            : krtHtml` role="tabpanel" aria-labelledby="route-tab-${tab}"`
+    }>
         <div class="card-head"><div><h3 class="card-title route-card__title" id="route-card-title">${route.title}</h3><p class="text-muted">${
             ships.length > 1 ? routeText('convoy', ships.length) : shipLabel(source, 0)
         }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p></div>
@@ -181,9 +196,11 @@ export function routeCard(source, buttons) {
                     disabled ? krtHtml` disabled` : ''
                 }>${routeText(key)}</button>`,
         )}</div></div>
+        ${editing?.bar}
         ${job.result ? refusalBox(job.result) : ''}
         ${deviations ? comparedFigures(deviations) : ''}
         ${deviations ? deviationBox(source) : ''}
+        ${deviations ? '' : changeBlock(source)}
         ${keyFigures(source)}
         ${
             warnings.length > 0
@@ -194,6 +211,7 @@ export function routeCard(source, buttons) {
         }
         ${convoyTable(source)}
         <h3 class="section-title">${routeText('timeline')}</h3>
+        ${editing?.pins}
         ${timeline(source)}
-    </article>`;
+    </section>`;
 }

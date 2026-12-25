@@ -24,7 +24,17 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, job, leg, load, route, SHIPS, stop, trade } from './route-harness.mjs';
+import {
+    CHOICES,
+    job,
+    leg,
+    load,
+    NO_RATINGS,
+    route,
+    SHIPS,
+    stop,
+    trade,
+} from './route-harness.mjs';
 
 const {
     RouteChoices,
@@ -77,11 +87,19 @@ test('a plain route has no warning', () => {
 test('each warning appears exactly when its condition holds', () => {
     const [buy, sell] = plain().stops;
     const withStops = (...stops) => route(stops);
-    const danger = (value, conclusive) => ({ ...sell, danger: { value, conclusive, members: 3 } });
+    const danger = (value, conclusive) => ({
+        ...sell,
+        danger: { value, conclusive, members: 3 },
+    });
     const cases = {
-        detour: route([buy, sell], { legs: [leg({ detour: { extraSeconds: 90, closed: [] } })] }),
+        detour: route([buy, sell], {
+            legs: [leg({ detour: { extraSeconds: 90, closed: [] } })],
+        }),
         danger: withStops(buy, danger(3.5, true)),
-        demand: withStops(buy, { ...sell, trades: [trade('SALE', { offeredScu: null })] }),
+        demand: withStops(buy, {
+            ...sell,
+            trades: [trade('SALE', { offeredScu: null })],
+        }),
         stale: withStops({ ...buy, trades: [trade('PURCHASE', { age: 'STALE' })] }, sell),
         care: withStops({ ...buy, trades: [trade('PURCHASE', { commodityId: 'spice' })] }, sell),
         estimated: withStops({ ...buy, estimates: ['MISSING_BOX_SIZES'] }, sell),
@@ -116,7 +134,12 @@ test('a convoy adds a table per ship with its total, a single ship none', () => 
     const share = { capital: 1, revenue: 2, profit: 1, profitPerHour: 1 };
     const convoy = route(plain().stops, { ships: [share, share] });
     const card = (shown, ships) =>
-        String(routeCard({ route: shown, job: job([shown], { ships }), choices }, []));
+        String(
+            routeCard(
+                { route: shown, job: job([shown], { ships }), choices, ratings: NO_RATINGS },
+                [],
+            ),
+        );
 
     assert.match(
         card(convoy, [{ shipTypeId: 'cutlass' }, { shipTypeId: 'cutlass' }]),
@@ -140,7 +163,9 @@ test('a stop shows its way of loading, its missing symbols and the fee that is n
         stop('a', [trade('PURCHASE')], { autoLoadFee: 1234 }),
         stop('b', [trade('SALE')], { loadingModes: [] }),
     ]);
-    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
 
     assert.match(text, /time\.loading&lt;1 min\|mode\.AUTO_LOAD/);
     assert.match(text, /time\.fee&lt;1\.234 aUEC/);
@@ -153,8 +178,14 @@ test('a detour names the closed connection, the way flown and what it costs', ()
         legs: [
             leg({
                 sections: [
-                    { kind: 'JUMP', tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' } },
-                    { kind: 'CROSSING', tunnel: { fromSystemName: 'Nyx', toSystemName: 'Pyro' } },
+                    {
+                        kind: 'JUMP',
+                        tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' },
+                    },
+                    {
+                        kind: 'CROSSING',
+                        tunnel: { fromSystemName: 'Nyx', toSystemName: 'Pyro' },
+                    },
                 ],
                 detour: {
                     extraSeconds: 120,
@@ -168,7 +199,9 @@ test('a detour names the closed connection, the way flown and what it costs', ()
             }),
         ],
     });
-    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
 
     assert.match(text, /detour\.not&lt;Stanton – Pyro/);
     assert.match(text, /detour\.via&lt;Nyx/);
@@ -189,7 +222,10 @@ test('the stop index shows from six stops on and names state and signal', () => 
 });
 
 test('the strongest signal of a stop wins, and an unchanged line is none', () => {
-    const line = (status) => ({ change: { lines: [{ status, buyTerminalId: 'a' }] }, marks: [] });
+    const line = (status) => ({
+        change: { lines: [{ status, buyTerminalId: 'a' }] },
+        marks: [],
+    });
     const at = (extra = {}) => ({ terminalId: 'a', violations: [], ...extra });
 
     assert.equal(signalOf(at(), line('UNCHANGED')), null);
@@ -212,6 +248,7 @@ function opened(deviations) {
         route: shown,
         job: job([shown], { result: { routes: [shown], deviations }, vanished: 0 }),
         choices,
+        ratings: NO_RATINGS,
     };
 }
 
@@ -245,7 +282,9 @@ test('each deviation lands in its group', () => {
         'PRICE_STALE',
         'PRICE_EXPIRED',
     ]) {
-        const { hard, prices, hints } = groups({ stops: [became({ kinds: [kind] })] });
+        const { hard, prices, hints } = groups({
+            stops: [became({ kinds: [kind] })],
+        });
         assert.match(hard[0], new RegExp(`deviation\\.${kind}`));
         assert.deepEqual([prices.length, hints.length], [0, 0]);
     }

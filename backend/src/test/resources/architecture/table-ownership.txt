@@ -276,10 +276,12 @@ trade_route_flight traderoute
 trade_route_flight_history traderoute
 trade_route_flight_loading traderoute
 trade_route_flight_plan traderoute
+trade_route_mission traderoute
 trade_route_saved traderoute
 trade_route_shared traderoute
 trade_route_stop_overheads traderoute
 trade_route_stop_rating traderoute
+trade_route_unit traderoute
 uex_category catalogue
 user_approval_event identity
 user_roles identity

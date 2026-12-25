@@ -58,6 +58,7 @@ class RouteRequestResolverIntegrationTest {
             null,
             null,
             null,
+            null,
             null);
 
     assertThatThrownBy(() -> resolver.resolve(request, UUID.randomUUID()))

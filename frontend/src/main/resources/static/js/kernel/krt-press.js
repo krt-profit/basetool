@@ -42,7 +42,7 @@ const waiters = new Set();
  * @param {Element} element the element
  * @returns {boolean} true while such a press holds the element
  */
-function pressHolds(element) {
+export function pressHolds(element) {
     return pointerPress !== null && element.contains(pointerPress.target);
 }
 

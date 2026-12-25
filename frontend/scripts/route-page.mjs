@@ -1,0 +1,195 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Opens a route page on its real templates for the node tests, with a backend made of answers. */
+
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { bundleModule } from './flatten-module.mjs';
+import { miniDocument } from './mini-dom.mjs';
+import { CHOICES, SHIPS, TEXTS } from './route-harness.mjs';
+
+const TEMPLATES = new URL('../src/main/resources/templates/traderoute/', import.meta.url);
+
+/** What stands in for the modules that need a browser. */
+const STUBS = {
+    '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
+    '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
+    '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
+    '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
+    '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
+        .map((name) => `export const ${name} = window.toasts.${name};`)
+        .join('\n'),
+};
+
+/**
+ * Reads the markup of a template below `templates/traderoute`. The opening tag of a dialog, which
+ * the shared wrapper would replace, gets the dialog's id.
+ */
+const template = (name) =>
+    readFileSync(new URL(`${name}.html`, TEMPLATES), 'utf8').replace(
+        /<th:block (?=th:replace="[^"]*modalId='([^']+)')/g,
+        '<th:block id="$1" ',
+    );
+
+/** Waits until every promise that is due has run. */
+export const settle = async () => {
+    for (let round = 0; round < 5; round += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+    }
+};
+
+/** Keeps values like a browser's storage. */
+function storage() {
+    const held = new Map();
+    return {
+        getItem: (key) => held.get(key) ?? null,
+        setItem: (key, value) => held.set(key, String(value)),
+        removeItem: (key) => held.delete(key),
+    };
+}
+
+/**
+ * Opens a page.
+ *
+ * @param {object} page the page
+ * @param {string[]} page.templates the templates its elements come from
+ * @param {string} page.entry the script it loads, below `static/js/traderoute`
+ * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object }>} page.answers
+ *     the backend, one answer per `METHOD address`; anything else is a 404
+ * @param {Record<string, string>} [page.data] the data of the page's root element
+ * @param {string} [page.root] the id of that element
+ * @param {string} [page.hash] the fragment of its address
+ * @param {object} [page.work] the working state the tab kept
+ * @param {object} [page.form] the form values the browser kept
+ * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
+ */
+export async function openPage({
+    templates,
+    entry,
+    answers,
+    data = {},
+    root,
+    hash = '',
+    work,
+    form,
+}) {
+    const document = miniDocument(templates.map(template).join(''));
+    for (const [key, value] of Object.entries(data)) {
+        document.getElementById(root).dataset[key] = value;
+    }
+    const did = {
+        asked: [],
+        errors: [],
+        successes: [],
+        opened: [],
+        closed: [],
+        addresses: [],
+        timers: [],
+        topics: {},
+    };
+    const answer = (method, url, payload) => {
+        did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
+        const {
+            status = 200,
+            body = null,
+            headers = {},
+        } = answers[`${method} ${url}`]?.(payload) ?? { status: 404, body: { code: 'NOT_FOUND' } };
+        return { status, body: structuredClone(body), headers, ok: status < 400 };
+    };
+    const tab = storage();
+    const browser = storage();
+    if (work) tab.setItem('trade_route_work', JSON.stringify(work));
+    if (form) browser.setItem('trade_route_request', JSON.stringify(form));
+    const window = {
+        krtRouteI18n: TEXTS,
+        krtI18nText: (value) => value,
+        addEventListener() {},
+        matchMedia: () => ({ matches: true, addEventListener() {} }),
+        sessionStorage: tab,
+        localStorage: browser,
+        location: {
+            hash,
+            origin: 'https://basetool.test',
+            pathname: '/trade-routes',
+            assign: (address) => did.addresses.push(address),
+        },
+        history: {
+            state: null,
+            replaceState: (_state, _title, address) => did.addresses.push(address),
+        },
+        setTimeout: (run, delay) => did.timers.push({ run, delay }),
+        clearTimeout: (handle) => delete did.timers[handle - 1],
+        krtFetch: {
+            write: async ({ method, url, payload, onSuccess, onError, errorMessage }) => {
+                const { ok, status, body, headers } = answer(method, url, payload);
+                if (ok) onSuccess?.(body);
+                else if (!onError?.(status, body, { headers: new Headers(headers) }))
+                    did.errors.push(body?.detail ?? errorMessage);
+                return { ok, status, body };
+            },
+            getJson: async (url) => {
+                const { ok, status, body } = answer('GET', url);
+                if (ok) return body;
+                throw Object.assign(new Error('read'), { status, code: body?.code });
+            },
+        },
+        krtLiveSync: { subscribe: (topic, hear) => (did.topics[topic] = hear) },
+        krtModal: {
+            open: (id) => did.opened.push(id),
+            close: (id) => did.closed.push(id),
+        },
+        toasts: {
+            showFrontendErrorToast: (text) => did.errors.push(text),
+            showFrontendSuccessToast: (text) => did.successes.push(text),
+            showKrtConfirm: async () => true,
+        },
+    };
+    Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
+    globalThis.MutationObserver = class {
+        observe() {}
+    };
+    const module = vm.runInThisContext(bundleModule(`traderoute/${entry}.js`, STUBS));
+    await settle();
+    return {
+        module,
+        document,
+        did,
+        asked: (call) => did.asked.filter((request) => request.call === call),
+        kept: () => JSON.parse(tab.getItem('trade_route_work')),
+        form: () => JSON.parse(browser.getItem('trade_route_request')),
+        press: async (selector) => {
+            const button = document.querySelector(selector);
+            if (!button) throw new Error(`${selector} is not on the page`);
+            button.click();
+            await settle();
+        },
+    };
+}
+
+/** The answers every page needs before it shows a route. */
+export const READS = {
+    'GET /api/proxy/trade-routes/choices': () => ({ body: CHOICES }),
+    'GET /api/proxy/trade-routes/choices/ships': () => ({ body: SHIPS }),
+    'GET /api/proxy/trade-routes/saved': () => ({ body: [{}, {}] }),
+    'GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b': () => ({ body: {} }),
+    'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives': () => ({
+        body: { drives: [] },
+    }),
+};

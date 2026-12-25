@@ -85,11 +85,36 @@ function typed() {
     return times;
 }
 
-/** Opens the dialog. */
+/**
+ * Stores the minutes of the fields.
+ *
+ * @param {number | null | undefined} version the state the member started from
+ * @param {HTMLButtonElement} submitter the pressed button
+ */
+function save(version, submitter) {
+    krtFetch.write({
+        method: 'PUT',
+        url: STOP_TIMES,
+        payload: { version, ...typed() },
+        successMessage: routeText('times.done'),
+        errorMessage: routeText('times.failed'),
+        submitter,
+        onSuccess: () => void krtModal.close(MODAL),
+    });
+}
+
+/** Opens the dialog. Nothing can be saved before the stored minutes show. */
 export async function openStopTimes() {
     const form = /** @type {HTMLFormElement} */ (document.getElementById('route-times-form'));
     const problem = /** @type {HTMLElement} */ (document.getElementById('route-times-problem'));
+    const button = /** @type {HTMLButtonElement} */ (document.getElementById('route-times-save'));
+    const defaults = /** @type {HTMLButtonElement} */ (
+        document.getElementById('route-times-defaults')
+    );
+    form.onsubmit = (event) => event.preventDefault();
+    button.disabled = true;
     problem.hidden = true;
+    defaults.onclick = () => eachField((field) => (field.value = ''));
     krtModal.open(MODAL);
     /** @type {StopTimes} */
     let times;
@@ -101,20 +126,9 @@ export async function openStopTimes() {
         return;
     }
     show(times);
-    const defaults = /** @type {HTMLButtonElement} */ (
-        document.getElementById('route-times-defaults')
-    );
-    defaults.onclick = () => eachField((field) => (field.value = ''));
+    button.disabled = false;
     form.onsubmit = (event) => {
         event.preventDefault();
-        krtFetch.write({
-            method: 'PUT',
-            url: STOP_TIMES,
-            payload: { version: times.version, ...typed() },
-            successMessage: routeText('times.done'),
-            errorMessage: routeText('times.failed'),
-            submitter: event.submitter,
-            onSuccess: () => void krtModal.close(MODAL),
-        });
+        save(times.version, button);
     };
 }

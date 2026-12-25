@@ -4,10 +4,12 @@
     <title th:text="#{missions.title} + ' - ' + ${appTitle}">Mission Details - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
     <link rel="stylesheet" th:href="@{/css/pages/mission/mission-detail.css}">
+    <th:block th:if="${tradeRoutesEnabled and !isNew}"><th:block th:replace="~{traderoute/fragments/route-links :: routeLinks}"></th:block></th:block>
     </th:block>
 </head>
 <body>
 <th:block th:fragment="pageContent">
+<th:block th:with="missionRoutesShown=${tradeRoutesEnabled and !isNew and authUserId != null and #authorization.expression('hasAnyRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).KRT_MEMBER,T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)')}">
 <div class="page-wrapper mission-page">
 
     <div th:if="${isNew}" class="mission-new-head">
@@ -75,6 +77,7 @@
                 <button class="tab" id="tab-ueb" type="button" role="tab" aria-selected="false" aria-controls="pane-ueb" data-tab="ueb" th:text="#{mission.tab.overview}">&Uuml;bersicht</button>
                 <button class="tab" id="tab-crew" type="button" role="tab" aria-selected="false" aria-controls="pane-crew" data-tab="crew"><span class="tab-label-long" th:text="#{mission.tab.crew}">Teilnehmer &amp; Einheiten</span><span class="tab-label-short" th:text="#{mission.tab.crew.short}">Teilnehmer</span> <span class="tab-count" th:text="|${mission.checkedInParticipants}/${mission.registeredParticipants}|" th:title="#{mission.participants.count.tooltip}">0/0</span></button>
                 <button class="tab" id="tab-fin" type="button" role="tab" aria-selected="false" aria-controls="pane-fin" data-tab="fin"><span class="tab-label-long" th:text="#{mission.tab.finance}">Finanzen &amp; Auszahlung</span><span class="tab-label-short" th:text="#{mission.tab.finance.short}">Finanzen</span> <span id="finance-tab-count" class="tab-count" th:if="${financeSum != null}" th:text="${financeIncomeCount + financeExpenseCount}">0</span></button>
+                <button th:if="${missionRoutesShown}" class="tab" id="tab-routes" type="button" role="tab" aria-selected="false" aria-controls="pane-routes" data-tab="routes"><span th:text="#{traderoute.mission.tab}">Routen</span> <span id="mission-routes-count" class="tab-count"></span></button>
             </div>
         </div>
     </div>
@@ -586,6 +589,7 @@
             </th:block>
             </th:block></div>
         </section>
+        <th:block th:if="${missionRoutesShown}"><th:block th:replace="~{traderoute/fragments/mission-routes :: missionRoutesPane(${mission.id}, ${routesLiveSyncTopic})}"></th:block></th:block>
         <section id="pane-verw" class="tab-pane edit-pane" role="region"
                  th:aria-label="${isNew} ? #{mission.create} : #{mission.edit.title}"
                  th:classappend="${isNew} ? 'on'"
@@ -1678,6 +1682,8 @@
     </th:block>
     </th:block>
 
+    <th:block th:if="${missionRoutesShown}"><th:block th:replace="~{traderoute/fragments/mission-routes :: missionRouteDialogs}"></th:block></th:block>
+
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='delete-confirm-modal', titleKey='info.delete.confirm.title', variant='krt-modal--danger', closeClass='close-delete-modal', body=~{::delete-confirm-modal-body})}">
         <th:block th:ref="delete-confirm-modal-body">
             <div class="krt-modal-body">
@@ -1782,6 +1788,7 @@
     window.missionOperationId =
         /*[[${mission?.operation?.id?.toString()}]]*/ null;
 </script>
+<th:block th:if="${missionRoutesShown}"><th:block th:replace="~{traderoute/fragments/mission-routes :: missionRouteScripts}"></th:block></th:block>
 <script type="module" th:src="@{/js/mission/mission-detail.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/mission/mission-detail-modals.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:if="${isNew}" th:src="@{/js/mission/mission-create.js}" th:attr="nonce=${cspNonce}"></script>
@@ -1797,6 +1804,7 @@
     };
     window.missionPresenceUserId = /*[[${authUserId}]]*/ null;
 </script>
+</th:block>
 </th:block>
 </body>
 </html>

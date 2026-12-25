@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="operationRoutes(operationId)">
+<section id="operation-routes" class="card" hidden aria-labelledby="operation-routes-title" data-testid="operation-routes" th:data-operation-id="${operationId}">
+    <h2 class="card-title" id="operation-routes-title" th:text="#{traderoute.operation.title}">Handelsrouten der Eins&auml;tze</h2>
+    <p class="alert alert-danger" id="operation-routes-lost" role="alert" hidden th:text="#{traderoute.mission.lost}">Die Routen lassen sich gerade nicht laden.</p>
+    <div class="table-responsive" id="operation-routes-list"></div>
+</section>
+</th:block>
+<th:block th:fragment="operationRouteScripts">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/operation-routes.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

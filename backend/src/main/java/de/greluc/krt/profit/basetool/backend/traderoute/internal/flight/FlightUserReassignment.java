@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Lets the flights follow the member through an account merge (REQ-SEC-046). A member flies one
@@ -72,6 +74,7 @@ class FlightUserReassignment extends OwnedRowsReassignment {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
     repository.lockStart(target);
     if (repository.countByUserId(target) > 0) {

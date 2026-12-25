@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{traderoute.ratings.title} + ' - ' + ${appTitle}">Stoppbewertungen - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+<th:block th:replace="~{traderoute/fragments/route-links :: routeLinks}"></th:block>
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.materials', titleText=#{traderoute.ratings.title}, count=null, actions=null)}"></th:block>
+
+    <div id="rating-page" th:data-live-sync-topic="${routesLiveSyncTopic}">
+    <p class="krt-loading-indicator" id="rating-loading"><span class="krt-spinner" aria-hidden="true"></span> <span th:text="#{traderoute.ratings.loading}">Bewertungen werden geladen &hellip;</span></p>
+    <div class="alert alert-danger route-status" id="rating-lost" role="alert" hidden>
+        <span th:text="#{traderoute.ratings.lost}">Die Bewertungen lassen sich gerade nicht laden.</span>
+        <button type="button" class="btn btn-outline" id="rating-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
+    </div>
+    <div id="rating-content" hidden>
+        <nav class="tab-nav" th:aria-label="#{traderoute.ratings.tabs}">
+            <a class="tab" th:href="@{/trade-routes/ratings}" th:classappend="${activeTab == 'places'} ? 'active'" th:attr="aria-current=${activeTab == 'places'} ? 'page' : null" data-testid="rating-tab-places"><span th:text="#{traderoute.ratings.tab.places}">Orte</span> <span class="tab-count" id="rating-count-places"></span></a>
+            <a class="tab" th:href="@{/trade-routes/ratings(tab='mine')}" th:classappend="${activeTab == 'mine'} ? 'active'" th:attr="aria-current=${activeTab == 'mine'} ? 'page' : null" data-testid="rating-tab-mine"><span th:text="#{traderoute.ratings.tab.mine}">Meine Meldungen</span> <span class="tab-count" id="rating-count-mine"></span></a>
+        </nav>
+
+        <th:block th:if="${activeTab == 'places'}">
+            <div class="rating-filters">
+                <div class="route-toggles" role="group" th:aria-label="#{traderoute.form.systems}" id="rating-systems"></div>
+                <div class="route-toggles" role="group" th:aria-label="#{traderoute.form.kinds}">
+                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="SPACE_STATION" th:text="#{traderoute.page.kind.SPACE_STATION}">SPACE_STATION</button>
+                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="CITY" th:text="#{traderoute.page.kind.CITY}">CITY</button>
+                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="OUTPOST" th:text="#{traderoute.page.kind.OUTPOST}">OUTPOST</button>
+                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="OTHER" th:text="#{traderoute.page.kind.OTHER}">OTHER</button>
+                </div>
+            </div>
+            <div class="card card--flush">
+                <table class="data-table data-table--stack" id="rating-places">
+                    <thead><tr>
+                        <th scope="col" data-sort-col="place" aria-sort="ascending"><button type="button" class="sort-header" data-sort-key="place" data-sort-first="asc" data-testid="rating-sort-place"><span th:text="#{traderoute.ratings.place}">Ort</span> <span class="sort-header__mark" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort-col="danger" aria-sort="none"><button type="button" class="sort-header" data-sort-key="danger" data-sort-first="desc" data-testid="rating-sort-danger"><span th:text="#{traderoute.page.rating.danger}">Gefahr</span> <span class="sort-header__mark" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort-col="bugs" aria-sort="none"><button type="button" class="sort-header" data-sort-key="bugs" data-sort-first="desc" data-testid="rating-sort-bugs"><span th:text="#{traderoute.page.rating.bugs}">Bugs</span> <span class="sort-header__mark" aria-hidden="true"></span></button></th>
+                    </tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p id="rating-empty" class="text-muted" role="status" hidden th:text="#{traderoute.ratings.empty}">Kein Ort passt zu den Filtern.</p>
+        </th:block>
+
+        <th:block th:if="${activeTab == 'mine'}">
+            <p class="form-hint" th:text="#{traderoute.ratings.mine.hint}">Eine neue Meldung am selben Tag ersetzt die alte.</p>
+            <div class="card card--flush" id="rating-reports">
+                <table class="data-table data-table--stack">
+                    <thead><tr>
+                        <th scope="col" th:text="#{traderoute.ratings.mine.object}">Bewertet</th>
+                        <th scope="col" th:text="#{traderoute.page.mine.value}">Wert</th>
+                        <th scope="col" th:text="#{traderoute.page.mine.when}">Gemeldet</th>
+                        <th scope="col" class="num" th:text="#{traderoute.page.mine.weight}">Gewicht</th>
+                        <th scope="col" th:text="#{traderoute.page.mine.until}">Z&auml;hlt bis</th>
+                        <th scope="col" class="cell-actions"><span class="visually-hidden" th:text="#{general.actions}">Aktionen</span></th>
+                    </tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p id="rating-none" class="text-muted" role="status" hidden th:text="#{traderoute.ratings.mine.empty}">Du hast keine Meldung, die noch z&auml;hlt.</p>
+        </th:block>
+
+        <div class="form-hint rating-hint">
+            <p th:text="#{traderoute.ratings.hint}">Alle Bewertungen sind anonym.</p>
+            <ul id="rating-rules"></ul>
+        </div>
+    </div>
+    </div>
+</main>
+</th:block>
+
+<th:block th:fragment="pageTail">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/trade-ratings.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

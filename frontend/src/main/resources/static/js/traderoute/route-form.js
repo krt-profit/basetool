@@ -20,6 +20,8 @@
 /** The request box: it shows the working request and takes every change into it (REQ-TRADE-073). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { decimal } from '/js/traderoute/route-format.js';
 import { RoutePicks } from '/js/traderoute/route-picks.js';
 import {
     chooseObjective,
@@ -86,6 +88,7 @@ export class RouteForm {
             /** @type {HTMLSelectElement} */ (this.part('select[data-route-add="own"]')),
         );
         this.picks.fill(draft);
+        this.fillSteps();
         this.renderToggles();
         this.bind();
         this.show(draft);
@@ -102,12 +105,19 @@ export class RouteForm {
     }
 
     /**
-     * Shows another draft.
+     * Shows another draft. A rating limit nobody can choose is dropped.
      *
      * @param {RouteDraft} draft the draft
      */
     show(draft) {
         this.draft = draft;
+        for (const select of this.stepFields()) {
+            const { holder, name } = at(draft, select.dataset.routeNumber ?? '');
+            const listed = [...select.querySelectorAll('option')].some(
+                (option) => option.getAttribute('value') === String(holder[name]),
+            );
+            if (!listed) holder[name] = null;
+        }
         this.picks.show(draft);
         this.renderShips();
         this.render();
@@ -117,6 +127,37 @@ export class RouteForm {
     renderShips() {
         this.ships.render(this.draft);
         this.render();
+    }
+
+    /** @returns {HTMLSelectElement[]} the fields that choose a limit on the members' ratings */
+    stepFields() {
+        return [
+            .../** @type {NodeListOf<HTMLSelectElement>} */ (
+                this.form.querySelectorAll('select[data-route-steps]')
+            ),
+        ];
+    }
+
+    /** Offers every limit on the members' ratings a request may name. */
+    fillSteps() {
+        for (const select of this.stepFields()) {
+            const kind = select.dataset.routeSteps === 'means' ? 'means' : 'availabilities';
+            const { least, most, step } = /** @type {Required<ApiDto<'RatingLimits'>>} */ (
+                this.choices.limits[kind]
+            );
+            const values = Array.from(
+                { length: Math.round((most - least) / step) + 1 },
+                (_unused, index) => least + index * step,
+            );
+            const write = (/** @type {number} */ value) =>
+                kind === 'means' ? decimal(value, 1) : `${value} %`;
+            krtHtml.set(
+                select,
+                krtHtml`<option value="">${routeText('any')}</option>${values.map(
+                    (value) => krtHtml`<option value="${value}">${write(value)}</option>`,
+                )}`,
+            );
+        }
     }
 
     /** Fills the toggle buttons that come from the choices. */
@@ -166,6 +207,7 @@ export class RouteForm {
             chooseObjective(draft, 'MAX_PROFIT');
             draft.timeLimitMinutes = null;
         }
+        this.clearStartError();
         draft.maxStops = Math.min(draft.maxStops, choices.limits.searchStops);
         this.renderControls(timeless);
         this.part('[data-route-end-field]').hidden = draft.roundTrip;
@@ -323,8 +365,12 @@ export class RouteForm {
             draft[name] = field.value || null;
         } else if (routeAdd) {
             if (!field.value) return false;
-            this.ships.add(draft, routeAdd === 'own' ? 'own' : 'type', field.value);
+            const refusal = this.ships.add(draft, routeAdd === 'own' ? 'own' : 'type', field.value);
             /** @type {any} */ (field).krtCombobox?.setValue('');
+            if (refusal) {
+                showFrontendErrorToast(routeText(`ships.${refusal}`, this.choices.limits.ships));
+                return false;
+            }
             this.ships.render(draft);
         } else if (this.ships.change(field, draft)) {
             this.ships.render(draft);
@@ -352,6 +398,35 @@ export class RouteForm {
                     : Number(empty)
                 : Math.min(Math.max(Number(text), least), most);
         field.value = holder[name] === null ? '' : String(holder[name]);
+    }
+
+    /** @returns {HTMLElement} the searchable input that chooses the start */
+    startInput() {
+        return this.part('.form-group:has([data-route-end="start"]) .krt-combobox__input');
+    }
+
+    /**
+     * Opens the group of the start and says that building needs one (REQ-TRADE-068).
+     *
+     * @param {string} text what the field says
+     */
+    askForStart(text) {
+        this.openGroup('route');
+        const error = this.part('[data-route-start-error]');
+        const field = this.startInput();
+        error.textContent = text;
+        error.hidden = false;
+        field.setAttribute('aria-describedby', error.id);
+        field.setAttribute('aria-invalid', 'true');
+        field.focus();
+        field.scrollIntoView({ block: 'center' });
+    }
+
+    /** Takes back that a start is missing, once there is one. */
+    clearStartError() {
+        if (!this.draft.startTerminalId) return;
+        this.part('[data-route-start-error]').hidden = true;
+        this.startInput().removeAttribute('aria-invalid');
     }
 
     /**

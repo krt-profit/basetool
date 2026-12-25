@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="reportDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='rating-report-modal', titleKey='traderoute.page.report', titleId='rating-report-modal-title', body=~{::reportDialog-body})}">
+        <th:block th:ref="reportDialog-body">
+            <form id="rating-report-modal-form" class="no-track" novalidate>
+                <div class="krt-modal-body">
+                    <div id="rating-report-modal-asks" class="rating-asks" data-testid="rating-asks"></div>
+                    <p class="form-hint" th:text="#{traderoute.ratings.anonymous}">Deine Meldung bleibt anonym.</p>
+                    <p class="field-error" id="rating-report-modal-missing" role="alert" hidden th:text="#{traderoute.ratings.missing}">W&auml;hle mindestens eine Stufe.</p>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="rating-report-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="rating-report-submit" th:text="#{traderoute.ratings.submit}">Melden</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

@@ -35,6 +35,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,14 +63,12 @@ public class StopRatingService {
   private static final String WEB = "web";
   private static final int PERCENT = 100;
 
-  private static final Comparator<RatingAggregate> FIXED_ORDER =
-      Comparator.comparing(
-          RatingAggregate::object,
-          Comparator.comparing(RatingObject::scale)
-              .thenComparing(RatingObject::placeId, nullsFirst())
-              .thenComparing(RatingObject::terminalId, nullsFirst())
-              .thenComparing(RatingObject::commodityId, nullsFirst())
-              .thenComparing(RatingObject::side, nullsFirst()));
+  private static final Comparator<RatingObject> FIXED_ORDER =
+      Comparator.comparing(RatingObject::scale)
+          .thenComparing(RatingObject::placeId, nullsFirst())
+          .thenComparing(RatingObject::terminalId, nullsFirst())
+          .thenComparing(RatingObject::commodityId, nullsFirst())
+          .thenComparing(RatingObject::side, nullsFirst());
 
   private final StopRatingRepository reports;
   private final RouteDataSource data;
@@ -94,7 +93,18 @@ public class StopRatingService {
     return new StopRatings(
         current.version(),
         newest(memberId, availabilityAt),
-        ordered(current, rating -> isShown(rating.object(), availabilityAt)));
+        ordered(current, rating -> isShown(rating.object(), availabilityAt)),
+        new StopRatingRules(current.catalogue())
+            .tradedAt(availabilityAt).stream().sorted(FIXED_ORDER).toList(),
+        Arrays.stream(RatingScale.values()).map(this::rule).toList());
+  }
+
+  @NotNull
+  private RatingRule rule(@NotNull RatingScale scale) {
+    return new RatingRule(
+        scale,
+        properties.ratings().halfLife().of(scale).toHours(),
+        properties.ratings().minMembers().of(scale));
   }
 
   /**
@@ -114,7 +124,7 @@ public class StopRatingService {
       @NotNull RouteData current, @NotNull Predicate<RatingAggregate> shown) {
     return current.ratings().byObject().values().stream()
         .filter(shown)
-        .sorted(FIXED_ORDER)
+        .sorted(Comparator.comparing(RatingAggregate::object, FIXED_ORDER))
         .toList();
   }
 

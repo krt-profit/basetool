@@ -16,10 +16,11 @@
         </th:block>
     </th:block>
 
-    <div id="route-lists" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-load-error="#{traderoute.routes.refreshError}">
+    <div id="route-lists" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-unit-topics="${unitRouteTopics}" th:data-load-error="#{traderoute.routes.refreshError}">
     <th:block th:fragment="routeLists">
         <nav class="tab-nav" th:aria-label="#{traderoute.routes.tabs}">
             <a class="tab" th:href="@{/trade-routes/routes}" th:classappend="${activeTab == 'saved'} ? 'active'" th:attr="aria-current=${activeTab == 'saved'} ? 'page' : null" data-testid="route-tab-saved"><span th:text="#{traderoute.routes.tab.saved}">Gespeichert</span> <span class="tab-count" th:text="${savedRoutes.size()} + '/' + ${savedRouteLimit}">3/50</span></a>
+            <a class="tab" th:href="@{/trade-routes/routes(tab='unit')}" th:classappend="${activeTab == 'unit'} ? 'active'" th:attr="aria-current=${activeTab == 'unit'} ? 'page' : null" data-testid="route-tab-unit"><span th:text="#{traderoute.routes.tab.unit}">Einheitsrouten</span> <span class="tab-count" th:text="${unitRoutes.size()}">2</span></a>
             <a class="tab" th:href="@{/trade-routes/routes(tab='shared')}" th:classappend="${activeTab == 'shared'} ? 'active'" th:attr="aria-current=${activeTab == 'shared'} ? 'page' : null" data-testid="route-tab-shared"><span th:text="#{traderoute.routes.tab.shared}">Von mir geteilt</span> <span class="tab-count" th:text="${sharedRoutes.size()}">1</span></a>
         </nav>
 
@@ -52,8 +53,8 @@
                                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'saved-route-' + route.id()}, items=~{::saved-route-items})}">
                                     <th:block th:ref="saved-route-items">
                                         <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="share" th:data-id="${route.id()}" th:data-name="${route.name()}" th:text="#{traderoute.page.action.share}">Teilen</button>
-                                        <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="rename" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-note="${route.note()}" th:data-label-version="${route.labelVersion()}" th:text="#{traderoute.routes.rename}">Umbenennen</button>
-                                        <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="delete" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-content-version="${route.contentVersion()}" th:text="#{traderoute.routes.delete}">L&ouml;schen</button>
+                                        <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="rename" data-kind="saved" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-note="${route.note()}" th:data-label-version="${route.labelVersion()}" th:text="#{traderoute.routes.rename}">Umbenennen</button>
+                                        <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="delete" data-kind="saved" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-content-version="${route.contentVersion()}" th:text="#{traderoute.routes.delete}">L&ouml;schen</button>
                                     </th:block>
                                 </th:block>
                             </td>
@@ -63,6 +64,56 @@
             </div>
             <th:block th:if="${savedRoutes.isEmpty()}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='traderoute.routes.saved.empty.title', textKey='traderoute.routes.saved.empty.text')}"></th:block>
+            </th:block>
+        </th:block>
+
+        <th:block th:if="${activeTab == 'unit'}">
+            <ul class="route-places" th:unless="${unitRouteTargets.isEmpty()}" data-testid="unit-route-places">
+                <li th:each="target : ${unitRouteTargets}" th:class="${target.routes() < target.limit()} ? 'text-muted' : 'text-warning'" th:text="#{traderoute.routes.unit.places(${target.unit().name()}, ${target.routes()}, ${target.limit()})}">Alpha: 12 von 100 Pl&auml;tzen</li>
+            </ul>
+            <p class="form-hint" th:text="#{traderoute.routes.unit.rights}">Eigene Eintr&auml;ge verwaltest du.</p>
+            <div class="card card--flush" th:unless="${unitRoutes.isEmpty()}">
+                <table class="data-table data-table--stack">
+                    <thead><tr>
+                        <th scope="col" th:text="#{traderoute.routes.route}">Route</th>
+                        <th scope="col" th:text="#{traderoute.unit.unit}">Einheit</th>
+                        <th scope="col" class="num" th:text="#{traderoute.routes.ships}">Schiffe</th>
+                        <th scope="col" class="num" th:text="#{traderoute.routes.perHour}">aUEC/h</th>
+                        <th scope="col" th:text="#{traderoute.routes.snapshot}">Stand</th>
+                        <th scope="col" class="cell-actions"><span class="visually-hidden" th:text="#{general.actions}">Aktionen</span></th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="route : ${unitRoutes}" data-testid="unit-route-row" th:data-route-id="${route.id()}">
+                            <td>
+                                <a class="row-link" data-testid="row-link" th:href="@{/trade-routes/unit/{id}(id=${route.id()})}">
+                                    <span class="cell-title" th:text="${route.name()}">Morgenrunde</span>
+                                    <span class="cell-sub" th:text="${route.title()}">Lorville &rarr; Area18</span>
+                                    <span class="cell-sub" th:if="${route.note() != null}" th:text="${route.note()}">Notiz</span>
+                                </a>
+                            </td>
+                            <td th:attr="data-label=#{traderoute.unit.unit}">
+                                <span class="chip" th:title="${route.unit().name()}" th:text="${route.unit().shorthand() ?: route.unit().name()}">ALP</span>
+                                <span class="cell-sub" th:with="who=${route.contributorName() == null} ? #{traderoute.page.facts.former} : (${route.own()} ? #{traderoute.page.facts.you(${route.contributorName()})} : ${route.contributorName()})" th:text="#{traderoute.routes.unit.by(${who})}">eingetragen von Ada</span>
+                            </td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.ships}" th:text="${route.ships()}">1</td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">250.000</td>
+                            <td th:attr="data-label=#{traderoute.routes.snapshot}"><span class="utc-time" th:text="${route.snapshotAt()}"></span></td>
+                            <td class="cell-actions">
+                                <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'unit-route-' + route.id()}, items=~{::unit-route-items})}">
+                                    <th:block th:ref="unit-route-items">
+                                        <a class="overflow-menu__item" role="menuitem" th:href="@{/trade-routes/unit/{id}(id=${route.id()})} + '#save'" th:text="#{traderoute.page.action.saveOwn}">Als meine Route speichern</a>
+                                        <a class="overflow-menu__item" role="menuitem" th:href="@{/trade-routes/unit/{id}(id=${route.id()})} + '#share'" th:text="#{traderoute.page.action.share}">Teilen</a>
+                                        <button type="button" class="overflow-menu__item" role="menuitem" th:if="${route.manageable()}" data-route-row="rename" data-kind="unit" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-note="${route.note()}" th:data-label-version="${route.labelVersion()}" th:text="#{traderoute.routes.rename}">Umbenennen</button>
+                                        <button type="button" class="overflow-menu__item" role="menuitem" th:if="${route.manageable()}" data-route-row="delete" data-kind="unit" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-content-version="${route.contentVersion()}" th:text="#{traderoute.routes.delete}">L&ouml;schen</button>
+                                    </th:block>
+                                </th:block>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <th:block th:if="${unitRoutes.isEmpty()}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='traderoute.routes.unit.empty.title', textKey='traderoute.routes.unit.empty.text')}"></th:block>
             </th:block>
         </th:block>
 

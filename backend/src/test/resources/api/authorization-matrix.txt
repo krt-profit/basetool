@@ -524,6 +524,17 @@ GET /api/v1/missions/{missionId}/finance-entries/sum | MissionFinanceEntryContro
 GET /api/v1/missions/{missionId}/finance-entries/summary | MissionFinanceEntryController#getFinanceSummary | pre=isAuthenticated() and @authHelperService.isMemberOrAbove() and @missionAccessPolicy.canSeeMission(#missionId) | url=anyRequest -> authenticated
 DELETE /api/v1/missions/{missionId}/finance-entries/{entryId} | MissionFinanceEntryController#deleteFinanceEntry | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/missions/{missionId}/finance-entries/{entryId} | MissionFinanceEntryController#updateFinanceEntry | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes | MissionRoutesController#listMissionRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes | MissionRoutesController#addMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/missions/{missionId}/trade-routes/order | MissionRoutesController#reorderMissionRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/search | MissionRoutesController#searchMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/missions/{missionId}/trade-routes/{routeId} | MissionRoutesController#removeMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId} | MissionRoutesController#getMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/missions/{missionId}/trade-routes/{routeId}/content | MissionRoutesController#replaceMissionRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/copy | MissionRoutesController#copyMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/missions/{missionId}/trade-routes/{routeId}/label | MissionRoutesController#changeMissionRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/open | MissionRoutesController#openMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/plan | MissionRoutesController#planMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/navigation/dashboard-widgets | NavigationDashboardCatalogueController#read | pre=isAuthenticated() | url=anyRequest -> authenticated
 DELETE /api/v1/navigation/dashboards/{mode} | NavigationDashboardController#reset | pre=isAuthenticated() and (#mode.name() != 'ADMIN' or hasRole('ADMIN')) | url=anyRequest -> authenticated
 GET /api/v1/navigation/dashboards/{mode} | NavigationDashboardController#read | pre=isAuthenticated() and (#mode.name() != 'ADMIN' or hasRole('ADMIN')) | url=anyRequest -> authenticated
@@ -568,6 +579,7 @@ GET /api/v1/operations/{id}/finances | OperationController#getOperationFinances 
 GET /api/v1/operations/{id}/finances/{missionId} | OperationController#getMissionFinanceDetail | pre=isAuthenticated() and @operationAccessPolicy.canSeeOperationLedger(#id) | url=anyRequest -> authenticated
 GET /api/v1/operations/{id}/payouts | OperationController#getOperationPayouts | pre=isAuthenticated() and @operationAccessPolicy.canSeeOperation(#id) | url=anyRequest -> authenticated
 PUT /api/v1/operations/{id}/payouts/paid-out | OperationController#setPayoutStatus | pre=@operationAccessPolicy.canEditOperation(#id) and (#dto.paidOut() or @operationAccessPolicy.canClearPayout(#id)) | url=anyRequest -> authenticated
+GET /api/v1/operations/{id}/trade-routes | OperationRoutesController#listOperationRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') and @operationAccessPolicy.canSeeOperation(#id) | url=anyRequest -> authenticated
 GET /api/v1/orders | JobOrderController#getAllJobOrders | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/orders | JobOrderController#createJobOrder | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/orders/auec | JobOrderMoneyController#createMoneyOrder | pre=isAuthenticated() | url=anyRequest -> authenticated
@@ -930,6 +942,13 @@ DELETE /api/v1/trade-routes/shared/{routeId} | SharedRoutesController#revokeShar
 GET /api/v1/trade-routes/state | TradeRouteStateController#readTradeRouteState | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/stop-overheads | StopOverheadsController#readStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/stop-overheads | StopOverheadsController#replaceStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/unit | UnitRoutesController#listUnitRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/unit | UnitRoutesController#addUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/unit/targets | UnitRoutesController#listUnitRouteTargets | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/trade-routes/unit/{routeId} | UnitRoutesController#deleteUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/unit/{routeId}/content | UnitRoutesController#replaceUnitRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/unit/{routeId}/label | UnitRoutesController#changeUnitRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/unit/{routeId}/open | UnitRoutesController#openUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/users | UserProfileController#getAllUsers | pre=hasAnyRole('ADMIN', 'KRT_MEMBER') | url=GET /api/v1/users -> hasAnyAuthority(ROLE_ADMIN,ROLE_KRT_MEMBER)
 GET /api/v1/users/admin/deletion-requests | AdminDeletionRequestController#pending | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/users/admin/deletion-requests/{id}/decline | AdminDeletionRequestController#decline | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)

@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.OfferAdmission;
@@ -56,14 +59,24 @@ public final class MarketToday {
       @NotNull Instant now,
       @NotNull List<RouteMark> marks,
       @NotNull RouteRequest request) {
+    this(data, now, marks, request.commodities(), request.offers(), request.plannedRuns());
+  }
+
+  private MarketToday(
+      @NotNull RouteData data,
+      @NotNull Instant now,
+      @NotNull List<RouteMark> marks,
+      @NotNull RouteCommodityFilters commodityFilters,
+      @NotNull RouteOfferFilters offerFilters,
+      int plannedRuns) {
     admission =
         new OfferAdmission(
-            request.commodities(),
-            request.offers(),
+            commodityFilters,
+            offerFilters,
             data.catalogue().commodities().values(),
             Set.of(),
             data.ratings());
-    runs = request.plannedRuns();
+    runs = plannedRuns;
     terminals = data.catalogue().terminals().keySet();
     offers =
         data.everyOfferAt(now, marks).stream()
@@ -74,6 +87,19 @@ public final class MarketToday {
   }
 
   /**
+   * Reads the market for the comparison of several routes, whatever their requests.
+   *
+   * @param data today's data
+   * @param now the time to judge the prices by
+   * @return the market with a fresh form's filters
+   */
+  @NotNull
+  public static MarketToday ofEveryOffer(@NotNull RouteData data, @NotNull Instant now) {
+    return new MarketToday(
+        data, now, List.of(), RouteCommodityFilters.DEFAULT, RouteOfferFilters.DEFAULT, 1);
+  }
+
+  /**
    * Whether a route may still stop at a terminal.
    *
    * @param terminalId the terminal
@@ -81,6 +107,18 @@ public final class MarketToday {
    */
   boolean hasTerminal(@NotNull UUID terminalId) {
     return terminals.contains(terminalId);
+  }
+
+  /**
+   * Finds the offer a planned trade uses.
+   *
+   * @param terminalId the terminal of the trade
+   * @param trade the trade
+   * @return the offer, an expired one included, or {@code null} when nothing is left of it
+   */
+  @Nullable
+  RouteOffer find(@NotNull UUID terminalId, @NotNull TradeRouteTrade trade) {
+    return find(terminalId, trade.commodityId(), trade.side());
   }
 
   /**

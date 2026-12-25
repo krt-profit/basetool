@@ -74,7 +74,8 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `MISSION_NEVER_ENDED` | `MISSION_NEVER_ENDED` | V273 | `MISSION_LEADERSHIP` | REQ-MISSION-025 |
 | `MISSION_END_RECORDED` | none (no rule) | — | supersedes `MISSION_NEVER_ENDED` and `MISSION_CHECKIN_OPEN` | REQ-MISSION-025 |
 | `MISSION_RESPONSIBILITY_ASSIGNED` | `MISSION_RESPONSIBILITY_ASSIGNED` | V273 | `EVENT_RECIPIENT` (the new responsible member) | REQ-MISSION-026 |
-| `MISSION_ROUTE_PLAN_CHANGED` | `MISSION_ROUTE_PLAN_CHANGED` | V652 | `EVENT_RECIPIENTS` (the registered participants of the route fleet's units); replaces the recipient's unread notice of the same mission route; rendered with `mission` and `position`. Nothing publishes it yet | [REQ-TRADE-176](trade-routes.md) |
+| `MISSION_ROUTE_PLAN_CHANGED` | `MISSION_ROUTE_PLAN_CHANGED` | V652 | `EVENT_RECIPIENTS` (the registered participants of the route fleet's units); replaces the recipient's unread notice of the same mission route; rendered with `mission` and `position` | [REQ-TRADE-176](trade-routes.md) |
+| `MISSION_ROUTE_PLAN_CLEARED` | none (no rule) | — | supersedes the mission route's `MISSION_ROUTE_PLAN_CHANGED` | [REQ-TRADE-176](trade-routes.md) |
 | `OPERATION_PAYOUT_MARKED` | `OPERATION_PAYOUT_PAID_OUT` | V273 | `EVENT_RECIPIENT` (the participant); the last open payout supersedes `OPERATION_COMPLETED` | REQ-MISSION-028 |
 | `OPERATION_PAYOUT_UNMARKED` | none (no rule) | — | supersedes that participant's `OPERATION_PAYOUT_PAID_OUT` | REQ-MISSION-028 |
 | `OPERATION_COMPLETED` | `OPERATION_COMPLETED` | V273 | `ORG_RELATIVE_ROLE` `MISSION_MANAGER` and `OFFICER` on `RESPONSIBLE` | REQ-MISSION-029 |

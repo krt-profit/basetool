@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.time.Instant;
 
 /**
  * Frontend mirror of the backend {@code SharedRouteOpened}: an opened shared route. Nothing in it
@@ -27,10 +28,11 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  *
  * @param name what the route is called
  * @param code its share code
+ * @param sharedAt when it was shared
  * @param job the job that computes it anew and finds the deviations
  */
 @DtoMirror
-public record SharedRouteOpened(String name, String code, RouteJob job) {
+public record SharedRouteOpened(String name, String code, Instant sharedAt, RouteJob job) {
 
   /**
    * Names the record without its code (REQ-TRADE-089).

@@ -21,11 +21,13 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
@@ -129,7 +131,7 @@ public class RouteRequestResolver {
             scope.pinnedPositions(),
             known.commodities(),
             known.offers(),
-            overheads.effective(memberId),
+            timesOf(known, memberId),
             known.plannedRuns());
     RouteQuery query =
         reachability.restrict(asked, scope.standing(), conditions, snapshot, geometry);
@@ -145,6 +147,15 @@ public class RouteRequestResolver {
         conditions,
         flying.stream().map(FlyingShip::described).toList(),
         sizeOf(named.avoided()) - sizeOf(existing));
+  }
+
+  @NotNull
+  private StopOverheads timesOf(@NotNull RouteRequest request, @NotNull UUID memberId) {
+    RouteStopTimes times =
+        request.stopTimes() == null
+            ? overheads.effective(memberId)
+            : overheads.withDefaults(request.stopTimes());
+    return StopOverheads.of(times.stopOverheads(), times.convoySurcharges());
   }
 
   private static int sizeOf(@NotNull RouteAvoidances avoided) {

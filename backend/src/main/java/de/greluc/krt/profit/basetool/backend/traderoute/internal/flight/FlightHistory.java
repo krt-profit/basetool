@@ -168,6 +168,9 @@ public class FlightHistory {
   private static RouteContent contentOf(@NotNull EndedFlight entry) {
     FlightPlan plan = entry.getPlan();
     return new RouteContent(
-        plan.getRequest(), entry.getShips(), plan.getRoute(), plan.getDataVersion());
+        plan.getRequest().withStopTimes(null),
+        entry.getShips(),
+        plan.getRoute(),
+        plan.getDataVersion());
   }
 }

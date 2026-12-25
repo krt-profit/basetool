@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopSequenceText;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
@@ -123,13 +124,50 @@ public class RouteContent {
       position += entry.ships();
     }
     return new RouteContent(
-        request.withShips(List.copyOf(entries)),
-        ships.stream()
-            .map(ship ->
-                new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
-            .toList(),
-        route,
-        dataVersion);
+        request.withShips(List.copyOf(entries)), withoutLoadouts(), route, dataVersion);
+  }
+
+  /**
+   * Copies the content for a mission: every hangar ship travels as its type with the values the
+   * snapshot counts with, and what each ship starts with and keeps free stays (REQ-TRADE-097).
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutHangarShips() {
+    List<RouteShipEntry> entries = new ArrayList<>();
+    int position = 0;
+    for (RouteShipEntry entry : request.ships()) {
+      RouteJobShip ship = ships.get(position);
+      entries.add(
+          entry.hangarShipId() == null
+              ? entry
+              : entry
+                  .frozen(ship.shipTypeId(), ship.values())
+                  .withStartingCapital(entry.startingCapital()));
+      position += entry.ships();
+    }
+    return new RouteContent(
+        request.withShips(List.copyOf(entries)), withoutLoadouts(), route, dataVersion);
+  }
+
+  /**
+   * Copies the content with other stop times in its request.
+   *
+   * @param stopTimes the stop times, or {@code null} for those of whoever computes it
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withStopTimes(@Nullable RouteStopTimes stopTimes) {
+    return new RouteContent(request.withStopTimes(stopTimes), ships, route, dataVersion);
+  }
+
+  @NotNull
+  private List<RouteJobShip> withoutLoadouts() {
+    return ships.stream()
+        .map(ship ->
+            new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
+        .toList();
   }
 
   /**

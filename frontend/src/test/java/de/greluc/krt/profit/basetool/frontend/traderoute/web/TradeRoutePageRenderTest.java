@@ -24,14 +24,19 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.OrgUnitReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteTarget;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -54,8 +59,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The pages of the route tool: planner, "Routen" and a shared route (REQ-TRADE-072, REQ-TRADE-107,
- * REQ-TRADE-108, REQ-TRADE-168).
+ * The pages of the route tool: planner, "Routen", a shared route and the stop ratings
+ * (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-120, REQ-TRADE-129, REQ-TRADE-168).
  */
 @SpringBootTest
 @WithMockUser(roles = "KRT_MEMBER")
@@ -63,6 +68,9 @@ class TradeRoutePageRenderTest {
 
   private static final int LIMIT = 2;
   private static final UUID ROUTE = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  private static final UUID UNIT = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+  private static final OrgUnitReferenceDto ALPHA =
+      new OrgUnitReferenceDto(UNIT, "Alpha", "ALP", "SQUADRON");
   private static final Instant OPENED = Instant.parse("2954-06-15T12:00:00Z");
 
   @Autowired private WebApplicationContext context;
@@ -158,10 +166,77 @@ class TradeRoutePageRenderTest {
   @Test
   void aSharedRouteHandsItsCodeToThePage() throws Exception {
     assertThat(page("/trade-routes/code/R7KQ2M9XPD"))
-        .contains("id=\"route-shared\"")
+        .contains("id=\"route-stored\"")
         .contains("data-code=\"R7KQ2M9XPD\"")
         .contains("id=\"route-unknown\"")
         .doesNotContain("??");
+  }
+
+  @Test
+  void aUnitRouteOffersEveryReaderACopyAndOnlyItsManagersTheRest() throws Exception {
+    unitRoutes(List.of(unitRoute("Ada", true, true)), 12);
+
+    assertThat(page("/trade-routes/routes?tab=unit"))
+        .contains("href=\"/trade-routes/unit/" + ROUTE + "\"")
+        .contains("href=\"/trade-routes/unit/" + ROUTE + "#save\"")
+        .contains("href=\"/trade-routes/unit/" + ROUTE + "#share\"")
+        .contains("data-unit-topics=\"traderoutes-unit:" + UNIT + "\"")
+        .contains("Ada (du)")
+        .contains("12 von 100")
+        .contains("data-kind=\"unit\"")
+        .contains("data-route-row=\"rename\"")
+        .contains("data-route-row=\"delete\"")
+        .doesNotContain("??");
+
+    unitRoutes(List.of(unitRoute(null, false, false)), 12);
+
+    assertThat(page("/trade-routes/routes?tab=unit&fragment=results"))
+        .contains("ehemaliges Mitglied")
+        .contains("#save\"")
+        .doesNotContain("data-route-row=\"rename\"")
+        .doesNotContain("data-route-row=\"delete\"")
+        .doesNotContain("??");
+  }
+
+  @Test
+  void aUnitRouteHandsItsIdToThePageAndAsksForNoCode() throws Exception {
+    assertThat(page("/trade-routes/unit/" + ROUTE))
+        .contains("data-unit-route=\"" + ROUTE + "\"")
+        .contains("id=\"route-share-modal\"")
+        .doesNotContain("id=\"route-other-code\"")
+        .doesNotContain("??");
+  }
+
+  @Test
+  void theStopRatingsShowTheirPlacesOrTheOwnReports() throws Exception {
+    assertThat(page("/trade-routes/ratings"))
+        .contains("id=\"rating-page\"")
+        .contains("id=\"rating-places\"")
+        .doesNotContain("id=\"rating-reports\"")
+        .doesNotContain("??");
+    assertThat(page("/trade-routes/ratings?tab=mine"))
+        .contains("id=\"rating-reports\"")
+        .doesNotContain("id=\"rating-places\"")
+        .doesNotContain("??");
+  }
+
+  @Test
+  void onlyAnAdminsPlacePageOffersTheReset() throws Exception {
+    String path = "/trade-routes/ratings/places/" + ROUTE;
+
+    assertThat(page(path))
+        .contains("data-place=\"" + ROUTE + "\"")
+        .contains("id=\"rating-report-modal\"")
+        .contains("data-admin=\"false\"")
+        .doesNotContain("??");
+    assertThat(
+            mockMvc
+                .perform(get(path).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .contains("data-admin=\"true\"");
   }
 
   @Test
@@ -173,13 +248,29 @@ class TradeRoutePageRenderTest {
             "/trade-routes",
             "/trade-routes/routes",
             "/trade-routes/routes?tab=shared",
-            "/trade-routes/code/R7KQ2M9XPD")) {
-      assertThat(page(path, Locale.ENGLISH)).as(path).doesNotContain("??");
+            "/trade-routes/routes?tab=unit",
+            "/trade-routes/unit/" + ROUTE,
+            "/trade-routes/code/R7KQ2M9XPD",
+            "/trade-routes/ratings",
+            "/trade-routes/ratings?tab=mine",
+            "/trade-routes/ratings/places/" + ROUTE)) {
+      assertThat(page(path, Locale.ENGLISH))
+          .as(path)
+          .contains("<html lang=\"en\">")
+          .doesNotContain("??");
     }
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/trade-routes", "/trade-routes/routes", "/trade-routes/code/R7KQ2M9XPD"})
+  @ValueSource(
+      strings = {
+        "/trade-routes",
+        "/trade-routes/routes",
+        "/trade-routes/unit/00000000-0000-0000-0000-000000000001",
+        "/trade-routes/code/R7KQ2M9XPD",
+        "/trade-routes/ratings",
+        "/trade-routes/ratings/places/00000000-0000-0000-0000-000000000001"
+      })
   void whileTheToolIsOffEveryPageIsA404WithTheReason(String path) throws Exception {
     switched(false);
 
@@ -189,15 +280,37 @@ class TradeRoutePageRenderTest {
         .andExpect(result ->
             assertThat(result.getResponse().getContentAsString())
                 .contains("Der Routenplaner ist derzeit nicht eingeschaltet.")
-                .doesNotContain("id=\"route-")
+                .doesNotContain("id=\"route-", "id=\"rating-")
                 .doesNotContain("??"));
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/trade-routes", "/trade-routes/routes", "/trade-routes/code/R7KQ2M9XPD"})
+  @ValueSource(
+      strings = {
+        "/trade-routes",
+        "/trade-routes/routes",
+        "/trade-routes/unit/00000000-0000-0000-0000-000000000001",
+        "/trade-routes/code/R7KQ2M9XPD",
+        "/trade-routes/ratings",
+        "/trade-routes/ratings/places/00000000-0000-0000-0000-000000000001"
+      })
   @WithMockUser(roles = "GUEST")
   void aGuestReachesNoPage(String path) throws Exception {
     mockMvc.perform(get(path)).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void whileNobodyKnowsTheSwitchAPageShowsTheOutage() throws Exception {
+    featureState.evict();
+    when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
+        .thenThrow(new BackendServiceException("down", null, 503));
+
+    mockMvc
+        .perform(get("/trade-routes").locale(Locale.GERMAN))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .doesNotContain("nicht eingeschaltet", "id=\"route-"));
   }
 
   private void switched(boolean on) {
@@ -209,6 +322,33 @@ class TradeRoutePageRenderTest {
   private void stored(List<SavedRouteSummary> saved, List<SharedRouteSummary> shared) {
     when(backendApiClient.get(eq("/api/v1/trade-routes/saved"), anyTypeRef())).thenReturn(saved);
     when(backendApiClient.get(eq("/api/v1/trade-routes/shared"), anyTypeRef())).thenReturn(shared);
+  }
+
+  private void unitRoutes(List<UnitRouteSummary> routes, int kept) {
+    when(backendApiClient.get(eq("/api/v1/trade-routes/unit"), anyTypeRef())).thenReturn(routes);
+    when(backendApiClient.get(eq("/api/v1/trade-routes/unit/targets"), anyTypeRef()))
+        .thenReturn(List.of(new UnitRouteTarget(ALPHA, kept, 100)));
+  }
+
+  private static @NotNull UnitRouteSummary unitRoute(
+      @Nullable String contributor, boolean own, boolean manageable) {
+    return new UnitRouteSummary(
+        ROUTE,
+        ALPHA,
+        contributor,
+        own,
+        manageable,
+        "Morgenrunde",
+        null,
+        "Lorville - Area18",
+        2,
+        1,
+        BigDecimal.valueOf(1_000),
+        900.0,
+        BigDecimal.valueOf(4_000),
+        3,
+        4,
+        OPENED);
   }
 
   private static @NotNull SavedRouteSummary saved(@NotNull String name, @Nullable String lastOpen) {
@@ -249,7 +389,7 @@ class TradeRoutePageRenderTest {
 
   private String page(String path, Locale locale) throws Exception {
     return mockMvc
-        .perform(get(path).locale(locale))
+        .perform(get(path).param("lang", locale.getLanguage()))
         .andExpect(status().isOk())
         .andReturn()
         .getResponse()

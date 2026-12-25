@@ -93,6 +93,10 @@ class LiveSyncSectionMapParityTest {
   @Test
   void missionSeamMap_matchesTheMissionTopicWhitelist() throws IOException {
     Set<String> jsKeys = seamMapKeys("/static/js/mission/mission-detail.js", "sections");
+    assertThat(readResource("/static/js/traderoute/mission-routes.js"))
+        .as("the tab of the trade routes hears its own section")
+        .contains("const SECTIONS = ['routes', 'crew']");
+    jsKeys.add("routes");
     assertThat(jsKeys)
         .as("sections keys in mission-detail.js vs LiveSyncTopicClass.MISSION whitelist")
         .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.MISSION.allowedSections());

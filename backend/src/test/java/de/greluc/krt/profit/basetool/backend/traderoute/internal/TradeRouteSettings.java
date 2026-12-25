@@ -55,7 +55,8 @@ public final class TradeRouteSettings {
         defaults.jobs(),
         defaults.deviation(),
         defaults.ratings(),
-        defaults.flight());
+        defaults.flight(),
+        defaults.edit());
   }
 
   /**
@@ -83,6 +84,7 @@ public final class TradeRouteSettings {
             jobs.redisEnabled()),
         defaults.deviation(),
         defaults.ratings(),
-        defaults.flight());
+        defaults.flight(),
+        defaults.edit());
   }
 }

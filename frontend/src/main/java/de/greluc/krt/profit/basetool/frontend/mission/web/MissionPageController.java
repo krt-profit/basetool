@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.OperationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
@@ -399,7 +400,11 @@ public class MissionPageController {
       model.addAttribute("error", "error.mission.details.load");
       return "redirect:/missions?error=error.mission.details.load";
     }
-    model.addAttribute("authUserId", CurrentUser.userIdText(principal));
+    String memberId = CurrentUser.userIdText(principal);
+    model.addAttribute("authUserId", memberId);
+    model.addAttribute(
+        "routesLiveSyncTopic",
+        memberId == null ? null : LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(memberId));
     if (fragment != null) {
       return switch (fragment.toLowerCase(Locale.ROOT)) {
         case "crew-board" -> "mission/mission-detail :: crewBoard";

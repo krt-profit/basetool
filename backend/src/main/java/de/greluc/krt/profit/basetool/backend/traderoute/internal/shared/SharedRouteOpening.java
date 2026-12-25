@@ -26,10 +26,12 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.OtherShips;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -74,14 +76,12 @@ public class SharedRouteOpening {
   @NotNull
   public SharedRouteOpened open(
       @NotNull JobOwner recipient, @Nullable String code, @NotNull List<RouteShipEntry> ships) {
-    OpenedShare share = lookup.open(code, recipient.memberId());
-    if (share.target().kind() != ShareKind.ROUTE) {
-      throw SharedRouteService.missing();
-    }
+    OpenedShare share = shareOf(code, recipient.memberId());
     SharedRouteService.Shared route = routes.read(share.target().id());
     return new SharedRouteOpened(
         route.name(),
         share.code().value(),
+        route.sharedAt(),
         reopening.reopen(on(route.stored(), ships, recipient), recipient, _ -> {}).job());
   }
 
@@ -96,5 +96,27 @@ public class SharedRouteOpening {
             shared.id(),
             shared.contentVersion(),
             otherShips.on(shared.content(), ships, recipient.memberId()));
+  }
+
+  /**
+   * Reads what a shared route consists of, to copy it elsewhere.
+   *
+   * @param memberId the member who opens the code
+   * @param code the code as typed; every call costs one lookup
+   * @return its content
+   * @throws NotFoundException when the code opens no route
+   */
+  @NotNull
+  public RouteContent contentOf(@NotNull UUID memberId, @NotNull String code) {
+    return routes.read(shareOf(code, memberId).target().id()).stored().content();
+  }
+
+  @NotNull
+  private OpenedShare shareOf(@Nullable String code, @NotNull UUID memberId) {
+    OpenedShare share = lookup.open(code, memberId);
+    if (share.target().kind() != ShareKind.ROUTE) {
+      throw SharedRouteService.missing();
+    }
+    return share;
   }
 }

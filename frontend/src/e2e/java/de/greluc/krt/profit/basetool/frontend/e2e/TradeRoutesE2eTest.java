@@ -38,8 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * Searches, saves, shares and opens a trade route between two seeded terminals (REQ-TRADE-072 to
- * REQ-TRADE-078, REQ-TRADE-088, REQ-TRADE-107, REQ-TRADE-183).
+ * Searches, saves, shares and opens a trade route between two seeded terminals and pulls it into a
+ * mission (REQ-TRADE-072 to REQ-TRADE-078, REQ-TRADE-088, REQ-TRADE-104, REQ-TRADE-107,
+ * REQ-TRADE-112, REQ-TRADE-183, REQ-TRADE-185).
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -94,10 +95,7 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
         search(page);
 
-        page.locator("[data-route-action='save']").click();
-        page.locator("#route-save-name").fill(name);
-        page.locator("[data-testid='route-save-modal-submit']").click();
-        assertThat(page.locator("#route-save-modal")).isHidden();
+        save(page, name);
 
         Locator row = list.locator("[data-testid='saved-route-row']").filter(named(name));
         assertThat(row).hasCount(1);
@@ -138,10 +136,176 @@ class TradeRoutesE2eTest {
             page.evaluate(
                 "document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
 
+        Locator pin = page.locator("[data-route-edit='pin'][data-stop='0']");
+        pin.click();
+        assertThat(pin).hasAttribute("aria-pressed", "true");
+
         page.reload();
         assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(pin).hasAttribute("aria-pressed", "true");
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-phone");
+        throw failure;
+      }
+    }
+  }
+
+  /** Saves a route whose job is gone: the planner plans it anew first (REQ-TRADE-050). */
+  @Test
+  void aRouteWhoseJobExpiredIsPlannedAnewBeforeItIsSaved() {
+    String name = "E2E Expired " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        page.evaluate(
+            """
+            () => {
+              const work = JSON.parse(sessionStorage.getItem('trade_route_work'));
+              const { id } = work.job;
+              sessionStorage.setItem(
+                'trade_route_work',
+                JSON.stringify(work).replaceAll(id, crypto.randomUUID()));
+            }
+            """);
+        page.reload();
+        assertThat(page.locator(".route-stop")).hasCount(2);
+
+        save(page, name);
+
+        assertThat(page.locator(".route-stop")).hasCount(2);
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
+        assertThat(page.locator("[data-testid='saved-route-row']").filter(named(name))).hasCount(1);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-expired");
+        throw failure;
+      }
+    }
+  }
+
+  /** Opens a saved route again after a search of the same tab took its place (REQ-TRADE-108). */
+  @Test
+  void aSavedRouteOpensAgainAfterAnotherSearch() {
+    String name = "E2E Reopened " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        save(page, name);
+        Locator source = page.locator("#route-source");
+
+        openSaved(page, name);
+        assertThat(source).containsText(name);
+        page.locator("#route-search").click();
+        assertThat(source).isHidden();
+        assertThat(page.locator("[data-testid='route-status']"))
+            .hasClass(Pattern.compile("alert-success"));
+
+        openSaved(page, name);
+        assertThat(source).containsText(name);
+        assertThat(page.locator(".route-stop")).hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-reopened");
+        throw failure;
+      }
+    }
+  }
+
+  /** Pulls a saved route into a mission, sees it in another tab and on the operation's page. */
+  @Test
+  void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
+    String name = "E2E Mission " + UUID.randomUUID();
+    BackendSeeder seeder = new BackendSeeder();
+    String operation = seeder.createOperation(USERNAME, PASSWORD, name);
+    String mission = seeder.createMissionInOperation(USERNAME, PASSWORD, name, false, operation);
+    String tab = STACK.baseUrl() + "/missions/" + mission + "?tab=routes";
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page watching = context.newPage();
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        save(page, name);
+
+        E2eSupport.navigate(watching, tab);
+        assertThat(watching.locator("#mission-routes-empty")).isVisible();
+        E2eSupport.navigate(page, tab);
+        page.locator("#mission-routes-add").click();
+        E2eSupport.selectComboboxByValue(
+            page.locator(".krt-combobox:has(#mission-route-add-route) .krt-combobox__input"),
+            page.locator("#mission-route-add-route option")
+                .filter(named(name))
+                .getAttribute("value"));
+        page.locator("[data-testid='mission-route-add-submit']").click();
+
+        assertThat(page.locator("[data-mission-route]").filter(named(name))).hasCount(1);
+        assertThat(watching.locator("[data-mission-route]").filter(named(name))).hasCount(1);
+        page.locator("[data-mission-open]").click();
+        assertThat(page.locator("[data-mission-plan] .route-stop")).hasCount(2);
+
+        E2eSupport.navigate(page, STACK.baseUrl() + "/operations/" + operation);
+        assertThat(page.locator("[data-testid='operation-routes']")).containsText(name);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "mission-routes");
+        E2eSupport.dump(watching, "mission-routes-watching");
+        throw failure;
+      }
+    }
+  }
+
+  /** Puts a found route into a unit's list, sees it in another tab and opens its page. */
+  @Test
+  void aRouteJoinsTheListOfAUnitAndOpensOnItsPage() {
+    String name = "E2E Unit " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page list = context.newPage();
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes?tab=unit");
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        page.locator("[data-route-action='unit']").click();
+        page.locator("#route-unit-name").fill(name);
+        page.locator("[data-testid='route-unit-modal-submit']").click();
+        assertThat(page.locator("#route-unit-modal")).isHidden();
+
+        Locator row = list.locator("[data-testid='unit-route-row']").filter(named(name));
+        assertThat(row).hasCount(1);
+        row.locator("a").first().click();
+        assertThat(list.locator("#route-title")).containsText(name);
+        assertThat(list.locator(".route-stop")).hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "unit-routes");
+        E2eSupport.dump(list, "unit-routes-list");
+        throw failure;
+      }
+    }
+  }
+
+  /** Reports how dangerous a place is and finds the report among the member's own. */
+  @Test
+  void aReportAboutAPlaceShowsAmongTheOwnOnes() {
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings");
+        page.locator("[data-testid='rated-place']")
+            .filter(named("E2E Trade Mine"))
+            .locator("a")
+            .first()
+            .click();
+        page.locator("[data-testid='rated-danger'] [data-rating-report]").first().click();
+        page.locator("[data-rating-ask]").first().click();
+        page.locator("[data-testid='rating-report-submit']").click();
+        assertThat(page.locator("#rating-report-modal")).isHidden();
+
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings?tab=mine");
+        assertThat(page.locator("#rating-reports tbody tr").filter(named("E2E Trade Mine")))
+            .hasCount(1);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-ratings");
         throw failure;
       }
     }
@@ -173,6 +337,22 @@ class TradeRoutesE2eTest {
         .hasClass(Pattern.compile("alert-success"));
     assertThat(page.locator(".route-stop")).hasCount(2);
     assertThat(page.locator("[data-figure='profit']")).containsText(Pattern.compile("1[.,]500"));
+  }
+
+  private static void save(Page page, String name) {
+    page.locator("[data-route-action='save']").click();
+    page.locator("#route-save-name").fill(name);
+    page.locator("[data-testid='route-save-modal-submit']").click();
+    assertThat(page.locator("#route-save-modal")).isHidden();
+  }
+
+  private static void openSaved(Page page, String name) {
+    E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
+    page.locator("[data-testid='saved-route-row']")
+        .filter(named(name))
+        .locator("a")
+        .first()
+        .click();
   }
 
   private static BrowserContext signedIn(Browser.NewContextOptions options) {

@@ -101,6 +101,7 @@ public class AdminNotificationRulePageController {
           "MISSION_END_RECORDED",
           "MISSION_RESPONSIBILITY_ASSIGNED",
           "MISSION_ROUTE_PLAN_CHANGED",
+          "MISSION_ROUTE_PLAN_CLEARED",
           "OPERATION_PAYOUT_MARKED",
           "OPERATION_PAYOUT_UNMARKED",
           "OPERATION_COMPLETED",

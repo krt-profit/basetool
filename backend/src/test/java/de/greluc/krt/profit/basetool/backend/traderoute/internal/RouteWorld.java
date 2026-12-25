@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
@@ -39,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
@@ -250,6 +252,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
         RouteCommodityFilters.DEFAULT,
         RouteOfferFilters.DEFAULT,
         RouteAvoidances.DEFAULT,
+        null,
         null);
   }
 
@@ -265,7 +268,8 @@ public final class RouteWorld implements TradeCatalogueLabels {
         StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
         PRICE_RULES,
         RouteRatings.NONE,
-        "v" + prices.size());
+        "v" + prices.size(),
+        Instant.EPOCH);
   }
 
   /**
@@ -340,7 +344,8 @@ public final class RouteWorld implements TradeCatalogueLabels {
   public RouteRequestResolver resolver(TradeRouteProperties properties, RouteShipResolver fleet) {
     RouteData data = data();
     MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
-    when(overheads.effective(any())).thenReturn(RouteQueries.OVERHEADS);
+    when(overheads.effective(any()))
+        .thenReturn(new RouteStopTimes(new KindMinutes(5, 5, 5, 5), new KindMinutes(1, 1, 1, 1)));
     TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
     return new RouteRequestResolver(
         () -> data,

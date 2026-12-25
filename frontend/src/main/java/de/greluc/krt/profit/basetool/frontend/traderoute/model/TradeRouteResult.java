@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -28,6 +29,8 @@ import java.util.List;
  * member data, so members with equal requests share it (REQ-TRADE-040).
  *
  * @param dataVersion the data it was computed on
+ * @param dataAt when the prices of that data were last synced, or {@code null} when nobody knows
+ *     and for a route shown as it was stored
  * @param routes the routes, the best first; one for an edit, none for a list
  * @param candidates the terminals for a further stop, or {@code null} for any other job
  * @param alternatives what else a stop can load, or {@code null} for any other job
@@ -41,6 +44,7 @@ import java.util.List;
 @DtoMirror
 public record TradeRouteResult(
     String dataVersion,
+    Instant dataAt,
     List<TradeRoute> routes,
     TradeRouteCandidates candidates,
     List<TradeRouteAlternative> alternatives,

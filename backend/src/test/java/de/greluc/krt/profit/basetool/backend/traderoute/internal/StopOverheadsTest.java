@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import java.util.Map;
@@ -39,7 +40,7 @@ class StopOverheadsTest {
   void theDefaultsAreTheSpecifiedOnes(LocationKind kind, int overhead, int surcharge) {
     RouteTimeSettings settings = BoundProperties.defaults(TradeRouteProperties.class).time();
     StopOverheads times =
-        settings.stopOverhead().minutes().with(settings.convoySurcharge().minutes());
+        StopOverheads.of(settings.stopOverhead().minutes(), settings.convoySurcharge().minutes());
 
     assertThat(times.overheadSeconds(kind)).isEqualTo(overhead);
     assertThat(times.convoySurchargeSeconds(kind)).isEqualTo(surcharge);

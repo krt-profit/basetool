@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -51,12 +52,16 @@ class TradeRouteFeatureStateTest {
   }
 
   @Test
-  void aFailedReadHidesTheToolAndIsNotRemembered() {
+  void aFailedReadHidesTheToolElsewhereReadsAsAnOutageOnItsPagesAndIsNotRemembered() {
     when(backend.state())
         .thenThrow(new BackendServiceException("down", null, 503))
+        .thenThrow(new BackendServiceException("down", null, 503))
+        .thenReturn(null)
         .thenReturn(new TradeRouteStateResponse(true, 50));
 
     assertThat(state.enabled()).isFalse();
-    assertThat(state.enabled()).isTrue();
+    assertThatExceptionOfType(BackendServiceException.class).isThrownBy(state::isOn);
+    assertThatExceptionOfType(BackendServiceException.class).isThrownBy(state::isOn);
+    assertThat(state.isOn()).isTrue();
   }
 }

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{kernel/fragments/layout :: page(pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{traderoute.ratings.title} + ' - ' + ${appTitle}">Stoppbewertungen - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+<th:block th:replace="~{traderoute/fragments/route-links :: routeLinks}"></th:block>
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <div id="rating-page" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-place="${placeId}" th:data-admin="${#authorization.expression('hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)')}">
+    <div class="page-head">
+        <div class="page-head__main">
+            <a class="page-eyebrow" th:href="@{/trade-routes/ratings}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-left"/></svg><span th:text="#{traderoute.ratings.title}">Stoppbewertungen</span></a>
+            <div class="page-title"><h1 id="rating-title" th:text="#{traderoute.ratings.place}">Ort</h1></div>
+        </div>
+    </div>
+    <p class="krt-loading-indicator" id="rating-loading"><span class="krt-spinner" aria-hidden="true"></span> <span th:text="#{traderoute.ratings.loading}">Bewertungen werden geladen &hellip;</span></p>
+    <div class="alert alert-danger route-status" id="rating-lost" role="alert" hidden>
+        <span th:text="#{traderoute.ratings.lost}">Die Bewertungen lassen sich gerade nicht laden.</span>
+        <button type="button" class="btn btn-outline" id="rating-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
+    </div>
+    <p class="alert alert-warning" id="rating-unknown" role="alert" hidden th:text="#{traderoute.ratings.unknown}">Diesen Ort gibt es nicht mehr.</p>
+    <div id="rating-content" hidden>
+        <div class="route-bar rating-facts" id="rating-facts"></div>
+        <div class="rating-cards" id="rating-cards"></div>
+    </div>
+    </div>
+
+    <th:block th:replace="~{traderoute/fragments/rating-dialog :: reportDialog}"></th:block>
+</main>
+</th:block>
+
+<th:block th:fragment="pageTail">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/trade-rating-place.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

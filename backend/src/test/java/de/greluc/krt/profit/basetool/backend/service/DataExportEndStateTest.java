@@ -371,6 +371,14 @@ class DataExportEndStateTest {
           UUID.randomUUID(),
           keeper);
       jdbc.update(
+          "INSERT INTO trade_route_unit (id, owning_org_unit_id, contributor_id, name, note,"
+              + " snapshot_at, request, ships, route, data_version, title, stop_count, ship_count,"
+              + " profit) VALUES (?, ?, ?, 'Unit run', 'Unit note', now(), '{}', '[]', '{}', 'v1',"
+              + " 'A → B', 2, 1, 1500)",
+          UUID.randomUUID(),
+          Squadron.IRIDIUM_ID,
+          keeper);
+      jdbc.update(
           "INSERT INTO trade_route_stop_rating (id, user_id, scale, terminal_id, rating,"
               + " reported_at, report_day, origin) VALUES (?, ?, 'BUGS', ?, 2,"
               + " TIMESTAMP '2954-03-01 12:00:00', DATE '2954-03-01', 'web')",

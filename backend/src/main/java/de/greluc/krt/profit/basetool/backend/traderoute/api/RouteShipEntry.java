@@ -26,6 +26,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,9 +51,9 @@ public record RouteShipEntry(
     @Nullable UUID hangarShipId,
     @Nullable UUID quantumDriveId,
     @Min(0) @Max(RouteRequestLimits.MAX_HOLD_SCU) int reservedScu,
-    @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital,
+    @With @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital,
     @Nullable @Valid RouteShipLoadout loadout,
-    @Nullable @Valid RouteShipValues values) {
+    @With @Nullable @Valid RouteShipValues values) {
 
   /**
    * Returns how many ships the entry stands for.
@@ -87,6 +88,16 @@ public record RouteShipEntry(
   @NotNull
   public RouteShipEntry frozen(@NotNull UUID type, @NotNull RouteShipValues effective) {
     return new RouteShipEntry(type, count, null, null, reservedScu, null, null, effective);
+  }
+
+  /**
+   * Leaves the ship's own drive out of the explicit values; a chosen drive stays.
+   *
+   * @return the entry without a word about the drive the ship brings
+   */
+  @NotNull
+  public RouteShipEntry withoutOwnDrive() {
+    return values == null ? this : withValues(values.withDrive(null));
   }
 
   /**

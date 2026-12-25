@@ -97,6 +97,7 @@ class RouteEditComputation {
             new RouteWork.Outcome(
                 TradeRouteResult.refused(
                     edit.request().data().version(),
+                    edit.request().data().pricesSyncedAt(),
                     TradeRouteProblemCode.TRADE_ROUTE_PATH_NOT_FITTING),
                 true,
                 currentUntil(edit)));
@@ -175,6 +176,7 @@ class RouteEditComputation {
     return new RouteWork.Outcome(
         new TradeRouteResult(
             edit.request().data().version(),
+            edit.request().data().pricesSyncedAt(),
             List.of(),
             choices.describe(found, figuresNow(edit, legs), edit, legs),
             null,
@@ -203,6 +205,7 @@ class RouteEditComputation {
     return new RouteWork.Outcome(
         new TradeRouteResult(
             edit.request().data().version(),
+            edit.request().data().pricesSyncedAt(),
             List.of(),
             null,
             choices.describe(found, edit),
@@ -253,6 +256,7 @@ class RouteEditComputation {
       @NotNull PreparedEdit edit, @NotNull List<ComputedRoute> routes) {
     return TradeRouteResult.ofRoutes(
         edit.request().data().version(),
+        edit.request().data().pricesSyncedAt(),
         describer.describe(routes, edit.request()).stream()
             .map(route -> withEdits(route, edit))
             .toList());

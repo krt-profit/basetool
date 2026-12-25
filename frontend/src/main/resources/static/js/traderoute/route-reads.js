@@ -20,7 +20,13 @@
 /** Reads what the pages of the route tool share: the choices, the ships and their drives. */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { StopRatings } from '/js/traderoute/rating-objects.js';
 import { RouteChoices } from '/js/traderoute/route-choices.js';
+
+/** @typedef {ApiDto<'OwnStopRating'>} OwnStopRating */
+
+/** The address of the stop ratings. */
+export const RATINGS = '/api/proxy/trade-routes/ratings';
 
 /** The address of the choices. */
 const CHOICES = '/api/proxy/trade-routes/choices';
@@ -36,6 +42,36 @@ export async function readRouteChoices() {
         krtFetch.getJson(`${CHOICES}/ships`),
     ]);
     return new RouteChoices(choices, ships);
+}
+
+/**
+ * Reads what a route can name without the member's ships.
+ *
+ * @returns {Promise<RouteChoices>} the choices
+ */
+export async function readPlaceChoices() {
+    return new RouteChoices(await krtFetch.getJson(CHOICES), {});
+}
+
+/**
+ * Reads the aggregates of all places and terminals and the member's own newest reports.
+ *
+ * @param {string[]} [terminalIds] the terminals whose availability is read as well
+ * @returns {Promise<StopRatings>} the ratings
+ */
+export async function readRatings(terminalIds = []) {
+    const query = new URLSearchParams(terminalIds.map((id) => ['terminalId', id]));
+    const url = terminalIds.length > 0 ? `${RATINGS}?${query}` : RATINGS;
+    return new StopRatings(await krtFetch.getJson(url));
+}
+
+/**
+ * Reads the member's own counting reports.
+ *
+ * @returns {Promise<OwnStopRating[]>} the reports, the newest first
+ */
+export function readOwnReports() {
+    return krtFetch.getJson(`${RATINGS}/mine`);
 }
 
 /**

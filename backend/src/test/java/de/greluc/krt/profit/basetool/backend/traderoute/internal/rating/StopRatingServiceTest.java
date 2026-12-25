@@ -53,10 +53,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -254,6 +256,39 @@ class StopRatingServiceTest {
   }
 
   @Test
+  void ofTwoReportsThatMeetTheNewerValueThatCountedStays() {
+    report(4, "10:05", null, null);
+
+    report(1, "11:40", 2, "10:30");
+
+    assertThat(ratingsAt("2954-06-15T11:45:00Z").bugsOf(terminal))
+        .extracting(RatingAggregate::value)
+        .isEqualTo(new BigDecimal("2.0"));
+    assertThat(ratingsAt("2954-06-15T12:00:00Z").bugsOf(terminal))
+        .extracting(RatingAggregate::value)
+        .isEqualTo(new BigDecimal("1.0"));
+  }
+
+  private void report(int value, String time, @Nullable Integer counted, @Nullable String at) {
+    Instant reportedAt = Instant.parse("2954-06-15T" + time + ":00Z");
+    reports.report(
+        UUID.randomUUID(),
+        member,
+        RatingScale.BUGS.name(),
+        null,
+        terminal,
+        null,
+        null,
+        value,
+        reportedAt,
+        LocalDate.ofInstant(reportedAt, ZoneOffset.UTC),
+        "web",
+        counted,
+        at == null ? null : Instant.parse("2954-06-15T" + at + ":00Z"),
+        Instant.parse("2954-06-15T11:00:00Z"));
+  }
+
+  @Test
   void aReplacedReportThatNeverCountedDoesNotCountLater() {
     at("2954-06-15T10:05:00Z").report(member, new StopRatingRequest(bugs, 4));
     at("2954-06-15T10:20:00Z").report(member, new StopRatingRequest(bugs, 2));
@@ -291,7 +326,8 @@ class StopRatingServiceTest {
             data.geometry(),
             data.priceRules(),
             ratingsAt(NOW.toString()),
-            "rated");
+            "rated",
+            NOW);
     StopRatingService service = service(NOW, rated);
 
     assertThat(service.show(member, Set.of()).ratings())
@@ -301,6 +337,24 @@ class StopRatingServiceTest {
         .extracting(rating -> rating.object().scale())
         .containsExactly(RatingScale.BUGS, RatingScale.AVAILABILITY);
     assertThat(service.show(member, Set.of()).dataVersion()).isEqualTo("rated");
+  }
+
+  @Test
+  void theCommoditySidesATerminalTradesCanBeReported() {
+    StopRatingService service = at(NOW.toString());
+
+    assertThat(service.show(member, Set.of()).reportable()).isEmpty();
+    assertThat(service.show(member, Set.of(terminal, UUID.randomUUID())).reportable())
+        .containsExactly(RatingObject.availability(terminal, ore, TradeSide.PURCHASE));
+  }
+
+  @Test
+  void theRulesOfEachScaleAreShown() {
+    assertThat(at(NOW.toString()).show(member, Set.of()).rules())
+        .containsExactly(
+            new RatingRule(RatingScale.DANGER, 14 * 24, 3),
+            new RatingRule(RatingScale.BUGS, 30 * 24, 3),
+            new RatingRule(RatingScale.AVAILABILITY, 7 * 24, 2));
   }
 
   @Test

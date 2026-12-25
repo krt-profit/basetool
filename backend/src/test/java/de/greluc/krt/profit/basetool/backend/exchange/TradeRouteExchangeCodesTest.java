@@ -48,7 +48,11 @@ class TradeRouteExchangeCodesTest {
   private static final Set<TradeRouteProblemCode> WEB_ONLY =
       EnumSet.of(
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED,
-          TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CARGO_ABOARD);
+          TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CARGO_ABOARD,
+          TradeRouteProblemCode.TRADE_ROUTE_UNIT_LIMIT_REACHED,
+          TradeRouteProblemCode.TRADE_ROUTE_MISSION_LIMIT_REACHED,
+          TradeRouteProblemCode.TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP,
+          TradeRouteProblemCode.TRADE_ROUTE_FLEET_CHANGED);
 
   private static final Path ERRORS = Path.of("../docs/exchange/errors.md");
   private static final Pattern REGISTERED =

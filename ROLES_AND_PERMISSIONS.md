@@ -1260,8 +1260,9 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 > **Partly implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). Built so
 > far: the switch with its state read, the data jobs, the pages `/trade-routes`,
-> `/trade-routes/routes` and `/trade-routes/code/{code}` with route jobs, the own stop overheads, saved
-> routes and shares, and, without a page of their own, the stop ratings and personal flights. The other rows below are the
+> `/trade-routes/routes`, `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the
+> own stop overheads, saved routes, shares, unit routes, the routes of missions with their tab and the
+> operation's list, and, without a page of their own, the stop ratings and flights. The other rows below are the
 > target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,
 > REQ-SEC-074).
 
@@ -1285,6 +1286,7 @@ data; stop ratings are anonymous to everyone, admins included.
 | Save into a unit's list, edit and delete own entries | — | ✅ | ✅ | — | — | — | ✅ ¹ |
 | Edit and delete every entry of a unit's list | — | — | ✅ | — | — | — | ✅ ¹ |
 | Read a mission's routes, watch a mission flight (`canSeeMission`) | — | — | — | ✅ | ✅ | ✅ | ✅ ¹ |
+| Read the routes of an operation's missions (`canSeeOperation`, and `canSeeMission` per mission) | — | — | — | ✅ | ✅ | ✅ | ✅ ¹ |
 | Add, edit, reorder, remove mission routes, set the fleet, adopt a plan (`canManageMission`) | — | — | — | — | ✅ | — | ✅ ¹ |
 | Fly and edit a mission flight | — | — | — | — | ✅ | ✅ | ✅ ¹ |
 | Abandon a mission flight, write it back into the mission route | — | — | — | — | ✅ | — | ✅ ¹ |

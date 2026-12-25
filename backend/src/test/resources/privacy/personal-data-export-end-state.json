@@ -1697,6 +1697,28 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "tradeRoutesUnit",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "org_unit" : "IRIDIUM",
+      "name" : "Unit run",
+      "note" : "Unit note",
+      "title" : "A → B",
+      "request" : "{}",
+      "stop_count" : 2,
+      "ship_count" : 1,
+      "profit" : 1500,
+      "seconds" : null,
+      "profit_per_hour" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>",
+      "snapshot_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "tradeRouteStopRatings",
     "right" : "ART_15_20",
     "activity" : "OPERATIONS",

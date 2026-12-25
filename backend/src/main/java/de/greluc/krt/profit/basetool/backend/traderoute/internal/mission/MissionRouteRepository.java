@@ -1,0 +1,99 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionRouteOverviewReader.RouteOfMission;
+import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+/** The stored mission routes. */
+interface MissionRouteRepository extends JpaRepository<MissionRoute, UUID> {
+
+  /**
+   * Lists a mission's routes in the mission's order.
+   *
+   * @param missionId the mission
+   * @return the routes
+   */
+  List<MissionRoute> findByMissionIdOrderByOrderIndexAscIdAsc(UUID missionId);
+
+  /**
+   * Finds one route of a mission.
+   *
+   * @param id the route
+   * @param missionId the mission
+   * @return the route, or nothing when the mission has no such route
+   */
+  Optional<MissionRoute> findByIdAndMissionId(UUID id, UUID missionId);
+
+  /**
+   * Finds one route of a mission and locks it until the transaction ends.
+   *
+   * @param id the route
+   * @param missionId the mission
+   * @return the route, or nothing when the mission has no such route
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT r FROM MissionRoute r WHERE r.id = :id AND r.missionId = :missionId")
+  Optional<MissionRoute> lock(@Param("id") UUID id, @Param("missionId") UUID missionId);
+
+  /**
+   * Lists the ids of a mission's routes.
+   *
+   * @param missionId the mission
+   * @return the ids
+   */
+  @Query("SELECT r.id FROM MissionRoute r WHERE r.missionId = :missionId")
+  List<UUID> findIdsByMissionId(@Param("missionId") UUID missionId);
+
+  /**
+   * Reads the figures of several missions' routes without their plans.
+   *
+   * @param missionIds the missions
+   * @return the figures in each mission's order
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionRouteOverviewReader$RouteOfMission(
+          r.missionId,
+          new de.greluc.krt.profit.basetool.backend.traderoute.api.MissionRouteOverview(
+              r.id, r.name, r.content.title, r.content.shipCount, r.content.profit,
+              r.content.seconds, r.content.profitPerHour))
+      FROM MissionRoute r
+      WHERE r.missionId IN :missionIds
+      ORDER BY r.missionId, r.orderIndex, r.id
+      """)
+  List<RouteOfMission> findOverviews(@Param("missionIds") Collection<UUID> missionIds);
+
+  /**
+   * Counts a mission's routes.
+   *
+   * @param missionId the mission
+   * @return how many there are
+   */
+  long countByMissionId(UUID missionId);
+}

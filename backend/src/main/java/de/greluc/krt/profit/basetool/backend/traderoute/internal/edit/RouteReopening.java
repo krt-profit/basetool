@@ -102,6 +102,31 @@ public class RouteReopening {
       @NotNull StoredRoute stored,
       @NotNull JobOwner owner,
       @NotNull Consumer<RouteContent> refreshed) {
+    return reopen(stored, owner, RouteEcho.FULL, refreshed);
+  }
+
+  /**
+   * Plans the cargo of a stored route on today's data and stores nothing.
+   *
+   * @param stored the stored route
+   * @param owner who asks
+   * @param echo what the job tells about the ships
+   * @return the job
+   * @throws TradeRouteProblemException when the member's budget is used up or the fast lane has no
+   *     room
+   */
+  @NotNull
+  public ReopenedRoute reopen(
+      @NotNull StoredRoute stored, @NotNull JobOwner owner, @NotNull RouteEcho echo) {
+    return reopen(stored, owner, echo, _ -> {});
+  }
+
+  @NotNull
+  private ReopenedRoute reopen(
+      @NotNull StoredRoute stored,
+      @NotNull JobOwner owner,
+      @NotNull RouteEcho echo,
+      @NotNull Consumer<RouteContent> refreshed) {
     budget.spend(owner.memberId());
     RouteContent content = stored.content();
     List<RouteShipEntry> asked = content.getRequest().ships();
@@ -116,14 +141,18 @@ public class RouteReopening {
     try {
       edit = preparation.recheck(request, content.getRoute(), standIns, owner);
     } catch (TradeRouteProblemException refused) {
-      return notComputable(stored, request, gone, refused, owner);
+      return notComputable(stored, request, gone, refused, owner, echo);
     }
     Inputs inputs =
         new Inputs(
             stored.id(),
             stored.contentVersion(),
             baselineOf(content),
-            new ShipsToday(edit.request().ships(), gone, Set.of(), Set.of()),
+            new ShipsToday(
+                echo.shipsOf(edit.request().request(), edit.request().ships()),
+                gone,
+                Set.of(),
+                Set.of()),
             edit.inputs());
     RouteTask task =
         RouteEdits.taskOf(
@@ -132,7 +161,7 @@ public class RouteReopening {
             inputs,
             (_, stopped) -> compute(edit, inputs, content.getRequest(), refreshed, stopped));
     return new ReopenedRoute(
-        jobs.start(task, owner),
+        jobs.start(echo.of(task), owner),
         gone.isEmpty() ? ReopenedRoute.State.COMPUTABLE : ReopenedRoute.State.SHIP_AS_TYPE);
   }
 
@@ -170,7 +199,8 @@ public class RouteReopening {
       @NotNull RouteRequest request,
       @NotNull Set<Integer> gone,
       @NotNull TradeRouteProblemException refused,
-      @NotNull JobOwner owner) {
+      @NotNull JobOwner owner,
+      @NotNull RouteEcho echo) {
     RouteContent content = stored.content();
     RouteBaseline baseline = baselineOf(content);
     RouteData data = source.current();
@@ -217,7 +247,7 @@ public class RouteReopening {
             content.getShips(),
             0,
             (_, _) -> outcome);
-    return new ReopenedRoute(jobs.start(task, owner), ReopenedRoute.State.NOT_COMPUTABLE);
+    return new ReopenedRoute(jobs.start(echo.of(task), owner), ReopenedRoute.State.NOT_COMPUTABLE);
   }
 
   @NotNull

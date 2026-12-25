@@ -36,7 +36,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBas
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import java.time.Clock;
 import java.time.Instant;
@@ -323,13 +322,13 @@ public class SavedRouteService implements MemberRoutes {
 
   @NotNull
   private RouteContent contentOf(@NotNull RouteBase source, @NotNull JobOwner owner) {
-    if (source.isFlight()) {
-      FlightBase flight = flights.read(source, owner);
-      FlightState state = flight.state();
-      return new RouteContent(state.request(), state.ships(), state.route(), flight.dataVersion());
+    if (!source.isFlight()) {
+      return computed.contentOf(source, owner);
     }
-    JobRoute found = computed.read(source, owner);
-    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
+    FlightBase flight = flights.read(source, owner);
+    FlightState state = flight.state();
+    return new RouteContent(
+        state.request().withStopTimes(null), state.ships(), state.route(), flight.dataVersion());
   }
 
   @NotNull

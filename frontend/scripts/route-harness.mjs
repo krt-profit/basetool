@@ -23,7 +23,7 @@ import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
 
 /** Texts that name their key and show every value they are filled with. */
-const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
+export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
 
 /**
  * Loads modules and hands out some of their exports.
@@ -33,11 +33,26 @@ const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` }
  * @returns {Record<string, any>} the exports by name
  */
 export function load(modules, names) {
-    globalThis.window = { krtRouteI18n: TEXTS, krtI18nText: (value) => value };
-    globalThis.document = { documentElement: { lang: 'de' } };
+    globalThis.MutationObserver = class {
+        observe() {}
+    };
+    globalThis.window = {
+        krtRouteI18n: TEXTS,
+        krtI18nText: (value) => value,
+        addEventListener: () => {},
+    };
+    globalThis.document = {
+        documentElement: { lang: 'de' },
+        addEventListener: () => {},
+        querySelectorAll: () => [],
+        getElementById: () => null,
+    };
     const source = flattenModule(modules.map((name) => `traderoute/${name}.js`));
     return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);
 }
+
+/** Ratings of a route's stops that show nothing. */
+export const NO_RATINGS = { at: () => '' };
 
 /** The limits of a request. */
 export const LIMITS = {
@@ -46,7 +61,10 @@ export const LIMITS = {
     shortSearchStops: 5,
     routeStops: 10,
     savedRoutes: 50,
+    historySteps: 50,
     deadlineSeconds: 60,
+    means: { least: 1, most: 4.5, step: 0.5 },
+    availabilities: { least: 10, most: 90, step: 10 },
 };
 
 /** What a request can name in the tests. */
@@ -75,7 +93,15 @@ export const CHOICES = {
 
 /** The ships of the tests. */
 export const SHIPS = {
-    own: [{ id: 'mine', name: 'Rosi', typeName: 'Hull C', shipTypeId: 'hull', scu: 4608 }],
+    own: [
+        {
+            id: 'mine',
+            name: 'Rosi',
+            typeName: 'Hull C',
+            shipTypeId: 'hull',
+            outfit: { scu: 4608, scuEstimated: false, refusal: null, drive: 'KNOWN' },
+        },
+    ],
     types: [{ id: 'cutlass', name: 'Cutlass', scu: 46, drive: 'KNOWN' }],
 };
 

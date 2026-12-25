@@ -17,22 +17,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The dialogs that save, rename and share a route and open a code (REQ-TRADE-111). */
+/** The dialogs that save, rename and share a route, add it to a unit and open a code (REQ-TRADE-111). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
-import { groupedCode, lookUpShareCode, shareLink } from '/js/kernel/krt-share-code.js';
-import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
+import { groupedCode, lookUpShareCode, NOT_FOUND, shareLink } from '/js/kernel/krt-share-code.js';
+import {
+    showFrontendErrorToast,
+    showFrontendSuccessToast,
+    showKrtConfirm,
+} from '/js/kernel/toast.js';
+import { storedRouteUrl } from '/js/traderoute/route-address.js';
+import { countSavedRoutes } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { LabelledKind } from '/js/traderoute/route-address.js' */
+/** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
 /** @typedef {ApiDto<'SharedRouteSummary'>} SharedRoute */
-
-/**
- * What a new saved or shared route is made from.
- *
- * @typedef {{ jobId: string, routeIndex: number }} ComputedRoute
- */
+/** @typedef {ApiDto<'UnitRouteSummary'>} UnitRoute */
 
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';
@@ -79,21 +84,21 @@ function prefill(field, title) {
 }
 
 /**
- * Asks for a name and a note and saves a computed route.
+ * Asks for a name and a note and saves a computed route. The number of kept routes is a hint, which
+ * is left out when it cannot be read.
  *
  * @param {ComputedRoute} source the job result
  * @param {string} title the stop sequence, the suggested name
- * @param {{ saved: number, limit: number }} places how many routes the member has and may have
+ * @param {number} limit how many routes the member may have
  * @param {(route: SavedRoute) => void} onSaved hears of the saved route
  */
-export function openSaveDialog(source, title, { saved, limit }, onSaved) {
+export async function openSaveDialog(source, title, limit, onSaved) {
     const name = /** @type {HTMLInputElement} */ (element('route-save-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-save-note'));
     prefill(name, title);
     note.value = '';
     const count = element('route-save-count');
-    count.textContent = routeText('saved.places', saved, limit);
-    count.classList.toggle('text-warning', saved >= limit);
+    count.textContent = '';
     onSubmit('route-save-form', async (submitter) => {
         await krtFetch.write({
             method: 'POST',
@@ -109,23 +114,94 @@ export function openSaveDialog(source, title, { saved, limit }, onSaved) {
         });
     });
     krtModal.open('route-save-modal', { focus: name });
+    try {
+        const saved = await countSavedRoutes();
+        count.textContent = routeText('saved.places', saved, limit);
+        count.classList.toggle('text-warning', saved >= limit);
+    } catch (_ignored) {
+        return;
+    }
 }
 
 /**
- * Asks for another name and note of a saved route.
+ * Asks for a unit, a name and a note and adds a copy of a computed route to the unit's list
+ * (REQ-TRADE-093).
  *
- * @param {{ id: string, name: string, note: string, labelVersion: number }} route the route
- * @param {() => void} onDone hears that the label changed or is out of date
+ * @param {ComputedRoute} source the job result
+ * @param {string} title the suggested name
+ * @param {string | null} unitId the unit to start with, null for the first one with a free place
+ * @param {(route: UnitRoute) => void} onAdded hears of the unit route
  */
-export function openRenameDialog(route, onDone) {
+export async function openUnitDialog(source, title, unitId, onAdded) {
+    const units = /** @type {HTMLSelectElement} */ (element('route-unit-unit'));
+    const name = /** @type {HTMLInputElement} */ (element('route-unit-name'));
+    const note = /** @type {HTMLTextAreaElement} */ (element('route-unit-note'));
+    /** @type {Required<ApiDto<'UnitRouteTarget'>>[]} */
+    let targets;
+    try {
+        targets = await krtFetch.getJson(`${ROUTES}/unit/targets`);
+    } catch (_ignored) {
+        showFrontendErrorToast(routeText('unit.failed'));
+        return;
+    }
+    const isFull = (/** @type {{ routes: number, limit: number }} */ { routes, limit }) =>
+        routes >= limit;
+    const free = targets.filter((target) => !isFull(target));
+    const chosen = free.find(({ unit }) => unit.id === unitId) ?? free[0];
+    krtHtml.set(
+        units,
+        krtHtml`${targets.map(
+            (target) =>
+                krtHtml`<option value="${target.unit.id}" ${isFull(target) ? krtHtml`disabled` : ''}>${routeText('unit.option', target.unit.name ?? '', target.routes, target.limit)}</option>`,
+        )}`,
+    );
+    units.value = chosen?.unit.id ?? '';
+    const none = element('route-unit-none');
+    none.hidden = Boolean(chosen);
+    none.textContent = routeText(targets.length > 0 ? 'unit.full' : 'unit.none');
+    /** @type {HTMLButtonElement} */ (element('route-unit-submit')).disabled = !chosen;
+    prefill(name, title);
+    note.value = '';
+    onSubmit('route-unit-form', async (submitter) => {
+        await krtFetch.write({
+            method: 'POST',
+            url: `${ROUTES}/unit`,
+            payload: {
+                owningOrgUnitId: units.value,
+                source,
+                name: name.value.trim(),
+                note: note.value.trim() || null,
+            },
+            successMessage: routeText('unit.done'),
+            errorMessage: routeText('unit.failed'),
+            submitter,
+            onSuccess: (route) => {
+                krtModal.close('route-unit-modal');
+                onAdded(route);
+            },
+        });
+    });
+    krtModal.open('route-unit-modal', { focus: units });
+}
+
+/**
+ * Asks for another name and note of a stored route.
+ *
+ * @param {LabelledKind} kind the kind of route
+ * @param {{ id: string, missionId?: string, name: string, note: string, labelVersion: number }} route
+ *     the route, with its mission when it belongs to one
+ * @param {() => void} onDone hears that the label changed
+ */
+export function openRenameDialog(kind, route, onDone) {
     const name = /** @type {HTMLInputElement} */ (element('route-rename-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-rename-note'));
     name.value = route.name;
     note.value = route.note;
+    element('route-rename-note-hint').textContent = routeText(`note.${kind}`);
     onSubmit('route-rename-form', async (submitter) => {
         await krtFetch.write({
             method: 'PUT',
-            url: `${ROUTES}/saved/${route.id}/label`,
+            url: `${storedRouteUrl(kind, route)}/label`,
             payload: {
                 name: name.value.trim(),
                 note: note.value.trim() || null,
@@ -144,13 +220,18 @@ export function openRenameDialog(route, onDone) {
 }
 
 /**
- * Copies a text and says so.
+ * Copies a text and says so, or that the browser denies it.
  *
  * @param {string} text the text
  * @param {string} done the key of the text that confirms it
  */
 export async function copy(text, done) {
-    await navigator.clipboard.writeText(text);
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (_ignored) {
+        showFrontendErrorToast(routeText('copied.failed'));
+        return;
+    }
     showFrontendSuccessToast(routeText(done));
 }
 
@@ -178,21 +259,22 @@ export async function revokeShare(id, onRevoked) {
 }
 
 /**
- * Asks whether to delete a saved route and does so.
+ * Asks whether to delete a saved or a unit route and does so.
  *
+ * @param {'saved' | 'unit'} kind the kind of route
  * @param {{ id: string, name: string, contentVersion: number }} route the route
- * @param {() => void} onDone hears that the route is gone or was changed meanwhile
+ * @param {() => void} onDone hears that the route is gone
  */
-export async function deleteSaved(route, onDone) {
+export async function deleteRoute(kind, route, onDone) {
     const sure = await showKrtConfirm(
         routeText('delete.title'),
-        routeText('delete.text', route.name),
+        routeText(`delete.text.${kind}`, route.name),
         routeText('delete'),
     );
     if (!sure) return;
     await krtFetch.write({
         method: 'DELETE',
-        url: `${ROUTES}/saved/${route.id}?contentVersion=${route.contentVersion}`,
+        url: `${storedRouteUrl(kind, route)}?contentVersion=${route.contentVersion}`,
         successMessage: routeText('delete.done'),
         errorMessage: routeText('delete.failed'),
         submitter: false,
@@ -249,6 +331,18 @@ function showShare({ id, code }) {
 }
 
 /**
+ * Says why a code opens nothing.
+ *
+ * @param {{ status: number, code: string | null, message: string | null }} refusal the refusal
+ * @returns {string} the reason
+ */
+function whyClosed({ status, code, message }) {
+    if (status === TOO_MANY_REQUESTS) return routeText('code.tooMany');
+    if (code === NOT_FOUND) return routeText('code.unknown');
+    return message ?? routeText('code.failed');
+}
+
+/**
  * Lets a form with one code field open what the code stands for.
  *
  * @param {string} prefix what the ids of the form, its field and its message start with
@@ -263,9 +357,7 @@ export function bindCodeForm(prefix) {
             window.location.assign(found);
             return;
         }
-        problem.textContent = routeText(
-            found.status === TOO_MANY_REQUESTS ? 'code.tooMany' : 'code.unknown',
-        );
+        problem.textContent = whyClosed(found);
         problem.hidden = false;
         field.focus();
     });

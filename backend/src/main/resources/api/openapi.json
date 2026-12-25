@@ -52040,6 +52040,1506 @@
         "x-domain" : "mission"
       }
     },
+    "/api/v1/missions/{missionId}/trade-routes" : {
+      "get" : {
+        "description" : "With the units a fleet can take and what each unit flies in turn.",
+        "operationId" : "listMissionRoutes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRoutesResponse"
+                }
+              }
+            },
+            "description" : "The mission's routes.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: no-cache, must-revalidate",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "ETag" : {
+                "description" : "Entity Tag for conditional requests",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified (ETag/If-None-Match)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List a mission's trade routes in their order.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "post" : {
+        "description" : "From a computed, a saved, a unit or a shared route. Hangar ships become their types, starting capitals stay. Guarded by routesVersion.",
+        "operationId" : "addMissionRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MissionRouteCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRoutesResponse"
+                }
+              }
+            },
+            "description" : "The mission's routes."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRoutesResponse"
+                }
+              }
+            },
+            "description" : "The jobs cannot be read right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Pull a copy of a route into a mission.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/order" : {
+      "put" : {
+        "description" : "Guarded by routesVersion only.",
+        "operationId" : "reorderMissionRoutes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MissionRouteOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRoutesResponse"
+                }
+              }
+            },
+            "description" : "The mission's routes."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Set the order of a mission's routes.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/search" : {
+      "post" : {
+        "description" : "With the request of a mission route or a fresh form's. It replaces the caller's older search.",
+        "operationId" : "searchMissionRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MissionRouteSearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The search lane has no room, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Search the best routes for a fleet of the mission.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}" : {
+      "delete" : {
+        "description" : "Guarded by routesVersion.",
+        "operationId" : "removeMissionRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "routesVersion",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRoutesResponse"
+                }
+              }
+            },
+            "description" : "The routes that are left."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Take a route out of a mission for good.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "get" : {
+        "operationId" : "getMissionRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRouteDetail"
+                }
+              }
+            },
+            "description" : "The route and its plan.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: no-cache, must-revalidate",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "ETag" : {
+                "description" : "Entity Tag for conditional requests",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified (ETag/If-None-Match)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show a mission route with its stored plan.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/content" : {
+      "put" : {
+        "description" : "Guarded by the route's contentVersion only. The fleet's registered participants are told.",
+        "operationId" : "replaceMissionRouteContent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MissionRouteContentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRouteDetail"
+                }
+              }
+            },
+            "description" : "The route after the change."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRouteDetail"
+                }
+              }
+            },
+            "description" : "The jobs cannot be read right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Replace a mission route's stored plan by a computed route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/copy" : {
+      "post" : {
+        "description" : "It holds ship types only. For a caller who may not see the loadouts, each fleet ship flies its type's own drive.",
+        "operationId" : "copyMissionRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Plan a copy of a mission route the caller can save, share or edit.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/label" : {
+      "put" : {
+        "description" : "Guarded by the route's labelVersion only.",
+        "operationId" : "changeMissionRouteLabel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavedRouteLabelRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MissionRouteDetail"
+                }
+              }
+            },
+            "description" : "The route after the change."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Change the name and the note of a mission route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/open" : {
+      "post" : {
+        "description" : "The job's result names the deviations; the stored plan never changes by opening. A caller who may not see the loadouts gets a CHECK job, which nothing starts from.",
+        "operationId" : "openMissionRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Open a mission route: plan its cargo on today's data.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/plan" : {
+      "post" : {
+        "description" : "The result replaces the stored plan only through the content endpoint.",
+        "operationId" : "planMissionRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MissionRoutePlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Plan a mission route's cargo for another fleet or with other stop times.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/navigation/dashboard-widgets" : {
       "get" : {
         "operationId" : "readDashboardCatalogue",
@@ -57384,6 +58884,131 @@
           }
         },
         "summary" : "Toggle the per-participant paid-out flag for an operation",
+        "tags" : [ "operation" ],
+        "x-domain" : "operation"
+      }
+    },
+    "/api/v1/operations/{id}/trade-routes" : {
+      "get" : {
+        "description" : "Left out are missions the caller may not see and missions without a route.",
+        "operationId" : "listOperationRoutes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OperationMissionRoutesDto"
+                  }
+                }
+              }
+            },
+            "description" : "The missions with their routes.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "List the trade routes of an operation's missions.",
         "tags" : [ "operation" ],
         "x-domain" : "operation"
       }
@@ -102240,6 +103865,886 @@
         "x-domain" : "traderoute"
       }
     },
+    "/api/v1/trade-routes/unit" : {
+      "get" : {
+        "description" : "orgUnitId narrows the list to one unit the caller reads.",
+        "operationId" : "listUnitRoutes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "orgUnitId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UnitRouteSummary"
+                  }
+                }
+              }
+            },
+            "description" : "The unit routes.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the unit routes of the active context by unit and name.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "post" : {
+        "description" : "The unit gets an independent copy with ship types and without a starting capital. The server takes the route from the job or the saved route; a body with more is a 400.",
+        "operationId" : "addUnitRoute",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnitRouteCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteSummary"
+                }
+              }
+            },
+            "description" : "The unit route."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteSummary"
+                }
+              }
+            },
+            "description" : "The jobs cannot be read right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Add a computed or a saved route to a unit's list.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/unit/targets" : {
+      "get" : {
+        "operationId" : "listUnitRouteTargets",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UnitRouteTarget"
+                  }
+                }
+              }
+            },
+            "description" : "The units.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the units the caller may add routes to, with their counts.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/unit/{routeId}" : {
+      "delete" : {
+        "operationId" : "deleteUnitRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "contentVersion",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The route is gone."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Delete a unit route for good.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/unit/{routeId}/content" : {
+      "put" : {
+        "description" : "Guarded by the route's contentVersion only.",
+        "operationId" : "replaceUnitRouteContent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavedRouteContentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteSummary"
+                }
+              }
+            },
+            "description" : "The unit route after the change."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteSummary"
+                }
+              }
+            },
+            "description" : "The jobs cannot be read right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Replace a unit route's request, stops and snapshot by a computed route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/unit/{routeId}/label" : {
+      "put" : {
+        "description" : "Guarded by the route's labelVersion only.",
+        "operationId" : "changeUnitRouteLabel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavedRouteLabelRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteSummary"
+                }
+              }
+            },
+            "description" : "The unit route after the change."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Change the name and the note of a unit route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/unit/{routeId}/open" : {
+      "post" : {
+        "description" : "The job's result names the deviations. The unit route itself never changes by opening.",
+        "operationId" : "openUnitRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteOpened"
+                }
+              }
+            },
+            "description" : "The unit route and its job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteOpened"
+                }
+              }
+            },
+            "description" : "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Open a unit route: plan its cargo on today's data.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/users" : {
       "get" : {
         "operationId" : "getAllUsers",
@@ -116104,9 +118609,19 @@
       "Limits" : {
         "type" : "object",
         "properties" : {
+          "availabilities" : {
+            "$ref" : "#/components/schemas/RatingLimits"
+          },
           "deadlineSeconds" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "historySteps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "means" : {
+            "$ref" : "#/components/schemas/RatingLimits"
           },
           "routeStops" : {
             "type" : "integer",
@@ -116125,6 +118640,19 @@
             "format" : "int32"
           },
           "shortSearchStops" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Link" : {
+        "type" : "object",
+        "properties" : {
+          "routeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ship" : {
             "type" : "integer",
             "format" : "int32"
           }
@@ -120326,6 +122854,71 @@
           }
         }
       },
+      "MissionFleetEntry" : {
+        "type" : "object",
+        "properties" : {
+          "quantumDriveId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reservedScu" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 200000,
+            "minimum" : 0
+          },
+          "startingCapital" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 1000000000000,
+            "minimum" : 0
+          },
+          "unitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "unitId" ]
+      },
+      "MissionFleetUnit" : {
+        "type" : "object",
+        "properties" : {
+          "aboard" : {
+            "type" : "boolean"
+          },
+          "countsAsType" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "obstacle" : {
+            "type" : "string",
+            "enum" : [ "NO_SHIP", "NOT_OFFERED", "NO_QUANTUM_DRIVE", "CARGO_UNKNOWN", "NO_CARGO", "NO_CARGO_IN_LOADOUT" ]
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/UserReferenceDto"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shipTypeName" : {
+            "type" : "string"
+          },
+          "shipTypeNameDe" : {
+            "type" : "string"
+          }
+        }
+      },
       "MissionFrequencyDto" : {
         "type" : "object",
         "properties" : {
@@ -120512,6 +123105,317 @@
           },
           "status" : {
             "type" : "string"
+          }
+        }
+      },
+      "MissionRouteContentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "contentVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "fleet" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 1
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/RouteBase"
+          }
+        },
+        "required" : [ "contentVersion", "source" ]
+      },
+      "MissionRouteCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fleet" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 1
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "routesVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "savedRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shareCode" : {
+            "type" : "string",
+            "description" : "The code; case, hyphens and spaces do not count, I and L read as 1, O as 0.",
+            "example" : "R7KQ-2M9X-PD"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/RouteBase"
+          },
+          "unitRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name", "routesVersion" ]
+      },
+      "MissionRouteDetail" : {
+        "type" : "object",
+        "properties" : {
+          "plan" : {
+            "$ref" : "#/components/schemas/TradeRoute"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/MissionRouteSummary"
+          }
+        }
+      },
+      "MissionRouteOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "routeIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "routesVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "routeIds", "routesVersion" ]
+      },
+      "MissionRouteOverview" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ships" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MissionRoutePlanRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fleet" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MissionFleetEntry"
+            },
+            "maxItems" : 10,
+            "minItems" : 1
+          },
+          "stopTimes" : {
+            "$ref" : "#/components/schemas/RouteStopTimes"
+          }
+        }
+      },
+      "MissionRouteSearchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fleet" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MissionFleetEntry"
+            },
+            "maxItems" : 10,
+            "minItems" : 1
+          },
+          "routeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "fleet" ]
+      },
+      "MissionRouteShip" : {
+        "type" : "object",
+        "properties" : {
+          "aboard" : {
+            "type" : "boolean"
+          },
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "UNIT_GONE", "SHIP_REMOVED", "SHIP_SWAPPED", "CAPACITY_CHANGED", "DRIVE_CHANGED" ]
+            },
+            "uniqueItems" : true
+          },
+          "drive" : {
+            "$ref" : "#/components/schemas/RouteShipDrive"
+          },
+          "plannedScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantumDriveId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reservedScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shipTypeName" : {
+            "type" : "string"
+          },
+          "shipTypeNameDe" : {
+            "type" : "string"
+          },
+          "startingCapital" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "unitName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MissionRouteSummary" : {
+        "type" : "object",
+        "properties" : {
+          "contentVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fleetChanged" : {
+            "type" : "boolean"
+          },
+          "fleetSelected" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "labelVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "priceChangePercent" : {
+            "type" : "number"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ships" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MissionRouteShip"
+            }
+          },
+          "snapshotAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stopTimes" : {
+            "$ref" : "#/components/schemas/RouteStopTimes"
+          },
+          "stops" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MissionRoutesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "chains" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteChain"
+            }
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "manageable" : {
+            "type" : "boolean"
+          },
+          "routes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MissionRouteSummary"
+            }
+          },
+          "routesVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "units" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MissionFleetUnit"
+            }
           }
         }
       },
@@ -121432,7 +124336,7 @@
           },
           "eventType" : {
             "type" : "string",
-            "enum" : [ "JOB_ORDER_CREATED", "JOB_ORDER_UPDATED_BY_REQUESTER", "JOB_ORDER_UPDATED_BY_RESPONSIBLE", "BANK_BOOKING_REQUEST_CREATED", "BANK_BOOKING_REQUEST_CONFIRMED", "BANK_BOOKING_REQUEST_REJECTED", "BANK_BOOKING_REQUEST_CANCELLED", "DISCORD_REGISTRATION_PENDING", "MATERIAL_EXCHANGE_INTEREST_REGISTERED", "MATERIAL_REQUEST_FULFILLMENT_SIGNALLED", "ACCOUNT_DELETION_REQUESTED", "ACCOUNT_DELETION_REQUEST_DECLINED", "ACCOUNT_DELETION_REQUEST_RESOLVED", "EXCHANGE_INSTALLATION_CONNECTED", "EXCHANGE_BULK_UNDO_APPLIED", "INVENTORY_TRANSFERRED_TO_USER", "INVENTORY_TRANSFERRED_FROM_USER", "DISCORD_REGISTRATION_DECIDED", "JOB_ORDER_CLOSED", "BANK_BOOKING_REQUEST_UPDATED_BY_REQUESTER", "BANK_ACCOUNT_RESPONSIBLE_ASSIGNED", "MISSION_RESCHEDULED", "MISSION_CANCELLED", "MISSION_DELETED", "MISSION_REMINDER_DUE", "MISSION_STARTED", "MISSION_CHECKED_IN", "MISSION_PARTICIPANT_ADDED", "MISSION_PARTICIPANT_REMOVED", "MISSION_PARTICIPANT_LEFT", "MISSION_NEVER_ENDED", "MISSION_END_RECORDED", "MISSION_RESPONSIBILITY_ASSIGNED", "MISSION_ROUTE_PLAN_CHANGED", "OPERATION_PAYOUT_MARKED", "OPERATION_PAYOUT_UNMARKED", "OPERATION_COMPLETED", "OPERATION_COMPLETED_UNOWNED", "JOB_ORDER_REASSIGNED", "JOB_ORDER_FINISHED", "JOB_ORDER_REOPENED", "JOB_ORDER_ASSIGNEE_ADDED", "JOB_ORDER_ASSIGNEE_REMOVED", "JOB_ORDER_CLAIM_WITHDRAWN", "JOB_ORDER_MATERIAL_CONTRIBUTIONS_CHANGED", "JOB_ORDER_CLARIFICATION_REQUIRED", "JOB_ORDER_PARTICIPATION_CHANGED", "JOB_ORDER_MONEY_PROVISIONED", "JOB_ORDER_MONEY_MOVED", "JOB_ORDER_MONEY_COMMITMENT_CHANGED", "JOB_ORDER_CLARIFICATION_RESOLVED", "REFINERY_ORDER_READY", "REFINERY_ORDER_CHANGED_BY_OTHER", "REFINERY_ORDER_READY_CLEARED", "MATERIAL_EXCHANGE_OFFER_UNAVAILABLE", "MATERIAL_REQUEST_UNAVAILABLE", "INVENTORY_BOOKED_OUT_BY_OTHER", "INVENTORY_POOL_CHANGED_BY_OTHER", "INVENTORY_STOCK_LEVEL_LOW", "BANK_BOOKING_REQUEST_APPROVED", "BANK_BOOKING_REQUEST_APPROVAL_REVOKED", "BANK_GRANT_CHANGED", "BANK_GRANT_REVOKED", "BANK_PAYOUT_BOOKED", "BANK_HOLDER_TRANSFER_BOOKED", "BANK_ACCOUNT_DEBITED", "BANK_FUNDS_AUTHORISED", "BANK_HOLDER_DEACTIVATED_WITH_BALANCE", "BANK_HOLDER_NOTICE_CLEARED", "ORG_LEADERSHIP_ROLE_MISMATCH", "ORG_LEADERSHIP_ROLE_MISMATCH_CLEARED", "ORG_MEMBER_DEPARTED", "HANGAR_SHIP_ASSIGNED_TO_UNIT", "HANGAR_SHIP_UNASSIGNED_FROM_UNIT", "HANGAR_SHIP_LEFT_MISSION", "HANGAR_FITTED_RESET_FOR_OWNER", "HANGAR_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN", "HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN", "HANGAR_CHANGED_BY_CATALOGUE", "HANGAR_POSSIBLE_FORMER_LOANERS", "HANGAR_LOADOUTS_LOST", "LOADOUT_ACTIVE_CLEARED_BY_PATCH", "LOADOUT_STALE_AFTER_IMPORT", "LOANER_MATRIX_REVISION_WAITING", "LOANER_MATRIX_REVISION_APPLIED", "BLUEPRINT_CHANGED_BY_ADMIN", "BLUEPRINT_PURGED_BY_ADMIN", "EXCHANGE_CLIENT_SUSPENDED", "EXCHANGE_CLIENT_ACTIVATED", "EXCHANGE_CLIENT_UPDATE_REQUIRED", "EXCHANGE_CLIENT_CAPABILITY_REMOVED", "EXCHANGE_SWITCHED_OFF", "EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_OFF", "JOB_ORDER_EXCHANGE_SWITCHED_ON", "JOB_ORDER_EXCHANGE_SWITCHED_OFF", "SUPPLY_DONATION_PLEDGED", "SUPPLY_DONATION_RECEIVED", "SUPPLY_DONATION_DECLINED", "SUPPLY_DONATION_WITHDRAWN", "SUPPLY_NEED_ORDER_COVERED", "SUPPLY_NEED_CLOSED", "PURCHASING_NEED_RELEASED", "PURCHASING_NEED_CLOSED", "PURCHASING_DELIVERY_RECORDED", "PURCHASING_DELIVERY_DECIDED", "PURCHASING_SETTLEMENT_OVERDUE", "PURCHASING_PAUSED", "PURCHASING_RESUMED", "PURCHASING_DELEGATE_APPOINTED", "PURCHASING_DELEGATE_REVOKED", "USER_ROLE_CHANGED" ]
+            "enum" : [ "JOB_ORDER_CREATED", "JOB_ORDER_UPDATED_BY_REQUESTER", "JOB_ORDER_UPDATED_BY_RESPONSIBLE", "BANK_BOOKING_REQUEST_CREATED", "BANK_BOOKING_REQUEST_CONFIRMED", "BANK_BOOKING_REQUEST_REJECTED", "BANK_BOOKING_REQUEST_CANCELLED", "DISCORD_REGISTRATION_PENDING", "MATERIAL_EXCHANGE_INTEREST_REGISTERED", "MATERIAL_REQUEST_FULFILLMENT_SIGNALLED", "ACCOUNT_DELETION_REQUESTED", "ACCOUNT_DELETION_REQUEST_DECLINED", "ACCOUNT_DELETION_REQUEST_RESOLVED", "EXCHANGE_INSTALLATION_CONNECTED", "EXCHANGE_BULK_UNDO_APPLIED", "INVENTORY_TRANSFERRED_TO_USER", "INVENTORY_TRANSFERRED_FROM_USER", "DISCORD_REGISTRATION_DECIDED", "JOB_ORDER_CLOSED", "BANK_BOOKING_REQUEST_UPDATED_BY_REQUESTER", "BANK_ACCOUNT_RESPONSIBLE_ASSIGNED", "MISSION_RESCHEDULED", "MISSION_CANCELLED", "MISSION_DELETED", "MISSION_REMINDER_DUE", "MISSION_STARTED", "MISSION_CHECKED_IN", "MISSION_PARTICIPANT_ADDED", "MISSION_PARTICIPANT_REMOVED", "MISSION_PARTICIPANT_LEFT", "MISSION_NEVER_ENDED", "MISSION_END_RECORDED", "MISSION_RESPONSIBILITY_ASSIGNED", "MISSION_ROUTE_PLAN_CHANGED", "MISSION_ROUTE_PLAN_CLEARED", "OPERATION_PAYOUT_MARKED", "OPERATION_PAYOUT_UNMARKED", "OPERATION_COMPLETED", "OPERATION_COMPLETED_UNOWNED", "JOB_ORDER_REASSIGNED", "JOB_ORDER_FINISHED", "JOB_ORDER_REOPENED", "JOB_ORDER_ASSIGNEE_ADDED", "JOB_ORDER_ASSIGNEE_REMOVED", "JOB_ORDER_CLAIM_WITHDRAWN", "JOB_ORDER_MATERIAL_CONTRIBUTIONS_CHANGED", "JOB_ORDER_CLARIFICATION_REQUIRED", "JOB_ORDER_PARTICIPATION_CHANGED", "JOB_ORDER_MONEY_PROVISIONED", "JOB_ORDER_MONEY_MOVED", "JOB_ORDER_MONEY_COMMITMENT_CHANGED", "JOB_ORDER_CLARIFICATION_RESOLVED", "REFINERY_ORDER_READY", "REFINERY_ORDER_CHANGED_BY_OTHER", "REFINERY_ORDER_READY_CLEARED", "MATERIAL_EXCHANGE_OFFER_UNAVAILABLE", "MATERIAL_REQUEST_UNAVAILABLE", "INVENTORY_BOOKED_OUT_BY_OTHER", "INVENTORY_POOL_CHANGED_BY_OTHER", "INVENTORY_STOCK_LEVEL_LOW", "BANK_BOOKING_REQUEST_APPROVED", "BANK_BOOKING_REQUEST_APPROVAL_REVOKED", "BANK_GRANT_CHANGED", "BANK_GRANT_REVOKED", "BANK_PAYOUT_BOOKED", "BANK_HOLDER_TRANSFER_BOOKED", "BANK_ACCOUNT_DEBITED", "BANK_FUNDS_AUTHORISED", "BANK_HOLDER_DEACTIVATED_WITH_BALANCE", "BANK_HOLDER_NOTICE_CLEARED", "ORG_LEADERSHIP_ROLE_MISMATCH", "ORG_LEADERSHIP_ROLE_MISMATCH_CLEARED", "ORG_MEMBER_DEPARTED", "HANGAR_SHIP_ASSIGNED_TO_UNIT", "HANGAR_SHIP_UNASSIGNED_FROM_UNIT", "HANGAR_SHIP_LEFT_MISSION", "HANGAR_FITTED_RESET_FOR_OWNER", "HANGAR_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN", "HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN", "HANGAR_CHANGED_BY_CATALOGUE", "HANGAR_POSSIBLE_FORMER_LOANERS", "HANGAR_LOADOUTS_LOST", "LOADOUT_ACTIVE_CLEARED_BY_PATCH", "LOADOUT_STALE_AFTER_IMPORT", "LOANER_MATRIX_REVISION_WAITING", "LOANER_MATRIX_REVISION_APPLIED", "BLUEPRINT_CHANGED_BY_ADMIN", "BLUEPRINT_PURGED_BY_ADMIN", "EXCHANGE_CLIENT_SUSPENDED", "EXCHANGE_CLIENT_ACTIVATED", "EXCHANGE_CLIENT_UPDATE_REQUIRED", "EXCHANGE_CLIENT_CAPABILITY_REMOVED", "EXCHANGE_SWITCHED_OFF", "EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_OFF", "JOB_ORDER_EXCHANGE_SWITCHED_ON", "JOB_ORDER_EXCHANGE_SWITCHED_OFF", "SUPPLY_DONATION_PLEDGED", "SUPPLY_DONATION_RECEIVED", "SUPPLY_DONATION_DECLINED", "SUPPLY_DONATION_WITHDRAWN", "SUPPLY_NEED_ORDER_COVERED", "SUPPLY_NEED_CLOSED", "PURCHASING_NEED_RELEASED", "PURCHASING_NEED_CLOSED", "PURCHASING_DELIVERY_RECORDED", "PURCHASING_DELIVERY_DECIDED", "PURCHASING_SETTLEMENT_OVERDUE", "PURCHASING_PAUSED", "PURCHASING_RESUMED", "PURCHASING_DELEGATE_APPOINTED", "PURCHASING_DELEGATE_REVOKED", "USER_ROLE_CHANGED" ]
           },
           "excludeActor" : {
             "type" : "boolean"
@@ -121527,7 +124431,7 @@
           },
           "eventType" : {
             "type" : "string",
-            "enum" : [ "JOB_ORDER_CREATED", "JOB_ORDER_UPDATED_BY_REQUESTER", "JOB_ORDER_UPDATED_BY_RESPONSIBLE", "BANK_BOOKING_REQUEST_CREATED", "BANK_BOOKING_REQUEST_CONFIRMED", "BANK_BOOKING_REQUEST_REJECTED", "BANK_BOOKING_REQUEST_CANCELLED", "DISCORD_REGISTRATION_PENDING", "MATERIAL_EXCHANGE_INTEREST_REGISTERED", "MATERIAL_REQUEST_FULFILLMENT_SIGNALLED", "ACCOUNT_DELETION_REQUESTED", "ACCOUNT_DELETION_REQUEST_DECLINED", "ACCOUNT_DELETION_REQUEST_RESOLVED", "EXCHANGE_INSTALLATION_CONNECTED", "EXCHANGE_BULK_UNDO_APPLIED", "INVENTORY_TRANSFERRED_TO_USER", "INVENTORY_TRANSFERRED_FROM_USER", "DISCORD_REGISTRATION_DECIDED", "JOB_ORDER_CLOSED", "BANK_BOOKING_REQUEST_UPDATED_BY_REQUESTER", "BANK_ACCOUNT_RESPONSIBLE_ASSIGNED", "MISSION_RESCHEDULED", "MISSION_CANCELLED", "MISSION_DELETED", "MISSION_REMINDER_DUE", "MISSION_STARTED", "MISSION_CHECKED_IN", "MISSION_PARTICIPANT_ADDED", "MISSION_PARTICIPANT_REMOVED", "MISSION_PARTICIPANT_LEFT", "MISSION_NEVER_ENDED", "MISSION_END_RECORDED", "MISSION_RESPONSIBILITY_ASSIGNED", "MISSION_ROUTE_PLAN_CHANGED", "OPERATION_PAYOUT_MARKED", "OPERATION_PAYOUT_UNMARKED", "OPERATION_COMPLETED", "OPERATION_COMPLETED_UNOWNED", "JOB_ORDER_REASSIGNED", "JOB_ORDER_FINISHED", "JOB_ORDER_REOPENED", "JOB_ORDER_ASSIGNEE_ADDED", "JOB_ORDER_ASSIGNEE_REMOVED", "JOB_ORDER_CLAIM_WITHDRAWN", "JOB_ORDER_MATERIAL_CONTRIBUTIONS_CHANGED", "JOB_ORDER_CLARIFICATION_REQUIRED", "JOB_ORDER_PARTICIPATION_CHANGED", "JOB_ORDER_MONEY_PROVISIONED", "JOB_ORDER_MONEY_MOVED", "JOB_ORDER_MONEY_COMMITMENT_CHANGED", "JOB_ORDER_CLARIFICATION_RESOLVED", "REFINERY_ORDER_READY", "REFINERY_ORDER_CHANGED_BY_OTHER", "REFINERY_ORDER_READY_CLEARED", "MATERIAL_EXCHANGE_OFFER_UNAVAILABLE", "MATERIAL_REQUEST_UNAVAILABLE", "INVENTORY_BOOKED_OUT_BY_OTHER", "INVENTORY_POOL_CHANGED_BY_OTHER", "INVENTORY_STOCK_LEVEL_LOW", "BANK_BOOKING_REQUEST_APPROVED", "BANK_BOOKING_REQUEST_APPROVAL_REVOKED", "BANK_GRANT_CHANGED", "BANK_GRANT_REVOKED", "BANK_PAYOUT_BOOKED", "BANK_HOLDER_TRANSFER_BOOKED", "BANK_ACCOUNT_DEBITED", "BANK_FUNDS_AUTHORISED", "BANK_HOLDER_DEACTIVATED_WITH_BALANCE", "BANK_HOLDER_NOTICE_CLEARED", "ORG_LEADERSHIP_ROLE_MISMATCH", "ORG_LEADERSHIP_ROLE_MISMATCH_CLEARED", "ORG_MEMBER_DEPARTED", "HANGAR_SHIP_ASSIGNED_TO_UNIT", "HANGAR_SHIP_UNASSIGNED_FROM_UNIT", "HANGAR_SHIP_LEFT_MISSION", "HANGAR_FITTED_RESET_FOR_OWNER", "HANGAR_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN", "HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN", "HANGAR_CHANGED_BY_CATALOGUE", "HANGAR_POSSIBLE_FORMER_LOANERS", "HANGAR_LOADOUTS_LOST", "LOADOUT_ACTIVE_CLEARED_BY_PATCH", "LOADOUT_STALE_AFTER_IMPORT", "LOANER_MATRIX_REVISION_WAITING", "LOANER_MATRIX_REVISION_APPLIED", "BLUEPRINT_CHANGED_BY_ADMIN", "BLUEPRINT_PURGED_BY_ADMIN", "EXCHANGE_CLIENT_SUSPENDED", "EXCHANGE_CLIENT_ACTIVATED", "EXCHANGE_CLIENT_UPDATE_REQUIRED", "EXCHANGE_CLIENT_CAPABILITY_REMOVED", "EXCHANGE_SWITCHED_OFF", "EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_OFF", "JOB_ORDER_EXCHANGE_SWITCHED_ON", "JOB_ORDER_EXCHANGE_SWITCHED_OFF", "SUPPLY_DONATION_PLEDGED", "SUPPLY_DONATION_RECEIVED", "SUPPLY_DONATION_DECLINED", "SUPPLY_DONATION_WITHDRAWN", "SUPPLY_NEED_ORDER_COVERED", "SUPPLY_NEED_CLOSED", "PURCHASING_NEED_RELEASED", "PURCHASING_NEED_CLOSED", "PURCHASING_DELIVERY_RECORDED", "PURCHASING_DELIVERY_DECIDED", "PURCHASING_SETTLEMENT_OVERDUE", "PURCHASING_PAUSED", "PURCHASING_RESUMED", "PURCHASING_DELEGATE_APPOINTED", "PURCHASING_DELEGATE_REVOKED", "USER_ROLE_CHANGED" ]
+            "enum" : [ "JOB_ORDER_CREATED", "JOB_ORDER_UPDATED_BY_REQUESTER", "JOB_ORDER_UPDATED_BY_RESPONSIBLE", "BANK_BOOKING_REQUEST_CREATED", "BANK_BOOKING_REQUEST_CONFIRMED", "BANK_BOOKING_REQUEST_REJECTED", "BANK_BOOKING_REQUEST_CANCELLED", "DISCORD_REGISTRATION_PENDING", "MATERIAL_EXCHANGE_INTEREST_REGISTERED", "MATERIAL_REQUEST_FULFILLMENT_SIGNALLED", "ACCOUNT_DELETION_REQUESTED", "ACCOUNT_DELETION_REQUEST_DECLINED", "ACCOUNT_DELETION_REQUEST_RESOLVED", "EXCHANGE_INSTALLATION_CONNECTED", "EXCHANGE_BULK_UNDO_APPLIED", "INVENTORY_TRANSFERRED_TO_USER", "INVENTORY_TRANSFERRED_FROM_USER", "DISCORD_REGISTRATION_DECIDED", "JOB_ORDER_CLOSED", "BANK_BOOKING_REQUEST_UPDATED_BY_REQUESTER", "BANK_ACCOUNT_RESPONSIBLE_ASSIGNED", "MISSION_RESCHEDULED", "MISSION_CANCELLED", "MISSION_DELETED", "MISSION_REMINDER_DUE", "MISSION_STARTED", "MISSION_CHECKED_IN", "MISSION_PARTICIPANT_ADDED", "MISSION_PARTICIPANT_REMOVED", "MISSION_PARTICIPANT_LEFT", "MISSION_NEVER_ENDED", "MISSION_END_RECORDED", "MISSION_RESPONSIBILITY_ASSIGNED", "MISSION_ROUTE_PLAN_CHANGED", "MISSION_ROUTE_PLAN_CLEARED", "OPERATION_PAYOUT_MARKED", "OPERATION_PAYOUT_UNMARKED", "OPERATION_COMPLETED", "OPERATION_COMPLETED_UNOWNED", "JOB_ORDER_REASSIGNED", "JOB_ORDER_FINISHED", "JOB_ORDER_REOPENED", "JOB_ORDER_ASSIGNEE_ADDED", "JOB_ORDER_ASSIGNEE_REMOVED", "JOB_ORDER_CLAIM_WITHDRAWN", "JOB_ORDER_MATERIAL_CONTRIBUTIONS_CHANGED", "JOB_ORDER_CLARIFICATION_REQUIRED", "JOB_ORDER_PARTICIPATION_CHANGED", "JOB_ORDER_MONEY_PROVISIONED", "JOB_ORDER_MONEY_MOVED", "JOB_ORDER_MONEY_COMMITMENT_CHANGED", "JOB_ORDER_CLARIFICATION_RESOLVED", "REFINERY_ORDER_READY", "REFINERY_ORDER_CHANGED_BY_OTHER", "REFINERY_ORDER_READY_CLEARED", "MATERIAL_EXCHANGE_OFFER_UNAVAILABLE", "MATERIAL_REQUEST_UNAVAILABLE", "INVENTORY_BOOKED_OUT_BY_OTHER", "INVENTORY_POOL_CHANGED_BY_OTHER", "INVENTORY_STOCK_LEVEL_LOW", "BANK_BOOKING_REQUEST_APPROVED", "BANK_BOOKING_REQUEST_APPROVAL_REVOKED", "BANK_GRANT_CHANGED", "BANK_GRANT_REVOKED", "BANK_PAYOUT_BOOKED", "BANK_HOLDER_TRANSFER_BOOKED", "BANK_ACCOUNT_DEBITED", "BANK_FUNDS_AUTHORISED", "BANK_HOLDER_DEACTIVATED_WITH_BALANCE", "BANK_HOLDER_NOTICE_CLEARED", "ORG_LEADERSHIP_ROLE_MISMATCH", "ORG_LEADERSHIP_ROLE_MISMATCH_CLEARED", "ORG_MEMBER_DEPARTED", "HANGAR_SHIP_ASSIGNED_TO_UNIT", "HANGAR_SHIP_UNASSIGNED_FROM_UNIT", "HANGAR_SHIP_LEFT_MISSION", "HANGAR_FITTED_RESET_FOR_OWNER", "HANGAR_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN", "HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN", "HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN", "HANGAR_CHANGED_BY_CATALOGUE", "HANGAR_POSSIBLE_FORMER_LOANERS", "HANGAR_LOADOUTS_LOST", "LOADOUT_ACTIVE_CLEARED_BY_PATCH", "LOADOUT_STALE_AFTER_IMPORT", "LOANER_MATRIX_REVISION_WAITING", "LOANER_MATRIX_REVISION_APPLIED", "BLUEPRINT_CHANGED_BY_ADMIN", "BLUEPRINT_PURGED_BY_ADMIN", "EXCHANGE_CLIENT_SUSPENDED", "EXCHANGE_CLIENT_ACTIVATED", "EXCHANGE_CLIENT_UPDATE_REQUIRED", "EXCHANGE_CLIENT_CAPABILITY_REMOVED", "EXCHANGE_SWITCHED_OFF", "EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_ON", "BANK_EXCHANGE_SWITCHED_OFF", "JOB_ORDER_EXCHANGE_SWITCHED_ON", "JOB_ORDER_EXCHANGE_SWITCHED_OFF", "SUPPLY_DONATION_PLEDGED", "SUPPLY_DONATION_RECEIVED", "SUPPLY_DONATION_DECLINED", "SUPPLY_DONATION_WITHDRAWN", "SUPPLY_NEED_ORDER_COVERED", "SUPPLY_NEED_CLOSED", "PURCHASING_NEED_RELEASED", "PURCHASING_NEED_CLOSED", "PURCHASING_DELIVERY_RECORDED", "PURCHASING_DELIVERY_DECIDED", "PURCHASING_SETTLEMENT_OVERDUE", "PURCHASING_PAUSED", "PURCHASING_RESUMED", "PURCHASING_DELEGATE_APPOINTED", "PURCHASING_DELEGATE_REVOKED", "USER_ROLE_CHANGED" ]
           },
           "excludeActor" : {
             "type" : "boolean"
@@ -121750,6 +124654,24 @@
           },
           "totalSum" : {
             "type" : "number"
+          }
+        }
+      },
+      "OperationMissionRoutesDto" : {
+        "type" : "object",
+        "properties" : {
+          "missionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "missionName" : {
+            "type" : "string"
+          },
+          "routes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MissionRouteOverview"
+            }
           }
         }
       },
@@ -122428,9 +125350,8 @@
       "OwnShipChoice" : {
         "type" : "object",
         "properties" : {
-          "drive" : {
-            "type" : "string",
-            "enum" : [ "KNOWN", "ESTIMATED", "UNKNOWN" ]
+          "defaultOutfit" : {
+            "$ref" : "#/components/schemas/ShipOutfitChoice"
           },
           "id" : {
             "type" : "string",
@@ -122445,16 +125366,8 @@
           "name" : {
             "type" : "string"
           },
-          "refusal" : {
-            "type" : "string",
-            "enum" : [ "CARGO_UNKNOWN", "NO_CARGO", "NO_CARGO_IN_LOADOUT" ]
-          },
-          "scu" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "scuEstimated" : {
-            "type" : "boolean"
+          "outfit" : {
+            "$ref" : "#/components/schemas/ShipOutfitChoice"
           },
           "shipTypeId" : {
             "type" : "string",
@@ -126582,7 +129495,7 @@
           "code" : {
             "type" : "string",
             "description" : "The stable reason, one of the values in x-problem-codes (the ProblemCode registry, REQ-API-019). The exchange operations under /api/v1/exchange answer the codes of the frozen exchange contract instead (ExchangeProblemException). The list grows; a client treats an unknown code by its status.",
-            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
+            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_FLEET_CHANGED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
           },
           "correlationId" : {
             "type" : "string",
@@ -127073,6 +129986,20 @@
           }
         }
       },
+      "RatingLimits" : {
+        "type" : "object",
+        "properties" : {
+          "least" : {
+            "type" : "number"
+          },
+          "most" : {
+            "type" : "number"
+          },
+          "step" : {
+            "type" : "number"
+          }
+        }
+      },
       "RatingObject" : {
         "type" : "object",
         "properties" : {
@@ -127098,6 +130025,23 @@
           }
         },
         "required" : [ "scale" ]
+      },
+      "RatingRule" : {
+        "type" : "object",
+        "properties" : {
+          "halfLifeHours" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "minimumMembers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scale" : {
+            "type" : "string",
+            "enum" : [ "DANGER", "BUGS", "AVAILABILITY" ]
+          }
+        }
       },
       "RatingShare" : {
         "type" : "object",
@@ -128813,6 +131757,31 @@
         },
         "required" : [ "edit" ]
       },
+      "RouteChain" : {
+        "type" : "object",
+        "properties" : {
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
+            }
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "transfers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Transfer"
+            }
+          },
+          "unitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "RouteChoicesResponse" : {
         "type" : "object",
         "properties" : {
@@ -128974,7 +131943,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "SEARCH", "REPLAN", "OPTIMISE", "CANDIDATES", "ALTERNATIVES" ]
+            "enum" : [ "SEARCH", "REPLAN", "OPTIMISE", "CANDIDATES", "ALTERNATIVES", "CHECK" ]
           },
           "request" : {
             "$ref" : "#/components/schemas/RouteRequest"
@@ -129240,6 +132209,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "stopTimes" : {
+            "$ref" : "#/components/schemas/RouteStopTimes"
+          },
           "timeLimitMinutes" : {
             "type" : "integer",
             "format" : "int32",
@@ -129360,6 +132332,17 @@
           }
         },
         "required" : [ "containerSizes" ]
+      },
+      "RouteStopTimes" : {
+        "type" : "object",
+        "properties" : {
+          "convoySurcharges" : {
+            "$ref" : "#/components/schemas/KindMinutes"
+          },
+          "stopOverheads" : {
+            "$ref" : "#/components/schemas/KindMinutes"
+          }
+        }
       },
       "RouteTakenTrade" : {
         "type" : "object",
@@ -129936,6 +132919,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "sharedAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -130169,6 +133156,9 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "outfit" : {
+            "$ref" : "#/components/schemas/ShipOutfitChoice"
           }
         }
       },
@@ -130348,6 +133338,26 @@
           "value" : {
             "type" : "string",
             "enum" : [ "PLEDGE", "IN_GAME", "UNKNOWN", "LOANER" ]
+          }
+        }
+      },
+      "ShipOutfitChoice" : {
+        "type" : "object",
+        "properties" : {
+          "drive" : {
+            "type" : "string",
+            "enum" : [ "KNOWN", "ESTIMATED", "UNKNOWN" ]
+          },
+          "refusal" : {
+            "type" : "string",
+            "enum" : [ "CARGO_UNKNOWN", "NO_CARGO", "NO_CARGO_IN_LOADOUT" ]
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scuEstimated" : {
+            "type" : "boolean"
           }
         }
       },
@@ -131941,6 +134951,18 @@
             "items" : {
               "$ref" : "#/components/schemas/RatingAggregate"
             }
+          },
+          "reportable" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RatingObject"
+            }
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RatingRule"
+            }
           }
         }
       },
@@ -133159,6 +136181,10 @@
           "candidates" : {
             "$ref" : "#/components/schemas/TradeRouteCandidates"
           },
+          "dataAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "dataVersion" : {
             "type" : "string"
           },
@@ -133167,7 +136193,7 @@
           },
           "refusal" : {
             "type" : "string",
-            "enum" : [ "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD" ]
+            "enum" : [ "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_FLEET_CHANGED" ]
           },
           "routes" : {
             "type" : "array",
@@ -133527,6 +136553,25 @@
           }
         }
       },
+      "Transfer" : {
+        "type" : "object",
+        "properties" : {
+          "fromTerminalName" : {
+            "type" : "string"
+          },
+          "metres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "toTerminalName" : {
+            "type" : "string"
+          }
+        }
+      },
       "TriggerPatchChangeRequest" : {
         "type" : "object",
         "properties" : {
@@ -133659,6 +136704,120 @@
           "reason" : {
             "type" : "string",
             "enum" : [ "TRUST_CONCERN", "BUDGET", "INCIDENT", "OTHER" ]
+          }
+        }
+      },
+      "UnitRouteCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "owningOrgUnitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "savedRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/RouteBase"
+          }
+        },
+        "required" : [ "name", "owningOrgUnitId" ]
+      },
+      "UnitRouteOpened" : {
+        "type" : "object",
+        "properties" : {
+          "job" : {
+            "$ref" : "#/components/schemas/RouteJob"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/UnitRouteSummary"
+          }
+        }
+      },
+      "UnitRouteSummary" : {
+        "type" : "object",
+        "properties" : {
+          "contentVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contributorName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "labelVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "manageable" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "own" : {
+            "type" : "boolean"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ships" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "snapshotAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stops" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "$ref" : "#/components/schemas/OrgUnitReferenceDto"
+          }
+        }
+      },
+      "UnitRouteTarget" : {
+        "type" : "object",
+        "properties" : {
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "routes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unit" : {
+            "$ref" : "#/components/schemas/OrgUnitReferenceDto"
           }
         }
       },

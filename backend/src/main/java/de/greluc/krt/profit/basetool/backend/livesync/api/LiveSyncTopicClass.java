@@ -106,6 +106,12 @@ public enum LiveSyncTopicClass {
    */
   MISSION("mission", true, "mission"),
 
+  /**
+   * An operation's detail page, keyed by the operation's id; the backend pokes {@code missions}
+   * when the trade routes of one of its missions changed (REQ-TRADE-185).
+   */
+  OPERATION("operation", true, "operation"),
+
   /** Global Materialbörse room; the backend pokes {@code board} when a book-out changed offers. */
   MATERIALBOARD("materialboard", false, "materialboard"),
 
@@ -151,6 +157,9 @@ public enum LiveSyncTopicClass {
 
   /** A member's own state in the route tool, keyed by the member's id (REQ-TRADE-183). */
   TRADE_ROUTES_OWN("traderoutes", true, "traderoutes_own"),
+
+  /** An org unit's route list, keyed by the unit's id (REQ-TRADE-184). */
+  TRADE_ROUTES_UNIT("traderoutes-unit", true, "traderoutes_unit"),
 
   /** Global route-data room; the backend pokes {@code data} for a new data version. */
   TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data");
@@ -242,7 +251,8 @@ public enum LiveSyncTopicClass {
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case MISSION_TEMPLATES -> Set.of("list");
-      case MISSION -> Set.of("crew", "finance");
+      case MISSION -> Set.of("crew", "finance", "routes");
+      case OPERATION -> Set.of("missions");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");
       case REFINERY_ORDER -> Set.of("order", "store", "deleted");
@@ -252,6 +262,7 @@ public enum LiveSyncTopicClass {
       case ADMIN_DASHBOARD -> ADMIN_DASHBOARD_SECTIONS;
       case PATCH_CHANGE -> Set.of("history");
       case TRADE_ROUTES_OWN -> TRADE_ROUTES_OWN_SECTIONS;
+      case TRADE_ROUTES_UNIT -> Set.of("list");
       case TRADE_ROUTES_DATA -> Set.of("data");
     };
   }

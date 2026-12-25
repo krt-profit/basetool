@@ -92,11 +92,26 @@ function open(job, long, now) {
         long ? ` · ${routeText('status.long', request?.maxStops ?? 0)}` : ''
     }</span><progress class="route-progress" max="${deadlineSeconds}" value="${seconds}" aria-label="${routeText(
         'status.progress',
-    )}"></progress><span class="text-muted">${seconds} s / ${deadlineSeconds} s${
-        improvements > 0 ? ` · ${countText('status.improvements', improvements)}` : ''
-    }</span><button type="button" class="btn btn-ghost" data-route-stop>${routeText(
+    )}"></progress><span class="text-muted" aria-hidden="true">${seconds} s / ${deadlineSeconds} s</span>${
+        improvements > 0
+            ? krtHtml`<span class="text-muted">${countText('status.improvements', improvements)}</span>`
+            : ''
+    }<button type="button" class="btn btn-ghost" data-route-stop>${routeText(
         'status.stop',
     )}</button>`;
+}
+
+/**
+ * Renders that something is asked for.
+ *
+ * @param {string} key the name of the text
+ * @returns {{ tint: 'info', markup: KrtHtml }} the line
+ */
+export function workingStatus(key) {
+    return {
+        tint: 'info',
+        markup: krtHtml`<span class="krt-spinner" aria-hidden="true"></span><span>${routeText(key)}</span>`,
+    };
 }
 
 /**
@@ -110,7 +125,7 @@ function open(job, long, now) {
 export function jobStatus(job, shortSearchStops, now) {
     const long = isLong(job, shortSearchStops);
     if (!isEnded(job)) return { tint: 'info', markup: open(job, long, now) };
-    const { status, result, createdAt, deadlineSeconds = 0 } = job;
+    const { status, result, deadlineSeconds = 0 } = job;
     if (status === 'ABORTED' || status === 'DISCARDED') {
         return {
             tint: 'danger',
@@ -132,30 +147,58 @@ export function jobStatus(job, shortSearchStops, now) {
         markup: krtHtml`<span>${[
             end,
             countText('status.routes', routes) + (long ? ` (${routeText('status.longDone')})` : ''),
-            routeText('status.data', time(createdAt)),
+            routeText('status.data', dataTime(result)),
         ].join(' · ')}</span>`,
     };
+}
+
+/**
+ * Says when the prices of a result were last synced (REQ-TRADE-008).
+ *
+ * @param {{ dataAt?: string } | null | undefined} result the result
+ * @returns {string} the time, or that nobody knows it
+ */
+function dataTime(result) {
+    return result?.dataAt ? time(result.dataAt) : routeText('data.unknown');
 }
 
 /**
  * Renders the state of an opened stored route (REQ-TRADE-109).
  *
  * @param {RouteJob} job the ended job that planned its cargo anew
- * @param {'saved' | 'shared'} source the kind of stored route
+ * @param {'saved' | 'unit' | 'mission' | 'shared'} source the kind of stored route
  * @returns {{ tint: 'success' | 'warning', markup: KrtHtml }} the line
  */
-export function openedStatus({ result, createdAt }, source) {
+export function openedStatus({ result }, source) {
     const stops = result?.routes?.[0]?.stops?.length ?? 0;
     const computed = result?.deviations?.computable !== false;
     return {
         tint: computed ? 'success' : 'warning',
         markup: krtHtml`<span>${[
             computed ? routeText('opened.planned', stops) : routeText('opened.stored', stops),
-            routeText('status.data', time(createdAt)),
+            routeText('status.data', dataTime(result)),
             routeText(`opened.${source}`),
         ].join(' · ')}</span>`,
     };
 }
+
+/**
+ * Says why a job did not start.
+ *
+ * @param {JobRefusal} refusal the refusal
+ * @param {number} shortSearchStops the most stops of a short search
+ * @returns {string} the reason
+ */
+export function refusalText({ code, message, retryAfter }, shortSearchStops) {
+    const wait = retryAfter === null ? '' : ` ${routeText('status.again', retryAfter)}`;
+    return code === LONG_SLOT_FULL
+        ? `${routeText('status.longFull')}${wait} ${routeText(
+              'status.longFull.short',
+              shortSearchStops,
+          )}`
+        : `${message ?? routeText('status.failed')}${wait}`;
+}
+
 /**
  * Renders why a job did not start.
  *
@@ -163,16 +206,8 @@ export function openedStatus({ result, createdAt }, source) {
  * @param {number} shortSearchStops the most stops of a short search
  * @returns {KrtHtml} the reason with a button to try again
  */
-export function refusalStatus({ code, message, retryAfter }, shortSearchStops) {
-    const wait = retryAfter === null ? '' : ` ${routeText('status.again', retryAfter)}`;
-    const text =
-        code === LONG_SLOT_FULL
-            ? `${routeText('status.longFull')}${wait} ${routeText(
-                  'status.longFull.short',
-                  shortSearchStops,
-              )}`
-            : `${message ?? routeText('status.failed')}${wait}`;
-    return krtHtml`<span>${text}</span><button type="button" class="btn btn-ghost" data-route-retry>${routeText(
+export function refusalStatus(refusal, shortSearchStops) {
+    return krtHtml`<span>${refusalText(refusal, shortSearchStops)}</span><button type="button" class="btn btn-ghost" data-route-retry>${routeText(
         'retry',
     )}</button>`;
 }

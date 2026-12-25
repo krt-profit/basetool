@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -38,6 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param kind what is computed
  * @param dataVersion the data it is computed on
+ * @param pricesSyncedAt the time the result names for that data
  * @param alternatives how many routes a search shows beside the best one
  * @param query the engine's query
  * @param drives the different drives that fly
@@ -48,6 +50,7 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteFingerprint(
     @NotNull RouteJobKind kind,
     @NotNull String dataVersion,
+    @Nullable Instant pricesSyncedAt,
     int alternatives,
     @NotNull RouteQuery query,
     @NotNull @Unmodifiable Set<QuantumDrive> drives,
@@ -79,6 +82,7 @@ public record RouteFingerprint(
     return new RouteFingerprint(
         kind,
         request.data().version(),
+        request.data().pricesSyncedAt(),
         alternatives,
         request.query(),
         Set.copyOf(travel.drives()),

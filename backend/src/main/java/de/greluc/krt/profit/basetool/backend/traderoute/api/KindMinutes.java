@@ -17,10 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal;
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import jakarta.persistence.Embeddable;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -45,10 +43,10 @@ public record KindMinutes(
     @Nullable @Min(0) @Max(MAX) Integer other) {
 
   /** The longest time a kind of place may take, two hours. */
-  static final int MAX = 120;
+  public static final int MAX = 120;
 
   /** No value for any kind. */
-  static final KindMinutes NONE = new KindMinutes(null, null, null, null);
+  public static final KindMinutes NONE = new KindMinutes(null, null, null, null);
 
   /**
    * Fills the absent values.
@@ -57,7 +55,7 @@ public record KindMinutes(
    * @return the own values, and the default of every kind without one
    */
   @NotNull
-  KindMinutes orElse(@NotNull KindMinutes defaults) {
+  public KindMinutes orElse(@NotNull KindMinutes defaults) {
     return new KindMinutes(
         spaceStation == null ? defaults.spaceStation : spaceStation,
         outpost == null ? defaults.outpost : outpost,
@@ -66,18 +64,12 @@ public record KindMinutes(
   }
 
   /**
-   * Joins these overheads with the surcharges of further ships. Both hold a value for every kind.
+   * Lists the minutes by kind. Every kind must have a value.
    *
-   * @param convoySurcharges the surcharges
-   * @return the times the engine computes with
+   * @return the minutes
    */
   @NotNull
-  StopOverheads with(@NotNull KindMinutes convoySurcharges) {
-    return new StopOverheads(byKind(), convoySurcharges.byKind());
-  }
-
-  @NotNull
-  Map<LocationKind, Integer> byKind() {
+  public Map<LocationKind, Integer> byKind() {
     Map<LocationKind, Integer> minutes = new EnumMap<>(LocationKind.class);
     for (LocationKind kind : LocationKind.values()) {
       minutes.put(kind, of(kind));

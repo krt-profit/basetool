@@ -644,6 +644,7 @@ public class MissionService implements MissionCommands {
     final Set<UUID> deletedParticipants = notificationPublisher.visibleParticipantUserIds(mission);
 
     missionDeletionObserver.beforeMissionDelete(missionId);
+    notificationPublisher.withdrawing(mission);
 
     mission.detachSubMissions();
 

@@ -552,6 +552,10 @@ public class NavigationRegistry {
             .gate(ROUTE_TOOL_GATE)
             .testId("nav-trade-route-list")
             .with(PALETTE_ONLY),
+        of("traderoutes.ratings", "/trade-routes/ratings", "nav.traderoutes.ratings")
+            .keywords("palette.keywords.traderouteRatings")
+            .gate(ROUTE_TOOL_GATE)
+            .testId("nav-trade-route-ratings"),
         of("materialboerse.board", "/materialboerse", "nav.materialboerse")
             .keywords("palette.keywords.materialboerse")
             .testId("nav-materialboerse")

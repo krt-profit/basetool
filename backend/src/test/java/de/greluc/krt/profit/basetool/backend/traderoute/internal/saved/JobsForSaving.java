@@ -64,13 +64,23 @@ public final class JobsForSaving {
       RouteRequest request,
       List<RouteJobShip> ships) {
     return new RouteBase(
-        ended(jobs, owner, TradeRouteResult.ofRoutes(DATA_VERSION, List.of(route)), request, ships),
+        ended(
+            jobs,
+            owner,
+            TradeRouteResult.ofRoutes(DATA_VERSION, Instant.EPOCH, List.of(route)),
+            request,
+            ships),
         0);
   }
 
   /** Starts a job that finds why there is no route and waits for its end. */
   public static UUID refused(RouteJobs jobs, JobOwner owner, TradeRouteProblemCode refusal) {
-    return ended(jobs, owner, TradeRouteResult.refused(DATA_VERSION, refusal), REQUEST, SHIPS);
+    return ended(
+        jobs,
+        owner,
+        TradeRouteResult.refused(DATA_VERSION, Instant.EPOCH, refusal),
+        REQUEST,
+        SHIPS);
   }
 
   /** Starts an edit step that keeps a slot of its lane until it is let go. */
@@ -89,7 +99,9 @@ public final class JobsForSaving {
                 Thread.onSpinWait();
               }
               return new RouteWork.Outcome(
-                  TradeRouteResult.ofRoutes(DATA_VERSION, List.of()), true, Instant.MAX);
+                  TradeRouteResult.ofRoutes(DATA_VERSION, Instant.EPOCH, List.of()),
+                  true,
+                  Instant.MAX);
             }),
         owner);
   }

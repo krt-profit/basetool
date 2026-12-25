@@ -239,6 +239,12 @@ public enum NotificationEventType {
   MISSION_ROUTE_PLAN_CHANGED,
 
   /**
+   * A mission route left its mission, or its mission will not take place (REQ-TRADE-176). Creates
+   * no notification; clears the route's open plan notices.
+   */
+  MISSION_ROUTE_PLAN_CLEARED,
+
+  /**
    * A participant's payout of an operation was marked paid out (REQ-MISSION-028). The default rule
    * notifies that participant; when it was the last open payout the event clears the managers'
    * completion notice.

@@ -132,7 +132,8 @@ class TradeRouteRequestMapper {
         commodities(asked.commodities(), at + "/commodities", references),
         offers(asked.offers()),
         avoided(asked.avoided(), at + "/avoided", references),
-        Objects.requireNonNullElse(asked.plannedRuns(), 1));
+        Objects.requireNonNullElse(asked.plannedRuns(), 1),
+        null);
   }
 
   /**

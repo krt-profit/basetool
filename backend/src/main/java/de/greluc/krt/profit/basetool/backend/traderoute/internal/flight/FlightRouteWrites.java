@@ -85,7 +85,9 @@ class FlightRouteWrites implements FlightRoutes {
       metrics.conflict(FlightMetrics.Part.ROUTE);
       return Optional.of(
           TradeRouteResult.refused(
-              result.dataVersion(), TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED));
+              result.dataVersion(),
+              result.dataAt(),
+              TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED));
     }
     steps.keep(now.flight());
     flights.write(

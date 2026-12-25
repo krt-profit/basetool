@@ -34,15 +34,22 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse.RatingLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
+import jakarta.validation.Validation;
+import jakarta.validation.ValidatorFactory;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /** What a route request can name (REQ-TRADE-073). */
@@ -70,7 +77,19 @@ class RouteChoicesTest {
     RouteChoicesResponse choices = choices(world.data(), 8, 10);
 
     assertThat(choices.dataVersion()).isEqualTo(world.data().version());
-    assertThat(choices.limits()).isEqualTo(new RouteChoicesResponse.Limits(8, 5, 10, 10, 50, 60));
+    assertThat(choices.limits())
+        .isEqualTo(
+            new RouteChoicesResponse.Limits(
+                8,
+                5,
+                10,
+                10,
+                50,
+                50,
+                60,
+                new RatingLimits(new BigDecimal("1"), new BigDecimal("4.5"), new BigDecimal("0.5")),
+                new RatingLimits(
+                    BigDecimal.valueOf(10), BigDecimal.valueOf(90), BigDecimal.valueOf(10))));
     assertThat(choices.starSystems())
         .extracting(RouteChoicesResponse.StarSystemChoice::name)
         .containsExactly("Pyro", "Stanton");
@@ -89,6 +108,42 @@ class RouteChoicesTest {
   }
 
   @Test
+  void aRequestTakesEveryLimitTheChoicesOfferAndNoneBeside() {
+    RouteChoicesResponse.Limits limits = choices(world.data(), 10, 10).limits();
+
+    assertThat(allowed(limits.means(), RouteChoicesTest::meanRefused)).hasSize(8);
+    assertThat(allowed(limits.availabilities(), RouteChoicesTest::availabilityRefused)).hasSize(9);
+  }
+
+  /** Returns the steps on offer after checking that each is taken and its neighbours are not. */
+  private static List<BigDecimal> allowed(RatingLimits limits, Predicate<BigDecimal> refused) {
+    List<BigDecimal> steps =
+        Stream.iterate(
+                limits.least(),
+                step -> step.compareTo(limits.most()) <= 0,
+                step -> step.add(limits.step()))
+            .toList();
+    assertThat(steps).noneMatch(refused);
+    assertThat(limits.least().subtract(limits.step())).matches(refused);
+    assertThat(limits.most().add(limits.step())).matches(refused);
+    return steps;
+  }
+
+  private static boolean meanRefused(BigDecimal mean) {
+    return refused(new RouteOfferFilters(false, mean, mean, null));
+  }
+
+  private static boolean availabilityRefused(BigDecimal percent) {
+    return refused(new RouteOfferFilters(false, null, null, percent.intValueExact()));
+  }
+
+  private static boolean refused(RouteOfferFilters filters) {
+    try (ValidatorFactory validators = Validation.buildDefaultValidatorFactory()) {
+      return !validators.getValidator().validate(filters).isEmpty();
+    }
+  }
+
+  @Test
   void aTunnelIsOneConnectionWhicheverWayItsEdgesRun() {
     RouteData data = world.data();
     TravelGeometry geometry = mock(TravelGeometry.class);
@@ -98,7 +153,8 @@ class RouteChoicesTest {
 
     RouteChoicesResponse choices =
         choices(
-            new RouteData(data.catalogue(), geometry, data.priceRules(), data.ratings(), "v"),
+            new RouteData(
+                data.catalogue(), geometry, data.priceRules(), data.ratings(), "v", Instant.EPOCH),
             10,
             10);
 
@@ -119,7 +175,8 @@ class RouteChoicesTest {
 
     RouteChoicesResponse choices =
         choices(
-            new RouteData(data.catalogue(), data.geometry(), data.priceRules(), ratings, "v"),
+            new RouteData(
+                data.catalogue(), data.geometry(), data.priceRules(), ratings, "v", Instant.EPOCH),
             10,
             10);
 

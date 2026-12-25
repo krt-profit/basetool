@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
 <head>
-    <title th:text="#{traderoute.shared.title} + ' - ' + ${appTitle}">Routenplaner - Profit Basetool</title>
+    <title th:text="#{${unitRoute != null} ? 'traderoute.unit.title' : 'traderoute.shared.title'} + ' - ' + ${appTitle}">Routenplaner - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
 <th:block th:replace="~{traderoute/fragments/route-links :: routeLinks}"></th:block>
     </th:block>
@@ -9,11 +9,11 @@
 <body>
 <th:block th:fragment="pageContent">
 <main>
-    <div id="route-shared" th:data-code="${shareCode}" th:data-live-sync-topic="${routesLiveSyncTopic}">
+    <div id="route-stored" th:data-code="${shareCode}" th:data-unit-route="${unitRoute}" th:data-live-sync-topic="${routesLiveSyncTopic}">
     <div class="page-head">
         <div class="page-head__main">
-            <a class="page-eyebrow" th:href="@{/trade-routes}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-left"/></svg><span th:text="#{traderoute.planner.title}">Routenplaner</span></a>
-            <div class="page-title"><h1 id="route-title" th:text="#{traderoute.shared.title}">Geteilte Route</h1> <span class="chip chip--data" th:text="#{traderoute.shared.title}">Geteilte Route</span></div>
+            <a class="page-eyebrow" th:href="${unitRoute != null} ? @{/trade-routes/routes(tab='unit')} : @{/trade-routes}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-left"/></svg><span th:text="#{${unitRoute != null} ? 'traderoute.routes.title' : 'traderoute.planner.title'}">Routenplaner</span></a>
+            <div class="page-title" th:with="kind=#{${unitRoute != null} ? 'traderoute.unit.title' : 'traderoute.shared.title'}"><h1 id="route-title" th:text="${kind}">Geteilte Route</h1> <span class="chip chip--data" th:text="${kind}">Geteilte Route</span></div>
         </div>
     </div>
 
@@ -25,24 +25,24 @@
     <div class="route-columns" id="route-content" hidden>
         <aside class="route-columns__request card" aria-labelledby="route-facts-title">
             <h2 class="card-title" id="route-facts-title" th:text="#{traderoute.shared.facts}">&Uuml;ber diese Route</h2>
-            <dl class="kv-list">
-                <dt th:text="#{traderoute.share.code}">Code</dt><dd id="route-facts-code">&ndash;</dd>
-            </dl>
-            <p class="form-hint" th:text="#{traderoute.shared.frozen}">Eingefrorene Kopie ohne Notiz und ohne Namen</p>
+            <dl class="kv-list" id="route-facts"></dl>
+            <p class="form-hint" th:unless="${unitRoute != null}" th:text="#{traderoute.shared.frozen}">Eingefrorene Kopie ohne Notiz und ohne Namen</p>
             <h3 class="section-title" th:text="#{traderoute.shared.request}">Anfrage</h3>
             <dl class="kv-list" id="route-facts-request"></dl>
         </aside>
         <section class="route-columns__result">
             <div class="alert alert-info route-status" id="route-status" role="status" hidden data-testid="route-status"></div>
             <div class="alert alert-info route-status" id="route-news" role="status" hidden data-testid="route-news"></div>
-            <div id="route-result" class="route-result" data-testid="route-result"></div>        </section>
+            <div id="route-result" class="route-result" data-testid="route-result"></div>
+        </section>
     </div>
     </div>
 
     <section class="hud-box route-unknown" id="route-unknown" hidden data-testid="route-unknown">
-        <h1 th:text="#{traderoute.code.title}">Code &ouml;ffnen</h1>
-        <p><strong th:text="#{traderoute.code.lost}">Signal verloren</strong> &ndash; <span th:text="#{traderoute.code.unknown}">Dieser Code wurde widerrufen oder ist unbekannt.</span></p>
-        <form id="route-other-form" class="no-track" novalidate>
+        <h1 th:text="#{${unitRoute != null} ? 'traderoute.unit.title' : 'traderoute.code.title'}">Code &ouml;ffnen</h1>
+        <p><strong th:text="#{traderoute.code.lost}">Signal verloren</strong> &ndash; <span th:text="#{${unitRoute != null} ? 'traderoute.unit.gone' : 'traderoute.code.unknown'}">Dieser Code wurde widerrufen oder ist unbekannt.</span></p>
+        <div class="route-actions" th:if="${unitRoute != null}"><a class="btn btn--cta" th:href="@{/trade-routes/routes(tab='unit')}" th:text="#{traderoute.unit.all}">Alle Einheitsrouten</a></div>
+        <form id="route-other-form" class="no-track" novalidate th:unless="${unitRoute != null}">
             <div class="form-group">
                 <label class="form-label" for="route-other-code" th:text="#{traderoute.code.field}">Code</label>
                 <input type="text" id="route-other-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" aria-describedby="route-other-hint route-other-problem">
@@ -57,6 +57,9 @@
     </section>
 
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: saveDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: shareDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: unitDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/rating-dialog :: reportDialog}"></th:block>
 </main>
 </th:block>
 

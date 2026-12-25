@@ -27,6 +27,9 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 /** Where a code of a page is resolved. */
 const LOOKUP = '/api/proxy/share-codes/lookup';
 
+/** The problem code of a share that is unknown or was revoked. */
+export const NOT_FOUND = 'NOT_FOUND';
+
 /** How many characters the groups of a shown code have at most. */
 const GROUP = 4;
 
@@ -62,8 +65,8 @@ export function shareLink(kind, code) {
  *
  * @param {string} typed the code as typed
  * @param {HTMLButtonElement | null} submitter the button that asked
- * @returns {Promise<string | { status: number, message: string | null }>} the address of the page, or
- *     why there is none
+ * @returns {Promise<string | { status: number, code: string | null, message: string | null }>} the
+ *     address of the page, or why there is none
  */
 export async function lookUpShareCode(typed, submitter) {
     const answer = await krtFetch.write({
@@ -77,5 +80,5 @@ export async function lookUpShareCode(typed, submitter) {
     });
     const { ok, status, body } = answer;
     if (ok && PATHS[body?.kind]) return PATHS[body.kind] + encodeURIComponent(body.code);
-    return { status, message: body?.detail ?? body?.message ?? null };
+    return { status, code: body?.code ?? null, message: body?.detail ?? body?.message ?? null };
 }

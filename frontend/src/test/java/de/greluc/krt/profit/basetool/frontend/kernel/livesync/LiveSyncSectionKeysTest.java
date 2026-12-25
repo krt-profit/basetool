@@ -75,7 +75,8 @@ class LiveSyncSectionKeysTest {
             Arrays.stream(LiveSyncTopicClass.values()).map(Enum::name).toList());
     assertThat(keys)
         .containsEntry(
-            "MISSION", "crew,finance,frequencies,mgmt,objectives,organisation,overview,steps");
+            "MISSION",
+            "crew,finance,frequencies,mgmt,objectives,organisation,overview,routes,steps");
     assertThat(keys).containsEntry("INVENTORY_ALL", "stock,stock-levels");
   }
 

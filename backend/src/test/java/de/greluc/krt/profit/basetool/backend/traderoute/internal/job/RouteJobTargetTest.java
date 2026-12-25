@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.TestTasks.Held;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -239,7 +240,8 @@ class RouteJobTargetTest {
   private static final class CountedTarget implements ResultWriter {
 
     private static final TradeRouteResult CHANGED =
-        TradeRouteResult.refused("v", TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
+        TradeRouteResult.refused(
+            "v", Instant.EPOCH, TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
 
     private final List<TradeRouteResult> written = new ArrayList<>();
     private volatile long counter;

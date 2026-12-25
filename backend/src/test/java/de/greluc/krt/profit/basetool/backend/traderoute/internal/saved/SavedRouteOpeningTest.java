@@ -43,6 +43,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 /** A refused job leaves the saved route unopened (REQ-TXCH-014). */
 class SavedRouteOpeningTest {
@@ -65,7 +66,7 @@ class SavedRouteOpeningTest {
     RouteContent content = mock(RouteContent.class);
     when(routes.read(OWNER.memberId(), ROUTE)).thenReturn(new StoredRoute(ROUTE, 1, content));
     when(otherShips.on(any(), any(), any())).thenReturn(content);
-    when(reopening.reopen(any(), any(), any()))
+    when(reopening.reopen(any(), any(), ArgumentMatchers.<Consumer<RouteContent>>any()))
         .thenReturn(new ReopenedRoute(mock(RouteJob.class), ReopenedRoute.State.COMPUTABLE));
   }
 
@@ -101,7 +102,7 @@ class SavedRouteOpeningTest {
   /** Ends the computation before the job reaches the caller, and lets a test end it again. */
   private AtomicReference<Consumer<RouteContent>> reopenedThatEndsAtOnce() {
     AtomicReference<Consumer<RouteContent>> ended = new AtomicReference<>();
-    when(reopening.reopen(any(), any(), any()))
+    when(reopening.reopen(any(), any(), ArgumentMatchers.<Consumer<RouteContent>>any()))
         .thenAnswer(call -> {
           ended.set(call.getArgument(2));
           ended.get().accept(mock(RouteContent.class));

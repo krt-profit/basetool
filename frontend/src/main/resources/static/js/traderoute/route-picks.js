@@ -21,8 +21,9 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
-import { decimal } from '/js/traderoute/route-format.js';
+import { placeAddress } from '/js/traderoute/rating-objects.js';
 import { keep } from '/js/traderoute/route-request.js';
+import { terminalLabel } from '/js/traderoute/route-terminal-label.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices, TerminalChoice } from '/js/traderoute/route-choices.js' */
@@ -49,26 +50,6 @@ const LISTS = {
     included: { of: 'commodity', ids: (draft) => draft.commodities.includedIds },
     banned: { of: 'commodity', ids: (draft) => draft.commodities.excludedIds },
 };
-
-/**
- * Describes a terminal in one line: where it is and how members rate it.
- *
- * @param {TerminalChoice} terminal the terminal
- * @returns {string} the line
- */
-export function terminalLabel({ name, locationKind, starSystemName, danger, bugs }) {
-    const mean = (/** @type {{ value?: number } | null | undefined} */ rating) =>
-        rating?.value === undefined ? null : decimal(rating.value, 1);
-    return [
-        name,
-        routeText(`kind.${locationKind}`),
-        starSystemName,
-        mean(danger) && routeText('option.danger', /** @type {string} */ (mean(danger))),
-        mean(bugs) && routeText('option.bugs', /** @type {string} */ (mean(bugs))),
-    ]
-        .filter(Boolean)
-        .join(' · ');
-}
 
 /**
  * Renders the options of the terminals.
@@ -194,11 +175,15 @@ export class RoutePicks {
             const label = (/** @type {string} */ id) =>
                 (of === 'terminal' ? this.choices.terminal(id) : this.choices.commodity(id))
                     ?.name ?? routeText('chip.gone');
+            const shown = (/** @type {string} */ id, /** @type {string} */ text) => {
+                const terminal = of === 'terminal' ? this.choices.terminal(id) : undefined;
+                return terminal ? krtHtml`<a href="${placeAddress(terminal)}">${text}</a>` : text;
+            };
             krtHtml.set(
                 place,
                 krtHtml`${ids(draft).map((id) => {
                     const text = label(id);
-                    return krtHtml`<li class="chip chip--data chip-picker__chip">${text}<button type="button" class="chip-picker__remove" data-route-unpick="${name}" data-id="${id}" aria-label="${routeText(
+                    return krtHtml`<li class="chip chip--data chip-picker__chip">${shown(id, text)}<button type="button" class="chip-picker__remove" data-route-unpick="${name}" data-id="${id}" aria-label="${routeText(
                         'chip.remove',
                         text,
                     )}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg></button></li>`;

@@ -20,6 +20,7 @@
 /** The bar of stop numbers that jumps to any stop of a long route on a phone (REQ-TRADE-078). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { isUnchanged } from '/js/traderoute/route-changes.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'TradeRoute'>} Route */
@@ -30,9 +31,6 @@ export const LEAST_STOPS_OF_INDEX = 6;
 
 /** The tile a chip jumps to and the chip that follows the scrolling. */
 const TILE = '[data-route-stop-tile]';
-
-/** What a purchase and its sale are called when an edit left them as they were. */
-const SAME = ['UNCHANGED', 'KEPT'];
 
 /** @typedef {'mark' | 'warning' | 'change'} Signal */
 
@@ -52,7 +50,7 @@ export function signalOf({ terminalId, violations = [], inserted }, { marks = []
     if (violations.length > 0 || lines.some(({ status }) => status === 'NOT_SELLABLE_AS_PLANNED')) {
         return 'warning';
     }
-    return inserted || lines.some(({ status }) => !SAME.includes(status ?? '')) ? 'change' : null;
+    return inserted || lines.some((line) => !isUnchanged(line)) ? 'change' : null;
 }
 
 /**

@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -108,6 +109,34 @@ public class RouteDeviations {
         List.of());
   }
 
+  /**
+   * Finds the price of a stored route that moved most.
+   *
+   * @param route the stored route
+   * @param market what the terminals offer today
+   * @return the change in percent, or {@code null} when none reaches the share that counts as a
+   *     deviation
+   */
+  @Nullable
+  public BigDecimal largestPriceChange(@NotNull TradeRoute route, @NotNull MarketToday market) {
+    return route.stops().stream()
+        .flatMap(stop ->
+            stop.trades().stream()
+                .map(trade -> price(trade, market.find(stop.terminalId(), trade))))
+        .filter(price -> price.isAtLeast(properties.deviation().priceChangePercent()))
+        .map(TradeRouteDifference::percent)
+        .filter(Objects::nonNull)
+        .max(Comparator.comparing(BigDecimal::abs))
+        .orElse(null);
+  }
+
+  @NotNull
+  private static TradeRouteDifference price(
+      @NotNull TradeRouteTrade planned, @Nullable RouteOffer offer) {
+    return TradeRouteDifference.of(
+        planned.price(), offer == null ? null : RouteDescriber.money(offer.price()));
+  }
+
   @Nullable
   private static BigDecimal seconds(@Nullable Double seconds) {
     return seconds == null ? null : BigDecimal.valueOf(seconds);
@@ -156,7 +185,7 @@ public class RouteDeviations {
       @NotNull TradeRouteTrade planned,
       @NotNull MarketToday market) {
     UUID terminal = route.stops().get(stop).terminalId();
-    RouteOffer offer = market.find(terminal, planned.commodityId(), planned.side());
+    RouteOffer offer = market.find(terminal, planned);
     Set<TradeRouteTradeDeviation.Kind> kinds = kindsOf(planned, offer, market);
     if (planned.side() == TradeSide.PURCHASE
         && route.lots().stream()
@@ -164,9 +193,7 @@ public class RouteDeviations {
             .anyMatch(lot -> !isSellable(route, lot, market))) {
       kinds.add(TradeRouteTradeDeviation.Kind.NOT_SELLABLE);
     }
-    TradeRouteDifference price =
-        TradeRouteDifference.of(
-            planned.price(), offer == null ? null : RouteDescriber.money(offer.price()));
+    TradeRouteDifference price = price(planned, offer);
     return new TradeRouteTradeDeviation(
         planned.commodityId(),
         planned.commodityName(),
