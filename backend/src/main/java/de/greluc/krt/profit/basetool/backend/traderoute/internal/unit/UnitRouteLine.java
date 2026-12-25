@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.unit;
 
-import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -30,10 +30,7 @@ import org.jetbrains.annotations.Nullable;
  * A unit route as the database lists it, without its content.
  *
  * @param id its id
- * @param unitId the id of its org unit
- * @param unitName the unit's name
- * @param unitShorthand the unit's short handle, or {@code null}
- * @param unitKind the unit's kind
+ * @param unit the org unit that keeps it
  * @param contributorId the contributor, or {@code null} once the account is gone
  * @param contributorName what the contributor is called, or {@code null} without one
  * @param name what the unit calls it
@@ -50,10 +47,7 @@ import org.jetbrains.annotations.Nullable;
  */
 record UnitRouteLine(
     @NotNull UUID id,
-    @NotNull UUID unitId,
-    @NotNull String unitName,
-    @Nullable String unitShorthand,
-    @NotNull OrgUnitKind unitKind,
+    @NotNull OrgUnit unit,
     @Nullable UUID contributorId,
     @Nullable String contributorName,
     @NotNull String name,

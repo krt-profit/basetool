@@ -344,7 +344,7 @@ public class UnitRouteService implements MemberRoutes {
     return UnitRouteSummary.of(
         line,
         rights.isOwn(line.contributorId()),
-        rights.mayChange(line.unitId(), line.contributorId()));
+        rights.mayChange(line.unit().getId(), line.contributorId()));
   }
 
   private void announce(

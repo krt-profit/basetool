@@ -41,7 +41,7 @@ interface UnitRouteRepository extends JpaRepository<UnitRoute, UUID> {
   String LINE =
       """
       SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteLine(
-        r.id, o.id, o.name, o.shorthand, o.kind, r.contributorId,
+        r.id, o, r.contributorId,
         COALESCE(NULLIF(TRIM(u.displayName), ''), u.username), r.name, r.note,
         r.content.title, r.content.stopCount, r.content.shipCount, r.content.profit,
         r.content.seconds, r.content.profitPerHour, r.labelVersion, r.contentVersion,

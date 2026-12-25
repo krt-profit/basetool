@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.unit;
 
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitReferenceDto;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -75,10 +76,12 @@ public record UnitRouteSummary(
    */
   @NotNull
   static UnitRouteSummary of(@NotNull UnitRouteLine line, boolean own, boolean manageable) {
+    OrgUnit unit = line.unit();
+    OrgUnitReferenceDto owner =
+        new OrgUnitReferenceDto(unit.getId(), unit.getName(), unit.getShorthand(), unit.getKind());
     return new UnitRouteSummary(
         line.id(),
-        new OrgUnitReferenceDto(
-            line.unitId(), line.unitName(), line.unitShorthand(), line.unitKind()),
+        owner,
         line.contributorName(),
         own,
         manageable,
