@@ -19,49 +19,43 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControl;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
-import org.springframework.stereotype.Component;
 
 /**
  * Tells who fires each top mount of a loadout: the member's assignment, or the preset of p4kx's
  * formula version 2 without one (REQ-LCALC-006). A top mount belongs to one weapon group with
  * everything below it.
  */
-@Component
-@RequiredArgsConstructor
-class WeaponGroups {
+final class WeaponGroups {
 
-  private final GameItemPilotControlRepository pilotControls;
+  private WeaponGroups() {}
 
   /**
-   * Resolves the weapon groups of a loadout, with one query however many mounts it has.
+   * Resolves the weapon groups of a loadout.
    *
    * @param resolved the resolved loadout
    * @param crewSize the crew the ship type seats, or {@code null} when the catalogue does not say
    * @param assignments who fires the assigned top mounts, by {@link SlotEntry#key}
+   * @param parts the parts the loadout mounts, with what the catalogue states about each
    * @return every top mount with who fires it, in game order
    */
   @NotNull
   @Unmodifiable
-  List<FiredMount> of(
+  static List<FiredMount> of(
       @NotNull ResolvedLoadout resolved,
       @Nullable Integer crewSize,
-      @NotNull Map<String, SlotAssignment> assignments) {
-    List<TopMount> mounts = TopMount.of(resolved);
-    Map<UUID, Boolean> pilotCanFire = pilotCanFire(mounts);
-    return mounts.stream()
+      @NotNull Map<String, SlotAssignment> assignments,
+      @NotNull List<CountedPart> parts) {
+    IdentityHashMap<ResolvedSlot, Boolean> pilotCanFire = pilotCanFire(parts);
+    return TopMount.of(resolved).stream()
         .map(mount ->
             new FiredMount(
                 mount, firedBy(mount, crewSize == null ? 0 : crewSize, assignments, pilotCanFire)))
@@ -69,29 +63,29 @@ class WeaponGroups {
   }
 
   /**
-   * Reads for the mounted parts whether the game files let the pilot fire them.
+   * Collects what the game files say about the pilot firing the mounted parts.
    *
-   * @param mounts the top mounts
-   * @return the answer by part; a part the game files say nothing about is absent
+   * @param parts the mounted parts
+   * @return the answer by the slot itself, since several slots can share a path; a part the game
+   *     files say nothing about is absent
    */
-  private @NotNull @Unmodifiable Map<UUID, Boolean> pilotCanFire(@NotNull List<TopMount> mounts) {
-    return pilotControls
-        .findAllById(
-            mounts.stream()
-                .map(mount -> mount.slot().itemId())
-                .filter(Objects::nonNull)
-                .collect(Collectors.toUnmodifiableSet()))
-        .stream()
-        .collect(
-            Collectors.toUnmodifiableMap(
-                GameItemPilotControl::getGameItemId, row -> row.getValues().vehiclePilot()));
+  private static @NotNull IdentityHashMap<ResolvedSlot, Boolean> pilotCanFire(
+      @NotNull List<CountedPart> parts) {
+    IdentityHashMap<ResolvedSlot, Boolean> stated = new IdentityHashMap<>();
+    for (CountedPart part : parts) {
+      PilotControlValues control = part.values().pilotControl();
+      if (control != null) {
+        stated.put(part.slot(), control.vehiclePilot());
+      }
+    }
+    return stated;
   }
 
   private static @NotNull WeaponAssignment firedBy(
       @NotNull TopMount mount,
       int crewSize,
       @NotNull Map<String, SlotAssignment> assignments,
-      @NotNull Map<UUID, Boolean> pilotCanFire) {
+      @NotNull IdentityHashMap<ResolvedSlot, Boolean> pilotCanFire) {
     SlotAssignment assigned =
         mount.assignable() ? assignments.get(SlotEntry.key(mount.slot().path())) : null;
     return assigned == null ? preset(mount, crewSize, pilotCanFire) : assigned.assignment();
@@ -103,11 +97,13 @@ class WeaponGroups {
    *
    * @param mount the top mount
    * @param crewSize the crew, or {@code 0} while unknown
-   * @param pilotCanFire what the game files say, by part
+   * @param pilotCanFire what the game files say, by slot
    * @return who fires the mount
    */
   private static @NotNull WeaponAssignment preset(
-      @NotNull TopMount mount, int crewSize, @NotNull Map<UUID, Boolean> pilotCanFire) {
+      @NotNull TopMount mount,
+      int crewSize,
+      @NotNull IdentityHashMap<ResolvedSlot, Boolean> pilotCanFire) {
     if (mount.pointDefence()) {
       return WeaponAssignment.OWN_GROUP;
     }
@@ -115,7 +111,7 @@ class WeaponGroups {
       return WeaponAssignment.PILOT;
     }
     ResolvedSlot slot = mount.slot();
-    Boolean stated = slot.itemId() == null ? null : pilotCanFire.get(slot.itemId());
+    Boolean stated = pilotCanFire.get(slot);
     boolean pilot =
         stated == null
             ? kind(slot) != LoadoutSlotKind.TURRET_BASE && !holdsMount(slot.slots())

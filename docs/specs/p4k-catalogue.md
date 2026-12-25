@@ -5623,8 +5623,11 @@ such part, keyed by its game GUID (ADR-0501).
 - **What it holds.** The type, subtype and size, and as JSON (`part_values`) what an item keeps in the
   tables of REQ-P4K-119 and beside the blueprint stats: the base values (REQ-P4K-030), the facts
   (REQ-P4K-111), the fire modes, the cargo grid, the missile, the output, the signature, the flight
-  limits and the unstated draw. A value the import cannot read is left out. The row carries the strictest
-  origin of all of it (REQ-P4K-085).
+  limits, the unstated draw and whether the pilot can fire it. A value the import cannot read is left
+  out. The row carries the strictest origin of all of it (REQ-P4K-085).
+- **Who fires a turret** is allowed for the pilot, not allowed or not stated, since the preset of the
+  weapon groups differs for each (REQ-LCALC-006). A statement the import cannot read is reported and
+  the stored one stays, unattested; only a stated absence clears it.
 - **Defined or not.** The export mounts some parts, such as displays and windows, without defining them.
   Their row says so (`defined`) and states nothing else, which differs from a part that states no
   value.
@@ -5657,6 +5660,9 @@ The items are in memory when the table is written, so the import reads nothing t
 - [x] A gun with barrel parts, swapped in, leaves the power and coolant sums complete, and a cargo
   module brings the capacity of its grid.
 - [x] The values of a part, each kind of them, are those the import stores for the same part as an item.
+- [x] Whether the pilot can fire a part is stored as allowed, not allowed or not stated; an unreadable
+  statement keeps the stored one and is reported, and a row stored without the statement gets it from
+  the next APPLY.
 - [x] A part that is or becomes an item, a mounted vehicle and a part of any other ship have no row.
 - [x] A changed part is rewritten; an unchanged APPLY and a preview write nothing.
 - [x] An incomplete dataset, a loadout without a readable owner, no mounted part at all and a removal past

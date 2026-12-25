@@ -165,19 +165,14 @@ class P4kLoadoutValueImportTest {
   void anApply_storesWhetherThePilotFiresATurret_andNoRowForOneThatDoesNotSay() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(root, "configurations.turretHealth");
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.ABSENT));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.ABSENT));
 
     apply(root);
 
     assertThat(pilotControls.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new PilotControlValues(false));
     assertThat(pilotControls.findById(itemId(SALVAGE_HEAD))).isEmpty();
-  }
-
-  @NotNull
-  private static ObjectNode turret(@NotNull UUID owner, @NotNull String vehiclePilot) {
-    return P4kCells.component(owner.toString(), 0, "allowVehiclePilot", vehiclePilot);
   }
 
   @Test
@@ -259,7 +254,7 @@ class P4kLoadoutValueImportTest {
     P4kReducedRecords.rows(root, "configurations.resourceComponents")
         .add(P4kValueRows.generator(SALVAGE_HEAD));
     P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(CANNON));
-    P4kReducedRecords.rows(root, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(root, TURRETS).add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
     P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
     apply(root);
     Map<String, List<String>> before = rowVersions();
@@ -335,7 +330,7 @@ class P4kLoadoutValueImportTest {
   @Test
   void anEmptyDataset_removesNothing_andThePreviewAndTheReportSaySo() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(first, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(first, TURRETS).add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
     apply(first);
     ObjectNode empty = P4kTestCatalogues.reducedTree();
     P4kReducedRecords.rows(empty, TURRETS).removeAll();
@@ -367,11 +362,12 @@ class P4kLoadoutValueImportTest {
   void aDatasetThatShrinksPastTheMassGuard_removesNothing_butStillUpdatesTheOtherRows() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.cell("false")));
     apply(first);
     ObjectNode shrunken = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("true")));
+    P4kReducedRecords.rows(shrunken, TURRETS)
+        .add(P4kValueRows.turret(CANNON, P4kCells.cell("true")));
 
     List<P4kImportChange> preview =
         runs.previewWithReport(P4kTestCatalogues.bytes(shrunken)).changes();
@@ -395,11 +391,12 @@ class P4kLoadoutValueImportTest {
   void theAdminsOverride_removesTheRowsPastTheMassGuard_andIsAudited() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.cell("false")));
     apply(first);
     ObjectNode shrunken = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(shrunken, TURRETS)
+        .add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(shrunken), true, true).runId();
 

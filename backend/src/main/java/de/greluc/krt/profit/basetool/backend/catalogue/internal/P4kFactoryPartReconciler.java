@@ -60,7 +60,8 @@ class P4kFactoryPartReconciler {
           P4kCatalogue.RESOURCE_OUTPUT,
           P4kCatalogue.SIGNATURES,
           P4kCatalogue.FLIGHT_CONTROLLERS,
-          P4kCatalogue.UNSTATED_DRAW);
+          P4kCatalogue.UNSTATED_DRAW,
+          P4kCatalogue.PILOT_CONTROL);
 
   private final LoadoutFactoryPartRepository repository;
   private final EntityManager entityManager;
@@ -82,7 +83,7 @@ class P4kFactoryPartReconciler {
     P4kCatalogueHead head = catalogue.head();
     Map<UUID, LoadoutFactoryPartRow> stored = storedRows();
     List<LoadoutFactoryPartRow> changed =
-        rows(mounted, catalogue).stream()
+        rows(mounted, catalogue, stored).stream()
             .filter(row -> !row.equals(stored.get(row.getItemGuid())))
             .toList();
     List<UUID> removed = stored.keySet().stream().filter(guid -> !mounted.contains(guid)).toList();
@@ -119,12 +120,14 @@ class P4kFactoryPartReconciler {
   }
 
   private @NotNull List<LoadoutFactoryPartRow> rows(
-      @NotNull Set<UUID> mounted, @NotNull P4kCatalogue catalogue) {
+      @NotNull Set<UUID> mounted,
+      @NotNull P4kCatalogue catalogue,
+      @NotNull Map<UUID, LoadoutFactoryPartRow> stored) {
     Map<UUID, LoadoutFactoryPartRow> rows = HashMap.newHashMap(mounted.size());
     for (P4kItemDto item : catalogue.items()) {
       UUID guid = item.parsedGuid();
       if (guid != null && mounted.contains(guid)) {
-        rows.putIfAbsent(guid, P4kFactoryPartFacts.of(guid, item));
+        rows.putIfAbsent(guid, P4kFactoryPartFacts.of(guid, item, stored.get(guid)));
       }
     }
     mounted.forEach(guid -> rows.computeIfAbsent(guid, P4kFactoryPartFacts::undefined));

@@ -30,6 +30,18 @@ final class P4kValueRows {
   private P4kValueRows() {}
 
   /**
+   * Writes the turret component of an item.
+   *
+   * @param owner the item
+   * @param vehiclePilot the cell that says whether the pilot can fire it
+   * @return the row
+   */
+  @NotNull
+  static ObjectNode turret(@NotNull UUID owner, @NotNull String vehiclePilot) {
+    return P4kCells.component(owner.toString(), 0, "allowVehiclePilot", vehiclePilot);
+  }
+
+  /**
    * Writes the explosive of a missile with physical and energy damage alone.
    *
    * @param owner the missile

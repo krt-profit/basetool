@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
@@ -57,7 +58,7 @@ final class CountedPartFixtures {
         slot,
         "WeaponGun",
         new LoadoutItemValues(
-            Map.of(), Map.of(), List.of(mode), null, null, null, null, null, null),
+            Map.of(), Map.of(), List.of(mode), null, null, null, null, null, null, null),
         quality);
   }
 
@@ -73,7 +74,8 @@ final class CountedPartFixtures {
     return known(
         slot,
         "Missile",
-        new LoadoutItemValues(Map.of(), Map.of(), List.of(), null, missile, null, null, null, null),
+        new LoadoutItemValues(
+            Map.of(), Map.of(), List.of(), null, missile, null, null, null, null, null),
         QualityEffect.NONE);
   }
 
@@ -92,7 +94,7 @@ final class CountedPartFixtures {
     return known(
         slot,
         "Shield",
-        new LoadoutItemValues(stats, Map.of(), List.of(), null, null, null, null, null, null),
+        new LoadoutItemValues(stats, Map.of(), List.of(), null, null, null, null, null, null, null),
         quality);
   }
 
@@ -109,7 +111,8 @@ final class CountedPartFixtures {
     return known(
         slot,
         "CargoGrid",
-        new LoadoutItemValues(Map.of(), Map.of(), List.of(), grid, null, null, null, null, null),
+        new LoadoutItemValues(
+            Map.of(), Map.of(), List.of(), grid, null, null, null, null, null, null),
         QualityEffect.NONE);
   }
 
@@ -141,6 +144,7 @@ final class CountedPartFixtures {
             null,
             null,
             amount == null ? null : output,
+            null,
             null,
             null,
             null),
@@ -175,8 +179,25 @@ final class CountedPartFixtures {
         slot,
         "Radar",
         new LoadoutItemValues(
-            Map.of(), Map.of(fact, amount), List.of(), null, null, null, null, null, null),
+            Map.of(), Map.of(fact, amount), List.of(), null, null, null, null, null, null, null),
         QualityEffect.NONE);
+  }
+
+  /**
+   * Counts the part of a slot that states who fires it.
+   *
+   * @param slot the slot with its part
+   * @param vehiclePilot whether the pilot can, or {@code null} when it is not stated
+   * @return the part
+   */
+  static @NotNull CountedPart piloted(@NotNull ResolvedSlot slot, @Nullable Boolean vehiclePilot) {
+    PilotControlValues control = vehiclePilot == null ? null : new PilotControlValues(vehiclePilot);
+    return new CountedPart(
+        slot,
+        new LoadoutItemValues(
+            Map.of(), Map.of(), List.of(), null, null, null, null, null, null, control),
+        QualityEffect.NONE,
+        false);
   }
 
   private static @NotNull CountedPart known(
