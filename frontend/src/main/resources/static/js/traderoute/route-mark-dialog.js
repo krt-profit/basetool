@@ -1,0 +1,284 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The dialogs that mark a trade and find another way for it (REQ-TRADE-059, REQ-TRADE-060). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { krtModal } from '/js/kernel/krt-modal.js';
+import { decimal, money } from '/js/traderoute/route-format.js';
+import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
+import { boughtAt, crowdedOut } from '/js/traderoute/route-marks.js';
+import { refusalStatus, workingStatus } from '/js/traderoute/route-status.js';
+import { canInsert, editStops } from '/js/traderoute/route-stops.js';
+import { countText, routeText } from '/js/traderoute/route-text.js';
+import { aboard } from '/js/traderoute/route-timeline.js';
+
+/** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { JobPorts, RouteJob } from '/js/traderoute/route-job.js' */
+/** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
+
+/** @typedef {ApiDto<'TradeRouteAlternative'>} Alternative */
+
+const MARK = 'route-mark-modal';
+const OTHER_WAY = 'route-other-way-modal';
+
+/**
+ * Finds a part of the dialogs.
+ *
+ * @template {HTMLElement} [T=HTMLElement]
+ * @param {string} id its id
+ * @returns {T} the part, which the page's template provides
+ */
+function markPart(id) {
+    return /** @type {T} */ (document.getElementById(id));
+}
+
+/** Marks trades and offers what else a stop can load or where cargo can go. */
+export class MarkDialog {
+    /**
+     * @param {RouteEditor} editor edits the shown route
+     * @param {Pick<JobPorts, 'fetch' | 'later' | 'cancel'>} ports what the search for alternatives
+     *     works with
+     * @param {(position: number, soldCommodityId: string) => void} insert lets the member insert a
+     *     stop that buys a commodity
+     */
+    constructor(editor, ports, insert) {
+        this.editor = editor;
+        this.insert = insert;
+        this.trade = /** @type {TradeAtStop | null} */ (null);
+        this.alternatives = /** @type {Alternative[]} */ ([]);
+        this.chosen = /** @type {Set<number>} */ (new Set());
+        this.jobs = new RouteJobs({
+            ...ports,
+            onJob: (job) => this.take(job),
+            onRefused: (refusal) =>
+                this.showStatus(refusalStatus(refusal, editor.choices.limits.shortSearchStops)),
+            onLost: () => this.showStatus(krtHtml`${routeText('status.ABORTED')}`),
+        });
+        const list = markPart('route-other-way-list');
+        list.addEventListener('change', (event) => {
+            const box = /** @type {HTMLInputElement} */ (event.target);
+            const index = Number(box.dataset.alternative);
+            if (box.checked) this.chosen.add(index);
+            else this.chosen.delete(index);
+            this.renderChoice();
+        });
+        list.addEventListener('click', (event) => {
+            const button = /** @type {Element} */ (event.target).closest('button');
+            if (button?.hasAttribute('data-route-retry') && this.trade) this.offer(this.trade);
+            const { alternative } = button?.dataset ?? {};
+            if (alternative !== undefined) this.apply([this.alternatives[Number(alternative)]]);
+        });
+        markPart('route-other-way-take').addEventListener('click', () =>
+            this.apply(this.alternatives.filter((_one, index) => this.chosen.has(index))),
+        );
+        markPart('route-other-way-replan').addEventListener('click', () => {
+            krtModal.close(OTHER_WAY);
+            this.editor.act('replan');
+        });
+        markPart('route-other-way-insert').addEventListener('click', () => {
+            krtModal.close(OTHER_WAY);
+            if (this.trade) this.insert(this.trade.stop + 1, this.trade.commodityId);
+        });
+        markPart(OTHER_WAY).addEventListener('close', () => this.jobs.leave());
+    }
+
+    /**
+     * Names the commodity of a trade.
+     *
+     * @param {TradeAtStop} trade the trade
+     * @returns {string} the name
+     */
+    nameOf({ commodityId }) {
+        return this.editor.choices.commodity(commodityId)?.name ?? routeText('chip.gone');
+    }
+
+    /**
+     * Asks how much of a trade is left and marks it.
+     *
+     * @param {TradeAtStop} trade the trade
+     */
+    open(trade) {
+        const left = /** @type {HTMLInputElement} */ (markPart('route-mark-left'));
+        const form = /** @type {HTMLFormElement} */ (markPart('route-mark-form'));
+        const { side, stop } = trade;
+        const where = this.editor.nameOf(stop);
+        markPart('route-mark-what').textContent = routeText(
+            `mark.${side}`,
+            this.nameOf(trade),
+            where,
+        );
+        markPart('route-mark-left-label').textContent = routeText(`mark.left.${side}`);
+        left.value = '0';
+        form.onsubmit = async (event) => {
+            event.preventDefault();
+            krtModal.close(MARK);
+            const remaining = Math.max(0, Math.trunc(Number(left.value) || 0));
+            if (await this.editor.mark(trade, remaining)) this.offer(trade);
+        };
+        krtModal.open(MARK, { focus: left });
+    }
+
+    /**
+     * Offers another way for a marked trade: other commodities at its stop, or other buyers.
+     *
+     * @param {TradeAtStop} trade the marked trade
+     */
+    offer(trade) {
+        this.trade = trade;
+        this.alternatives = [];
+        this.chosen.clear();
+        const sale = trade.side === 'SALE';
+        markPart('route-other-way-what').textContent = routeText(
+            `way.${trade.side}`,
+            this.nameOf(trade),
+            this.editor.nameOf(trade.stop),
+        );
+        markPart('route-other-way-insert').hidden = !sale || !this.canInsertAfter(trade.stop);
+        markPart('route-other-way-take').hidden = sale;
+        const stop = sale
+            ? boughtAt(this.editor.route(), this.editor.earlier(), trade)
+            : trade.stop;
+        if (stop === null) this.showStatus(krtHtml`${routeText('way.none')}`);
+        else {
+            this.showStatus(workingStatus('way.running').markup);
+            this.jobs.start('alternatives', { edit: this.editor.basis().edit, stop });
+        }
+        this.renderChoice();
+        krtModal.open(OTHER_WAY, { focus: markPart('route-other-way-replan') });
+    }
+
+    /**
+     * Whether a stop can follow another one.
+     *
+     * @param {number} stop its position
+     * @returns {boolean} whether the route has room behind it
+     */
+    canInsertAfter(stop) {
+        const { choices } = this.editor;
+        const route = this.editor.route();
+        return canInsert(route, choices.limits.routeStops) && stop + 1 <= editStops(route).length;
+    }
+
+    /**
+     * Takes a state of the job.
+     *
+     * @param {RouteJob} job the job
+     */
+    take(job) {
+        if (!isEnded(job) || !this.trade) return;
+        const { side, commodityId } = this.trade;
+        const found = job.result?.alternatives ?? [];
+        this.alternatives =
+            side === 'SALE'
+                ? found.filter((alternative) => alternative.commodityId === commodityId)
+                : found;
+        if (this.alternatives.length === 0) this.showStatus(krtHtml`${routeText('way.none')}`);
+        else this.renderList();
+        this.renderChoice();
+    }
+
+    /**
+     * Shows a line in the place of the list.
+     *
+     * @param {KrtHtml} markup what it says
+     */
+    showStatus(markup) {
+        krtHtml.set(
+            markPart('route-other-way-list'),
+            krtHtml`<p class="route-status" role="status">${markup}</p>`,
+        );
+    }
+
+    /** Draws the alternatives, each with a checkbox, or with a button for another buyer. */
+    renderList() {
+        const sale = this.trade?.side === 'SALE';
+        krtHtml.set(
+            markPart('route-other-way-list'),
+            krtHtml`<ul class="route-candidates">${this.alternatives.map(
+                (
+                    {
+                        commodityName,
+                        scu = 0,
+                        purchasePrice = 0,
+                        sellTerminalName,
+                        salePrice = 0,
+                        profit,
+                    },
+                    index,
+                ) => {
+                    const facts = [
+                        `${decimal(scu)} SCU`,
+                        `${decimal(purchasePrice, 2)} → ${decimal(salePrice, 2)} aUEC/SCU`,
+                        ...(sale ? [] : [routeText('way.sellsAt', sellTerminalName ?? '')]),
+                        `+${money(profit)}`,
+                    ];
+                    const text = krtHtml`<strong>${sale ? sellTerminalName : commodityName}</strong> <span class="text-muted">${facts.join(
+                        ' · ',
+                    )}</span>`;
+                    return sale
+                        ? krtHtml`<li class="route-candidate"><div class="route-candidate__what">${text}</div><button type="button" class="btn btn-outline" data-alternative="${index}">${routeText(
+                              'way.sellThere',
+                          )}</button></li>`
+                        : krtHtml`<li><label class="krt-check"><input type="checkbox" data-alternative="${index}"><span>${text}</span></label></li>`;
+                },
+            )}</ul>`,
+        );
+    }
+
+    /** Shows how many alternatives are chosen, what is free and which ones no longer fit. */
+    renderChoice() {
+        const { editor, alternatives, chosen, trade } = this;
+        const take = /** @type {HTMLButtonElement} */ (markPart('route-other-way-take'));
+        take.textContent = routeText('way.take', chosen.size);
+        take.disabled = chosen.size === 0;
+        const hold = (editor.state().job.ships ?? []).reduce(
+            (sum, { plannedScu = 0 }) => sum + plannedScu,
+            0,
+        );
+        const free = aboard(editor.route()).map((loaded) => hold - loaded);
+        const crowded = crowdedOut(alternatives, chosen, free);
+        for (const box of markPart('route-other-way-list').querySelectorAll('input')) {
+            box.disabled = crowded.has(Number(box.dataset.alternative));
+        }
+        const hint = markPart('route-other-way-free');
+        hint.hidden = trade?.side !== 'PURCHASE';
+        hint.textContent = countText('way.free', free[trade?.stop ?? 0] ?? 0);
+    }
+
+    /**
+     * Adds alternatives to the plan.
+     *
+     * @param {Alternative[]} taken the alternatives
+     */
+    apply(taken) {
+        krtModal.close(OTHER_WAY);
+        this.editor.ask({
+            mode: 'ADD',
+            taken: taken.map(({ commodityId = '', buyStop = 0, sellStop = 0, scu = 0 }) => ({
+                commodityId,
+                buyStop,
+                sellStop,
+                scu,
+            })),
+            what: 'taken',
+            about: taken.map(({ commodityName }) => commodityName).join(', '),
+        });
+    }
+}
