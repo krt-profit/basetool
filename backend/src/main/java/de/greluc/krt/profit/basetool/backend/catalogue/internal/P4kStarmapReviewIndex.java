@@ -41,6 +41,7 @@ final class P4kStarmapReviewIndex {
   private final P4kStarmapTree tree;
   private final Map<UUID, StarmapPlaceRow> subjects = new HashMap<>();
   private final Map<String, List<StarmapObject>> byName = new HashMap<>();
+  private final Set<UUID> liveIds;
   private final Map<StarmapPlaceKind, Map<String, UUID>> links;
 
   /**
@@ -81,6 +82,7 @@ final class P4kStarmapReviewIndex {
         }
       }
     }
+    liveIds = Set.copyOf(liveGuids.keySet());
     links = linked.byKind();
   }
 
@@ -140,12 +142,48 @@ final class P4kStarmapReviewIndex {
   }
 
   /**
+   * Finds the other objects that hold a storage place back from a move (REQ-P4K-116): those of a
+   * row's names and type anywhere in its star system, or without a star system.
+   *
+   * @param row the UEX source
+   * @return the objects by their label, none for a row whose star system links to no object
+   */
+  @NotNull
+  List<StarmapObject> namesakes(@NotNull StarmapPlaceRow row) {
+    UUID system = row.starSystemLink(links);
+    if (system == null) {
+      return List.of();
+    }
+    List<UUID> otherSystems =
+        links.getOrDefault(StarmapPlaceKind.STAR_SYSTEM, Map.of()).values().stream()
+            .filter(other -> !other.equals(system))
+            .toList();
+    return new StarmapSoleMatch(tree, Set.of())
+        .namesakes(row)
+        .map(StarmapMatchFacts::guid)
+        .filter(guid -> otherSystems.stream().noneMatch(other -> tree.isBelow(guid, other)))
+        .map(tree.objects()::get)
+        .sorted(BY_LABEL)
+        .toList();
+  }
+
+  /**
+   * Whether an object is in the game.
+   *
+   * @param objectId the object's id
+   * @return {@code false} for one that left the game or is hidden
+   */
+  boolean isLive(@NotNull UUID objectId) {
+    return liveIds.contains(objectId);
+  }
+
+  /**
    * Names what speaks for linking a row to an object.
    *
    * @param row the UEX source
    * @param ancestor the scope, or null for a star system
    * @param object the proposed object
-   * @return the scope, the type and the name, each when it fits
+   * @return the scope, the type and one of the names the import matches by, each when it fits
    */
   @NotNull
   List<P4kReviewEvidence> evidence(
@@ -157,8 +195,8 @@ final class P4kStarmapReviewIndex {
     if (row.kind().accepts(object.getType())) {
       evidence.add(P4kReviewEvidence.SAME_TYPE);
     }
-    String name = StarmapNames.normalise(row.name());
-    if (name != null && name.equals(StarmapNames.normalise(object.getName()))) {
+    String name = StarmapNames.compact(object.getName());
+    if (name != null && StarmapNameKeys.compactNames(row).contains(name)) {
       evidence.add(P4kReviewEvidence.SAME_NAME);
     }
     return List.copyOf(evidence);

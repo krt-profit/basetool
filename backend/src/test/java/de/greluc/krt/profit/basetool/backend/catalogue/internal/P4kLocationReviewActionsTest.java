@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -170,6 +171,83 @@ class P4kLocationReviewActionsTest {
                 P4kStarmapFixtures.seen(current),
                 current.getId(),
                 false));
+  }
+
+  @Test
+  void aProtectedLinkOfAVanishedObject_asksForACheck_andOffersTheNamesakesAfterTheMatch() {
+    StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
+    StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
+    LocationRepository locations = mock(LocationRepository.class);
+    UexStoragePlaceRows storagePlaces = mock(UexStoragePlaceRows.class);
+    P4kStarmapReviewActions actions =
+        new P4kStarmapReviewActions(
+            placeRows,
+            objects,
+            mock(StarmapLinkChanger.class),
+            mock(StoragePlaceRelinker.class),
+            locations,
+            storagePlaces);
+    StarmapObject system = object("Stanton", "SolarSystem", null);
+    StarmapObject planet = object("Hurston", "Planet", system.getId());
+    StarmapObject vanished = object("Everus Harbor", "Manmade", planet.getId());
+    vanished.setP4kDeletedAt(Instant.EPOCH);
+    StarmapObject match = object("Everus Harbor", "Manmade", planet.getId());
+    StarmapObject elsewhere = object("EverusHarbor", "Manmade", system.getId());
+    StarmapObject dangling = object("Everus Harbor", "Manmade", null);
+    StarmapObject pyro = object("Pyro", "SolarSystem", null);
+    StarmapObject farAway = object("Everus Harbor", "Manmade", pyro.getId());
+    StarmapPlaceRow station =
+        place(
+            StarmapPlaceKind.SPACE_STATION,
+            UUID.randomUUID(),
+            "Everus Harbor",
+            "Hurston",
+            vanished.getId());
+    when(placeRows.rows(StarmapPlaceKind.SPACE_STATION)).thenReturn(List.of(station));
+    when(placeRows.rows(StarmapPlaceKind.PLANET))
+        .thenReturn(
+            List.of(
+                place(
+                    StarmapPlaceKind.PLANET, UUID.randomUUID(), "Hurston", null, planet.getId())));
+    when(placeRows.rows(StarmapPlaceKind.STAR_SYSTEM))
+        .thenReturn(
+            List.of(
+                StarmapPlaceRowBuilder.row(StarmapPlaceKind.STAR_SYSTEM, "Stanton")
+                    .linkedTo(system.getId())
+                    .build(),
+                StarmapPlaceRowBuilder.row(StarmapPlaceKind.STAR_SYSTEM, "Pyro")
+                    .starSystem("Pyro")
+                    .linkedTo(pyro.getId())
+                    .build()));
+    when(objects.findAll())
+        .thenReturn(List.of(system, planet, vanished, match, elsewhere, dangling, pyro, farAway));
+    when(objects.findById(vanished.getId())).thenReturn(Optional.of(vanished));
+    StationStoragePlaceRow depot = storagePlace(vanished, "Everus Lager");
+    when(locations.findStationStoragePlaces()).thenReturn(List.of(depot));
+    when(storagePlaces.storagePlacesByStation()).thenReturn(Map.of(station.id(), depot));
+    P4kReviewCaseDto review =
+        review(
+            P4kKind.STARMAP_OBJECT,
+            P4kStarmapLinker.caseGuid(station.kind(), station.id()),
+            P4kReviewReason.STARMAP_LINK_PROTECTED,
+            "space_station",
+            "Everus Harbor",
+            null);
+
+    P4kReviewOptions options = actions.options(review, null);
+
+    assertThat(options.readiness()).isEqualTo(P4kReviewReadiness.CHECK_REQUIRED);
+    assertThat(options.candidates())
+        .extracting(P4kReviewCandidate::targetId)
+        .startsWith(match.getId())
+        .containsExactlyInAnyOrder(match.getId(), elsewhere.getId(), dangling.getId());
+    assertThat(options.candidates())
+        .filteredOn(candidate -> elsewhere.getId().equals(candidate.targetId()))
+        .singleElement()
+        .extracting(P4kReviewCandidate::evidence, InstanceOfAssertFactories.LIST)
+        .containsExactly(P4kReviewEvidence.SAME_TYPE, P4kReviewEvidence.SAME_NAME);
+    assertThat(actions.summarize(List.of(new P4kReviewCaseSource(review, null))))
+        .containsExactly(Map.entry(review.id(), P4kReviewReadiness.CHECK_REQUIRED));
   }
 
   @ParameterizedTest

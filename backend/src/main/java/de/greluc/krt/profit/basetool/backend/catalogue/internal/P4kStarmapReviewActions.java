@@ -123,14 +123,17 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
       return new P4kReviewOptions(match.readiness(), row.reviewPath(), List.of(), storagePlace);
     }
     UUID ancestor = match.ancestor();
+    Stream<StarmapObject> compatible =
+        match.exact().isEmpty() && ancestor != null
+            ? tree.all().stream().filter(object -> index.compatible(row, ancestor, object))
+            : Stream.empty();
     Stream<StarmapObject> proposed =
-        match.exact().isEmpty()
-            ? Stream.concat(
+        Stream.of(
+                match.exact().stream().sorted(P4kStarmapReviewIndex.BY_LABEL),
                 index.matches(row).stream(),
-                tree.all().stream()
-                    .filter(object -> ancestor != null && index.compatible(row, ancestor, object))
-                    .sorted(P4kStarmapReviewIndex.BY_LABEL))
-            : match.exact().stream().sorted(P4kStarmapReviewIndex.BY_LABEL);
+                index.namesakes(row).stream(),
+                compatible.sorted(P4kStarmapReviewIndex.BY_LABEL))
+            .flatMap(objects -> objects);
     List<P4kReviewCandidate> candidates =
         proposed
             .filter(object -> placed.isTarget(row, object))
@@ -244,7 +247,8 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   /**
    * Computes the readiness and eligible exact matches from the same current parent scope. A row an
    * admin linked is settled, and so is a linked row, unless the case is about its protected link,
-   * whose current object is no candidate.
+   * whose current object is no candidate. When the object of the row's storage place left the game,
+   * the import has doubted even a single match (REQ-P4K-116), so the case asks for a check.
    *
    * @param index the current request's UEX and P4K lookup
    * @param review the case
@@ -267,8 +271,11 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     }
     List<StarmapObject> exact =
         index.exact(row, ancestor).stream().filter(object -> placed.isTarget(row, object)).toList();
+    boolean doubted = protectedLink && placed.hasLostObject(row, index);
     return new Match(
-        exact.size() == 1 ? P4kReviewReadiness.ACTIONABLE : P4kReviewReadiness.CHECK_REQUIRED,
+        exact.size() == 1 && !doubted
+            ? P4kReviewReadiness.ACTIONABLE
+            : P4kReviewReadiness.CHECK_REQUIRED,
         ancestor,
         exact);
   }
@@ -334,6 +341,19 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
       return place == null
           || place.getLocationId().equals(object.getId())
           || !names.containsKey(object.getId());
+    }
+
+    /**
+     * Whether the object of a location's storage place left the game or is hidden.
+     *
+     * @param row the location
+     * @param index the current request's UEX and P4K lookup
+     * @return {@code false} also for a location without a storage place
+     */
+    private boolean hasLostObject(
+        @NotNull StarmapPlaceRow row, @NotNull P4kStarmapReviewIndex index) {
+      StationStoragePlaceRow place = byStation.get(row.id());
+      return place != null && !index.isLive(place.getLocationId());
     }
 
     /**
