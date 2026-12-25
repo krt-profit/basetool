@@ -408,6 +408,16 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "sharingBan",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "banned_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "connectedApps",
     "right" : "ART_15_20",
     "activity" : "CONNECTED_APPLICATIONS",

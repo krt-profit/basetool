@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.sharing.api;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,6 +39,7 @@ public interface ShareCodes {
    * @param target what to share
    * @param ownerId the member who shares it, an {@code app_user.id}
    * @return the target's code
+   * @throws SharingRefusedException when the member is banned from sharing
    */
   @NotNull
   ShareCode share(@NotNull ShareTarget target, @NotNull UUID ownerId);
@@ -69,4 +71,15 @@ public interface ShareCodes {
    * @return {@code true} when a running share ended
    */
   boolean end(@NotNull ShareTarget target);
+
+  /**
+   * Ends every share of one kind that a member runs.
+   *
+   * @param kind the kind
+   * @param ownerId the member, an {@code app_user.id}
+   * @return the ids of the targets that were shared, in no particular order
+   */
+  @NotNull
+  @Unmodifiable
+  List<UUID> endAll(@NotNull ShareKind kind, @NotNull UUID ownerId);
 }

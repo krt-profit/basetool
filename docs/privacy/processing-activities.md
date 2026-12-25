@@ -81,6 +81,9 @@ requires it and duplicating it into further files spreads personal data for no g
   `share_code` (the code that opens a loadout or route the member shares, and since when; exported,
   deleted when the member ends the share or with the account), beside `issued_share_code` (every code
   ever handed out, without a member or a target, so that none is used twice),
+  `sharing_ban` (that an administrator banned the member from sharing by code, and since when; admins
+  see it with the member's name, the member is told; exported, erased with the account,
+  REQ-LOADOUT-042),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,

@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -108,4 +109,15 @@ public interface ShareRepository extends JpaRepository<Share, UUID> {
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("DELETE FROM Share s WHERE s.kind = :kind AND s.targetId = :targetId")
   int deleteByTarget(@Param("kind") ShareKind kind, @Param("targetId") UUID targetId);
+
+  /**
+   * Deletes every share of one kind that a member runs.
+   *
+   * @param kind the name of the {@link ShareKind}
+   * @param ownerId the member
+   * @return the targets that were shared
+   */
+  @NativeQuery(
+      "DELETE FROM share_code WHERE kind = :kind AND owner_id = :ownerId RETURNING target_id")
+  List<UUID> deleteByOwner(@Param("kind") String kind, @Param("ownerId") UUID ownerId);
 }

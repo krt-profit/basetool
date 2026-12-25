@@ -442,7 +442,7 @@ class DataExportEndStateTest {
         loadout);
   }
 
-  /** Seeds one running share of the subject and one of the other member. */
+  /** Seeds a running share and a sharing ban of the subject and of the other member. */
   private void seedShare() {
     Map.of("R1KQ2M9X0D", subject.getId(), "7ZZZZZZZZZ", other.getId())
         .forEach((code, owner) -> {
@@ -454,6 +454,7 @@ class DataExportEndStateTest {
               code,
               UUID.randomUUID(),
               owner);
+          jdbc.update("INSERT INTO sharing_ban (user_id) VALUES (?)", owner);
         });
   }
 

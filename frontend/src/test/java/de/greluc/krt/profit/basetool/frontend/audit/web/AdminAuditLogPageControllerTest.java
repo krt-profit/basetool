@@ -219,6 +219,8 @@ class AdminAuditLogPageControllerTest {
             "LOADOUT_EQUIPMENT_CHANGED",
             "LOADOUT_ACTIVE_CHANGED",
             "LOADOUT_ACTIVE_CLEARED_BY_PATCH",
+            "SHARING_BAN_SET",
+            "SHARING_BAN_LIFTED",
             "LOADOUTS_PURGED_ON_USER_DELETION",
             "LOADOUT_AUDIT_EXPORTED",
             "LOADOUT_AUDIT_PURGED"),

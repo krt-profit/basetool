@@ -1329,7 +1329,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `blueprint` | 4 | `blueprint_external_alias`, `default_blueprint`, `member_blueprint_sharing`, `personal_blueprint` |
 | `reputation` | 2 | `member_reputation`, `member_reputation_sharing` |
 | `loadout` | 5 | `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
-| `sharing` | 2 | `issued_share_code`, `share_code` |
+| `sharing` | 3 | `issued_share_code`, `share_code`, `sharing_ban` |
 | `inventory` | 6 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation`, `inventory_stock_level`, `member_sale_value_setting` |
 | `mission` | 18 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit` |
 | `refinery` | 2 | `refinery_good`, `refinery_order` |

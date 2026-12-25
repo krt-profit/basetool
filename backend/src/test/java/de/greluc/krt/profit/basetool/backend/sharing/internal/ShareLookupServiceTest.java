@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKindOwner;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
+import de.greluc.krt.profit.basetool.backend.sharing.api.SharingBans;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.HashSet;
@@ -51,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ShareLookupServiceTest {
 
   @Autowired private ShareCodes shareCodes;
+  @Autowired private SharingBans bans;
   @Autowired private ShareRepository shares;
   @Autowired private SharingProperties properties;
   @Autowired private ApplicationContext context;
@@ -104,6 +106,21 @@ class ShareLookupServiceTest {
   }
 
   @Test
+  void theCodesOfABannedMember_answerLikeUnknownOnes_alsoAfterTheBan() {
+    List<ShareCode> codes =
+        List.of(
+            shareCodes.share(target(ShareKind.LOADOUT), owner),
+            shareCodes.share(target(ShareKind.ROUTE), owner));
+    codes.forEach(code -> assertThat(lookup.open(code.value(), reader)).isNotNull());
+
+    bans.ban(owner);
+
+    assertThat(codes).allSatisfy(this::assertUnknown);
+    bans.lift(owner);
+    assertThat(codes).allSatisfy(this::assertUnknown);
+  }
+
+  @Test
   void aKindNoModuleOwns_opensNothing() {
     ShareCode code = shareCodes.share(target(ShareKind.ROUTE), owner);
     ShareLookupService withoutRoutes = lookupWith(new StubOwner(ShareKind.LOADOUT));
@@ -141,10 +158,16 @@ class ShareLookupServiceTest {
         .containsExactlyInAnyOrder("loadout", "route", "unknown", "limited");
   }
 
+  private void assertUnknown(ShareCode code) {
+    assertThat(catchThrowable(() -> lookup.open(code.value(), reader)))
+        .isExactlyInstanceOf(NotFoundException.class)
+        .hasMessage(ShareLookupService.NOT_FOUND);
+  }
+
   private ShareLookupService lookupWith(ShareKindOwner... owners) {
     registry = new SimpleMeterRegistry();
     return new ShareLookupService(
-        shares, new ShareLookupMetrics(registry), List.of(owners), properties);
+        shares, new ShareLookupMetrics(registry), new ShareKindOwners(List.of(owners)), properties);
   }
 
   private double counted(ShareLookupOutcome outcome) {

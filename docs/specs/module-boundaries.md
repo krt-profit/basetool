@@ -142,8 +142,8 @@ active loadout without naming a loadout type (REQ-LOADOUT-044).
 The module `traderoute` (rank 10, REQ-TRADE-032) reads the ships of `hangar`, will read loadouts and
 missions, and is read by `exchange`, so its rank lies above the former and below the latter.
 
-The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup and its budget; the sharing
-ban is specified, not built. It depends on `identity` and lower ranks and knows a target by kind and id
+The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup, its budget and the
+sharing ban. It depends on `identity` and lower ranks and knows a target by kind and id
 only: a module whose targets members share implements `sharing.api.ShareKindOwner`, which says whether a
 target opens for a member and ends a member's shares (REQ-TRADE-088 to REQ-TRADE-090,
 REQ-LOADOUT-042). No module implements it yet, so every lookup answers that the code is unknown;

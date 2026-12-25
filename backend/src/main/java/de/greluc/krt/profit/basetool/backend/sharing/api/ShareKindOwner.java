@@ -46,7 +46,9 @@ public interface ShareKindOwner {
   boolean opensFor(@NotNull UUID targetId, @NotNull UUID memberId);
 
   /**
-   * Ends every share of this kind that a member runs, with the module's own audit and live update.
+   * Ends every share of this kind that a member runs, with the module's own audit and live update,
+   * because the member is banned from sharing. The caller holds the member's sharing lock, so it
+   * must not wait for a lock that {@link ShareCodes#share} is called under.
    *
    * @param ownerId the member, an {@code app_user.id}
    * @return how many shares ended

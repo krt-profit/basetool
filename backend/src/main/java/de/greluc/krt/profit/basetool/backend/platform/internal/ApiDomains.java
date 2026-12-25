@@ -201,6 +201,7 @@ public final class ApiDomains {
           Map.entry("RefinerySettingsController", "refinery"),
           Map.entry("RefiningMethodController", "catalogue"),
           Map.entry("ShareCodeController", "sharing"),
+          Map.entry("SharingBanController", "loadout"),
           Map.entry("ShipLoadoutController", "catalogue"),
           Map.entry("ShipTypeController", "catalogue"),
           Map.entry("SpaceStationController", "catalogue"),

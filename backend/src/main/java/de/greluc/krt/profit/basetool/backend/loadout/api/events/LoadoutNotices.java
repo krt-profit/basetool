@@ -81,4 +81,38 @@ public final class LoadoutNotices {
         .renderParams(params)
         .build();
   }
+
+  /**
+   * An administrator banned a member from sharing by code (REQ-LOADOUT-042).
+   *
+   * @param memberId the banned member, the single recipient
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent sharingBanSet(@NotNull UUID memberId) {
+    return sharingBan(NotificationEventType.SHARING_BAN_SET, memberId);
+  }
+
+  /**
+   * An administrator lifted a member's sharing ban (REQ-LOADOUT-042).
+   *
+   * @param memberId the member, the single recipient
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent sharingBanLifted(@NotNull UUID memberId) {
+    return sharingBan(NotificationEventType.SHARING_BAN_LIFTED, memberId);
+  }
+
+  @NotNull
+  private static NoticeEvent sharingBan(
+      @NotNull NotificationEventType eventType, @NotNull UUID memberId) {
+    return NoticeEvent.builder()
+        .eventType(eventType)
+        .entityType(LOADOUTS_ENTITY_TYPE)
+        .entityId(memberId)
+        .contextRecipientUserId(memberId)
+        .renderParams(Map.of())
+        .build();
+  }
 }

@@ -271,6 +271,22 @@ public enum LiveSyncTopicClass {
   LOADOUTS_OWN(
       "loadouts", true, Set.of("loadouts"), false, "loadouts_own", null, null, null, null, true),
 
+  /**
+   * Global admin room of the page „Loadout-Meldungen" with the section {@code bans}, authorized
+   * locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend publishes into it when a
+   * sharing ban was set or lifted (REQ-LOADOUT-048).
+   */
+  LOADOUT_ADMIN(
+      "loadout-admin",
+      false,
+      Set.of("bans"),
+      false,
+      "loadout_admin",
+      null,
+      null,
+      null,
+      Set.of(Roles.authority(Roles.ADMIN))),
+
   /** Unit-scoped mission template list, authorized by reading that unit's templates. */
   MISSION_TEMPLATES(
       "mission-templates",

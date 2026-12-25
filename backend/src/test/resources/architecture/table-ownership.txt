@@ -245,6 +245,7 @@ role identity
 role_permissions identity
 issued_share_code sharing
 share_code sharing
+sharing_ban sharing
 ship hangar
 ship_active_loadout loadout
 ship_loadout loadout

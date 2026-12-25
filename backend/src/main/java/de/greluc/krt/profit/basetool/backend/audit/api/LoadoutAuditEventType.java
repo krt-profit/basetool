@@ -53,6 +53,13 @@ public enum LoadoutAuditEventType implements AuditEventType {
    */
   LOADOUT_ACTIVE_CLEARED_BY_PATCH,
   /**
+   * An administrator banned a member from sharing by code (REQ-LOADOUT-042); the subject and target
+   * are the member, the details carry how many loadout and route shares ended.
+   */
+  SHARING_BAN_SET,
+  /** An administrator lifted a member's sharing ban; the subject and target are the member. */
+  SHARING_BAN_LIFTED,
+  /**
    * An account's deletion removed the member's loadouts with their ships; one summary, the details
    * carry the number.
    */

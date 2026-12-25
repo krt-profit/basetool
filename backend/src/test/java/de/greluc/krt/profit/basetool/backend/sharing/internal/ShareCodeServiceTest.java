@@ -48,6 +48,7 @@ class ShareCodeServiceTest {
 
   @Autowired private ShareCodes shareCodes;
   @Autowired private ShareRepository shares;
+  @Autowired private SharingBanRepository bans;
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
 
@@ -107,7 +108,8 @@ class ShareCodeServiceTest {
     ShareCodeGenerator generator = mock(ShareCodeGenerator.class);
     when(generator.draw()).thenReturn(ended, running, unused);
 
-    assertThat(new ShareCodeService(shares, generator).share(loadout, owner)).isEqualTo(unused);
+    assertThat(new ShareCodeService(shares, generator, bans).share(loadout, owner))
+        .isEqualTo(unused);
   }
 
   @Test
@@ -116,7 +118,7 @@ class ShareCodeServiceTest {
         shareCodes.share(new ShareTarget(ShareKind.ROUTE, UUID.randomUUID()), owner);
     ShareCodeGenerator generator = mock(ShareCodeGenerator.class);
     when(generator.draw()).thenReturn(running);
-    ShareCodeService service = new ShareCodeService(shares, generator);
+    ShareCodeService service = new ShareCodeService(shares, generator, bans);
 
     assertThatThrownBy(() -> service.share(loadout, owner))
         .isInstanceOf(IllegalStateException.class)

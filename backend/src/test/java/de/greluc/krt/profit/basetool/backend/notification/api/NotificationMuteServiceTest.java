@@ -67,6 +67,8 @@ class NotificationMuteServiceTest {
             NotificationType.PURCHASING_RESUMED,
             NotificationType.PURCHASING_DELEGATE_APPOINTED,
             NotificationType.PURCHASING_DELEGATE_REVOKED,
+            NotificationType.SHARING_BAN_SET,
+            NotificationType.SHARING_BAN_LIFTED,
             NotificationType.USER_ROLE_CHANGED);
   }
 

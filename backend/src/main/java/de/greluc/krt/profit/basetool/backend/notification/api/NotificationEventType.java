@@ -516,6 +516,18 @@ public enum NotificationEventType {
   LOADOUT_STALE_AFTER_IMPORT,
 
   /**
+   * An administrator banned a member from sharing by code (REQ-LOADOUT-042). The default rule
+   * notifies that member, the actor included.
+   */
+  SHARING_BAN_SET,
+
+  /**
+   * An administrator lifted a member's sharing ban (REQ-LOADOUT-042). The default rule notifies
+   * that member, the actor included.
+   */
+  SHARING_BAN_LIFTED,
+
+  /**
    * A kept revision of the loaner matrix started waiting for text confirmations or for an
    * administrator to apply it past the half-rows threshold (REQ-HANGAR-033). The default rule
    * notifies the admins; the event clears the earlier waiting notice.

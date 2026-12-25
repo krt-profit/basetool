@@ -24,7 +24,10 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCode;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
+import de.greluc.krt.profit.basetool.backend.sharing.api.SharingProblemCode;
+import de.greluc.krt.profit.basetool.backend.sharing.api.SharingRefusedException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Hands out share codes and ends shares (REQ-TRADE-088, REQ-LOADOUT-037, REQ-LOADOUT-040). Two
- * requests that share one target at the same time get the same code.
+ * requests that share one target at the same time get the same code. A member banned from sharing
+ * is refused, also when the ban is set at the same time (REQ-LOADOUT-042).
  */
 @Service
 @RequiredArgsConstructor
@@ -48,10 +52,15 @@ class ShareCodeService implements ShareCodes {
 
   private final ShareRepository shares;
   private final ShareCodeGenerator generator;
+  private final SharingBanRepository bans;
 
   @Override
   @Transactional
   public @NotNull ShareCode share(@NotNull ShareTarget target, @NotNull UUID ownerId) {
+    bans.lockForSharing(ownerId.hashCode());
+    if (bans.isBanned(ownerId)) {
+      throw new SharingRefusedException(SharingProblemCode.SHARING_BANNED);
+    }
     for (int draw = 0; draw < MAX_DRAWS; draw++) {
       Optional<ShareCode> running = codeOf(target);
       if (running.isPresent()) {
@@ -92,5 +101,11 @@ class ShareCodeService implements ShareCodes {
   @Transactional
   public boolean end(@NotNull ShareTarget target) {
     return shares.deleteByTarget(target.kind(), target.id()) > 0;
+  }
+
+  @Override
+  @Transactional
+  public @NotNull @Unmodifiable List<UUID> endAll(@NotNull ShareKind kind, @NotNull UUID ownerId) {
+    return List.copyOf(shares.deleteByOwner(kind.name(), ownerId));
   }
 }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.sharing.internal;
 
+import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15;
 import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15_20;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
@@ -26,9 +27,14 @@ import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/** The sharing module's part of the data export: the member's running shares (REQ-LOADOUT-050). */
+/**
+ * The sharing module's part of the data export: the member's running shares and a sharing ban
+ * (REQ-LOADOUT-050).
+ */
 @Component
 public class SharingExportSections implements PersonalDataExportSection {
+
+  private static final int SHARING_BAN_POSITION = 119;
 
   @Override
   public @NotNull List<Section> sections() {
@@ -44,6 +50,13 @@ public class SharingExportSections implements PersonalDataExportSection {
                 FROM share_code WHERE owner_id = :userId ORDER BY created_at, id
                 """)
             .processedAs(
-                Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER, Source.SYSTEM));
+                Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER, Source.SYSTEM),
+        new Section(
+                SHARING_BAN_POSITION,
+                "sharingBan",
+                ART_15,
+                "Set by an administrator; while it stands, the member cannot share by code.",
+                "SELECT banned_at FROM sharing_ban WHERE user_id = :userId")
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.OTHER_MEMBERS));
   }
 }

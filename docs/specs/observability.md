@@ -5490,8 +5490,9 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 > [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `stale` and `dormant` is
 > sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
 > `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
-> `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`. The operations dashboard
-> shows the loadouts and the lookups. The other states and metrics, the alerts and the dashboard of their
+> `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`, and `basetool_sharing_bans` is
+> sampled by `SharingBusinessGauges`. The operations dashboard shows the loadouts, the lookups and the
+> bans. The other states and metrics, the alerts and the dashboard of their
 > own are specified, not implemented. The rules are in
 > [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.

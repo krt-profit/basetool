@@ -99,6 +99,12 @@ public enum LiveSyncTopicClass {
   /** A member's own loadouts, keyed by the member's id (REQ-LOADOUT-048). */
   LOADOUTS_OWN("loadouts", true, "loadouts_own"),
 
+  /**
+   * Global admin room of the page „Loadout-Meldungen": the backend pokes {@code bans} when a
+   * sharing ban was set or lifted; only administrators may listen (REQ-LOADOUT-048).
+   */
+  LOADOUT_ADMIN("loadout-admin", false, "loadout_admin"),
+
   /** The template list of one manageable org unit. */
   MISSION_TEMPLATES("mission-templates", true, "mission_templates"),
 
@@ -238,6 +244,7 @@ public enum LiveSyncTopicClass {
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case LOADOUTS_OWN -> LOADOUTS_OWN_SECTIONS;
+      case LOADOUT_ADMIN -> Set.of("bans");
       case MISSION_TEMPLATES -> Set.of("list");
       case MISSION -> Set.of("crew", "finance");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;

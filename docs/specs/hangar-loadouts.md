@@ -988,8 +988,16 @@ refuses new ones until an admin lifts it. Lifting revives no code.
 
 **Acceptance**
 
-- [ ] A ban ends loadout shares and route shares in one step, and both kinds are refused afterwards.
-- [ ] After lifting, old codes stay ended and a new share works.
+- [x] A ban ends loadout shares and route shares in one step, and both kinds are refused afterwards.
+- [x] After lifting, old codes stay ended and a new share works.
+- [x] A share started at the same moment as the ban does not survive it.
+
+**Tests:** `SharingBanServiceTest`, `SharingBanRaceTest`, `ShareLookupServiceTest`,
+`SharingBanControllerTest`
+
+> Built: the ban itself with its endpoints for admins, `GET /api/v1/loadouts/sharing-bans` and `PUT` and
+> `DELETE …/{memberId}`; a refused share answers `409` with `SHARING_BANNED`. The page and the reason in
+> place of „Teilen" are open.
 
 #### REQ-LOADOUT-043 — One admin page holds reports and bans
 
@@ -1080,7 +1088,8 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 > number of ships, and the notice of an import, `LOADOUT_STALE_AFTER_IMPORT`, with the numbers of ships
 > and loadouts (`LoadoutPatchResetServiceTest`, `LoadoutConditionsTest`,
 > `SeededNotificationRulesIntegrationTest`), and `HANGAR_LOADOUTS_LOST` of REQ-LOADOUT-055, which the
-> hangar sends. The other four come with what they report.
+> hangar sends, and the notices of a sharing ban, `SHARING_BAN_SET` and `SHARING_BAN_LIFTED`
+> (`SharingBanControllerTest`). The other three come with what they report.
 
 **Acceptance**
 
@@ -1147,7 +1156,8 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 
 - [ ] The export of a reported member names neither the reporter nor the text.
 - [ ] After a deletion, no row names the member, and an open report on another's share is still there.
-- [ ] Merging a banned account into a free one bans the survivor and ends its shares.
+- [x] Merging a banned account into a free one bans the survivor and ends its shares
+  (`SharingBanServiceTest`).
 
 #### REQ-LOADOUT-051 — The person search names the owner of a note, never its text
 

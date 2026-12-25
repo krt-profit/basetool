@@ -120,6 +120,8 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `HANGAR_POSSIBLE_FORMER_LOANERS` | `HANGAR_POSSIBLE_FORMER_LOANERS` | V467 | `EVENT_RECIPIENT` (the member), actor **not** excluded; one per member and reconcile other than the member's own hangar import that gave the member loaner types of which they own ships an import locked to Pledge without a pledge id, naming those types in `loanerTypes`; mutable | REQ-HANGAR-043 |
 | `LOADOUT_ACTIVE_CLEARED_BY_PATCH` | `LOADOUT_ACTIVE_CLEARED_BY_PATCH` | V602 | `EVENT_RECIPIENT` (the member), actor **not** excluded; one per member and patch change that cleared the active loadout of their ships, with the patch label `patch` and the number of ships `count`; mutable | REQ-LOADOUT-023, REQ-LOADOUT-047 |
 | `LOADOUT_STALE_AFTER_IMPORT` | `LOADOUT_STALE_AFTER_IMPORT` | V608 | `EVENT_RECIPIENT` (the member), actor **not** excluded; one per member and P4K import that made loadouts of theirs stale, with the number of ships `ships` and of loadouts `loadouts`; mutable | REQ-LOADOUT-022, REQ-LOADOUT-047 |
+| `SHARING_BAN_SET` | `SHARING_BAN_SET` | V615 | `EVENT_RECIPIENT` (the member), actor **not** excluded; when an admin bans the member from sharing by code; no parameters; **not** mutable | REQ-LOADOUT-042, REQ-LOADOUT-047 |
+| `SHARING_BAN_LIFTED` | `SHARING_BAN_LIFTED` | V615 | `EVENT_RECIPIENT` (the member), actor **not** excluded; when an admin lifts the ban; no parameters; **not** mutable | REQ-LOADOUT-042, REQ-LOADOUT-047 |
 | `HANGAR_LOADOUTS_LOST` | `HANGAR_LOADOUTS_LOST` | V612 | `EVENT_RECIPIENT` (the member), actor **not** excluded; one per member and change that took loadouts along with ships the member did not remove, with the ship type names `ships`, the number of loadouts `loadouts` and the coded `markCode` (`ONE` or `SEVERAL`); mutable | REQ-LOADOUT-055, REQ-LOADOUT-047 |
 | `LOANER_MATRIX_REVISION_WAITING` | `LOANER_MATRIX_REVISION_WAITING` | V471 | `ROLE` `ADMIN` (the actor excluded); when a loaner matrix revision starts waiting, with the stamp `revision`, the count `open` and the coded `reasonCode` `OPEN_TEXTS` / `ROW_THRESHOLD`; supersedes the earlier waiting notice; mutable | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
 | `LOANER_MATRIX_REVISION_APPLIED` | none (no rule) | — | supersedes `LOANER_MATRIX_REVISION_WAITING` | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
@@ -1266,9 +1268,9 @@ member's own decision; it changes nothing for anybody else and nothing about wha
   `ACCOUNT_DELETION_REQUEST_DECLINED` (legal deadlines, REQ-SEC-061) and
   `EXCHANGE_INSTALLATION_CONNECTED` (the phishing signal, REQ-XCH-032). Such a type is never
   filtered, whatever rows exist, and muting it is refused. The method is an exhaustive switch, so a
-  new type fails the build until its mutability is decided. The specified notices on an admin's
-  deletion of a loadout, end of a share and sharing ban will not be mutable either
-  (REQ-LOADOUT-047; not implemented).
+  new type fails the build until its mutability is decided. `SHARING_BAN_SET` and
+  `SHARING_BAN_LIFTED` are not mutable either; neither will be the specified notices on an admin's
+  deletion of a loadout and end of a share (REQ-LOADOUT-047; not implemented).
 - **API.** `GET /api/v1/notifications/preferences` lists every type with `mutable` and `muted`;
   `PUT /api/v1/notifications/preferences/{type}` with `{muted}` stores the choice. Both are
   `isAuthenticated()` and keyed on the caller; the write is idempotent and carries no version (a
@@ -1502,7 +1504,7 @@ it is about when the viewer can open it. `NotificationViewDto.href` is set by
 | `LOANER_MATRIX_REVISION_WAITING` | admins: `/admin/loaner-matrix` |
 | `INVENTORY_TRANSFERRED_TO_USER`, `INVENTORY_TRANSFERRED_FROM_USER`, `INVENTORY_BOOKED_OUT_BY_OTHER`, `INVENTORY_POOL_CHANGED_BY_OTHER` | `/inventory?storage=my` (the notice names a source row, not the recipient's) |
 | `INVENTORY_STOCK_LEVEL_LOW` | `/inventory/stock-levels` |
-| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE`, `HANGAR_POSSIBLE_FORMER_LOANERS`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, `LOADOUT_STALE_AFTER_IMPORT`, `HANGAR_LOADOUTS_LOST` | `/hangar` |
+| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE`, `HANGAR_POSSIBLE_FORMER_LOANERS`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, `LOADOUT_STALE_AFTER_IMPORT`, `HANGAR_LOADOUTS_LOST`, `SHARING_BAN_SET`, `SHARING_BAN_LIFTED` | `/hangar` |
 | `BLUEPRINT_CHANGED_BY_ADMIN`, `BLUEPRINT_PURGED_BY_ADMIN` | `/personal-inventory/blueprints` |
 | `ACCOUNT_DELETION_REQUEST_DECLINED` | `/profile#profile-deletion-host` |
 | `ACCOUNT_DELETION_REQUESTED` | admins: `/admin/deletion-requests?focus={member id}` |

@@ -5650,6 +5650,55 @@
         }
       ],
       "description": "Lookups of share codes by what came of them (REQ-TRADE-090, REQ-LOADOUT-053). Many unknown or limited lookups mean somebody tries codes; not an alert."
+    },
+    {
+      "id": 119,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 400
+      },
+      "type": "timeseries",
+      "title": "Members banned from sharing",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max(basetool_sharing_bans)",
+          "refId": "A",
+          "legendFormat": "banned",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Members an administrator banned from sharing by code (REQ-LOADOUT-042, REQ-LOADOUT-053); not an alert."
     }
   ]
 }
