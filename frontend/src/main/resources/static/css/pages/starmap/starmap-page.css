@@ -59,6 +59,7 @@
     .measure__fields .form-group > select {
         box-sizing: border-box;
         width: 100%;
+        text-overflow: ellipsis;
     }
     .measure .route-stop {
         padding-inline: var(--space-3);
@@ -97,6 +98,29 @@
     }
     .place-head__top > .place-head__measure {
         display: none;
+    }
+    @container map-page (width >= 768px) {
+        .measure {
+            --fade-start: 0px;
+            --fade-end: 0px;
+
+            scroll-padding-block: var(--space-8);
+        }
+        .measure.is-clipped-start {
+            --fade-start: var(--space-8);
+        }
+        .measure.is-clipped-end {
+            --fade-end: var(--space-8);
+        }
+        .measure:is(.is-clipped-start, .is-clipped-end):not(:has([aria-expanded='true'])) {
+            mask-image: linear-gradient(
+                to bottom,
+                transparent,
+                var(--color-white) var(--fade-start),
+                var(--color-white) calc(100% - var(--fade-end)),
+                transparent
+            );
+        }
     }
     @container map-page (width < 768px) {
         .place-head__top > .place-head__measure {

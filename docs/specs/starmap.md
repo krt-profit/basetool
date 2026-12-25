@@ -106,6 +106,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   Choosing it zooms in until it dissolves, or lists its places when it cannot.
 - Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
   that would overlap is pushed aside with a thin line to its true spot.
+- No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
+  shows: up to 48 px farther away when nothing beside it is free, else where it covers least.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons and the filter chips on the map, on a
@@ -119,7 +121,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   taken away, the focus goes to the button of the next one, else of the one before it, else to the
   filter button.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
-- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
+- Names lie over the ways of the layers and carry the canvas-coloured outline of the design system. Among
+  the free spots around its node a name takes one that no way runs through, if there is one. In *Schema*
+  the ways run beside the names.- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
   its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
@@ -134,12 +138,19 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 **Acceptance**
 
 - [x] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
+- [x] With the figures of an export, no name of the crowded levels Pyro and Hurston lies on another
+  name, a marker or a button, in the top view and in 3D, on a phone, in a low window and on a desktop;
+  the chosen object always has its name (`starmap-names.test.mjs`).
+- [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
+  views (`starmap-names.test.mjs`).
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
   three views.
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
 - [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
   level lie on no name, marker, badge or button (`starmap-ways.test.mjs`).
+- [x] In all three views a way runs through no name that has another free spot, and a name lies over the
+  ways, the names of the systems in the overview too (`starmap-ways.test.mjs`).
 - [x] No button lies on a marker or name of a level as it opens, and no filter chip while enough room
   stays, in all three views (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
 - [x] However many rows of chips lie over a small map, more than the root of a level has a place beside
@@ -580,6 +591,10 @@ accepted this.
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
   page is a size container and arranges itself by container queries (REQ-UI-009).
+- A ship or drive whose name is too long for its field ends in an ellipsis.
+- From 768 px on the measurement takes at most 60 % of the panel and scrolls. It fades at a cut upper or
+  lower edge like the filter chips (REQ-UI-009), but not while its list of ships is open, which reaches
+  beyond it.
 - The page fills the window between the header and the footer, on a phone the tab bar, and does not
   scroll. Only in a window too low for its least height it scrolls, and its end comes to lie above the
   footer or the tab bar.
@@ -590,6 +605,9 @@ accepted this.
 - [x] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
   measurement, on a planet too; a point with the focus stands above the buttons
   (`StarmapMeasuringE2eTest`).
+- [x] A long name of a ship or drive ends in an ellipsis (`StarmapPatternsTest`).
+- [x] The measurement fades where it is cut (`krt-scroll-cue.test.mjs`).
+- [ ] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).
 - [x] The search keeps its field while it is used, whatever the height of the sheet; a hit that became
   a point clears it, a refused one does not (`starmap-measure.test.mjs`).
 - [x] The page scrolls only in a low window, and there the map can be scrolled out from under the

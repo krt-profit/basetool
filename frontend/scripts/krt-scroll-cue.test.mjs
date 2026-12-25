@@ -18,8 +18,8 @@
  */
 
 /**
- * Tests of the faded edges of a row that scrolls sideways (REQ-UI-009): the marks follow the scroll
- * position, the size of the row and of its parts, and parts that come and go.
+ * Tests of the faded edges of what scrolls (REQ-UI-009): the marks follow the scroll position, the size
+ * of the row or column and of its parts, and parts that come and go.
  */
 
 import assert from 'node:assert/strict';
@@ -50,6 +50,10 @@ class Row {
         return this;
     }
 
+    matches(selector) {
+        return selector.split(', ').includes(this.selector);
+    }
+
     addEventListener(type, listen) {
         this.listeners[type] = listen;
     }
@@ -62,6 +66,22 @@ class Row {
     /** The clipped edges in the order start, end. */
     edges() {
         return ['is-clipped-start', 'is-clipped-end'].filter((name) => this.classes.has(name));
+    }
+}
+
+/** A row turned upright: its parts together are higher than itself or not. */
+class Column extends Row {
+    get clientHeight() {
+        return 300;
+    }
+
+    get scrollHeight() {
+        return this.children.reduce((sum, { height }) => sum + height, 0);
+    }
+
+    scrollDown(top) {
+        this.scrollTop = top;
+        this.listeners.scroll();
     }
 }
 
@@ -148,6 +168,22 @@ for (const selector of ['.tab-nav', '.map-top__row--chips']) {
     assert.deepEqual(row.edges(), [], 'and followed when they change their size');
     page.replace(row, [50]);
     assert.equal(page.sized.size, 2, 'parts that left are let go');
+}
+
+{
+    const column = new Column('.measure', 300, [300, 300]);
+    column.scrollTop = 0;
+    for (const part of column.children) part.height = 200;
+    const page = start([column]);
+    assert.deepEqual(column.edges(), [CLIPPED_END], 'a column fades at its lower edge');
+    column.scrollDown(50);
+    assert.deepEqual(column.edges(), [CLIPPED_START, CLIPPED_END]);
+    column.scrollDown(100);
+    assert.deepEqual(column.edges(), [CLIPPED_START], 'and at its upper one');
+    column.scrollTop = 0;
+    column.children[1].height = 50;
+    page.resize(column.children[1]);
+    assert.deepEqual(column.edges(), [], 'not when everything shows');
 }
 
 {

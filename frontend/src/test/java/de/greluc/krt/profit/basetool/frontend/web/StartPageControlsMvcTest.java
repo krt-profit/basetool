@@ -120,8 +120,7 @@ class StartPageControlsMvcTest {
   }
 
   @Test
-  @DisplayName(
-      "a page header offers 'Als Startseite festlegen', unpressed until the page is chosen")
+  @DisplayName("a page header offers 'Als Startseite', unpressed until the page is chosen")
   void theHeaderButtonOffersTheStartPage() throws Exception {
     stored(null, null);
 
@@ -130,7 +129,8 @@ class StartPageControlsMvcTest {
     assertThat(html)
         .containsPattern(
             "data-testid=\"nav-start-page\"[^>]*data-entry-key=\"personal.profile\"[^>]*data-mode=\"member\"")
-        .containsPattern("data-testid=\"nav-start-page\"[^>]*aria-pressed=\"false\"");
+        .containsPattern(
+            "data-testid=\"nav-start-page\"[^>]*aria-pressed=\"false\"[^>]*>Als Startseite<");
   }
 
   @Test
@@ -139,7 +139,8 @@ class StartPageControlsMvcTest {
     stored("personal.profile", null);
 
     assertThat(page("/profile", member()))
-        .containsPattern("data-testid=\"nav-start-page\"[^>]*aria-pressed=\"true\"");
+        .containsPattern(
+            "data-testid=\"nav-start-page\"[^>]*aria-pressed=\"true\"[^>]*>Als Startseite<");
   }
 
   @Test

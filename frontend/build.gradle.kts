@@ -1279,12 +1279,28 @@ val testShortcutsJs =
 val testNavRailJs =
   registerNodeScriptTest(
     "testNavRailJs",
-    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once.",
+    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once, the shield keeps its name.",
     "scripts/nav-rail.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-rail.js"))
+  }
+
+val testNavToggleNamesJs =
+  registerNodeScriptTest(
+    "testNavToggleNamesJs",
+    "Tests for the star and the start-page button: a press changes the state, never the name.",
+    "scripts/nav-toggle-names.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-favourites.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-start-page.js"),
+    )
   }
 
 val testSearchJs =
@@ -1934,6 +1950,19 @@ val testStarmapSceneJs =
     )
   }
 
+val testStarmapNamesJs =
+  registerNodeScriptTest(
+    "testStarmapNamesJs",
+    "Tests of the names on the crowded levels of an export: clear of names, markers, buttons and rings.",
+    "scripts/starmap-names.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-figures.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapGlobeJs =
   registerNodeScriptTest(
     "testStarmapGlobeJs",
@@ -2463,6 +2492,7 @@ tasks.named("check").configure {
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,
+    testNavToggleNamesJs,
     testFavouriteOrderJs,
     testBoardSyncJs,
     testBankLiveSyncJs,
@@ -2522,6 +2552,7 @@ tasks.named("check").configure {
     testStarmapLiveJs,
     testStarmapMenuJs,
     testStarmapMovesJs,
+    testStarmapNamesJs,
     testStarmapPageJs,
     testStarmapSceneJs,
     testStarmapSearchJs,

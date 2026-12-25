@@ -25,6 +25,7 @@
 
 /** @import { ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { MapVector } from '/js/starmap/starmap-model.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 
 /**
  * A part of a way.
@@ -180,4 +181,31 @@ export function pointAlong(points, share) {
         at: [from[0] + dx * part, from[1] + dy * part],
         angle: (Math.atan2(dy, dx) * 180) / Math.PI,
     };
+}
+
+/**
+ * Whether a line runs through a box.
+ *
+ * @param {ScreenPoint[]} points the points of the line
+ * @param {ScreenBox} box the box
+ * @returns {boolean} true when a part of the line lies inside; its edges do not count
+ */
+export function runsThrough(points, [left, top, right, bottom]) {
+    return points.slice(1).some(([x, y], index) => {
+        const [fromX, fromY] = points[index];
+        let [enter, leave] = [0, 1];
+        for (const [from, by, low, high] of [
+            [fromX, x - fromX, left, right],
+            [fromY, y - fromY, top, bottom],
+        ]) {
+            if (by === 0) {
+                if (from <= low || from >= high) return false;
+                continue;
+            }
+            const [a, b] = [(low - from) / by, (high - from) / by];
+            enter = Math.max(enter, Math.min(a, b));
+            leave = Math.min(leave, Math.max(a, b));
+        }
+        return enter < leave;
+    });
 }
