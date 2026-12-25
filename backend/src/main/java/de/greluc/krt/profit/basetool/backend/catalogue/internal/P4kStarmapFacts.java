@@ -104,6 +104,11 @@ final class P4kStarmapFacts {
                   StarmapObject::getLargestShipSize,
                   StarmapObject::setLargestShipSize,
                   P4kStarmapFacts::largestShipSize),
+              new P4kMirroredFacts.Fact<>(
+                  "nav_icon",
+                  StarmapObject::getNavIcon,
+                  StarmapObject::setNavIcon,
+                  record -> record.profile().navIcon()),
               new P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, List<String>>(
                   "amenities",
                   StarmapObject::getAmenities,

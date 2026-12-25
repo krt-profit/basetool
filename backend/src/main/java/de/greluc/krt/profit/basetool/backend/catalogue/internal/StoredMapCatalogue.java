@@ -146,7 +146,7 @@ class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
               id,
               systemOf.systemOf(row),
               row.getType(),
-              null,
+              row.getNavIcon(),
               row.getClassName(),
               row.getName(),
               row.getNameDe(),

@@ -79,13 +79,17 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("an object carries its names, position and star system")
   void anObjectCarriesItsNamesAndPosition() {
-    StarmapObject object = rows.stored(row -> row.setBodyRadius(1_000_000.5));
+    StarmapObject object =
+        rows.stored(row -> {
+          row.setNavIcon("LandingZone");
+          row.setBodyRadius(1_000_000.5);
+        });
 
     MapObjectFacts facts = read(object);
 
     assertThat(facts.systemId()).isEqualTo(system.getId());
     assertThat(facts.type()).isEqualTo("Manmade");
-    assertThat(facts.navIcon()).isNull();
+    assertThat(facts.navIcon()).isEqualTo("LandingZone");
     assertThat(facts.className()).isEqualTo("MapTest");
     assertThat(facts.name()).isEqualTo("Map Test");
     assertThat(facts.nameDe()).isEqualTo("Kartentest");

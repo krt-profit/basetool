@@ -74,6 +74,7 @@ final class P4kReducedStarmap {
    * @param hideInStarmap whether the starmap hides the object
    * @param travelData the cell of the quantum travel radii, or {@code null}
    * @param blockTravel whether the object is closed to quantum travel
+   * @param navIcon the navigation icon
    * @param amenities the cell of the amenity links, or {@code null}
    * @param affiliation the record name of the faction
    * @param jurisdiction the record name of the jurisdiction
@@ -90,6 +91,7 @@ final class P4kReducedStarmap {
       @NotNull P4kSourced<Boolean> hideInStarmap,
       @Nullable JsonNode travelData,
       @NotNull P4kSourced<Boolean> blockTravel,
+      @NotNull P4kSourced<String> navIcon,
       @Nullable JsonNode amenities,
       @NotNull P4kSourced<String> affiliation,
       @NotNull P4kSourced<String> jurisdiction,
@@ -165,6 +167,7 @@ final class P4kReducedStarmap {
                   P4kReducedCells.sourcedBool(row.get("hideInStarmap")),
                   row.get("quantumTravelData"),
                   P4kReducedCells.sourcedBool(row.get("blockTravel")),
+                  P4kReducedCells.sourcedText(row.get("navIcon")),
                   row.get("amenities"),
                   P4kReducedCells.sourcedLinkName(row.get("affiliation")),
                   P4kReducedCells.sourcedLinkName(row.get("jurisdiction")),
@@ -237,6 +240,7 @@ final class P4kReducedStarmap {
               travel(object),
               jumpPoints.largestShipSize(object.guid()),
               new P4kStarmapProfile(
+                  object.navIcon(),
                   amenities.resolve(object.amenities()),
                   object.affiliation(),
                   object.jurisdiction(),

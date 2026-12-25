@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -123,6 +124,7 @@ class P4kStarmapImportTest {
           "quantum_destination",
           "ignored_as_obstacle",
           "block_travel",
+          "nav_icon",
           "amenities",
           "affiliation",
           "jurisdiction",
@@ -246,6 +248,7 @@ class P4kStarmapImportTest {
             "hideInStarmap",
             "quantumTravelData",
             "blockTravel",
+            "navIcon",
             "amenities",
             "affiliation",
             "jurisdiction")
@@ -280,6 +283,7 @@ class P4kStarmapImportTest {
         planet.getQuantumDestination(),
         planet.getIgnoredAsObstacle(),
         planet.getBlockTravel(),
+        planet.getNavIcon(),
         planet.getAmenities(),
         planet.getAffiliation(),
         planet.getJurisdiction(),
@@ -400,6 +404,7 @@ class P4kStarmapImportTest {
     runs.apply(P4kTestCatalogues.bytes(withAmenities(planet)), false);
 
     StarmapObject stored = stored(PLANET);
+    assertThat(stored.getNavIcon()).isEqualTo("Planet");
     assertThat(stored.getAmenities()).containsExactly("Krt Clinic", "Krt Garage");
     assertThat(stored.getAffiliation()).isEqualTo("headhunters");
     assertThat(stored.getJurisdiction()).isEqualTo("crusaderindustries");
@@ -409,9 +414,11 @@ class P4kStarmapImportTest {
 
     ObjectNode changed = profiled("Krt Garage", "Krt Clinic");
     changed.remove("jurisdiction");
+    changed.put("navIcon", "LandingZone");
     ((ObjectNode) changed.get("description")).put("en", "Krt new lore");
     UUID runId = runs.apply(P4kTestCatalogues.bytes(withAmenities(changed)), false).runId();
 
+    assertThat(stored(PLANET).getNavIcon()).isEqualTo("LandingZone");
     assertThat(stored(PLANET).getAmenities()).containsExactly("Krt Garage", "Krt Clinic");
     assertThat(stored(PLANET).getJurisdiction()).isNull();
     assertThat(stored(PLANET).getDescription()).isEqualTo("Krt new lore");
@@ -423,8 +430,43 @@ class P4kStarmapImportTest {
             P4kImportChange::getNewValue)
         .containsExactlyInAnyOrder(
             tuple("amenities", "Krt Clinic, Krt Garage", "Krt Garage, Krt Clinic"),
+            tuple("nav_icon", "Planet", "LandingZone"),
             tuple("jurisdiction", "crusaderindustries", null),
             tuple("description", null, null));
+  }
+
+  @Test
+  void aPreview_reportsAChangedProfileAsTheApplyDoes() {
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled("Krt Clinic"))), false);
+    ObjectNode changed = profiled("Krt Garage");
+    changed.put("navIcon", "LandingZone").remove("affiliation");
+    byte[] catalogue = P4kTestCatalogues.bytes(withAmenities(changed));
+
+    UUID preview = runs.preview(catalogue).runId();
+
+    assertThat(stored(PLANET).getNavIcon()).isEqualTo("Planet");
+    assertThat(planetRows(preview))
+        .isNotEmpty()
+        .containsExactlyInAnyOrderElementsOf(planetRows(runs.apply(catalogue, false).runId()));
+  }
+
+  /**
+   * Reads what a run reported about the planet.
+   *
+   * @param runId the run
+   * @return the type, column, old and new value of each row
+   */
+  @NotNull
+  private List<Tuple> planetRows(@NotNull UUID runId) {
+    return P4kImportRuns.report(changeRepository, runId).stream()
+        .filter(change -> PLANET.equals(change.getGuid()))
+        .map(change ->
+            tuple(
+                change.getChangeType(),
+                change.getFieldName(),
+                change.getOldValue(),
+                change.getNewValue()))
+        .toList();
   }
 
   @Test
@@ -470,7 +512,7 @@ class P4kStarmapImportTest {
         .putObject("jurisdiction")
         .put("guid", SYSTEM.toString())
         .put("recordPath", "records/jurisdictions/stanton/crusaderindustries");
-    planet.put("planetRadius", 325000);
+    planet.put("planetRadius", 325000).put("navIcon", "Planet");
     planet
         .putObject("description")
         .put("key", "@krt_hurston_desc")

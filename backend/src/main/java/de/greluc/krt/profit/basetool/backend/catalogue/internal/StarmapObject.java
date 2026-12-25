@@ -165,6 +165,14 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   private JumpTunnelSize largestShipSize;
 
   /**
+   * The game's navigation icon, e.g. {@code LandingZone} or {@code Station} (REQ-MAP-010), {@code
+   * null} when unstated.
+   */
+  @Column(name = "nav_icon")
+  @Nullable
+  private String navIcon;
+
+  /**
    * The names of the amenities the game lists for the object, in its order; empty for an object
    * without any, {@code null} when the catalogue has not stated them.
    */

@@ -71,15 +71,13 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Special site | `PointOfInterest`, `NavPoint` | off |
 
 - The first matching rule from the top decides.
-- **Gap:** the import does not store `navIcon` yet (REQ-P4K-034), so no object becomes a landing zone,
-  and a station is known by its UEX link alone. Landing zones show as special sites until then.
 - In the **starting state** a single object of a kind that is off still shows when it has a UEX link
   or a storage place. Once a member switches a kind, off means off for all its objects.
   *Zurücksetzen* restores the starting state.
 
 **Acceptance**
 
-- [ ] Each rule gives its kind on a fixture object, and a gateway is never a station.
+- [x] Each rule gives its kind on a fixture object, and a gateway is never a station.
 - [x] An asteroid base with a UEX link shows in the starting state and disappears when the member
   switches its kind off.
 

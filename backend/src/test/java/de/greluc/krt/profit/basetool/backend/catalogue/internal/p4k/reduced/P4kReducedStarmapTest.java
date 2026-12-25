@@ -165,6 +165,24 @@ class P4kReducedStarmapTest {
   }
 
   @Test
+  void theNavigationIcon_isReadWithItsOrigin_andAnAbsentOneIsNone() {
+    acceptObject("navIcon", text("LandingZone"));
+    acceptObject("navIcon", encrypted("\"Station\""));
+    acceptObject("navIcon", ABSENT);
+    acceptObject("navIcon", UNREADABLE);
+    acceptObject();
+
+    assertThat(objects())
+        .extracting(object -> object.profile().navIcon())
+        .containsExactly(
+            stated("LandingZone"),
+            new P4kSourced<>("Station", P4kValueOrigin.ENCRYPTED),
+            P4kSourced.absent(),
+            P4kSourced.missing(P4kGap.UNREADABLE),
+            P4kSourced.missing(P4kGap.UNKNOWN));
+  }
+
+  @Test
   void theFactionAndTheJurisdiction_areTheNamesOfTheirRecords() {
     acceptObject(
         "affiliation",

@@ -76,6 +76,7 @@ class StarmapObjectMover {
           "ignored_as_obstacle",
           "block_travel",
           "largest_ship_size",
+          "nav_icon",
           "amenities",
           "affiliation",
           "jurisdiction",

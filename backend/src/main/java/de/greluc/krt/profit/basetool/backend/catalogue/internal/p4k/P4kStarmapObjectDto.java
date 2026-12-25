@@ -47,7 +47,8 @@ import org.jetbrains.annotations.Nullable;
  * @param travel what the catalogue states about quantum travel to and past the object
  * @param largestShipSizeCode the size code of the largest ship the object's jump gate admits, the
  *     absent value for an object without a joined jump configuration
- * @param profile the object's amenities, faction, jurisdiction, body radius and description
+ * @param profile the object's navigation icon, amenities, faction, jurisdiction, body radius and
+ *     description
  * @param storage the player storage the game registers for the object, the absent value for none;
  *     only the reduced catalogue states it (REQ-P4K-083)
  * @param storageInventoryGuid the GUID of the object whose storage this one uses

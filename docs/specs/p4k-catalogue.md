@@ -3300,8 +3300,9 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
-- [ ] An APPLY stores the `navIcon` of an object and the name of its jurisdiction, and a changed one
-  is a `CHANGED` row. *The reduced catalogue of p4kx 0.5.6 holds neither.*
+- [x] An APPLY stores the `navIcon` of an object, and a changed one is a `CHANGED` row, in a PREVIEW
+  as in the APPLY.
+- [ ] An APPLY stores the name of an object's jurisdiction, and a changed one is a `CHANGED` row.
 - [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
   jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
   row.
@@ -3319,8 +3320,9 @@ For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radi
 (`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
 (REQ-P4K-085), a value of the type the stricter one of the value and the link.
 
-For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
+For the starmap (REQ-MAP-003, REQ-MAP-010, REQ-MAP-016) an object stores:
 
+- `nav_icon`, the game's navigation icon as the archive writes it (`navIcon`, e.g. `LandingZone`);
 - `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
   repeats included. An object without any holds an empty list; when a link leads to no name, the
   stored list stays without its attestation;
@@ -3359,7 +3361,7 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
  `GameTextClassificationTest` ·
 **Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
 `P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kSourced`, `P4kGap`, `JumpTunnelSize`,
-`StarmapObject` (V352, V546, V550, V551, V553) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
+`StarmapObject` (V352, V546, V550, V551, V553, V572) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 
