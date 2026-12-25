@@ -150,6 +150,70 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /** Saves a route whose job is gone: the planner plans it anew first (REQ-TRADE-050). */
+  @Test
+  void aRouteWhoseJobExpiredIsPlannedAnewBeforeItIsSaved() {
+    String name = "E2E Expired " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        page.evaluate(
+            """
+            () => {
+              const work = JSON.parse(sessionStorage.getItem('trade_route_work'));
+              const { id } = work.job;
+              sessionStorage.setItem(
+                'trade_route_work',
+                JSON.stringify(work).replaceAll(id, crypto.randomUUID()));
+            }
+            """);
+        page.reload();
+        assertThat(page.locator(".route-stop")).hasCount(2);
+
+        save(page, name);
+
+        assertThat(page.locator(".route-stop")).hasCount(2);
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
+        assertThat(page.locator("[data-testid='saved-route-row']").filter(named(name)))
+            .hasCount(1);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-expired");
+        throw failure;
+      }
+    }
+  }
+
+  /** Opens a saved route again after a search of the same tab took its place (REQ-TRADE-108). */
+  @Test
+  void aSavedRouteOpensAgainAfterAnotherSearch() {
+    String name = "E2E Reopened " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        save(page, name);
+        Locator source = page.locator("#route-source");
+
+        openSaved(page, name);
+        assertThat(source).containsText(name);
+        page.locator("#route-search").click();
+        assertThat(source).isHidden();
+        assertThat(page.locator("[data-testid='route-status']"))
+            .hasClass(Pattern.compile("alert-success"));
+
+        openSaved(page, name);
+        assertThat(source).containsText(name);
+        assertThat(page.locator(".route-stop")).hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-reopened");
+        throw failure;
+      }
+    }
+  }
+
   /** Pulls a saved route into a mission, sees it in another tab and on the operation's page. */
   @Test
   void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
@@ -281,6 +345,15 @@ class TradeRoutesE2eTest {
     page.locator("#route-save-name").fill(name);
     page.locator("[data-testid='route-save-modal-submit']").click();
     assertThat(page.locator("#route-save-modal")).isHidden();
+  }
+
+  private static void openSaved(Page page, String name) {
+    E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
+    page.locator("[data-testid='saved-route-row']")
+        .filter(named(name))
+        .locator("a")
+        .first()
+        .click();
   }
 
   private static BrowserContext signedIn(Browser.NewContextOptions options) {
