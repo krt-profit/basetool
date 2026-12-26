@@ -1398,6 +1398,24 @@ val testTabStripsJs =
     )
   }
 
+val dialogPressSources =
+  files(
+    "src/main/resources/static/js/kernel/last-wish.js",
+    "src/main/resources/static/js/kernel/own-dialog.js",
+    "src/main/resources/static/js/kernel/run-once.js",
+  )
+
+val testDialogPressesJs =
+  registerNodeScriptTest(
+    "testDialogPressesJs",
+    "Regression tests for the openings of a dialog, the last press that waits and the run that happens once.",
+    "scripts/dialog-presses.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(dialogPressSources)
+  }
+
 val testShipLoadoutsJs =
   registerNodeScriptTest(
     "testShipLoadoutsJs",
@@ -2485,6 +2503,7 @@ tasks.named("check").configure {
     testRowFocusJs,
     testTabStripsJs,
     testShipLoadoutsJs,
+    testDialogPressesJs,
     testShipLoadoutDraftJs,
     testShipLoadoutRacesJs,
     testShipLoadoutNotesJs,
