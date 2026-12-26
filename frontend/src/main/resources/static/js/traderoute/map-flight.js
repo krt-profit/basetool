@@ -95,7 +95,10 @@ export class FlightOnMap {
         /** Why the last step does not count. */
         this.notice = /** @type {string | null} */ (null);
         this.unlisten = ports.store.listen((flight) => {
-            if (this.flight === null) return;
+            if (this.flight === null) {
+                if (flight?.id !== place.id) return;
+                this.reading.rest();
+            }
             this.take(flight);
             this.events.onState();
         });
@@ -122,9 +125,9 @@ export class FlightOnMap {
         return this.flight ? flightHeading(this.flight) : '';
     }
 
-    /** @returns {string} the page of the flight */
+    /** @returns {string | null} the page of the flight, null once it is over */
     get page() {
-        return routePageUrl(this.place);
+        return this.ended ? null : routePageUrl(this.place);
     }
 
     /** @returns {Record<string, string>} the flight in the address */
@@ -134,7 +137,7 @@ export class FlightOnMap {
 
     /** @returns {ReadNote[]} what the map says while the flight is read */
     get notes() {
-        const state = this.reading.news;
+        const state = this.flight ? null : this.reading.news;
         return state === null ? [] : [{ name: routeText('map.flight'), retry: RETRY_ROUTE, state }];
     }
 
@@ -176,20 +179,18 @@ export class FlightOnMap {
     choose() {}
 
     /**
-     * Does what a button of the flight says. It is about the step the button was drawn for, which another
-     * device may have changed since. That nobody knows whether a step counts stands in the bar of the
-     * page.
+     * Does what a button of the flight says. That nobody knows whether a step counts stands in the bar of
+     * the page.
      *
      * @param {string} what the `data-map-flight` value
-     * @param {number} step the `data-map-flight-step` value
+     * @param {Flight} seen the flight as the button was drawn for it
      */
-    async act(what, step) {
+    async act(what, seen) {
         if (this.pace.locked) return;
         if (what === 'view') {
             this.ports.view();
             return;
         }
-        const seen = { id: this.place.id, step };
         const back = what === 'back';
         const outcome = await this.pace.send(back ? 'back' : 'on', () =>
             this.ports.store.move(seen, back ? -1 : 1),

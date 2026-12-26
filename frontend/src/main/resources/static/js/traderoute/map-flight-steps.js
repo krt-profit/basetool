@@ -54,7 +54,7 @@ export function stepsOf(flight) {
 
 /**
  * Renders the buttons. While they take no tap they keep the focus, and the one whose write is under way
- * says so.
+ * says so. Each names its step, so the same button of another step does not take over the focus.
  *
  * @param {Flight} flight the flight
  * @param {Pick<FlightPace<StepAct>, 'locked' | 'sending'>} pace whether they take a tap

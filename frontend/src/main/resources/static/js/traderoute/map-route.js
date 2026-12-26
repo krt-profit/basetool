@@ -33,6 +33,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapExtension, MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { MapFlightPorts } from '/js/traderoute/map-flight.js' */
 /** @import { StoredRouteEvents } from '/js/traderoute/map-route-stored.js' */
 /** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
@@ -45,7 +46,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {Route | null} plan the shown state, or null while it is not there
  * @property {string} name what it is called
  * @property {string} note which state it is
- * @property {string} page the page it leads back to
+ * @property {string | null} page the page it leads back to, null for a flight that is over
  * @property {Record<string, string>} address what stands for it in the address
  * @property {ReadNote[]} notes what the map says while it is read
  * @property {string[]} choices the names of the routes that can take its place, itself among them
@@ -53,8 +54,9 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {(index: number) => void} choose shows another of them
  * @property {number | null} [step] the step of a running flight, left out for a route nobody flies
  * @property {KrtHtml | null} [controls] the buttons that step the flight, null without any
- * @property {(what: string, step: number) => unknown} [act] does what such a button says about the
- *     step it was drawn for
+ * @property {Flight | null} [flight] the running flight, left out for a route nobody flies
+ * @property {(what: string, seen: Flight) => unknown} [act] does what such a button says about the
+ *     flight it was drawn for
  * @property {() => void} load reads it, also again
  * @property {() => void} leave stops following it
  */
@@ -81,6 +83,8 @@ export class MapRoute {
         this.opened = null;
         /** The step the list shows, null for a route nobody flies. */
         this.step = /** @type {number | null} */ (null);
+        /** The flight as the list shows it, which its buttons are about. */
+        this.drawn = /** @type {Flight | null} */ (null);
         /** Whether the map still has to go to the level the route opens on. */
         this.entering = false;
         /** Whether the opening of the route ends the measurement that runs. */
@@ -195,6 +199,7 @@ export class MapRoute {
     drop() {
         this.opened?.leave();
         this.opened = null;
+        this.drawn = null;
         this.entering = false;
         this.ending = false;
     }
@@ -280,6 +285,7 @@ export class MapRoute {
             body.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
         }
         this.step = step;
+        this.drawn = opened.flight ?? null;
         this.enter();
     }
 
@@ -293,8 +299,8 @@ export class MapRoute {
         const { opened, plan } = this;
         if (!control || !opened || !plan) return;
         const { mapRouteStop, mapRouteChoice, mapRouteClose } = control.dataset;
-        const { mapFlight, mapFlightStep } = control.dataset;
-        if (mapFlight !== undefined) opened.act?.(mapFlight, Number(mapFlightStep));
+        const { mapFlight } = control.dataset;
+        if (mapFlight !== undefined && this.drawn) opened.act?.(mapFlight, this.drawn);
         if (mapRouteClose !== undefined) this.close();
         if (mapRouteChoice !== undefined) opened.choose(Number(mapRouteChoice));
         if (mapRouteStop === undefined) return;

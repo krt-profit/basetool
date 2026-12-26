@@ -309,15 +309,23 @@ test('the buttons rest until a step is answered', async () => {
     assert.deepEqual(page.backend.steps, ['0>1']);
 });
 
-test('a button is about the step it was drawn for', async () => {
+test('a step is about the flight as the list shows it', async () => {
     const page = await openFlight(ticked(flying()));
-    const seen = page.drawn('on');
-    page.backend.state = later(page.backend.state, { step: 1 });
+    const sent = [];
+    const { memberFlight } = page.window;
+    const move = memberFlight.move.bind(memberFlight);
+    memberFlight.move = (seen, by) => {
+        sent.push(seen);
+        return move(seen, by);
+    };
+    const first = memberFlight.flight;
+    await page.press('on');
+    page.backend.state = later(page.backend.state, { step: 2 }, 5);
     await page.signal();
-    await page.press('on', seen);
-    assert.deepEqual(page.backend.steps, ['0>1']);
-    assert.equal(page.backend.state.step, 1);
-    assert.deepEqual([...page.window.toasts], [], 'the convoy is where the member wanted it');
+    await page.press('on');
+    assert.equal(sent[0], first, 'whole, as the flight view hands it over');
+    assert.equal(sent[1].step, 2);
+    assert.deepEqual(page.backend.steps, ['0>1', '2>3']);
 });
 
 test('an outdated step says so and shows the flight as it is', async () => {
@@ -408,6 +416,7 @@ test('the end of a flight leaves its route without buttons', async () => {
     assert.equal(page.element(ROUTE).hidden, false);
     assert.match(page.list(), /map\.flight\.ended/);
     assert.match(page.list(), /Terminal b/);
+    assert.doesNotMatch(page.list(), /trade-routes#flight/, 'its page has nothing to show');
     assert.doesNotMatch(page.list(), /data-map-flight|aria-current/);
     assert.doesNotMatch(page.drawing.markup, /#krt-map-ship"/);
     assert.match(page.voice(), /map\.flight\.ended/);
@@ -448,6 +457,29 @@ test('a read that fails can be tried again, a switched off tool says so', async 
     assert.match(closed.element('starmap-message').markup, /map\.off/);
 });
 
+test('a flight that is read later by another part of the page takes the failure away', async () => {
+    const backend = new Backend(ticked(flying()));
+    backend.fails = true;
+    const page = await openFlight(null, { backend });
+    assert.match(page.element('starmap-alerts').markup, /data-map-retry="route"/);
+    backend.fails = false;
+    await page.signal();
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.doesNotMatch(page.element('starmap-alerts').markup, /data-map-retry="route"/);
+    await page.press('on');
+    assert.deepEqual(backend.steps, ['0>1']);
+});
+
+test('another flight that is read later is left to the next try', async () => {
+    const backend = new Backend({ ...flying(), id: 'another' });
+    backend.fails = true;
+    const page = await openFlight(null, { backend });
+    backend.fails = false;
+    await page.signal();
+    assert.equal(page.element(ROUTE).hidden, true);
+    assert.match(page.element('starmap-alerts').markup, /data-map-retry="route"/);
+});
+
 test('a closed flight is no longer heard', async () => {
     const page = await openFlight(ticked(flying()));
     await page.click(BODY, { mapRouteClose: '' });
@@ -477,19 +509,26 @@ function shown(state, fly) {
     const { FlightOnMap } = load(['map-flight'], ['FlightOnMap']);
     const nothing = () => {};
     const said = [];
+    const timers = new Set();
     const watched = new FlightOnMap(
         { kind: 'flight', id: ID },
         { reading: () => ({ news: null, rest: nothing, load: nothing }) },
         {
             store: { listen: () => nothing },
             rights: { fly },
-            timers: { later: () => 1, cancel: nothing },
+            timers: {
+                later: () => {
+                    timers.add(timers.size + 1);
+                    return timers.size;
+                },
+                cancel: (timer) => timers.delete(timer),
+            },
             view: nothing,
         },
         { onState: nothing, onReady: nothing, onLost: nothing, onEnded: () => said.push('ended') },
     );
     watched.take(state);
-    return { watched, said };
+    return { watched, said, timers };
 }
 
 test('who may not fly sees the step without a button', () => {
@@ -580,4 +619,11 @@ test('the end of a flight takes the focus from its buttons to its route', async 
     await page.signal();
     await page.enter();
     assert.equal(page.document.activeElement.id, BODY);
+});
+
+test('a flight that is left waits for nothing', () => {
+    const { watched, timers } = shown(ticked(flying()), true);
+    assert.equal(timers.size, 1, 'its buttons rest at first');
+    watched.leave();
+    assert.equal(timers.size, 0);
 });

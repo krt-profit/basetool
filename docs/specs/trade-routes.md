@@ -4356,8 +4356,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
   answered. That a step is unclear stands in the bar of the running flight (REQ-TRADE-161).
-- When the flight ends, the route stays with "Flug beendet" and no buttons. Another flight of the member
-  does not take its place.
+- When the flight ends, the route stays with "Flug beendet", without buttons and without the link to the
+  flight. Another flight of the member does not take its place.
 
 **Acceptance**
 

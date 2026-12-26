@@ -44,7 +44,7 @@ import { isDangerous } from '/js/traderoute/route-warnings.js';
  * @property {string[]} choices the names of the routes that can take its place, itself among them
  * @property {number} chosen its position among them
  * @property {string} note which state it is
- * @property {string} page the page of the route
+ * @property {string | null} page the page of the route, null for a flight that is over
  * @property {number | null} step the step of a running flight, null for a route nobody flies
  * @property {KrtHtml | null} controls the buttons that step the flight, null without any
  */
@@ -219,9 +219,10 @@ export function renderMapRoute(view) {
         view.controls
             ? krtHtml` role="group" aria-label="${routeText('map.flight')}" tabindex="-1" data-map-flight-buttons`
             : ''
-    }>${view.controls ?? ''}<a class="btn btn-ghost" href="${view.page}" data-map-route-page>${routeText(
-        'map.page',
-    )}</a><button type="button" class="btn btn-ghost" data-map-route-close>${routeText(
+    }>${view.controls ?? ''}${
+        view.page &&
+        krtHtml`<a class="btn btn-ghost" href="${view.page}" data-map-route-page>${routeText('map.page')}</a>`
+    }<button type="button" class="btn btn-ghost" data-map-route-close>${routeText(
         'map.close',
     )}</button></div>`;
 }
