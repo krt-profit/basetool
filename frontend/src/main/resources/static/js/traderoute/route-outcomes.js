@@ -45,7 +45,7 @@ import {
  * @property {string} [missionId] the mission of a mission route
  */
 
-/** @typedef {StoredLine & ListedContent} ListedRoute */
+/** @typedef {StoredLine & ListedContent & { contentVersion?: number }} ListedRoute */
 
 /** Reads the list a stored route stands in, by the kind of route. */
 const LINES_OF = /** @type {const} */ ({
@@ -94,17 +94,18 @@ export async function renamedRoute(kind, route, { name, note }) {
 }
 
 /**
- * Reads whether a stored route holds a content.
+ * Reads whether a stored route got a content since a version. Every write of a content makes a new
+ * version, so a route of the old one was not written, whatever it holds.
  *
  * @param {LabelledKind} kind the kind of route
- * @param {StoredAt} route the route
+ * @param {StoredAt & { contentVersion?: number | null }} route the route with the version the write names
  * @param {SentContent | null} content the content, null when the page does not know it
  * @returns {Promise<ListedRoute | { summary: ListedRoute } | null>} what replacing its content answers
  *     with, once it holds the content
  */
 export async function replacedRoute(kind, route, content) {
     const line = content && (await listed(kind, route));
-    if (!line) return null;
+    if (!line || line.contentVersion === route.contentVersion) return null;
     if (kind !== 'mission') return figuresOf(line) === content.figures ? line : null;
     const { holds } = missionList(route.missionId ?? '', {});
     const isHeld = await holds(/** @type {MissionRoute} */ (line), content);

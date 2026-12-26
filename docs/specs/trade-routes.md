@@ -2600,7 +2600,8 @@ in both message bundles. Phone means up to 768 px.
   the maintenance mode does not mute (REQ-FE-040).
 - After a lost answer the page reads whether what was sent holds: the route, the share or the report is
   gone; the name, the note, the content, the order, the stop times or the switch is the sent one; the
-  report of today has the sent value; the stopped search ended. Then the write ends like an answered
+  report of today has the sent value; the stopped search ended. A content counts only with a new
+  version, and a mission's plan only when the sent units fly it. Then the write ends like an answered
   one. A `404` or `409` is read after in the same way, because an earlier request without an answer may
   have done the work. The reset of ratings has nothing to compare; the page draws the ratings of today.
 - A dialog that adds a route to a mission, a unit or the saved routes, or shares one, reads that list

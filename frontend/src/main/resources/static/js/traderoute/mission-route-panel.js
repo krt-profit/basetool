@@ -52,7 +52,7 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
-/** @import { StorableRoute } from '/js/traderoute/route-content.js' */
+/** @import { SentContent, StorableRoute } from '/js/traderoute/route-content.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
@@ -536,12 +536,7 @@ export class MissionRoutePanel {
         const { ok, body } = await this.write('PUT', `${this.url}/content`, {
             payload: { source, contentVersion, fleet },
             done: 'mission.stored',
-            reread: () =>
-                replacedRoute(
-                    'mission',
-                    { id: this.routeId, missionId: this.ports.missionId },
-                    content,
-                ),
+            reread: () => this.replaced(content, fleet, contentVersion),
         });
         if (!ok) return;
         this.form.stored(held, contentVersion, body?.summary?.contentVersion);
@@ -552,6 +547,25 @@ export class MissionRoutePanel {
         await this.ports.onChanged();
     }
 
+    /**
+     * Reads whether the stored plan is the sent one by now, flown by the sent units.
+     *
+     * @param {SentContent | null} content what the sent plan holds
+     * @param {(string | undefined)[] | null} fleet its units, null for the stored fleet
+     * @param {number | undefined} contentVersion the version of the plan it replaces
+     * @returns {Promise<{ summary?: MissionRoute } | null>} the stored route, or null when it is not
+     */
+    async replaced(content, fleet, contentVersion) {
+        const { missionId } = this.ports;
+        const route = { id: this.routeId, missionId, contentVersion };
+        const stored = await replacedRoute('mission', route, content);
+        if (!stored || !('summary' in stored)) return null;
+        const summary = /** @type {MissionRoute} */ (stored.summary);
+        const flying = new Set(summary.ships?.map(({ unitId }) => unitId));
+        const isFlown =
+            !fleet || (fleet.length === flying.size && fleet.every((id) => flying.has(id)));
+        return isFlown ? { summary } : null;
+    }
     /**
      * Writes a change. One that was based on an older state, or whose outcome nobody knows, lets the tab
      * read the routes anew.

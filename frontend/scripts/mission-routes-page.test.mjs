@@ -819,3 +819,34 @@ lostAnswers('a new plan of a mission route', {
     after: listOf([planned(4)], 1),
     done: 'mission.stored<{0}|{1}>',
 });
+
+/** The stored route as another member planned it alike, for another unit. */
+const plannedForBeta = (contentVersion) => {
+    const plan = planned(contentVersion);
+    return { ...plan, ships: [{ ...plan.ships[0], unitId: 'beta' }] };
+};
+
+test('a new fleet whose answer is lost is done only once the route flies with it', async () => {
+    for (const [stored, message, successes] of [
+        [plannedForBeta(4), 'lost<{0}|{1}>', []],
+        [planned(4), null, ['mission.stored<{0}|{1}>']],
+    ]) {
+        let today = listOf([planned(3)]);
+        const { page, submitFleet } = await tab({
+            answers: {
+                [`GET ${ROUTES}`]: () => ({ body: today }),
+                [`PUT ${ONE}/content`]: () => {
+                    today = listOf([stored]);
+                    return { status: 504 };
+                },
+            },
+        });
+        await page.press('[data-mission-open]');
+        await submitFleet();
+
+        const [{ payload }] = page.asked(`PUT ${ONE}/content`);
+        assert.deepEqual(payload.fleet, ['alpha']);
+        assert.equal(page.notice(), message);
+        assert.deepEqual([page.did.successes, page.did.errors], [successes, []]);
+    }
+});

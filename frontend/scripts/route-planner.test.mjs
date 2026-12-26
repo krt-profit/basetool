@@ -1241,6 +1241,23 @@ lostAnswers('an update of a saved route', {
     unknown: 'store.unknown',
 });
 
+test('an update without an answer is not done while the route has its old version', async () => {
+    const page = await planner({
+        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'GET /api/proxy/trade-routes/saved': () => ({
+                body: [line('r1', { contentVersion: 1 })],
+            }),
+            'PUT /api/proxy/trade-routes/saved/r1/content': () => ({ status: 504 }),
+        },
+    });
+    await page.press('[data-route-action="update"]');
+
+    assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
+    assert.deepEqual(page.did.successes, []);
+});
+
 lostAnswers('a stopped search', {
     open: (answers) =>
         planner({
