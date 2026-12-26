@@ -24,11 +24,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
-import {
-    showFrontendErrorToast,
-    showFrontendSuccessToast,
-    showKrtConfirm,
-} from '/js/kernel/toast.js';
+import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { adjustStep } from '/js/traderoute/flight-adjust.js';
 import { replannedCard } from '/js/traderoute/flight-card.js';
 import { conflictBanner } from '/js/traderoute/flight-conflict.js';
@@ -37,18 +33,20 @@ import { flightHead } from '/js/traderoute/flight-head.js';
 import { flightHints } from '/js/traderoute/flight-hints.js';
 import { legStep, nextStops } from '/js/traderoute/flight-leg.js';
 import { FlightNews } from '/js/traderoute/flight-news.js';
-import { openAt, placeOf } from '/js/traderoute/flight-state.js';
+import { appendBarrier, isTicked, openAt, placeOf } from '/js/traderoute/flight-state.js';
 import { stopStep } from '/js/traderoute/flight-stop.js';
 import { FlightTicks } from '/js/traderoute/flight-ticks.js';
+import { FlightWriteBack } from '/js/traderoute/flight-write-back.js';
 import { afterPress } from '/js/traderoute/route-drawing.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { workingStatus } from '/js/traderoute/route-status.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { countText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { FlightEditorPorts } from '/js/traderoute/flight-editor.js' */
 /** @import { FlightOutcome, FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { Flight, FlightRights, FlightScene } from '/js/traderoute/flight-state.js' */
+/** @import { FlightWriteBackPorts } from '/js/traderoute/flight-write-back.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteRatingPorts } from '/js/traderoute/route-ratings.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
@@ -63,6 +61,10 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {RouteRatingPorts} ratings reads and takes the member's reports
  * @property {Pick<FlightEditorPorts, 'fetch' | 'later' | 'cancel' | 'dialogs'>} edit what an edit of
  *     the route works with
+ * @property {FlightWriteBackPorts} [stored] what storing its route works with, left out where it cannot be
+ *     stored
+ * @property {(entryId: string | null) => void} [onEnded] hears that the member ended the flight, with its
+ *     entry in the history where it is known
  * @property {number} [ship] the ship whose share shows first, the whole convoy when left out
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */
@@ -91,6 +93,8 @@ export class FlightView {
         this.all = false;
         /** Whether the timeline shows in the place of the step. */
         this.adjusting = false;
+        /** Whether the member is ending the flight here. */
+        this.ending = false;
         krtHtml.set(
             host,
             krtHtml`<div class="flight-head" data-flight-head></div><div class="krt-modal-body flight-body" data-flight-body></div><div class="krt-modal-foot flight-foot" data-flight-foot></div>`,
@@ -111,6 +115,7 @@ export class FlightView {
             settled,
             failed: showFrontendErrorToast,
         });
+        this.writeBack = ports.stored && new FlightWriteBack(ports.store, ports.stored, draw);
         /**
          * What the buttons do, given the id of the loading job a button is about.
          *
@@ -126,6 +131,8 @@ export class FlightView {
             values: (about) => this.ticks.switchForm(about),
             adjust: () => this.adjust(true),
             adjusted: () => this.adjust(false),
+            append: () => this.editor.act('insert', { stop: String(this.editor.openStop() + 1) }),
+            finish: () => this.finish(),
             abandon: () => this.abandon(),
             again: () => this.editor.again(),
             drop: () => this.editor.drop(),
@@ -155,9 +162,10 @@ export class FlightView {
     bind() {
         this.host.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
-            const { flightAct = '', flightAbout, routeEdit } = button?.dataset ?? {};
+            const { flightAct = '', flightAbout, flightStore, routeEdit } = button?.dataset ?? {};
             this.actions[flightAct]?.(flightAbout);
             if (routeEdit) this.editor.act(routeEdit, button?.dataset);
+            if (flightStore) void this.writeBack?.act(flightStore);
         });
         this.host.addEventListener('change', (event) => {
             const field = /** @type {HTMLInputElement | HTMLSelectElement} */ (event.target);
@@ -210,6 +218,7 @@ export class FlightView {
      */
     adjust(adjusting) {
         this.adjusting = adjusting;
+        if (adjusting) void this.writeBack?.find();
         this.draw();
         this.showTop(adjusting ? '#flight-adjust' : '#flight-step');
     }
@@ -232,10 +241,33 @@ export class FlightView {
             routeText('flight.abandon'),
             routeText('flight.abandon.not'),
         );
-        if (!sure) return;
-        if (this.settled(await this.ports.store.end('abandon'))) {
-            showFrontendSuccessToast(routeText('flight.abandoned'));
-        }
+        if (sure) await this.end('abandon');
+    }
+
+    /** Completes the flight, which the member confirms when loading jobs are left. */
+    async finish() {
+        const { loadingJobs = [] } = this.ports.store.flight ?? {};
+        const open = loadingJobs.filter((job) => !isTicked(job)).length;
+        const sure =
+            open === 0 ||
+            (await showKrtConfirm(
+                routeText('flight.finish.title'),
+                countText('flight.finish.text', open),
+                routeText('flight.finish'),
+            ));
+        if (sure) await this.end('finish');
+    }
+
+    /**
+     * Ends the flight and tells the surface.
+     *
+     * @param {'finish' | 'abandon'} how at its last stop, or before
+     */
+    async end(how) {
+        this.ending = true;
+        const outcome = await this.ports.store.end(how);
+        this.ending = false;
+        if (this.settled(outcome)) this.ports.onEnded?.(outcome.body?.historyEntryId ?? null);
     }
 
     /**
@@ -248,7 +280,9 @@ export class FlightView {
         const { choices, rights, fleet } = this.ports;
         const { ship, ratings, adjusting } = this;
         const { ticks: desk, editor: editing } = this;
-        return { flight, choices, rights, fleet, ship, ratings, desk, editing, adjusting };
+        const { writeBack } = this;
+        const stored = writeBack && { ways: writeBack.ways(), running: writeBack.storing };
+        return { flight, choices, rights, fleet, ship, ratings, desk, editing, adjusting, stored };
     }
 
     /** Draws the flight. Once it ended, the last drawing stays until the surface closes the view. */
@@ -299,19 +333,22 @@ export class FlightView {
     }
 
     /**
-     * Renders the buttons that move the convoy, give the flight up or leave the timeline.
+     * Renders the buttons that move the convoy, end the flight or leave the timeline.
      *
      * @param {FlightScene} scene the flight
      * @returns {KrtHtml[]} the buttons, none for a reader
      */
-    foot({ flight, rights, adjusting }) {
+    foot({ flight, choices, rights, editing, adjusting }) {
         const { onLeg, stop, last } = placeOf(flight);
         const button = (
             /** @type {string} */ act,
             /** @type {string} */ look,
             /** @type {string} */ text,
+            disabled = false,
         ) =>
-            krtHtml`<button type="button" class="btn ${look}" data-flight-act="${act}">${text}</button>`;
+            krtHtml`<button type="button" class="btn ${look}" data-flight-act="${act}"${
+                disabled ? krtHtml` disabled` : ''
+            }>${text}</button>`;
         if (adjusting) return [button('adjusted', 'btn--cta', routeText('flight.adjust.back'))];
         if (onLeg) {
             return rights.fly
@@ -321,13 +358,22 @@ export class FlightView {
                   ]
                 : [];
         }
+        const abandon = rights.abandon
+            ? [button('abandon', 'btn-quiet-danger', routeText('flight.abandon'))]
+            : [];
+        if (!rights.fly) return abandon;
+        if (last) {
+            const barred =
+                editing.pending !== null ||
+                appendBarrier(flight, choices.limits.routeStops) !== null;
+            return [
+                ...abandon,
+                button('append', 'btn-outline', routeText('flight.append'), barred),
+                button('finish', 'btn--cta', routeText('flight.finish')),
+            ];
+        }
         const open = openAt(flight, stop);
         const done = open > 0 ? routeText('flight.done.open', open) : routeText('flight.done');
-        return [
-            ...(rights.abandon
-                ? [button('abandon', 'btn-quiet-danger', routeText('flight.abandon'))]
-                : []),
-            ...(rights.fly && !last ? [button('on', 'btn--cta', done)] : []),
-        ];
+        return [...abandon, button('on', 'btn--cta', done)];
     }
 }

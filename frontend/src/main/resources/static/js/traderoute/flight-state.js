@@ -19,17 +19,19 @@
 
 /** Reads a running flight: where the convoy is and what there is to load (REQ-TRADE-133). */
 
+import { canInsert } from '/js/traderoute/route-stops.js';
+
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteRatings } from '/js/traderoute/route-ratings.js' */
 /** @import { FlightEdit } from '/js/traderoute/flight-editor.js' */
 /** @import { ValuesForm } from '/js/traderoute/flight-ticks.js' */
+/** @import { StoreWay } from '/js/traderoute/flight-write-back.js' */
 /** @import { PlannedShip, TimelineSource } from '/js/traderoute/route-timeline.js' */
 
 /**
- * The flight of a member, with the name of its source and the kind of device that changed it last.
+ * The flight of a member, with the kind of device that changed it last.
  *
- * @typedef {ApiDto<'MemberFlight'>
- *     & { sourceName?: string | null, lastDevice?: 'PHONE' | 'DESKTOP' | null }} Flight
+ * @typedef {ApiDto<'MemberFlight'> & { lastDevice?: 'PHONE' | 'DESKTOP' | null }} Flight
  */
 /** @typedef {ApiDto<'FlightLoadingJob'>} LoadingJob */
 
@@ -64,6 +66,30 @@ export function placeOf({ step = 0, route }) {
         last: !onLeg && stop === stops - 1,
         stops,
     };
+}
+
+/**
+ * Finds the end the route was asked for.
+ *
+ * @param {Flight} flight the flight
+ * @returns {string | null} its terminal, or null without one and once the convoy stands at it
+ */
+export function endAhead(flight) {
+    const { last, stop } = placeOf(flight);
+    const end = flight.request?.endTerminalId ?? null;
+    return last && flight.route?.stops?.[stop]?.terminalId === end ? null : end;
+}
+
+/**
+ * Finds what keeps a stop from following the last one.
+ *
+ * @param {Flight} flight the flight, which is at its last planned stop
+ * @param {number} limit the most stops of a route, the done ones counted
+ * @returns {'round' | 'full' | null} the return of a round trip, the limit, or null for nothing
+ */
+export function appendBarrier({ route = {} }, limit) {
+    if (route.roundTrip) return 'round';
+    return canInsert(route, limit) ? null : 'full';
 }
 
 /**
@@ -209,6 +235,8 @@ export function unsoldOf(flight) {
  *     the one that was not applied
  * @property {number | null} ship the ship whose share shows, null for the whole convoy
  * @property {boolean} adjusting whether the timeline shows in the place of the step
+ * @property {{ ways: StoreWay[], running: boolean }} [stored] the ways to store its route and whether that
+ *     is under way, left out where it cannot be stored
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */
 

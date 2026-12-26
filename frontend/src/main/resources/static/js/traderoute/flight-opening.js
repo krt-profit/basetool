@@ -19,16 +19,20 @@
 
 /** Opens the member's own flight in the full-screen layer (REQ-TRADE-155). */
 
+import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { showEnd } from '/js/traderoute/flight-end.js';
 import { flightFetch } from '/js/traderoute/flight-fetch.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
+import { openSaveDialog, openUnitDialog } from '/js/traderoute/route-dialogs.js';
 import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import { readRatings } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { BuildOn } from '/js/traderoute/flight-end.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
 /** Takes the flight out of the address, so a reload does not open it again. */
@@ -41,8 +45,9 @@ function forgetFlight() {
  * Opens the flight the member flies.
  *
  * @param {RouteChoices} choices the choices, which know the terminals and commodities
+ * @param {BuildOn} buildOn starts a route where the flight ended
  */
-export async function continueFlight(choices) {
+export async function continueFlight(choices, buildOn) {
     const read = await memberFlight.read();
     if (!read || !memberFlight.flight) {
         showFrontendErrorToast(routeText(read ? 'flight.none' : 'flight.lost'));
@@ -60,7 +65,14 @@ export async function continueFlight(choices) {
             cancel: (handle) => window.clearTimeout(handle),
             dialogs: editDialogs,
         },
+        stored: {
+            fetch: krtFetch,
+            save: (route, title) =>
+                openSaveDialog(route, title, choices.limits.savedRoutes, () => {}),
+            toUnit: (route, title, unitId) => openUnitDialog(route, title, unitId, () => {}),
+        },
         heading: flightHeading,
+        showEnd: (host, entryId, close) => showEnd(host, entryId, { choices, buildOn, close }),
         onClosed: forgetFlight,
     });
 }

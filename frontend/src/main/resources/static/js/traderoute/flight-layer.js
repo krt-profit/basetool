@@ -20,7 +20,9 @@
 /** The full-screen layer a flight opens in (REQ-TRADE-155). */
 
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { FlightView } from '/js/traderoute/flight-view.js';
+import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { FlightViewPorts } from '/js/traderoute/flight-view.js' */
@@ -33,6 +35,8 @@ const LAYER = 'flight-layer';
  *
  * @typedef {object} FlightLayerPorts
  * @property {(flight: Flight) => string} heading names the flight in the head of the layer
+ * @property {(host: HTMLElement, entryId: string, close: () => void) => Promise<boolean>} showEnd draws
+ *     the end of the flight and tells whether it could
  * @property {() => void} [onClosed] hears that the layer closed
  */
 
@@ -44,29 +48,59 @@ const LAYER = 'flight-layer';
  */
 const part = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
+/** @returns {HTMLElement} an element that fills the layer */
+function viewHost() {
+    const host = document.createElement('div');
+    host.className = 'flight-view';
+    return host;
+}
+
 /**
- * Opens a flight over the page. The layer closes with its button or once the flight is over.
+ * Opens a flight over the page. The layer closes with its button or once the flight is over; a flight
+ * that ends here shows its end first.
  *
  * @param {FlightViewPorts & FlightLayerPorts} ports what the view and the layer work with
  */
 export function openFlight(ports) {
-    const { store, heading, onClosed } = ports;
+    const { store, heading, showEnd, onClosed } = ports;
     const layer = part(LAYER);
-    const host = document.createElement('div');
-    host.className = 'flight-view';
-    part(`${LAYER}-content`).replaceChildren(host);
-    const view = new FlightView(host, ports);
-    const name = () => {
-        if (store.flight) part(`${LAYER}-title`).textContent = heading(store.flight);
-        else krtModal.close(layer);
+    const content = part(`${LAYER}-content`);
+    const title = part(`${LAYER}-title`);
+    const host = viewHost();
+    content.replaceChildren(host);
+    let open = true;
+    const close = () => krtModal.close(layer);
+    const ended = async (/** @type {string | null} */ entryId) => {
+        leave();
+        host.inert = true;
+        const end = viewHost();
+        const shown = entryId !== null && (await showEnd(end, entryId, close));
+        if (!open) return;
+        if (!shown) {
+            showFrontendSuccessToast(routeText('flight.over'));
+            close();
+            return;
+        }
+        content.replaceChildren(end);
+        title.textContent = routeText('entry.title');
+        /** @type {HTMLElement | null} */ (end.querySelector('[tabindex="-1"]'))?.focus();
     };
-    const leave = store.listen(name);
+    const view = new FlightView(host, { ...ports, onEnded: (entryId) => void ended(entryId) });
+    const name = () => {
+        if (store.flight) title.textContent = heading(store.flight);
+        else if (!view.ending) close();
+    };
+    const unlisten = store.listen(name);
+    const leave = () => {
+        unlisten();
+        view.leave();
+    };
     layer.addEventListener(
         'close',
         () => {
+            open = false;
             leave();
-            view.leave();
-            host.remove();
+            content.replaceChildren();
             onClosed?.();
         },
         { once: true },

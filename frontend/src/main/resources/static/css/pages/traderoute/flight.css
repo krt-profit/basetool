@@ -182,6 +182,13 @@
         border-style: dashed;
     }
 
+    .flight-last {
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        border: 1px dashed var(--control-border);
+        border-radius: var(--radius-tile);
+    }
+
     .flight-entry {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -324,7 +331,7 @@
         display: none;
     }
 
-    .flight-foot > button {
+    .flight-foot > .btn {
         flex: 1 1 10rem;
         width: auto;
         max-width: 20rem;
@@ -338,8 +345,14 @@
             align-items: stretch;
         }
 
-        .flight-foot > button {
+        .flight-foot > .btn {
+            flex-basis: 8rem;
             max-width: none;
+        }
+
+        .flight-foot > .btn:first-child:nth-last-child(3),
+        .flight-values > button {
+            flex-basis: 100%;
         }
     }
 }

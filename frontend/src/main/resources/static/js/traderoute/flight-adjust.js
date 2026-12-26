@@ -20,7 +20,7 @@
 /** "Route anpassen": the timeline of a flight, whose part after the current stop can change (REQ-TRADE-159). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { isTicked, jobsAt, placeOf, routeOf } from '/js/traderoute/flight-state.js';
+import { endAhead, isTicked, jobsAt, placeOf, routeOf } from '/js/traderoute/flight-state.js';
 import {
     editButton,
     gapButton,
@@ -30,6 +30,7 @@ import {
     stopButtons,
 } from '/js/traderoute/route-edit-controls.js';
 import { label } from '/js/traderoute/route-markers.js';
+import { workingStatus } from '/js/traderoute/route-status.js';
 import { stopIndex } from '/js/traderoute/route-stop-index.js';
 import { canInsert } from '/js/traderoute/route-stops.js';
 import { timeline } from '/js/traderoute/route-timeline.js';
@@ -66,7 +67,7 @@ function workBar({ flight: { undoSteps = 0, redoSteps = 0 }, editing }) {
  */
 function flightMarkup(scene) {
     const { flight, choices, editing } = scene;
-    const { route = {}, request } = flight;
+    const { route = {} } = flight;
     const { target } = placeOf(flight);
     const { searchStops, routeStops } = choices.limits;
     const free = target + 1;
@@ -74,7 +75,7 @@ function flightMarkup(scene) {
         locked: editing.pending !== null,
         searchStops,
         routeStops,
-        endTerminalId: request?.endTerminalId ?? null,
+        endTerminalId: endAhead(flight),
         nameOf: (/** @type {string} */ id) => choices.commodity(id)?.name ?? routeText('chip.gone'),
     };
     return {
@@ -103,11 +104,36 @@ function flightMarkup(scene) {
 }
 
 /**
+ * Renders the ways to store the route.
+ *
+ * @param {FlightScene} scene the flight
+ * @returns {KrtHtml | null} a button for each, or null where nothing can be stored
+ */
+function storeBar({ stored, editing }) {
+    if (!stored) return null;
+    const { ways, running } = stored;
+    return krtHtml`<h4 class="section-title" id="flight-store">${routeText(
+        'flight.store',
+    )}</h4><p class="form-hint" id="flight-store-hint">${routeText(
+        'flight.store.hint',
+    )}</p><div class="route-actions" role="group" aria-labelledby="flight-store" aria-describedby="flight-store-hint">${ways.map(
+        ({ way, key }) =>
+            krtHtml`<button type="button" class="btn btn-ghost" data-flight-store="${way}"${
+                editing.pending || running ? krtHtml` disabled` : ''
+            }>${routeText(key)}</button>`,
+    )}</div>${
+        running
+            ? krtHtml`<div class="alert alert-info route-status" role="status">${workingStatus('store.running').markup}</div>`
+            : ''
+    }`;
+}
+
+/**
  * Renders the timeline of a flight with what changes it.
  *
  * @param {FlightScene} scene the flight, which the member flies
  * @param {KrtHtml | null} news what the last plan of this page changed
- * @returns {KrtHtml} the work bar, the change, the stop index and the stops
+ * @returns {KrtHtml} the work bar, the change, the stop index, the stops and the ways to store the route
  */
 export function adjustStep(scene, news) {
     const editing = flightMarkup(scene);
@@ -116,5 +142,5 @@ export function adjustStep(scene, news) {
     )}</h3>${editing.bar}${news}${editing.pins}${stopIndex(
         scene.flight.route ?? {},
         editing.done,
-    )}${timeline({ ...routeOf(scene), editing })}</section>`;
+    )}${timeline({ ...routeOf(scene), editing })}${storeBar(scene)}</section>`;
 }

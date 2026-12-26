@@ -183,6 +183,17 @@ export function openedStatus({ result }, source) {
 }
 
 /**
+ * Adds when a refused request can be tried again.
+ *
+ * @param {string} reason why it was refused
+ * @param {number | null} retryAfter how many seconds to wait, null when nobody knows
+ * @returns {string} the reason with the time to wait
+ */
+export function withWait(reason, retryAfter) {
+    return retryAfter === null ? reason : `${reason} ${routeText('status.again', retryAfter)}`;
+}
+
+/**
  * Says why a job did not start.
  *
  * @param {JobRefusal} refusal the refusal
@@ -190,13 +201,12 @@ export function openedStatus({ result }, source) {
  * @returns {string} the reason
  */
 export function refusalText({ code, message, retryAfter }, shortSearchStops) {
-    const wait = retryAfter === null ? '' : ` ${routeText('status.again', retryAfter)}`;
     return code === LONG_SLOT_FULL
-        ? `${routeText('status.longFull')}${wait} ${routeText(
+        ? `${withWait(routeText('status.longFull'), retryAfter)} ${routeText(
               'status.longFull.short',
               shortSearchStops,
           )}`
-        : `${message ?? routeText('status.failed')}${wait}`;
+        : withWait(message ?? routeText('status.failed'), retryAfter);
 }
 
 /**

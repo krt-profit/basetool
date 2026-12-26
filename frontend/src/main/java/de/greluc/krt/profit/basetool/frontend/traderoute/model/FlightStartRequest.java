@@ -32,6 +32,7 @@ import java.util.UUID;
  * @param routeIndex the route's place in its result, counted from zero
  * @param sourceKind what the job was opened from; {@code COMPUTED} without a value
  * @param savedRouteId the caller's saved route behind the job, for {@code SAVED} only
+ * @param unitRouteId the unit route behind the job, for {@code UNIT} only
  * @param replacesFlightId the running flight to abandon, or {@code null}
  */
 @DtoMirror
@@ -40,4 +41,5 @@ public record FlightStartRequest(
     Integer routeIndex,
     @BackendEnumAsString String sourceKind,
     UUID savedRouteId,
+    UUID unitRouteId,
     UUID replacesFlightId) {}

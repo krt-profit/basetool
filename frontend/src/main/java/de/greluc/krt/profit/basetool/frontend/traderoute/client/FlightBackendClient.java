@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.client;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightEnded;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightMarksRequest;
@@ -162,9 +163,10 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @return its entry in the flight history
    */
-  public void finish(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
-    backendApiClient.post(FLIGHT + "/finish", request, Void.class, flightId);
+  public FlightEnded finish(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
+    return backendApiClient.post(FLIGHT + "/finish", request, FlightEnded.class, flightId);
   }
 
   /**
@@ -172,9 +174,10 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @return its entry in the flight history
    */
-  public void abandon(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
-    backendApiClient.post(FLIGHT + "/abandon", request, Void.class, flightId);
+  public FlightEnded abandon(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
+    return backendApiClient.post(FLIGHT + "/abandon", request, FlightEnded.class, flightId);
   }
 
   /**

@@ -186,13 +186,13 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
-   * @return no content, or the backend's refusal
+   * @return the entry in the flight history, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/finish")
   @NotNull
   public ResponseEntity<Object> finish(
       @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightWriteRequest request) {
-    return done("Finishing the flight", () -> flights.finish(flightId, request));
+    return answer("Finishing the flight", () -> flights.finish(flightId, request));
   }
 
   /**
@@ -200,13 +200,13 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
-   * @return no content, or the backend's refusal
+   * @return the entry in the flight history, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/abandon")
   @NotNull
   public ResponseEntity<Object> abandon(
       @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightWriteRequest request) {
-    return done("Abandoning the flight", () -> flights.abandon(flightId, request));
+    return answer("Abandoning the flight", () -> flights.abandon(flightId, request));
   }
 
   /**

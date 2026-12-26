@@ -1620,6 +1620,24 @@ val testFlightEditsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testFlightEndJs =
+  registerNodeScriptTest(
+    "testFlightEndJs",
+    "Tests the last stop of a flight, its end screen and building on from there.",
+    "scripts/flight-end.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testFlightEntryJs =
   registerNodeScriptTest(
     "testFlightEntryJs",
@@ -1675,6 +1693,24 @@ val testFlightTicksJs =
     "testFlightTicksJs",
     "Tests of the stop of a flight: ticks, traded values, the plan that follows and giving up (REQ-TRADE-156, REQ-TRADE-158).",
     "scripts/flight-ticks.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
+val testFlightWriteBackJs =
+  registerNodeScriptTest(
+    "testFlightWriteBackJs",
+    "Tests storing the route of a flight by the right on its source.",
+    "scripts/flight-write-back.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
@@ -2469,10 +2505,12 @@ tasks.named("check").configure {
     testReputationUnitJs,
     testFlightAdjustJs,
     testFlightEditsJs,
+    testFlightEndJs,
     testFlightEntryJs,
     testFlightStartJs,
     testFlightStoreJs,
     testFlightTicksJs,
+    testFlightWriteBackJs,
     testFlightViewJs,
     testRouteAddStopJs,
     testRouteBuildJs,

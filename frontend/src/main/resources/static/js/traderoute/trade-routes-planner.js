@@ -221,12 +221,18 @@ async function start() {
             share,
             toUnit,
             fly: async (view) => {
-                if (await fly(view)) await continueFlight(choices);
+                if (await fly(view)) await openFlight();
             },
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
         },
     );
+    const openFlight = () =>
+        continueFlight(choices, async (request, terminalId) => {
+            const built = await planner.buildOn(request, terminalId);
+            if (built) collapse();
+            return built;
+        });
     part('route-content').hidden = false;
     part('route-search').addEventListener('click', () => {
         collapse();
@@ -253,7 +259,7 @@ async function start() {
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
     const openAsked = () => {
-        if (window.location.hash === FLIGHT_HASH) void continueFlight(choices);
+        if (window.location.hash === FLIGHT_HASH) void openFlight();
     };
     window.addEventListener('hashchange', openAsked);
     openAsked();

@@ -78,7 +78,7 @@ test('a mark is written to the flight and offers another way for the trade', asy
     assert.deepEqual(page.asked(MARKS).at(-1).payload, { marks: [SOLD_OUT], routeCounter: 2 });
     assert.equal(did.opened.at(-1), 'route-other-way-modal');
     assert.deepEqual(page.asked(`POST ${JOBS}/alternatives`).at(-1).payload, {
-        edit: { base: { flightId: 'flight-1', routeCounter: 3 } },
+        edit: { base: { flightId: 'flight-1', routeCounter: 3 }, request: undefined },
         stop: 0,
     });
     assert.match(page.text(), /marked\.PURCHASE<3\|/);

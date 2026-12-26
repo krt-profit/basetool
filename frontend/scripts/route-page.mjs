@@ -90,8 +90,9 @@ function storage() {
  * @param {object} page the page
  * @param {string[]} page.templates the templates its elements come from
  * @param {string | string[]} page.entry the scripts it loads, below `static/js/traderoute`
- * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object }>} page.answers
- *     the backend, one answer per `METHOD address`; anything else is a 404
+ * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object,
+ *     after?: Promise<unknown> }>} page.answers the backend, one answer per `METHOD address`, held back
+ *     until `after`; anything else is a 404
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
  * @param {string} [page.topic] the member's room, which the bar of a running flight hears
@@ -141,8 +142,9 @@ export async function openPage({
             status = 200,
             body = null,
             headers = {},
+            after,
         } = answers[`${method} ${url}`]?.(payload) ?? { status: 404, body: { code: 'NOT_FOUND' } };
-        return { status, body: structuredClone(body), headers, ok: status < 400 };
+        return { status, body: structuredClone(body), headers, ok: status < 400, after };
     };
     const tab = storage();
     const browser = storage();
@@ -175,9 +177,15 @@ export async function openPage({
         krtFetch: {
             write: async (request) => {
                 const { method, url, payload, onSuccess, onError, errorMessage } = request;
-                const { ok, status, body, headers } = answer(method, url, payload, request.headers);
+                const { ok, status, body, headers, after } = answer(
+                    method,
+                    url,
+                    payload,
+                    request.headers,
+                );
+                await after;
                 if (ok) onSuccess?.(body);
-                else if (!onError?.(status, body, { headers: new Headers(headers) }))
+                else if (!(await onError?.(status, body, { headers: new Headers(headers) })))
                     did.errors.push(body?.detail ?? errorMessage);
                 return { ok, status, body };
             },

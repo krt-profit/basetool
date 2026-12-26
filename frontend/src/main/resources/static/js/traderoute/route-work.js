@@ -50,6 +50,12 @@ import { draftOf } from '/js/traderoute/route-request.js';
  */
 
 /**
+ * The route of a running flight, which a stored route is made from.
+ *
+ * @typedef {{ flightId: string, routeCounter: number }} FlownRoute
+ */
+
+/**
  * The working state of a tab.
  *
  * @typedef {object} RouteWork

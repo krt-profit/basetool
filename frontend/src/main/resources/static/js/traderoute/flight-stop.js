@@ -21,7 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { jobRow } from '/js/traderoute/flight-job.js';
-import { jobsAt, placeOf } from '/js/traderoute/flight-state.js';
+import { appendBarrier, jobsAt, placeOf } from '/js/traderoute/flight-state.js';
 import { markRows } from '/js/traderoute/route-edit-controls.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { placeOfStop, stopTime, terminalSymbols } from '/js/traderoute/route-way.js';
@@ -32,14 +32,30 @@ import { placeOfStop, stopTime, terminalSymbols } from '/js/traderoute/route-way
 const SIDES = ['PURCHASE', 'SALE'];
 
 /**
+ * Renders the note at the last planned stop.
+ *
+ * @param {FlightScene} scene the flight, which the member flies
+ * @returns {KrtHtml} how it goes on
+ */
+function lastNote({ flight, choices }) {
+    const { routeStops } = choices.limits;
+    const barrier = appendBarrier(flight, routeStops);
+    return krtHtml`<p class="flight-last" data-flight-last>${routeText(
+        barrier ? `flight.last.${barrier}` : 'flight.last',
+        routeStops,
+    )}</p>`;
+}
+
+/**
  * Renders the step at a stop.
  *
  * @param {FlightScene} scene the flight, which is at a stop
- * @returns {KrtHtml} the terminal, its ratings and the loading jobs, sales first
+ * @returns {KrtHtml} the terminal, its ratings, the loading jobs, sales first, and at the last stop how it
+ *     goes on
  */
 export function stopStep(scene) {
     const { flight, choices, ratings, ship, rights, editing } = scene;
-    const { stop, stops } = placeOf(flight);
+    const { stop, stops, last } = placeOf(flight);
     const here = flight.route?.stops?.[stop] ?? {};
     const jobs = jobsAt(flight, stop, ship);
     const marks = rights.fly
@@ -62,5 +78,5 @@ export function stopStep(scene) {
         }
         ${marks.length > 0 ? krtHtml`<ul class="flight-jobs">${marks}</ul>` : ''}
         ${stopTime(here)}
-    </section>`;
+    </section>${last && rights.fly ? lastNote(scene) : ''}`;
 }

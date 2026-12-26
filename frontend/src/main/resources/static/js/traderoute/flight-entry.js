@@ -65,17 +65,38 @@ export function entryStops({ route, ships = [], trades = [] }) {
 }
 
 /**
+ * Names the page that plans the stops of an ended flight anew (REQ-TRADE-151).
+ *
+ * @param {string} id the entry
+ * @returns {string} the address
+ */
+export function flownAgain(id) {
+    return `/trade-routes?flown=${id}`;
+}
+
+/**
+ * Reads an ended flight.
+ *
+ * @param {string} id the entry
+ * @returns {Promise<EndedFlight | null>} the flight, or null when it cannot be read
+ */
+export async function readEntry(id) {
+    try {
+        return await krtFetch.getJson(`${ENTRIES}/${id}`);
+    } catch (_ignored) {
+        return null;
+    }
+}
+
+/**
  * Opens the detail of an ended flight.
  *
  * @param {string} id the entry
  * @param {(title: string) => void} save saves its route
  */
 export async function openEntry(id, save) {
-    /** @type {EndedFlight} */
-    let entry;
-    try {
-        entry = await krtFetch.getJson(`${ENTRIES}/${id}`);
-    } catch (_ignored) {
+    const entry = await readEntry(id);
+    if (!entry) {
         showFrontendErrorToast(routeText('entry.lost'));
         return;
     }
@@ -86,7 +107,7 @@ export async function openEntry(id, save) {
     part('outcome').textContent = routeText(`entry.outcome.${outcome}`, stopReached);
     part('money').textContent = routeText('entry.money', money(earned), money(planned));
     krtHtml.set(part('stops'), entryStops(entry));
-    /** @type {HTMLAnchorElement} */ (part('again')).href = `/trade-routes?flown=${id}`;
+    /** @type {HTMLAnchorElement} */ (part('again')).href = flownAgain(id);
     part('save').onclick = () => {
         krtModal.close(DIALOG);
         save(title);

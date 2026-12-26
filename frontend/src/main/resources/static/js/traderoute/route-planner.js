@@ -35,6 +35,7 @@ import {
     updateSource,
 } from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
+import { accepting } from '/js/traderoute/route-stops.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
 
@@ -440,10 +441,41 @@ export class RoutePlanner {
             await this.connect(built);
             return;
         }
+        this.startAt(built);
+    }
+
+    /**
+     * Shows the start screen of a build.
+     *
+     * @param {RouteDraft} built the request with its start terminal
+     */
+    startAt(built) {
         this.view.jobs.leave();
         this.editor.leave();
-        startBuilding(work, built);
+        startBuilding(this.work, built);
         this.showBuilt();
+    }
+
+    /**
+     * Starts a build at the terminal a flight ended at, with its ships and its request. The terminals the
+     * flight had to visit and its end are done (REQ-TRADE-071).
+     *
+     * @param {ApiDto<'RouteRequest'> | undefined} request the request of the flight
+     * @param {string} terminalId the terminal
+     * @returns {Promise<boolean>} whether the shown route may go
+     */
+    async buildOn(request, terminalId) {
+        if (!(await this.mayDiscard(true))) return false;
+        const draft = {
+            ...accepting(draftOf(request), terminalId),
+            startTerminalId: terminalId,
+            endTerminalId: null,
+            forcedTerminalIds: [],
+        };
+        this.work.draft = draft;
+        this.form.show(draft);
+        this.startAt(structuredClone(draft));
+        return true;
     }
 
     /**

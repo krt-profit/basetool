@@ -54,6 +54,20 @@ public class UnitRouteProxyController {
   private final UnitRouteBackendClient routes;
 
   /**
+   * Lists the unit routes of the active context.
+   *
+   * @return the routes, or the backend's failure
+   */
+  @GetMapping
+  @NotNull
+  public ResponseEntity<Object> list() {
+    return relay(
+        log,
+        "Listing the unit routes",
+        () -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(routes.list()));
+  }
+
+  /**
    * Lists the units the member may add a route to.
    *
    * @return the units with their counts, or the backend's failure

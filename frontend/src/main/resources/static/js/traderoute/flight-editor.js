@@ -22,7 +22,7 @@
  * the flight changed meanwhile (REQ-TRADE-141, REQ-TRADE-145, REQ-TRADE-146).
  */
 
-import { placeOf } from '/js/traderoute/flight-state.js';
+import { endAhead, placeOf } from '/js/traderoute/flight-state.js';
 import { stepText } from '/js/traderoute/route-edit-controls.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
@@ -132,10 +132,15 @@ export class FlightEditor {
         return [this.route()];
     }
 
-    /** @returns {RouteDraft} the request of the flight */
-    request() {
+    /** @returns {RouteDraft} the request the flight was planned for */
+    planned() {
         const { request } = this.flight();
         return request ? draftOf(request) : freshDraft();
+    }
+
+    /** @returns {RouteDraft} the request for what follows, without an end the convoy has reached */
+    request() {
+        return { ...this.planned(), endTerminalId: endAhead(this.flight()) };
     }
 
     /** @returns {ApiDto<'RouteJobShip'>[]} its ships */
@@ -161,7 +166,7 @@ export class FlightEditor {
     /** @returns {{ edit: EditBody }} the flight as a base */
     basis() {
         const { id, routeCounter } = this.flight();
-        return { edit: { base: { flightId: id, routeCounter } } };
+        return { edit: { base: { flightId: id, routeCounter }, request: this.changed() } };
     }
 
     /**
@@ -279,13 +284,12 @@ export class FlightEditor {
     /**
      * Changes what the flight asks for.
      *
-     * @param {(request: RouteDraft) => RouteDraft} change the change
+     * @param {(request: RouteDraft) => RouteDraft} [change] the change
      * @returns {RouteDraft | undefined} the request, or nothing when it stays the same
      */
-    changed(change) {
-        const asked = this.request();
-        const request = change(asked);
-        return sameDraft(request, asked) ? undefined : request;
+    changed(change = (request) => request) {
+        const request = change(this.request());
+        return sameDraft(request, this.planned()) ? undefined : request;
     }
 
     /**
@@ -317,7 +321,8 @@ export class FlightEditor {
     ask(ask, again = () => this.ask(ask)) {
         if (this.pending || !this.store.flight) return Promise.resolve(false);
         const { kind = 'replan', mode = 'REPLAN', taken = [], request, stops, marks } = ask;
-        const edit = { ...this.basis().edit, request, stops, marks };
+        const { edit: basis } = this.basis();
+        const edit = { ...basis, request: request ?? basis.request, stops, marks };
         /** @type {PromiseWithResolvers<boolean>} */
         const ended = Promise.withResolvers();
         this.done = ended.resolve;

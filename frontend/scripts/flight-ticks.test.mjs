@@ -251,7 +251,7 @@ test('a second tap waits for the first and does not turn the box around', async 
     assert.equal(page.view().querySelector('[data-flight-tick="buy"]').checked, true);
 });
 
-test('"Flug abbrechen" asks first, ends the flight and closes the layer', async () => {
+test('"Flug abbrechen" asks first and ends the flight', async () => {
     const state = flight(['a', 'b'], { routeCounter: 7 });
     const END = `POST ${FLIGHT}/flight-1/abandon`;
     const page = await openFlight(state, { [END]: () => ({ status: 200, body: null }) });
@@ -261,8 +261,6 @@ test('"Flug abbrechen" asks first, ends the flight and closes the layer', async 
     page.say(true);
     await page.press('[data-flight-act="abandon"]');
     assert.deepEqual(page.asked(END).at(-1).payload, { routeCounter: 7 });
-    assert.match(page.did.successes.at(-1), /^flight\.abandoned/);
-    assert.equal(page.did.closed.length, 1);
 });
 
 test('on the way there is no way to give up', async () => {

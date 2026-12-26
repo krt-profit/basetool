@@ -1654,13 +1654,14 @@ route is a working state like any other.
 
 The end screen of a finished personal flight carries "Weiterfliegen?" with "Ab hier weiterbauen":
 the planner opens the start screen with the flight's last terminal as start terminal and the
-flight's ship list and request. Nothing carries over: by plan the hold is empty at the route's end,
+flight's ship list and request, without its end and its forced terminals. Nothing carries over: by plan the hold is empty at the route's end,
 and a toast says so. Flying the new route is a flight of its own. The end screen is in
 REQ-TRADE-160.
 
 **Acceptance**
 
-- [ ] "Ab hier weiterbauen" opens the start screen at the flight's last terminal with no cargo.
+- [x] "Ab hier weiterbauen" opens the start screen at the flight's last terminal with no cargo.
+  *`flight-end.test.mjs`.*
 
 ### The planner
 
@@ -3251,7 +3252,14 @@ Einkaufswert" beside it.
 Write-back follows REQ-TRADE-067 and REQ-TRADE-106 with the flight's route as content instead of a
 job result: "Gespeicherte Route aktualisieren" and "Als neue gespeicherte Route speichern"; a unit
 route under its rights; a shared route only "Als meine Route speichern"; a mission route only with
-`canManageMission`, followed by the notice of REQ-TRADE-100. The flight goes on unchanged.
+`canManageMission`, followed by the notice of REQ-TRADE-100. The flight goes on unchanged. The ways
+stand below the timeline of "Route anpassen"; an update names the route and asks first, since a flight
+does not know what became of its source. It stores the plan with its stops and
+the figures of the moment of storing, never what was really bought, sold or paid, and the page says so
+beside the buttons. Storing plans the route anew: it shows that it runs and cannot be started twice.
+When today's data cannot plan the stops (`TRADE_ROUTE_FLIGHT_NOT_PLANNABLE`) or the budget of
+REQ-TRADE-042 is used up, nothing is stored and the dialog stays open with the reason. A flight that
+changed meanwhile is read again.
 
 **Acceptance**
 
@@ -3358,7 +3366,7 @@ label is in both message bundles. Phone means up to 768 px.
 - "Losfliegen", "Fortsetzen" and "Mitfliegen" open a full-screen layer. Head: "Flug · <source> ·
   seit <time>" or "Einsatzflug · <mission>", the route name (REQ-TRADE-079), "Route anpassen" and
   "Schließen"; the progress segments, one per stop. `<source>` is the name the saved or unit route
-  had at the start.
+  had at the start, and the kind of source where the flight has no name for it.
 - In a convoy "Ansicht für" shows the whole convoy or one ship's share; a crew's view opens preset to
   its ship.
 - The money line of REQ-TRADE-142.
@@ -3444,14 +3452,16 @@ label is in both message bundles. Phone means up to 768 px.
 
 - At the last planned stop a dashed note "Letzter geplanter Stopp …" and in the foot "Nächsten
   Stopp anhängen" (outline) beside the CTA "Route abschließen" (REQ-TRADE-066); at the route limit
-  the button is disabled and the note points to "Ab hier weiterbauen".
+  the button is disabled and the note points to "Ab hier weiterbauen". The return of a round trip is
+  such an end as well. With open loading jobs "Route abschließen" names their number and asks first.
 - The **end screen** shows the outcome, earned beside planned at the start, the hint on "Meine
   Flüge" (or the mission route), "Nochmal fliegen", "Als Route speichern" and "Schließen"; after a
   finished personal flight the card "Weiterfliegen?" with "Ab hier weiterbauen" (REQ-TRADE-071).
 
 **Acceptance**
 
-- [ ] At the route limit "Nächsten Stopp anhängen" is disabled and the note names the next step.
+- [x] At the route limit "Nächsten Stopp anhängen" is disabled and the note names the next step.
+  *`flight-end.test.mjs`.*
 
 #### REQ-TRADE-161 — A running-flight bar shows on every page while a personal flight runs
 

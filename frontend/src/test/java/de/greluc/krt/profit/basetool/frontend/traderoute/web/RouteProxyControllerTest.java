@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.client.RouteJobBackendC
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StopRatingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.UnitRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightEnded;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightMarksRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStartRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStepRequest;
@@ -240,6 +241,17 @@ class RouteProxyControllerTest {
   }
 
   @Test
+  void theUnitRoutesAreListedAndNeverKeptByTheBrowser() throws Exception {
+    server.enqueue(json(200, "[]"));
+
+    ResponseEntity<Object> answer = units.list();
+
+    assertThat(answer.getBody()).isEqualTo(List.of());
+    assertThat(answer.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/unit");
+  }
+
+  @Test
   void aUnitRouteIsRenamedUpdatedOpenedAndDeletedAtItsOwnAddress() throws Exception {
     String route = "/api/v1/trade-routes/unit/" + ID;
     server.enqueue(json(200, "[]"));
@@ -322,7 +334,9 @@ class RouteProxyControllerTest {
     assertThat(flights.current().getHeaders().getCacheControl()).isEqualTo("no-store");
     assertThat(asked()).isEqualTo("GET " + flight);
     assertThat(
-            flights.start(new FlightStartRequest(OTHER, 0, "COMPUTED", null, ID)).getStatusCode())
+            flights
+                .start(new FlightStartRequest(OTHER, 0, "UNIT", null, OTHER, ID))
+                .getStatusCode())
         .isEqualTo(HttpStatus.CREATED);
     assertThat(asked()).isEqualTo("POST " + flight);
     flights.move(ID, new FlightStepRequest(0, 1));
@@ -352,17 +366,23 @@ class RouteProxyControllerTest {
   }
 
   @Test
-  void anEndedFlightAndAMemberWithoutAFlightLeaveNoContent() throws Exception {
+  void anEndedFlightNamesItsEntryInTheHistory() throws Exception {
     FlightWriteRequest seen = new FlightWriteRequest(3L);
-    server.enqueue(new MockResponse().setResponseCode(204));
-    server.enqueue(new MockResponse().setResponseCode(204));
+    server.enqueue(json(200, "{\"historyEntryId\":\"" + OTHER + "\"}"));
+    server.enqueue(json(200, "{\"historyEntryId\":\"" + OTHER + "\"}"));
+
+    assertThat(flights.finish(ID, seen).getBody()).isEqualTo(new FlightEnded(OTHER));
+    assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/finish");
+    assertThat(flights.abandon(ID, seen).getBody()).isEqualTo(new FlightEnded(OTHER));
+    assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/abandon");
+  }
+
+  @Test
+  void aMemberWithoutAFlightLeavesNoContent() {
     server.enqueue(problem(404, "TRADE_ROUTE_NO_FLIGHT"));
 
-    assertThat(flights.finish(ID, seen).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-    assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/finish");
-    assertThat(flights.abandon(ID, seen).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-    assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/abandon");
     ResponseEntity<Object> none = flights.current();
+
     assertThat(none.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     assertThat(none.getHeaders().getCacheControl()).isEqualTo("no-store");
   }

@@ -33,6 +33,8 @@ import java.util.UUID;
  * @param id the flight
  * @param sourceKind what it was started from
  * @param savedRouteId the saved route it was started from, or {@code null} for any other source
+ * @param unitRouteId the unit route it was started from, or {@code null}
+ * @param sourceName what that saved or unit route was called at the start, or {@code null}
  * @param startedAt when it started
  * @param lastWriteAt when somebody last changed it
  * @param lastClient the exchange client behind that change, or {@code null} for the web
@@ -57,6 +59,8 @@ public record MemberFlight(
     UUID id,
     @BackendEnumAsString String sourceKind,
     UUID savedRouteId,
+    UUID unitRouteId,
+    String sourceName,
     Instant startedAt,
     Instant lastWriteAt,
     String lastClient,
