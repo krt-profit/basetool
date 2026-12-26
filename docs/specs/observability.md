@@ -4950,14 +4950,16 @@ alerts never carry `source="P4K"`.
   means the APPLY's own settlement failed or never ran; panel 24 shows the series. **Enforced by:**
   `P4kLoanerSettlementIntegrationTest`, `P4kImportJobRunnerTest`,
   `tests/p4k_loaner_settlement_missed_test.yml`.
-- **The members' wait for the loaner-grants lock.** `basetool_loaner_grants_wait_seconds{outcome}`
-  (`LoanerLocks`, names in `HangarMetricNames`) times every member-side write's wait for the shared
-  loaner-grants lock, a histogram from 1 ms to 2 s; `outcome="acquired"` when it got the lock,
-  `outcome="refused"` when the 1.5 s bound ran out and the write answered `409 HANGAR_LOANERS_BUSY`;
-  both series are registered at zero at start, and the repair run's unbounded waits are not timed.
+- **The members' wait for the loaner locks.** `basetool_loaner_grants_wait_seconds{outcome}`
+  (`LoanerLocks`, names in `HangarMetricNames`) times every bounded wait: the shared loaner-grants
+  lock and the member's lock together for a member's own write, the grants lock alone for an account
+  erasure or merge, a patch change and a bulk undo. It is a histogram from 1 ms to 2 s;
+  `outcome="acquired"` when the locks were granted, `outcome="refused"` when the 1.5 s bound ran out
+  and the write answered `409 HANGAR_LOANERS_BUSY`; both series are registered at zero at start, and
+  longer waits are not timed.
   `LoanerWritesRefused` (`warning`) fires on more than 5 refusals within 15 minutes, a catalogue
-  trigger holding the lock that long; panels 23 and 26 show the refusals and the p95 and maximum
-  wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
+  trigger or a patch change holding a lock that long; panels 23 and 26 show the refusals and the
+  p95 and maximum wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
   `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`

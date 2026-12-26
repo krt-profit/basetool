@@ -19,7 +19,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "Loaner writes refused (>5 in 15m)"
-              description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s the writes wait. Nothing was written; the members saw the catalogue-update message. Find the long holder: a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* audit events."
+              description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger or a patch change held the loaner locks longer than the 1.5 s the writes wait. Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
 
   - name: silent - a refusal now and then while a short trigger reconciles
     interval: 1m
@@ -46,7 +46,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "Loaner writes refused (>5 in 15m)"
-              description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s the writes wait. Nothing was written; the members saw the catalogue-update message. Find the long holder: a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* audit events."
+              description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger or a patch change held the loaner locks longer than the 1.5 s the writes wait. Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
       - eval_time: 40m
         alertname: LoanerWritesRefused
         exp_alerts: []

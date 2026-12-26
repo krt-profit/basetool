@@ -187,7 +187,7 @@ public class HangarLoanerVisibility {
    * @return the loaner and whether its mark changed
    */
   private @NotNull Change change(@NotNull UUID userId, @NotNull UUID loanerId, boolean hidden) {
-    locks.forMembers(List.of(userId));
+    locks.forOwnWrite(userId);
     Ship loaner =
         Entities.require(
             shipRepository.lockAllByIdOrderById(List.of(loanerId)).stream()
@@ -223,7 +223,7 @@ public class HangarLoanerVisibility {
    */
   private @NotNull BulkChange changeAll(
       @NotNull UUID userId, @NotNull List<UUID> shipIds, boolean hidden) {
-    locks.forMembers(List.of(userId));
+    locks.forOwnWrite(userId);
     Set<UUID> hiddenLoaners =
         shipIds.isEmpty() ? Set.of() : Set.copyOf(shipRepository.findHiddenLoanerIds(shipIds));
     BulkShipSelection selection =

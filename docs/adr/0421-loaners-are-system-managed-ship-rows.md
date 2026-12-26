@@ -185,6 +185,24 @@ the whole APPLY. A try-lock loop with a deadline polls, is not a lock wait the d
 fairly or shows, and needs a sleep on a pooled connection. A bound near the frontend's timeout
 would let a slow write commit after the frontend gave up.
 
+### Amendment 1a (2026-12-26) — the bound covers the member lock as well
+
+**Context.** Decision 3 bounds the wait for the grants lock alone. A patch change holds the loaner
+locks of all members whose ships it wipes or whose active loadouts it clears for its whole run, so
+a write of such a member waited without a bound: the frontend gave up, the write committed once the
+patch change was through, and a retry added the ship a second time.
+
+**Decision.** A write someone waits for takes both loaner locks within the one bound of 1.5 s
+(`LockWaitBound#MEMBER_WRITE`) and is refused with `409 HANGAR_LOANERS_BUSY` past it, whichever of
+the two is busy. The account erasure, the account merge, the patch change and the administrator's
+bulk undo wait longer for a member lock, up to the 20 s of the patch change's own bound or the 30 s
+of the general query timeout (REQ-DATA-009): refusing them for one member's short write would make
+an administrator repeat the whole action.
+
+**Consequences.** Two writes of one member at the same moment still queue, since each lasts far
+less than the bound. The message names no catalogue update any more, because the cause can be a
+patch change or another write.
+
 ## Amendment 2 (2026-11-30) — a catalogue trigger names the concept types it regranted
 
 **Context.** Every catalogue trigger handed itself to the `LoanerGrantsObserver`s without saying

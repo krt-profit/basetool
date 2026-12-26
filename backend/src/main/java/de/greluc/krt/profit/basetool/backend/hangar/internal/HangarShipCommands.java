@@ -63,6 +63,12 @@ public class HangarShipCommands implements ShipCommands {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
+  public void lockLoanersForRun(@NotNull UUID member) {
+    memberLoaners.lockForRun(member);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public void lockMissionUnits(@NotNull Collection<UUID> shipIds) {
     shipLeavesMissionsObserver.lockUnitsOf(shipIds);
   }

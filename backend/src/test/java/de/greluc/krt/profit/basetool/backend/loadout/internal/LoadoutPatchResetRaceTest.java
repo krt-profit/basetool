@@ -26,8 +26,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarConceptMarks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
@@ -214,6 +216,33 @@ class LoadoutPatchResetRaceTest {
   }
 
   @Test
+  void aShipAddedWhileThePatchChangeRuns_isRefused_andNotAddedLater() throws Exception {
+    LockRace.Held<List<PatchCountDto>> patchChange = race.holdRolledBack(admin, this::resetHere);
+
+    Future<Ship> added =
+        race.start(
+            LockRace.Caller.of(ada, Roles.KRT_MEMBER),
+            () ->
+                hangarService.addShip(
+                    ada,
+                    new ShipRequestDto(
+                        "Second",
+                        gladius.getId(),
+                        "LTI",
+                        null,
+                        false,
+                        null,
+                        null,
+                        ShipOrigin.PLEDGE)));
+
+    assertThatThrownBy(() -> LockRace.finish(added))
+        .hasCauseInstanceOf(LoanerGrantsBusyException.class);
+    assertThat(patchChange.commit()).containsAll(cleared(2, 2));
+    assertThat(jdbc.queryForList("SELECT id FROM ship WHERE owner_id = ?", UUID.class, ada))
+        .containsExactly(adasShip);
+  }
+
+  @Test
   void aMarkThatComesBackWhileThePatchChangeWaits_isClearedToo() throws Exception {
     markAt(bobsShip, AFTER);
     LockRace.Held<Void> write = race.hold(null, () -> lockLoaners(ada));
@@ -309,11 +338,20 @@ class LoadoutPatchResetRaceTest {
   private @NotNull List<PatchCountDto> reset() {
     return transactions.execute(status -> {
       status.setRollbackOnly();
-      return trigger
-          .trigger(
-              new TriggerPatchChangeRequest(LABEL, PatchKind.REBUILD, LIVE_AT, RESET_ONLY, LABEL))
-          .counts();
+      return resetHere();
     });
+  }
+
+  /**
+   * Triggers the patch change of {@link #reset()} in the running transaction.
+   *
+   * @return what the patch change counted
+   */
+  private @NotNull List<PatchCountDto> resetHere() {
+    return trigger
+        .trigger(
+            new TriggerPatchChangeRequest(LABEL, PatchKind.REBUILD, LIVE_AT, RESET_ONLY, LABEL))
+        .counts();
   }
 
   private static @NotNull List<PatchCountDto> cleared(int marks, int members) {

@@ -164,14 +164,17 @@ and applies the difference to their loaner rows, synchronously in the transactio
   the key. A member-side write takes both at its start, so a ship added or retyped while a concept
   mark is set reads the mark as the trigger commits it; the account erasure and the account merge
   take them before the account rows (`PreparedUserErasureParticipant`,
-  `PreparedUserReassignmentParticipant`). It waits for the grants lock at most 1.5 s, under a
-  transaction-local `lock_timeout` it then puts back (`LoanerLocks`), and is otherwise refused with
-  `409 HANGAR_LOANERS_BUSY`: nothing is written, the page shows „Der Katalog wird gerade
-  aktualisiert …" after an in-place write and, as `error.hangar.loanersBusy`, in the form
-  fallbacks of „Meine Schiffe" (`HangarFailureToasts`), and an Exchange client gets the same code;
-  it waits for another write of the same member without a bound. The daily repair run waits for
-  the grants lock as long as a trigger runs. A patch change takes both for all members whose ships it
-  wipes or whose active loadouts it clears, before its first ship (REQ-PATCH-065).
+  `PreparedUserReassignmentParticipant`). A write on „Meine Schiffe" or in a member's hangar, an
+  Exchange change set and a member's own undo wait for both locks together at most 1.5 s, under a
+  transaction-local `lock_timeout` they then put back (`LoanerLocks`, `LockWaitBound`), and are
+  otherwise refused with `409 HANGAR_LOANERS_BUSY`: nothing is written, the page shows „Die Schiffe
+  und Loaner sind gerade durch eine andere Änderung gesperrt …" after an in-place write and, as
+  `error.hangar.loanersBusy`, in the form fallbacks of „Meine Schiffe" (`HangarFailureToasts`), and
+  an Exchange client gets the same code. The account erasure, the account merge, a patch change and
+  the administrator's bulk undo have this bound for the grants lock alone and wait for another write
+  of the member up to 30 s (REQ-DATA-009), a patch change up to 20 s. The daily repair run waits for
+  the grants lock up to 30 s. A patch change takes both for all members whose ships it wipes or
+  whose active loadouts it clears, before its first ship (REQ-PATCH-065).
   An edit of a loaner's location, fitted mark or unit takes neither. A catalogue trigger takes no
   member lock and holds the grants lock exclusively for its own transaction: a revision, a mapping
   edit, a pair or concept-ship override, a ship-type merge and a P4K review attaching a GUID from
@@ -205,7 +208,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
   removed; the alert `LoanerMassRemoval` fires when catalogue triggers remove more than 20 loaners
   within an hour. `basetool_loaner_repairs_total{change}` counts what the repair run repaired, and
   `LoanerDriftRepaired` fires on any repair; the run joins `ScheduledJobStale` (REQ-OBS-011).
-  `basetool_loaner_grants_wait_seconds{outcome}` times every member-side wait for the grants lock,
+  `basetool_loaner_grants_wait_seconds{outcome}` times every bounded wait for the loaner locks,
   `acquired` or `refused`, and `LoanerWritesRefused` fires on more than 5 refusals within 15
   minutes; `basetool_p4k_loaner_settlements_total{source,outcome}` counts the P4K import's
   settlements, and `P4kLoanerSettlementMissed` fires on a failed one or one the repair run had to
@@ -230,9 +233,12 @@ and applies the difference to their loaner rows, synchronously in the transactio
   reconciles every member who holds a loaner or a granting ship.
 - [x] A P4K GUID arriving on a matrix-marked type ends its loaners with the cause `P4K`; one leaving
   brings them back.
-- [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock, at most
-  1.5 s: past it the write is refused with `HANGAR_LOANERS_BUSY`, keeps its own `lock_timeout`
-  otherwise, and every wait is timed; the repair run waits past the bound.
+- [x] A member's own write waits while a catalogue trigger holds the loaner-grants lock or another
+  write the member's lock, at most 1.5 s for both together: past it the write is refused with
+  `HANGAR_LOANERS_BUSY`, keeps its own `lock_timeout` otherwise, and every wait is timed; the repair
+  run waits past the bound for the trigger, a patch change and a bulk undo for the member's write.
+- [x] A ship added while a patch change holds its owner's lock is refused and does not exist
+  afterwards.
 - [x] A busy refusal shows its own message after an in-place write and in the form fallbacks of
   „Meine Schiffe" for add, edit and delete.
 - [x] A member-side write runs beside a running P4K import; a concept-ship override during it waits

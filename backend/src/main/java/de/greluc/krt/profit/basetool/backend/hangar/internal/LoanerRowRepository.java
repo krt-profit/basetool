@@ -72,24 +72,6 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   boolean tryLockMemberLoaners(@Param("key") int key);
 
   /**
-   * Reads the transaction's {@code lock_timeout}, so a bounded lock wait can put it back.
-   *
-   * @return the setting as PostgreSQL prints it, {@code 0} when lock waits are unbounded
-   */
-  @Query(value = "SELECT current_setting('lock_timeout')", nativeQuery = true)
-  String currentLockTimeout();
-
-  /**
-   * Sets {@code lock_timeout} for the rest of the transaction ({@code set_config} with {@code
-   * is_local}); it reverts when the transaction ends.
-   *
-   * @param timeout the setting, such as {@code 1500ms}
-   * @return the setting now in force
-   */
-  @Query(value = "SELECT set_config('lock_timeout', :timeout, true)", nativeQuery = true)
-  String changeLockTimeout(@Param("timeout") String timeout);
-
-  /**
    * Lists the members' own ships as the grant rule reads them: id, owner, type and unit.
    *
    * @param owners the members, not empty

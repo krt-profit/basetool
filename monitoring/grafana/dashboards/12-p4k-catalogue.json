@@ -1725,7 +1725,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_loaner_grants_wait_seconds_count{outcome=\"refused\"}: the member writes that can change loaners and were refused with HANGAR_LOANERS_BUSY within the last hour, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s they wait. LoanerWritesRefused fires above 5 within 15 minutes. REQ-HANGAR-036, REQ-OBS-022.",
+      "description": "basetool_loaner_grants_wait_seconds_count{outcome=\"refused\"}: the member writes that can change loaners and were refused with HANGAR_LOANERS_BUSY within the last hour, because a catalogue trigger or a patch change held the loaner locks longer than the 1.5 s they wait. LoanerWritesRefused fires above 5 within 15 minutes. REQ-HANGAR-036, REQ-OBS-022.",
       "id": 23,
       "title": "Loaner writes refused (1h)",
       "type": "stat",
@@ -1881,7 +1881,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_loaner_grants_wait_seconds: how long the members' writes that can change loaners waited for the shared loaner-grants lock, as the 95th percentile and the maximum over 5 minutes; a wait reaches 1.5 s only when it is refused. REQ-HANGAR-036, REQ-OBS-022.",
+      "description": "basetool_loaner_grants_wait_seconds: how long the members' writes that can change loaners waited for the loaner locks, as the 95th percentile and the maximum over 5 minutes; a wait reaches 1.5 s only when it is refused. REQ-HANGAR-036, REQ-OBS-022.",
       "id": 26,
       "title": "Members' loaner lock wait",
       "type": "timeseries",

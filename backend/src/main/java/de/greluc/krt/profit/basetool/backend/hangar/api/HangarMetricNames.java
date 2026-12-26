@@ -39,12 +39,13 @@ public final class HangarMetricNames {
 
   /**
    * Timer {@code basetool_loaner_grants_wait_seconds{outcome}}: how long a write that can change a
-   * member's loaners waited for the shared loaner-grants lock, {@link #GRANTS_WAIT_ACQUIRED} or
-   * {@link #GRANTS_WAIT_REFUSED} once the bound ran out (REQ-HANGAR-036).
+   * member's loaners waited for the shared loaner-grants lock and, when its sender waits for it,
+   * for the member's loaner lock, {@link #GRANTS_WAIT_ACQUIRED} or {@link #GRANTS_WAIT_REFUSED}
+   * once the bound ran out (REQ-HANGAR-036).
    */
   public static final String LOANER_GRANTS_WAIT = "basetool.loaner.grants.wait";
 
-  /** The outcome label of a wait that got the loaner-grants lock. */
+  /** The outcome label of a wait that got the locks. */
   public static final String GRANTS_WAIT_ACQUIRED = "acquired";
 
   /** The outcome label of a wait the bound ended, answered {@code HANGAR_LOANERS_BUSY}. */

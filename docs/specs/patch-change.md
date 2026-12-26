@@ -184,11 +184,14 @@ Because the trigger and the preview run every effect for every org unit, the web
 timeout; a trigger the backend commits within that time is never reported to the admin as failed.
 The trigger bounds each of its lock waits to 20 seconds (a transaction-local `lock_timeout`): behind
 a stalled transaction it rolls back and answers `409 PESSIMISTIC_LOCK`, so it records nothing
-instead of committing after the web stopped waiting.
+instead of committing after the web stopped waiting. A statement that waits for several locks in turn
+can reach the general query timeout of 30 seconds first (REQ-DATA-009) and is answered the same way.
 
 **Acceptance**
 
 - [x] The record, the effects' writes and the audit events of a trigger commit together.
+- [x] A trigger whose lock wait the general query timeout ends records nothing and answers
+  `409 PESSIMISTIC_LOCK`.
 - [x] An effect that refuses stops the rest; a wrong confirmation records nothing.
 - [x] The preview counts without writing.
 - [x] A preview and a trigger the backend answers after the ordinary call budget still succeed.
@@ -1534,7 +1537,10 @@ fixed order: stock, ships, refinery orders, money, reputation, active loadouts, 
 
 Between the stock and the ships the trigger takes the loaner locks (REQ-HANGAR-036) of all members
 whose ships the wipe removes or whose active loadouts the reset clears, together in ascending key
-order. The hangar writes of these members wait until the trigger ends. A member who joins them later,
+order. A hangar write of one of these members that can change loaners waits for the trigger at most
+1.5 s and is then refused with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), so it cannot commit after
+the member saw an error. The wipe then locks all ships of the owners it wipes and the mission units
+of the ships and loaners that go, each in ascending id order. A member who joins them later,
 because an undo brought an old mark back for example, is locked without waiting; while a hangar write
 of that member runs, the trigger is refused with `409 PESSIMISTIC_LOCK` and rolls back whole.
 
@@ -1545,6 +1551,8 @@ of that member runs, the trigger is refused with `409 PESSIMISTIC_LOCK` and roll
   location.
 - [x] The loaner locks of the ship wipe's and the loadout reset's members are taken together, after
   the stock and before the first ship; a patch change without either takes none.
+- [x] A ship a member adds while the trigger holds their loaner lock is refused and is not added
+  after the trigger ended.
 - [x] A stock write under the exclusive hold takes no lot lock; any other takes one per lot.
 - [x] The refinery-order, exchange refinery-order, supply-pledge, purchasing-deal, money-notice,
   erasure and merge paths take the hierarchy lock before their row locks.

@@ -25,9 +25,10 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;
 
 /**
- * Thrown when a write that can change a member's loaners does not get the shared loaner-grants lock
- * within its bounded wait, because a catalogue trigger holds it (REQ-HANGAR-036, ADR-0421). The
- * write's transaction rolls back, so nothing was written and a retry is a fresh attempt.
+ * Thrown when a write that can change a member's loaners does not get the loaner locks within its
+ * bounded wait, because a catalogue trigger, a patch change or another write of the member holds
+ * one (REQ-HANGAR-036, ADR-0421). The write's transaction rolls back, so nothing was written and a
+ * retry is a fresh attempt.
  *
  * <p>Answers {@code 409} with code {@code HANGAR_LOANERS_BUSY} and a localized detail.
  */
