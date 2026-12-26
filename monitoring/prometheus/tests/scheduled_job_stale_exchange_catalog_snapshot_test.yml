@@ -6,13 +6,14 @@ evaluation_interval: 10m
 tests:
   - name: fires - the catalogue snapshot build that has never succeeded
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_build"}'
-        values: "1x1900"
+        values: "1x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -24,11 +25,12 @@ tests:
 
   - name: fires - the catalogue snapshot build stopped succeeding
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_build"}'
-        values: "60x1900"
+        values: "60x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -40,27 +42,29 @@ tests:
 
   - name: silent - the catalogue snapshot build succeeds every fifteen minutes
     interval: 15m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x130"
+        values: "0x8"
       - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_build"}'
-        values: "1x130"
+        values: "1x8"
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_build"}'
-        values: "0+900x130"
+        values: "100800+900x8"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []
 
   - name: fires - the catalogue snapshot purge that has never succeeded
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_retention"}'
-        values: "1x1900"
+        values: "1x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -72,12 +76,13 @@ tests:
 
   - name: silent - a switched-off catalogue snapshot purge is not a stale one
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_retention"}'
-        values: "0x1900"
+        values: "0x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []

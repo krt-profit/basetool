@@ -51,7 +51,7 @@ class MemberLoaners {
 
   /**
    * Takes the shared loaner-grants lock and the member's loaner lock, waiting for a catalogue
-   * trigger as long as it runs; for the daily repair run, which no one waits for.
+   * trigger up to the general lock timeout; for the daily repair run, which no one waits for.
    *
    * @param member the member whose loaners the run repairs
    */

@@ -4572,10 +4572,10 @@ own diagnosis, exceptions and recovery instructions.
 `Container checks` is a required check of `repo-lint.yml` with a 20-minute limit, and its step
 `prometheus-rules / Run alert rule unit tests` runs `promtool test rules` over every file of
 `monitoring/prometheus/tests/`. promtool evaluates every rule a test file loads once per
-`evaluation_interval`, from 0 up to the latest `eval_time` of each test group, so a test spanning a
-week at one minute evaluates its rule files ten thousand times. On 2026-12-02 the files cost 33.5
-million rule evaluations, the step took 10 to 18 minutes and a run was cancelled at the limit
-(ADR-0434).
+`evaluation_interval`, from the start of each test group up to its latest `eval_time`, so a test
+spanning a week at one minute evaluates its rule files ten thousand times. On 2026-12-02 the files
+cost 33.5 million rule evaluations, the step took 10 to 18 minutes and a run was cancelled at the
+limit (ADR-0434).
 
 - **The cost of the unit tests is counted, not timed.** `scripts/check-promtool-test-cost.py` sums
   over every test file the evaluation steps of each group times the rules its `rule_files` load,
@@ -4583,21 +4583,35 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
   files. 12 million keep the step at about a third of the limit on the slowest runner measured.
 - **A test evaluates no finer than its rule needs.** A file may raise `evaluation_interval` above
   the default `1m` when the interval divides every `eval_time` in it and the `for:` and
-  `keep_firing_for:` of each alert it tests, and the tested alert reads no recorded series. A
-  silent result on that grid is silent on the one-minute grid, and an alert that fires on the
-  one-minute grid fires on it.
+  `keep_firing_for:` of each alert it tests, and the tested alert reads no recorded series, unless
+  the recording rule stands before the alert in the same rule group. The check that counts the cost
+  fails on an interval that does not divide them. For an alert without `keep_firing_for:`, a silent
+  result on that grid is silent on the one-minute grid, and an alert that fires on the one-minute
+  grid fires on it. An alert that fires on the coarse grid need not fire on the fine one, because a
+  gap between two grid points that resets `for:` is not seen. A silent check also pins `for:` only
+  to within one grid step.
+- **A file on a coarser grid than one minute also passes at 30 seconds**, production's interval,
+  above all one whose alert has a `keep_firing_for:`.
 - **Every test group sets its own input `interval:`**, which otherwise follows
   `evaluation_interval`. On a grid finer than that interval, a group whose alert reads an instant
   selector takes inputs at most 5 minutes apart, Prometheus' lookback, so that the selector finds a
   sample at every evaluation.
+- **A test evaluates no longer than its rule needs.** A group that only waits for an age starts
+  shortly before its check with `start_timestamp`, provided that its alert reads no range longer
+  than the group. Cases of one alert over the same long timeline share a group, one label value per
+  case, and the group asserts the exact set of firing alerts. A long group whose alert allows a
+  coarse grid does not share a file with short ones that need a fine one.
 - **The tests stay in `Container checks`**, so the required check keeps its name.
 
 **Acceptance**
 
-- [x] The check fails above the budget and names the costliest files; it counts the steps from 0 to
-  each group's latest `eval_time`, `promql_expr_test` cases included, reads compound durations and
-  rule-file globs, and fails on an unreadable duration, a missing rule file or an empty test
-  directory instead of counting zero (`check-promtool-test-cost.test.sh`).
+- [x] The check fails above the budget and names the costliest files; it counts the steps from
+  the start of each group to its latest `eval_time`, `promql_expr_test` cases included, reads
+  compound durations and rule-file globs, and fails on an unreadable duration, a missing rule file
+  or an empty test directory instead of counting zero (`check-promtool-test-cost.test.sh`).
+- [x] The check fails and names the file when its `evaluation_interval` does not divide an
+  `eval_time` in it or the `for:` or `keep_firing_for:` of an alert it tests, and fails when the
+  rule files hold no alert of the tested name (`check-promtool-test-cost.test.sh`).
 - [x] The 38 test files that cost more than 100,000 rule evaluations each and whose alerts allow it
   evaluate at 2 to 60 minutes; the total falls from 33.5 to 8.0 million and all 142 files pass.
 - [x] The seventeen files that evaluated at one hour against alerts whose `for:` or
@@ -4605,8 +4619,11 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
   one-domain audit files share one timeline in two files. Every silent case fails once its input
   is changed so that the alert should fire, every changed file also passes at 30 seconds, and the
   total is 8.6 million.
-- [ ] On the pull request, the unit-test step of `Container checks` takes at most a third of the
-  10.3 to 17.6 minutes it took on 2026-12-02.
+- [x] The rule tests of `main` cost 4.4 instead of 11.0 million rule evaluations with every case
+  kept, and every file on a coarser grid than one minute also passes at 30 seconds. ADR-0434 names
+  the broken rule variants the old and the new tests were compared on.
+- [x] The unit-test step of `Container checks` takes at most a third of the 10.3 to 17.6 minutes it
+  took on 2026-12-02: one run, 183 s.
 
 **Enforced by:** `scripts/check-promtool-test-cost.py` + `.test.sh` (`repo-lint.yml`,
 `Container checks` → `prometheus-rules / …`) · `monitoring/prometheus/tests/*_test.yml`

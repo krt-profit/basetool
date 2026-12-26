@@ -31,11 +31,17 @@ import java.util.List;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.CoreErrorCode;
 import org.flywaydb.core.api.ErrorDetails;
+import org.flywaydb.core.api.FlywayException;
 import org.flywaydb.core.api.output.ValidateOutput;
 import org.flywaydb.core.api.output.ValidateResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
 import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
  * Tests for {@link DatabaseMigrationMode} and its binding through {@link
@@ -77,6 +83,42 @@ class DatabaseMigrationModeTest {
     DatabaseMigrationMode.MIGRATE.apply(flyway);
 
     verify(flyway).migrate();
+  }
+
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  @DisplayName("migrate logs the hint of a failed migration, not its detail or context")
+  void migrateLogsTheHintOfAFailureOnly(CapturedOutput output) {
+    PSQLException refused =
+        new PSQLException(
+            new ServerErrorMessage(
+                "SERROR\0C23514\0Mrefused\0DRow of a member\0HRead the runbook\0WLine 7\0\0"),
+            false);
+    Flyway flyway = mock(Flyway.class);
+    when(flyway.migrate()).thenThrow(new FlywayException("failed", refused));
+
+    assertThatThrownBy(() -> DatabaseMigrationMode.MIGRATE.apply(flyway))
+        .isInstanceOf(FlywayException.class)
+        .hasRootCause(refused);
+
+    assertThat(output).contains("Read the runbook").doesNotContain("Row of a member", "Line 7");
+  }
+
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  @DisplayName("migrate logs nothing of its own for a failure without a hint")
+  void migrateLogsNothingWithoutAHint(CapturedOutput output) {
+    Flyway flyway = mock(Flyway.class);
+    when(flyway.migrate())
+        .thenThrow(
+            new FlywayException(
+                "failed",
+                new PSQLException(new ServerErrorMessage("SERROR\0Mrefused\0\0"), false)));
+
+    assertThatThrownBy(() -> DatabaseMigrationMode.MIGRATE.apply(flyway))
+        .isInstanceOf(FlywayException.class);
+
+    assertThat(output).doesNotContain("hint");
   }
 
   @Test

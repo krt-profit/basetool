@@ -704,6 +704,14 @@ groups:
           summary: "409 optimistic-lock conflict spike"
           description: "The backend is returning 409 optimistic-lock conflicts at an elevated rate — a likely locking/version-propagation regression."
 
+      - alert: BackendLockWaitsEnded
+        expr: sum(increase(basetool_http_error_total{code="PESSIMISTIC_LOCK"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Requests ended by a lock wait (backend)"
+          description: "In the last 15 minutes the backend answered a request 409 PESSIMISTIC_LOCK: a lock wait ran into the general lock timeout (25 s) or a shorter bound of its own, or PostgreSQL ended a deadlock. The backend saved nothing; a web user has usually seen the page's timeout message before. The backend's WARN line 'Pessimistic locking conflict' names the route and the correlation id; look for a patch change, a catalogue import or another long transaction at that time."
+
       - alert: IdentityProviderUnavailable
         expr: >-
           (

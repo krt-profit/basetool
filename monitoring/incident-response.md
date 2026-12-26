@@ -86,7 +86,7 @@ The backend serves requests with a login that owns, or may act as the owner of, 
 
 ### PostgresDeadlocks
 
-The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
+The PostgreSQL log names the statement that was ended, not the other one, because `log_error_verbosity=terse` leaves out the detail that lists both; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
 
 ### PostgresLongTransaction
 
@@ -571,6 +571,10 @@ A token whose `azp` names no known client drove `/api/**` for 10 minutes. Either
 ### OptimisticLockConflictSpike
 
 Check recent deploys; look for a coarse lock or a missed `data-version` propagation on the affected surface.
+
+### BackendLockWaitsEnded
+
+A request waited for a database lock until its bound ended it — the general lock timeout of 25 s (REQ-DATA-009), the patch-change trigger's 20 s — or PostgreSQL ended a deadlock. The backend saved nothing and answered `409 PESSIMISTIC_LOCK`: an Exchange client gets that answer, a web user has usually seen the page's timeout message before. An account merge that finds the accounts still joining operations gives the same answer without a lock wait. In Loki, the backend's WARN line `Pessimistic locking conflict` names the route and the correlation id; the audit log shows a patch change or a catalogue import at that time. A single one behind such a run needs nothing more. If it returns, find the session that holds the lock while it lasts: `pg_stat_activity` with `pg_blocking_pids(pid)` names it, and `HikariPoolPending` shows whether the pool runs short.
 
 ### IdentityProviderUnavailable
 

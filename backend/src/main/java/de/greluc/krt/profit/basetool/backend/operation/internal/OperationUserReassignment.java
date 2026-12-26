@@ -19,24 +19,104 @@
 
 package de.greluc.krt.profit.basetool.backend.operation.internal;
 
-import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
-import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
+import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserReassignmentParticipant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-/** The operation module's part of the account merge: who marked a payout stays with the act. */
+/**
+ * The operation module's part of the account merge: the payout mark follows the member, who marked
+ * a payout stays with the act, and a settled operation whose payout rows would join refuses the
+ * merge (ADR-0375).
+ */
 @Component
-public class OperationUserReassignment extends OwnedRowsReassignment {
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
+public class OperationUserReassignment implements PreparedUserReassignmentParticipant {
 
   static final int POSITION = 170;
 
+  /** How often the operations are collected before the merge gives up on them settling. */
+  private static final int MAX_LOCK_ROUNDS = 5;
+
+  private static final OwnedRows PAYOUT_MARKS =
+      OwnedRows.deduped("operation_payout_status", "participant_key", "operation_id");
+
+  private final OperationRepository operations;
+  private final OperationPayoutStatusRepository payoutMarks;
+  private final OperationPayoutStakes stakes;
+
+  @Override
+  public int position() {
+    return POSITION;
+  }
+
+  @Override
+  public @NotNull List<OwnedRows> followsTheMember() {
+    return List.of(PAYOUT_MARKS);
+  }
+
+  @Override
+  public @NotNull List<String> staysWithTheAct() {
+    return List.of("operation_payout_status.paid_out_by_user_id");
+  }
+
   /**
-   * Declares the module's columns.
+   * Takes the payout lock of every operation either account has a part in, in the order of their
+   * ids, so no payout is marked while the merge moves its inputs. It collects them again after
+   * locking, because an account can join an operation until that one is locked.
    *
-   * @param mover the engine that runs the statements
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @throws CannotAcquireLockException when every round finds another operation
    */
-  public OperationUserReassignment(@NotNull OwnedRowsMover mover) {
-    super(mover, POSITION, List.of(), List.of("operation_payout_status.paid_out_by_user_id"));
+  @Override
+  public void prepareMerge(@NotNull UUID source, @NotNull UUID target) {
+    Set<UUID> locked = new HashSet<>();
+    for (int round = 0; round < MAX_LOCK_ROUNDS; round++) {
+      List<UUID> joined =
+          stakes.ofEither(source, target).stream().filter(id -> !locked.contains(id)).toList();
+      if (joined.isEmpty()) {
+        return;
+      }
+      joined.forEach(operations::lockPayoutCalculation);
+      locked.addAll(joined);
+    }
+    throw new CannotAcquireLockException("The accounts keep joining further operations");
+  }
+
+  /**
+   * Refuses the merge while a settled operation would have to join the payouts of both accounts,
+   * whether or not an amount would change.
+   *
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @throws BusinessConflictException when such an operation has a current paid mark
+   */
+  @Override
+  public void assertMergeable(@NotNull UUID source, @NotNull UUID target) {
+    List<String> settled = operations.findNamesOfSettled(stakes.joinedByMerging(source, target));
+    if (!settled.isEmpty()) {
+      throw new BusinessConflictException(
+          "error.account_merge.settled_operation", List.of(String.join(", ", settled)));
+    }
+  }
+
+  @Override
+  public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
+    int dropped = payoutMarks.dropDuplicateUnpaidMarks(source.toString(), target.toString());
+    int moved = payoutMarks.moveMarks(source.toString(), target.toString());
+    return moved + dropped == 0
+        ? List.of()
+        : List.of(new Moved(PAYOUT_MARKS.qualified(), moved, dropped));
   }
 }

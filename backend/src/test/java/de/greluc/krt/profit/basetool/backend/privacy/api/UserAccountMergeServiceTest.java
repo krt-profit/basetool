@@ -244,7 +244,7 @@ class UserAccountMergeServiceTest {
 
     assertThatThrownBy(() -> mergeService.merge(source, target, admin))
         .isInstanceOf(BusinessConflictException.class)
-        .hasMessageContaining("bank ledger");
+        .hasMessage("error.account_merge.two_bank_ledgers");
   }
 
   /** Merging an account into itself is a mistake, not a no-op. */
