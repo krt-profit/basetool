@@ -25,7 +25,8 @@
   Bericht auch das, bei Schiffen, Items, Materialien, Herstellern und Himmelskörpern gleichermaßen.
   Bisher blieb der gespeicherte Text ohne Hinweis stehen.
 - **P4K-Import.** Ist der Name eines neuen Datensatzes länger als erlaubt oder der eines neuen
-  Schiffs, Items oder Herstellers unlesbar, legt der Import ihn nicht an und meldet ihn. Ein anderer zu langer Text fehlt dann nur in der neuen Zeile.
+  Schiffs, Items oder Herstellers unlesbar, legt der Import ihn nicht an und meldet ihn. Ein anderer
+  zu langer Text fehlt dann nur in der neuen Zeile.
 - **P4K-Import.** Hat ein Frachtgitter, seine Halterung am Schiff oder die Größe eines Containers
   einen unbrauchbaren Wert, bleiben die gespeicherten Frachtgitter und Containergrößen stehen, und der
   Bericht nennt das Feld. Bisher gingen Werte des Gitters ohne Hinweis verloren.
@@ -38,3 +39,4 @@
   oder Waffenmodus, entfernt keine gespeicherten Daten mehr, sondern steht im Bericht.
 - **P4K-Import.** Eine Korrektur mit einer unbekannten Zutaten-Art öffnet einen Prüffall, statt die
   Zutat stillschweigend wegzulassen.
+- **P4K-Import.** Viele Korrekturen an Items mit unlesbaren Listen bremsen den Import nicht mehr aus.
