@@ -429,7 +429,8 @@ class ConnectedAppsConfirmControllerMvcTest {
         "key-1",
         "blueprints",
         "{\"ops\":[{\"op\":\"remove\",\"key\":\"k\"}]}",
-        stagedAt);
+        stagedAt,
+        "key-of-the-request");
   }
 
   /**
@@ -452,7 +453,8 @@ class ConnectedAppsConfirmControllerMvcTest {
                     JsonMapper.builder()
                         .build()
                         .readTree("{\"ops\":[{\"op\":\"remove\",\"key\":\"k\"}]}"),
-                    stagedAt)));
+                    stagedAt,
+                    "key-of-the-request")));
   }
 
   private ResultActions step(@NotNull String step, @NotNull MockHttpSession session)

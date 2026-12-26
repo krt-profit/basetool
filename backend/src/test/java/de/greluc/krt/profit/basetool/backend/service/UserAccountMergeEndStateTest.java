@@ -768,6 +768,12 @@ class UserAccountMergeEndStateTest {
         user,
         external,
         UUID.randomUUID());
+    jdbc.update(
+        "INSERT INTO exchange_keyed_write (id, user_id, client_id, idempotency_key, content_hash,"
+            + " result) VALUES (?, ?, 'merge-client', ?, 'hash', '{}')",
+        UUID.randomUUID(),
+        user,
+        external);
   }
 
   private UUID auditEventBy(UUID actor) {
@@ -890,6 +896,10 @@ class UserAccountMergeEndStateTest {
     EXCHANGE_REFINERY_ORDER_LINK(
         "exchange_refinery_order_link.user_id",
         "SELECT count(*) FROM exchange_refinery_order_link WHERE user_id = ?",
+        1),
+    EXCHANGE_KEYED_WRITE(
+        "exchange_keyed_write.user_id",
+        "SELECT count(*) FROM exchange_keyed_write WHERE user_id = ?",
         1),
     USER_ROLE("user_roles.user_id", "SELECT count(*) FROM user_roles WHERE user_id = ?", 1);
 

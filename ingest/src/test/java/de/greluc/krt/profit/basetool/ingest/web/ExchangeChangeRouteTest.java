@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -129,7 +130,12 @@ class ExchangeChangeRouteTest {
   @Test
   void aBlueprintChangeIsRelayedAndItsUnknownFieldsReported() throws Exception {
     when(relay.forward(
-            eq(HttpMethod.POST), eq("/api/v1/exchange/me/blueprints/changes"), any(), any(), any()))
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/blueprints/changes"),
+            any(),
+            any(),
+            any(),
+            any()))
         .thenReturn(ok(RESULT));
 
     post("/exchange/v1/me/blueprints/changes", ADD)
@@ -141,7 +147,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void theStockAndShipExamplesReachTheirBackendRoutes() throws Exception {
-    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any(), any()))
         .thenReturn(ok(RESULT));
 
     post("/exchange/v1/me/stock/changes", example("change-set--stockChangeSet/valid/set.json"))
@@ -150,14 +156,26 @@ class ExchangeChangeRouteTest {
         .andExpect(status().isOk());
 
     verify(relay)
-        .forward(eq(HttpMethod.POST), eq("/api/v1/exchange/me/stock/changes"), any(), any(), any());
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/stock/changes"),
+            any(),
+            any(),
+            any(),
+            any());
     verify(relay)
-        .forward(eq(HttpMethod.POST), eq("/api/v1/exchange/me/ships/changes"), any(), any(), any());
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/ships/changes"),
+            any(),
+            any(),
+            any(),
+            any());
   }
 
   @Test
   void aLoanerChangeSetReachesItsBackendRouteAndAnUpdateWithoutVersionNever() throws Exception {
-    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any(), any()))
         .thenReturn(ok(RESULT));
 
     post(
@@ -172,12 +190,17 @@ class ExchangeChangeRouteTest {
 
     verify(relay)
         .forward(
-            eq(HttpMethod.POST), eq("/api/v1/exchange/me/loaners/changes"), any(), any(), any());
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/loaners/changes"),
+            any(),
+            any(),
+            any(),
+            any());
   }
 
   @Test
   void aLoanerChangeSetIsClaimedUnderItsKeyCountedAsAWriteAndItsAnswerStored() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
 
     post(
             "/exchange/v1/me/loaners/changes",
@@ -201,13 +224,13 @@ class ExchangeChangeRouteTest {
         .andExpect(header().exists("Retry-After"))
         .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
     verify(idempotency, never()).store(anyString(), any());
   }
 
   @Test
   void aHeldBackLoanerChangeSetIsStagedUnderTheLoanerResource() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any()))
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));
     when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
         .thenReturn(new HandoffStagingService.Staged("hid-2", "ingest:handoff:x:hid-2", 123L));
@@ -230,7 +253,12 @@ class ExchangeChangeRouteTest {
       throws Exception {
     ExchangeTestSupport.storeAnswersInMemory(idempotency);
     when(relay.forward(
-            eq(HttpMethod.POST), eq("/api/v1/exchange/me/stock/changes"), any(), any(), any()))
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/stock/changes"),
+            any(),
+            any(),
+            any(),
+            any()))
         .thenReturn(
             new ExchangeRelay.Result(
                 HttpStatus.CONFLICT.value(), null, "RELOCATION_PENDING", "Choose a home first."))
@@ -247,13 +275,19 @@ class ExchangeChangeRouteTest {
         .andExpect(jsonPath("$.applied").value(1));
 
     verify(relay, times(2))
-        .forward(eq(HttpMethod.POST), eq("/api/v1/exchange/me/stock/changes"), any(), any(), any());
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/stock/changes"),
+            any(),
+            any(),
+            any(),
+            any());
     verify(idempotency, times(1)).store(anyString(), any());
   }
 
   @Test
   void anOrgStockChangeSetIsRelayedAndEveryFurtherOpCountsAgainstTheQuota() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
     when(quotas.countFurtherOps(any(), eq(2L))).thenReturn(3L);
 
     post("/exchange/v1/org-stock/changes", bookOuts(3)).andExpect(status().isOk());
@@ -262,12 +296,100 @@ class ExchangeChangeRouteTest {
     verify(quotas, never()).refundFurtherOps(any());
     verify(relay)
         .forward(
-            eq(HttpMethod.POST), eq("/api/v1/exchange/org-stock/changes"), any(), any(), any());
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/org-stock/changes"),
+            any(),
+            any(),
+            any(),
+            any());
+  }
+
+  @Test
+  void anOrgStockChangeSetCarriesItsKeyToTheBackendWhateverItsSize() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forwardLarge(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
+
+    post("/exchange/v1/org-stock/changes", bookOuts(3), "small-set-1").andExpect(status().isOk());
+    post("/exchange/v1/org-stock/changes", bookOuts(101), "large-set-1").andExpect(status().isOk());
+
+    verify(relay)
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/org-stock/changes"),
+            any(),
+            any(),
+            any(),
+            eq("small-set-1"));
+    verify(relay)
+        .forwardLarge(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/org-stock/changes"),
+            any(),
+            any(),
+            any(),
+            eq("large-set-1"));
+  }
+
+  @Test
+  void aChangeSetOfTheMembersOwnStockCarriesNoKeyToTheBackend() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
+
+    post(
+            "/exchange/v1/me/stock/changes",
+            example("change-set--stockChangeSet/valid/set.json"),
+            "stock-set-1")
+        .andExpect(status().isOk());
+
+    verify(relay)
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/stock/changes"),
+            any(),
+            any(),
+            any(),
+            isNull());
+  }
+
+  @Test
+  void theBackendsRefusalOfAReusedKeyIsPassedOnAndNotKeptForTheKey() throws Exception {
+    ExchangeTestSupport.storeAnswersInMemory(idempotency);
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
+        .thenReturn(
+            new ExchangeRelay.Result(
+                HttpStatus.UNPROCESSABLE_CONTENT.value(),
+                null,
+                "IDEMPOTENCY_KEY_REUSED",
+                "Use a fresh key."))
+        .thenReturn(ok(RESULT));
+
+    post("/exchange/v1/org-stock/changes", bookOuts(2), "reused-key-1")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+    post("/exchange/v1/org-stock/changes", bookOuts(1), "reused-key-1")
+        .andExpect(status().isOk())
+        .andExpect(header().doesNotExist(ExchangeIdempotencyFilter.REPLAYED));
+  }
+
+  @Test
+  void aHeldBackOrgStockChangeSetIsStagedWithItsKey() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
+        .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));
+    when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
+        .thenReturn(new HandoffStagingService.Staged("hid-3", "ingest:handoff:x:hid-3", 123L));
+    when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(123L);
+
+    post("/exchange/v1/org-stock/changes", bookOuts(6), "held-set-1")
+        .andExpect(status().isConflict());
+
+    ArgumentCaptor<String> staged = ArgumentCaptor.forClass(String.class);
+    verify(stagingService).stageMassChange(eq("versekit"), eq(member), staged.capture(), anyLong());
+    assertThat(MAPPER.readTree(staged.getValue()).path("idempotencyKey").asString())
+        .isEqualTo("held-set-1");
   }
 
   @Test
   void anOrgStockDryRunCountsOnlyAsOneWrite() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
     String dryRun = bookOuts(3).replace("{\"ops\"", "{\"dryRun\":true,\"ops\"");
 
     post("/exchange/v1/org-stock/changes", dryRun).andExpect(status().isOk());
@@ -277,7 +399,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void anOrgStockChangeSetOfOneOpCountsNoFurtherOp() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
 
     post(
             "/exchange/v1/org-stock/changes",
@@ -297,7 +419,7 @@ class ExchangeChangeRouteTest {
         .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 
     verify(quotas).refundFurtherOps(any());
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
@@ -309,7 +431,7 @@ class ExchangeChangeRouteTest {
         .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
 
     verify(quotas, never()).countFurtherOps(any(), anyLong());
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
@@ -321,33 +443,38 @@ class ExchangeChangeRouteTest {
         .andExpect(status().isContentTooLarge())
         .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
   void aChangeSetOfMoreThan100OpsIsRelayedWithinTheLargeSetLimit() throws Exception {
-    when(relay.forwardLarge(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forwardLarge(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
 
     post("/exchange/v1/me/blueprints/changes", removals(101)).andExpect(status().isOk());
 
     verify(relay)
         .forwardLarge(
-            eq(HttpMethod.POST), eq("/api/v1/exchange/me/blueprints/changes"), any(), any(), any());
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/blueprints/changes"),
+            any(),
+            any(),
+            any(),
+            any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
   void aChangeSetOf100OpsNeedsNoLargeSetSlot() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
 
     post("/exchange/v1/me/blueprints/changes", removals(100)).andExpect(status().isOk());
 
-    verify(relay, never()).forwardLarge(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forwardLarge(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
   void aLargeChangeSetWithoutAFreeSlotIsRelayBusyWithRetryAfterAndNotCached() throws Exception {
-    when(relay.forwardLarge(any(), anyString(), any(), any(), any()))
+    when(relay.forwardLarge(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(ExchangeRelay.Result.busy());
 
     post("/exchange/v1/me/blueprints/changes", removals(101))
@@ -361,7 +488,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void aRelayedChangeSetKeepsItsQuotaCount() throws Exception {
-    when(relay.forwardLarge(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forwardLarge(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
 
     post("/exchange/v1/me/blueprints/changes", removals(101)).andExpect(status().isOk());
 
@@ -370,7 +497,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void anUnknownFieldTooLongToReportIsRefusedBeforeTheRelay() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
     String name = "x".repeat(250);
     String body =
         "{\"ops\":[{\"op\":\"add\",\"ref\":{\"name\":\"Arrowhead\"},\"" + name + "\":1}]}";
@@ -380,12 +507,12 @@ class ExchangeChangeRouteTest {
         .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"))
         .andExpect(jsonPath("$.errors[0].pointer").value("/ops/0"));
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
   void anUnknownFieldAtTheLongestReportablePointerIsStillAWarning() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
     String name = "y".repeat(200 - "/ops/0/".length());
 
     post(
@@ -405,7 +532,7 @@ class ExchangeChangeRouteTest {
           .andExpect(header().doesNotExist("Idempotency-Replayed"));
     }
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
     verify(idempotency, never()).store(anyString(), any());
     verify(budget, never())
         .settle(anyString(), anyString(), anyString(), anyLong(), anyString(), anyLong(), any());
@@ -426,7 +553,7 @@ class ExchangeChangeRouteTest {
         .andExpect(status().isUnsupportedMediaType())
         .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
     verify(idempotency, never()).store(anyString(), any());
   }
 
@@ -436,12 +563,12 @@ class ExchangeChangeRouteTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
   void aHeldBackMassChangeIsStagedForTheMembersConfirmation() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any()))
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(
             new ExchangeRelay.Result(
                 409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", "40 removals in 24 hours."));
@@ -486,7 +613,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void aHeldBackMassChangeRecordsItsDigestForAResend() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any()))
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(
             new ExchangeRelay.Result(
                 409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", "40 removals in 24 hours."));
@@ -524,8 +651,8 @@ class ExchangeChangeRouteTest {
             jsonPath("$.confirmationUrl")
                 .value("http://localhost:18081/connected-apps/confirm?handoff=hid-1"));
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
-    verify(relay, never()).forwardLarge(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
+    verify(relay, never()).forwardLarge(any(), anyString(), any(), any(), any(), any());
     verify(stagingService, never())
         .stageMassChange(anyString(), anyString(), anyString(), anyLong());
     verify(idempotency, never()).store(anyString(), any());
@@ -535,7 +662,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void aDryRunNeverLooksForAStagedMassChange() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
     String dryRun = ADD.replace("{\"ops\"", "{\"dryRun\":true,\"ops\"");
 
     post("/exchange/v1/me/blueprints/changes", dryRun).andExpect(status().isOk());
@@ -546,7 +673,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void aMassChangeWhoseStagedFormIsTooLargeIsRefusedWith413AndNotCached() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any()))
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));
     when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString()))
         .thenReturn(100_000_000L);
@@ -562,7 +689,7 @@ class ExchangeChangeRouteTest {
 
   @Test
   void aFullBudgetRefusesTheStagingWithRetryAfter() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any()))
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));
     when(budget.reserve(anyString(), anyString(), anyString(), anyLong(), any()))
         .thenReturn(true, false);
@@ -589,7 +716,7 @@ class ExchangeChangeRouteTest {
             example("change-set--loanerChangeSet/valid/update-hide-show.json"))
         .andExpect(status().isForbidden());
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   /**

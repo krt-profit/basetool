@@ -55,7 +55,7 @@ codes, whichever side refuses it.
 | `BATCH_TOO_LARGE` | 413 | gateway | A change set holds more than 500 ops, or is too large to hold for the member's confirmation. | Split the batch. |
 | `PAYLOAD_TOO_LARGE` | 413 | gateway | The body exceeds the size cap, or the draft built from it is too large to hand off. | Split or shrink the request. |
 | `IDEMPOTENCY_KEY_MISSING` | 400 | gateway | A write carries no `Idempotency-Key`, or none of 8 to 128 characters of `[A-Za-z0-9._~-]`. | Send a fresh key per logical write. |
-| `IDEMPOTENCY_KEY_REUSED` | 422 | gateway | The key was used with a different request: another route or another body. | Use a fresh key. |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | gateway, backend | The key was used with a different request: another route or another body. For an org-stock change set the backend knows the key for 7 days. Nothing was written. | Use a fresh key. |
 | `IDEMPOTENCY_IN_PROGRESS` | 409 | gateway | The same key is still being processed. | Retry the same request after a short wait. |
 | `CURSOR_EXPIRED` | 410 | backend, gateway | The cursor is older than the tombstones, or not one the server issued. | Reconcile a full snapshot against the last baseline — not add-only. |
 | `CATALOG_VERSION_EXPIRED` | 410 | backend, gateway | The catalogue snapshot version expired 7 days after the next one appeared. | Fetch the entry point again and read its current version. |

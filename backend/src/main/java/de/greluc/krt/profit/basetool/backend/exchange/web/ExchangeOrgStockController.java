@@ -30,11 +30,13 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgSt
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockMembersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockTargetsDto;
+import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -45,6 +47,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -100,9 +103,11 @@ public class ExchangeOrgStockController {
   }
 
   /**
-   * Books stock into and out of the pools of the member's Logistician units in one transaction.
+   * Books stock into and out of the pools of the member's Logistician units in one transaction,
+   * once per idempotency key.
    *
    * @param changeSet the writes
+   * @param idempotencyKey the client's key, or {@code null} when none was relayed
    * @param authentication the relayed acting member the gate admitted
    * @return the counts, the offers the book-outs lowered or removed, and the detail of every op
    *     that was not applied
@@ -115,16 +120,27 @@ public class ExchangeOrgStockController {
       description =
           "Gateway-only. Each op names its pool; the member must be a Logistician of that unit."
               + " An op on another pool, a personal entry or a stale version is refused per op."
-              + " 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing.")
+              + " 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing. A repeat under the same"
+              + " idempotency key gets the first result and books nothing.")
   @ApiResponse(responseCode = "200", description = "The result")
   @ApiResponse(
       responseCode = "409",
       description = "The writer must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED)")
+  @ApiResponse(
+      responseCode = "422",
+      description = "The key was used for another change set (IDEMPOTENCY_KEY_REUSED)")
   public ResponseEntity<ExchangeChangeResultDto> orgStockChanges(
       @NotNull @Valid @RequestBody ExchangeOrgStockChangeSet changeSet,
+      @Nullable
+          @Pattern(regexp = ActingMemberHeader.EXCHANGE_IDEMPOTENCY_KEY_PATTERN)
+          @RequestHeader(
+              value = ActingMemberHeader.EXCHANGE_IDEMPOTENCY_KEY_HEADER,
+              required = false)
+          String idempotencyKey,
       @NotNull Authentication authentication) {
     return ResponseEntity.ok(
-        writeService.apply(ExchangeCaller.of((SubjectAuthentication) authentication), changeSet));
+        writeService.apply(
+            ExchangeCaller.of((SubjectAuthentication) authentication), changeSet, idempotencyKey));
   }
 
   /**

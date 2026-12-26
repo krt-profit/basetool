@@ -1019,7 +1019,8 @@ transaction (`web`, `app`, `client|<id>|<installation key>`, `patch|<patch chang
 change's trigger, otherwise `system`); a `patch` entry keeps the patch change in
 `exchange_change.source_patch_change` (`V421`), and the feed reads its current label. A nightly job
 (`exchange_change_retention`, 03:30 UTC) purges entries older than 90 days and records the highest
-purged position as the horizon, below which a cursor has expired.
+purged position as the horizon, below which a cursor has expired. The same job purges the kept
+org-stock keys after 7 days (REQ-XCH-045).
 
 The feeds are `ExchangeFeedResource`, whose constants are the `exchange_change.resource` values
 `ck_exchange_change_resource` allows: `BLUEPRINT`, `STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER`
@@ -1694,7 +1695,9 @@ the gateway — WP 3.2 (#2082); the extractor's side is WP 5.1 (#2088)
 
 Every write carries an `Idempotency-Key` (`400 IDEMPOTENCY_KEY_MISSING`), kept 1 h
 (`app.exchange.store.idempotency-ttl`, owner decision 2026-11-07, ADR-0221 amendment 3) and keyed per
-(client, member, key); a retry under the key after that runs as a new write. Authentication, gates and rate limits run before the lookup; only results
+(client, member, key); a retry under the key after that runs as a new write, except where the
+backend keeps the key itself: org-stock change sets (REQ-XCH-045), bank raises (REQ-BXCH-004) and
+job-order creates (REQ-OXCH-004). Authentication, gates and rate limits run before the lookup; only results
 produced after them are cached — never `401`, `403`, `429`, `503`,
 `MASS_CHANGE_CONFIRMATION_REQUIRED`, `PESSIMISTIC_LOCK`, `RELOCATION_PENDING` or a `5xx`. A
 duplicate in flight gets `409 IDEMPOTENCY_IN_PROGRESS`; a reused key with a different request —
@@ -1709,8 +1712,9 @@ The key is 8 to 128 characters of `[A-Za-z0-9._~-]` and is stored only as a hash
 `ingest:xch:idem:<client>:<member>:<sha256>`; a request's fingerprint is the SHA-256 of method, path
 and body. The same request under a known key is answered from the cache with `Idempotency-Replayed:
 true`. Cached are the answers `2xx`, `400`, `404`, `409`, `410` and `422`, and never a staged mass
-change, a `409 PESSIMISTIC_LOCK` or a `409 RELOCATION_PENDING`
-(`ExchangeIdempotencyFilter.NOT_CACHED_CODES`): a lock conflict and a pending relocation applied
+change, a `409 PESSIMISTIC_LOCK`, a `409 RELOCATION_PENDING` or the backend's
+`422 IDEMPOTENCY_KEY_REUSED` (`ExchangeIdempotencyFilter.NOT_CACHED_CODES`): a cached refusal would
+keep the request the key stands for from its own result; a lock conflict and a pending relocation applied
 nothing and tell the client to retry the same change set — after a short wait, or once the member
 has chosen the home location — so the retry under its key must reach the backend again. Nor is
 the `400 SCHEMA_INVALID` for a body that is not a JSON document cached: `GlobalExceptionHandler` marks that request `ExchangeIdempotencyFilter.NOT_REPLAYABLE`,
@@ -1850,9 +1854,10 @@ with an explicit request, after which the batch waits in the member's server ses
 browser names it only by its handoff id, so it cannot alter the batch or its client. The staged
 entry is keyed by the member's subject (`ingest:handoff:<sub>:<id>`), so only that member can open
 it; the developer site still tells a client to treat the link like a draft's `frontendUrl`, as a
-secret it never logs or shares (`docs/exchange/sync-guide.md`). The change set and its `stagedAt`
+secret it never logs or shares (`docs/exchange/sync-guide.md`). The change set, its `stagedAt`
+and the request's `idempotencyKey` (used for the org stock, REQ-XCH-045)
 come only from the gateway's staged entry and travel from the member's server session through the
-frontend to the backend; no browser request field is read for either (the endpoints take a handoff id
+frontend to the backend; no browser request field is read for any of them (the endpoints take a handoff id
 alone, `ConnectedAppsConfirmControllerMvcTest.aBrowserSuppliedChangeSetOrStagingTimeIsNeverBelieved`),
 and the backend's `/api/v1/connected-apps/**` answers only the web client's own token
 (`ConnectedAppsGate`), which the member never holds. The batch
@@ -3526,6 +3531,27 @@ a stale one is refused `VERSION_CONFLICT` for that op (see *Per op* below). Only
 - **Side effects as in the web.** Reservations are protected (`STOCK_EARMARKED`, `OVER_ALLOCATION`),
   Materialbörse offers follow, the web's notifications are sent, peers see the change live
   (REQ-XCH-030), and the Lager audit records each op with the writer and the external client.
+- **Once per key.** A book-in adds stock without a natural key, so the backend keeps the request's
+  `Idempotency-Key` itself (`exchange_keyed_write`, `V593`, ADR-0503); the gateway relays it as
+  `X-Exchange-Idempotency-Key`. A repeat of the same change set by the same client for the same
+  member gets the first result and writes nothing: no entry, no audit event, no notification, no
+  journal row. The key is kept in the transaction of the ops, when at least one of them was applied;
+  a set that was held back, failed or applied nothing keeps no key, and a dry run neither reads nor
+  keeps one. A set the member confirms in the browser (REQ-XCH-021) runs under the key it was
+  staged with, so neither a second confirmation nor a repeat by the client books again.
+  - A repeat that arrives while the first request still runs waits for it on an advisory lock per
+    member, client and key. A wait that reaches the database's lock timeout is `409
+    PESSIMISTIC_LOCK`, below the gateway's 30 s, and keeps nothing.
+  - Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED` and writes nothing. Bank raises
+    and job-order creates differ: their backend answers a known key with what it created first,
+    whatever the content.
+  - Kept are the member, the client, the key, a SHA-256 of the ops and the result without the
+    client's op ids, which the repeat brings along: counts, positions, outcomes, reason codes and a
+    refusal's patch change, and so no note, name or amount. The rows go after 7 days
+    (`app.exchange.change-retention.keyed-write-max-age`) with the nightly
+    `exchange_change_retention` run, and with the account; an account merge moves them to the kept
+    account.
+  - A request without a relayed key is booked as it is and kept nowhere.
 - Each op counts toward the client's writes per day (REQ-XCH-023): the gateway counts the write
   once at the limit filter and, unless it is a `dryRun`, every further op once the change set
   matches its schema; a change set that does not fit into the day's rest is `429 QUOTA_EXCEEDED`
@@ -3589,6 +3615,28 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 - [x] A stale version is `VERSION_CONFLICT`, earmarked stock is protected unless the book-out names
   the earmark, and a replayed idempotency key returns the first result (the gateway's filter, as for
   every write). *`ExchangeOrgStockWriteControllerTest`, `ExchangeIdempotencyFilterTest`.*
+- [x] A change set sent again under its key after its answer was lost gets the first result; the
+  stock, the Lager audit and the journal hold it once. The same holds for a set with a refused op
+  beside an applied one. *`ExchangeOrgStockRepeatTest`.*
+- [x] A repeat sent while the first request's transaction is open waits for it and gets its result;
+  one that waits past the lock timeout is `409 PESSIMISTIC_LOCK`, keeps nothing, and books when it
+  is sent again after the first one rolled back. *`ExchangeOrgStockRepeatTest`, with two real
+  transactions.*
+- [x] Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED` and books nothing; the same key
+  of another client books on its own. The gateway passes the refusal on and does not cache it.
+  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`.*
+- [x] A set that was held back, applied nothing or was rolled back, a dry run and a set without a key
+  keep nothing. *`ExchangeOrgStockRepeatTest`.*
+- [x] A held set confirmed in the browser runs under its key: a second confirmation and a repeat by
+  the client get its result, and the audit holds one `EXCHANGE_MASS_CHANGE_CONFIRMED`.
+  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`, `ConnectedAppsConfirmControllerMvcTest`.*
+- [x] The kept result holds no note, name, amount, op id or id of a pool, holder, material or place,
+  and the repeat still gets its op ids. *`ExchangeOrgStockRepeatTest`,
+  `ExchangeOrgStockKeptResultTest`.*
+- [x] A key is purged after 7 days and goes with the account; a merge moves it.
+  *`ExchangeOrgStockRepeatTest`, `UserAccountMergeEndStateTest`.*
+- [x] The gateway relays the key of an org-stock change set of any size, and none for a set of the
+  member's own resources. *`ExchangeChangeRouteTest`, `ExchangeRelayTest`.*
 - [x] Every op counts toward the writes per day, a dry run once; a change set over the quota is
   refused with its further ops given back. *`ExchangeChangeRouteTest`, `ExchangeStoreRedisIntegrationTest`.*
 - [x] The roster leaves out members who withhold their name and refuses a unit the writer is not a
@@ -3602,7 +3650,8 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 `ExchangeLotCatalogue`, `PoolEntryCommands` / `InventoryPoolEntryCommands`,
 `InventoryAllocationService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
 `#orgStockMembers` / `#orgStockTargets`, `ExchangeChangeSetController#orgStockChanges`,
-`ExchangeController#orgStockMembers` / `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`, `V298`, `V299`, `V301` · **Status:** the
+`ExchangeController#orgStockMembers` / `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`,
+`ExchangeKeyedWrites`, `V298`, `V299`, `V301`, `V593` · **Status:** the
 capability, the roster, `book-in` and `book-out` built (#2589); `sell`, the moves, `note` and
 `stolen` built (#2590); the earmark ops and the targets built (#2591)
 

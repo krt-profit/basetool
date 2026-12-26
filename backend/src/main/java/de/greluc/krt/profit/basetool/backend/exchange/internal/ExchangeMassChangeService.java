@@ -44,6 +44,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -115,7 +116,8 @@ public class ExchangeMassChangeService {
 
   /**
    * Applies a staged change set the member confirmed in one transaction, recorded as the client's
-   * own write and audited with it.
+   * own write and audited with it. An org-stock set confirmed again under its key gets the first
+   * result and is neither booked nor audited again (REQ-XCH-045).
    *
    * @param member the member
    * @param request the staged change set
@@ -138,22 +140,55 @@ public class ExchangeMassChangeService {
             request.clientId(),
             request.installationKey(),
             () ->
-                transaction.execute(_ -> {
-                  ExchangeChangeResultDto applied = run(caller, client, request, false);
-                  auditRecorder.record(
-                      ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
-                      client.getId(),
-                      client.getClientId(),
-                      member,
-                      AuditDetails.of("resource", request.resource())
-                          .with("applied", applied.applied()));
-                  return applied;
-                }));
+                transaction.execute(
+                    _ -> once(caller, request, () -> applyAudited(caller, client, request))));
     if (result == null) {
       throw new IllegalStateException("The confirmed change set returned no result");
     }
     counter(client.getClientId(), resourceOf(request)).increment();
     return toDto(client, request, result, hiddenLoaners(member, request, result));
+  }
+
+  /**
+   * Runs the write of a confirmed change set, for org stock once per the key it was sent under.
+   *
+   * @param caller the client, installation and member
+   * @param request the staged change set
+   * @param write applies the change set
+   * @return the write's result, or the first one for a repeat
+   */
+  private @NotNull ExchangeChangeResultDto once(
+      @NotNull ExchangeCaller caller,
+      @NotNull ConnectedAppMassChangeRequestDto request,
+      @NotNull Supplier<@NotNull ExchangeChangeResultDto> write) {
+    if (resourceOf(request) != ExchangeResource.ORG_STOCK) {
+      return write.get();
+    }
+    ExchangeOrgStockChangeSet read = read(request, ExchangeOrgStockChangeSet.class);
+    return orgStockWriteService.once(
+        caller, new ExchangeOrgStockChangeSet(read.ops(), false), request.idempotencyKey(), write);
+  }
+
+  /**
+   * Applies a confirmed change set and audits it in the same transaction.
+   *
+   * @param caller the client, installation and member
+   * @param client the client, with its capabilities
+   * @param request the staged change set
+   * @return what it applied
+   */
+  private @NotNull ExchangeChangeResultDto applyAudited(
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeClient client,
+      @NotNull ConnectedAppMassChangeRequestDto request) {
+    ExchangeChangeResultDto applied = run(caller, client, request, false);
+    auditRecorder.record(
+        ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
+        client.getId(),
+        client.getClientId(),
+        caller.member(),
+        AuditDetails.of("resource", request.resource()).with("applied", applied.applied()));
+    return applied;
   }
 
   /**
@@ -270,7 +305,7 @@ public class ExchangeMassChangeService {
         ExchangeOrgStockChangeSet read = read(request, ExchangeOrgStockChangeSet.class);
         ExchangeOrgStockChangeSet changeSet = new ExchangeOrgStockChangeSet(read.ops(), dryRun);
         yield dryRun
-            ? orgStockWriteService.apply(caller, changeSet)
+            ? orgStockWriteService.apply(caller, changeSet, null)
             : orgStockWriteService.applyConfirmed(caller, changeSet);
       }
       case REFINERY_ORDER -> {
