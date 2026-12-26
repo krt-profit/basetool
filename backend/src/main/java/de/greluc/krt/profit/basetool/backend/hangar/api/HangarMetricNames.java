@@ -51,6 +51,14 @@ public final class HangarMetricNames {
   /** The outcome label of a wait the bound ended, answered {@code HANGAR_LOANERS_BUSY}. */
   public static final String GRANTS_WAIT_REFUSED = "refused";
 
+  /**
+   * Counter {@code basetool_ship_lock_refusals_total}: the writes that lock ships without a loaner
+   * lock and were answered {@code HANGAR_LOANERS_BUSY} because another transaction held a ship past
+   * the bound (REQ-HANGAR-036). A refusal behind a loaner lock counts in {@link
+   * #LOANER_GRANTS_WAIT} alone.
+   */
+  public static final String SHIP_LOCK_REFUSALS = "basetool.ship.lock.refusals";
+
   /** Tag key: the reconcile trigger in lower case, a bounded enumeration. */
   public static final String TAG_TRIGGER = "trigger";
 

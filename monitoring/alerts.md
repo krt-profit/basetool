@@ -136,7 +136,7 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`LoanerMassRemoval`](prometheus/alerts/business.yml#L114) | Loaner mass removal (&gt;20 in 1h) | [Notes](incident-response.md#loanermassremoval) |
 | [`LoanerMatrixReadStale`](prometheus/alerts/business.yml#L87) | Loaner matrix read stale &gt;8d | [Notes](incident-response.md#loanermatrixreadstale) |
 | [`LoanerMatrixRevisionWaiting`](prometheus/alerts/business.yml#L96) | Loaner matrix revision waiting &gt;7d ({{ $labels.reason }}) | [Notes](incident-response.md#loanermatrixrevisionwaiting) |
-| [`LoanerWritesRefused`](prometheus/alerts/business.yml#L139) | Loaner writes refused (&gt;5 in 15m) | [Notes](incident-response.md#loanerwritesrefused) |
+| [`LoanerWritesRefused`](prometheus/alerts/business.yml#L139) | Ship or loaner writes refused (&gt;5 in 15m) | [Notes](incident-response.md#loanerwritesrefused) |
 | [`MailDeliveryFailing`](prometheus/alerts/business.yml#L1079) | SMTP mail delivery failing (&gt;2/h) | [Notes](incident-response.md#maildeliveryfailing) |
 | [`MailDroppedConfigDrift`](prometheus/alerts/business.yml#L1088) | Mail dropped by a config gate ({{ $labels.outcome }}) | [Notes](incident-response.md#maildroppedconfigdrift) |
 | [`NoRoleBlockSpike`](prometheus/alerts/business.yml#L776) | Several accounts hold no role ({{ $labels.application }}) | — |

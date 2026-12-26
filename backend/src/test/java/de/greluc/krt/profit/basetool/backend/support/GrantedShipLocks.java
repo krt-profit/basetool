@@ -23,6 +23,7 @@ import static org.mockito.Mockito.mock;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,7 +33,7 @@ public class GrantedShipLocks extends ShipLockWait {
 
   /** Creates the double; its bound is never asked. */
   public GrantedShipLocks() {
-    super(new LockWaitBound(mock(JdbcTemplate.class)));
+    super(new LockWaitBound(mock(JdbcTemplate.class)), new SimpleMeterRegistry());
   }
 
   @Override

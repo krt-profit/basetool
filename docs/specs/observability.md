@@ -4961,9 +4961,15 @@ alerts never carry `source="P4K"`.
   `outcome="acquired"` when the locks were granted, `outcome="refused"` when the 1.5 s bound ran out
   and the write answered `409 HANGAR_LOANERS_BUSY`; both series are registered at zero at start, and
   longer waits are not timed.
-  `LoanerWritesRefused` (`warning`) fires on more than 5 refusals within 15 minutes, a catalogue
-  trigger or a patch change holding a lock that long; panels 23 and 26 show the refusals and the
-  p95 and maximum wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
+  `basetool_ship_lock_refusals_total` (`ShipLockWait`) counts the writes that lock ships without a
+  loaner lock and got the same answer because a ship stayed locked past the bound; it is registered
+  at zero, and a refusal counts in one of the two alone. Its waits are not timed: the timer
+  describes the loaner locks, and a statement over many ships waits for each of them. Neither
+  refusal is a `PESSIMISTIC_LOCK` in `basetool_http_error_total`.
+  `LoanerWritesRefused` (`warning`) fires on more than 5 refusals of both together within 15
+  minutes, a catalogue trigger or a patch change holding a lock that long; panels 23 and 26 show the
+  refusals and the p95 and maximum wait. **Enforced by:** `LoanerLocksIntegrationTest`,
+  `BusyShipRefusalTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
   `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`

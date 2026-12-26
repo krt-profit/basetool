@@ -20,21 +20,37 @@
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.function.Supplier;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 /**
  * Bounds how long a write someone waits for in a browser waits for the ships it locks, so it is
- * refused while its sender still listens and cannot commit unseen (REQ-HANGAR-036).
+ * refused while its sender still listens and cannot commit unseen (REQ-HANGAR-036). Every refusal
+ * counts in {@code basetool_ship_lock_refusals_total}.
  */
 @Component
-@RequiredArgsConstructor
 public class ShipLockWait {
 
   private final LockWaitBound waitBound;
+  private final Counter refusals;
+
+  /**
+   * Creates the bound and registers its counter at zero.
+   *
+   * @param waitBound the transaction-local bound
+   * @param meterRegistry the registry
+   */
+  public ShipLockWait(@NotNull LockWaitBound waitBound, @NotNull MeterRegistry meterRegistry) {
+    this.waitBound = waitBound;
+    this.refusals =
+        Counter.builder(HangarMetricNames.SHIP_LOCK_REFUSALS)
+            .description("Writes refused because a ship they lock stayed locked (REQ-HANGAR-036)")
+            .register(meterRegistry);
+  }
 
   /**
    * Locks ships in the running transaction and waits for each at most {@link
@@ -50,6 +66,7 @@ public class ShipLockWait {
     try {
       return waitBound.reading(LockWaitBound.MEMBER_WRITE, lock);
     } catch (PessimisticLockingFailureException e) {
+      refusals.increment();
       throw new ShipsBusyException(e);
     }
   }
