@@ -1774,12 +1774,12 @@ label is in both message bundles. Phone means up to 768 px.
   of routes ("lange Suche" for a long job) and the time of the last successful price sync
   (REQ-TRADE-008).
 - After a price sync an info line "Neue Preise seit …" with "Route prüfen" (REQ-TRADE-008).
+- While the route tool is switched off, a warning line instead of the phase says so and that the page
+  keeps asking (REQ-TRADE-111).
 
 **Acceptance**
 
 - [x] A `503` for the long slot shows the wait from `Retry-After`; a waiting long job shows its
-- While the route tool is switched off, a warning line instead of the phase says so and that the page
-  keeps asking (REQ-TRADE-111).
   queue position.
 
 A refused search leaves the one that runs on the page. The counted seconds are not announced, and a
@@ -3971,8 +3971,8 @@ jobs themselves
 
 **Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module, and
 `TradeRouteSwitchDataTest` for saved routes, shares and reports;
-**(the navigation):** `TradeRouteNavigationAdviceTest`, `NavigationRegistryTest` · **Code:**
-`TradeRouteGate`, `AnswersWhileSwitchedOff`
+**(the navigation):** `TradeRouteNavigationAdviceTest`, `NavigationRegistryTest`,
+`TradeRoutePageRenderTest` · **Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 

@@ -310,6 +310,21 @@ class TradeRoutePageRenderTest {
                 .doesNotContain("??"));
   }
 
+  @Test
+  void theNavigationOfAnotherPageNamesTheToolOnlyWhileItIsOn() throws Exception {
+    assertThat(page("/impressum"))
+        .contains("href=\"/missions\"")
+        .contains("href=\"/trade-routes\"")
+        .contains("href=\"/trade-routes/routes\"")
+        .contains("href=\"/trade-routes/ratings\"");
+
+    switched(false);
+
+    assertThat(page("/impressum"))
+        .contains("href=\"/missions\"")
+        .doesNotContain("href=\"/trade-routes");
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
