@@ -67,7 +67,7 @@ Der Nutzer bearbeitet einen Einsatz, filtert die Einsatzliste oder verschiebt au
 
 ### Einsatzvorlagen (`MissionTemplateEditorE2eTest`, REQ-MISSION-035…037)
 
-18. Auf `/mission-templates` eine Vorlage anlegen, während ein zweiter Kontext die Liste mit offenem Editor zeigt. Danach „Löschen“ mit Enter öffnen, mit Umschalt+Tab auf „Abbrechen“ gehen und Enter drücken; erst der zweite Anlauf bestätigt per Klick.
+18. Auf `/mission-templates` eine Vorlage anlegen, während ein zweiter Kontext die Liste mit offenem Editor zeigt. Danach auf „Löschen“ zweimal Enter drücken; erst der zweite Anlauf bestätigt mit Enter, Tab und Enter.
 19. Im Anlegeformular eines Einsatzes eine Vorlage anwenden, erneut anwenden und lösen.
 20. Den Plan eines an eine Operation geknüpften Einsatzes als Vorlage unter einem anderen Besitzer speichern.
 
@@ -82,7 +82,7 @@ Der Nutzer bearbeitet einen Einsatz, filtert die Einsatzliste oder verschiebt au
 - **Besitzerwechsel:** Der erste Wechsel antwortet 200, das Backend führt `test-member` als Besitzer, und `#owner-row` trägt **in place** den Zähler `1` (Marker überlebt). Der Wechsel mit dem veralteten Zähler `0` wird mit **409** abgewiesen, und der Besitzer bleibt `test-member`.
 - **Smartphone-Kopf:** Der Kopf scrollt weg, die Tabs bleiben angeheftet, und die Mini-Leiste übernimmt; ihre Anmeldung wirkt, und sie führt zurück an den Seitenanfang.
 - **Angeheftete Bereiche:** Ober- und Unterkante des Felds treffen jedes Mal das Feld selbst. Weder Kopfzeile, angehefteter Kopf, Speicherleiste, Fußzeile noch Tab-Leiste liegen darüber.
-- **Vorlagen:** Die Liste des zweiten Kontexts aktualisiert sich, ohne seinen offenen Editor zu ersetzen; Anwenden lässt den offenen Entwurf des Planers stehen; die gespeicherte Vorlage ist ein eigenständiger, bearbeitbarer Entwurf mit den Planungsfeldern des Einsatzes. Enter auf „Abbrechen“ löscht nichts, schließt die Frage und gibt dem Löschknopf den Fokus zurück.
+- **Vorlagen:** Die Liste des zweiten Kontexts aktualisiert sich, ohne seinen offenen Editor zu ersetzen; Anwenden lässt den offenen Entwurf des Planers stehen; die gespeicherte Vorlage ist ein eigenständiger, bearbeitbarer Entwurf mit den Planungsfeldern des Einsatzes. Die Rückfrage öffnet mit dem Fokus auf „Abbrechen“: Das zweite Enter löscht nichts, schließt die Frage und gibt dem Löschknopf den Fokus zurück.
 
 ## Sonderfälle & Lehren
 
