@@ -24,7 +24,8 @@ commodities rated there.
 - `value` is the mean from 1 to 5, for availability the reliability in percent; newer reports weigh
   more. `members` is how many members reported, `ageDays` the age of the newest report.
 - `distribution` holds the share of each step once at least 5 members reported. With 3 or 4 it is
-  `null`: show the value, the members and the age without it.
+  `null`: show the value, the members and the age without it. It can also be `null` beside a higher
+  `members`, when fewer than 5 report at present.
 - There is a rating only once at least 3 members reported, on every scale. A rating that is missing,
   or `null`, has too few reports or none; the answer does not tell which. Show it as "too few
   reports". The filters of a search leave it out as well.

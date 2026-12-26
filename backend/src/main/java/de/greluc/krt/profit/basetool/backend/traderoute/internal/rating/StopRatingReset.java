@@ -52,8 +52,8 @@ public class StopRatingReset {
   /**
    * Deletes the reports and tells each member whose list loses one; the aggregate is gone with the
    * next read. How many reports there were is told and audited only when the least number of
-   * members for an aggregate had made them, since a smaller number points at single members
-   * (REQ-TRADE-125).
+   * members for an aggregate had made them. A reset that finds none is audited as well, so that an
+   * entry without a number does not say whether anybody had reported (REQ-TRADE-125).
    *
    * @param object what the reports rate; it may have left the catalogue
    * @return how many were removed, or {@code null} when fewer members had reported or none
@@ -68,9 +68,6 @@ public class StopRatingReset {
             object.terminalId(),
             object.commodityId(),
             object.side() == null ? null : object.side().name());
-    if (members.isEmpty()) {
-      return null;
-    }
     Set<UUID> reporters = Set.copyOf(members);
     reporters.forEach(liveSync::reportsChanged);
     Integer told =

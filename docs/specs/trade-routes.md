@@ -2954,19 +2954,20 @@ spec).
   reported; the page says that the reports are deleted, without their number.
 - **The number of removed reports is told only when at least three members had made them** (the
   minimum of REQ-TRADE-125 for a value). Otherwise neither the endpoint's answer nor the activity log
-  names one: the answer holds `null`, also when there was no report at all, and the log entry says
-  only that the object was reset. The members are counted from the reports the reset deletes, in its
-  transaction.
+  names one: the answer holds `null`, and the log entry says only that the object was reset. The
+  members are counted from the reports the reset deletes, in its transaction.
+- **Every reset is in the activity log, also one that finds no report.** An entry without a number
+  therefore stands for no, one or two members.
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
   The aggregate is gone with the next read (REQ-TRADE-125).
-- A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
+- A reset also reaches an object that has left the catalogue.
 - The open list "Meine Meldungen" of each member who loses a report follows without a reload.
 
 **Acceptance**
 
 - [x] A reset removes exactly the reports of its object and scale.
-- [x] A reset of reports by two members is in the activity log, and neither the entry nor the answer
-  holds a number; by three members both hold it. *`StopRatingServiceTest`,
+- [x] A reset leaves the same answer and the same log entry, both without a number, whether no, one
+  or two members had reported; with three members both hold the number. *`StopRatingServiceTest`,
   `StopRatingsControllerTest`.*
 - [x] A reset tells each member whose list loses a report, once, and nobody else.
 - [x] A non-admin sees no reset and is refused by the backend.
@@ -3048,8 +3049,8 @@ spec).
   With three or four members the same answers give the mean, the member count and the age, and the
   distribution is `null`; the web pages say from how many members on it is shown.
 - **"Too few" and "none" are one state:** the aggregate is absent. Told apart, "too few" would state
-  that a single member reported an object's availability, and a member who reported it themselves
-  would learn whether anybody else did.
+  that one or two members reported, and a member who reported it themselves would learn whether
+  anybody else did. An admin's reset does not tell them apart either (REQ-TRADE-120).
 - **The counts are read anew with every answer.** An aggregate is given only while the object still
   has enough members with a counting report (REQ-TRADE-121, -122) and the aggregate itself was made
   of as many; the same holds for its distribution. A deletion, an admin reset, a lapse of time, a
@@ -3078,6 +3079,8 @@ spec).
   *`RatingAggregationTest`.*
 - [x] With one of five members gone every page and Exchange answer keeps the value and has no
   distribution. *`RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`.*
+- [x] The application does not start with fewer than three members for a value or fewer than five
+  for a distribution. *`TradeRoutePropertiesTest`.*
 - [x] Two members' danger reports make no aggregate and exclude nothing.
   *`RatingAggregationTest`, `TerminalRulesTest`.*
 - [x] The member who reported still reads their own reports. *`RatingDisclosureIntegrationTest`.*
@@ -3085,7 +3088,8 @@ spec).
 
 **Enforced by:** `RatingAggregationTest`, `StopRatingServiceTest`, `RatingDisclosureTest`,
 `RatingDisclosureAdviceTest`, `RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`,
-`TerminalRulesTest`, `DataExportEndStateTest`, `:frontend:testRouteRatingsJs`
+`TerminalRulesTest`, `TradeRoutePropertiesTest`, `DataExportEndStateTest`,
+`:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
