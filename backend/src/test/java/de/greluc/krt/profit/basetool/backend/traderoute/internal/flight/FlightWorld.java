@@ -134,7 +134,13 @@ final class FlightWorld {
     return starting.start(
         owner,
         new FlightStartRequest(
-            planned(request, terminals).id(), 0, FlightSourceKind.COMPUTED, null, null, null));
+            planned(request, terminals).id(),
+            0,
+            FlightSourceKind.COMPUTED,
+            null,
+            null,
+            null,
+            null));
   }
 
   /** Edits the flight's stops as an edit job does. */

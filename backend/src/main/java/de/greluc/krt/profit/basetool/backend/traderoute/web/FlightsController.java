@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightEnded;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightMarksRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStepRequest;
@@ -309,12 +310,12 @@ public class FlightsController {
    * @param flightId the flight
    * @param request the route counter the caller sees
    * @param memberId the caller
+   * @return the flight's entry in the caller's history
    */
   @PostMapping("/{flightId}/finish")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Complete the flight at its last stop.")
   @ApiResponses({
-    @ApiResponse(responseCode = "204", description = "The flight is in the history."),
+    @ApiResponse(responseCode = "200", description = "The flight's entry in the history."),
     @ApiResponse(
         responseCode = "400",
         description = "Validation failed, or TRADE_ROUTE_POSITION_INVALID."),
@@ -325,11 +326,11 @@ public class FlightsController {
         description = "The tool is off or the caller flies no such route."),
     @ApiResponse(responseCode = "409", description = "The routeCounter is stale.")
   })
-  public void finishFlight(
+  public FlightEnded finishFlight(
       @PathVariable UUID flightId,
       @Valid @RequestBody FlightWriteRequest request,
       @CurrentUserId UUID memberId) {
-    ending.finish(ownerOf(memberId), flightId, request.routeCounter());
+    return new FlightEnded(ending.finish(ownerOf(memberId), flightId, request.routeCounter()));
   }
 
   /**
@@ -338,12 +339,12 @@ public class FlightsController {
    * @param flightId the flight
    * @param request the route counter the caller sees
    * @param memberId the caller
+   * @return the flight's entry in the caller's history
    */
   @PostMapping("/{flightId}/abandon")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Give the flight up.")
   @ApiResponses({
-    @ApiResponse(responseCode = "204", description = "The flight is in the history."),
+    @ApiResponse(responseCode = "200", description = "The flight's entry in the history."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller is no member."),
@@ -352,11 +353,11 @@ public class FlightsController {
         description = "The tool is off or the caller flies no such route."),
     @ApiResponse(responseCode = "409", description = "The routeCounter is stale.")
   })
-  public void abandonFlight(
+  public FlightEnded abandonFlight(
       @PathVariable UUID flightId,
       @Valid @RequestBody FlightWriteRequest request,
       @CurrentUserId UUID memberId) {
-    ending.abandon(ownerOf(memberId), flightId, request.routeCounter());
+    return new FlightEnded(ending.abandon(ownerOf(memberId), flightId, request.routeCounter()));
   }
 
   private static JobOwner ownerOf(UUID memberId) {

@@ -147,7 +147,7 @@ class FlightAccountLocksTest {
   private String started(@NotNull UUID job) {
     starting.start(
         world.owner,
-        new FlightStartRequest(job, 0, FlightSourceKind.COMPUTED, null, flight.id(), null));
+        new FlightStartRequest(job, 0, FlightSourceKind.COMPUTED, null, null, flight.id(), null));
     return DONE;
   }
 

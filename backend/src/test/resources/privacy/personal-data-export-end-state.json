@@ -1744,7 +1744,8 @@
     "retention" : "ACCOUNT_LIFETIME",
     "sources" : [ "MEMBER" ],
     "rows" : [ {
-      "source_kind" : "COMPUTED",
+      "source_kind" : "UNIT",
+      "source_name" : "Unit run",
       "request" : "{}",
       "position_step" : 1,
       "planned_profit" : 1500,

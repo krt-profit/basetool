@@ -28,19 +28,29 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRo
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.json;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEditStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightStarting;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -116,6 +126,7 @@ class ExchangeTradeRouteHoldingsTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private RouteJobs jobs;
+  @Autowired private RouteEdits edits;
   @Autowired private SavedRouteService savedRoutes;
   @Autowired private FlightStarting starting;
   @Autowired private FlightEnding ending;
@@ -212,6 +223,52 @@ class ExchangeTradeRouteHoldingsTest {
   }
 
   @Test
+  void aFlightTellsNothingOfTheHangarShipItsRouteWasEditedFrom() throws Exception {
+    CommittedTradeMarket market = new CommittedTradeMarket(context, committed);
+    JobOwner web = new JobOwner(world.member(), RouteJobChannel.WEB);
+    RouteJob withHangarShip =
+        replanned(
+            web,
+            new RouteEdit(
+                null,
+                shipped(new RouteShipEntry(null, null, hangarShip(), null, 0, null, null, null)),
+                List.of(new RouteEditStop(market.a, null), new RouteEditStop(market.c, null)),
+                null,
+                null),
+            RouteCargoMode.REPLAN);
+    RouteJob asType =
+        replanned(
+            web,
+            new RouteEdit(
+                new RouteBase(withHangarShip.id(), 0),
+                shipped(
+                    new RouteShipEntry(world.shipType(40), null, null, null, 0, null, null, null)),
+                null,
+                null,
+                null),
+            RouteCargoMode.KEEP);
+    MemberFlight flight = flown(web, new RouteBase(asType.id(), 0));
+    assertThat(comparisonsStored()).isZero();
+
+    String body =
+        "{\"base\":{\"flightId\":\"%s\",\"routeCounter\":%d},\"mode\":\"KEEP\"}"
+            .formatted(flight.id(), flight.routeCounter());
+    String job =
+        "/jobs/"
+            + assertAnswers(world.send("/jobs/replan", body, WITHOUT_HANGAR), 202)
+                .path("id")
+                .asString();
+    await()
+        .pollInSameThread()
+        .until(() -> !assertAnswers(world.read(job, WITHOUT_HANGAR), 200).path("endedAt").isNull());
+
+    JsonNode before =
+        assertAnswers(world.read(job, WITHOUT_HANGAR), 200).at("/result/routes/0/change/before");
+    assertThat(before.path("profit").asLong()).isEqualTo(2_800);
+    assertThat(comparisonsStored()).isZero();
+  }
+
+  @Test
   void everyOperationOfTheFamilyIsSortedInHere() {
     Set<String> family =
         ExchangeSeam.OPERATIONS.stream()
@@ -225,6 +282,72 @@ class ExchangeTradeRouteHoldingsTest {
             Stream.of(FREE, LISTS, calls(held(Closed.HANGAR_SHIP)).keySet())
                 .flatMap(Set::stream)
                 .toList());
+  }
+
+  /** Gives the member a ship of 100 SCU. */
+  @NotNull
+  private UUID hangarShip() {
+    HangarFixtures hangar =
+        HangarFixtures.of(context).withTag("Holdings" + UUID.randomUUID()).withCommitted(committed);
+    UUID ship =
+        hangar
+            .ship(
+                hangar.member("owner"),
+                hangar.shipType("Hauler", true, CommittedTradeMarket::makeHauler))
+            .getId();
+    jdbc.update("UPDATE ship SET owner_id = ? WHERE id = ?", world.member(), ship);
+    return ship;
+  }
+
+  @NotNull
+  private static RouteRequest shipped(@NotNull RouteShipEntry ship) {
+    return new RouteRequest(
+        List.of(ship),
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
+
+  /** Runs an edit step to its end. */
+  @NotNull
+  private RouteJob replanned(
+      @NotNull JobOwner owner, @NotNull RouteEdit edit, @NotNull RouteCargoMode mode) {
+    UUID job = edits.replan(new RouteReplanRequest(edit, mode, null), owner).id();
+    return await()
+        .pollInSameThread()
+        .until(() -> jobs.read(job, owner), read -> read.status().isEnded());
+  }
+
+  /** Counts the stored routes of the member's flight that still compare themselves with another. */
+  private long comparisonsStored() {
+    Long count =
+        jdbc.queryForObject(
+            """
+            SELECT count(*) FROM (
+              SELECT route FROM trade_route_flight WHERE user_id = ?
+              UNION ALL
+              SELECT earlier.route FROM trade_route_flight_plan earlier
+              JOIN trade_route_flight flight ON flight.id = earlier.flight_id
+              WHERE flight.user_id = ?
+            ) stored
+            WHERE stored.route ->> 'change' IS NOT NULL
+            """,
+            Long.class,
+            world.member(),
+            world.member());
+    return count == null ? 0 : count;
   }
 
   /** Keeps one route in every place the Basetool holds routes in. */
@@ -263,7 +386,13 @@ class ExchangeTradeRouteHoldingsTest {
     return starting.start(
         owner,
         new FlightStartRequest(
-            source.jobId(), source.routeIndex(), FlightSourceKind.COMPUTED, null, null, null));
+            source.jobId(),
+            source.routeIndex(),
+            FlightSourceKind.COMPUTED,
+            null,
+            null,
+            null,
+            null));
   }
 
   @NotNull

@@ -68,10 +68,15 @@ class Flight extends AbstractEntity<UUID> {
   @Column(name = "source_kind", nullable = false, updatable = false)
   private FlightSourceKind sourceKind;
 
-  /** The saved route it was started from, or {@code null}; that route may be gone. */
+  /** The saved or the unit route it was started from, or {@code null}; that route may be gone. */
   @Column(name = "source_id", updatable = false)
   @Nullable
   private UUID sourceId;
+
+  /** What that route was called at the start, or {@code null} without one. */
+  @Column(name = "source_name", updatable = false)
+  @Nullable
+  private String sourceName;
 
   @Column(name = "started_at", nullable = false, updatable = false)
   private Instant startedAt;

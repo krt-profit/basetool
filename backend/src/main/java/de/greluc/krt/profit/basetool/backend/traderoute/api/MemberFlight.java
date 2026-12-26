@@ -33,6 +33,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param id the flight
  * @param sourceKind what it was started from
  * @param savedRouteId the saved route it was started from, or {@code null} for any other source
+ * @param unitRouteId the unit route it was started from, or {@code null} for any other source
+ * @param sourceName what that saved or unit route was called at the start, or {@code null} for any
+ *     other source
  * @param startedAt when it started
  * @param lastWriteAt when somebody last changed it
  * @param lastClient the exchange client behind that change, or {@code null} for the web
@@ -56,6 +59,8 @@ public record MemberFlight(
     @NotNull UUID id,
     @NotNull FlightSourceKind sourceKind,
     @Nullable UUID savedRouteId,
+    @Nullable UUID unitRouteId,
+    @Nullable String sourceName,
     @NotNull Instant startedAt,
     @NotNull Instant lastWriteAt,
     @Nullable String lastClient,

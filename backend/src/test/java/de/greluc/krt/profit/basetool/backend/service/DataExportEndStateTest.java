@@ -387,11 +387,13 @@ class DataExportEndStateTest {
           ratedTerminal);
       UUID flight = UUID.randomUUID();
       jdbc.update(
-          "INSERT INTO trade_route_flight (id, user_id, source_kind, started_at, last_write_at,"
-              + " position_step, request, ships, route, data_version, planned_profit) VALUES (?, ?,"
-              + " 'COMPUTED', now(), now(), 1, '{}', '[]', '{}', 'v1', 1500)",
+          "INSERT INTO trade_route_flight (id, user_id, source_kind, source_id, source_name,"
+              + " started_at, last_write_at, position_step, request, ships, route, data_version,"
+              + " planned_profit) VALUES (?, ?, 'UNIT', ?, 'Unit run', now(), now(), 1, '{}', '[]',"
+              + " '{}', 'v1', 1500)",
           flight,
-          keeper);
+          keeper,
+          UUID.randomUUID());
       jdbc.update(
           "INSERT INTO trade_route_flight_loading (id, flight_id, stop_index, ship_index,"
               + " commodity_id, side, planned_scu, planned_price, actual_scu, actual_price)"

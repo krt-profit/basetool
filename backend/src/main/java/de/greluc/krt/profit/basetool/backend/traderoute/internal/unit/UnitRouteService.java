@@ -29,15 +29,14 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitLabels;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitReferenceDto;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.MemberRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.SourceRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteContentRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
@@ -78,7 +77,7 @@ public class UnitRouteService implements MemberRoutes {
   private final UnitRouteAccess access;
   private final OrgUnitRepository orgUnits;
   private final SavedRouteService saved;
-  private final JobRoutes computed;
+  private final SourceRoutes sources;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
   private final Clock clock;
@@ -181,7 +180,7 @@ public class UnitRouteService implements MemberRoutes {
         route,
         request.source() == null
             ? saved.read(owner.memberId(), Objects.requireNonNull(request.savedRouteId())).content()
-            : computed.contentOf(request.source(), owner));
+            : sources.contentOf(request.source(), owner));
     return written(route, owner.memberId(), TradeRouteAuditEventType.UNIT_ROUTE_CREATED, 0);
   }
 
@@ -218,14 +217,14 @@ public class UnitRouteService implements MemberRoutes {
 
   /**
    * Replaces the request, the stops and the snapshot by those of a route one of the caller's jobs
-   * found (REQ-TRADE-106).
+   * found (REQ-TRADE-106), or of the route the caller flies (REQ-TRADE-148).
    *
    * @param owner the member and the channel the job was started through
    * @param routeId the unit route
-   * @param request the job's route and the counter the change is based on
+   * @param request the job's route or the flight, and the counter the change is based on
    * @return the unit route after the change
    * @throws AccessDeniedException when the caller reads the route and may not change it
-   * @throws TradeRouteProblemException when the member has no such computed route
+   * @throws TradeRouteProblemException when the member has no such route
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
    *     stale
    */
@@ -236,8 +235,7 @@ public class UnitRouteService implements MemberRoutes {
     UnitRoute route = lockChangeable(owner.memberId(), routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), UnitRoute.class, routeId);
-    RouteBase source = request.source();
-    store(route, computed.contentOf(source, owner));
+    store(route, sources.contentOf(request.source(), owner));
     route.setContentVersion(route.getContentVersion() + 1);
     return written(
         route,
@@ -260,6 +258,18 @@ public class UnitRouteService implements MemberRoutes {
     return new Read(
         summary(line(routeId), access.rightsOf(memberId)),
         new StoredRoute(routeId, route.getContentVersion(), route.getContent()));
+  }
+
+  /**
+   * Reads what a unit route is called.
+   *
+   * @param routeId the unit route
+   * @return its name
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public String nameOf(@NotNull UUID routeId) {
+    return requireReadable(routes.findById(routeId).orElse(null)).getName();
   }
 
   /**

@@ -103,6 +103,7 @@ target|PURCHASING|purchasing_partner|name|id|null
 target|PURCHASING|purchasing_partner|org_tag|id|null
 target|PURCHASING|purchasing_partner|reputation_note|id|null
 target|REGISTRATION|user_approval_event|reason|id|null
+target|TRADE_ROUTE|trade_route_flight|source_name|id|null
 target|TRADE_ROUTE|trade_route_mission|name|id|null
 target|TRADE_ROUTE|trade_route_mission|note|id|null
 target|TRADE_ROUTE|trade_route_saved|name|id|null

@@ -24,19 +24,15 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.MemberRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.SourceRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -65,8 +61,7 @@ public class SavedRouteService implements MemberRoutes {
   private static final String NOT_FOUND = "Saved route not found";
 
   private final SavedRouteRepository routes;
-  private final JobRoutes computed;
-  private final FlightRoutes flights;
+  private final SourceRoutes sources;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
   private final Clock clock;
@@ -109,7 +104,7 @@ public class SavedRouteService implements MemberRoutes {
     requireRoom(owner.memberId());
     return created(
         owner.memberId(),
-        contentOf(request.source(), owner),
+        sources.contentOf(request.source(), owner),
         new SavedRouteLabel(request.name(), request.note()));
   }
 
@@ -197,7 +192,7 @@ public class SavedRouteService implements MemberRoutes {
     SavedRoute route = lockOwn(owner.memberId(), routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), SavedRoute.class, routeId);
-    route.setContent(contentOf(request.source(), owner));
+    route.setContent(sources.contentOf(request.source(), owner));
     route.setContentVersion(route.getContentVersion() + 1);
     route.setLastOpen(ReopenedRoute.State.COMPUTABLE);
     return written(
@@ -330,17 +325,6 @@ public class SavedRouteService implements MemberRoutes {
   @NotNull
   private Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
-  }
-
-  @NotNull
-  private RouteContent contentOf(@NotNull RouteBase source, @NotNull JobOwner owner) {
-    if (!source.isFlight()) {
-      return computed.contentOf(source, owner);
-    }
-    FlightBase flight = flights.read(source, owner);
-    FlightState state = flight.state();
-    return new RouteContent(
-        state.request().withStopTimes(null), state.ships(), state.route(), flight.dataVersion());
   }
 
   @NotNull

@@ -25,6 +25,8 @@ public enum FlightSourceKind {
   COMPUTED,
   /** One of the member's saved routes. */
   SAVED,
+  /** A route of an org unit. */
+  UNIT,
   /** A route opened by its share code. */
   SHARED
 }

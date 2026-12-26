@@ -2929,8 +2929,12 @@ and channel shows the same state. The decision is recorded in
 
 - A **flight** holds the request, the stops, the cargo plan per ship, the key figures and the data
   version of the route it follows, plus its **progress**: the position, the loading-job rows, the
-  marks and the edits. A source changed or deleted later leaves it as it is.
-- It remembers its **source** (kind and id) only for the write-back offers (REQ-TRADE-148).
+  marks and the edits. A source changed or deleted later leaves it as it is. It keeps no comparison
+  with the route it was edited from: those figures may come from a hangar ship or a loadout the
+  flight does not name (REQ-TXCH-002).
+- It remembers its **source**: the kind, the id of a saved or unit route for the write-back offers
+  (REQ-TRADE-148), and what that route was called at the start for the head (REQ-TRADE-155). A source
+  renamed or deleted later keeps that name in the flight.
 - A **personal flight** belongs to one member; a **mission flight** to one mission route
   (REQ-TRADE-136).
 - A hangar ship stays a hangar ship in the flight; one deleted during the flight shows as its type,
@@ -2945,6 +2949,9 @@ and channel shows the same state. The decision is recorded in
 
 - [x] Changing or deleting the source of a running flight changes nothing in the flight.
   *`FlightsTest`.*
+- [x] A flight started from a unit route names it as its source and shows its name of the start after
+  the route was renamed or deleted; a unit route the member cannot read answers like none.
+  *`UnitRoutesControllerTest`.*
 - [x] Deleting a hangar ship of a running flight shows its type, marked, in the flight, with the
   frozen values.
   *`FlightsTest`.*
@@ -3248,6 +3255,9 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 
 **Acceptance**
 
+- [x] A unit route takes the content of the caller's flight under its own rights; another member's
+  flight and a stale route counter change nothing.
+  *`UnitRoutesControllerTest`.*
 - [ ] A fleet crew without `canManageMission` cannot update the mission route from the flight.
 
 ### Ending a flight and the flight history
@@ -3257,13 +3267,16 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 - **Finished:** "Route abschließen" at the last stop. **Abandoned:** "Flug abbrechen" after a
   confirmation, a new personal flight confirmed over it (REQ-TRADE-135), or a mission flight whose
   mission ends (REQ-TRADE-136). **Expired:** no write for 7 days (`traderoute.flight.expiry`).
-- An ended flight takes no write; its entry follows (REQ-TRADE-150, REQ-TRADE-152).
+- An ended flight takes no write; its entry follows (REQ-TRADE-150, REQ-TRADE-152). Finishing and
+  abandoning a personal flight answer with the id of that entry.
 - The flight books nothing: route profit stays outside the ledger.
 - Mission-flight state changes are audited in `MISSION` (REQ-TRADE-173); personal flights and the
   history are a documented exception to REQ-AUDIT-001 (REQ-TRADE-175).
 
 **Acceptance**
 
+- [x] Ending a flight answers with the id of its history entry.
+  *`FlightsControllerTest`.*
 - [x] A write to an ended flight is refused.
   *`FlightsTest`.*
 - [x] A flight without a write for 7 days ends as expired at the next cleanup.
@@ -3344,7 +3357,8 @@ label is in both message bundles. Phone means up to 768 px.
 
 - "Losfliegen", "Fortsetzen" and "Mitfliegen" open a full-screen layer. Head: "Flug · <source> ·
   seit <time>" or "Einsatzflug · <mission>", the route name (REQ-TRADE-079), "Route anpassen" and
-  "Schließen"; the progress segments, one per stop.
+  "Schließen"; the progress segments, one per stop. `<source>` is the name the saved or unit route
+  had at the start.
 - In a convoy "Ansicht für" shows the whole convoy or one ship's share; a crew's view opens preset to
   its ship.
 - The money line of REQ-TRADE-142.

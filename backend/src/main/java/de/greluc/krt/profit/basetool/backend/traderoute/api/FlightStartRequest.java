@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * @param routeIndex the route's place in its result, counted from zero
  * @param sourceKind what the job was opened from; {@code COMPUTED} without a value
  * @param savedRouteId the caller's saved route behind the job, for {@code SAVED} only
+ * @param unitRouteId the unit route behind the job, for {@code UNIT} only
  * @param replacesFlightId the running flight to abandon, or {@code null}
  * @param unknown the fields nobody asked for
  */
@@ -46,18 +47,20 @@ public record FlightStartRequest(
     @NotNull @Min(0) Integer routeIndex,
     @Nullable FlightSourceKind sourceKind,
     @Nullable UUID savedRouteId,
+    @Nullable UUID unitRouteId,
     @Nullable UUID replacesFlightId,
     @JsonAnySetter @Schema(hidden = true) @Nullable @Size(max = 0) Map<String, Object> unknown) {
 
   /**
    * Whether the source is named in full.
    *
-   * @return {@code true} when a saved route is named exactly for that kind
+   * @return {@code true} when a saved or a unit route is named exactly for that kind
    */
   @JsonIgnore
   @Schema(hidden = true)
-  @AssertTrue(message = "savedRouteId goes with sourceKind SAVED")
+  @AssertTrue(message = "savedRouteId goes with sourceKind SAVED, unitRouteId with UNIT")
   public boolean isSourceNamed() {
-    return (sourceKind == FlightSourceKind.SAVED) == (savedRouteId != null);
+    return (sourceKind == FlightSourceKind.SAVED) == (savedRouteId != null)
+        && (sourceKind == FlightSourceKind.UNIT) == (unitRouteId != null);
   }
 }

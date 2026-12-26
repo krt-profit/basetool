@@ -99844,8 +99844,15 @@
           "required" : true
         },
         "responses" : {
-          "204" : {
-            "description" : "The flight is in the history."
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FlightEnded"
+                }
+              }
+            },
+            "description" : "The flight's entry in the history."
           },
           "400" : {
             "content" : {
@@ -99963,8 +99970,15 @@
           "required" : true
         },
         "responses" : {
-          "204" : {
-            "description" : "The flight is in the history."
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FlightEnded"
+                }
+              }
+            },
+            "description" : "The flight's entry in the history."
           },
           "400" : {
             "content" : {
@@ -114813,6 +114827,15 @@
           }
         }
       },
+      "FlightEnded" : {
+        "type" : "object",
+        "properties" : {
+          "historyEntryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "FlightHistoryDetail" : {
         "type" : "object",
         "properties" : {
@@ -114869,7 +114892,7 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
           },
           "stopReached" : {
             "type" : "integer",
@@ -114991,7 +115014,11 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+          },
+          "unitRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         },
         "required" : [ "jobId", "routeIndex" ]
@@ -122276,7 +122303,10 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+          },
+          "sourceName" : {
+            "type" : "string"
           },
           "startedAt" : {
             "type" : "string",
@@ -122289,6 +122319,10 @@
           "undoSteps" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "unitRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },

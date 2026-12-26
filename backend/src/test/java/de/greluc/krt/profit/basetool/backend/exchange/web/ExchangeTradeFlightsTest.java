@@ -151,7 +151,13 @@ class ExchangeTradeFlightsTest {
         starting.start(
             web,
             new FlightStartRequest(
-                UUID.fromString(planned(web, 1)), 0, FlightSourceKind.COMPUTED, null, null, null));
+                UUID.fromString(planned(web, 1)),
+                0,
+                FlightSourceKind.COMPUTED,
+                null,
+                null,
+                null,
+                null));
 
     assertRefused(world.send(FLIGHT, start(planned()), FLY), 409, "TRADE_ROUTE_FLIGHT_RUNNING");
 
@@ -273,7 +279,13 @@ class ExchangeTradeFlightsTest {
         starting.start(
             web,
             new FlightStartRequest(
-                source.jobId(), source.routeIndex(), FlightSourceKind.COMPUTED, null, null, null));
+                source.jobId(),
+                source.routeIndex(),
+                FlightSourceKind.COMPUTED,
+                null,
+                null,
+                null,
+                null));
     String id = flown.id().toString();
     String counter =
         "{\"flightId\":\"%s\",\"routeCounter\":%d}".formatted(id, flown.routeCounter());
@@ -357,7 +369,13 @@ class ExchangeTradeFlightsTest {
     starting.start(
         web,
         new FlightStartRequest(
-            source.jobId(), source.routeIndex(), FlightSourceKind.SHARED, null, running, null));
+            source.jobId(),
+            source.routeIndex(),
+            FlightSourceKind.SHARED,
+            null,
+            null,
+            running,
+            null));
 
     assertThat(flight(world.read(FLIGHT, FLY), 200).path("frozenShipValues").asBoolean()).isTrue();
   }
