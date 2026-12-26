@@ -29,7 +29,6 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -101,12 +100,13 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
    * @param memberIds the members
    * @return the locked units' ids
    */
-  @NativeQuery(
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
       """
-      SELECT id FROM mission_unit
-      WHERE responsible_user_id IN (:memberIds)
-      OR ship_id IN (SELECT s.id FROM ship s WHERE s.owner_id IN (:memberIds))
-      ORDER BY id FOR NO KEY UPDATE
+      SELECT u.id FROM MissionUnit u
+      WHERE u.responsibleUser.id IN :memberIds
+      OR u.ship.id IN (SELECT s.id FROM Ship s WHERE s.owner.id IN :memberIds)
+      ORDER BY u.id
       """)
   List<UUID> lockAllOfMembers(@Param("memberIds") Collection<UUID> memberIds);
 
