@@ -71,7 +71,8 @@ public interface LoadoutShareReportRepository extends Repository<LoadoutShareRep
       @Param("reportedAt") Instant reportedAt);
 
   /**
-   * Locks a loadout against another report, so exactly one of two reports is the first.
+   * Locks a loadout against another report and the closing of its reports, so exactly one of two
+   * reports is the first.
    *
    * @param loadoutId the loadout
    * @return its id, or nothing when it is gone
@@ -80,6 +81,19 @@ public interface LoadoutShareReportRepository extends Repository<LoadoutShareRep
       value = "SELECT id FROM ship_loadout WHERE id = :loadoutId FOR NO KEY UPDATE",
       nativeQuery = true)
   Optional<UUID> lockLoadout(@Param("loadoutId") UUID loadoutId);
+
+  /**
+   * Reads whom the open reports on a loadout are about, by the state of the database at the call.
+   *
+   * @param loadoutId the loadout
+   * @return the owner, or nothing without an open report
+   */
+  @Query(
+      """
+      SELECT DISTINCT r.ownerId FROM LoadoutShareReport r
+      WHERE r.loadoutId = :loadoutId AND r.closedAt IS NULL
+      """)
+  List<UUID> findOwnersOfOpen(@Param("loadoutId") UUID loadoutId);
 
   /**
    * Tells whether a member has an open report on a loadout.

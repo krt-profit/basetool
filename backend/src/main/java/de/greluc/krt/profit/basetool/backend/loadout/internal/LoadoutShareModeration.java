@@ -56,6 +56,7 @@ public class LoadoutShareModeration {
 
   private static final String NO_OPEN_REPORT = "Open report not found";
 
+  private final LoadoutReportLocks locks;
   private final LoadoutShareReportRepository reports;
   private final LoadoutRepository loadouts;
   private final LoadoutShips ships;
@@ -109,6 +110,7 @@ public class LoadoutShareModeration {
    * @throws ObjectOptimisticLockingFailureException when another number of reports is open
    */
   public void close(@NotNull UUID loadoutId, @NotNull LoadoutReportsCloseRequest request) {
+    locks.lockForClosing(loadoutId);
     LoadoutShareReport report =
         reports
             .findFirstByLoadoutIdAndClosedAtIsNullOrderByReportedAtAscIdAsc(loadoutId)

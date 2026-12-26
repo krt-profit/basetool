@@ -75,6 +75,9 @@ class LoadoutShareReportServiceTest {
   @Test
   void aReport_keepsTheNameOfThatMoment_besideTodays() {
     share.report(reporter, "  Beleidigend.\nBitte ansehen.  ");
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.global(LiveSyncTopicClass.LOADOUT_ADMIN), List.of("reports"));
     loadouts.changeLabel(
         share.owner().getId(), share.loadout(), new LoadoutLabelRequest("Harmless", null, 0L));
 
@@ -87,9 +90,6 @@ class LoadoutShareReportServiceTest {
     assertThat(row.reporter()).isEqualTo(ReportMemberDto.of(reporter));
     assertThat(row.openReports()).isEqualTo(1);
     assertThat(row.shared()).isTrue();
-    verify(publisher)
-        .publishAfterCommit(
-            LiveSyncTopic.global(LiveSyncTopicClass.LOADOUT_ADMIN), List.of("reports"));
   }
 
   @Test

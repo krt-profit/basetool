@@ -1035,9 +1035,12 @@ is never used again.
 - [x] A second report by the same member on the same share is refused while the first is open.
 - [x] A renamed loadout's report still shows the reported name, beside today's.
 - [x] No answer to the owner tells of a report.
+- [x] A report and its closing beside an account's deletion or merge neither fail nor keep a name that
+  is gone.
 
 **Tests:** `LoadoutShareReportServiceTest`, `LoadoutShareReportControllerTest`,
-`LoadoutShareReportRaceTest`, `SharedLoadoutMvcTest`
+`LoadoutShareReportRaceTest`, `LoadoutReportAccountRaceTest`, `SharedLoadoutMvcTest`,
+`shared-loadout.test.mjs`
 
 > Built: everything. A member reports with `POST /api/v1/loadouts/shared/reports`;
 > an admin lists `GET /api/v1/loadouts/reported-shares`, closes with `POST …/{loadoutId}/close` and ends a

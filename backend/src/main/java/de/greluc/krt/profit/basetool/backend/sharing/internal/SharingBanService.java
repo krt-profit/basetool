@@ -34,6 +34,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Sets and lifts sharing bans and ends the shares of a banned member (REQ-LOADOUT-042). */
@@ -44,6 +45,12 @@ class SharingBanService implements SharingBans {
   private final SharingBanRepository bans;
   private final ShareRepository shares;
   private final ShareKindOwners owners;
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lock(@NotNull UUID memberId) {
+    bans.lockForBan(memberId.hashCode());
+  }
 
   @Override
   @Transactional

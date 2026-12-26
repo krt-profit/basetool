@@ -107,6 +107,17 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<UUID> findOwnersOf(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Reads who holds the ship of a loadout, by the state of the database at the call.
+   *
+   * @param loadoutId the loadout
+   * @return the owner, or nothing when the loadout is gone
+   */
+  @Query(
+      "SELECT s.owner.id FROM Ship s"
+          + " WHERE s.id = (SELECT l.shipId FROM Loadout l WHERE l.id = :loadoutId)")
+  Optional<UUID> findOwnerOf(@Param("loadoutId") UUID loadoutId);
+
+  /**
    * Lists who holds a ship of some types.
    *
    * @param shipTypeIds the ship types

@@ -33,6 +33,14 @@ import org.springframework.data.domain.Pageable;
 public interface SharingBans {
 
   /**
+   * Takes the member's sharing lock for the transaction alone. A caller that checks whether the
+   * member exists calls this first, since a deletion of the account takes the lock as well.
+   *
+   * @param memberId the member about to be banned or freed, an {@code app_user.id}
+   */
+  void lock(@NotNull UUID memberId);
+
+  /**
    * Bans a member and ends everything the member shares. A share the member starts at the same time
    * is either ended with the others or refused.
    *

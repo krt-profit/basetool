@@ -42,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoadoutShareReportService {
 
   private final SharedLoadoutOpening opening;
+  private final LoadoutReportLocks locks;
   private final LoadoutShareReportRepository reports;
   private final LoadoutReportBudget budget;
   private final ApplicationEventPublisher eventPublisher;
@@ -65,9 +66,7 @@ public class LoadoutShareReportService {
       throw alreadyReported();
     }
     budget.spend(reporterId);
-    if (reports.lockLoadout(loadoutId).isEmpty()) {
-      throw new NotFoundException(LoadoutService.LOADOUT_NOT_FOUND);
-    }
+    UUID ownerId = locks.lockForReport(loadoutId);
     boolean first = reports.countByLoadoutIdAndClosedAtIsNull(loadoutId) == 0;
     ShipType type = shared.ship().getShipType();
     int stored =
@@ -76,7 +75,7 @@ public class LoadoutShareReportService {
             loadoutId,
             shared.loadout().getName(),
             type.getName(),
-            shared.ship().getOwner().getId(),
+            ownerId,
             reporterId,
             request.text(),
             clock.instant());

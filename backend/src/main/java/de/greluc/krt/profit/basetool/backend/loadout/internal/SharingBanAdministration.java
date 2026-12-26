@@ -90,7 +90,7 @@ public class SharingBanAdministration {
    * @throws NotFoundException when there is no such member
    */
   public void set(@NotNull UUID memberId) {
-    requireMember(memberId);
+    lockMember(memberId);
     Optional<EndedShares> ended = bans.ban(memberId);
     if (ended.isEmpty()) {
       return;
@@ -111,7 +111,7 @@ public class SharingBanAdministration {
    * @throws NotFoundException when there is no such member
    */
   public void lift(@NotNull UUID memberId) {
-    requireMember(memberId);
+    lockMember(memberId);
     if (!bans.lift(memberId)) {
       return;
     }
@@ -120,7 +120,8 @@ public class SharingBanAdministration {
     announce(memberId);
   }
 
-  private void requireMember(@NotNull UUID memberId) {
+  private void lockMember(@NotNull UUID memberId) {
+    bans.lock(memberId);
     if (!users.existsById(memberId)) {
       throw new NotFoundException("Member not found");
     }
