@@ -33,7 +33,9 @@ import org.springframework.data.repository.query.Param;
 /** Reads and purges the exchange write journal (REQ-XCH-021, REQ-XCH-022). */
 public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournalEntry, UUID> {
 
-  /** The first key of the two-key advisory locks on a member's undos, {@code XUND}; theirs alone. */
+  /**
+   * The first key of the two-key advisory locks on a member's undos, {@code XUND}; theirs alone.
+   */
   int UNDO_LOCK_SPACE = 0x58554E44;
 
   /**
