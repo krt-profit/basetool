@@ -363,6 +363,30 @@ class AdminExchangeClientsPageControllerMvcTest {
         .doesNotContain("=\"Delete\"");
   }
 
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theUndoDialogNamesWhatALoadoutLoses_inGerman() throws Exception {
+    stubRegistry();
+
+    mockMvc
+        .perform(get("/admin/exchange-clients").param("lang", "de"))
+        .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
+        .andExpect(content().string(containsString("auch wenn das Mitglied den Loaner wieder")))
+        .andExpect(content().string(containsString("jetzt ist keins aktiv")));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theUndoDialogNamesWhatALoadoutLoses_inEnglish() throws Exception {
+    stubRegistry();
+
+    mockMvc
+        .perform(get("/admin/exchange-clients").param("lang", "en"))
+        .andExpect(content().string(containsString("without its notes and its share")))
+        .andExpect(content().string(containsString("even when the member gets the loaner again")))
+        .andExpect(content().string(containsString("none is active now")));
+  }
+
   /**
    * Renders the page in one language and returns the opening tags of its two message holders,
    * {@code #xc-i18n} and {@code #xc-undo-i18n}, which carry every confirmation text of the page.
