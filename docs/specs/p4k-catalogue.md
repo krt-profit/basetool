@@ -2714,8 +2714,10 @@ column (`P4K`, `SCWIKI`):
   ranges of one. A tool beam's mode has a kind of its own, after the node its slot points at: a
   salvage or repair beam (`salvageRepair`) is `SALVAGE_REPAIR`, a healing beam (`healingBeam`)
   `HEALING`, a gathering beam (`gatheringBeam`) `GATHERING` and a tractor beam (`tractorBeam`)
-  `TRACTOR`. A mode whose action or whose node states no kind is `OTHER`. Every entry of such a mode states the node's own values from its `kind.value`, which
-  no quality changes: a salvage or repair beam's `maxHealthRepairRate`, `maxDamageMapRepairRate`
+  `TRACTOR`. A mode that names no node, or one without a kind or whose kind names no type, is `OTHER`;
+  a type of the wrong form or an unknown one is reported and keeps the stored modes (REQ-P4K-003).
+  Every entry of a tool beam's mode states the node's own values from its `kind.value`, which no
+  quality changes: a salvage or repair beam's `maxHealthRepairRate`, `maxDamageMapRepairRate`
   and `materialEfficiency` (`health_repair_rate`, `damage_map_repair_rate`,
   `material_efficiency`), a healing beam's `mSCUPerSec` in thousandths of an SCU per second
   (`healing_dose_rate`) and a gathering beam's `collectionRate` (`collection_rate`); a value that
