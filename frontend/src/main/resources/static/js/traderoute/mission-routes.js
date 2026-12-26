@@ -135,6 +135,7 @@ class MissionRoutesTab {
                     count: routes.length,
                     manageable,
                     open: route.id === this.panel?.routeId,
+                    missionId: this.missionId,
                 }),
             )}`,
         );

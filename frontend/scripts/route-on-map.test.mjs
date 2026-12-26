@@ -1,0 +1,412 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests of a stored route on the starmap (REQ-TRADE-187 to REQ-TRADE-193): what the layer draws, what
+ * the short list names, and how the page opens, leaves and closes a route.
+ */
+
+import assert from 'node:assert/strict';
+import { bundleModule } from './flatten-module.mjs';
+import { leg, load, route, stop, trade } from './route-harness.mjs';
+import { object, open, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
+
+const { routeLayer, spotsOf } = load(['map-route-layer'], ['routeLayer', 'spotsOf']);
+const { isRouteAddress, mapUrl, readMapRoute, routePageUrl, writeMapRoute } = load(
+    ['map-route-address'],
+    ['isRouteAddress', 'mapUrl', 'readMapRoute', 'routePageUrl', 'writeMapRoute'],
+);
+
+const [ONE, TWO] = [1, 2].map((digit) => `00000000-0000-0000-0000-00000000000${digit}`);
+
+/** Copies a value of another realm. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+/** A map that draws some objects and knows others without a position. */
+const mapOf = (drawn, undrawn = []) => ({
+    objects: new Map([
+        ...drawn.map((id) => [id, { id, drawn: true }]),
+        ...undrawn.map((id) => [id, { id, drawn: false }]),
+    ]),
+});
+
+/** A leg over objects, straight unless it says else. */
+const over = (ids, kinds = [], extra = {}) =>
+    leg({
+        points: ids.map((id) => ({ starmapObjectId: id, name: id })),
+        sections: ids.slice(1).map((_id, index) => ({
+            kind: kinds[index] ?? 'JUMP',
+            metres: 1,
+            tunnel:
+                kinds[index] === 'CROSSING'
+                    ? { fromSystemName: 'Stanton', toSystemName: 'Pyro' }
+                    : null,
+        })),
+        ...extra,
+    });
+
+/** A stop at a place of the map. */
+const at = (id, placeId, extra = {}) => stop(id, [], { placeId, ...extra });
+
+{
+    const trip = route([at('a', 'base'), at('b', 'mine'), at('a', 'base')], {
+        legs: [over(['base', 'point', 'mine']), over(['mine', 'base'], ['ARC'])],
+    });
+    const { paths, badges, signs, front, single } = plain(
+        routeLayer(trip, mapOf(['base', 'point', 'mine']), false),
+    );
+    assert.deepEqual(
+        paths.map(({ points }) => points),
+        [
+            ['base', 'point', 'mine'],
+            ['mine', 'base'],
+        ],
+    );
+    assert.deepEqual(paths[1].ways, ['arc']);
+    assert.deepEqual(
+        [...new Set(paths.map(({ state, look }) => `${state} ${look}`))],
+        ['planned route'],
+    );
+    assert.match(paths[0].next, /^map\.stop<2\|/);
+    assert.deepEqual(
+        badges.map(({ on, text }) => `${on} ${text}`),
+        ['base 1', 'mine 2', 'base 3'],
+        'each stop of a place has its number',
+    );
+    assert.deepEqual(signs, []);
+    assert.deepEqual([...new Set(front)].sort(), ['base', 'mine', 'point']);
+    assert.ok(!single.includes('point'), 'a waypoint gets no marker of its own');
+
+    const muted = plain(routeLayer(trip, mapOf(['base', 'point', 'mine']), true));
+    assert.equal(muted.front, undefined, 'nothing steps back while a measurement is in front');
+    assert.deepEqual([...new Set(muted.paths.map(({ state }) => state))], ['done']);
+}
+
+{
+    const stops = [
+        at('a', 'base'),
+        at('b', 'hidden', { bodyId: 'moon', bodyName: 'Moon' }),
+        at('c', 'lost'),
+        at('d', 'mine'),
+        at('e', 'base', { danger: { value: 3.5, conclusive: true } }),
+    ];
+    const broken = route(stops, {
+        legs: [
+            over(['base', null]),
+            over([null, null]),
+            over([null, 'mine']),
+            over(['mine', 'base'], [], { detour: { closed: [], extraMetres: 5 } }),
+        ],
+        marks: [{ terminalId: 'd', commodityId: 'gold', side: 'SALE' }],
+    });
+    const model = mapOf(['base', 'moon', 'mine'], ['lost']);
+    assert.deepEqual(plain(spotsOf(broken, model)), [
+        { on: 'base', exact: true },
+        { on: 'moon', exact: false },
+        null,
+        { on: 'mine', exact: true },
+        { on: 'base', exact: true },
+    ]);
+    const { paths, badges, signs } = plain(routeLayer(broken, model, false));
+    assert.deepEqual(
+        paths.map(({ points, state }) => `${points.join('-')} ${state}`),
+        ['base-moon unknown', 'mine-base planned'],
+        'the line is dashed to the body and breaks off at a stop without one',
+    );
+    assert.deepEqual(
+        badges.map(({ text, state }) => `${text} ${state}`),
+        ['1 planned', '2 unknown', '4 planned', '5 planned'],
+    );
+    assert.deepEqual(
+        signs.map(({ on }) => on),
+        ['mine', 'base', { from: 'mine', to: 'base' }],
+        'a mark, a high danger and a detour carry a warning',
+    );
+}
+
+{
+    const old = route([at('a', 'base'), at('b', null, { bodyName: 'Moon' })]);
+    assert.equal(spotsOf(old, mapOf(['base', 'moon']))[1], null, 'an old state names no body');
+    const unrated = route([
+        at('a', 'base', { danger: { value: 5, conclusive: false } }),
+        at('b', 'mine'),
+    ]);
+    unrated.legs = [over([], [], { gap: 'NO_PATH', seconds: null, metres: null })];
+    const { paths, signs } = plain(routeLayer(unrated, mapOf(['base', 'mine']), false));
+    assert.deepEqual(signs, [], 'a few reports make no warning');
+    assert.deepEqual(
+        paths.map(({ points, state }) => `${points.join('-')} ${state}`),
+        ['base-mine unknown'],
+        'a leg without a known way is dashed',
+    );
+}
+
+{
+    const jump = route([at('a', 'base'), at('b', 'far')], {
+        legs: [over(['base', 'gate-1', 'gate-2', 'far'], ['JUMP', 'CROSSING', 'JUMP'])],
+    });
+    const { paths, single } = plain(
+        routeLayer(jump, mapOf(['base', 'gate-1', 'gate-2', 'far']), false),
+    );
+    assert.deepEqual(paths[0].ways, ['line', 'tunnel', 'line']);
+    assert.deepEqual(single, ['base', 'far', 'gate-1', 'gate-2'], 'the gateways stay single');
+    assert.match(paths[0].direct, /leg\.jumps\.one<1/);
+    const without = plain(routeLayer(jump, mapOf(['base', 'far']), false));
+    assert.deepEqual(without.paths[0].points, ['base', 'far']);
+    assert.deepEqual(without.paths[0].ways, ['tunnel'], 'a missing gateway leaves the tunnel');
+}
+
+{
+    const mission = { kind: 'mission', id: 'r', missionId: 'm' };
+    for (const address of [{ kind: 'saved', id: 'r' }, { kind: 'unit', id: 'r' }, mission]) {
+        const [, query] = mapUrl(address).split('?');
+        assert.deepEqual(plain(readMapRoute(new URLSearchParams(query))), address);
+    }
+    assert.equal(readMapRoute(new URLSearchParams('object=x&code=abc')), null);
+    assert.deepEqual(plain(writeMapRoute(null)), {});
+    assert.equal(routePageUrl(mission), '/missions/m?tab=routes');
+    assert.equal(routePageUrl({ kind: 'saved', id: 'r' }), '/trade-routes?saved=r');
+    assert.ok(isRouteAddress({ kind: 'unit', id: ONE }));
+    assert.ok(isRouteAddress({ kind: 'mission', id: ONE, missionId: TWO }));
+    assert.ok(!isRouteAddress({ kind: 'mission', id: ONE, missionId: '..' }));
+    assert.ok(!isRouteAddress({ kind: 'saved', id: `../unit/${ONE}` }), 'no other address is read');
+}
+
+const VIEW = bundleModule('traderoute/starmap-route.js', {
+    '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
+    '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.liveSync;',
+    '/js/kernel/krt-map-extensions.js':
+        'export const extendMap = (start) => window.mapExtensions.push(start);',
+});
+const ROUTE_TEXTS =
+    'window.krtRouteI18n = new Proxy({}, { get: (_t, key) => `${String(key)}<{0}|{1}>` });';
+
+const PLAN = route(
+    [
+        stop('Lorville', [trade('PURCHASE')], { placeId: 'lorville' }),
+        stop('Hidden', [trade('SALE')], {
+            placeId: 'hidden',
+            bodyId: 'hurston',
+            bodyName: 'Hurston',
+        }),
+        stop('Lost', [], { placeId: null }),
+        stop('Twin', [], { placeId: 'twin-a' }),
+    ],
+    { legs: [over(['lorville', null]), over([null, null]), over([null, 'twin-a'])] },
+);
+
+const SUMMARY = { name: 'Morning', snapshotAt: '2026-01-01T00:00:00Z', unit: { id: 'alpha' } };
+
+/** Answers with a stored route. */
+const stored = (plan = PLAN, version = 1) =>
+    Promise.resolve({ summary: { ...SUMMARY, contentVersion: version }, plan });
+
+/** Refuses a read. */
+const refused = (status, code = null) =>
+    Promise.reject(Object.assign(new Error('refused'), { status, problem: { code } }));
+
+/** Opens the page with the route view. */
+const openRoute = (options = {}) =>
+    open({
+        scripts: [ROUTE_TEXTS, VIEW],
+        address: `?unitRoute=${ONE}`,
+        readRoute: () => stored(),
+        ...options,
+    });
+
+const ROUTE = 'starmap-route';
+const BODY = 'starmap-route-body';
+
+/** The characters the page writes escaped. */
+const ESCAPED = { '&lt;': '<', '&gt;': '>', '&amp;': '&', '&#x2F;': '/' };
+
+/** The short list as a browser reads it. */
+const listOf = (page) =>
+    page.element(BODY).markup.replace(/&(?:lt|gt|amp|#x2F);/g, (code) => ESCAPED[code]);
+
+{
+    const page = await openRoute();
+    assert.ok(page.asked.includes(`/api/proxy/trade-routes/unit/${ONE}`));
+    assert.equal(page.measured.length, 0, 'opening a route writes nothing');
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.element('starmap-route-title').textContent, /Morning/);
+    assert.match(
+        page.element('starmap-list-heading').textContent,
+        /Stanton/,
+        'it opens its system',
+    );
+    assert.match(page.list(), /lorville/, 'the list shows the places of that system');
+    assert.equal(page.visited.length, 1, 'which is no step of the history');
+    assert.match(page.visited[0], /unitRoute=0/);
+    const markup = listOf(page);
+    for (const name of ['Lorville', 'Hidden', 'Lost', 'Twin']) {
+        assert.match(markup, new RegExp(`Terminal ${name}`));
+    }
+    assert.match(markup, /side\.PURCHASE/);
+    assert.match(markup, /map\.near<Hurston/);
+    assert.match(markup, /map\.nowhere/);
+    assert.equal(markup.match(/class="route-leg/g).length, 3, 'also the legs the map cannot draw');
+    assert.ok(markup.includes(`href="/trade-routes/unit/${ONE}"`));
+    assert.match(page.drawing.markup, /map-badge__text">1 · 2</, 'both stops stand at the planet');
+    assert.match(page.drawing.markup, /map-badge__text">4</);
+
+    await page.click(BODY, { mapRouteStop: '0' });
+    assert.match(page.visited.at(-1), /object=lorville.*unitRoute=0/, 'a stop can be chosen');
+    assert.equal(page.element('starmap-details').hidden, false);
+
+    const before = page.remembered();
+    await page.click(BODY, { mapRouteClose: '' });
+    assert.equal(page.element(ROUTE).hidden, true);
+    assert.doesNotMatch(page.visited.at(-1), /unitRoute/);
+    assert.match(page.visited.at(-1), /object=lorville/, 'the choice stays');
+    assert.deepEqual(page.remembered(), before, 'so do filters and layers');
+    assert.doesNotMatch(page.drawing.markup, /map-badge/);
+    assert.equal(page.element('starmap-canvas').focused, 1);
+}
+
+{
+    const answers = [];
+    for (const readRoute of [
+        () => refused(403, 'ACCESS_DENIED'),
+        () => refused(404, 'NOT_FOUND'),
+    ]) {
+        const page = await openRoute({ readRoute });
+        answers.push(page.element('starmap-message').markup);
+        assert.doesNotMatch(page.visited.at(-1), /unitRoute/);
+        assert.equal(page.element(ROUTE).hidden, true);
+    }
+    assert.match(answers[0], /map\.notFound/);
+    assert.equal(answers[0], answers[1], 'a foreign and a missing route answer alike');
+    const off = await openRoute({ readRoute: () => refused(404, 'TRADE_ROUTES_DISABLED') });
+    assert.match(off.element('starmap-message').markup, /map\.off/);
+}
+
+{
+    let fails = true;
+    const page = await openRoute({ readRoute: () => (fails ? refused(500) : stored()) });
+    assert.match(page.element('starmap-alerts').markup, /data-map-retry="route"/);
+    assert.match(page.visited.at(-1), /unitRoute=0/, 'the address waits for the next try');
+    fails = false;
+    await page.click('starmap-alerts', { mapRetry: 'route' });
+    assert.equal(page.element(ROUTE).hidden, false);
+}
+
+{
+    const tab = new Map();
+    const page = await openRoute({ tab });
+    await page.click('starmap-measure-toggle', {});
+    assert.equal(page.element(ROUTE).hidden, true, 'a measurement takes the place of the list');
+    assert.match(page.drawing.markup, /map-badge[^>]*is-done/, 'and the route steps back');
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    const again = await openRoute({ tab });
+    assert.equal(again.element('starmap-measure').hidden, false, 'a reload keeps the measurement');
+    assert.match(again.element('starmap-list-heading').textContent, /overview/, 'and the level');
+    let fails = true;
+    const shaky = await openRoute({ tab, readRoute: () => (fails ? refused(500) : stored()) });
+    fails = false;
+    await shaky.click('starmap-alerts', { mapRetry: 'route' });
+    assert.equal(shaky.element('starmap-measure').hidden, false, 'also when the first read fails');
+    await again.click('starmap-measure-toggle', {});
+    assert.equal(again.element(ROUTE).hidden, false, 'its end brings the route back');
+
+    await again.click('starmap-measure-toggle', {});
+    const other = await openRoute({ tab, address: `?savedRoute=${TWO}` });
+    assert.equal(
+        other.element('starmap-measure').hidden,
+        true,
+        'another route ends the measurement',
+    );
+    assert.equal(other.element(ROUTE).hidden, false);
+}
+
+{
+    const PYRO = {
+        id: 'pyro',
+        checksum: 'b',
+        tones: {},
+        objects: [
+            object('pyro-star', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+            object('gate-pyro', 'GATEWAY', [30_000_000, 0, 0]),
+            object('ruin', 'STATION', [-30_000_000, 0, 0]),
+        ],
+    };
+    const STANTON = {
+        ...SYSTEM,
+        objects: [...SYSTEM.objects, object('gate-stanton', 'GATEWAY', [0, 30_000_000, 0])],
+    };
+    const plan = route(
+        [
+            stop('Lorville', [], { placeId: 'lorville' }),
+            stop('Ruin', [], { placeId: 'ruin', starSystemName: 'Pyro' }),
+        ],
+        {
+            legs: [
+                over(
+                    ['lorville', 'gate-stanton', 'gate-pyro', 'ruin'],
+                    ['JUMP', 'CROSSING', 'JUMP'],
+                ),
+            ],
+        },
+    );
+    const page = await openRoute({
+        readRoute: () => stored(plan),
+        overview: () => ({
+            ...OVERVIEW,
+            systems: [...OVERVIEW.systems, { ...OVERVIEW.systems[0], id: 'pyro', name: 'Pyro' }],
+        }),
+        readSystem: (url) => Promise.resolve(url.endsWith('/pyro') ? PYRO : STANTON),
+    });
+    assert.match(page.element('starmap-list-heading').textContent, /overview/);
+    assert.match(listOf(page), /map\.via<gate-stanton › gate-pyro/);
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    assert.match(
+        page.drawing.markup,
+        /exitPyro · map\.stop&lt;2/,
+        'the way goes on to the next stop',
+    );
+}
+
+{
+    let answer = stored();
+    const page = await openRoute({ readRoute: () => answer });
+    const room = 'traderoutes-unit:alpha';
+    assert.ok(page.rooms.has(room));
+    await page.click('starmap-crumbs', { mapLevel: '' });
+
+    answer = stored(route([stop('Lorville', [], { placeId: 'lorville' })]), 2);
+    await page.changed(room, ['list']);
+    assert.doesNotMatch(listOf(page), /Terminal Twin/, 'a change shows by itself');
+    assert.match(page.voice(), /map\.changed/);
+    assert.match(page.element('starmap-list-heading').textContent, /overview/, 'the level stays');
+
+    answer = refused(404, 'NOT_FOUND');
+    await page.changed(room, ['list']);
+    assert.match(page.element('starmap-message').markup, /map\.notFound/, 'a deleted one goes');
+    assert.equal(page.element(ROUTE).hidden, true);
+    assert.ok(!page.rooms.has(room), 'and its room is left');
+}
+
+{
+    const page = await openRoute({ address: `?mission=${TWO}&missionRoute=${ONE}` });
+    assert.ok(page.asked.includes(`/api/proxy/missions/${TWO}/trade-routes/${ONE}`));
+    assert.ok(page.rooms.has(`mission:${TWO}`));
+    const strange = await openRoute({ address: '?savedRoute=..%2Funit' });
+    assert.ok(!strange.asked.some((url) => url.startsWith('/api/proxy/')));
+    assert.match(strange.element('starmap-message').markup, /map\.notFound/);
+}

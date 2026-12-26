@@ -1915,6 +1915,23 @@ val testRouteStopsJs =
 val starmapTexts =
   files("scripts/starmap-dictionary.mjs", "src/main/resources/templates/starmap/starmap.html")
 
+val testRouteOnMapJs =
+  registerNodeScriptTest(
+    "testRouteOnMapJs",
+    "Tests of a stored route on the starmap: its layer, its short list, and how it opens and closes.",
+    "scripts/route-on-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -2559,6 +2576,7 @@ tasks.named("check").configure {
     testMissionRoutesPageJs,
     testRouteListPagesJs,
     testMissionRoutesJs,
+    testRouteOnMapJs,
     testRouteSourceJs,
     testRouteStopsJs,
     testStarmapDataJs,

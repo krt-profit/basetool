@@ -151,6 +151,22 @@ class StarmapControllersMvcTest {
   }
 
   @Test
+  void theRouteViewIsThereBeforeThePageStarts() throws Exception {
+    String page =
+        mockMvc
+            .perform(get("/starmap").with(oidcLogin()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("id=\"starmap-route\"", "id=\"starmap-route-title\"", "krtRouteI18n")
+        .containsSubsequence("src=\"/js/traderoute/starmap-route", "src=\"/js/starmap/starmap")
+        .doesNotContain("??");
+  }
+
+  @Test
   void aListLearnsWhichOfItsPlacesTheMapShows() throws Exception {
     mockMvc
         .perform(

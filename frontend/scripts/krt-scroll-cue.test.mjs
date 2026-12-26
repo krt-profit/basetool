@@ -170,8 +170,8 @@ for (const selector of ['.tab-nav', '.map-top__row--chips']) {
     assert.equal(page.sized.size, 2, 'parts that left are let go');
 }
 
-{
-    const column = new Column('.measure', 300, [300, 300]);
+for (const name of ['.measure', '.map-section']) {
+    const column = new Column(name, 300, [300, 300]);
     column.scrollTop = 0;
     for (const part of column.children) part.height = 200;
     const page = start([column]);

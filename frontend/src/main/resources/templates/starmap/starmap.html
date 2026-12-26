@@ -105,6 +105,7 @@
                         </div>
                     </div>
                 </section>
+                <th:block th:replace="~{traderoute/fragments/starmap-route :: routeSection}"></th:block>
                 <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
                 <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
             </aside>
@@ -408,6 +409,7 @@
         'equipment.SPECIAL_EVENT': /*[[#{starmap.page.equipment.SPECIAL_EVENT}]]*/ 'Sonderveranstaltung'
     };
 </script>
+<th:block th:replace="~{traderoute/fragments/starmap-route :: routeScripts}"></th:block>
 <script type="module" th:src="@{/js/starmap/starmap.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 </body>

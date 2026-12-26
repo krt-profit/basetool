@@ -39,7 +39,7 @@
     .map-page__panel > .tab-nav .tab {
         padding-inline: var(--space-2);
     }
-    .measure {
+    :is(.measure, .map-section) {
         flex: none;
         max-height: 60%;
         overflow-y: auto;
@@ -61,15 +61,16 @@
         width: 100%;
         text-overflow: ellipsis;
     }
-    .measure .route-stop {
+    :is(.measure, .map-section) .route-stop {
         padding-inline: var(--space-3);
     }
-    .measure .route-leg {
+    :is(.measure, .map-section) .route-leg {
         margin-left: calc(var(--space-3) + 12px);
     }
     .measure__fields .measure__note {
         padding: 0;
     }
+    .map-section__note,
     .measure__note,
     .measure__total {
         margin: 0;
@@ -87,6 +88,7 @@
         justify-self: start;
         margin-top: var(--space-1);
     }
+    .map-section__actions,
     .measure__actions {
         display: flex;
         flex-wrap: wrap;
@@ -100,19 +102,21 @@
         display: none;
     }
     @container map-page (width >= 768px) {
-        .measure {
+        :is(.measure, .map-section) {
             --fade-start: 0px;
             --fade-end: 0px;
 
             scroll-padding-block: var(--space-8);
         }
-        .measure.is-clipped-start {
+        :is(.measure, .map-section).is-clipped-start {
             --fade-start: var(--space-8);
         }
-        .measure.is-clipped-end {
+        :is(.measure, .map-section).is-clipped-end {
             --fade-end: var(--space-8);
         }
-        .measure:is(.is-clipped-start, .is-clipped-end):not(:has([aria-expanded='true'])) {
+        :is(.measure, .map-section):is(.is-clipped-start, .is-clipped-end):not(
+                :has([aria-expanded='true'])
+            ) {
             mask-image: linear-gradient(
                 to bottom,
                 transparent,
@@ -129,7 +133,7 @@
         .place-head__actions {
             display: none;
         }
-        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) {
+        .map-page__panel[data-sheet='half'] > :is(.measure, .map-section):has(.route-list) {
             --first-way-height: 13rem;
 
             max-height: max(
@@ -140,19 +144,21 @@
                 2 * var(--touch-target) + 2 * var(--space-2) + var(--space-3)
             );
         }
-        .map-page__panel[data-sheet='half'][data-searching='true'] > .measure {
+        .map-page__panel[data-sheet='half'][data-searching='true'] > :is(.measure, .map-section) {
             display: none;
         }
-        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) > .place-list__title {
+        .map-page__panel[data-sheet='half']
+            > :is(.measure, .map-section):has(.route-list)
+            > .place-list__title {
             display: none;
         }
-        .map-page__panel[data-sheet='half'] .measure__actions--chain {
+        .map-page__panel[data-sheet='half'] :is(.map-section__actions, .measure__actions--chain) {
             position: sticky;
             bottom: 0;
             background-color: var(--surface-panel);
         }
         .map-page__panel[data-sheet='half']:not([data-searching='true'])
-            > .measure:has(.route-list)
+            > :is(.measure, .map-section):has(.route-list)
             ~ .map-page__head {
             display: none;
         }

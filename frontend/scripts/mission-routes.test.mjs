@@ -97,7 +97,7 @@ const missionRoute = (unitIds, extra = {}) => ({
     ...extra,
 });
 
-const PLACE = { index: 0, count: 2, manageable: true, open: false };
+const PLACE = { index: 0, count: 2, manageable: true, open: false, missionId: 'gold' };
 const tile = (extra, place = {}) =>
     String(routeTile(missionRoute(['alpha'], extra), { ...PLACE, ...place }));
 
@@ -110,6 +110,13 @@ test('a tile says what became of its plan', () => {
     assert.ok(changed.includes('mission.fleetChanged'));
     assert.ok(tile({ fleetSelected: false }).includes('mission.noFleet'));
     assert.ok(!plain.includes('mission.noFleet'));
+});
+
+test('every reader opens a tile on the starmap', () => {
+    assert.match(
+        tile({}, { manageable: false }),
+        /href="&#x2F;starmap\?mission=gold&amp;missionRoute=m1"[^>]*>map\.open/,
+    );
 });
 
 test('only a manager moves a tile, and not past the ends', () => {
@@ -191,7 +198,7 @@ test('the buttons that move a route show icons of the sprite', () => {
         new URL('../src/main/resources/templates/kernel/fragments/icons.html', import.meta.url),
         'utf8',
     );
-    const place = { index: 1, count: 3, manageable: true, open: false };
+    const place = { ...PLACE, index: 1, count: 3 };
     const icons = [...String(routeTile(missionRoute([]), place)).matchAll(/href="#([^"]+)"/g)];
 
     assert.equal(icons.length, 2);

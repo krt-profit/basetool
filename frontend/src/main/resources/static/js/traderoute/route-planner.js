@@ -23,6 +23,7 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { missionPageUrl } from '/js/traderoute/route-address.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
@@ -58,14 +59,6 @@ const GROUP_OF_GAP = /** @type {const} */ ({
 });
 
 /**
- * Names the page of a mission's routes.
- *
- * @param {RouteSource} source the mission route
- * @returns {string} the address of the mission's tab
- */
-const missionPage = ({ missionId }) => `/missions/${missionId}?tab=routes`;
-
-/**
  * Names the page a stored route belongs to.
  *
  * @param {RouteSource} source the stored route
@@ -73,7 +66,7 @@ const missionPage = ({ missionId }) => `/missions/${missionId}?tab=routes`;
  */
 function pageOf(source) {
     if (source.kind === 'saved') return '/trade-routes/routes';
-    if (source.kind === 'mission') return missionPage(source);
+    if (source.kind === 'mission') return missionPageUrl(source);
     return `/trade-routes/${source.kind === 'unit' ? `unit/${source.id}` : `code/${source.code}`}`;
 }
 
@@ -334,7 +327,7 @@ export class RoutePlanner {
         const way = await this.ports.conflicted(conflict);
         if (way === 'save') this.act(source?.kind === 'unit' ? 'unit' : 'save');
         if (way === 'reload' && source && source.kind !== 'shared') {
-            if (source.kind === 'mission') window.location.assign(missionPage(source));
+            if (source.kind === 'mission') window.location.assign(missionPageUrl(source));
             else if (source.id) await this.openStored(source.kind, source.id);
         }
     }

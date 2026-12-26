@@ -112,6 +112,7 @@ class TradeRoutePageRenderTest {
 
     assertThat(page("/trade-routes/routes"))
         .contains("href=\"/trade-routes?saved=" + ROUTE + "\"")
+        .contains("href=\"/starmap?savedRoute=" + ROUTE + "\"")
         .contains("Morgenrunde")
         .contains("1 von 2")
         .contains("data-route-row=\"share\"")
@@ -194,6 +195,7 @@ class TradeRoutePageRenderTest {
     assertThat(page("/trade-routes/routes?tab=unit&fragment=results"))
         .contains("ehemaliges Mitglied")
         .contains("#save\"")
+        .contains("href=\"/starmap?unitRoute=" + ROUTE + "\"")
         .doesNotContain("data-route-row=\"rename\"")
         .doesNotContain("data-route-row=\"delete\"")
         .doesNotContain("??");

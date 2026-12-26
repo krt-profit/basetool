@@ -2,7 +2,7 @@
 const ROWS = '.tab-nav, .map-top__row--chips';
 
 /** The columns that scroll down and fade the same way: the measurement beside the map. */
-const COLUMNS = '.measure';
+const COLUMNS = '.measure, .map-section';
 
 const SCROLLERS = `${ROWS}, ${COLUMNS}`;
 

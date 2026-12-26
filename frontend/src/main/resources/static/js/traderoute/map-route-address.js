@@ -1,0 +1,111 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The addresses that lead from a stored route to the starmap and back (REQ-TRADE-188, REQ-TRADE-193). */
+
+import { missionPageUrl } from '/js/traderoute/route-address.js';
+
+/** @import { LabelledKind } from '/js/traderoute/route-address.js' */
+
+/**
+ * A stored route the address of the map names.
+ *
+ * @typedef {object} MapRouteAddress
+ * @property {LabelledKind} kind the kind of route
+ * @property {string} id the route
+ * @property {string} [missionId] the mission that holds it, only of a mission route
+ */
+
+/** The names of the routes in an address, by their kind. */
+const PARAMS = /** @type {const} */ ({
+    saved: 'savedRoute',
+    unit: 'unitRoute',
+    mission: 'missionRoute',
+});
+
+/** The form of an id. */
+const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** The name of the mission in an address. */
+const MISSION = 'mission';
+
+/** The page of each kind of route. */
+const PAGES = /** @type {Record<LabelledKind, (route: MapRouteAddress) => string>} */ ({
+    saved: ({ id }) => `/trade-routes?${new URLSearchParams({ saved: id })}`,
+    unit: ({ id }) => `/trade-routes/unit/${encodeURIComponent(id)}`,
+    mission: ({ missionId = '' }) => missionPageUrl({ missionId }),
+});
+
+/**
+ * Reads the route an address names.
+ *
+ * @param {URLSearchParams} params the query
+ * @returns {MapRouteAddress | null} the route, or null when it names none
+ */
+export function readMapRoute(params) {
+    for (const [kind, name] of Object.entries(PARAMS)) {
+        const id = params.get(name);
+        if (!id) continue;
+        const route = { kind: /** @type {LabelledKind} */ (kind), id };
+        return kind === 'mission' ? { ...route, missionId: params.get(MISSION) ?? '' } : route;
+    }
+    return null;
+}
+
+/**
+ * Whether an address can name a route at all, so that nothing else gets into a request.
+ *
+ * @param {MapRouteAddress} route the route
+ * @returns {boolean} true when it consists of ids
+ */
+export function isRouteAddress({ kind, id, missionId = '' }) {
+    return ID.test(id) && (kind !== 'mission' || ID.test(missionId));
+}
+
+/**
+ * Names a route in an address.
+ *
+ * @param {MapRouteAddress | null} route the route, or null for none
+ * @returns {Record<string, string>} the parts of the query, in the same order for the same route
+ */
+export function writeMapRoute(route) {
+    if (route === null) return {};
+    const { kind, id, missionId } = route;
+    return { ...(missionId === undefined ? {} : { [MISSION]: missionId }), [PARAMS[kind]]: id };
+}
+
+/**
+ * Names the address of the map with a route.
+ *
+ * @param {MapRouteAddress} route the route
+ * @returns {string} the address
+ */
+export function mapUrl(route) {
+    return `/starmap?${new URLSearchParams(writeMapRoute(route))}`;
+}
+
+/**
+ * Names the page of a route.
+ *
+ * @param {MapRouteAddress} route the route
+ * @returns {string} the address
+ */
+export function routePageUrl(route) {
+    return PAGES[route.kind](route);
+}

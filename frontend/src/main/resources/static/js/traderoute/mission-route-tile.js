@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { mapUrl } from '/js/traderoute/map-route-address.js';
 import { decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
 import { label } from '/js/traderoute/route-markers.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -91,11 +92,12 @@ function mover(way, icon, { name }, possible) {
  * Renders the tile of a mission route.
  *
  * @param {MissionRoute} route the mission route
- * @param {{ index: number, count: number, manageable: boolean, open: boolean }} place its position
- *     among the routes, whether the member may move it and whether its plan shows
+ * @param {{ index: number, count: number, manageable: boolean, open: boolean, missionId: string }}
+ *     place its position among the routes, whether the member may move it, whether its plan shows, and
+ *     its mission
  * @returns {KrtHtml} the tile with an empty place for its plan
  */
-export function routeTile(route, { index, count, manageable, open }) {
+export function routeTile(route, { index, count, manageable, open, missionId }) {
     const { id, name, note, title, ships = [], profit, seconds, profitPerHour } = route;
     return krtHtml`<li class="card mission-route" data-mission-route="${id}">
         <div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
@@ -115,7 +117,11 @@ export function routeTile(route, { index, count, manageable, open }) {
             profitPerHour,
         )}</span><button type="button" class="btn btn-outline mission-route__open" data-mission-open aria-expanded="${open}">${routeText(
             open ? 'mission.close' : 'mission.open',
-        )}</button></div>
+        )}</button><a class="btn btn-ghost" href="${mapUrl({
+            kind: 'mission',
+            id: id ?? '',
+            missionId,
+        })}">${routeText('map.open')}</a></div>
         <div data-mission-plan${open ? '' : krtHtml` hidden`}></div>
     </li>`;
 }

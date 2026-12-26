@@ -36,6 +36,16 @@ export function missionRoutesUrl(missionId) {
 }
 
 /**
+ * Names the page of a mission's routes.
+ *
+ * @param {{ missionId?: string }} route a route of the mission
+ * @returns {string} the address
+ */
+export function missionPageUrl({ missionId = '' }) {
+    return `/missions/${missionId}?tab=routes`;
+}
+
+/**
  * Names the address of a stored route.
  *
  * @param {LabelledKind} kind the kind of route

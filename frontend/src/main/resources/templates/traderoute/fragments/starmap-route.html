@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="routeSection">
+<section class="map-section" id="starmap-route" aria-labelledby="starmap-route-title" data-testid="starmap-route" th:data-live-sync-topic="${routesLiveSyncTopic}" hidden>
+    <h3 class="place-list__title" id="starmap-route-title" th:text="#{traderoute.page.map.title}">Route</h3>
+    <div id="starmap-route-body"></div>
+</section>
+</th:block>
+<th:block th:fragment="routeScripts">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/starmap-route.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

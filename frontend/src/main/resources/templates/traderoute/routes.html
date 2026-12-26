@@ -53,6 +53,7 @@
                             <td class="cell-actions">
                                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'saved-route-' + route.id()}, items=~{::saved-route-items})}">
                                     <th:block th:ref="saved-route-items">
+                                        <a class="overflow-menu__item" role="menuitem" data-testid="saved-route-map" th:href="@{/starmap(savedRoute=${route.id()})}" th:text="#{traderoute.page.map.open}">Auf der Sternenkarte</a>
                                         <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="share" th:data-id="${route.id()}" th:data-name="${route.name()}" th:text="#{traderoute.page.action.share}">Teilen</button>
                                         <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="rename" data-kind="saved" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-note="${route.note()}" th:data-label-version="${route.labelVersion()}" th:text="#{traderoute.routes.rename}">Umbenennen</button>
                                         <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="delete" data-kind="saved" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-content-version="${route.contentVersion()}" th:text="#{traderoute.routes.delete}">L&ouml;schen</button>
@@ -102,6 +103,7 @@
                             <td class="cell-actions">
                                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'unit-route-' + route.id()}, items=~{::unit-route-items})}">
                                     <th:block th:ref="unit-route-items">
+                                        <a class="overflow-menu__item" role="menuitem" data-testid="unit-route-map" th:href="@{/starmap(unitRoute=${route.id()})}" th:text="#{traderoute.page.map.open}">Auf der Sternenkarte</a>
                                         <a class="overflow-menu__item" role="menuitem" th:href="@{/trade-routes/unit/{id}(id=${route.id()})} + '#save'" th:text="#{traderoute.page.action.saveOwn}">Als meine Route speichern</a>
                                         <a class="overflow-menu__item" role="menuitem" th:href="@{/trade-routes/unit/{id}(id=${route.id()})} + '#share'" th:text="#{traderoute.page.action.share}">Teilen</a>
                                         <button type="button" class="overflow-menu__item" role="menuitem" th:if="${route.manageable()}" data-route-row="rename" data-kind="unit" th:data-id="${route.id()}" th:data-name="${route.name()}" th:data-note="${route.note()}" th:data-label-version="${route.labelVersion()}" th:text="#{traderoute.routes.rename}">Umbenennen</button>

@@ -3900,6 +3900,9 @@ backend's registry where the backend publishes, under the section-map parity of 
   saved, shared, unit and mission routes, the member's running flight and a running mission flight.
   Entries of "Meine Flüge" have no such action.
 - From a route page the map shows exactly the state shown there, edits included.
+- An opened saved or unit route shows its page's state in the same tab, without a link, like a computed
+  result; the lists of saved and unit routes carry the link to the stored state (REQ-TRADE-193). A
+  mission route always opens with its link, so with its binding plan.
 - The map grants no right of its own: whoever may read the route or watch the flight sees it.
 - **One route at a time.** The short list of REQ-TRADE-189 switches between the alternatives of a
   result or the routes of a mission. A route chain with its transfer legs is not drawn.
@@ -3908,7 +3911,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 **Acceptance**
 
 - [ ] Each source opens on the map with the stops and state of its page, and leads back to it.
-- [ ] A member who may not read a unit route does not see it on the map either.
+- [x] A member who may not read a unit route does not see it on the map either
+  (`UnitRoutesControllerTest`, `route-on-map.test.mjs`).
 
 #### REQ-TRADE-189 — The route view shows numbered stops, the flown path, warnings and a short list
 
@@ -3927,19 +3931,26 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] A route that visits a place twice shows one badge with both numbers and two lines.
-- [ ] The short list names every stop and leg the map draws, and every one it cannot draw.
+- [x] A route that visits a place twice shows one badge with both numbers and two lines
+  (`route-on-map.test.mjs`, `starmap-ways.test.mjs`).
+- [x] The short list names every stop and leg the map draws, and every one it cannot draw
+  (`route-on-map.test.mjs`).
 
 #### REQ-TRADE-190 — A stop without a position stands at its body, or the drawing breaks off there
 
 - If UEX names the planet or moon of a stop without a position, its number stands dashed at that body
   with a dashed line and "genaue Position unbekannt". Otherwise the line breaks off before it and starts
   again at the next stop that has a position.
+- The same holds for a stop whose place the map does not show to the caller. The route result names the
+  starmap object of the body, only a visible one. A state stored without it shows such a stop as one
+  without a body.
+- A leg without a known way (REQ-TRADE-012) is one dashed line between its stops.
 - The short list names the stop in both cases.
 
 **Acceptance**
 
-- [ ] A stop known to lie on a moon stands dashed there; a stop without any body leaves a break.
+- [x] A stop known to lie on a moon stands dashed there; a stop without any body leaves a break
+  (`StoredTradeLabelsIntegrationTest`, `route-on-map.test.mjs`).
 
 #### REQ-TRADE-191 — A route across systems shows its part in each system
 
@@ -3952,12 +3963,13 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] A route through two systems can be followed from the first to the last stop by the marks alone.
+- [x] A route through two systems can be followed from the first to the last stop by the marks alone
+  (`route-on-map.test.mjs`, `starmap-ways.test.mjs`).
 
 #### REQ-TRADE-192 — Beside a route the rest of the map steps back but stays usable
 
-- Places off the route are drawn at 45 % opacity and without names, and can still be chosen. Orange
-  stays with the selection.
+- Places off the route are drawn at 45 % opacity and without names, and can still be chosen. Celestial
+  bodies keep their names. Orange stays with the selection.
 - Stops, waypoints and gateways of the route are never grouped and no filter hides them. Filters, search
   and stock work as usual and are not changed by the route.
 - Measuring (REQ-MAP-008) started while a route is open comes to the front as a dashed white line with
@@ -3966,21 +3978,29 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] Opening and closing a route leaves filters, layers and selection as they were.
+- [x] Opening and closing a route leaves filters, layers and selection as they were
+  (`route-on-map.test.mjs`).
 
 #### REQ-TRADE-193 — A stored route or flight has a map link, a computed or shared one has none
 
-- The map's address (REQ-MAP-033) names a saved, unit or mission route or a flight by kind and id. The
-  link shows the **stored** state with its age, starts no route job and writes nothing. A mission route
-  shows its binding plan.
+- The map's address (REQ-MAP-033) names a saved, unit or mission route or a flight by kind and id, a
+  mission route with the id of its mission too. The link shows the **stored** state with its age, starts
+  no route job and writes nothing; a saved route does not count as opened. A mission route shows its
+  binding plan. The age counts from the time request and stops were stored.
+- A stored route that others change or delete follows on the open map without a reload, and level and
+  selection stay (REQ-FE-010).
 - A computed or shared route lives in the browser tab: it survives a reload and has no link. A share
   code never appears in the map's address (REQ-TRADE-089).
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route
-  nicht gefunden".
+  nicht gefunden". This holds for mission routes on the map too, although their API tells `403` from
+  `404`: a link may come from anyone, and the map must not confirm that a mission exists.
+- While the tool is switched off, a link opens the map with the note of REQ-TRADE-168 instead.
 
 **Acceptance**
 
-- [ ] A foreign and a deleted route id give the same answer.
+- [x] A foreign and a deleted route id give the same answer (`route-on-map.test.mjs`).
+- [x] A link to a stored route starts no job and does not count as opening it
+  (`SavedRouteServiceTest`, `route-on-map.test.mjs`).
 - [ ] No address of the map contains a share code.
 
 #### REQ-TRADE-194 — A running flight moves on the map and can be stepped there

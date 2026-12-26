@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
+import { crossings, detourText, legTime } from '/js/traderoute/route-leg-text.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -419,41 +420,14 @@ export function aboard({ stops = [] }) {
 }
 
 /**
- * Lists the systems a leg crosses.
- *
- * @param {Leg} leg the leg
- * @returns {{ from: string, to: string }[]} the crossed jump connections in their order
- */
-function crossings({ sections = [] }) {
-    return sections.flatMap(({ tunnel }) =>
-        tunnel ? [{ from: tunnel.fromSystemName ?? '?', to: tunnel.toSystemName ?? '?' }] : [],
-    );
-}
-
-/**
  * Renders the box that tells which way not to fly (REQ-TRADE-030).
  *
  * @param {Leg} leg the leg
  * @returns {KrtHtml | null} the box, or null without a detour
  */
 function detourBox(leg) {
-    const { detour } = leg;
-    if (!detour) return null;
-    const closed = (detour.closed ?? [])
-        .map(
-            ({ tunnel, reason }) =>
-                `${tunnel?.fromSystemName} – ${tunnel?.toSystemName} (${routeText(`closed.${reason}`)})`,
-        )
-        .join(', ');
-    const systems = crossings(leg);
-    const by = systems.slice(0, -1).map(({ to }) => to);
-    const extra =
-        typeof detour.extraSeconds === 'number'
-            ? duration(detour.extraSeconds)
-            : distance(detour.extraMetres);
-    return krtHtml`<p class="alert alert-warning route-detour">${routeText('detour.not', closed)}${
-        by.length > 0 ? ` ${routeText('detour.via', by.join(', '))}` : ''
-    } ${routeText('detour.extra', extra)}</p>`;
+    const text = detourText(leg);
+    return text ? krtHtml`<p class="alert alert-warning route-detour">${text}</p>` : null;
 }
 
 /**
@@ -465,15 +439,15 @@ function detourBox(leg) {
  * @returns {KrtHtml} the leg
  */
 function legLine(leg, loaded, hold) {
-    const { seconds, metres, gap, estimates = [], points = [] } = leg;
+    const { metres, estimates = [], points = [] } = leg;
     const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
     const jumps = crossings(leg);
     const crossing = (leg.sections ?? []).some(({ kind }) => kind === 'CROSSING');
     const gateways = [jumps[0]?.from, ...jumps.map(({ to }) => to)].filter(Boolean).join(' → ');
     const way = points.map(({ name, nameDe }) => localisedName(name, nameDe)).join(' → ');
-    return krtHtml`<li class="trade-leg"${way ? krtHtml` title="${way}"` : ''}><span class="trade-leg__figures"><strong>${
-        reasons ? '≈ ' : ''
-    }${gap ? routeText(`gap.${gap}`) : duration(seconds)}</strong><span>${distance(metres)}</span>${
+    return krtHtml`<li class="trade-leg"${way ? krtHtml` title="${way}"` : ''}><span class="trade-leg__figures"><strong>${legTime(
+        leg,
+    )}</strong><span>${distance(metres)}</span>${
         jumps.length > 0
             ? krtHtml`<span>${countText('leg.jumps', jumps.length)}${
                   crossing ? ` (${routeText('leg.crossing')})` : ''
