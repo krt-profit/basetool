@@ -50,8 +50,7 @@ import tools.jackson.databind.node.ObjectNode;
  * P4kFaultVerdict} tells what an import may do with them. Faults the reader makes the same of count
  * once, and faults that change different parts of the model share an import; one that changes what
  * it must not is halved until the fault stands alone. What the mass guard holds does not count: the
- * preview asks what the APPLY was told. Nor does a ship created for a pledge: its preview reads the
- * stored codes of the manufacturers.
+ * preview asks what the APPLY was told.
  */
 @SpringBootTest
 @Transactional
@@ -198,7 +197,7 @@ class P4kGeneratedFaultImportTest {
             switch (change.getChangeType()) {
               case SWEEP_SKIPPED -> false;
               case VANISHED -> !held.contains(change.getKind());
-              default -> change.getKind() != P4kKind.SHIP_PLEDGE;
+              default -> true;
             })
         .map(P4kGeneratedFaultImportTest::line)
         .sorted()
