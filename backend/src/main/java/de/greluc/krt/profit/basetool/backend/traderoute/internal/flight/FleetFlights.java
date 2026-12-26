@@ -146,9 +146,11 @@ public class FleetFlights {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void endWithMission(@NotNull Collection<UUID> routeIds) {
-    routeIds.stream()
-        .flatMap(routeId -> repository.lockByMissionRouteId(routeId).stream())
-        .forEach(flight -> ending.end(flights.loaded(flight), FlightEnd.MISSION_ENDED, null));
+    if (!routeIds.isEmpty()) {
+      repository
+          .lockAllOfRoutes(routeIds)
+          .forEach(flight -> ending.end(flights.loaded(flight), FlightEnd.MISSION_ENDED, null));
+    }
   }
 
   /**

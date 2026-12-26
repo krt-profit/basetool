@@ -91,14 +91,15 @@ interface FlightRepository extends JpaRepository<Flight, UUID> {
   Optional<Flight> findByMissionRouteId(UUID missionRouteId);
 
   /**
-   * Finds the flight of a mission route and locks it until the transaction ends.
+   * Finds the flights of mission routes and locks them, in the order of their ids, until the
+   * transaction ends.
    *
-   * @param missionRouteId the mission route
-   * @return the flight, or nothing, also when it ended while the lock was waited for
+   * @param missionRouteIds the mission routes
+   * @return the flights, without one that ended while the lock was waited for
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT f FROM Flight f WHERE f.missionRouteId = :missionRouteId")
-  Optional<Flight> lockByMissionRouteId(@Param("missionRouteId") UUID missionRouteId);
+  @Query("SELECT f FROM Flight f WHERE f.missionRouteId IN :missionRouteIds ORDER BY f.id")
+  List<Flight> lockAllOfRoutes(@Param("missionRouteIds") Collection<UUID> missionRouteIds);
 
   /**
    * Tells which mission routes are flown.
