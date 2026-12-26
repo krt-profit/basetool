@@ -21,20 +21,24 @@
 
 import { FLIGHT_PAGE, missionPageUrl } from '/js/traderoute/route-address.js';
 
+/** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 
-/** @typedef {LabelledKind | 'flight'} MapRouteKind */
+/** @typedef {'flight' | 'missionFlight'} FlightKind the member's own flight, or the one of a mission route */
+
+/** @typedef {LabelledKind | FlightKind} MapRouteKind */
 
 /**
  * A stored route or a flight the address of the map names.
  *
  * @typedef {object} MapRouteAddress
  * @property {MapRouteKind} kind the kind of route
- * @property {string} id the route
- * @property {string} [missionId] the mission that holds it, only of a mission route
+ * @property {string} id the route, for the flight of a mission route that route
+ * @property {string} [missionId] the mission that holds it, only of a mission route and its flight
  */
 
 /** @typedef {MapRouteAddress & { kind: LabelledKind }} StoredRouteAddress a stored route alone */
+/** @typedef {MapRouteAddress & { kind: FlightKind }} FlightAddress a flight alone */
 
 /** The names of the routes in an address, by their kind. */
 const PARAMS = /** @type {const} */ ({
@@ -42,7 +46,11 @@ const PARAMS = /** @type {const} */ ({
     unit: 'unitRoute',
     mission: 'missionRoute',
     flight: 'flight',
+    missionFlight: 'missionFlight',
 });
+
+/** The kinds that belong to a mission. */
+const OF_MISSION = /** @type {MapRouteKind[]} */ (['mission', 'missionFlight']);
 
 /** The form of an id. */
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -54,8 +62,9 @@ const MISSION = 'mission';
 const PAGES = /** @type {Record<MapRouteKind, (route: MapRouteAddress) => string>} */ ({
     saved: ({ id }) => `/trade-routes?${new URLSearchParams({ saved: id })}`,
     unit: ({ id }) => `/trade-routes/unit/${encodeURIComponent(id)}`,
-    mission: ({ missionId = '' }) => missionPageUrl({ missionId }),
+    mission: missionPageUrl,
     flight: () => FLIGHT_PAGE,
+    missionFlight: missionPageUrl,
 });
 
 /**
@@ -69,7 +78,9 @@ export function readMapRoute(params) {
         const id = params.get(name);
         if (!id) continue;
         const route = { kind: /** @type {MapRouteKind} */ (kind), id };
-        return kind === 'mission' ? { ...route, missionId: params.get(MISSION) ?? '' } : route;
+        return OF_MISSION.includes(route.kind)
+            ? { ...route, missionId: params.get(MISSION) ?? '' }
+            : route;
     }
     return null;
 }
@@ -81,7 +92,17 @@ export function readMapRoute(params) {
  * @returns {boolean} true when it consists of ids
  */
 export function isRouteAddress({ kind, id, missionId = '' }) {
-    return ID.test(id) && (kind !== 'mission' || ID.test(missionId));
+    return ID.test(id) && (!OF_MISSION.includes(kind) || ID.test(missionId));
+}
+
+/**
+ * Whether an address names a flight.
+ *
+ * @param {MapRouteAddress} route the route
+ * @returns {route is FlightAddress} false for a stored route
+ */
+export function isFlight({ kind }) {
+    return kind === 'flight' || kind === 'missionFlight';
 }
 
 /**
@@ -109,14 +130,16 @@ export function mapUrl(route, object = null) {
 }
 
 /**
- * Names the address of the map with the member's flight.
+ * Names the address of the map with a flight.
  *
- * @param {{ id?: string }} flight the flight
+ * @param {Pick<Flight, 'id' | 'mission'>} flight the member's own flight or the one of a mission route
  * @param {string | null} system the star system to open, or null for where the flight opens by itself
  * @returns {string} the address
  */
-export function flightMapUrl({ id = '' }, system) {
-    return mapUrl({ kind: 'flight', id }, system);
+export function flightMapUrl({ id = '', mission }, system) {
+    if (!mission) return mapUrl({ kind: 'flight', id }, system);
+    const { missionId, missionRouteId = '' } = mission;
+    return mapUrl({ kind: 'missionFlight', id: missionRouteId, missionId }, system);
 }
 
 /**

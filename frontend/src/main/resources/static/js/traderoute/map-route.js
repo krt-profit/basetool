@@ -23,7 +23,7 @@
  */
 
 import { FlightOnMap } from '/js/traderoute/map-flight.js';
-import { readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js';
+import { isFlight, readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { hasBegun, markBegun } from '/js/traderoute/map-route-entry.js';
 import { routeLayer, spotsOf } from '/js/traderoute/map-route-layer.js';
 import { renderMapRoute } from '/js/traderoute/map-route-list.js';
@@ -37,7 +37,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { MapFlightPorts } from '/js/traderoute/map-flight.js' */
 /** @import { StoredRouteEvents } from '/js/traderoute/map-route-stored.js' */
-/** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
+/** @import { FlightAddress, StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 
 /**
@@ -62,6 +62,14 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {() => void} leave stops following it
  */
 
+/**
+ * The flights the map can open.
+ *
+ * @typedef {object} MapFlights
+ * @property {(place: FlightAddress) => MapFlightPorts} of prepares what one works with
+ * @property {() => void} cancelView cancels an opening of a flight view that is under way
+ */
+
 /** The layer of a route; a measurement lies above it. */
 const LAYER = { id: 'route', order: 50 };
 
@@ -74,12 +82,12 @@ export class MapRoute {
     /**
      * @param {{ section: HTMLElement, title: HTMLElement, body: HTMLElement }} parts the elements
      * @param {MapPort} map what the map can do
-     * @param {MapFlightPorts} flight what a flight works with
+     * @param {MapFlights} flights the flights it can open
      */
-    constructor(parts, map, flight) {
+    constructor(parts, map, flights) {
         this.parts = parts;
         this.map = map;
-        this.flight = flight;
+        this.flights = flights;
         this.room = new ActionsRoom(parts.section, parts.body);
         /** @type {OpenRoute | null} */
         this.opened = null;
@@ -157,15 +165,14 @@ export class MapRoute {
             onEnded: () => this.map.say(routeText('map.flight.ended')),
         };
         const { liveSyncTopic } = this.parts.section.dataset;
-        const opened =
-            address.kind === 'flight'
-                ? new FlightOnMap(address, this.map, this.flight, events)
-                : new StoredOnMap(
-                      /** @type {StoredRouteAddress} */ (address),
-                      this.map,
-                      liveSyncTopic,
-                      events,
-                  );
+        const opened = isFlight(address)
+            ? new FlightOnMap(address, this.map, this.flights.of(address), events)
+            : new StoredOnMap(
+                  /** @type {StoredRouteAddress} */ (address),
+                  this.map,
+                  liveSyncTopic,
+                  events,
+              );
         this.opened = opened;
         opened.load();
     }
@@ -199,7 +206,7 @@ export class MapRoute {
 
     /** Takes the route off the map, and a flight view that is opening for it does not come up. */
     drop() {
-        this.flight.cancelView();
+        this.flights.cancelView();
         this.opened?.leave();
         this.opened = null;
         this.drawn = null;
@@ -241,7 +248,7 @@ export class MapRoute {
 
     /** Leaves the member the measurement they start, which hides the route. */
     measured() {
-        this.flight.cancelView();
+        this.flights.cancelView();
         this.ending = false;
     }
 

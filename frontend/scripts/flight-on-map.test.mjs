@@ -21,43 +21,25 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bundleModule, UI_STUBS } from './flatten-module.mjs';
 import { flight, later, load as job } from './flight-harness.mjs';
+import {
+    Backend,
+    BODY,
+    copy,
+    flying,
+    ID,
+    openFlight,
+    ROOM,
+    ROUTE,
+    ticked,
+} from './map-flight-harness.mjs';
 import { miniDocument } from './mini-dom.mjs';
 import { load, stop } from './route-harness.mjs';
-import { open } from './starmap-page-harness.mjs';
 
 const { flightSteps } = load(['map-flight-steps'], ['flightSteps']);
 
-const ID = '00000000-0000-0000-0000-000000000001';
-const ROUTE = 'starmap-route';
-const BODY = 'starmap-route-body';
-
-/** What tells the style sheet how high the row of buttons is. */
-const ROOM = '--map-actions-height';
-
 /** Buttons that take a tap. */
 const FREE = { locked: false, sending: null };
-
-/** Lets everything that is due run, without a timer. */
-const settle = () => new Promise((resolve) => setImmediate(resolve));
-
-/** Copies a value into the realm of the page. */
-const copy = (value) => (value === null ? null : JSON.parse(JSON.stringify(value)));
-
-/** Builds a flight over places of the map. */
-function flying(extra = {}) {
-    const built = flight(['a', 'b', 'c'], { id: ID, ...extra });
-    const places = ['lorville', 'twin-a', 'sun'];
-    built.route.stops = places.map((placeId, index) => stop('abc'[index], [], { placeId }));
-    return built;
-}
-
-/** Marks the loading jobs of a flight as done. */
-const ticked = (state) => ({
-    ...state,
-    loadingJobs: state.loadingJobs.map((each) => ({ ...each, actualScu: 10, actualPrice: 5 })),
-});
 
 /** Lists what the buttons of a flight do and say. */
 const buttonsOf = (state) =>
@@ -98,129 +80,6 @@ test('the jobs of the whole convoy count', () => {
     });
     assert.match(String(flightSteps(convoy, FREE, null)), /map\.flight\.jobs&lt;2\|/);
 });
-
-const VIEW = bundleModule('traderoute/starmap-route.js', {
-    '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
-    '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.liveSync;',
-    '/js/kernel/toast.js':
-        'export const showFrontendErrorToast = (text) => window.toasts.push(text);',
-    '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
-    '/js/kernel/krt-modal.js': UI_STUBS['/js/kernel/krt-modal.js'].replace('const', 'export const'),
-    '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
-    '/js/traderoute/flight-layer.js': `
-import { cancelOpening } from '/js/traderoute/flight-claim.js';
-export const openFlight = (ports) => window.views.push(ports);
-window.cancelOpening = cancelOpening;
-`,
-    '/js/traderoute/route-reads.js':
-        'export const readRatings = () => window.krtFetch.getJson("/api/proxy/ratings");\nexport const readRouteChoices = () => window.readChoices();',
-    '/js/traderoute/member-flight.js': `
-import { FlightStore } from '/js/traderoute/flight-store.js';
-export const memberFlight = new FlightStore({
-    home: '/flight',
-    attempt: { meet: () => false },
-    fetch: window.flightFetch,
-    online: () => window.connected,
-    now: () => Date.now(),
-    later: (run, delay) => window.setTimeout(run, delay),
-    cancel: (handle) => window.clearTimeout(handle),
-});
-window.memberFlight = memberFlight;
-`,
-    '/js/kernel/krt-map-extensions.js':
-        'export const extendMap = (start) => window.mapExtensions.push(start);',
-});
-
-const TEXTS = `
-window.krtRouteI18n = new Proxy({}, { get: (_t, key) => \`\${String(key)}<{0}|{1}>\` });
-window.toasts = [];
-window.connected = true;
-window.views = [];
-window.reads = 0;
-window.readChoices = async () => { window.reads += 1; return { limits: { historySteps: 50 } }; };
-window.flightFetch = {
-    getJson: async () => window.serve('GET'),
-    write: async (request) => window.serve(request.method, request),
-};
-`;
-
-/** A backend that holds the member's flight. */
-class Backend {
-    constructor(state) {
-        this.state = state;
-        this.steps = [];
-        this.counters = [];
-        this.fails = false;
-        this.code = null;
-    }
-
-    /** Answers a request. */
-    async serve(method, request) {
-        if (method === 'GET') {
-            if (!this.fails) return copy(this.state);
-            const status = this.code ? 404 : 503;
-            throw Object.assign(new Error('refused'), { status, problem: { code: this.code } });
-        }
-        const { fromStep, toStep, stepCounter } = request.payload;
-        this.counters.push(stepCounter);
-        this.steps.push(`${fromStep}>${toStep}`);
-        const outdated = this.state.step !== fromStep || this.state.stepCounter !== stepCounter;
-        if (this.state.step !== toStep && outdated) {
-            request.onError(409, {});
-            return { ok: false, status: 409, body: null };
-        }
-        if (outdated) return { ok: true, status: 200, body: copy(this.state) };
-        this.state = later(this.state, { step: toStep });
-        return { ok: true, status: 200, body: copy(this.state) };
-    }
-}
-
-/** Opens the starmap on a flight. */
-async function openFlight(state, { backend = new Backend(state), real = null, ...options } = {}) {
-    const page = await open({
-        parts: real ? { [BODY]: real.getElementById(BODY) } : {},
-        address: `?flight=${ID}`,
-        ...options,
-        scripts: [
-            TEXTS,
-            (window) => {
-                window.serve = (method, request) => backend.serve(method, request);
-                window.focusOf = real && (() => real.activeElement);
-            },
-            "if (window.focusOf) Object.defineProperty(document, 'activeElement', { get: () => window.focusOf() });",
-            VIEW,
-        ],
-    });
-    const list = () => page.element(BODY).markup;
-    /** Reads what a drawn button carries. */
-    const drawn = (what) => {
-        const [, mapFlightStep] = list().match(
-            new RegExp(`data-map-flight="${what}" data-map-flight-step="(\\d+)"`),
-        );
-        return { mapFlight: what, mapFlightStep };
-    };
-    return {
-        ...page,
-        backend,
-        list,
-        drawn,
-        press: (what, dataset = drawn(what)) => page.click(BODY, dataset),
-        /** Taps a button without waiting for a timer. */
-        tap: async (what) => {
-            const target = {
-                dataset: drawn(what),
-                closest: (selector) => (selector.includes('button') ? target : null),
-            };
-            page.element(BODY).fire('click', { target });
-            await settle();
-        },
-        /** Reads the flight anew, as the bar of the page does after a signal. */
-        signal: async () => {
-            page.window.memberFlight.read();
-            await page.rest();
-        },
-    };
-}
 
 test('a step names the counter of the flight the list shows', async () => {
     const page = await openFlight(ticked(flying({ step: 1, stepCounter: 7 })));
@@ -659,7 +518,7 @@ function shown(state, fly) {
         { reading: () => ({ news: null, rest: nothing, load: nothing }) },
         {
             store: { listen: () => nothing },
-            rights: { fly },
+            rights: () => ({ fly }),
             timers: {
                 later: () => {
                     timers.add(timers.size + 1);

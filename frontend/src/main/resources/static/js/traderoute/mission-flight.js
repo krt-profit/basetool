@@ -21,21 +21,19 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
 import { cancelOpening, claimLayer } from '/js/traderoute/flight-claim.js';
-import { showMissionEnd } from '/js/traderoute/flight-end.js';
 import { openEntry } from '/js/traderoute/flight-entry.js';
-import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flyRoute, sayNotStarted } from '/js/traderoute/flight-start.js';
-import { flightTools } from '/js/traderoute/flight-tools.js';
+import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import {
     crewedShips,
     endedLine,
     flightNotice,
     runningCard,
 } from '/js/traderoute/mission-flight-card.js';
-import { missionRights, ownShip } from '/js/traderoute/mission-flight-part.js';
+import { openMissionFlight, tellMissionFlight } from '/js/traderoute/mission-flight-layer.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { FLIGHT_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -85,14 +83,8 @@ export class MissionFlight {
         this.opening = /** @type {Opening | null} */ (null);
         /** Why the last press did nothing, with the unit whose card holds the button. */
         this.notice = /** @type {{ text: string, unitId: string | undefined } | null} */ (null);
-        this.store.listen((flight, { foreign, late, vague }) => {
-            if (late) showFrontendSuccessToast(routeText('flight.late'));
-            if (vague) showFrontendSuccessToast(routeText(`flight.vague.${vague}`));
-            if (this.shown && foreign) {
-                showFrontendSuccessToast(
-                    routeText(flight ? 'mission.flight.foreign' : 'mission.flight.over'),
-                );
-            }
+        tellMissionFlight(this.store, () => this.shown);
+        this.store.listen((flight) => {
             ports.draw();
             if ((flight !== null) !== this.route().flown) ports.onChanged();
         });
@@ -228,15 +220,14 @@ export class MissionFlight {
         }
         if (!flight) return;
         const { units = [] } = this.ports.routes();
-        openFlight({
-            ...flightTools(choices),
+        openMissionFlight(flight, {
             store: this.store,
-            rights: missionRights,
-            ship: ownShip(flight, units, unitId),
-            fleet: crewedShips(flight, units, choices),
+            url: this.url,
+            choices,
+            units,
+            unitId,
             heading: () => routeText('mission.flight.heading', this.ports.missionName),
-            showEnd: (host, ended, close) =>
-                showMissionEnd(host, ended, { entries: `${this.url}/flights`, close }),
+            onMap: flightMapUrl,
             onClosed: () => {
                 this.shown = false;
             },

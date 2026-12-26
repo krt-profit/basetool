@@ -37,7 +37,7 @@ import { missionView, showComputed } from '/js/traderoute/mission-route-view.js'
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { missionPageUrl, missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
-import { hearRoutes } from '/js/traderoute/route-live.js';
+import { hearRoutes, MISSION_SECTIONS } from '/js/traderoute/route-live.js';
 import { readRouteChoices } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -46,9 +46,6 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 /** @typedef {ApiDto<'TradeRoute'>} Plan */
-
-/** The sections of the mission's room a change of the routes, their fleets or their flights arrives in. */
-const SECTIONS = ['routes', 'crew', 'flight'];
 
 /** The crew board, whose redraw follows a change of its units on this page. */
 const CREW_BOARD = 'crew-board-results';
@@ -402,7 +399,7 @@ class MissionRoutesTab {
         const refresh = () => void this.refresh();
         document.addEventListener('krt:mission-changed', (event) => {
             const { sections } = /** @type {CustomEvent<{ sections: string[] }>} */ (event).detail;
-            if (sections.some((section) => SECTIONS.includes(section))) refresh();
+            if (sections.some((section) => MISSION_SECTIONS.includes(section))) refresh();
         });
         document.addEventListener('krt:mission-resync', refresh);
         const pane = /** @type {HTMLElement} */ (document.getElementById('pane-routes'));

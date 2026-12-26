@@ -3886,7 +3886,8 @@ a reconnect; it hears the member's room while a flight runs.
 #### REQ-TRADE-162 — The mission tab shows a running and the last mission flight
 
 - The expanded plan of a mission route shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte"
-  (REQ-TRADE-188), for the running mission flight as well.
+  (REQ-TRADE-188). The card and the flight view of the running mission flight lead to that flight on the
+  starmap, and its flight view shows the small map too.
 - On the "Routen" tab (REQ-TRADE-112) a route tile with a running mission flight carries "Einsatzflug
   läuft"; its expanded plan shows the card "Einsatzflug läuft · Konvoi an Stopp n von m ·
   <terminal>" with the progress segments, per fleet ship "n von m Ladeaufträgen", the last activity
@@ -3907,6 +3908,8 @@ a reconnect; it hears the member's room while a flight runs.
   one once the mission is over. *`mission-flight.test.mjs`.*
 - [x] The opened plan shows where the convoy is and how far each ship is, and follows the flight without a
   reload. *`mission-flight.test.mjs`.*
+- [x] The running mission flight opens on the starmap from its card and its flight view.
+  *`mission-flight.test.mjs`, `mission-flight-on-map.test.mjs`.*
 - [x] `flies` equals what the write allows for every kind of viewer, also after units joined and
   left the fleet during the flight. *`MissionFlyersTest`.*
 
@@ -4551,7 +4554,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 #### REQ-TRADE-193 — A stored route or flight has a map link, a computed or shared one has none
 
 - The map's address (REQ-MAP-033) names a saved, unit or mission route or a flight by kind and id, a
-  mission route with the id of its mission too. The link shows the **stored** state with its age, starts
+  mission route with the id of its mission too. The flight of a mission route is named by the mission and
+  that route, so its link shows whichever flight runs there; without one it answers like a flight that does
+  not exist. The link shows the **stored** state with its age, starts
   no route job and writes nothing; a saved route does not count as opened. A mission route shows its
   binding plan. The age counts from the time request and stops were stored; for a saved route from
   before that time was kept, from when it was last opened.
@@ -4585,7 +4590,10 @@ backend's registry where the backend publishes, under the section-map parity of 
   With open loading jobs the last reads "Ladeaufträge abhaken (n)" and opens the flight view over the
   map, as at the last stop. Ticks, marks, abandoning and finishing stay in the flight view.
 - The buttons use the existing calls with the rule for repeated and outdated steps (REQ-TRADE-138) and
-  the flight's own audit rules; the map adds no event. A reader watches without buttons.
+  the flight's own audit rules; the map adds no event. A reader watches without buttons, and the buttons
+  come and go with the member's part in the crew.
+- The running flight of a mission route leads to the map from its card in the opened plan and from its
+  flight view. The map follows it through the room of the mission and tells changes of others.
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
 - The buttons of the flight stand over the end of the list, which scrolls the current stop or leg clear of
@@ -4593,16 +4601,18 @@ backend's registry where the backend publishes, under the section-map parity of 
 - After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
-  answered. That a step is unclear stands in the bar of the running flight (REQ-TRADE-161).
+  answered. That a step is unclear stands in the bar of the running flight (REQ-TRADE-161); a mission
+  flight has no bar, so there it stands beside the buttons.
 - When the flight ends, the route stays with "Flug beendet", without buttons and without the link to the
   flight. Another flight of the member does not take its place.
 
 **Acceptance**
 
-- [ ] A step on the map reaches the open flight view of another crew member in place, and the reverse.
+- [x] A step on the map reaches the open flight view of another crew member in place, and the reverse
+  (`mission-flight-on-map.test.mjs`).
 - [x] Two devices that take the same step move the flight once (`flight-on-map.test.mjs`).
 - [x] A second Enter after a step does nothing (`flight-on-map.test.mjs`).
-- [ ] A reader's map carries no step button.
+- [x] A reader's map carries no step button (`mission-flight-on-map.test.mjs`).
 
 #### REQ-TRADE-195 — A small map accompanies each route
 

@@ -299,6 +299,14 @@ test('the opened plan shows where the convoy is and how far each ship is', async
     assert.doesNotMatch(reader.card(), /mission\.flight\.note/);
 });
 
+test('the running flight leads to the starmap from its card and its view', async () => {
+    const page = await opened({ flown: shared() });
+    const address = '/starmap?mission=m&missionFlight=m1';
+    assert.ok(page.document.querySelector(`[data-panel-flight] a[href="${address}"]`));
+    await page.act('join');
+    assert.equal(page.view().querySelector('.flight-map .btn').getAttribute('href'), address);
+});
+
 test('an ended flight leaves its line with the details', async () => {
     const line = {
         id: 'e1',

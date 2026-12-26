@@ -17,13 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The flight the member flies on the starmap: where it is, its steps and its end (REQ-TRADE-194). */
+/** A running flight on the starmap: where it is, its steps and its end (REQ-TRADE-194). */
 
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { outcomeText } from '/js/traderoute/flight-outcome.js';
 import { FlightPace } from '/js/traderoute/flight-pace.js';
 import { flightSteps, stepsOf } from '/js/traderoute/map-flight-steps.js';
-import { routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
+import { isRouteAddress, routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { lossOf, RETRY_ROUTE } from '/js/traderoute/map-route-stored.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -33,7 +33,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { Flight, FlightRights } from '/js/traderoute/flight-state.js' */
 /** @import { FlightPorts, FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { StepAct } from '/js/traderoute/map-flight-steps.js' */
-/** @import { MapRouteAddress } from '/js/traderoute/map-route-address.js' */
+/** @import { FlightAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { RouteEvents } from '/js/traderoute/map-route-stored.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
@@ -44,10 +44,13 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @typedef {object} MapFlightPorts
  * @property {Pick<FlightStore, 'flight' | 'failure' | 'read' | 'listen' | 'move'>} store holds the
  *     flight and hears its changes
- * @property {Pick<FlightRights, 'fly'>} rights whether the member may step it
+ * @property {(flight: Flight) => Pick<FlightRights, 'fly'>} rights tells whether the member may step it
  * @property {Pick<FlightPorts, 'later' | 'cancel'>} timers runs something after a delay
+ * @property {boolean} [tellsUnclear] whether the map itself says that nobody knows whether a step counts, left
+ *     out where the bar of the page does
+ * @property {() => () => void} [hear] follows the changes of others until the returned end of it is called, left
+ *     out where the page does
  * @property {() => unknown} view opens the flight view over the map
- * @property {() => void} cancelView cancels an opening of that view that is under way
  */
 
 /**
@@ -57,7 +60,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  */
 export class FlightOnMap {
     /**
-     * @param {MapRouteAddress} place the flight
+     * @param {FlightAddress} place the flight
      * @param {Pick<MapPort, 'reading'>} map what the map can do
      * @param {MapFlightPorts} ports what the flight works with
      * @param {RouteEvents & { onEnded: () => void }} events what hears of it
@@ -70,11 +73,14 @@ export class FlightOnMap {
         this.flight = null;
         /** Whether it is over; its route stays. */
         this.ended = false;
+        /** Ends the hearing of others' changes. */
+        this.leaveRoom = /** @type {(() => void) | null} */ (null);
         this.choices = /** @type {string[]} */ ([]);
         this.chosen = -1;
         /** @type {MapRead<string | null>} */
         this.reading = map.reading(
             async () => {
+                if (!isRouteAddress(place)) return 'map.notFound';
                 if (await ports.store.read()) return null;
                 const { failure } = ports.store;
                 const lost = failure && lossOf(failure);
@@ -97,7 +103,7 @@ export class FlightOnMap {
         this.notice = /** @type {string | null} */ (null);
         this.unlisten = ports.store.listen((flight) => {
             if (this.flight === null) {
-                if (flight?.id !== place.id) return;
+                if (!this.isIt(flight)) return;
                 this.reading.rest();
             }
             this.take(flight);
@@ -142,12 +148,15 @@ export class FlightOnMap {
         return state === null ? [] : [{ name: routeText('map.flight'), retry: RETRY_ROUTE, state }];
     }
 
+    /** @returns {boolean} whether the member may step the flight */
+    get steps() {
+        return this.flight !== null && !this.ended && this.ports.rights(this.flight).fly;
+    }
+
     /** @returns {KrtHtml | null} the buttons that step the flight, or null for a reader and at its end */
     get controls() {
-        const { flight, ended } = this;
-        return flight && !ended && this.ports.rights.fly
-            ? flightSteps(flight, this.pace, this.notice)
-            : null;
+        const { flight, steps } = this;
+        return flight && steps ? flightSteps(flight, this.pace, this.notice) : null;
     }
 
     /** Reads the flight, also again after a failure. */
@@ -156,18 +165,34 @@ export class FlightOnMap {
     }
 
     /**
-     * Takes a state of the member's flight over. Another flight, or none, ends the open one.
+     * Whether a flight is the open one. The address of a mission route names whichever it is flown on, so
+     * the first one read is it.
+     *
+     * @param {Flight | null} flight the flight
+     * @returns {boolean} false for another one or none
+     */
+    isIt(flight) {
+        const { place } = this;
+        const id = this.flight?.id ?? (place.kind === 'flight' ? place.id : flight?.id);
+        return flight !== null && flight.id === id;
+    }
+
+    /**
+     * Takes a state of the flight over. Another flight, or none, ends the open one.
      *
      * @param {Flight | null} flight the state
      */
     take(flight) {
         if (this.ended) return;
         const before = this.flight;
-        if (flight?.id === this.place.id) {
+        if (flight && this.isIt(flight)) {
             if (before?.step !== flight.step) this.notice = null;
             this.flight = flight;
-            if (this.ports.rights.fly) this.pace.follow(flight, stepsOf(flight));
-            if (before === null) this.events.onReady();
+            if (this.steps) this.pace.follow(flight, stepsOf(flight));
+            if (before === null) {
+                this.leaveRoom = this.ports.hear?.() ?? null;
+                this.events.onReady();
+            }
         } else if (before === null) {
             this.events.onLost(routeText('map.notFound'));
         } else {
@@ -180,8 +205,7 @@ export class FlightOnMap {
     choose() {}
 
     /**
-     * Does what a button of the flight says. That nobody knows whether a step counts stands in the bar of
-     * the page.
+     * Does what a button of the flight says.
      *
      * @param {string} what the `data-map-flight` value
      * @param {Flight} seen the flight as the button was drawn for it
@@ -196,8 +220,8 @@ export class FlightOnMap {
         const outcome = await this.pace.send(back ? 'back' : 'on', () =>
             this.ports.store.move(seen, back ? -1 : 1),
         );
-        const known = outcome !== null && !outcome.ok && outcome.reason !== 'unknown';
-        this.notice = known ? outcomeText(outcome) : null;
+        const isTold = outcome?.reason === 'unknown' && !this.ports.tellsUnclear;
+        this.notice = outcome === null || outcome.ok || isTold ? null : outcomeText(outcome);
         this.events.onState();
     }
 
@@ -205,6 +229,7 @@ export class FlightOnMap {
     leave() {
         this.reading.rest();
         this.unlisten();
+        this.leaveRoom?.();
         this.pace.leave();
     }
 }

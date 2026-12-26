@@ -20,8 +20,10 @@
 /** Adds the route view and the ratings to the starmap page (REQ-TRADE-188, REQ-TRADE-196). */
 
 import { extendMap } from '/js/kernel/krt-map-extensions.js';
+import { timers } from '/js/traderoute/browser-flight.js';
 import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { openFlightView } from '/js/traderoute/map-flight-view.js';
+import { missionFlightOnMap } from '/js/traderoute/map-mission-flight.js';
 import { MapRatings } from '/js/traderoute/map-ratings.js';
 import { MapRoute } from '/js/traderoute/map-route.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
@@ -36,6 +38,14 @@ function part(id) {
     return /** @type {HTMLElement} */ (document.getElementById(id));
 }
 
+/** What the map works with for the member's own flight. */
+const OWN_FLIGHT = {
+    store: memberFlight,
+    rights: () => ({ fly: true }),
+    timers,
+    view: openFlightView,
+};
+
 extendMap((map) => {
     const section = part('starmap-route');
     new MapRatings(map, section.dataset.liveSyncTopic);
@@ -43,13 +53,7 @@ extendMap((map) => {
         { section, title: part('starmap-route-title'), body: part('starmap-route-body') },
         map,
         {
-            store: memberFlight,
-            rights: { fly: true },
-            timers: {
-                later: (run, delay) => window.setTimeout(run, delay),
-                cancel: (handle) => window.clearTimeout(handle),
-            },
-            view: openFlightView,
+            of: (place) => (place.kind === 'flight' ? OWN_FLIGHT : missionFlightOnMap(place)),
             cancelView: cancelOpening,
         },
     );

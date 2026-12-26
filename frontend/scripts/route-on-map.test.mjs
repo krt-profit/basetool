@@ -252,6 +252,7 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
     '/js/kernel/toast.js': 'export const showFrontendErrorToast = () => {};',
     '/js/traderoute/map-flight-view.js': 'export const openFlightView = () => {};',
+    '/js/traderoute/map-mission-flight.js': 'export const missionFlightOnMap = () => {};',
     '/js/traderoute/member-flight.js': 'export const memberFlight = {};',
     '/js/kernel/krt-map-extensions.js':
         'export const extendMap = (start) => window.mapExtensions.push(start);',
