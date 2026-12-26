@@ -11,7 +11,7 @@
   nennt die Liste. Sie wird erst geladen, wenn man sie wählt, und braucht WebGL 2.
 - Ist auf der Sternenkarte neben einem Planeten, einem Mond oder dem Stern kein Platz, steht der Name
   etwas entfernt, und eine dünne Linie verbindet beide. Beim Bewegen der Karte bleiben die Namen
-  stehen.
+  der Himmelskörper meist sichtbar.
 - Die Sternenkarte hat eine Suche über alle Systeme. Sie findet Orte nach deutschem und englischem
   Namen, UEX-Name und -Code sowie nach ihren Terminals und Läden.
 - Ein Ort auf der Sternenkarte zeigt seine Details: Lage, Waffenruhe, Überwachung und Fraktion, seine
