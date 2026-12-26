@@ -2401,11 +2401,12 @@ Recorded in
 **Acceptance**
 
 - [x] A fleet shows the same redaction as the crew board for the same reader.
-- [x] A reader outside the circle gets no field for the loadout's drive or its marks.
+- [x] A reader outside the circle gets no field for the loadout's drive or its marks, and learns neither
+  which loadout counts nor which parts stand in.
 - [x] An operation lists its missions' routes and offers no write.
 
-**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
-`OperationRoutesServiceTest`
+**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `RouteEchoTest`,
+`MissionRoutesControllerTest`, `OperationRoutesServiceTest`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 

@@ -68,8 +68,8 @@ public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<I
   }
 
   /**
-   * Leaves the drives of concealed loadouts out of what a route counts with. A drive chosen for the
-   * route is part of the plan and stays.
+   * Leaves concealed loadouts and their drives out of what a route counts with. A drive chosen for
+   * the route is part of the plan and stays.
    *
    * @param request the request the ships belong to
    * @param ships the ships
@@ -80,10 +80,16 @@ public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<I
   List<RouteJobShip> shipsOf(@NotNull RouteRequest request, @NotNull List<RouteJobShip> ships) {
     return IntStream.range(0, ships.size())
         .mapToObj(position ->
-            concealed.contains(position) && request.ships().get(position).quantumDriveId() == null
-                ? ships.get(position).withoutDrive()
+            concealed.contains(position)
+                ? conceal(ships.get(position), request.ships().get(position))
                 : ships.get(position))
         .toList();
+  }
+
+  @NotNull
+  private static RouteJobShip conceal(@NotNull RouteJobShip ship, @NotNull RouteShipEntry entry) {
+    RouteJobShip told = ship.withLoadoutConcealed();
+    return entry.quantumDriveId() == null ? told.withoutDrive() : told;
   }
 
   @NotNull

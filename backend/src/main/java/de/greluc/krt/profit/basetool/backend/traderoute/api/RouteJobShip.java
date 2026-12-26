@@ -53,6 +53,18 @@ public record RouteJobShip(
   }
 
   /**
+   * Leaves out everything its loadout says (REQ-TRADE-104).
+   *
+   * @return the same ship, which still tells whether it has a loadout
+   */
+  @NotNull
+  public RouteJobShip withLoadoutConcealed() {
+    return loadout == null
+        ? this
+        : new RouteJobShip(shipTypeId, hangarShipId, plannedScu, values, RouteJobLoadout.CONCEALED);
+  }
+
+  /**
    * Names its quantum drive.
    *
    * @return the drive's item, or {@code null} when nothing names one
