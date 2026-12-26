@@ -27,8 +27,15 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,14 +43,20 @@ import org.junit.jupiter.api.Test;
  * shrink (plan §5.1: the kernel is rank 0 and closed to domain meaning; §5.9 for the frontend).
  *
  * <p>A new kernel class that depends on a domain type fails the build; a removed reach fails it too
- * until the entry is deleted, so the list cannot hold a reach that no longer exists. The rule is
- * proven against a planted reach.
+ * until the entry is deleted, so the list cannot hold a reach that no longer exists. The kernel's
+ * templates name no fragment of a domain at all. Both rules are proven against a planted reach.
  */
 class KernelDomainReachTest {
 
   private static final String BASE = "de.greluc.krt.profit.basetool.frontend";
 
   private static final String KERNEL = BASE + ".kernel.";
+
+  private static final Path TEMPLATES = Path.of("src", "main", "resources", "templates");
+
+  /** A fragment expression that names a template outside {@code kernel/}; group 1 is its name. */
+  private static final Pattern DOMAIN_FRAGMENT =
+      Pattern.compile("~\\{\\s*(?!kernel/)([A-Za-z][\\w/-]*)");
 
   private static final JavaClasses MAIN =
       new ClassFileImporter()
@@ -86,6 +99,40 @@ class KernelDomainReachTest {
 
     assertThat(reaches(planted, BASE + ".architecture"))
         .containsExactly("architecture.KernelDomainReachTest -> identity.model.UserDto");
+  }
+
+  @Test
+  void aKernelTemplateNamesNoFragmentOfADomain() throws IOException {
+    Set<String> reaches = new TreeSet<>();
+    try (Stream<Path> tree = Files.walk(TEMPLATES.resolve("kernel"))) {
+      List<Path> templates = tree.filter(path -> path.toString().endsWith(".html")).toList();
+      assertThat(templates).as("kernel templates").isNotEmpty();
+      for (Path template : templates) {
+        String name = TEMPLATES.relativize(template).toString().replace('\\', '/');
+        domainFragments(Files.readString(template, StandardCharsets.UTF_8))
+            .forEach(fragment -> reaches.add(name + " -> " + fragment));
+      }
+    }
+
+    assertThat(reaches)
+        .as("kernel templates naming a domain's fragment; let the domain register a HeaderSlot")
+        .isEmpty();
+  }
+
+  @Test
+  void theTemplateRuleCatchesAPlantedReach() {
+    assertThat(
+            domainFragments(
+                """
+                <i th:replace="~{kernel/fragments/toast :: toast}"></i>
+                <i th:replace="~{::title}"></i>
+                <i th:replace="~{ bank/fragments/planted :: part(~{::body})}"></i>
+                """))
+        .containsExactly("bank/fragments/planted");
+  }
+
+  private static List<String> domainFragments(String template) {
+    return DOMAIN_FRAGMENT.matcher(template).results().map(found -> found.group(1)).toList();
   }
 
   /**

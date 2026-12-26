@@ -124,7 +124,7 @@ class ModuleScriptsTest {
 
   @Test
   void everyPageMapsTheModulesItsOwnTemplateLinksAndTheirImports() throws IOException {
-    ModuleImportMap map = new ModuleImportMap(path -> path);
+    ModuleImportMap map = new ModuleImportMap(path -> path, List.of());
     List<String> offenders = new ArrayList<>();
     int pages = 0;
     try (Stream<Path> tree = Files.walk(TEMPLATES)) {

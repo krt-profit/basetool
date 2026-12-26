@@ -55,10 +55,7 @@
             </div>
             <script type="module" th:src="@{/js/notification/notifications.js}" th:attr="nonce=${cspNonce}"></script>
         </th:block>
-    </nav>
-    <th:block th:if="${flightTopic != null}">
-        <th:block th:replace="~{traderoute/fragments/flight-bar :: flightBar}" />
-    </th:block>
+    </nav><th:block th:with="slotsHtml=${@headerSlots.draw(#ctx)}" th:utext="${slotsHtml}"></th:block>
 </header>
 </body>
 </html>

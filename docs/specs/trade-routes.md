@@ -3615,6 +3615,8 @@ a reconnect; it hears the member's room while a flight runs.
 - [x] Ending the flight on another device removes the bar in place.
   *`flight-start.test.mjs`.*
 
+**Enforced by (the header):** `TradeRoutePageRenderTest` · **Code:** `FlightBarSlot`
+
 #### REQ-TRADE-162 — The mission tab shows a running and the last mission flight
 
 - The expanded plan of a mission route shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte"

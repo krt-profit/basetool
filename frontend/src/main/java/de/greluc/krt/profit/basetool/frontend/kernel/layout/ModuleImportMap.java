@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -48,9 +49,9 @@ import org.springframework.web.servlet.resource.ResourceUrlProvider;
  * import} specifier is part of its source and cannot carry the hash. The map rewrites each
  * specifier to the hashed URL the template links would produce, so a changed module is a new URL
  * and a stale cached copy can never be loaded. The modules a page needs are found by scanning its
- * template (and the fragments it includes) for {@code type="module"} scripts, then following the
- * static {@code import} and {@code export ... from} statements of each, and the one {@code
- * import()} a module may hold (ADR-0484).
+ * template, the fragments it includes and the {@link HeaderSlots} for {@code type="module"}
+ * scripts, then following the static {@code import} and {@code export ... from} statements of each,
+ * and the one {@code import()} a module may hold (ADR-0484).
  */
 @Slf4j
 @Component("moduleImportMap")
@@ -88,6 +89,9 @@ public class ModuleImportMap {
   /** Looks up the content-hashed URL of an asset path, or {@code null} when none is served. */
   private final Function<String, String> versioner;
 
+  /** The templates of the {@link HeaderSlots}, which no template names. */
+  private final List<String> slotTemplates;
+
   /** The rendered map of each view, computed once. */
   private final Map<String, String> byView = new ConcurrentHashMap<>();
 
@@ -98,10 +102,12 @@ public class ModuleImportMap {
    * Creates the map renderer over the application's own resource chain.
    *
    * @param resourceUrlProvider the provider whose hashed URLs the template links use
+   * @param headerSlots the slots of the page header, whose scripts every page may link
    */
   @Autowired
-  public ModuleImportMap(@NotNull ResourceUrlProvider resourceUrlProvider) {
-    this(resourceUrlProvider::getForLookupPath);
+  public ModuleImportMap(
+      @NotNull ResourceUrlProvider resourceUrlProvider, @NotNull HeaderSlots headerSlots) {
+    this(resourceUrlProvider::getForLookupPath, headerSlots.templates());
   }
 
   /**
@@ -118,19 +124,21 @@ public class ModuleImportMap {
   }
 
   /**
-   * The asset paths of the {@code type="module"} scripts a view's template tree links.
+   * The asset paths of the {@code type="module"} scripts a view's template tree and the header
+   * slots link.
    *
    * @param view the page's top-level template name
    * @return the entry module paths in document order, layout scripts first
    */
   public @NotNull Set<String> entryModules(@NotNull String view) {
-    Set<String> entries = new LinkedHashSet<>();
-    Set<String> visited = new LinkedHashSet<>();
     Deque<String> queue = new ArrayDeque<>();
     queue.add(LAYOUT_TEMPLATE);
+    queue.addAll(slotTemplates);
     if (!view.isEmpty()) {
       queue.add(view);
     }
+    Set<String> entries = new LinkedHashSet<>();
+    Set<String> visited = new LinkedHashSet<>();
     while (!queue.isEmpty()) {
       String template = queue.poll();
       if (!visited.add(template)) {

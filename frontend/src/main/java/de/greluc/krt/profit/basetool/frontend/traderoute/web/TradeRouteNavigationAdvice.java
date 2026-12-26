@@ -42,6 +42,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 @RequiredArgsConstructor
 public class TradeRouteNavigationAdvice {
 
+  /** The model attribute with the live-sync room of a member who may fly. */
+  static final String FLIGHT_TOPIC = "flightTopic";
+
   private final TradeRouteFeatureState featureState;
   private final FrontendAuthHelperService authHelper;
 
@@ -64,7 +67,7 @@ public class TradeRouteNavigationAdvice {
             && authHelper.isAuthenticated()
             && featureState.enabled();
     model.addAttribute("tradeRoutesEnabled", enabled);
-    model.addAttribute("flightTopic", enabled ? flightTopic(principal) : null);
+    model.addAttribute(FLIGHT_TOPIC, enabled ? flightTopic(principal) : null);
   }
 
   private @Nullable String flightTopic(@Nullable OidcUser principal) {

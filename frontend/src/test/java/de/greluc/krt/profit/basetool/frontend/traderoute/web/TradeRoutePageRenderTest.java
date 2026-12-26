@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -53,6 +54,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -106,6 +108,29 @@ class TradeRoutePageRenderTest {
         .contains("id=\"route-times-modal\"")
         .contains("krtRouteI18n")
         .doesNotContain("??");
+  }
+
+  @Test
+  void aMembersPageCarriesTheBarOfTheirFlightInItsHeader() throws Exception {
+    String page = pageOf("ROLE_KRT_MEMBER", "/impressum");
+
+    assertThat(header(page))
+        .containsOnlyOnce("<section id=\"flight-bar\"")
+        .contains("data-live-sync-topic=\"traderoutes:" + ROUTE + "\"")
+        .containsPattern("<script nonce=\"[^\"]+\">\\s*window\\.krtFlightBarI18n")
+        .containsPattern("src=\"/js/traderoute/flight-bar[^\"]*\\.js\" nonce=\"[^\"]+\"")
+        .contains("href=\"/trade-routes#flight\"")
+        .doesNotContain("??");
+    assertThat(page).contains("\"/js/traderoute/flight-store.js\":");
+  }
+
+  @Test
+  void aPageWithoutTheBarHasNoByteOfItInItsHeader() throws Exception {
+    switched(false);
+    assertThat(header(pageOf("ROLE_KRT_MEMBER", "/impressum"))).endsWith("</nav>\n</header>");
+
+    switched(true);
+    assertThat(header(pageOf("ROLE_GUEST", "/impressum"))).endsWith("</nav>\n</header>");
   }
 
   @Test
@@ -439,6 +464,25 @@ class TradeRoutePageRenderTest {
         900.0,
         BigDecimal.valueOf(4_000),
         OPENED);
+  }
+
+  private static String header(String page) {
+    int start = page.indexOf("<header>");
+    return page.substring(start, page.indexOf("</header>", start) + "</header>".length());
+  }
+
+  private String pageOf(String role, String path) throws Exception {
+    return mockMvc
+        .perform(
+            get(path)
+                .with(
+                    oidcLogin()
+                        .idToken(token -> token.subject(ROUTE.toString()))
+                        .authorities(new SimpleGrantedAuthority(role))))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private String page(String path) throws Exception {
