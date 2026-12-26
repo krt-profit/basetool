@@ -237,6 +237,75 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /**
+   * Opens a saved route on the starmap, measures beside it over a reload, goes back to it and
+   * closes it (REQ-TRADE-188, REQ-TRADE-191 to REQ-TRADE-193).
+   */
+  @Test
+  void aSavedRouteOpensOnTheStarmapAndComesBackWithTheHistory() {
+    String name = "E2E Map " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        save(page, name);
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
+        Locator row = page.locator("[data-testid='saved-route-row']").filter(named(name));
+        row.locator(".overflow-menu [aria-haspopup]").click();
+        row.locator("[data-testid='saved-route-map']").click();
+
+        Locator route = page.locator("[data-testid='starmap-route']");
+        Locator level = page.locator("#starmap-crumbs [aria-current]");
+        Locator measurement = page.locator("#starmap-measure");
+        Locator toggle = page.locator("#starmap-measure-toggle");
+        assertThat(route).containsText(name);
+        assertThat(route.locator("[data-map-route-stop]")).hasCount(2);
+        assertThat(level).containsText("E2E Trade System");
+
+        page.locator("#starmap-crumbs [data-map-level='']").click();
+        toggle.click();
+        assertThat(route).isHidden();
+        page.reload();
+        assertThat(measurement).isVisible();
+        assertThat(level).not().containsText("E2E Trade System");
+        toggle.click();
+        assertThat(route).isVisible();
+
+        route.locator("[data-map-route-stop]").first().click();
+        assertThat(page).hasURL(Pattern.compile("object="));
+        page.locator("[data-map-route-close]").click();
+        assertThat(route).isHidden();
+        assertThat(page).not().hasURL(Pattern.compile("savedRoute="));
+        page.goBack();
+        assertThat(route).isVisible();
+        assertThat(page).hasURL(Pattern.compile("savedRoute="));
+        assertThat(level).not().containsText("E2E Trade System");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-starmap");
+        throw failure;
+      }
+    }
+  }
+
+  /** Reports from the place details of the starmap in a dialog that fits a phone. */
+  @Test
+  void theReportDialogOfTheStarmapFitsAPhone() {
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/starmap?tab=trade&object=" + MINE);
+        page.locator("[data-map-report]").first().click();
+        assertThat(page.locator("#rating-report-modal")).isVisible();
+        assertThat(page.locator("[data-rating-pick]")).isVisible();
+        PageLayout.assertTidyAt(page, PHONE_HEIGHT, PHONE_WIDTH);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-report");
+        throw failure;
+      }
+    }
+  }
+
   /** Pulls a saved route into a mission, sees it in another tab and on the operation's page. */
   @Test
   void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
