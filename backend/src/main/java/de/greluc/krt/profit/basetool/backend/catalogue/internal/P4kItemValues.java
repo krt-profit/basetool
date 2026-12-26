@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
@@ -117,9 +118,7 @@ record P4kItemValues(
   @NotNull
   P4kItemValues orStored(@NotNull P4kItemDto item, @NotNull P4kItemValues stored) {
     return new P4kItemValues(
-        P4kLocalisedText.isUnreadable(item.name()) || !LIMITS.holds("p4k_name", name)
-            ? stored.name
-            : name,
+        isNameUntold(item) || !LIMITS.holds("p4k_name", name) ? stored.name : name,
         item.manufacturerGuid().keepsStored() ? stored.manufacturer : manufacturer,
         item.type().keepsStored() || !LIMITS.holds("p4k_type", type) ? stored.type : type,
         item.subType().keepsStored() || !LIMITS.holds("p4k_sub_type", subType)
@@ -129,6 +128,17 @@ record P4kItemValues(
         item.grade().keepsStored() ? stored.gradeRaw : gradeRaw,
         item.itemClass().keepsStored() ? stored.itemClass : itemClass,
         item.mass().keepsStored() ? stored.mass : mass);
+  }
+
+  /**
+   * Whether the catalogue names a text it cannot give or lists no definition that would name one.
+   *
+   * @param item the record
+   * @return {@code false} for a name and for a definition that leaves it out
+   */
+  private static boolean isNameUntold(@NotNull P4kItemDto item) {
+    return P4kLocalisedText.isUnreadable(item.name())
+        || (item.name() == null && item.type().gap() == P4kGap.UNKNOWN);
   }
 
   /**

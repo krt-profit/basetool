@@ -33,7 +33,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStandingR
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
@@ -115,11 +114,11 @@ final class P4kReducedReputation {
    */
   private final Map<String, P4kValueOrigin> earnedOrigins = new HashMap<>();
 
-  /** The faction reputations a gain names whose scope or release cannot be read. */
-  private final Set<String> unreadableEarners = new HashSet<>();
+  /** Why the scopes of a faction reputation a gain names are not known, by its GUID. */
+  private final Map<String, P4kGap> earnerGaps = new HashMap<>();
 
-  /** Whether a gain cannot be read far enough to name its faction reputation. */
-  private boolean unreadableGains;
+  /** Why a gain does not name its faction reputation, or {@code null} when each does. */
+  private @Nullable P4kGap gainsGap;
 
   /**
    * Takes one row.
@@ -254,11 +253,11 @@ final class P4kReducedReputation {
 
   /**
    * Records the scopes a contract grants reputation in, when the contract belongs to a released
-   * build; a gain without a faction or a scope is left out. Every gain naming a faction, released
-   * or not, adds its origin and that of the contract's release flags to the faction's earned-scope
-   * origin. A gain whose faction cannot be read may belong to any faction, so no faction's earned
-   * scopes are known; one whose scope or release cannot be read leaves those of its faction
-   * unknown.
+   * build; a gain the source gives no faction or no scope is left out. Every gain naming a faction,
+   * released or not, adds its origin and that of the contract's release flags to the faction's
+   * earned-scope origin. A gain that does not tell its faction may belong to any faction, so no
+   * faction's earned scopes are known; one that does not tell its scope or release leaves those of
+   * its faction unknown.
    *
    * @param row the contract's kept fields
    */
@@ -267,25 +266,31 @@ final class P4kReducedReputation {
     boolean releaseUnreadable = false;
     P4kValueOrigin flagsOrigin = P4kValueOrigin.UNENCRYPTED;
     for (String flag : UNRELEASED_FLAGS) {
-      releaseUnreadable |= isUnreadable(row.get(flag));
+      releaseUnreadable |= P4kReducedCells.isUnusable(row.get(flag), P4kReducedCells::bool);
       released &= !Boolean.TRUE.equals(P4kReducedCells.bool(row.get(flag)));
       flagsOrigin = flagsOrigin.and(flagOrigin(row, flag));
     }
     JsonNode gains = row.get(REPUTATION_GAINS);
-    unreadableGains |= isUnreadable(gains);
+    if (P4kReducedCells.isNoList(gains)) {
+      gainsGap = P4kGap.UNREADABLE;
+    }
     P4kValueOrigin listOrigin = P4kReducedCells.origin(gains).and(flagsOrigin);
     for (JsonNode cell : P4kReducedCells.elements(gains)) {
       JsonNode gain = P4kReducedCells.value(cell);
-      JsonNode factionCell = gain.get("factionReputationGuid");
-      String faction = P4kReducedCells.text(factionCell);
+      P4kSourced<String> named =
+          gain.isObject()
+              ? P4kReducedCells.sourcedGuid(gain.get("factionReputationGuid"))
+              : P4kSourced.missing(P4kGap.UNREADABLE);
+      String faction = named.value();
       if (faction == null) {
-        unreadableGains |= isUnreadable(cell) || isUnreadable(factionCell);
+        gainsGap = worse(gainsGap, named.gap());
         continue;
       }
-      JsonNode scopeCell = gain.get("scopeGuid");
-      String scope = P4kReducedCells.text(scopeCell);
-      if (releaseUnreadable || isUnreadable(scopeCell)) {
-        unreadableEarners.add(faction);
+      P4kSourced<String> granted = P4kReducedCells.sourcedGuid(gain.get("scopeGuid"));
+      String scope = granted.value();
+      P4kGap gap = worse(releaseUnreadable ? P4kGap.UNREADABLE : null, granted.gap());
+      if (gap != null) {
+        earnerGaps.merge(faction, gap, P4kReducedReputation::worse);
       }
       earnedOrigins.merge(
           faction, listOrigin.and(P4kReducedCells.strictest(cell)), P4kValueOrigin::and);
@@ -293,6 +298,22 @@ final class P4kReducedReputation {
         earnedScopes.computeIfAbsent(faction, _ -> new TreeSet<>()).add(scope);
       }
     }
+  }
+
+  /**
+   * Returns the gap that is reported of two.
+   *
+   * @param one a gap, or {@code null}
+   * @param other another gap, or {@code null}
+   * @return {@link P4kGap#UNREADABLE} when either is, else {@link P4kGap#UNKNOWN} when either is,
+   *     else {@code null}
+   */
+  @Nullable
+  private static P4kGap worse(@Nullable P4kGap one, @Nullable P4kGap other) {
+    if (one == P4kGap.UNREADABLE || other == P4kGap.UNREADABLE) {
+      return P4kGap.UNREADABLE;
+    }
+    return one == P4kGap.UNKNOWN || other == P4kGap.UNKNOWN ? P4kGap.UNKNOWN : null;
   }
 
   /**
@@ -358,29 +379,20 @@ final class P4kReducedReputation {
    *
    * @param guid the GUID of the faction reputation, or {@code null}
    * @return the scope GUIDs in their order, an empty list when no gain names the faction; {@link
-   *     P4kGap#UNREADABLE} when a gain that may name the faction cannot be read
+   *     P4kGap#UNREADABLE} when a gain that may name the faction cannot be read, {@link
+   *     P4kGap#UNKNOWN} when one lacks a field
    */
   @NotNull
   private P4kSourced<List<String>> earned(@Nullable String guid) {
-    if (unreadableGains || (guid != null && unreadableEarners.contains(guid))) {
-      return P4kSourced.missing(P4kGap.UNREADABLE);
+    P4kGap gap = worse(gainsGap, guid == null ? null : earnerGaps.get(guid));
+    if (gap != null) {
+      return P4kSourced.missing(gap);
     }
     return guid == null
         ? new P4kSourced<>(List.of(), P4kValueOrigin.ENCRYPTED)
         : new P4kSourced<>(
             List.copyOf(earnedScopes.getOrDefault(guid, Collections.emptyNavigableSet())),
             earnedOrigins.getOrDefault(guid, P4kValueOrigin.ENCRYPTED));
-  }
-
-  /**
-   * Whether the catalogue states a value for a node but cannot read it.
-   *
-   * @param node the node, or {@code null}
-   * @return {@code true} for a cell in an unreadable state
-   */
-  private static boolean isUnreadable(@Nullable JsonNode node) {
-    return P4kReducedCells.value(node).isMissingNode()
-        && P4kReducedCells.gap(node) == P4kGap.UNREADABLE;
   }
 
   /**
