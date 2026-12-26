@@ -238,6 +238,8 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("job_order_money_operation.selected_accountless_name", ACCOUNTLESS_NAME),
           Map.entry("job_order_money_recipient.accountless_name", ACCOUNTLESS_NAME),
           Map.entry("job_order_money_recipient.bank_account_id", BANK_ACCOUNT_OF_ATTEMPT),
+          Map.entry("loadout_share_report.loadout_id", INTERNAL_LINK),
+          Map.entry("loadout_value_report.ship_type_id", CATALOGUE_LINK),
           Map.entry("material_claim.participation_id", INTERNAL_LINK),
           Map.entry("material_exchange_offer.inventory_item_id", INTERNAL_LINK),
           Map.entry("material_exchange_offer.item_game_item_id", CATALOGUE_LINK),
@@ -251,8 +253,6 @@ class PersonalDataExportColumnCoverageTest {
               "mission_unit.note",
               "The organisers' text about the unit, which can name a person the scrubber cannot"
                   + " see (ADR-0185)."),
-          Map.entry(
-              "mission_unit.ship_id", "The ship assigned to the unit, possibly another member's."),
           Map.entry("notification.entity_id", INTERNAL_LINK),
           Map.entry("notification.org_unit_id", UNIT_ID),
           Map.entry("personal_blueprint.output_item_id", CATALOGUE_LINK),
