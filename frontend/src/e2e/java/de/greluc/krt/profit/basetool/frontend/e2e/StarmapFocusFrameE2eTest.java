@@ -81,6 +81,9 @@ class StarmapFocusFrameE2eTest {
       page.navigate(ORIGIN + "/");
 
       drag(page);
+      assertThat(page.evaluate("() => document.activeElement.id"))
+          .as("focused by the drag")
+          .isEqualTo("starmap-canvas");
       assertThat(page.evaluate(OUTLINE_STYLE)).as("after a drag with the mouse").isEqualTo("none");
 
       page.keyboard().press("Tab");

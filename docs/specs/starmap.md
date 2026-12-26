@@ -516,7 +516,7 @@ accepted this.
   selection and then goes one level up, plus and minus zoom. Buttons for one level up, zoom and reset
   stand on the map. In the overview the button for one level up stays in place and has no effect, which
   a screen reader hears.
-- The drawing shows its focus frame to the keyboard only, not after a tap or a drag.
+- The drawing shows its focus frame to the keyboard only; a tap or a drag does not bring it up.
 - `prefers-reduced-motion` replaces movements by a cut.
 
 **Acceptance**
