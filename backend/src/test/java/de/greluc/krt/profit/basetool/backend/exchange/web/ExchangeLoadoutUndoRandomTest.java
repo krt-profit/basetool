@@ -30,15 +30,17 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -122,16 +124,17 @@ class ExchangeLoadoutUndoRandomTest {
       Scenario atOnce = new Scenario(seed);
       runByRun.writesOfOneClient();
       atOnce.writesOfOneClient();
-      runByRun.undoEveryRun();
-      atOnce.undoAtOnce();
-      if (!Objects.equals(runByRun.activeName(), atOnce.activeName())) {
+      Stream.of(runByRun.undoEveryRun(), atOnce.undoAtOnce())
+          .flatMap(Optional::stream)
+          .forEach(wrong::add);
+      if (!Objects.equals(runByRun.activeLoadout(), atOnce.activeLoadout())) {
         wrong.add(
             "seed %d%n  %s%n  run by run %s%n  at once    %s"
                 .formatted(
                     seed,
                     String.join("\n  ", runByRun.trace),
-                    runByRun.activeName(),
-                    atOnce.activeName()));
+                    runByRun.activeLoadout(),
+                    atOnce.activeLoadout()));
       }
     }
 
@@ -156,7 +159,10 @@ class ExchangeLoadoutUndoRandomTest {
     private final Random random;
     private final ExchangeLoadoutUndoScene scene;
     private final ExchangeLoadoutUndoModel model = new ExchangeLoadoutUndoModel(stage.type);
-    private final Map<Loadout, UUID> ids = new HashMap<>();
+
+    /** The stored id of each loadout, in the order they were created. */
+    private final Map<Loadout, UUID> ids = new LinkedHashMap<>();
+
     private final List<Instant> starts = new ArrayList<>();
 
     /** The client of each run. */
@@ -230,14 +236,28 @@ class ExchangeLoadoutUndoRandomTest {
       }
     }
 
-    private void undoEveryRun() {
+    /**
+     * Undoes the last run, then the one before, and so on.
+     *
+     * @return where it first differs from the model
+     */
+    private @NotNull Optional<String> undoEveryRun() {
       for (int run = starts.size() - 1; run >= 0; run--) {
-        scene.undo(starts.get(run));
+        String difference = undo(Actor.CLIENT, run);
+        if (difference != null) {
+          return Optional.of(difference);
+        }
       }
+      return Optional.empty();
     }
 
-    private void undoAtOnce() {
-      scene.undo(starts.getFirst());
+    /**
+     * Undoes all runs together.
+     *
+     * @return where it differs from the model
+     */
+    private @NotNull Optional<String> undoAtOnce() {
+      return Optional.ofNullable(undo(Actor.CLIENT, 0));
     }
 
     private void memberWrites(int count) throws Exception {
@@ -350,9 +370,10 @@ class ExchangeLoadoutUndoRandomTest {
       Map<String, UUID> stored = scene.loadouts();
       String wanted = describe(expected, names(model), nameOf(model.active()));
       String found = describe(result, new TreeSet<>(stored.keySet()), activeName());
-      if (!wanted.equals(found)) {
-        return "seed %d%n  %s%n  expected %s%n  found    %s"
-            .formatted(seed, String.join("\n  ", trace), wanted, found);
+      List<String> misplaced = misplacedNames(stored);
+      if (!wanted.equals(found) || !misplaced.isEmpty()) {
+        return "seed %d%n  %s%n  expected %s%n  found    %s%n  names on another loadout %s"
+            .formatted(seed, String.join("\n  ", trace), wanted, found, misplaced);
       }
       model.stored().forEach(loadout -> ids.put(loadout, stored.get(loadout.name())));
       expected.reasons().forEach(reason -> outcomes.merge(reason, 1, Integer::sum));
@@ -360,6 +381,21 @@ class ExchangeLoadoutUndoRandomTest {
         outcomes.merge(RESTORED, 1, Integer::sum);
       }
       return null;
+    }
+
+    /**
+     * Lists the names that another loadout has than the one the model gives them to. A loadout the
+     * undo brought back has a new id and is left out.
+     *
+     * @param stored the id of each stored loadout by its name
+     * @return the names
+     */
+    private @NotNull List<String> misplacedNames(@NotNull Map<String, UUID> stored) {
+      return model.stored().stream()
+          .filter(ids::containsKey)
+          .filter(loadout -> !ids.get(loadout).equals(stored.get(loadout.name())))
+          .map(Loadout::name)
+          .toList();
     }
 
     private @NotNull Expected undone(
@@ -383,6 +419,22 @@ class ExchangeLoadoutUndoRandomTest {
           .map(Map.Entry::getKey)
           .findFirst()
           .orElse(null);
+    }
+
+    /**
+     * Tells which loadout is active by its place among all that were created. Its name does not
+     * tell it: undone run by run, a loadout can keep a name that one undo of all runs takes back.
+     *
+     * @return the place, or {@code null} when none is active
+     */
+    private @Nullable Integer activeLoadout() {
+      UUID active = scene.active();
+      if (active == null) {
+        return null;
+      }
+      int place = List.copyOf(ids.values()).indexOf(active);
+      assertThat(place).as("the active loadout is one of the created").isNotNegative();
+      return place;
     }
 
     private <T> @NotNull T pick(@NotNull List<T> from) {

@@ -316,7 +316,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] Random writes of a member and two clients, retypes included, and random undos of the member and an
   administrator end as a model of these rules says. *`ExchangeLoadoutUndoRandomTest`*
 - [x] Without a write of the member after the first run, a loadout the undo brings back and a second retype,
-  the mark ends the same whether the runs are undone one by one or at once. *`ExchangeLoadoutUndoRandomTest`*
+  the mark ends on the same loadout whether the runs are undone one by one or at once.
+  *`ExchangeLoadoutUndoRandomTest`*
 - [ ] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
   only the client shared goes.
 - [x] An undo waits for the lowest ship or loaner before it locks a higher one.
