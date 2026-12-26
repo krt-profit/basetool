@@ -24,6 +24,7 @@ import { RouteHistory } from '/js/traderoute/route-history.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { jobStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { sameDraft } from '/js/traderoute/route-request.js';
+import { dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
 import { renewalDeviations, withoutBase } from '/js/traderoute/route-renewal.js';
 import {
@@ -250,13 +251,14 @@ export class RouteEditor {
     }
 
     /**
-     * Does what an edit button asks for.
+     * Does what an edit button asks for, in place of what the page waits to open.
      *
      * @param {string} action the action
      * @param {{ stop?: string, commodity?: string, side?: string }} [about] the position of its stop,
      *     and the commodity and what the route does with it, for an action that is about them
      */
     act(action, { stop, commodity, side } = {}) {
+        dropWish();
         const index = Number(stop);
         /** @type {TradeAtStop} */
         const trade = {
@@ -508,12 +510,16 @@ export class RouteEditor {
 
     /**
      * Plans the cargo of the shown stops anew without the job of the route, which cannot be read any
-     * more (REQ-TRADE-050). A running edit does that itself and is not given up.
+     * more (REQ-TRADE-050). A running edit of the shown route does that itself, and one of another
+     * route is not given up for it.
      *
      * @returns {Promise<boolean>} settles once it ended: whether it became a step
+     * @throws {ReadFailure} while another route is edited
      */
-    renew() {
-        if (this.pending) return this.pending.ended;
+    async renew() {
+        const { pending } = this;
+        if (pending?.tab === this.work.shown) return pending.ended;
+        if (pending) throw new ReadFailure(routeText('edit.otherRoute'));
         return this.run({ what: 'renewed' }, withoutBase(this.state()), {
             before: this.route(),
             again: () => this.renew(),

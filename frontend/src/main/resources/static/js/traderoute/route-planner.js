@@ -236,6 +236,7 @@ export class RoutePlanner {
 
     /** Plans the cargo of the shown stops anew for the request of the form (REQ-TRADE-062). */
     replanRequest() {
+        dropWish();
         if (this.showGap()) return;
         this.editor.ask({
             request: structuredClone(this.work.draft),
@@ -290,10 +291,7 @@ export class RoutePlanner {
         if (action === 'share') this.ports.share(this.view);
         if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
-        if (action === 'optimise') {
-            dropWish();
-            this.editor.act(action);
-        }
+        if (action === 'optimise') this.editor.act(action);
     }
 
     /**

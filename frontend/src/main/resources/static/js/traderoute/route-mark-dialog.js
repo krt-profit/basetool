@@ -22,7 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { askLast } from '/js/traderoute/last-wish.js';
+import { askLast, tellFailure } from '/js/traderoute/last-wish.js';
 import { openDialog } from '/js/traderoute/own-dialog.js';
 import { availabilityOf } from '/js/traderoute/rating-objects.js';
 import { sendReports } from '/js/traderoute/rating-report.js';
@@ -77,7 +77,7 @@ export class MarkDialog {
                 if (refusal.code === JOB_EXPIRED) {
                     // Without the plan of the route the ways would count its holds as empty.
                     krtModal.close(OTHER_WAY);
-                    void editor.renew();
+                    void editor.renew().catch(tellFailure);
                     return;
                 }
                 this.showStatus(refusalStatus(refusal, editor.choices.limits.shortSearchStops));

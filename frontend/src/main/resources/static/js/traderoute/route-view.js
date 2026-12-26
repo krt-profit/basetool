@@ -26,7 +26,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { askLast, dropWish } from '/js/traderoute/last-wish.js';
+import { askLast, dropWish, ReadFailure, tellFailure } from '/js/traderoute/last-wish.js';
 import { contentOf } from '/js/traderoute/route-content.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
@@ -69,6 +69,24 @@ const TICK = 1_000;
  */
 
 /**
+ * What showed when a press came.
+ *
+ * @typedef {object} Pressed
+ * @property {StorableRoute} shown the route with what it holds
+ * @property {string | undefined} jobId the job of the result
+ * @property {number} tab the position of the route in the result
+ * @property {PromiseWithResolvers<boolean>} ended the end of the job that was asked for last
+ */
+
+/**
+ * Planning the cargo of a route anew whose job expired.
+ *
+ * @typedef {object} Renewal
+ * @property {string} key the name of that route
+ * @property {Promise<boolean>} found whether a newly planned one shows
+ */
+
+/**
  * What the view works with.
  *
  * @typedef {object} ViewPorts
@@ -105,8 +123,7 @@ export class RouteView {
         this.again = /** @type {() => unknown} */ (() => ports.restart?.());
         /** Settles once the job that was asked for last ended: whether it found a route. */
         this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
-        /** The renewal that runs, which finds out whether it found a route. */
-        this.renewal = /** @type {Promise<boolean> | null} */ (null);
+        this.renewal = /** @type {Renewal | null} */ (null);
         /**
          * Draws the result, after a press on it ended: a control that is replaced under the pointer
          * hears no click (REQ-FE-038).
@@ -147,9 +164,7 @@ export class RouteView {
             const { routeTab, routeAction, routeEdit } = button?.dataset ?? {};
             if (routeTab !== undefined) this.showTab(Number(routeTab));
             if (routeAction !== undefined) this.ports.onAction(routeAction);
-            if (routeEdit === undefined) return;
-            dropWish();
-            this.ports.editor?.act(routeEdit, button?.dataset);
+            if (routeEdit !== undefined) this.ports.editor?.act(routeEdit, button?.dataset);
         });
         result.addEventListener('keydown', (event) => this.moveTab(event));
     }
@@ -250,6 +265,7 @@ export class RouteView {
     /** Plans the cargo of the shown route anew on the current data (REQ-TRADE-008). */
     recheck() {
         if (this.routes().length === 0) return;
+        dropWish();
         if (this.ports.editor) this.ports.editor.ask({ what: 'checked' });
         else this.again();
     }
@@ -260,27 +276,47 @@ export class RouteView {
         return { route: this.shownRoute(), content: contentOf(job, index) };
     }
 
+    /** @returns {Pressed} what shows for a press that comes now */
+    pressed() {
+        const { job, shown: tab } = this.work;
+        return { shown: this.shownContent(), jobId: job?.id, tab, ended: this.ended };
+    }
+
+    /**
+     * Whether another route took the place of a pressed one. A page without an editor only plans the
+     * same route anew.
+     *
+     * @param {Pressed} pressed what showed
+     * @returns {boolean} true for another result and for another route of the same one
+     */
+    isReplaced({ jobId, tab }) {
+        const { job, shown } = this.work;
+        return Boolean(this.ports.editor) && (job?.id !== jobId || shown !== tab);
+    }
+
     /**
      * Makes sure that the shown route can be stored or shared by the dialog a press opens. The cargo
      * of one whose job expired is planned anew first, which shows its deviations (REQ-TRADE-050).
      *
      * @template [T=undefined]
-     * @param {Wish} wish what the press opens
+     * @param {Wish} wish what the press opens, which belongs to the shown route unless it says
+     *     otherwise
      * @param {() => Promise<T>} [readMore] reads what the dialog needs besides the route
      * @returns {Promise<(StorableRoute & { renewed: boolean, more: T }) | null>} the route, whether it
-     *     was planned anew and what the dialog needs, or null when that failed or the page took
-     *     another press or another route meanwhile
+     *     was planned anew and what the dialog needs, or null when that failed, which the member was
+     *     told, or when the page took another press meanwhile
      */
     async storable(wish, readMore) {
-        const shown = this.shownContent();
-        const { ended } = this;
-        const read = await askLast(wish, () =>
+        const pressed = this.pressed();
+        const { shown } = pressed;
+        const ofRoute = { of: keyOf(shown.route), ...wish };
+        const read = await askLast(ofRoute, () =>
             Promise.all([isHeld(this.ports.fetch, shown.route.jobId), readMore?.()]),
         );
         if (!read) return null;
         const more = /** @type {T} */ (read[1]);
         if (read[0]) return { ...shown, renewed: false, more };
-        const isFresh = await askLast(wish, () => this.renewed(shown.route, ended));
+        const isFresh = await askLast(ofRoute, () => this.renewed(pressed));
         return isFresh ? { ...this.shownContent(), renewed: true, more } : null;
     }
 
@@ -292,34 +328,64 @@ export class RouteView {
      * @returns {Promise<StorableRoute | null>} the route, or null when nothing is to be written
      */
     async writable(isWanted = () => true) {
-        const shown = this.shownContent();
-        const { ended } = this;
+        const pressed = this.pressed();
+        const { shown } = pressed;
         const held = await isHeld(this.ports.fetch, shown.route.jobId);
         if (!isWanted()) return null;
         if (held) return shown;
-        await this.renewed(shown.route, ended);
+        if (this.isRenewable(shown.route)) await this.renewed(pressed).catch(tellFailure);
+        else tellFailure(new ReadFailure(routeText('route.changed')));
         return null;
     }
 
     /**
-     * Plans the cargo of a route anew whose job expired. Every press shares the renewal that runs, and
-     * a route that another one took the place of meanwhile needs none.
+     * Whether a route shows or is being planned anew.
      *
      * @param {ComputedRoute} route the route
-     * @param {PromiseWithResolvers<boolean>} ended the end of the last job when the press came
-     * @returns {Promise<boolean>} whether a route shows that was computed since the press
+     * @returns {boolean} false once another plan took its place
      */
-    async renewed(route, ended) {
-        if (!this.renewal && isShown(this.work, route)) {
-            if (this.ended !== ended) return false;
-            const { editor } = this.ports;
-            const renew = async () => (await (editor ? editor.renew() : this.again())) === true;
-            this.renewal = renew().finally(() => {
-                this.renewal = null;
-            });
+    isRenewable(route) {
+        return this.renewal?.key === keyOf(route) || isShown(this.work, route);
+    }
+
+    /**
+     * Plans the cargo of a pressed route anew whose job expired. Every press on the route shares its
+     * renewal, and one that a newer plan took the place of meanwhile needs none.
+     *
+     * @param {Pressed} pressed what showed
+     * @returns {Promise<boolean>} whether the route shows as it was planned since the press
+     * @throws {ReadFailure} when another route shows or is asked for, or while another one is edited
+     */
+    async renewed(pressed) {
+        const { route } = pressed.shown;
+        const key = keyOf(route);
+        let isFound = true;
+        if (this.renewal?.key !== key && isShown(this.work, route)) {
+            if (this.ended !== pressed.ended) throw new ReadFailure(routeText('route.changed'));
+            this.renew(key);
         }
-        const isFound = (await this.renewal) ?? true;
+        if (this.renewal?.key === key) isFound = await this.renewal.found;
+        if (this.isReplaced(pressed)) throw new ReadFailure(routeText('route.changed'));
         return isFound && this.routes().length > 0;
+    }
+
+    /**
+     * Starts the renewal of the shown route.
+     *
+     * @param {string} key the name of the route
+     */
+    renew(key) {
+        const { editor } = this.ports;
+        const plan = async () => {
+            try {
+                return (await (editor ? editor.renew() : this.again())) === true;
+            } finally {
+                if (this.renewal === renewal) this.renewal = null;
+            }
+        };
+        /** @type {Renewal} */
+        const renewal = { key, found: plan() };
+        this.renewal = renewal;
     }
 
     /**

@@ -2668,11 +2668,16 @@ in both message bundles. Phone means up to 768 px.
   optimieren" and "Aus dem Einsatz entfernen".
 - Besides the fleet table and the stop times the plan carries no edit control.
 - Of several plans, searches, dialogs or pages asked for while the page still reads, only the last one
-  opens, and that once; a dialog that needs no read and a removal count as the later press as well. A
-  plan or a search that was closed meanwhile starts no job and opens no dialog, and a read whose press
-  no longer counts fails without a message. Two presses on an expired route share one renewal. The
-  planner and the page of a stored route do the same. Writing back ("Aktualisieren", "Übernehmen") is
-  no such press: it runs beside them, but not once its plan was closed.
+  opens, and that once; a dialog that needs no read, an edit, another route of the result and a removal
+  count as the later press as well. A plan or a search that was closed meanwhile starts no job and opens
+  no dialog, and a read whose press no longer counts fails without a message. The planner and the page
+  of a stored route do the same.
+- A dialog stores the route that showed when it was asked for. When the job of that route expired, its
+  cargo is planned anew first; every press on this route shares that renewal, and none on another one
+  does. When another result took the place of the route by then, or another route of the result is being
+  computed, a message says so and nothing opens, whichever answer came first.
+- Writing back ("Aktualisieren", "Übernehmen") runs beside a waiting press, but not once its plan was
+  closed. An expired route that no longer shows is not written, and a message says so.
 - A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
   When the page itself stores a plan, what the plan does not hold (stop times beside an adopted
   search, a value typed meanwhile, the chosen fixed stops) stays an unsaved change of the new plan.
@@ -2686,6 +2691,8 @@ in both message bundles. Phone means up to 768 px.
 - [x] Storing the route of today or a fleet loses nothing the manager typed and did not store.
 - [x] Two presses before the page has read open one plan, one search or one dialog.
 - [x] However presses and answers follow each other, only the last press opens something, and once.
+- [x] The dialog stores the route the press meant, from a job that has not expired as far as the page
+  knows. Otherwise a message says why none opens.
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,
 `:frontend:testRouteLastPressJs`, `MissionRoutesTabRenderTest`
