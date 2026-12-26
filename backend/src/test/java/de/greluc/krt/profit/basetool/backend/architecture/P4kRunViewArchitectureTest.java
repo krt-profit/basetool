@@ -1,0 +1,220 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.architecture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tngtech.archunit.core.domain.AccessTarget;
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import de.greluc.krt.profit.basetool.backend.architecture.fixture.P4kRunViewFixtures;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A step of the P4K import reads what identifies a catalogue row through the run's view, because a
+ * preview writes nothing onto the row (REQ-P4K-007). The reads that go to the row all the same are
+ * listed with their reason, and the list only shrinks.
+ */
+class P4kRunViewArchitectureTest {
+
+  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+
+  private static final String STEPS = ModuleSubjects.BACKEND_PACKAGE + ".catalogue.internal";
+
+  /** The classes a run starts its steps from. */
+  private static final List<String> ENTRIES =
+      List.of(
+          "P4kReconcilers",
+          "P4kSweeper",
+          "P4kPledgeReconciler",
+          "P4kProductKeyReview",
+          "P4kConceptOverrideCheck");
+
+  /** The classes that own the view. */
+  private static final Set<String> OWNERS =
+      Set.of("P4kImportContext", "P4kPreviewKeys", "P4kRunRows", "P4kRunShips");
+
+  /** The getters of what identifies a row or puts it into a group. */
+  private static final Set<String> IDENTITY =
+      Set.of(
+          "getP4kUuid",
+          "getName",
+          "getClassName",
+          "getScwikiKey",
+          "getScwikiUuid",
+          "getExternalUuid",
+          "getAbbreviation",
+          "getShopKey",
+          "getCategory",
+          "getManufacturer",
+          "getOutputItem",
+          "displayName");
+
+  /** The list of the direct reads: class, entity with a called or a referenced getter, reason. */
+  private static final String LIST = "/architecture/p4k-run-view-reads.txt";
+
+  /** The length of the list, which a change may lower and not raise. */
+  private static final int LISTED = 129;
+
+  /** Why a step may read a row directly. */
+  private enum Reason {
+    /** A method reference that the view or the row writer calls with the run's values at hand. */
+    HANDED_TO_VIEW,
+    /** Rows of the kind are found by their GUID alone, and no later step reads the value stale. */
+    KIND_NEVER_MOVES,
+    /** The run has not written the row yet. */
+    BEFORE_WRITE,
+    /** Only an APPLY, after its own write, or an admin's action reads it. */
+    APPLY_ONLY
+  }
+
+  @Test
+  @DisplayName("the import's steps read a row's identity through the run's view or are listed")
+  void theStepsReadIdentityThroughTheRunsView() {
+    Map<String, Reason> listed = listed();
+    Set<String> steps =
+        ENTRIES.stream().map(name -> STEPS + "." + name).collect(Collectors.toUnmodifiableSet());
+    Set<String> reads = directReads(PRODUCTION, steps);
+
+    assertThat(reads).isNotEmpty();
+    assertThat(listed.keySet())
+        .as("the listed direct reads; read through P4kRunRows instead of adding one")
+        .containsExactlyInAnyOrderElementsOf(reads);
+    assertThat(listed).hasSize(LISTED);
+  }
+
+  @Test
+  @DisplayName("proof: a call and a method reference in a helper of a step are reported")
+  void aDirectReadBehindAStepIsReported() {
+    JavaClasses planted = P4kRunViewFixtures.imported();
+
+    assertThat(directReads(planted, Set.of(P4kRunViewFixtures.PlantedStep.class.getName())))
+        .containsExactlyInAnyOrder(
+            "P4kRunViewFixtures Material#getName", "P4kRunViewFixtures GameItem::getP4kUuid");
+  }
+
+  /**
+   * Finds the direct reads of the classes the given ones reach within their package.
+   *
+   * @param classes the imported classes
+   * @param entries the full names of the classes to start from
+   * @return one {@code "Class Entity#getter"} per top-level class and called getter, with {@code
+   *     ::} for a referenced one
+   */
+  @NotNull
+  private static Set<String> directReads(
+      @NotNull JavaClasses classes, @NotNull Set<String> entries) {
+    Set<String> reads = new TreeSet<>();
+    for (JavaClass step : reached(classes, entries)) {
+      String owner = topLevel(step).getSimpleName();
+      if (OWNERS.contains(owner)) {
+        continue;
+      }
+      step.getMethodCallsFromSelf()
+          .forEach(call -> identityRead(owner, call.getTarget(), "#").ifPresent(reads::add));
+      step.getMethodReferencesFromSelf()
+          .forEach(handed -> identityRead(owner, handed.getTarget(), "::").ifPresent(reads::add));
+    }
+    return reads;
+  }
+
+  @NotNull
+  private static Optional<String> identityRead(
+      @NotNull String owner,
+      @NotNull AccessTarget.CodeUnitAccessTarget target,
+      @NotNull String access) {
+    return IDENTITY.contains(target.getName())
+            && target.getOwner().isAssignableTo(P4kKeyedRow.class)
+        ? Optional.of(owner + " " + target.getOwner().getSimpleName() + access + target.getName())
+        : Optional.empty();
+  }
+
+  @NotNull
+  private static Set<JavaClass> reached(
+      @NotNull JavaClasses classes, @NotNull Set<String> entries) {
+    Set<JavaClass> reached = new HashSet<>();
+    Deque<JavaClass> open = new ArrayDeque<>();
+    classes.stream()
+        .filter(
+            type -> entries.contains(topLevel(type).getName()) || entries.contains(type.getName()))
+        .forEach(open::add);
+    while (!open.isEmpty()) {
+      JavaClass step = open.pop();
+      if (!reached.add(step)) {
+        continue;
+      }
+      step.getDirectDependenciesFromSelf().stream()
+          .map(Dependency::getTargetClass)
+          .map(JavaClass::getBaseComponentType)
+          .filter(target -> target.getPackageName().equals(step.getPackageName()))
+          .filter(target -> !target.isAssignableTo(P4kKeyedRow.class))
+          .forEach(target ->
+              classes.stream()
+                  .filter(type -> topLevel(type).equals(topLevel(target)))
+                  .forEach(open::add));
+    }
+    return reached;
+  }
+
+  @NotNull
+  private static JavaClass topLevel(@NotNull JavaClass type) {
+    JavaClass outer = type;
+    while (outer.getEnclosingClass().isPresent()) {
+      outer = outer.getEnclosingClass().get();
+    }
+    return outer;
+  }
+
+  @NotNull
+  private static Map<String, Reason> listed() {
+    try (InputStream in = P4kRunViewArchitectureTest.class.getResourceAsStream(LIST)) {
+      assertThat(in).isNotNull();
+      Map<String, Reason> listed = new TreeMap<>();
+      new String(in.readAllBytes(), StandardCharsets.UTF_8)
+          .lines()
+          .map(line -> line.split(" "))
+          .forEach(line -> {
+            assertThat(line).as(Arrays.toString(line)).hasSize(3);
+            assertThat(listed.put(line[0] + " " + line[1], Reason.valueOf(line[2]))).isNull();
+          });
+      return listed;
+    } catch (IOException e) {
+      throw new IllegalStateException("The list of direct reads cannot be read.", e);
+    }
+  }
+}

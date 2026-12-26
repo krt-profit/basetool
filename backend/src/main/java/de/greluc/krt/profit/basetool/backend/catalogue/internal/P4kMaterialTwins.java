@@ -243,27 +243,21 @@ class P4kMaterialTwins {
    * @param context the run
    */
   private void retire(@NotNull Twin twin, @NotNull P4kImportContext context) {
-    final Material row = twin.row();
-    final UUID wikiUuid = row.getScwikiUuid();
-    final String wikiKey = row.getScwikiKey();
-    final String wikiSlug = row.getScwikiSlug();
+    Material row = twin.row();
     retirement.delete(row, twin.survivor(), twin.record(), twin.rule(), context);
     if (twin.rule() != P4kLeftoverRule.WIKI_TWIN) {
       return;
     }
+    UUID wikiUuid = Objects.requireNonNull(row.getScwikiUuid());
     Material survivor = twin.survivor();
     context
         .getReport()
-        .changed(
-            P4kKind.COMMODITY,
-            twin.record(),
-            "scwiki_uuid",
-            null,
-            Objects.toString(wikiUuid, null));
+        .changed(P4kKind.COMMODITY, twin.record(), "scwiki_uuid", null, wikiUuid.toString());
+    context.getRows().handWikiUuid(survivor, wikiUuid);
     if (context.isApply()) {
       survivor.setScwikiUuid(wikiUuid);
-      survivor.setScwikiKey(wikiKey);
-      survivor.setScwikiSlug(wikiSlug);
+      survivor.setScwikiKey(row.getScwikiKey());
+      survivor.setScwikiSlug(row.getScwikiSlug());
       if (survivor.getSourceSystems() == MaterialSourceSystem.UEX_ONLY) {
         survivor.setSourceSystems(MaterialSourceSystem.BOTH);
       }

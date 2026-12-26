@@ -20,12 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,7 +53,7 @@ record P4kSweepVerdict(
       @NotNull P4kCatalogue catalogue,
       int unlisted,
       @NotNull P4kMassGuard guard) {
-    P4kSweepOutcome obstacle = obstacle(catalogue.records(kind), catalogue.head().isComplete(kind));
+    P4kSweepOutcome obstacle = obstacle(kind, catalogue.records(kind), catalogue.head());
     if (obstacle != null) {
       return new P4kSweepVerdict(obstacle, P4kMassGuard.Base.of(guard.live(kind)), false);
     }
@@ -69,29 +67,26 @@ record P4kSweepVerdict(
   /**
    * Tells why the catalogue's records of a kind do not tell which rows are gone.
    *
+   * @param kind the kind
    * @param records the kind's records
-   * @param complete whether the catalogue states the kind complete
+   * @param head the catalogue's head
    * @return the reason, or {@code null} when they name every record of the kind once
    */
   @Nullable
   private static P4kSweepOutcome obstacle(
-      @NotNull List<? extends P4kRecord> records, boolean complete) {
+      @NotNull P4kKind kind,
+      @NotNull List<? extends P4kRecord> records,
+      @NotNull P4kCatalogueHead head) {
     if (records.isEmpty()) {
       return P4kSweepOutcome.SKIPPED_EMPTY;
     }
-    if (!complete) {
+    if (!head.isComplete(kind)) {
       return P4kSweepOutcome.SKIPPED_PARTIAL;
     }
-    Set<UUID> seen = new HashSet<>();
-    boolean repeated = false;
-    for (P4kRecord record : records) {
-      UUID guid = record.parsedGuid();
-      if (guid == null) {
-        return P4kSweepOutcome.SKIPPED_PARTIAL;
-      }
-      repeated |= !seen.add(guid);
+    if (records.stream().anyMatch(record -> record.parsedGuid() == null)) {
+      return P4kSweepOutcome.SKIPPED_PARTIAL;
     }
-    return repeated ? P4kSweepOutcome.SKIPPED_DUPLICATE_GUID : null;
+    return head.repeatedRecords().containsKey(kind) ? P4kSweepOutcome.SKIPPED_DUPLICATE_GUID : null;
   }
 
   /**

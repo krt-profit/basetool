@@ -393,7 +393,11 @@ dataset the kind is built from is listed in `completeness` with the selection `a
 of `shipAndVehicleRoots` and the starmap placements of `boundStarmapObjects` are every row the
 import stores and count as `all`.
 
-The reader joins datasets by key; of several rows for one key, the first counts. Of a weapon's
+The reader joins datasets by key; of several rows for one key, the first counts. So the catalogue
+lists every GUID of a kind once, with its first record, before any step reads it, and a preview and
+its APPLY report its values once. The report counts the records left out in one `UNKNOWN_VALUE` row
+per kind: `class_name` names the catalogue field, `field` is `guid`, `old_value` the number and
+`new_value` `repeated`. A kind that repeats a GUID is not swept (REQ-P4K-011). Of a weapon's
 ammunition selections (`projections.weaponProjectileAmmoSelections`), the first primary one (`role`
 `primary`, or the type `declaredPrimary`) that names an ammunition counts, else the first that
 names one; the types `noAmmunition` and `noAdmittedOwnContainer` state that the weapon fires none.
@@ -417,6 +421,8 @@ than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fai
   per item the stat values and unstated stats recorded in `p4k/catalogue-reduced-live-stats.json`.
 - [x] An APPLY of the reduced LIVE export keeps a stored stat the export leaves unstated and
   stores the exosuit as a vehicle of the kind `EXOSUIT`.
+- [x] Of two records of one GUID, in every kind whose records carry one, a stored row takes the values
+  of the first, and the preview and the APPLY report each change once.
 - [x] A dataset listed with a restricted selection makes only the kinds built from it `partial`.
 - [x] An action node or a cost option that names a node on its own path is absent, and an action
   graph or a cost tree that expands past 4,096 nodes makes the catalogue unreadable.
@@ -900,7 +906,8 @@ name or name either, so the class-name and name steps, the kinds' rules and a bl
 name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
 (`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
 earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A preview keeps
-each manufacturer, item, ship and commodity it would create as an unsaved row for the rest of its run, so the
+each manufacturer, item, ship, commodity, resource group, blueprint category and blueprint it would
+create as an unsaved row for the rest of its run, and judges a group's parent by the links of its run, so the
 later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one, and every
 reference to a listed record, as a paint's ship, a perk's reward, a shop's item or a loadout's owner,
 resolves to it (`P4kRowIds`). The steps after the match read a row the same way: the pledge dataset
@@ -909,8 +916,23 @@ it does not see a ship twin the run merges, whose RSI identities count for the s
 counts neither that twin nor a row that moved to another GUID; the check of the concept overrides
 asks the sources as this run leaves them (`P4kRunShips`, `P4kKnownRows`); and the review of the
 materials without a resource group (REQ-P4K-025) names a material by the name the run gives it and
-leaves out one the run merges or hides. A row
-that two P4K GUIDs would claim, or a P4K GUID that
+leaves out one the run merges or hides. The starmap links, the storage places, the shops and the UEX
+factions are joined by the names, keys and links this run gives.
+
+A step reads what identifies a row (GUID, class name, name, SC Wiki key and UUID, abbreviation,
+resource group, category, manufacturer, output item) through the run's view: `P4kImportContext`,
+`P4kPreviewKeys`, `P4kRunRows` and `P4kRunShips`. The reads that still go to the row are listed in
+`backend/src/test/resources/architecture/p4k-run-view-reads.txt`, each with one reason: the getter is
+handed to the view (`HANDED_TO_VIEW`), rows of the kind are found by GUID alone (`KIND_NEVER_MOVES`),
+the run has not written the row yet (`BEFORE_WRITE`), or only an APPLY or an admin's action reads it
+(`APPLY_ONLY`). `P4kRunViewArchitectureTest` fails on a direct read outside the list, and the list
+only shrinks. `P4kRandomParityImportTest` guards what the list leaves open: it compares the preview
+with the APPLY over small random stores and catalogues, three catalogues in a row per seed.
+
+The name of a manufacturer, a ship type and a material is unique. A row takes a name another row
+gives up in the same run, and an APPLY writes the giving row first (`P4kReleasedNames`).
+
+A row that two P4K GUIDs would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
 merges. A ship record a stored ship type already stands for is covered instead and opens no case
@@ -952,17 +974,28 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
   name its item takes, as the APPLY does, and reports the same rows.
 - [x] A preview reports the perk list whose reward is an item it would create as changed, as the
   APPLY does.
+- [x] Of two new blueprints with one key, a preview adds the first and lists the other as a GUID
+  conflict, it adds two new resource groups with one class name both, and it adds a new blueprint,
+  category or group listed twice once, as the APPLY does. Of two groups naming each other as parent,
+  both link the first only.
 - [x] Over a catalogue with a changed manufacturer code, a ship twin, a departed twin, a moved GUID, a
   forced concept override and a pledge entry, a preview reports the rows of its APPLY with the same
   GUIDs, old and new values, and the same counts.
-- [x] A preview that would rename, merge or hide a material opens the resource-group cases of its APPLY.
+- [x] A preview that would rename, merge or hide a material opens the resource-group cases of its APPLY,
+  also for one that returns to the catalogue without a group.
+- [x] A preview names the resource, item and category of a blueprint as its run leaves them, and links a
+  new shop, a new storage place and a renamed faction as its APPLY does.
+- [x] Over random stores and catalogues with renamed, merged, new, dropped and repeated records, a
+  preview reports the rows of its APPLY.
+- [x] A row takes the name another row gives up in the same run.
 
 **Enforced by:** `P4kIdentityCleanupTest`, `P4kRowIdsTest`, `P4kGameFactionImportTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,
 `P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest`,
-`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest`, `P4kPreviewParityImportTest` ·
-**Code:** `P4kRowMatcher`, `P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRunShips`,
-`P4kKnownRows`, `P4kRowWriter`, `P4kItemParticipation`,
+`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest`, `P4kPreviewParityImportTest`,
+`P4kPlaceParityImportTest`, `P4kRandomParityImportTest`, `P4kRunViewArchitectureTest` ·
+**Code:** `P4kRowMatcher`, `P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRunRows`,
+`P4kRunShips`, `P4kReleasedNames`, `P4kKnownRows`, `P4kRowWriter`, `P4kItemParticipation`,
 `P4kMergeConflictRecorder` ·
 **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #3029
 
@@ -1699,7 +1732,9 @@ GUID of **another item this catalogue lists**: that row already belongs to its o
 neither take the found record nor make it a conflict. When both records carry the same English name,
 `type`, `subType` and `size` — a copy of an item such as `_tow`, `_LowPoly`, `invisible_…` — the row
 **covers** the record: it needs no row of its own and no case, and the report logs it `COVERED`
-(REQ-P4K-050). Any other such record is unmatched and follows the seeding rule (REQ-P4K-009). A row
+(REQ-P4K-050). Of several such rows the one with the smallest P4K GUID covers it, in a preview, in its
+APPLY and in the next run alike. Any other such record is unmatched and follows the seeding rule
+(REQ-P4K-009). A row
 holding a GUID the catalogue no longer lists stays a candidate.
 
 A row an earlier seeding created for one record ("Door Control", "Door", "Corpse") therefore no
@@ -1713,7 +1748,8 @@ longer turns every other record of that name into a `GUID_CONFLICT` case.
 - [x] An item the run creates covers the later copies of its record, and the preview counts neither
   those copies nor their blueprints as created.
 
-**Enforced by:** `P4kItemCaseRulesImportTest` · **Code:** `P4kItemCoverage`, `P4kRowMatcher` ·
+**Enforced by:** `P4kItemCaseRulesImportTest`, `P4kRowIndexTest` · **Code:** `P4kItemCoverage`,
+`P4kRowMatcher`, `P4kRowIndex` ·
 **ADR:** [ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md)
 
 ### REQ-P4K-055 — a stored item's P4K identity follows the record its own SC Wiki UUID or class name names
@@ -2579,7 +2615,11 @@ that this run does not retire, and a blueprint an earlier import linked. A run w
 is held back (REQ-P4K-011) retires none. A link once made therefore stays, also when the item later
 gets a blueprint of its own; the report then lists the conflict, whether the two differ or not. When
 several blueprints of covered items compete for an item without one, they must all be identical; a
-stored one is linked before a new one, then the one with the smallest GUID. The origin of the link is the strictest
+stored one is linked before a new one, one a GUID conflict holds for review (REQ-P4K-007) after all
+others, then the one with the smallest GUID. When the sweep retires the stored row of a GUID the
+catalogue no longer lists, an identical record that waits for the item gets the link in the same run;
+should an admin later give that stored row the new GUID, both are linked and the report lists the
+conflict. The origin of the link is the strictest
 one of the produced item's GUID and of the name, type, sub-type and size of both items
 (REQ-P4K-085).
 
@@ -4767,8 +4807,8 @@ REQ-P4K-006) leaves its case as it is, as does one that cannot read the item lis
 a shop it cannot link. A shop whose record has no `starmapObjectGuid` has no place
 to link by: it is one `UNMATCHED` row of the change report and opens no case (owner decision,
 2026-11-07), and a run closes such a shop's earlier case as `RESOLVED`. A link the run changes is a
-`CHANGED` row (`terminal_id`). The links are read as stored, so a preview links against the
-starmap links of the last APPLY.
+`CHANGED` row (`terminal_id`). A run links the shops against the starmap links and the places it has
+just made, and a preview does so without writing them.
 
 The link columns `shop.terminal_id` and `terminal_link_manual` are mapped read only and written
 only by `ShopRepository`'s statements. An admin sets (`SET`), clears (`CLEAR`) or hands back to the

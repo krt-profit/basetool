@@ -251,6 +251,12 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
       setter.accept(row, limits.fit(column, stated.apply(record)).value());
     }
 
+    private void copyMirrored(
+        @NotNull R record, @NotNull E row, @NotNull E target, @NotNull P4kColumnLimits limits) {
+      V held = outdated.test(record, row) ? null : stored.apply(row);
+      setter.accept(target, limits.fit(column, stated.apply(record)).after(held));
+    }
+
     private boolean isUnreadable(@NotNull R record, @NotNull P4kColumnLimits limits) {
       return limits.fit(column, stated.apply(record)).gap() == P4kGap.UNREADABLE;
     }
@@ -340,6 +346,19 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
   void copy(@NotNull R record, @NotNull E row) {
     P4kColumnLimits limits = P4kColumnLimits.of(row.getClass());
     facts.forEach(fact -> fact.copy(record, row, limits));
+  }
+
+  /**
+   * Copies every fact a row holds once the record is mirrored onto it to another row, and leaves
+   * the row as it is.
+   *
+   * @param record the record
+   * @param row the stored row
+   * @param target the row that takes the facts
+   */
+  void copyMirrored(@NotNull R record, @NotNull E row, @NotNull E target) {
+    P4kColumnLimits limits = P4kColumnLimits.of(row.getClass());
+    facts.forEach(fact -> fact.copyMirrored(record, row, target, limits));
   }
 
   /**

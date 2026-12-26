@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,6 +70,10 @@ class P4kCoveredBlueprintImportTest {
 
   private static final UUID FIRST = UUID.fromString("0f000000-0000-4000-8000-0000000d0011");
   private static final UUID SECOND = UUID.fromString("0f000000-0000-4000-8000-0000000d0012");
+
+  /** The GUID {@link #FIRST} had in an earlier catalogue. */
+  private static final UUID FORMER = UUID.fromString("0f000000-0000-4000-8000-0000000d0010");
+
   private static final String FIRST_KEY = "BP_CRAFT_first_copy";
   private static final String SECOND_KEY = "BP_CRAFT_second_copy";
 
@@ -232,6 +237,35 @@ class P4kCoveredBlueprintImportTest {
   }
 
   @Test
+  void ofTwoIdenticalBlueprints_theOneHeldForReviewIsNotLinked() {
+    Blueprint former = wikiBlueprint(FIRST_KEY, null, null);
+    former.setP4kUuid(FORMER);
+    blueprints.saveAndFlush(former);
+
+    P4kImportResultDto result = applyLikeItsPreview(withTwoCopies());
+
+    assertThat(blueprints.findByP4kUuid(FIRST)).isEmpty();
+    assertThat(blueprints.findByP4kUuid(SECOND))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG));
+    assertThat(linesOf(result, FIRST_KEY)).anyMatch(line -> line.startsWith("REVIEW " + FIRST_KEY));
+  }
+
+  @Test
+  void aLinkedBlueprintHeldForReview_isNoRivalOfItself() {
+    applyLikeItsPreview(withCopy(SMG, COPY, FIRST, FIRST_KEY));
+    ObjectNode root = withCopy(SMG, COPY, SECOND, FIRST_KEY);
+    craftTime(root, SECOND);
+
+    P4kImportResultDto result = applyLikeItsPreview(root);
+
+    assertThat(blueprints.findByP4kUuid(FIRST))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG));
+    assertThat(blueprints.findByP4kUuid(SECOND)).isEmpty();
+    assertThat(linesOf(result, FIRST_KEY)).anyMatch(line -> line.startsWith("REVIEW " + FIRST_KEY));
+    assertThat(conflicts(result)).isEmpty();
+  }
+
+  @Test
   void aLinkedBlueprintBesideALaterOwnOne_keepsItsLink_andIsReported() {
     applyLikeItsPreview(withCopy(SMG, COPY, FIRST, FIRST_KEY));
     ObjectNode root = withCopy(SMG, COPY, FIRST, FIRST_KEY);
@@ -366,7 +400,8 @@ class P4kCoveredBlueprintImportTest {
    * @param output the item it produces, or {@code null}
    * @return the saved row
    */
-  private Blueprint wikiBlueprint(String key, UUID scwikiUuid, GameItem output) {
+  private Blueprint wikiBlueprint(
+      String key, @Nullable UUID scwikiUuid, @Nullable GameItem output) {
     Blueprint blueprint = new Blueprint();
     blueprint.setScwikiKey(key);
     blueprint.setScwikiUuid(scwikiUuid);

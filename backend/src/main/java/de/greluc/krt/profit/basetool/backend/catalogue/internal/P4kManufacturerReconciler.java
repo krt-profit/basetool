@@ -291,6 +291,7 @@ public class P4kManufacturerReconciler {
     if (context.isApply()) {
       attest(row, held);
     }
+    context.getReleasedNames().take(P4kKind.MANUFACTURER, name, manufacturerRepository::flush);
     Manufacturer created = context.isApply() ? manufacturerRepository.save(row) : row;
     context.claimManufacturerName(name, created.getId());
     context.manufacturerRows().add(created);
@@ -488,6 +489,7 @@ public class P4kManufacturerReconciler {
               P4kKind.MANUFACTURER, manufacturer, guid, P4kReviewReason.NAME_CONFLICT, row.getId());
       return;
     }
+    context.getReleasedNames().take(P4kKind.MANUFACTURER, name, manufacturerRepository::flush);
     writer.leadKey(P4kRowKey.NAME, "name", row, Manufacturer::getName, name, row::setName);
     context.claimManufacturerName(name, row.getId());
   }

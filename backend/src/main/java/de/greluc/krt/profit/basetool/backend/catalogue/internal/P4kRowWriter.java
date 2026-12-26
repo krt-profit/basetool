@@ -376,6 +376,9 @@ final class P4kRowWriter {
     if (P4kFields.leads(current, incoming)) {
       write(column, current, incoming, setter, Function.identity());
       context.writeKey(kind, row, key, incoming);
+      if (key == P4kRowKey.NAME && context.isApply()) {
+        context.getReleasedNames().release(kind, current);
+      }
     }
   }
 

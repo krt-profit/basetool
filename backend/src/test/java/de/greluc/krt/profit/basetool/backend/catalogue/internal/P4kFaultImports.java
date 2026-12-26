@@ -292,7 +292,7 @@ abstract class P4kFaultImports {
           .forEach(one -> unnamed.add(one + ": the report does not name it, " + named(one, own)));
       P4kFaultVerdict.doubt(cases, own, differences, doubts);
     }
-    failures.addAll(P4kFaultVerdict.forbidden(cases, own, differences));
+    failures.addAll(P4kFaultVerdict.forbidden(root, cases, own, differences));
     savepoint().rollBack();
     return failures;
   }

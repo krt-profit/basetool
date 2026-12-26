@@ -295,6 +295,7 @@ public class P4kImportService {
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context) {
     catalogue.head().unreadKeys().forEach(context.getReport()::unreadableKey);
+    catalogue.head().repeatedRecords().forEach(context.getReport()::repeatedRecords);
     return reconcilers.reconcile(
         catalogue,
         action ->

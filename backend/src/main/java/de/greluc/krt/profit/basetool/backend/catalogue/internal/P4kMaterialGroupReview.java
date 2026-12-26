@@ -52,10 +52,10 @@ public class P4kMaterialGroupReview {
   /** The reason this component owns. */
   private static final List<P4kReviewReason> REASONS = List.of(P4kReviewReason.NO_RESOURCE_GROUP);
 
-  /** The live materials whose category is none or an admin category. */
+  /** The materials an admin did not hide whose category is none or an admin category. */
   private static final String UNGROUPED =
       "SELECT m FROM Material m LEFT JOIN m.category c WHERE (c IS NULL OR c.p4kUuid IS NULL)"
-          + " AND m.p4kDeletedAt IS NULL AND m.p4kHiddenAt IS NULL";
+          + " AND m.p4kHiddenAt IS NULL";
 
   /** The admin categories no material references. */
   private static final String UNREFERENCED_ADMIN_CATEGORIES =
@@ -79,12 +79,15 @@ public class P4kMaterialGroupReview {
       @NotNull P4kCommodityReconciler.Outcome outcome, @NotNull P4kImportContext context) {
     Set<UUID> vanished =
         context.isApply() ? Set.of() : context.getReport().vanishedGuids(P4kKind.COMMODITY);
+    P4kRunRows rows = context.getRows();
     List<Ungrouped> ungrouped = new ArrayList<>();
     for (Material material : entityManager.createQuery(UNGROUPED, Material.class).getResultList()) {
-      UUID guid = material.getP4kUuid();
-      if (!outcome.grouped().contains(material.getId())
+      UUID guid = rows.p4kUuid(material);
+      if (!rows.isGrouped(material)
+          && !rows.isDeleted(material)
+          && !outcome.grouped().contains(material.getId())
           && outcome.known().contains(material.getId())
-          && staysLive(material, context)
+          && !rows.isLeaving(material)
           && (guid == null || !vanished.contains(guid))) {
         ungrouped.add(Ungrouped.of(material, context));
       }
@@ -140,18 +143,6 @@ public class P4kMaterialGroupReview {
     static Ungrouped of(@NotNull Material material, @NotNull P4kImportContext context) {
       return new Ungrouped(material.getId(), P4kMaterialRecord.of(material, context));
     }
-  }
-
-  /**
-   * Whether the run leaves a stored material live: it neither merged it away nor hid it.
-   *
-   * @param material the material
-   * @param context the run
-   * @return {@code false} for a material the run retires
-   */
-  private static boolean staysLive(@NotNull Material material, @NotNull P4kImportContext context) {
-    return !context.isMergedAway(P4kKind.COMMODITY, material.getId())
-        && !context.isRetired(P4kKind.COMMODITY, material.getId());
   }
 
   /**

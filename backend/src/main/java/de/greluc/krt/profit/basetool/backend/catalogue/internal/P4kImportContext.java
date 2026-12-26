@@ -144,10 +144,20 @@ public final class P4kImportContext {
    */
   private final P4kPreviewKeys previewKeys = new P4kPreviewKeys();
 
+  /** The names an APPLY took off its rows; empty in a preview. */
+  @Getter(AccessLevel.PACKAGE)
+  @NotNull
+  private final P4kReleasedNames releasedNames = new P4kReleasedNames();
+
   /** What the run gives the ship types besides their match keys. */
   @Getter(AccessLevel.PACKAGE)
   @NotNull
   private final P4kRunShips ships = new P4kRunShips(this);
+
+  /** What identifies the catalogue's rows within the run. */
+  @Getter(AccessLevel.PACKAGE)
+  @NotNull
+  private final P4kRunRows rows = new P4kRunRows(this);
 
   /** The rows the run merged into another, per kind. */
   private final Map<P4kKind, Set<UUID>> mergedAway = new EnumMap<>(P4kKind.class);

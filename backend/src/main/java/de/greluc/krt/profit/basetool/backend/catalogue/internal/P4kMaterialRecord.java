@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.Objects;
@@ -45,9 +44,7 @@ record P4kMaterialRecord(@NotNull String materialName) implements P4kRecord {
    */
   @NotNull
   static P4kMaterialRecord of(@NotNull Material material, @NotNull P4kImportContext context) {
-    return new P4kMaterialRecord(
-        Objects.requireNonNull(
-            context.key(P4kKind.COMMODITY, material, P4kRowKey.NAME, Material::getName)));
+    return new P4kMaterialRecord(Objects.requireNonNull(context.getRows().name(material)));
   }
 
   /**

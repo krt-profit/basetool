@@ -10,6 +10,8 @@
   refuse an incomplete one, and the held limit is 512,000,000 bytes.
 - **Amended:** 2026-12-19, Amendment 1: the same Build applies again only on the admin's override,
   and the admin page flags a preview of an applied or older Build (@greluc).
+- **Amended:** 2026-12-26, Amendment 2: a step reads a row's identity through the run's view, and an
+  architecture test holds the list of the reads that do not.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-001…010), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -102,6 +104,26 @@ the one in force. Decision 7 allowed that silently.
   like the mass-guard override.
 
 The requirement is REQ-P4K-107; REQ-P4K-004 keeps the refusal of an older Build.
+
+## Amendment 2 (2026-12-26) — a step reads a row's identity through the run's view
+
+A preview writes nothing, so a step that reads a row's GUID, name or group from the row sees the
+last APPLY instead of this run. Every such read goes through the run's view (`P4kImportContext`,
+`P4kPreviewKeys`, `P4kRunRows`, `P4kRunShips`).
+
+- `P4kRunViewArchitectureTest` fails the build on a direct read outside a fixed list. Each entry names
+  its reason, and the list only shrinks. It holds the reads that cannot differ between a preview and
+  its APPLY; moving them too would have touched about 40 classes without changing a result.
+- `P4kRandomParityImportTest` compares the preview with the APPLY over random stores and catalogues and
+  guards what the list leaves open.
+- The first record of a repeated GUID counts for every kind, decided once before the steps
+  (REQ-P4K-082).
+
+Running the APPLY in a transaction that is rolled back would need no view. It was left out: the
+preview would hold the APPLY's row locks for its whole length, and nothing of it, no event, metric or
+cache eviction, may leave the rolled-back run.
+
+The requirement is REQ-P4K-007.
 
 ## Consequences
 
