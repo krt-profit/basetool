@@ -68,6 +68,9 @@ function sourceOf(item) {
     return readFileSync(filename, 'utf8');
 }
 
+/** A documentation comment, whose `@import` names a type and loads nothing. */
+const DOC_COMMENT = /\/\*\*[\s\S]*?\*\//g;
+
 function contentsOf(view, readSource = sourceOf) {
     const seen = new Set();
     const pending = [view];
@@ -82,7 +85,9 @@ function contentsOf(view, readSource = sourceOf) {
             pending.push(...(fetchedFragments.get(item) ?? []));
             pending.push(
                 ...Array.from(
-                    source.matchAll(/(?:from\s*|import\s*)['"](\/js\/[^'"]+)['"]/g),
+                    source
+                        .replace(DOC_COMMENT, '')
+                        .matchAll(/(?:from\s*|import\s*)['"](\/js\/[^'"]+)['"]/g),
                     (match) => match[1],
                 ),
             );
@@ -126,6 +131,14 @@ const testContents = contentsOf('joborder/example', (item) => {
 });
 assert.ok(capabilities.pagePickers.test(testContents));
 assert.ok(capabilities.pageFocus.test(testContents));
+const typeImport = "/** @import { Choice } from '/js/joborder/choice.js' */\n";
+assert.equal(
+    contentsOf('/js/joborder/typed.js', (item) => {
+        assert.equal(item, '/js/joborder/typed.js', 'a type import loads nothing');
+        return typeImport;
+    }),
+    typeImport,
+);
 assert.ok(!capabilities.pageNumbers.test(testContents));
 assert.ok(
     !capabilities.pagePickers.test(
