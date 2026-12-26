@@ -39,13 +39,14 @@ class TradeRouteFeatureStateTest {
 
   @Test
   void oneAnswerServesSeveralPagesUntilAnAdminChangesTheSwitch() {
-    when(backend.state()).thenReturn(new TradeRouteStateResponse(true, 50));
+    when(backend.state()).thenReturn(new TradeRouteStateResponse(true, 50, 100));
 
     assertThat(state.enabled()).isTrue();
     assertThat(state.savedRouteLimit()).isEqualTo(50);
+    assertThat(state.flightHistoryLimit()).isEqualTo(100);
     verify(backend, times(1)).state();
 
-    when(backend.state()).thenReturn(new TradeRouteStateResponse(false, 50));
+    when(backend.state()).thenReturn(new TradeRouteStateResponse(false, 50, 100));
     assertThat(state.enabled()).isTrue();
     state.evict();
     assertThat(state.enabled()).isFalse();
@@ -57,7 +58,7 @@ class TradeRouteFeatureStateTest {
         .thenThrow(new BackendServiceException("down", null, 503))
         .thenThrow(new BackendServiceException("down", null, 503))
         .thenReturn(null)
-        .thenReturn(new TradeRouteStateResponse(true, 50));
+        .thenReturn(new TradeRouteStateResponse(true, 50, 100));
 
     assertThat(state.enabled()).isFalse();
     assertThatExceptionOfType(BackendServiceException.class).isThrownBy(state::isOn);

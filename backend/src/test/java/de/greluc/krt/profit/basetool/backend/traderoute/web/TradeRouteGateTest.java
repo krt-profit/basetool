@@ -92,7 +92,8 @@ class TradeRouteGateTest {
         .perform(get(STATE).with(as(MEMBER)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.enabled").value(false))
-        .andExpect(jsonPath("$.savedRouteLimit").value(50));
+        .andExpect(jsonPath("$.savedRouteLimit").value(50))
+        .andExpect(jsonPath("$.flightHistoryLimit").value(100));
     mockMvc
         .perform(get(SETTINGS).with(as(ADMIN)))
         .andExpect(status().isOk())

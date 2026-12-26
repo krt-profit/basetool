@@ -49,7 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class FlightEnding {
 
   /** How many ended flights a member keeps. */
-  static final int MOST_KEPT = 100;
+  public static final int MOST_KEPT = 100;
 
   private static final Comparator<FlownTrade> FLYING_ORDER =
       Comparator.<FlownTrade>comparingInt(job -> job.key().stop())

@@ -73,9 +73,6 @@ public class TradeRoutePageController {
   /** The tabs of the routes beside the first one. */
   private static final Set<String> FURTHER_TABS = Set.of(TAB_SHARED, TAB_UNIT, TAB_FLIGHTS);
 
-  /** How many ended flights the backend keeps for a member (REQ-TRADE-150). */
-  private static final int FLIGHT_HISTORY_LIMIT = 100;
-
   /** The tab with the member's saved routes, shown first. */
   static final String TAB_SAVED = "saved";
 
@@ -148,7 +145,7 @@ public class TradeRoutePageController {
     model.addAttribute("unitRouteTopics", topicsOf(listed, targets));
     model.addAttribute("sharedRoutes", routes.shared());
     model.addAttribute("endedFlights", flights.ended());
-    model.addAttribute("endedFlightLimit", FLIGHT_HISTORY_LIMIT);
+    model.addAttribute("endedFlightLimit", featureState.flightHistoryLimit());
     model.addAttribute("savedRouteLimit", featureState.savedRouteLimit());
     return "results".equalsIgnoreCase(fragment)
         ? "traderoute/routes :: routeLists"

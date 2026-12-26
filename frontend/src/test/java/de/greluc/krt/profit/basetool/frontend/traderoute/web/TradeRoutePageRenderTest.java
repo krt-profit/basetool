@@ -69,6 +69,7 @@ import org.springframework.web.context.WebApplicationContext;
 class TradeRoutePageRenderTest {
 
   private static final int LIMIT = 2;
+  private static final int FLIGHT_LIMIT = 40;
   private static final UUID ROUTE = UUID.fromString("00000000-0000-0000-0000-000000000001");
   private static final UUID UNIT = UUID.fromString("00000000-0000-0000-0000-00000000000a");
   private static final OrgUnitReferenceDto ALPHA =
@@ -161,7 +162,7 @@ class TradeRoutePageRenderTest {
     ended(List.of(endedFlight("FINISHED"), endedFlight("ABANDONED"), endedFlight("EXPIRED")));
 
     assertThat(page("/trade-routes/routes?tab=flights"))
-        .contains("3 von 100")
+        .contains("3 von " + FLIGHT_LIMIT)
         .contains("abgeschlossen", "abgebrochen an Stopp 2", "abgelaufen an Stopp 2")
         .contains("Einheitsroute", "geplant 1.000")
         .contains("href=\"/trade-routes?flown=" + ROUTE + "\"")
@@ -352,7 +353,7 @@ class TradeRoutePageRenderTest {
   private void switched(boolean on) {
     featureState.evict();
     when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
-        .thenReturn(new TradeRouteStateResponse(on, LIMIT));
+        .thenReturn(new TradeRouteStateResponse(on, LIMIT, FLIGHT_LIMIT));
   }
 
   private void stored(List<SavedRouteSummary> saved, List<SharedRouteSummary> shared) {

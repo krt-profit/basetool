@@ -381,7 +381,7 @@ class OperationPageControllerMvcTest {
     UUID opId = UUID.randomUUID();
     routeToolState.evict();
     when(backendApiClient.get("/api/v1/trade-routes/state", TradeRouteStateResponse.class))
-        .thenReturn(new TradeRouteStateResponse(on, 1));
+        .thenReturn(new TradeRouteStateResponse(on, 1, 1));
     stubDetailEndpoints(
         opId, new OperationDto(opId, "Op Haul", "ore", "PLANNED", null, 0L, null, null, null));
     String html =
