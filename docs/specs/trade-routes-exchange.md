@@ -172,7 +172,8 @@ The guiding rules:
 - Markers, warnings, statuses and reasons are enum codes; an unknown one reads `UNKNOWN`
   (REQ-XCH-026).
 - A time is whole seconds with `estimated` (and its reason codes) or `unknown` (with its reason
-  code); money is a JSON integer of whole aUEC.
+  code); money is a JSON integer of whole aUEC. The duration of a route counts the estimated drives
+  and holds of its ships as reasons as well (REQ-TRADE-016).
 - Names are short names: UEX terminal, system, commodity and category names; ship type and quantum
   drive names; places as in REQ-TXCH-006. No description, lore, German text or other game text
   (REQ-XCH-050, ADR-0344), beside the one exception of REQ-TXCH-006.
@@ -184,6 +185,8 @@ The guiding rules:
 
 - [x] Every family schema passes the field ratchet; an answer with an undeclared property is `502`.
   *`ExchangeFieldRatchetTest`, `ExchangeTradeRouteRouteTest`.*
+- [ ] The duration of a route is an estimate with its reason when a ship flies with a substitute drive
+  or a hold taken from its type. *`TradeRouteDurationTest`.*
 
 #### REQ-TXCH-006 — A place carries its English starmap name
 

@@ -74,7 +74,7 @@ class TradeRouteJobAnswers {
         job.vanished(),
         job.ahead(),
         job.improvements(),
-        result == null ? null : names.named(known -> result(result, known)));
+        result == null ? null : names.named(known -> result(result, job.ships(), known)));
   }
 
   /**
@@ -108,7 +108,9 @@ class TradeRouteJobAnswers {
 
   @NotNull
   private static ExchangeTradeRouteResultDto result(
-      @NotNull TradeRouteResult result, @NotNull TradeRouteNames known) {
+      @NotNull TradeRouteResult result,
+      @NotNull List<RouteJobShip> ships,
+      @NotNull TradeRouteNames known) {
     TradeRouteMapper mapper = new TradeRouteMapper(known);
     TradeRouteChoiceMapper choices = new TradeRouteChoiceMapper(known);
     TradeRouteCandidates candidates = result.candidates();
@@ -119,7 +121,7 @@ class TradeRouteJobAnswers {
         result.dataVersion(),
         result.dataAt(),
         IntStream.range(0, result.routes().size())
-            .mapToObj(index -> mapper.route(index, result.routes().get(index)))
+            .mapToObj(index -> mapper.route(index, result.routes().get(index), ships))
             .toList(),
         candidates == null ? null : choices.candidates(candidates),
         alternatives == null ? null : choices.alternatives(alternatives),

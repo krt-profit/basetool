@@ -195,8 +195,9 @@ filters simply leave no trade.
 - Money is an integer of whole aUEC, a time whole seconds, a distance whole metres.
 - `duration.seconds` is `null` when the duration is unknown; `estimated` marks one that rests on an
   estimate. `reasons` holds the codes for either: `ORBIT_DISTANCE`, `SURROUNDING_POSITION`,
-  `BODY_CENTRE`, `SURFACE_ARC`, `NO_DISTANCE`, `NO_PATH`, `NO_TUNNEL`, `DEFAULT_LOADING_VALUES`
-  and `MISSING_BOX_SIZES`.
+  `BODY_CENTRE`, `SURFACE_ARC`, `NO_DISTANCE`, `NO_PATH`, `NO_TUNNEL`, `DEFAULT_LOADING_VALUES`,
+  `MISSING_BOX_SIZES`, and for a ship `SUBSTITUTE_VALUES`, `STALE_LOADOUT_ENTRY` and
+  `EMPTY_LOADOUT_SLOT` (its quantum drive) and `CARGO_GRID_CAPACITY` (its hold).
 - `stops[].trades` tells what is bought and sold there; `lots` is the cargo plan, each lot from one
   stop to another. `scuPerShip` follows the order of the job's `ships`.
 - `stops[].loadingModes` tells how the ships load and unload there. `autoLoadFee` is what the

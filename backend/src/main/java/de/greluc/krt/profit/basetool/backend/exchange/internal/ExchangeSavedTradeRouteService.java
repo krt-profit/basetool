@@ -105,7 +105,7 @@ public class ExchangeSavedTradeRouteService {
             requests.shown(route.request()),
             TradeRouteJobAnswers.ships(route.ships()),
             TradeRouteRequestMapper.hasFrozenShips(route.request()),
-            new TradeRouteMapper(known).route(0, route.route())));
+            new TradeRouteMapper(known).route(0, route.route(), route.ships())));
   }
 
   /**
@@ -218,7 +218,7 @@ public class ExchangeSavedTradeRouteService {
         TradeRouteMapper.shipsByType(saved.ships()),
         !shown,
         shown ? TradeRouteMapper.auec(route.profit()) : null,
-        shown ? TradeRouteMapper.duration(route) : null,
+        shown ? TradeRouteMapper.duration(route, saved.ships()) : null,
         shown ? TradeRouteMapper.auecOrNull(route.profitPerHour()) : null);
   }
 

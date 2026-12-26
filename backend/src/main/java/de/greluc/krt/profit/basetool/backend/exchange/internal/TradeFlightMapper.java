@@ -77,7 +77,7 @@ final class TradeFlightMapper {
         request,
         TradeRouteRequestMapper.hasFrozenShips(flight.request()),
         TradeRouteJobAnswers.ships(flight.ships()),
-        routes.route(0, flight.route()),
+        routes.route(0, flight.route(), flight.ships()),
         flight.dataVersion(),
         dataAt,
         flight.pricesChanged(),
