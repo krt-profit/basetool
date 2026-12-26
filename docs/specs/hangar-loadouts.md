@@ -1051,7 +1051,7 @@ is never used again.
 
 - [x] A second report by the same member on the same share is refused while the first is open.
 - [x] A renamed loadout's report still shows the reported name, beside today's.
-- [x] No answer to the owner tells of a report.
+- [x] No answer to the owner but the data export tells of a report.
 - [x] A report and its closing beside an account's deletion or merge do not deadlock, and keep no name
   and no text of an account that is gone. One case remains: a merge moved the loadout while the report
   waited, and a second merge joins the new owner and the reporter at that moment. PostgreSQL then ends
