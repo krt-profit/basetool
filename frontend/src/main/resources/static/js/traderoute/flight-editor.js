@@ -55,9 +55,19 @@ const ROUTE_PROBLEM = 'TRADE_ROUTE_';
  * @property {string} what the text of the step
  * @property {Flight} before the flight as the member saw it
  * @property {(flight: Flight) => unknown} again asks for the same on another state of the flight
+ * @property {boolean} [lost] whether nobody knows if it was applied before the flight changed
  */
 
 /** @typedef {FlightEdit & { sent: OpenWrite }} RunningEdit an edit with what tells its end */
+
+/**
+ * Names what became of an edit that met a changed flight.
+ *
+ * @param {FlightEdit} edit the edit
+ * @returns {string} that it was not applied, or that nobody knows
+ */
+export const conflictText = ({ what, lost }) =>
+    routeText(`flight.conflict.${lost ? 'lost' : 'edit'}`, what);
 
 /**
  * What the editor works with.
@@ -155,7 +165,10 @@ export class FlightEditor {
         if (!marks) return null;
         const outcome = await this.write(() => this.store.mark(flight, marks));
         if (outcome?.reason === 'changed' || outcome?.reason === 'lost') {
-            this.refused = this.editOf(intent, flight, (now) => this.mark(intent, now));
+            this.refused = {
+                ...this.editOf(intent, flight, (now) => this.mark(intent, now)),
+                lost: outcome.reason === 'lost',
+            };
             this.ports.draw();
             return null;
         }
@@ -278,7 +291,7 @@ export class FlightEditor {
             }
             if (verdict === 'open') return false;
             if (!edit.sent.aim.arrives(this.store.flight)) {
-                return this.keep(edit, routeText('flight.not.lost'));
+                return this.keep({ ...edit, lost: true });
             }
             this.ports.failed(routeText('status.ABORTED'));
             return false;
@@ -325,16 +338,15 @@ export class FlightEditor {
     }
 
     /**
-     * Keeps an edit that was not applied, so the member can run it again or drop it. Without the view of
-     * the flight it only says so.
+     * Keeps an edit that met a changed flight, so the member can run it again or drop it. Without the view
+     * of the flight it only says so.
      *
      * @param {FlightEdit} edit the edit
-     * @param {string} [text] what it says then
      * @returns {false} as it was not applied
      */
-    keep(edit, text = routeText('flight.conflict.edit', edit.what)) {
+    keep(edit) {
         return this.deny(edit, () => {
-            if (this.left) this.ports.failed(text);
+            if (this.left) this.ports.failed(conflictText(edit));
             else this.refused = edit;
         });
     }

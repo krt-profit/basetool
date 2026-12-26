@@ -3592,11 +3592,16 @@ label is in both message bundles. Phone means up to 768 px.
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows
   as "Ein anderes Gerät"; the toast of REQ-TRADE-144 names it the same way.
+- **After a lost answer the banner claims nothing** about the edit or the marks: "Keine Bestätigung für:
+  …. Ob es noch gilt, siehst du am aktuellen Stand." stands where "Nicht ausgeführt: …" stands for an
+  edit the server refused.
 
 **Acceptance**
 
 - [x] A conflicting edit job shows the banner and leaves the flight unchanged.
   *`flight-edits.test.mjs`, `FlightEditApplyTest`.*
+- [x] An edit and marks whose answer got lost are not called "Nicht ausgeführt" when the flight changed.
+  *`flight-outage.test.mjs`.*
 - [x] "Erneut ausführen" keeps the stops another device added, and says when its own stop is gone.
   *`flight-seen.test.mjs`.*
 - [x] A step, a tick, a mark and the end of a flight are about what was drawn, whatever changed since.

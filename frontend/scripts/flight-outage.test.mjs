@@ -81,6 +81,9 @@ async function opened(state = flight(['a', 'b', 'c']), answers = {}, page = {}) 
     return { ...opening, net, toasts, tick };
 }
 
+/** What the banner about an edit that met a changed flight says. */
+const conflict = (page) => page.view().querySelector('[data-flight-conflict]').textContent;
+
 for (const [name, out] of Object.entries(OUTAGES)) {
     test(`a tick nobody confirmed stays unclear in the view: ${name}`, async () => {
         const page = await opened(undefined, { [TICK]: () => ({ status: 500 }) });
@@ -439,7 +442,23 @@ test('an edit without an answer that met a changed flight can run again', async 
     await page.press('[data-route-edit="remove"]');
     await page.settle();
     assert.ok(page.view().querySelector('[data-flight-act="again"]') !== null);
+    assert.match(conflict(page), /flight\.conflict\.lost/);
+    assert.doesNotMatch(conflict(page), /flight\.conflict\.edit/);
     assert.equal(barSays(page), '');
+});
+
+test('a lost edit that met a changed flight is told as unclear once the view is closed', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => {
+            page.document.getElementById('flight-layer').fire('close');
+            page.held.state = shortened(page.held.state, { route: flight(['a', 'x', 'c']).route });
+            return { status: 504 };
+        },
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    assert.match(page.toasts().at(-1), /^flight\.conflict\.lost/);
 });
 
 test('a question about the end is without effect once the flight ended', async () => {
@@ -647,7 +666,7 @@ test('marks whose answer got lost can be set again on a route that changed since
     );
     await page.press('[data-route-edit="unmark"]');
     await page.settle();
-    assert.ok(page.view().querySelector('[data-flight-conflict]') !== null);
+    assert.match(conflict(page), /flight\.conflict\.lost/);
 });
 
 test('the next flight in the open view shows the loading jobs of all its ships', async () => {

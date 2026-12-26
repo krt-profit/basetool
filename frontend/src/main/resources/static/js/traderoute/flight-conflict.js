@@ -17,10 +17,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The banner of an edit that was not applied because the flight changed meanwhile (REQ-TRADE-158). */
+/** The banner of an edit that met a flight which changed meanwhile (REQ-TRADE-158). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { deviceName } from '/js/traderoute/flight-device.js';
+import { conflictText } from '/js/traderoute/flight-editor.js';
 import { positionText } from '/js/traderoute/flight-head.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -61,18 +62,18 @@ export function changesOf(before, now) {
 /**
  * Renders the banner.
  *
- * @param {FlightEdit} edit the edit that was not applied
+ * @param {FlightEdit} edit the edit
  * @param {Flight} flight the flight as it is
  * @param {boolean} locked whether another write of the route is under way, which both buttons wait for
  * @returns {KrtHtml} what changed and where, the edit, and the ways to run it again or to drop it
  */
-export function conflictBanner({ what, before }, flight, locked) {
+export function conflictBanner(edit, flight, locked) {
     const lock = locked ? krtHtml` aria-disabled="true"` : '';
     return krtHtml`<section class="alert alert-danger flight-conflict" id="flight-conflict" role="alert" data-flight-conflict>
         <strong>${routeText('flight.conflict')}</strong>
         <p>${routeText('flight.conflict.by', deviceName(flight))}</p>
-        <ul>${changesOf(before, flight).map((text) => krtHtml`<li>${text}</li>`)}</ul>
-        <p>${routeText('flight.conflict.edit', what)}</p>
+        <ul>${changesOf(edit.before, flight).map((text) => krtHtml`<li>${text}</li>`)}</ul>
+        <p>${conflictText(edit)}</p>
         <div class="route-actions"><button type="button" class="btn btn-outline" data-flight-act="again"${lock}>${routeText(
             'flight.conflict.again',
         )}</button><button type="button" class="btn btn-ghost" data-flight-act="drop"${lock}>${routeText(
