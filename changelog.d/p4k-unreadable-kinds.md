@@ -29,7 +29,12 @@
 - **P4K-Import.** Hat ein Frachtgitter, seine Halterung am Schiff oder die Größe eines Containers
   einen unbrauchbaren Wert, bleiben die gespeicherten Frachtgitter und Containergrößen stehen, und der
   Bericht nennt das Feld. Bisher gingen Werte des Gitters ohne Hinweis verloren.
-- **P4K-Import.** Ein Item, dessen Angabe zur Spielbarkeit der Import nicht lesen kann, wird nicht mehr
-  ausgeblendet, sondern gemeldet.
+- **P4K-Import.** Ein Item, dessen Angabe zur Spielbarkeit der Import nicht lesen kann oder nicht kennt,
+  wird nicht mehr ausgeblendet, sondern gemeldet. Ist die Itemliste des Shops unlesbar, der es
+  verkauft, oder das Produkt des Blueprints, der es herstellt, bleibt es ebenfalls sichtbar.
+- **P4K-Import.** Solange eine Zutat eines Blueprints oder der Rohstofftyp eines Materials unlesbar ist,
+  löscht und blendet der Import keine Materialien mehr aus, die davon abhängen, und meldet die Stelle.
+- **P4K-Import.** Ein Wort, das der Import noch nicht kennt, etwa eine neue Art von Loadout, Frachtraum
+  oder Waffenmodus, entfernt keine gespeicherten Daten mehr, sondern steht im Bericht.
 - **P4K-Import.** Eine Korrektur mit einer unbekannten Zutaten-Art öffnet einen Prüffall, statt die
   Zutat stillschweigend wegzulassen.

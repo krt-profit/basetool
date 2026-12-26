@@ -41,8 +41,8 @@ import org.jetbrains.annotations.Nullable;
  * @param categoryGuid the GUID of the {@code blueprintCategories} entry
  * @param producedItemGuid the GUID of the item the blueprint produces
  * @param craftTimeSeconds the craft time of the first tier in seconds
- * @param ingredients the cost lines of the first tier, flattened; {@code null} when the file has
- *     none
+ * @param ingredients the cost lines of the first tier, flattened, or why the catalogue does not
+ *     tell all of them
  * @param tiers every tier in stored order; {@code null} when the file has none
  * @param defaultAvailable whether a player has the blueprint by default
  * @param dismantle the dismantle process and the tier the produced item returns
@@ -57,7 +57,7 @@ public record P4kBlueprintDto(
     @NotNull P4kSourced<String> categoryGuid,
     @NotNull P4kSourced<String> producedItemGuid,
     @NotNull P4kSourced<Integer> craftTimeSeconds,
-    @Nullable List<Ingredient> ingredients,
+    @NotNull P4kSourced<List<Ingredient>> ingredients,
     @Nullable List<Tier> tiers,
     @NotNull P4kSourced<Boolean> defaultAvailable,
     @NotNull P4kSourced<Dismantle> dismantle)

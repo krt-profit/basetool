@@ -168,9 +168,16 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   entry of a kind the import does not know is a part it cannot read.
 - **An unknown value of a closed value set reads as `null`** (a new `playability`, `itemClass`,
   `vehicleKind`, shop `kind`, …). For an item or a ship that means the review list (REQ-P4K-009),
-  never seeding. The change report counts the unknown values per field.
+  never seeding. The change report counts the unknown values per field. A word nobody knows is a
+  value nobody knows, not a value that is missing: it hides, removes and settles nothing. A stored
+  item, ship or commodity of an unknown `playability` is led like any other and never put aside as
+  `SEEDED_NOT_CREATABLE`; a facility of an unknown `kind` may be a cargo grid; a loadout of an unknown
+  `entityKind` names no owner; a link of an unknown `status` or `kind` is unreadable. Where a word tells
+  how to read the rest — the model of a combat base, the kind of an action node, an effect, a delta or
+  a damage, a resource, a unit, a magazine, an explosive or a mount's configuration — an unknown one is
+  a part the import cannot read, and what it would tell stays as it is stored.
 - **The reduced catalogue reads like its contract says:** a sourced cell whose `state` is not
-  `present` reads as `null`, a link whose `status` is not `present` as no link, a text id as the
+  `present` reads as `null`, a link whose `status` is `dangling` as no link, a text id as the
   text `texts.publicNames` or `texts.gameTexts` holds for it, and a dataset the import does not
   map is skipped unread.
 - **A cell nobody can read is no missing value.** `absent` and `null` say that the source states
@@ -180,10 +187,11 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   cell. A field its row lacks says nothing: the stored value stays, unreported, except the default
   mounts of an item, which are then reported as unreadable. **A value the import stores or shows and
   that has the wrong form is reported, whatever kind it is.** Unreported stay only what is stored
-  nowhere — the `recordPath` of any record but a starmap object, and the `ingredients` of a blueprint's
-  presentation, the containers of a shop and the `entityName` of a starmap object, which only help to
-  match — and a `null` entry in a list of links. An unreadable text that no record names has no record
-  to be reported with. A text whose parts are not all readable gives none of them. A title,
+  nowhere — the `recordPath` of any record but a starmap object, the containers of a shop and the
+  `entityName` of a starmap object, which only help to match — and a `null` entry in a list of links.
+  The name of a blueprint, its presentation's `ingredients` and the name and groups of a resource type
+  are reported although no column of their row holds them, because the materials follow from them.
+  An unreadable text that no record names has no record to be reported with. A text whose parts are not all readable gives none of them. A title,
   description, mission type or contractor of a contract stated as absent keeps the stored text too,
   unreported, since an absent text has no wrong form. A record whose name the catalogue cannot give is
   not created where a row needs one, a ship, an item or a manufacturer, and the report names the
@@ -219,13 +227,27 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   entry that is no object make an entry unreadable too. An entry that only lacks a field leaves the
   stored list as it is, unreported.
 - **A playability nobody can read hides nothing.** The import reports it and does not hide the item
-  (REQ-P4K-056): only a playability it can read tells that no player gets it.
+  (REQ-P4K-056): only a playability it knows tells that no player gets it. An item only a shop sells or
+  a blueprint produces stays visible too while that shop's `itemGuids` or that blueprint's
+  `producedItemGuid` cannot be read or its row lacks it: what is stored of the shop or the blueprint
+  then tells that somebody gets the item, the other shops and blueprints tell as usual. Where nothing
+  is stored yet, as on a first import, the unread list tells of no item. It is reported all the same,
+  and an item it might have named is only counted as unmatched: the import does not guess, creates
+  nothing for it and hides nothing, since there is no row to hide. The next run that can read the list
+  opens the item's case.
+- **What nobody can read joins no commodity to nothing.** While the ingredients of a blueprint, the
+  `subtypeGuid` or the `refinedSubtypeGuid` of a commodity or the name of a resource type cannot be
+  read, no seeded commodity is retired or deleted (REQ-P4K-076), no case that rests on a missing or a
+  single reference is opened or settled (REQ-P4K-026) and no material is hidden as unknown to the game
+  (REQ-P4K-075). A matched material stands in for the subtype its record does not tell. The report
+  names each of these values.
 - **A stat value of another form is unread.** An item's stats, facts and fire modes come from rows whose
   fields each have one form: a number, a whole number, a text, a flag, a list, an object or a link
   (`P4kReducedStatForms`). A value of another form, a plain `null` in place of a list's entry and a
   linked ammunition, resistance macro or node of a weapon's action the catalogue does not list leave
   every value of that source as it is stored, and the report names the field. A typed number that says it is not finite states no
-  value, and an entry whose cell states none is an empty place, as the free slot of a multi-tool.
+  value, and an entry whose cell states none is an empty place, as the free slot of a multi-tool. A
+  row that lacks one of the fields the import reads leaves its source as it is stored too, unreported.
 - **Not covered** are two cases p4kx rules out: a field missing altogether inside a nested value, which
   can read as a value the source leaves out, and a link to a manufacturer or a commodity whose own GUID
   cannot be read, which reads as a link to no record. Only a field missing from a row itself, or from an
@@ -281,7 +303,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 **Acceptance**
 
 - [x] A catalogue with an extra dataset and extra fields on every row imports like one without.
-- [x] An item whose `playability` is `"crew"` (unknown) is treated as `null` and counted.
+- [x] An item whose `playability` is `"crew"` (unknown) is not created, and the word is counted; a
+  stored seeded item or ship of such a playability stays visible and is led like any other.
 - [x] No reader of an old format remains (`P4kCatalogDto`, `P4kCatalogueReader`,
   `P4kCatalogueReaders`).
 - [x] A sourced cell whose `state` is not `present` reads as `null` even when it holds a value.
@@ -306,7 +329,11 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   with its own record and field, except for the places `P4kFaultVerdict` lists. Another usable value
   may only store itself or nothing, except in the columns listed there, which the import derives; a
   usable key of another record may change any row.
-- [x] An item whose `playability` cannot be read is reported and stays visible.
+- [x] An item whose `playability` cannot be read is reported and stays visible, and so does one that
+  only a shop with an unread `itemGuids` sells or a blueprint with an unread `producedItemGuid`
+  produces.
+- [x] A seeded commodity stays while an ingredient, a `subtypeGuid` or a `refinedSubtypeGuid` that
+  might name it cannot be read, and the report names the value.
 - [x] A correction of an unreadable entry, or of an unreadable field of one, is stored for the
   reputation gains and places of a contract, the enemies and friendly fire of a faction, a perk list, a
   blueprint pool, the tiers of a contract scenario, a standing rule and the items of a shop; with a
@@ -331,7 +358,8 @@ output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableValueImportTest`,
-`P4kUnreadableCellImportTest`, `P4kGeneratedFaultImportTest`, `P4kReducedEntryTest`,
+`P4kUnreadableCellImportTest`, `P4kGeneratedFaultImportTest`, `P4kGeneratedValueImportTest`,
+`P4kSeededItemRetirementImportTest`, `P4kReportedCellImportTest`, `P4kCommodityJoinTest`, `P4kReducedEntryTest`,
 `P4kReducedStatFormsTest`,
 `P4kColumnLimitsTest`, `P4kColumnLengthTest`, `P4kOverlongValueImportTest`,
 `P4kCorrectedGapImportTest`, `P4kCorrectionImportTest`, `P4kDraftTest`,
@@ -1698,7 +1726,7 @@ it. A preview reports the same outcome as the APPLY.
 
 An item an earlier seeding created (`source_systems = P4K`) whose record the seeding rule would
 now only count — not `player`, and neither sold in a shop nor produced by a blueprint
-(REQ-P4K-009) — is hidden by the next run (`p4k_hidden_at`, as an admin's hide would) instead of
+(REQ-P4K-009), as far as the catalogue tells (REQ-P4K-003) — is hidden by the next run (`p4k_hidden_at`, as an admin's hide would) instead of
 opening a `SEEDED_NOT_CREATABLE` case, unless a member row references it. The member references
 are asked through `GameItemReferenceParticipant`: stock entries and stock floors, job-order lines,
 supply needs and donations, purchasing deals, Materialbörse offers and requests, and personal and
@@ -2119,7 +2147,8 @@ blueprint ingredient (`resourceGuid`) or a `refinedSubtypeGuid`, both joined by 
 (REQ-P4K-024). Such a row is visible at once. A reference that joins several commodities creates
 none of them and opens the review case of REQ-P4K-024 instead; the packagings of one commodity join
 as that commodity's leading record (REQ-P4K-071).
-Every other unmatched commodity stays match-only and appears in the report's unmatched list.
+Every other unmatched commodity stays match-only and appears in the report's unmatched list. A
+reference nobody can read leaves the cases that rest on references as they are (REQ-P4K-003).
 
 **Acceptance**
 
@@ -2255,7 +2284,8 @@ meaningful group; an APPLY closes such an open case as `RESOLVED` (owner decisio
 A material only UEX lists (`source_systems = UEX_ONLY`) without a P4K GUID, a SC Wiki UUID and a
 `p4k_subtype_uuid`, that the game files do not know by name either (REQ-P4K-074), with neither a
 positive buy nor a positive sell price, is marked `material.sourceless_hidden_at` (V436) by an
-APPLY unless something references it. The member modules answer through the observer SPI
+APPLY unless something references it, but not while the name of a resource type cannot be read
+(REQ-P4K-003). The member modules answer through the observer SPI
 `MaterialReferenceParticipant`: stock entries and stock floors, job-order material lines,
 item-order material lines, handovers, claims and provision credits, supply needs and donations,
 purchasing deals, Materialbörse requests and refinery goods; the same SPI moves them when a
@@ -2307,7 +2337,8 @@ opening a `SEEDED_NOT_CREATABLE` case:
 - **No twin.** Otherwise the seeded row is hidden as an admin's hide would (REQ-P4K-016), as items
   are (REQ-P4K-056).
 
-A row a member references stays a case. The report logs a deletion as `MERGED name` (the seeded
+A row a member references stays a case, and every row stays while a value that might reference its
+record cannot be read (REQ-P4K-003). The report logs a deletion as `MERGED name` (the seeded
 name and the twin's), a hide as `CHANGED p4k_hidden_at` (with `CHANGED p4k_uuid` and `CHANGED name`
 for a hidden row that hands its identity over); a preview reports and writes nothing. Each
 retirement is an audit event `CATALOGUE_MATERIAL_LEFTOVER_RETIRED` on the seeded row (`rule`,
@@ -3752,7 +3783,7 @@ No other source lists these records, so every record with a GUID and a class nam
 GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row; one that
 cannot be read keeps the stored value (REQ-P4K-003). A faction reputation keeps its earned scopes
 while the scope or a release flag of a gain naming it cannot be read, every one while the faction of
-a gain cannot. The
+a gain cannot or a contract does not tell its gains. The
 display names and the perk text are game texts (REQ-P4K-033); a text the game does not localise
 keeps the stored one. The standings are written first, then the scopes, the contexts and the faction
 reputations; a link to a record the catalogue does not list is left out. A changed link is a

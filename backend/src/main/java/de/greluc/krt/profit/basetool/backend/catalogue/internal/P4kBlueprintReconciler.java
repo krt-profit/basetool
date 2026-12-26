@@ -58,6 +58,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class P4kBlueprintReconciler {
 
+  /** The catalogue field naming the resources a blueprint takes. */
+  private static final String INGREDIENTS = "ingredients";
+
   private final BlueprintRepository blueprintRepository;
   private final MaterialRepository materialRepository;
   private final P4kReviewCaseRepository reviewCaseRepository;
@@ -98,12 +101,16 @@ public class P4kBlueprintReconciler {
     P4kRecipeLinks links =
         new P4kRecipeLinks(
             context,
-            P4kCommodityJoin.of(catalogue, types),
+            P4kCommodityJoin.of(
+                catalogue, types, guid -> context.commodityRows().byP4kUuid(guid).orElse(null)),
             materialRepository,
             reviewCaseRepository);
     Map<UUID, P4kKeyedRow> items = context.stampedRows(P4kKind.ITEM);
     int resolved = 0;
     for (P4kBlueprintDto blueprint : catalogue.blueprints()) {
+      P4kImportReport report = context.getReport();
+      report.ifUnreadable(P4kKind.BLUEPRINT, blueprint, P4kReportColumns.NAME, blueprint.name());
+      report.ifUnreadable(P4kKind.BLUEPRINT, blueprint, INGREDIENTS, blueprint.ingredients());
       P4kBlueprintRecipeReader reader =
           new P4kBlueprintRecipeReader(blueprint, catalogue.crafting(), links, context);
       P4kRowMatcher.Match<Blueprint> match =

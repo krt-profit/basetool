@@ -64,8 +64,8 @@ class P4kShipVariants {
   private final EntityManager entityManager;
 
   /**
-   * Writes the variant groups of an APPLY; a preview writes nothing and reports what an APPLY would
-   * delete.
+   * Reports the bases nobody can read and writes the variant groups of an APPLY; a preview writes
+   * nothing and reports what an APPLY would delete.
    *
    * @param ships the catalogue's ships
    * @param head the catalogue's head, for the completeness of the ships kind
@@ -75,6 +75,8 @@ class P4kShipVariants {
       @NotNull List<P4kShipDto> ships,
       @NotNull P4kCatalogueHead head,
       @NotNull P4kImportContext context) {
+    ships.forEach(
+        ship -> context.getReport().ifUnreadable(P4kKind.SHIP, ship, VARIANT_OF, ship.variantOf()));
     Map<UUID, ShipTypeP4kVariant> wanted = wanted(ships, context);
     Set<UUID> unread = unread(ships, context);
     P4kTableSweep sweep = new P4kTableSweep(P4kKind.SHIP, head, context);

@@ -488,7 +488,11 @@ class P4kReducedCatalogueReaderTest {
     ArrayNode rows = rows(root, path);
     assertThat(rows).as(path).isNotEmpty();
     List<JsonNode> repeats = new ArrayList<>();
-    rows.forEach(row -> repeats.add(MAPPER.createObjectNode().set(key, row.get(key).deepCopy())));
+    for (JsonNode row : rows) {
+      ObjectNode repeat = MAPPER.createObjectNode();
+      row.propertyNames().forEach(repeat::putNull);
+      repeats.add(repeat.set(key, row.get(key).deepCopy()));
+    }
     rows.addAll(repeats);
 
     assertThat(read(root))
@@ -512,6 +516,16 @@ class P4kReducedCatalogueReaderTest {
             tuple(
                 "FactionReputation_Lawful_UnitedWayfarersClub",
                 List.of("d31bd373-35ab-4ea4-b0a7-0ccc867ef082")));
+  }
+
+  @Test
+  void aContractThatDoesNotTellItsGains_leavesEveryFactionsEarnedScopesUnknown() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) P4kReducedRecords.rows(root, CONTRACTS).get(0)).remove("reputationGains");
+
+    assertThat(read(root).reputation().factionReputations())
+        .extracting(faction -> faction.earnedScopeGuids().gap())
+        .containsOnly(P4kGap.UNKNOWN);
   }
 
   @Test
@@ -929,6 +943,17 @@ class P4kReducedCatalogueReaderTest {
     assertThat(P4kLocalisedText.enOf(source.title()))
         .isEqualTo("Jorrit Dossier: Updated Seismic Data");
     assertThat(source.origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"guid", "contractId"})
+  void aRewardSourceWithAnIdThatIsNoGuid_leavesItsPoolsSourcesUnread(@NotNull String id) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) root.at("/catalog/declarations/blueprintRewardSources/rows/0")).put(id, "first");
+
+    assertThat(read(root).blueprintPools())
+        .filteredOn(pool -> pool.rewardSources().gap() == P4kGap.UNREADABLE)
+        .hasSize(1);
   }
 
   @Test

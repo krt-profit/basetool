@@ -191,7 +191,7 @@ final class ScmdbP4kRecords {
         P4kSourced.absent(),
         sourced(producedItemGuid),
         sourced(60),
-        null,
+        P4kSourced.absent(),
         tiers,
         sourced(true),
         P4kSourced.absent());

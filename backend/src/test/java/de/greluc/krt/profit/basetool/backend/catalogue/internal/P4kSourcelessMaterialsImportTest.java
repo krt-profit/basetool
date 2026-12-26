@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A UEX commodity no game source knows, without a price and without a reference, leaves the lists
@@ -89,6 +90,18 @@ class P4kSourcelessMaterialsImportTest {
                 boron.getId(),
                 before))
         .isTrue();
+  }
+
+  @Test
+  void aUexCommodity_isNotHidden_whileNobodyCanReadTheNameOfAResourceType() {
+    Material boron = uexCommodity("Boron", 90147);
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) P4kReducedRecords.rows(root, P4kReducedRecords.RESOURCE_TYPES).get(0))
+        .put("name", 5);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(boron.getSourcelessHiddenAt()).isNull();
   }
 
   @Test

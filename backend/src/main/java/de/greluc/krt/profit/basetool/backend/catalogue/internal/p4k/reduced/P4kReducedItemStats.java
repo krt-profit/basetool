@@ -444,7 +444,7 @@ final class P4kReducedItemStats {
       if (!lackingKeys.isEmpty()) {
         sources.merge(
             P4kStatSource.COMBAT_BASES,
-            new Evidence(P4kValueOrigin.UNENCRYPTED, lackingKeys),
+            new Evidence(P4kValueOrigin.UNENCRYPTED, lackingKeys, true),
             Evidence::and);
       }
       P4kItemStats.Ammo ammo = ammoIndex == null ? null : ammoDefinitions.get(ammoIndex);

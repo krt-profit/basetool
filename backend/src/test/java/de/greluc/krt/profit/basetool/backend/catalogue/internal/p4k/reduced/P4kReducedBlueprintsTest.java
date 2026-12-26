@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -196,7 +197,7 @@ class P4kReducedBlueprintsTest {
         .put("quantityScu", 1)
         .putNull("minQuality")
         .putObject("resourceGuid")
-        .put("status", "missing")
+        .put("status", "dangling")
         .putNull("guid");
 
     assertThat(firstTier(whole).origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
@@ -354,6 +355,7 @@ class P4kReducedBlueprintsTest {
         "{}",
         "{\"status\":\"present\"}",
         "{\"status\":\"present\",\"guid\":7}",
+        "{\"kind\":\"tag\",\"value\":\"stat\"}",
         "{\"kind\":\"record\",\"value\":5}"
       })
   void aStatLinkOfAnotherForm_isUnread(@NotNull String link) {
@@ -364,12 +366,12 @@ class P4kReducedBlueprintsTest {
   @ValueSource(
       strings = {
         "null",
-        "{\"status\":\"missing\",\"guid\":null}",
-        "{\"kind\":\"tag\",\"value\":\"stat\"}",
+        "{\"status\":\"dangling\",\"guid\":null}",
+        "{\"kind\":\"authored\",\"value\":\"stat\"}",
         "{\"kind\":\"record\",\"value\":null}",
         "{\"kind\":\"record\",\"value\":" + P4kCells.ABSENT + "}",
         "{\"guid\":" + P4kCells.ABSENT + "}",
-        "{\"kind\":\"record\",\"value\":{\"status\":\"missing\",\"guid\":null}}"
+        "{\"kind\":\"record\",\"value\":{\"status\":\"dangling\",\"guid\":null}}"
       })
   void aStatLinkThatLeadsToNoRecord_isNoStat(@NotNull String link) {
     P4kBlueprintDto.Modifier modifier = modifierWithLink(link);
@@ -441,6 +443,72 @@ class P4kReducedBlueprintsTest {
     P4kBlueprintDto blueprint = blueprints.blueprints(new P4kReducedTexts(), true).getFirst();
 
     assertThat(blueprint.dismantle().gap()).isEqualTo(P4kGap.UNREADABLE);
+  }
+
+  /** The ingredients of a blueprint whose only cost takes a resource. */
+  @NotNull
+  private static P4kSourced<List<P4kBlueprintDto.Ingredient>> ingredients(
+      @NotNull String kind, @NotNull Consumer<ObjectNode> cost, @NotNull String list) {
+    ObjectNode one = costOf(kind);
+    cost.accept(one);
+    return ingredients(tier(one), list);
+  }
+
+  /** The ingredients of a blueprint with one tier. */
+  @NotNull
+  private static P4kSourced<List<P4kBlueprintDto.Ingredient>> ingredients(
+      @NotNull ObjectNode tier, @NotNull String list) {
+    P4kReducedBlueprints blueprints = withTier(tier);
+    ObjectNode presentation = MAPPER.createObjectNode();
+    presentation.putObject("blueprint").put("recordIndex", BLUEPRINT);
+    presentation.set("ingredients", MAPPER.readTree(list.replace("AT", position(0).toString())));
+    blueprints.accept(P4kReducedBlueprints.PRESENTATION, presentation);
+    return blueprints.blueprints(new P4kReducedTexts(), true).getFirst().ingredients();
+  }
+
+  @Test
+  void anIngredient_namesTheResourceOfItsCost_andNoneOfAnotherKind() {
+    assertThat(ingredients("resource", _ -> {}, "[{\"cost\":AT}]").value())
+        .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
+        .containsExactly(GUID);
+    assertThat(ingredients("item", _ -> {}, "[{\"cost\":AT}]").value())
+        .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
+        .containsOnlyNulls()
+        .hasSize(1);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "5, UNREADABLE",
+    "null, UNSTATED",
+    "[5], UNREADABLE",
+    "[null], UNREADABLE",
+    "[{}], UNKNOWN",
+    "[{\"cost\":5}], UNREADABLE",
+    "[{\"cost\":{}}], UNREADABLE",
+    "'[{\"cost\":{\"tierIndex\":3,\"root\":{\"type\":\"mandatory\"},\"options\":[]}}]', UNKNOWN"
+  })
+  void ingredientsTheCatalogueDoesNotTell_sayWhy(@NotNull String list, @NotNull P4kGap gap) {
+    assertThat(ingredients("resource", _ -> {}, list).gap()).isEqualTo(gap);
+  }
+
+  @Test
+  void anIngredientOfATierWhoseIndexCannotBeRead_isUnreadable() {
+    ObjectNode tier = tier(costOf("resource")).put("tierIndex", "first");
+
+    assertThat(ingredients(tier, "[{\"cost\":AT}]").gap()).isEqualTo(P4kGap.UNREADABLE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"type", "resourceGuid"})
+  void anIngredientWhoseCostNamesNoReadableResource_isUnreadable(@NotNull String field) {
+    assertThat(
+            ingredients(
+                    "resource",
+                    cost -> ((ObjectNode) cost.get("meaning")).put(field, 5),
+                    "[{\"cost\":AT}]")
+                .gap())
+        .isEqualTo(P4kGap.UNREADABLE);
   }
 
   @Test

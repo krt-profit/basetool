@@ -149,7 +149,8 @@ class P4kReconcilers {
    * @param context the run
    */
   void reviewMaterials(@NotNull Outcome outcome, @NotNull P4kImportContext context) {
-    sourcelessMaterials.review(outcome.commodities().known(), context);
+    sourcelessMaterials.review(
+        outcome.commodities().known(), outcome.commodities().whole(), context);
     context.setAdminCategoriesRetired(materialGroupReview.review(outcome.commodities(), context));
   }
 
