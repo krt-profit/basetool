@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
@@ -74,8 +75,14 @@ class P4kCoveredBlueprintImportTest {
   /** The GUID {@link #FIRST} had in an earlier catalogue. */
   private static final UUID FORMER = UUID.fromString("0f000000-0000-4000-8000-0000000d0010");
 
+  private static final UUID THIRD = UUID.fromString("0f000000-0000-4000-8000-0000000d0013");
+
+  /** An item like {@link #SMG} whose GUID comes before those of the others. */
+  private static final UUID LOWEST = UUID.fromString("00000000-0000-4000-8000-0000000d0003");
+
   private static final String FIRST_KEY = "BP_CRAFT_first_copy";
   private static final String SECOND_KEY = "BP_CRAFT_second_copy";
+  private static final String THIRD_KEY = "BP_CRAFT_third_copy";
 
   /** A craft time no blueprint of the fixture has. */
   private static final int OTHER_CRAFT_TIME = 7;
@@ -265,6 +272,125 @@ class P4kCoveredBlueprintImportTest {
     assertThat(conflicts(result)).isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aSweptBlueprintWhoseSuccessorIsHeld_leavesItsItemToAnIdenticalOne(boolean linked) {
+    applyLikeItsPreview(withCopy(SMG, COPY, FIRST, FIRST_KEY));
+    if (!linked) {
+      Blueprint first = blueprints.findByP4kUuid(FIRST).orElseThrow();
+      first.setOutputItem(null);
+      blueprints.saveAndFlush(first);
+    }
+
+    P4kImportResultDto result =
+        runs.apply(P4kTestCatalogues.bytes(withASuccessorAndAThird()), true, true);
+
+    assertThat(blueprints.findByP4kUuid(FIRST))
+        .hasValueSatisfying(row -> assertThat(row.getP4kDeletedAt()).isNotNull());
+    assertThat(blueprints.findByP4kUuid(SECOND)).isEmpty();
+    assertThat(linesOf(result, FIRST_KEY)).anyMatch(line -> line.startsWith("REVIEW " + FIRST_KEY));
+    assertThat(blueprints.findByP4kUuid(THIRD))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG));
+  }
+
+  @Test
+  void aBlueprintAHeldSweepKeeps_keepsItsItemFromAnIdenticalOne() {
+    applyLikeItsPreview(withCopy(SMG, COPY, FIRST, FIRST_KEY));
+
+    P4kImportResultDto result = applyLikeItsPreview(withASuccessorAndAThird());
+
+    assertThat(blueprints.findByP4kUuid(FIRST))
+        .hasValueSatisfying(row -> assertThat(row.getP4kDeletedAt()).isNull());
+    assertThat(blueprints.findByP4kUuid(THIRD)).isEmpty();
+    assertThat(linesOf(result, THIRD_KEY)).containsExactly("COVERED " + THIRD_KEY);
+  }
+
+  @Test
+  void twoBlueprintsOfOneKeyBesideAStoredOne_leaveTheItemToAnIdenticalOne() {
+    wikiBlueprint(FIRST_KEY, null, null);
+    ObjectNode root = withCopy(SMG, COPY, FIRST, FIRST_KEY);
+    addCopy(root, SMG, OTHER_COPY, SECOND, FIRST_KEY);
+    addCopy(root, SMG, UUID.randomUUID(), THIRD, THIRD_KEY);
+
+    P4kImportResultDto result = applyLikeItsPreview(root);
+
+    assertThat(linesOf(result, FIRST_KEY)).anyMatch(line -> line.startsWith("REVIEW " + FIRST_KEY));
+    assertThat(blueprints.findByP4kUuid(THIRD))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG));
+  }
+
+  @Test
+  void theItemOfABlueprint_staysTheSame_whenAnotherCoveringOneMovesToItsOwnRecord() {
+    item(LOWEST, null);
+    item(COPY, SMG);
+    ObjectNode root = withCopy(SMG, COPY, FIRST, FIRST_KEY);
+    P4kReducedRecords.copyItem(root, SMG, LOWEST, "smg_lowest");
+    applyLikeItsPreview(root);
+    UUID chosen = blueprints.findByP4kUuid(FIRST).orElseThrow().getOutputItem().getP4kUuid();
+
+    P4kImportResultDto second = applyLikeItsPreview(root);
+
+    assertThat(chosen).isEqualTo(LOWEST);
+    assertThat(blueprints.findByP4kUuid(FIRST))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(chosen));
+    assertThat(second.blueprints().enriched()).isZero();
+  }
+
+  @Test
+  void aBlueprintLinkedToACoveringItem_staysThere_whenAnotherOneHasASmallerGuid() {
+    item(LOWEST, null);
+    Blueprint stored = wikiBlueprint(FIRST_KEY, FIRST, item(SMG, null));
+
+    applyLikeItsPreview(withALowestItem());
+
+    assertThat(stored.getP4kUuid()).isEqualTo(FIRST);
+    assertThat(stored.getOutputItem().getP4kUuid()).isEqualTo(SMG);
+  }
+
+  @Test
+  void aBlueprintOfACoveredItem_goesToAVisibleItemBeforeAHiddenOne() {
+    hide(item(LOWEST, null));
+    item(SMG, null);
+
+    applyLikeItsPreview(withALowestItem());
+
+    assertThat(blueprints.findByP4kUuid(FIRST))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG));
+  }
+
+  @Test
+  void aBlueprintLinkedToAHiddenItem_movesToAVisibleOne_andTheReportTellsThemApart() {
+    GameItem hidden = hide(item(LOWEST, null));
+    item(SMG, null);
+    Blueprint stored = wikiBlueprint(FIRST_KEY, FIRST, hidden);
+
+    P4kImportResultDto result = applyLikeItsPreview(withALowestItem());
+
+    assertThat(stored.getOutputItem().getP4kUuid()).isEqualTo(SMG);
+    assertThat(P4kImportRuns.report(changes, result.runId()))
+        .filteredOn(change -> "output_item_id".equals(change.getFieldName()))
+        .singleElement()
+        .satisfies(change -> {
+          assertThat(change.getOldValue()).isEqualTo("Custodian SMG (" + LOWEST + ")");
+          assertThat(change.getNewValue()).isEqualTo("Custodian SMG (" + SMG + ")");
+        });
+  }
+
+  @Test
+  void aBlueprintOfACoveredItem_passesAnItemTheRunRetires() {
+    item(LOWEST, null).setSourceSystems(GameItemSourceSystem.P4K);
+    item(SMG, null);
+    ObjectNode root = withALowestItem();
+    P4kReducedRecords.item(root, LOWEST).put("playability", "mission");
+
+    applyLikeItsPreview(root);
+
+    assertThat(items.findByP4kUuid(LOWEST))
+        .hasValueSatisfying(row -> assertThat(row.getP4kHiddenAt()).isNotNull());
+    assertThat(blueprints.findByP4kUuid(FIRST))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG));
+  }
+
   @Test
   void aLinkedBlueprintBesideALaterOwnOne_keepsItsLink_andIsReported() {
     applyLikeItsPreview(withCopy(SMG, COPY, FIRST, FIRST_KEY));
@@ -302,12 +428,8 @@ class P4kCoveredBlueprintImportTest {
 
   @Test
   void aStoredBlueprintOfTheItem_keepsItsPlace_andTheDifferingOneIsAConflict() {
-    GameItem smg = new GameItem();
-    smg.setName("Custodian SMG");
-    smg.setP4kUuid(SMG);
-    smg.setKind(GameItemKind.GENERIC);
-    smg.setSourceSystems(GameItemSourceSystem.BOTH);
-    Blueprint own = wikiBlueprint("BP_WIKI_ONLY", UUID.randomUUID(), items.saveAndFlush(smg));
+    GameItem smg = item(SMG, null);
+    Blueprint own = wikiBlueprint("BP_WIKI_ONLY", UUID.randomUUID(), smg);
 
     P4kImportResultDto result = applyLikeItsPreview(withCopy(SMG, COPY, FIRST, FIRST_KEY));
 
@@ -393,6 +515,28 @@ class P4kCoveredBlueprintImportTest {
   }
 
   /**
+   * Stores an item under the name of {@link #SMG}.
+   *
+   * @param p4kUuid the GUID it holds
+   * @param scwikiUuid the record its SC Wiki UUID names, or {@code null}
+   * @return the saved row
+   */
+  private GameItem item(UUID p4kUuid, @Nullable UUID scwikiUuid) {
+    GameItem item = new GameItem();
+    item.setName("Custodian SMG");
+    item.setP4kUuid(p4kUuid);
+    item.setExternalUuid(scwikiUuid);
+    item.setKind(GameItemKind.GENERIC);
+    item.setSourceSystems(GameItemSourceSystem.BOTH);
+    return items.saveAndFlush(item);
+  }
+
+  private GameItem hide(GameItem item) {
+    item.setP4kHiddenAt(Instant.EPOCH);
+    return items.saveAndFlush(item);
+  }
+
+  /**
    * Stores a blueprint only the SC Wiki lists.
    *
    * @param key its key
@@ -429,6 +573,20 @@ class P4kCoveredBlueprintImportTest {
   private static ObjectNode withTwoCopies() {
     ObjectNode root = withCopy(SMG, COPY, FIRST, FIRST_KEY);
     addCopy(root, SMG, OTHER_COPY, SECOND, SECOND_KEY);
+    return root;
+  }
+
+  /** The first blueprint's key under a new GUID, beside an identical blueprint of another copy. */
+  private static ObjectNode withASuccessorAndAThird() {
+    ObjectNode root = withCopy(SMG, COPY, SECOND, FIRST_KEY);
+    addCopy(root, SMG, OTHER_COPY, THIRD, THIRD_KEY);
+    return root;
+  }
+
+  /** A blueprint of a copy that the rows of {@link #SMG} and {@link #LOWEST} cover. */
+  private static ObjectNode withALowestItem() {
+    ObjectNode root = withCopy(SMG, COPY, FIRST, FIRST_KEY);
+    P4kReducedRecords.copyItem(root, SMG, LOWEST, "smg_lowest");
     return root;
   }
 

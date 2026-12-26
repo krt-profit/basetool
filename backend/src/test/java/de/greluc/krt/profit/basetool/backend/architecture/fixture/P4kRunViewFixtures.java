@@ -26,7 +26,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import java.util.UUID;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /** Import steps that read a row's identity past the run's view, for the rule's own proof. */
 public final class P4kRunViewFixtures {
@@ -70,9 +69,9 @@ public final class P4kRunViewFixtures {
     /** Non-instantiable holder of static helpers. */
     private PlantedHelper() {}
 
-    @Nullable
+    @NotNull
     static String name(@NotNull Material material) {
-      return material.getName();
+      return material.getName() == null ? "?" : material.getName();
     }
   }
 }

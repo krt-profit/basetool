@@ -38,7 +38,7 @@ record P4kStoragePlaceRecord(
 
   @Override
   public @NotNull String guid() {
-    return object.getP4kUuid().toString();
+    return String.valueOf(rows.p4kUuid(object));
   }
 
   @Override

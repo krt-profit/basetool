@@ -126,8 +126,8 @@ public final class P4kImportContext {
   /** The seeded rows this run retires before matching (REQ-P4K-052), per kind. */
   private final Map<P4kKind, Set<UUID>> retired = new EnumMap<>(P4kKind.class);
 
-  /** The item each covered record's row belongs to, with the origin of the coverage. */
-  private final Map<UUID, P4kSourced<GameItem>> coveredItems = new HashMap<>();
+  /** The items whose rows cover a listed item, by the GUID of the covered one. */
+  private final Map<UUID, P4kCoveringItems> coveredItems = new HashMap<>();
 
   /** The rows the run matched or created, per kind and P4K GUID. */
   private final Map<P4kKind, Map<UUID, P4kKeyedRow>> stamped = new EnumMap<>(P4kKind.class);
@@ -398,6 +398,9 @@ public final class P4kImportContext {
    */
   void moved(@NotNull P4kKind kind, @NotNull UUID guid, @NotNull P4kKeyedRow row) {
     stamped.computeIfAbsent(kind, _ -> new HashMap<>()).put(guid, row);
+    if (!apply) {
+      previewKeys.stamp(kind, row, guid);
+    }
     moved.computeIfAbsent(kind, _ -> new HashSet<>()).add(row.getId());
   }
 
@@ -436,9 +439,9 @@ public final class P4kImportContext {
   }
 
   /**
-   * Returns the P4K GUID a row holds within this run: the one {@link #stamp} gave it, else the
-   * stored one. Every match step reads a row's GUID here, so a preview, which writes no GUID onto a
-   * row, matches the later records of its run as the APPLY does (REQ-P4K-007).
+   * Returns the P4K GUID a row holds within this run: the one {@link #stamp} or {@link #moved} gave
+   * it, else the stored one. Every match step reads a row's GUID here, so a preview, which writes
+   * no GUID onto a row, matches the later records of its run as the APPLY does (REQ-P4K-007).
    *
    * @param kind the kind
    * @param row the row
@@ -535,24 +538,26 @@ public final class P4kImportContext {
   }
 
   /**
-   * Keeps the item whose row covers a listed item (REQ-P4K-054).
+   * Keeps the items whose rows cover a listed item (REQ-P4K-054).
    *
    * @param guid the covered item's GUID
-   * @param item the covering item with the origin of the coverage
+   * @param items the covering items
    */
-  void coverItem(@NotNull UUID guid, @NotNull P4kSourced<GameItem> item) {
-    coveredItems.put(guid, item);
+  void coverItem(@NotNull UUID guid, @NotNull P4kCoveringItems items) {
+    coveredItems.put(guid, items);
   }
 
   /**
-   * Returns the item whose row covers a listed item.
+   * Returns the items whose rows cover a listed item.
    *
    * @param guid the item's GUID, or {@code null}
-   * @return the covering item, or {@code null} when the run covered no item of the GUID
+   * @return the covering items, none when the run covered no item of the GUID
    */
-  @Nullable
-  P4kSourced<GameItem> coveringItem(@Nullable UUID guid) {
-    return guid == null ? null : coveredItems.get(guid);
+  @NotNull
+  P4kCoveringItems coveringItems(@Nullable UUID guid) {
+    return guid == null
+        ? P4kCoveringItems.NONE
+        : coveredItems.getOrDefault(guid, P4kCoveringItems.NONE);
   }
 
   /**

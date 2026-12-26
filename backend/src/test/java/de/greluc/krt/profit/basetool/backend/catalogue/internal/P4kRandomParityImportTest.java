@@ -46,12 +46,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -59,10 +62,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Over small random stores and catalogues, whose rows and records share names, class names and
- * GUIDs, a preview reports what its APPLY does, for several catalogues in a row (REQ-P4K-007). The
+ * GUIDs, a preview reports what its APPLY does, for several catalogues in a row (REQ-P4K-007), and
+ * a second import of a catalogue moves no blueprint to another covering item (REQ-P4K-028). The
  * environment variable {@code P4K_PARITY_SEEDS} names other seeds, as in {@code 7,20-40}.
  */
 @SpringBootTest
@@ -129,8 +134,26 @@ class P4kRandomParityImportTest {
         new P4kPreviewParity(new P4kImportRuns(service, jobs), changes, entityManager);
 
     for (int run = 0; run < CATALOGUES; run++) {
-      assertThat(parity.assertAgrees(catalogues.next())).isNotEmpty();
+      ObjectNode catalogue = catalogues.next();
+      assertThat(parity.assertAgrees(catalogue)).isNotEmpty();
+      Map<UUID, UUID> links = links(_ -> true);
+      parity.assertAgrees(catalogue);
+      links.keySet().retainAll(links(P4kRandomParityImportTest::isOfACoveringItem).keySet());
+      assertThat(links(_ -> true)).containsAllEntriesOf(links);
     }
+  }
+
+  /** The item of each blueprint that the filter takes, by the blueprint's id. */
+  @NotNull
+  private Map<UUID, UUID> links(@NotNull Predicate<Blueprint> filter) {
+    return blueprints.findAll().stream()
+        .filter(row -> row.getOutputItem() != null)
+        .filter(filter)
+        .collect(Collectors.toMap(Blueprint::getId, row -> row.getOutputItem().getId()));
+  }
+
+  private static boolean isOfACoveringItem(@NotNull Blueprint row) {
+    return !Objects.equals(row.getProducedItemGuid(), row.getOutputItem().getP4kUuid());
   }
 
   private void store(@NotNull P4kRandomDraws draws) {

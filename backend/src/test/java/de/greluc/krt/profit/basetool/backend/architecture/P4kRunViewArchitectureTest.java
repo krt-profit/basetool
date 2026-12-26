@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 import com.tngtech.archunit.core.domain.AccessTarget;
 import com.tngtech.archunit.core.domain.Dependency;
@@ -39,7 +40,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -85,11 +86,11 @@ class P4kRunViewArchitectureTest {
           "getOutputItem",
           "displayName");
 
-  /** The list of the direct reads: class, entity with a called or a referenced getter, reason. */
+  /** The direct reads: class, entity with a called or a referenced getter, uses, reason. */
   private static final String LIST = "/architecture/p4k-run-view-reads.txt";
 
-  /** The length of the list, which a change may lower and not raise. */
-  private static final int LISTED = 129;
+  /** The uses the list allows in all, which a change may lower and not raise. */
+  private static final int LISTED = 231;
 
   /** Why a step may read a row directly. */
   private enum Reason {
@@ -99,6 +100,8 @@ class P4kRunViewArchitectureTest {
     KIND_NEVER_MOVES,
     /** The run has not written the row yet. */
     BEFORE_WRITE,
+    /** The step reads the value only where the run keeps the stored one. */
+    KEPT_BY_RUN,
     /** Only an APPLY, after its own write, or an admin's action reads it. */
     APPLY_ONLY
   }
@@ -106,26 +109,29 @@ class P4kRunViewArchitectureTest {
   @Test
   @DisplayName("the import's steps read a row's identity through the run's view or are listed")
   void theStepsReadIdentityThroughTheRunsView() {
-    Map<String, Reason> listed = listed();
+    Map<String, Integer> listed = listed();
     Set<String> steps =
         ENTRIES.stream().map(name -> STEPS + "." + name).collect(Collectors.toUnmodifiableSet());
-    Set<String> reads = directReads(PRODUCTION, steps);
+    Map<String, Integer> reads = directReads(PRODUCTION, steps);
 
     assertThat(reads).isNotEmpty();
-    assertThat(listed.keySet())
-        .as("the listed direct reads; read through P4kRunRows instead of adding one")
-        .containsExactlyInAnyOrderElementsOf(reads);
-    assertThat(listed).hasSize(LISTED);
+    assertThat(reads)
+        .as(
+            "the listed direct reads with their uses; read through P4kRunRows instead of adding"
+                + " one")
+        .containsExactlyInAnyOrderEntriesOf(listed);
+    assertThat(listed.values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(LISTED);
   }
 
   @Test
-  @DisplayName("proof: a call and a method reference in a helper of a step are reported")
+  @DisplayName("proof: calls and a method reference behind a step are reported with their number")
   void aDirectReadBehindAStepIsReported() {
     JavaClasses planted = P4kRunViewFixtures.imported();
 
     assertThat(directReads(planted, Set.of(P4kRunViewFixtures.PlantedStep.class.getName())))
-        .containsExactlyInAnyOrder(
-            "P4kRunViewFixtures Material#getName", "P4kRunViewFixtures GameItem::getP4kUuid");
+        .containsOnly(
+            entry("P4kRunViewFixtures Material#getName", 2),
+            entry("P4kRunViewFixtures GameItem::getP4kUuid", 1));
   }
 
   /**
@@ -133,22 +139,23 @@ class P4kRunViewArchitectureTest {
    *
    * @param classes the imported classes
    * @param entries the full names of the classes to start from
-   * @return one {@code "Class Entity#getter"} per top-level class and called getter, with {@code
-   *     ::} for a referenced one
+   * @return the uses of each {@code "Class Entity#getter"}, a top-level class and a called getter,
+   *     with {@code ::} for a referenced one
    */
   @NotNull
-  private static Set<String> directReads(
+  private static Map<String, Integer> directReads(
       @NotNull JavaClasses classes, @NotNull Set<String> entries) {
-    Set<String> reads = new TreeSet<>();
+    Map<String, Integer> reads = new TreeMap<>();
+    Consumer<String> count = read -> reads.merge(read, 1, Integer::sum);
     for (JavaClass step : reached(classes, entries)) {
       String owner = topLevel(step).getSimpleName();
       if (OWNERS.contains(owner)) {
         continue;
       }
       step.getMethodCallsFromSelf()
-          .forEach(call -> identityRead(owner, call.getTarget(), "#").ifPresent(reads::add));
+          .forEach(call -> identityRead(owner, call.getTarget(), "#").ifPresent(count));
       step.getMethodReferencesFromSelf()
-          .forEach(handed -> identityRead(owner, handed.getTarget(), "::").ifPresent(reads::add));
+          .forEach(handed -> identityRead(owner, handed.getTarget(), "::").ifPresent(count));
     }
     return reads;
   }
@@ -201,16 +208,17 @@ class P4kRunViewArchitectureTest {
   }
 
   @NotNull
-  private static Map<String, Reason> listed() {
+  private static Map<String, Integer> listed() {
     try (InputStream in = P4kRunViewArchitectureTest.class.getResourceAsStream(LIST)) {
       assertThat(in).isNotNull();
-      Map<String, Reason> listed = new TreeMap<>();
+      Map<String, Integer> listed = new TreeMap<>();
       new String(in.readAllBytes(), StandardCharsets.UTF_8)
           .lines()
           .map(line -> line.split(" "))
           .forEach(line -> {
-            assertThat(line).as(Arrays.toString(line)).hasSize(3);
-            assertThat(listed.put(line[0] + " " + line[1], Reason.valueOf(line[2]))).isNull();
+            assertThat(line).as(Arrays.toString(line)).hasSize(4);
+            assertThat(Reason.valueOf(line[3])).isNotNull();
+            assertThat(listed.put(line[0] + " " + line[1], Integer.valueOf(line[2]))).isNull();
           });
       return listed;
     } catch (IOException e) {

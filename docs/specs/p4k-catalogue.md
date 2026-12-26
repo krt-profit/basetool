@@ -922,11 +922,14 @@ factions are joined by the names, keys and links this run gives.
 A step reads what identifies a row (GUID, class name, name, SC Wiki key and UUID, abbreviation,
 resource group, category, manufacturer, output item) through the run's view: `P4kImportContext`,
 `P4kPreviewKeys`, `P4kRunRows` and `P4kRunShips`. The reads that still go to the row are listed in
-`backend/src/test/resources/architecture/p4k-run-view-reads.txt`, each with one reason: the getter is
+`backend/src/test/resources/architecture/p4k-run-view-reads.txt`, each class, entity and getter with
+the number of its uses and one reason: the getter is
 handed to the view (`HANDED_TO_VIEW`), rows of the kind are found by GUID alone (`KIND_NEVER_MOVES`),
-the run has not written the row yet (`BEFORE_WRITE`), or only an APPLY or an admin's action reads it
-(`APPLY_ONLY`). `P4kRunViewArchitectureTest` fails on a direct read outside the list, and the list
-only shrinks. `P4kRandomParityImportTest` guards what the list leaves open: it compares the preview
+the run has not written the row yet (`BEFORE_WRITE`), the step reads the value only where the run keeps
+the stored one (`KEPT_BY_RUN`), or only an APPLY or an admin's action reads it (`APPLY_ONLY`).
+`P4kRunViewArchitectureTest` fails on a direct read outside the list and on one more use of a listed
+one, and the list only shrinks. It sees the getters of names, keys, GUIDs, groups, manufacturers and
+products, not every column and no query. `P4kRandomParityImportTest` guards what the list leaves open: it compares the preview
 with the APPLY over small random stores and catalogues, three catalogues in a row per seed.
 
 The name of a manufacturer, a ship type and a material is unique. A row takes a name another row
@@ -1732,10 +1735,14 @@ GUID of **another item this catalogue lists**: that row already belongs to its o
 neither take the found record nor make it a conflict. When both records carry the same English name,
 `type`, `subType` and `size` — a copy of an item such as `_tow`, `_LowPoly`, `invisible_…` — the row
 **covers** the record: it needs no row of its own and no case, and the report logs it `COVERED`
-(REQ-P4K-050). Of several such rows the one with the smallest P4K GUID covers it, in a preview, in its
-APPLY and in the next run alike. Any other such record is unmatched and follows the seeding rule
-(REQ-P4K-009). A row
+(REQ-P4K-050). Any other such record is unmatched and follows the seeding rule (REQ-P4K-009). A row
 holding a GUID the catalogue no longer lists stays a candidate.
+
+Of several rows covering a record one gets its blueprints (REQ-P4K-028): a row hidden from members
+(REQ-P4K-016, REQ-P4K-056) only when every one is hidden; among the rest the one a stored blueprint of
+the record is already linked to; without such a link the one whose own record has the smallest GUID. A
+preview, its APPLY and the next run pick the same row, also when the row holding the record's GUID
+moves to its own record (REQ-P4K-055).
 
 A row an earlier seeding created for one record ("Door Control", "Door", "Corpse") therefore no
 longer turns every other record of that name into a `GUID_CONFLICT` case.
@@ -2612,12 +2619,15 @@ item's other blueprints:
 
 "There" means: a listed blueprint that names the item itself, an active stored blueprint of the item
 that this run does not retire, and a blueprint an earlier import linked. A run whose blueprint sweep
-is held back (REQ-P4K-011) retires none. A link once made therefore stays, also when the item later
-gets a blueprint of its own; the report then lists the conflict, whether the two differ or not. When
+is held back (REQ-P4K-011) retires none. A link once made therefore stays while its item covers the
+record and is not hidden beside a visible covering one, also when the item later gets a blueprint of
+its own; the report then lists the conflict, whether the two differ or not. A blueprint that moves to
+another item of the same name is reported with the GUIDs of both. When
 several blueprints of covered items compete for an item without one, they must all be identical; a
 stored one is linked before a new one, one a GUID conflict holds for review (REQ-P4K-007) after all
 others, then the one with the smallest GUID. When the sweep retires the stored row of a GUID the
-catalogue no longer lists, an identical record that waits for the item gets the link in the same run;
+catalogue no longer lists, an identical record that waits for the item gets the link in the same run,
+also when the record under the retired row's key is held for review;
 should an admin later give that stored row the new GUID, both are linked and the report lists the
 conflict. The origin of the link is the strictest
 one of the produced item's GUID and of the name, type, sub-type and size of both items
@@ -2627,7 +2637,7 @@ A created blueprint has no `scwiki_uuid` until the SC Wiki lists it; the Wiki sy
 its P4K GUID or its key and fills the UUID. It is named through its produced item: `output_name` is
 the item's name.
 
-**Enforced by:** `P4kImportServiceSeedingTest`, `P4kCoveredBlueprintImportTest`,
+**Enforced by:** `P4kImportServiceSeedingTest`, `P4kCoveredBlueprintImportTest`, `P4kCoveringItemsTest`,
 `ScWikiBlueprintSyncServiceTest`, `catalogue-admin.test.mjs` · **Code:** `P4kCoveredBlueprints`,
 `P4kBlueprintReconciler`, V591 · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
 

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalised
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +35,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -141,6 +143,31 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
   }
 
   /**
+   * Finds the items that {@linkplain #covers cover} an item among the rows of its class name and
+   * its name.
+   *
+   * @param item the covered item
+   * @param rows the item rows of the run
+   * @return the covering items by the GUID of the record they belong to
+   */
+  @NotNull
+  P4kCoveringItems coveringItems(@NotNull P4kItemDto item, @NotNull P4kRowIndex<GameItem> rows) {
+    UUID guid = Objects.requireNonNull(item.parsedGuid());
+    return new P4kCoveringItems(
+        Stream.of(
+                rows.byP4kUuid(guid).stream(),
+                Stream.ofNullable(item.className()).flatMap(key -> rows.byClassName(key).stream()),
+                Stream.ofNullable(item.nameEn()).flatMap(key -> rows.byName(key).stream()))
+            .flatMap(Function.identity())
+            .filter(row -> covers(guid, row))
+            .distinct()
+            .sorted(
+                Comparator.comparing(this::owner, Comparator.nullsLast(Comparator.naturalOrder())))
+            .map(row -> covering(guid, row))
+            .toList());
+  }
+
+  /**
    * Pairs a covering row with the origin of the facts that let it {@linkplain #covers cover} an
    * item: the name, type, sub-type and size of both records (REQ-P4K-085).
    *
@@ -149,7 +176,7 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
    * @return the row with the strictest origin of those facts
    */
   @NotNull
-  P4kSourced<GameItem> covering(@NotNull UUID guid, @NotNull GameItem row) {
+  private P4kSourced<GameItem> covering(@NotNull UUID guid, @NotNull GameItem row) {
     UUID owner = owner(row);
     return P4kSourced.of(
         row,

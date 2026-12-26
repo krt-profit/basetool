@@ -101,6 +101,17 @@ final class P4kRunRows {
   }
 
   /**
+   * Returns the P4K GUID a starmap object holds within the run.
+   *
+   * @param object the object
+   * @return the GUID, or {@code null}
+   */
+  @Nullable
+  UUID p4kUuid(@NotNull StarmapObject object) {
+    return context.p4kUuid(P4kKind.STARMAP_OBJECT, object);
+  }
+
+  /**
    * Keeps the SC Wiki UUID a preview hands to a material; an APPLY writes it onto the row.
    *
    * @param material the material that stays
@@ -159,6 +170,17 @@ final class P4kRunRows {
     return material.getP4kDeletedAt() != null
         && (guid == null
             || !Objects.equals(material, context.stampedRows(P4kKind.COMMODITY).get(guid)));
+  }
+
+  /**
+   * Whether members do not see an item after the run, because an administrator or a retirement hid
+   * it.
+   *
+   * @param item the item
+   * @return {@code false} for an item shown to members
+   */
+  boolean isHidden(@NotNull GameItem item) {
+    return item.getP4kHiddenAt() != null || context.isRetired(P4kKind.ITEM, item.getId());
   }
 
   /**

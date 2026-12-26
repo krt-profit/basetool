@@ -114,20 +114,25 @@ public class P4kBlueprintReconciler {
             materialRepository,
             reviewCaseRepository);
     Map<UUID, P4kKeyedRow> items = context.stampedRows(P4kKind.ITEM);
+    Set<Blueprint> kept = kept(rows, catalogue, context);
     List<P4kCoveredBlueprints.Listed> listed =
         catalogue.blueprints().stream()
             .map(blueprint -> {
               UUID produced = P4kGuids.parse(blueprint.producedItemGuid().value());
-              P4kSourced<GameItem> covering = context.coveringItem(produced);
+              P4kCoveredBlueprints.Place place = place(blueprint, stored, wikiKey, context);
+              P4kSourced<GameItem> covering =
+                  context
+                      .coveringItems(produced)
+                      .pick(place.links(kept), context.getRows()::isHidden);
               return new P4kCoveredBlueprints.Listed(
                   blueprint,
                   new P4kBlueprintRecipeReader(blueprint, catalogue.crafting(), links, context),
                   covering == null ? producedItem(produced, items, context) : null,
                   covering,
-                  place(blueprint, stored, wikiKey, context));
+                  place);
             })
             .toList();
-    P4kCoveredBlueprints covered = P4kCoveredBlueprints.of(listed, kept(rows, catalogue, context));
+    P4kCoveredBlueprints covered = P4kCoveredBlueprints.of(listed, kept);
     int resolved = 0;
     for (P4kCoveredBlueprints.Listed entry : listed) {
       P4kBlueprintDto blueprint = entry.blueprint();
@@ -222,7 +227,7 @@ public class P4kBlueprintReconciler {
    * @return the blueprints that stay
    */
   @NotNull
-  private static List<Blueprint> kept(
+  private static Set<Blueprint> kept(
       @NotNull List<Blueprint> rows,
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context) {
@@ -242,7 +247,7 @@ public class P4kBlueprintReconciler {
     return live.stream()
         .filter(row -> row.getScwikiDeletedAt() == null && row.getP4kHiddenAt() == null)
         .filter(row -> !swept || !unlisted.contains(row))
-        .toList();
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
@@ -335,7 +340,7 @@ public class P4kBlueprintReconciler {
         row.getOutputItem(),
         values.producedItem(),
         row::setOutputItem,
-        context.keys(P4kKind.ITEM, P4kRowKey.NAME, GameItem::getName));
+        itemLabel(row.getOutputItem(), values.producedItem(), context));
     String formerName = row.getOutputName();
     writer.lead(
         P4kBlueprintValues.OUTPUT_NAME, formerName, values.outputName(), row::setOutputName);
@@ -350,6 +355,25 @@ public class P4kBlueprintReconciler {
     changed |= writeRecipe(row, blueprint, values.recipe(), context);
     changed |= writeReturns(row, blueprint, values.returns(), context);
     return changed;
+  }
+
+  /**
+   * Returns how the report names the item of a blueprint before and after the run: by name, with
+   * the P4K GUID behind it when both share the name.
+   *
+   * @param stored the item the blueprint is linked to, or {@code null}
+   * @param produced the item it produces, or {@code null}
+   * @param context the run
+   * @return names an item
+   */
+  @NotNull
+  private static Function<GameItem, String> itemLabel(
+      @Nullable GameItem stored, @Nullable GameItem produced, @NotNull P4kImportContext context) {
+    boolean alike = Objects.equals(nameOf(stored, context), nameOf(produced, context));
+    return item ->
+        alike
+            ? "%s (%s)".formatted(nameOf(item, context), context.p4kUuid(P4kKind.ITEM, item))
+            : String.valueOf(nameOf(item, context));
   }
 
   /**

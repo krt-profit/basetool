@@ -36,8 +36,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalised
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -164,13 +166,17 @@ public class P4kItemReconciler {
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
             coverage);
     Set<UUID> obtainable = obtainableItems.of(catalogue);
+    List<P4kItemDto> covered = new ArrayList<>();
     seededRetirement.retire(stored, items, obtainable, context);
     matcher.forEachMovesFirst(
         items,
         stored,
         context,
         gameItemRepository::flush,
-        item -> reconcileItem(item, obtainable, matcher, coverage, rows, context));
+        item -> reconcileItem(item, obtainable, matcher, rows, covered, context));
+    covered.forEach(item ->
+        context.coverItem(
+            Objects.requireNonNull(item.parsedGuid()), coverage.coveringItems(item, rows)));
     if (context.isApply()) {
       resolvedCases.settleRun(
           P4kKind.ITEM, SETTLED_REASONS, items, catalogue.head().isComplete(P4kKind.ITEM), context);
@@ -185,16 +191,16 @@ public class P4kItemReconciler {
    * @param item the record
    * @param obtainable the items a shop sells or a blueprint produces
    * @param matcher the run's item matcher
-   * @param coverage the run's item rules, which name the row covering a record
    * @param rows the item rows
+   * @param covered receives the record when another item's row covers it
    * @param context the run
    */
   private void reconcileItem(
       @NotNull P4kItemDto item,
       @NotNull Set<UUID> obtainable,
       @NotNull P4kRowMatcher<GameItem> matcher,
-      @NotNull P4kItemCoverage coverage,
       @NotNull P4kRowIndex<GameItem> rows,
+      @NotNull List<P4kItemDto> covered,
       @NotNull P4kImportContext context) {
     String rawPlayability = item.playability().value();
     P4kItemPlayability playability = P4kClosedSet.parse(P4kItemPlayability.class, rawPlayability);
@@ -214,7 +220,7 @@ public class P4kItemReconciler {
         rows,
         (row, _) -> enrich(row, item, values(item, context), context),
         guid -> unmatched(item, guid, seeding, context),
-        (row, guid) -> context.coverItem(guid, coverage.covering(guid, row)));
+        (_, _) -> covered.add(item));
   }
 
   /**
