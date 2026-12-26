@@ -36,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -53,6 +54,12 @@ class ShareCodeService implements ShareCodes {
   private final ShareRepository shares;
   private final ShareCodeGenerator generator;
   private final SharingBanRepository bans;
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockForShare(@NotNull UUID ownerId) {
+    bans.lockForSharing(ownerId.hashCode());
+  }
 
   @Override
   @Transactional

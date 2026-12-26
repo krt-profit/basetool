@@ -35,6 +35,15 @@ import org.jetbrains.annotations.Unmodifiable;
 public interface ShareCodes {
 
   /**
+   * Takes the member's sharing lock for the transaction. A caller that locks rows of its own before
+   * it calls {@link #share} calls this first: a ban, a merge and a deletion of the account take the
+   * lock before they lock such rows.
+   *
+   * @param ownerId the member who is about to share, an {@code app_user.id}
+   */
+  void lockForShare(@NotNull UUID ownerId);
+
+  /**
    * Shares a target. A target has at most one code, so sharing it again returns the running one.
    *
    * @param target what to share

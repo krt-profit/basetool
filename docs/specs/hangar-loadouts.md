@@ -1056,7 +1056,7 @@ refuses new ones until an admin lifts it. Lifting revives no code.
 - [x] After lifting, old codes stay ended and a new share works.
 - [x] A share started at the same moment as the ban does not survive it.
 
-**Tests:** `SharingBanServiceTest`, `SharingBanRaceTest`, `ShareLookupServiceTest`,
+**Tests:** `SharingBanServiceTest`, `SharingBanRaceTest`, `SharingAccountLocksTest`, `ShareLookupServiceTest`,
 `SharingBanControllerTest`, `ShipLoadoutPageMvcTest`
 
 The endpoints for admins are `GET /api/v1/loadouts/sharing-bans` and `PUT` and `DELETE …/{memberId}`; a

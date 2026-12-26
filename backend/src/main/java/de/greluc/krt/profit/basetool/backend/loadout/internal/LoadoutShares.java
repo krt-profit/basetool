@@ -93,9 +93,18 @@ class LoadoutShares {
   }
 
   /**
+   * Takes the owner's sharing lock, which comes before the lock of the ship.
+   *
+   * @param ownerId the owner, who is about to share
+   */
+  void prepareStart(@NotNull UUID ownerId) {
+    shareCodes.lockForShare(ownerId);
+  }
+
+  /**
    * Starts the share of a loadout, or finds the running one.
    *
-   * @param loadoutId the loadout, on a locked ship
+   * @param loadoutId the loadout, on a ship locked after {@link #prepareStart}
    * @param ownerId the owner
    * @return the code
    */

@@ -55,6 +55,7 @@ public class LoadoutShareService {
    * @throws SharingRefusedException when the member is banned from sharing
    */
   public @NotNull LoadoutShareDto share(@NotNull UUID userId, @NotNull UUID loadoutId) {
+    shares.prepareStart(userId);
     Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Optional<ShareCode> running = shares.codeOf(loadoutId);
     if (running.isPresent()) {

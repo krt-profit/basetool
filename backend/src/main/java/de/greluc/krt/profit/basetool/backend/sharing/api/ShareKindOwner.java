@@ -47,8 +47,8 @@ public interface ShareKindOwner {
 
   /**
    * Ends every share of this kind that a member runs, with the module's own audit and live update,
-   * because the member is banned from sharing. The caller holds the member's sharing lock, so it
-   * must not wait for a lock that {@link ShareCodes#share} is called under.
+   * because the member is banned from sharing. The caller holds the member's sharing lock,
+   * which every sharer takes before rows of its own, so the module may lock its shared rows here.
    *
    * @param ownerId the member, an {@code app_user.id}
    * @return how many shares ended

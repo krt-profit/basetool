@@ -55,6 +55,7 @@ class SharingBanService implements SharingBans {
   @Override
   @Transactional
   public boolean lift(@NotNull UUID memberId) {
+    bans.lockForBan(memberId.hashCode());
     return bans.deleteOf(memberId) > 0;
   }
 
@@ -69,13 +70,12 @@ class SharingBanService implements SharingBans {
    * Lets the ban of one account follow the member onto another and ends what the surviving account
    * shares then.
    *
-   * @param source the account that is emptied
+   * @param source the account that is emptied, locked like the target by {@link SharingAccountLocks}
    * @param target the surviving account
    * @return {@code true} when the emptied account was banned
    */
   boolean move(@NotNull UUID source, @NotNull UUID target) {
     boolean moved = bans.deleteOf(source) > 0;
-    bans.lockForBan(target.hashCode());
     if (moved) {
       bans.insertIfFree(target);
     }
