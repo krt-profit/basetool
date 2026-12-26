@@ -88947,11 +88947,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/measurements/ship-types/{shipTypeId}/drives" : {
+    "/api/v1/starmap/measurements/drives" : {
       "get" : {
         "operationId" : "getMeasuringDrives",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "shipTypeId",
           "required" : true,
           "schema" : {

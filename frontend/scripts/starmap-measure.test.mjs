@@ -897,6 +897,10 @@ async function measuring({ view = 'top', stored = {}, ...options } = {}) {
         value: 'type:gladius',
     });
     assert.deepEqual(page.conditions.at(-1), { ship: { shipTypeId: 'gladius' } });
+    assert.ok(
+        page.asked.some((url) => url.endsWith('/measurements/drives?shipTypeId=gladius')),
+        'the ship type stands in the query string, which no log line carries',
+    );
     assert.match(panelOf(page), /measure\.total[^<]*1:30 min/);
     assert.match(panelOf(page), /measure\.flightOnly/);
     assert.match(panelOf(page), /measure\.drive\.used/);

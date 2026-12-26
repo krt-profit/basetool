@@ -420,7 +420,10 @@ export async function open({
             getJson: (url) => {
                 asked.push(url);
                 if (url.endsWith('/measurements/ships')) return readShips();
-                if (url.includes('/ship-types/')) return readDrives(url.split('/')[4]);
+                const [path, query] = url.split('?');
+                if (path.endsWith('/measurements/drives')) {
+                    return readDrives(new URLSearchParams(query).get('shipTypeId'));
+                }
                 return url.endsWith('/overview')
                     ? Promise.resolve(overview())
                     : url.includes('/objects/')

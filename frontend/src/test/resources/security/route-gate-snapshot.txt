@@ -768,7 +768,7 @@
 /starmap/matches/item GET -> StarmapMatchDataController#itemOffers gate=class:isAuthenticated() layout=no
 /starmap/matches/stock GET -> StarmapMatchDataController#stockPlaces gate=class:isAuthenticated() layout=no
 /starmap/measurements POST -> StarmapMeasurementController#measure gate=class:isAuthenticated() layout=no
-/starmap/measurements/ship-types/{shipTypeId}/drives GET -> StarmapMeasurementController#drives gate=class:isAuthenticated() layout=no
+/starmap/measurements/drives GET -> StarmapMeasurementController#drives gate=class:isAuthenticated() layout=no
 /starmap/measurements/ships GET -> StarmapMeasurementController#ships gate=class:isAuthenticated() layout=no
 /starmap/objects/{id} GET -> StarmapDataController#object gate=class:isAuthenticated() layout=no
 /starmap/overview GET -> StarmapDataController#overview gate=class:isAuthenticated() layout=no

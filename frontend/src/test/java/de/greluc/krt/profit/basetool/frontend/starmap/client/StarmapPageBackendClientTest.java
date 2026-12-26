@@ -118,7 +118,7 @@ class StarmapPageBackendClientTest {
   }
 
   @Test
-  void theDrivesOfAShipTypeAreReadFromItsPath() {
+  void theDrivesNameTheShipTypeInTheQueryString() {
     backend.answerJson(
         "{\"fitKnown\":false,\"drives\":[{\"id\":\""
             + STANTON
@@ -131,6 +131,6 @@ class StarmapPageBackendClientTest {
             new MeasuringDrivesDto(
                 false,
                 List.of(new MeasuringDrivesDto.OfferedDrive(STANTON, "Beacon", null, 1, true))));
-    backend.expect("GET", "/api/v1/starmap/measurements/ship-types/" + STANTON + "/drives");
+    backend.expect("GET", "/api/v1/starmap/measurements/drives?shipTypeId=" + STANTON);
   }
 }

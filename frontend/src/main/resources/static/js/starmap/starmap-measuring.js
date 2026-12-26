@@ -100,7 +100,7 @@ export class Measuring {
                 save,
                 readShips: () => krtFetch.getJson(`${url}/ships`),
                 readDrives: (type) =>
-                    krtFetch.getJson(`${url}/ship-types/${encodeURIComponent(type)}/drives`),
+                    krtFetch.getJson(`${url}/drives?${new URLSearchParams({ shipTypeId: type })}`),
                 readAvoided: () => readRouteAvoidances(() => window.localStorage),
                 onChange: () => this.measurement.renew(),
             },

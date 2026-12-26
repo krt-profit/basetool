@@ -54,7 +54,7 @@ public class StarmapPageBackendClient {
   private static final String MEASURING_SHIPS = MEASUREMENTS + "/ships";
 
   /** The quantum drives that can be chosen for a ship type. */
-  private static final String MEASURING_DRIVES = MEASUREMENTS + "/ship-types/{shipTypeId}/drives";
+  private static final String MEASURING_DRIVES = MEASUREMENTS + "/drives?shipTypeId={shipTypeId}";
 
   private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
   private static final String PLACE = "/api/v1/starmap/places/{id}";

@@ -39,10 +39,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.observability.RequestLoggingFilter;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockCount;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
@@ -74,6 +79,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentMatchers;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -101,6 +107,7 @@ class StarmapControllersMvcTest {
   private static final String PLACE = "/starmap/places/{id}";
   private static final String BACKEND_PLACE = "/api/v1/starmap/places/{id}";
   private static final String BACKEND_MEASUREMENTS = "/api/v1/starmap/measurements";
+  private static final String DRIVES = "/starmap/measurements/drives";
   private static final String STOCK_PLACES = "/starmap/matches/stock";
   private static final String OBJECT = "/starmap/objects/{id}";
   private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
@@ -113,6 +120,9 @@ class StarmapControllersMvcTest {
 
   /** The ETag filter with the scope it has in the running application. */
   @Autowired private FilterRegistrationBean<ShallowEtagHeaderFilter> etagFilter;
+
+  /** Writes one line per request. */
+  @Autowired private RequestLoggingFilter requestLog;
 
   private MockMvc mockMvc;
 
@@ -329,7 +339,7 @@ class StarmapControllersMvcTest {
                 List.of(new MeasuringShipsDto.OwnShip(LORVILLE, HURSTON, null, "Gladius", null)),
                 List.of()));
     when(backendApiClient.get(
-            BACKEND_MEASUREMENTS + "/ship-types/{shipTypeId}/drives",
+            BACKEND_MEASUREMENTS + "/drives?shipTypeId={shipTypeId}",
             MeasuringDrivesDto.class,
             HURSTON))
         .thenReturn(
@@ -343,10 +353,40 @@ class StarmapControllersMvcTest {
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.own[0].typeName").value("Gladius"));
     mockMvc
-        .perform(get("/starmap/measurements/ship-types/{id}/drives", HURSTON).with(oidcLogin()))
+        .perform(get(DRIVES).queryParam("shipTypeId", HURSTON.toString()).with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.drives[0].factory").value(true));
+  }
+
+  @Test
+  void theLogOfTheDrivesNamesNoShipType() throws Exception {
+    MockMvc logged =
+        MockMvcBuilders.webAppContextSetup(context)
+            .addFilter(requestLog)
+            .apply(springSecurity())
+            .build();
+    Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+    Logger requests = (Logger) LoggerFactory.getLogger(RequestLoggingFilter.class);
+    Level level = requests.getLevel();
+    requests.setLevel(Level.INFO);
+    ListAppender<ILoggingEvent> lines = new ListAppender<>();
+    lines.start();
+    root.addAppender(lines);
+    String shipType = UUID.randomUUID().toString();
+    try {
+      logged
+          .perform(get(DRIVES).queryParam("shipTypeId", shipType).with(oidcLogin()))
+          .andExpect(status().isOk());
+    } finally {
+      root.detachAppender(lines);
+      requests.setLevel(level);
+    }
+
+    assertThat(lines.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .anyMatch(line -> line.contains("GET " + DRIVES + " "))
+        .noneMatch(line -> line.contains(shipType));
   }
 
   @Test

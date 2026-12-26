@@ -670,9 +670,9 @@ accepted this.
 - Reads of commodity and stock filters share a budget of 120 per minute and member
   (`starmap.filter.budget`, REQ-SEC-033). Beyond it the last state stays with a note, and the page
   tries again after `Retry-After`, never before, whatever the member switches meanwhile.
-- Stock is cached nowhere (`no-store`, REQ-SEC-031). Place and commodity ids travel in the query
-  string. No log line and no metric label names a member, place, search text, commodity, ship or
-  stock.
+- Stock is cached nowhere (`no-store`, REQ-SEC-031). Place, commodity and ship type ids travel in the
+  query string. No log line and no metric label names a member, place, search text, commodity, ship,
+  ship type or stock.
 - Reading the map changes nothing and records no audit event (REQ-AUDIT-001). Its one writing place,
   the step buttons of a running flight, follows the flight's rules (REQ-TRADE-194).
 
@@ -681,6 +681,9 @@ accepted this.
 - [x] A signed-out request is sent to the login; an account without a unit opens the map without the
   block *Einheit*.
 - [x] A member who has used up the 120 filter requests gets `429` with `Retry-After`.
+- [x] The log of reading the drives of a ship type does not name it (`MeasurementControllerTest`,
+  `StarmapControllersMvcTest`), and the log of a call to the backend leaves the query string out
+  (`WebClientLoggingFilterTest`).
 
 #### REQ-MAP-036 — The map is measured and watched
 
