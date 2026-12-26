@@ -339,7 +339,12 @@ public final class RouteWorld implements TradeCatalogueLabels {
         .collect(
             Collectors.toMap(
                 Function.identity(),
-                id -> new TradeTerminalLabel(names.get(id), null, null, null, null)));
+                id -> new TradeTerminalLabel(names.get(id), null, null, null)));
+  }
+
+  @Override
+  public Map<UUID, UUID> visibleBodies(Set<UUID> ids) {
+    return Map.of();
   }
 
   @Override

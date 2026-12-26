@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteNames;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -133,8 +132,7 @@ class RouteDiffer {
           terminals.add(trade.sellTerminalId());
           commodities.add(trade.commodityId());
         });
-    return new RouteNames(
-        labels.terminalLabels(terminals), labels.commodityNames(commodities), Map.of());
+    return new RouteNames(labels.terminalLabels(terminals), labels.commodityNames(commodities));
   }
 
   @NotNull

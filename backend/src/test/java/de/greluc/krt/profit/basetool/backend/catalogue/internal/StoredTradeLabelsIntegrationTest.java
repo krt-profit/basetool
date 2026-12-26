@@ -72,7 +72,7 @@ class StoredTradeLabelsIntegrationTest {
             Map.of(
                 id,
                 new TradeTerminalLabel(
-                    "Label-Test-Terminal", "Label-Test-Outpost", "Label-Test-Moon", null, SYSTEM)));
+                    "Label-Test-Terminal", "Label-Test-Outpost", "Label-Test-Moon", SYSTEM)));
   }
 
   @Test
@@ -94,14 +94,10 @@ class StoredTradeLabelsIntegrationTest {
     Terminal unseen = rows.terminal(onMoon(atPlanet, "Hidden Moon"), "Unseen");
     entities.flush();
 
-    Map<UUID, TradeTerminalLabel> read =
-        labels.terminalLabels(
-            Set.of(orbiting.getId(), landed.getId(), unlinked.getId(), unseen.getId()));
-
-    assertThat(read.get(orbiting.getId()).bodyId()).isEqualTo(planet.getId());
-    assertThat(read.get(landed.getId()).bodyId()).isEqualTo(moon.getId());
-    assertThat(read.get(unlinked.getId()).bodyId()).isNull();
-    assertThat(read.get(unseen.getId()).bodyId()).isNull();
+    assertThat(
+            labels.visibleBodies(
+                Set.of(orbiting.getId(), landed.getId(), unlinked.getId(), unseen.getId())))
+        .isEqualTo(Map.of(orbiting.getId(), planet.getId(), landed.getId(), moon.getId()));
   }
 
   private static Consumer<Terminal> onMoon(Consumer<Terminal> placed, String moon) {

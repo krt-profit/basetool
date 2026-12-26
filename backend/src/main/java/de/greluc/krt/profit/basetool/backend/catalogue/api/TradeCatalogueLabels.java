@@ -39,6 +39,17 @@ public interface TradeCatalogueLabels {
   Map<UUID, TradeTerminalLabel> terminalLabels(@NotNull Set<UUID> ids);
 
   /**
+   * Reads the starmap objects of the moons, else the planets, terminals name.
+   *
+   * @param ids the terminals
+   * @return the object's id by terminal; a terminal without a linked body a member may see is left
+   *     out
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, UUID> visibleBodies(@NotNull Set<UUID> ids);
+
+  /**
    * Reads what commodities are called, whether they are offered or not.
    *
    * @param ids the ids to look up

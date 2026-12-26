@@ -112,7 +112,7 @@ class StopChoices {
             found.stream().map(ExtraTrade::commodityId).collect(Collectors.toSet()));
     Map<UUID, TradeTerminalLabel> terminals =
         labels.terminalLabels(Set.copyOf(sequence.terminalIds()));
-    RouteNames names = new RouteNames(terminals, commodities, Map.of());
+    RouteNames names = new RouteNames(terminals, commodities);
     return found.stream()
         .map(trade -> {
           UUID buyer = sequence.terminalAt(trade.sellStop());
@@ -222,8 +222,7 @@ class StopChoices {
             hops.stream()
                 .flatMap(hop -> hop.cargo().stream())
                 .map(OnwardHop.Cargo::commodityId)
-                .collect(Collectors.toSet())),
-        Map.of());
+                .collect(Collectors.toSet())));
   }
 
   /** A terminal as found and as shown. */

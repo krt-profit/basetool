@@ -98,8 +98,9 @@ class RouteDescriberTest {
     when(labels.terminalLabels(Set.of(MINE, CITY)))
         .thenReturn(
             Map.of(
-                MINE, new TradeTerminalLabel("Mine desk", "Mine", "Aberdeen", MOON, "Stanton"),
-                CITY, new TradeTerminalLabel("City desk", null, null, null, "Pyro")));
+                MINE, new TradeTerminalLabel("Mine desk", "Mine", "Aberdeen", "Stanton"),
+                CITY, new TradeTerminalLabel("City desk", null, null, "Pyro")));
+    when(labels.visibleBodies(Set.of(MINE, CITY))).thenReturn(Map.of(MINE, MOON));
     when(labels.commodityNames(Set.of(ORE))).thenReturn(Map.of(ORE, "Ore"));
     when(labels.visibleMapObjects(Set.of(GATEWAY, HIDDEN)))
         .thenReturn(Map.of(GATEWAY, new TradeMapLabel("Gateway", "Tor")));
@@ -125,6 +126,7 @@ class RouteDescriberTest {
     TradeRouteStop first = route.stops().getFirst();
     assertThat(first.bodyName()).isEqualTo("Aberdeen");
     assertThat(first.bodyId()).isEqualTo(MOON);
+    assertThat(route.stops().getLast().bodyId()).isNull();
     assertThat(first.violations()).containsExactly(StopViolation.EXCLUDED);
     assertThat(route.stops().getLast().violations()).isEmpty();
     assertThat(first.trades())
@@ -213,7 +215,7 @@ class RouteDescriberTest {
     JumpGateway stanton = gate(1, "Stanton");
     JumpGateway pyro = gate(2, "Pyro");
     JumpConnection connection = JumpConnection.of(new JumpEdge(stanton, pyro));
-    RouteNames names = new RouteNames(Map.of(), Map.of(), Map.of());
+    RouteNames names = new RouteNames(Map.of(), Map.of());
 
     assertThat(names.point(new PathPoint.UnlinkedGateway(connection, stanton.orbitId())))
         .isEqualTo(TradeRouteLegPoint.gap("Stanton Gateway"));

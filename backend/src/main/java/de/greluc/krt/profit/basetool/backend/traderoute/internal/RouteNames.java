@@ -36,17 +36,33 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param terminals the terminals by id
  * @param commodities the commodities by id
  * @param mapObjects the objects of the starmap a member may see, by id
+ * @param bodies the starmap objects of the terminals' moons and planets a member may see, by
+ *     terminal
  */
 public record RouteNames(
     @NotNull @Unmodifiable Map<UUID, TradeTerminalLabel> terminals,
     @NotNull @Unmodifiable Map<UUID, String> commodities,
-    @NotNull @Unmodifiable Map<UUID, TradeMapLabel> mapObjects) {
+    @NotNull @Unmodifiable Map<UUID, TradeMapLabel> mapObjects,
+    @NotNull @Unmodifiable Map<UUID, UUID> bodies) {
 
   /** Copies the maps. */
   public RouteNames {
     terminals = Map.copyOf(terminals);
     commodities = Map.copyOf(commodities);
     mapObjects = Map.copyOf(mapObjects);
+    bodies = Map.copyOf(bodies);
+  }
+
+  /**
+   * Names terminals and commodities where nothing of the starmap shows.
+   *
+   * @param terminals the terminals by id
+   * @param commodities the commodities by id
+   */
+  public RouteNames(
+      @NotNull @Unmodifiable Map<UUID, TradeTerminalLabel> terminals,
+      @NotNull @Unmodifiable Map<UUID, String> commodities) {
+    this(terminals, commodities, Map.of(), Map.of());
   }
 
   /**
@@ -58,7 +74,7 @@ public record RouteNames(
   @NotNull
   public TradeTerminalLabel terminal(@NotNull UUID id) {
     TradeTerminalLabel label = terminals.get(id);
-    return label == null ? new TradeTerminalLabel(id.toString(), null, null, null, null) : label;
+    return label == null ? new TradeTerminalLabel(id.toString(), null, null, null) : label;
   }
 
   /**

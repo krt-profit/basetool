@@ -51,16 +51,19 @@ class StoredTradeLabels implements TradeCatalogueLabels {
   @Unmodifiable
   @Override
   public Map<UUID, TradeTerminalLabel> terminalLabels(@NotNull Set<UUID> ids) {
+    return labels.findTerminals(ids).stream()
+        .collect(Collectors.toUnmodifiableMap(TerminalNames::getId, StoredTradeLabels::label));
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<UUID, UUID> visibleBodies(@NotNull Set<UUID> ids) {
     Map<UUID, UUID> bodies = places.bodiesOf(ids);
     Set<UUID> visible = visibleMapObjects(Set.copyOf(bodies.values())).keySet();
-    return labels.findTerminals(ids).stream()
-        .collect(
-            Collectors.toUnmodifiableMap(
-                TerminalNames::getId,
-                terminal -> {
-                  UUID body = bodies.get(terminal.getId());
-                  return label(terminal, body != null && visible.contains(body) ? body : null);
-                }));
+    return bodies.entrySet().stream()
+        .filter(body -> visible.contains(body.getValue()))
+        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   @NotNull
@@ -85,13 +88,12 @@ class StoredTradeLabels implements TradeCatalogueLabels {
   }
 
   @NotNull
-  private static TradeTerminalLabel label(@NotNull TerminalNames terminal, @Nullable UUID bodyId) {
+  private static TradeTerminalLabel label(@NotNull TerminalNames terminal) {
     return new TradeTerminalLabel(
         terminal.getName(),
         firstNamed(
             terminal.getSpaceStationName(), terminal.getCityName(), terminal.getOutpostName()),
         firstNamed(terminal.getMoonName(), terminal.getPlanetName()),
-        bodyId,
         firstNamed(terminal.getStarSystemName()));
   }
 
