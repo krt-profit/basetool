@@ -489,6 +489,12 @@ and no undo in „Verbundene Anwendungen" (REQ-XCH-022 does not apply; accepted 
 can delete saved routes with no undo), and the live update of the member's web pages through
 `traderoutes:{userId}` (REQ-XCH-030).
 
+**A save whose answer was lost is not recognised again.** After a `502` or no answer the gateway
+holds no answer to replay (REQ-XCH-020), so the same save under the same key runs again and can
+store the route a second time. The client pulls the saved routes before it repeats a save, and
+[the exchange document](../exchange/resources/saved-trade-routes.md#writing) says so. The second
+route is visible and the member can delete it.
+
 **Acceptance**
 
 - [x] A save from a readable job stores the job's route; a save naming an expired job is
