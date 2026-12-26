@@ -473,6 +473,7 @@
       "supply/supply-stats.js"
     ],
     "traderoute": [
+      "traderoute/browser-flight.js",
       "traderoute/flight-adjust.js",
       "traderoute/flight-aims.js",
       "traderoute/flight-amounts.js",
@@ -503,9 +504,10 @@
       "traderoute/flight-ticks.js",
       "traderoute/flight-view.js",
       "traderoute/flight-write-back.js",
+      "traderoute/held-draw.js",
+      "traderoute/kept-value.js",
       "traderoute/lost-answer.js",
       "traderoute/member-flight.js",
-      "traderoute/held-draw.js",
       "traderoute/mission-crew-card.js",
       "traderoute/mission-fleet-form.js",
       "traderoute/mission-form-edits.js",
@@ -572,6 +574,7 @@
       "traderoute/route-warnings.js",
       "traderoute/route-way.js",
       "traderoute/route-work.js",
+      "traderoute/start-attempt.js",
       "traderoute/trade-rating-place.js",
       "traderoute/trade-ratings.js",
       "traderoute/trade-route-admin.js",

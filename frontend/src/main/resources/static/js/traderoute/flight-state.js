@@ -28,11 +28,7 @@ import { canInsert } from '/js/traderoute/route-stops.js';
 /** @import { StoreWay } from '/js/traderoute/flight-write-back.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
-/**
- * The flight of a member, with the kind of device that changed it last.
- *
- * @typedef {ApiDto<'MemberFlight'> & { lastDevice?: 'PHONE' | 'DESKTOP' | null }} Flight
- */
+/** @typedef {ApiDto<'MemberFlight'>} Flight */
 /** @typedef {ApiDto<'FlightLoadingJob'>} LoadingJob */
 
 /**

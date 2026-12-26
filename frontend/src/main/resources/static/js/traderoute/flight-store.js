@@ -18,14 +18,16 @@
  */
 
 /**
- * Holds the flight the member flies. Writes go out one after the other, and every read that a write
- * overtook is repeated, so the shown flight never falls back (REQ-TRADE-143, REQ-TRADE-144).
+ * Holds a flight: the one the member flies or the one of a mission route. Writes go out one after the
+ * other, and every read that a write overtook is repeated, so the shown flight never falls back
+ * (REQ-TRADE-143, REQ-TRADE-144).
  */
 
 import {
     CONFLICT,
     endAim,
     marksAim,
+    sharedStartAim,
     shipsAim,
     startAim,
     stepAim,
@@ -34,13 +36,12 @@ import {
 } from '/js/traderoute/flight-aims.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { isAbout, noNews, OPEN_FOR, OpenWrites, verdictOn } from '/js/traderoute/open-writes.js';
+import { FLIGHT_URL } from '/js/traderoute/route-address.js';
 
 /** @import { Aim, Tick } from '/js/traderoute/flight-aims.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
 /** @import { OpenWrite, Word, WriteNews } from '/js/traderoute/open-writes.js' */
-
-/** The address of the member's flight. */
-const FLIGHT = '/api/proxy/trade-routes/flight';
+/** @import { StartAttempt } from '/js/traderoute/start-attempt.js' */
 
 /** The HTTP status of a write to a flight that is over. */
 const NONE = 404;
@@ -60,6 +61,9 @@ const REFUSALS = [
     'TRADE_ROUTE_BASE_NOT_USABLE',
     'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE',
 ];
+
+/** The refusal of a start whose attempt started a flight that is over. */
+const START_USED = 'TRADE_ROUTE_FLIGHT_START_USED';
 
 /**
  * Whether the server says for certain that a write does not count.
@@ -81,10 +85,10 @@ function isRefused(status, code) {
  *
  * @typedef {object} FlightOutcome
  * @property {boolean} ok whether the flight is as the member wanted it
- * @property {'offline' | 'changed' | 'lost' | 'ended' | 'refused' | 'earlier' | 'unknown'} [reason] why not:
- *     `changed` where the server refused it on an older state, `lost` where the flight changed and
- *     nobody knows whether it counted before, `earlier` for a start whose place an earlier one took,
- *     `unknown` while it may still count
+ * @property {'offline' | 'changed' | 'lost' | 'ended' | 'refused' | 'earlier' | 'used' | 'unknown'} [reason] why
+ *     not: `changed` where the server refused it on an older state, `lost` where the flight changed and
+ *     nobody knows whether it counted before, `earlier` for a start whose attempt flies another route
+ *     already, `used` for one whose attempt started a flight that is over, `unknown` while it may still count
  * @property {string | null} [message] the localized reason of the server
  * @property {any} [body] what the server answered
  * @property {OpenWrite} [write] the write whose end is unknown
@@ -94,19 +98,21 @@ function isRefused(status, code) {
  * What the store works with.
  *
  * @typedef {object} FlightPorts
+ * @property {string} home where the flight is read and started
  * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests; a read without a body says
- *     that the member flies nothing
+ *     that nobody flies
  * @property {() => boolean} online whether the browser has a connection
  * @property {(run: () => void, delay: number) => number} later runs something after a delay
  * @property {(handle: number) => void} cancel takes that back
  * @property {() => number} now tells the time in milliseconds
+ * @property {StartAttempt} attempt what names the member's attempt to start the flight
  */
 
 /**
  * What a listener hears.
  *
  * @callback FlightListener
- * @param {Flight | null} flight the flight, or null when the member flies nothing
+ * @param {Flight | null} flight the flight, or null when nobody flies
  * @param {WriteNews & { foreign: boolean }} change whether another device changed it, and what it tells
  *     about the writes of this page that were unknown until now
  * @returns {void}
@@ -115,8 +121,8 @@ function isRefused(status, code) {
 /**
  * A write on its way.
  *
- * @typedef {OpenWrite & { refused: boolean, message: string | null }} SentWrite with whether the server
- *     refused it for a reason of its own, and that reason
+ * @typedef {OpenWrite & { refused: boolean, used: boolean, message: string | null }} SentWrite with whether
+ *     the server refused it for a reason of its own, also as a start whose flight is over, and that reason
  */
 
 /**
@@ -132,7 +138,7 @@ function alike(one, other) {
     return seen(one) === seen(other);
 }
 
-/** The flight of the member. */
+/** A flight as the page knows it. */
 export class FlightStore {
     /** @param {FlightPorts} ports what the store works with */
     constructor(ports) {
@@ -163,7 +169,7 @@ export class FlightStore {
 
     /** @returns {Word | null} what the page has to say about its writes */
     get word() {
-        return this.open.word;
+        return this.open.wordOn(this.flight);
     }
 
     /** @returns {boolean} whether the browser has a connection */
@@ -195,11 +201,14 @@ export class FlightStore {
         this.flight = flight;
         this.known = true;
         const news = this.open.meet(flight, this.ports.now());
-        const told = news.late || news.lost || news.missed || news.gone;
+        const started = this.ports.attempt.meet(flight?.startId);
+        news.late ||= started && foreign && !first;
+        const own = news.late || news.vague !== null;
+        const told = own || news.lost || news.missed || news.gone;
         if (!first && !told && this.word === this.said && alike(before, flight)) return;
         const changed = before?.id !== flight?.id || before?.lastWriteAt !== flight?.lastWriteAt;
-        const own = news.late || (editing && before?.routeCounter !== flight?.routeCounter);
-        this.tell({ ...news, foreign: foreign && !first && changed && !own });
+        const edited = editing && before?.routeCounter !== flight?.routeCounter;
+        this.tell({ ...news, foreign: foreign && !first && changed && !own && !edited });
     }
 
     /**
@@ -269,7 +278,9 @@ export class FlightStore {
             told: null,
             state: 'running',
             noted: false,
+            replaced: false,
             refused: false,
+            used: false,
             message: null,
         };
     }
@@ -351,7 +362,7 @@ export class FlightStore {
     /** @returns {Promise<Flight | null | undefined>} the flight, undefined when nobody answers */
     async ask() {
         try {
-            return await this.within(this.ports.fetch.getJson(FLIGHT), undefined);
+            return await this.within(this.ports.fetch.getJson(this.ports.home), undefined);
         } catch (_ignored) {
             return undefined;
         }
@@ -382,14 +393,13 @@ export class FlightStore {
      * its end.
      *
      * @param {'POST' | 'PUT'} method how
-     * @param {string} path what of the flight, empty for the flight itself
+     * @param {string} url where
      * @param {unknown} payload the body
      * @param {Aim} aim what tells its end
      * @param {(body: any) => Flight | null} [flightOf] finds the flight in the answer
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    write(method, path, payload, aim, flightOf = (body) => body) {
-        const url = `${FLIGHT}${path}`;
+    write(method, url, payload, aim, flightOf = (body) => body) {
         /** @returns {Promise<FlightOutcome>} */
         const run = async () => {
             if (!this.online) {
@@ -407,6 +417,7 @@ export class FlightStore {
                     sent.status = status;
                     sent.message = problem?.detail ?? null;
                     sent.refused = isRefused(status, problem?.code);
+                    sent.used = problem?.code === START_USED;
                     sent.told = isLost(status) ? null : false;
                     return true;
                 },
@@ -441,14 +452,16 @@ export class FlightStore {
      */
     async settle(sent) {
         const flight = await this.ask();
-        const { message, refused } = sent;
+        const { message, refused, used } = sent;
         /** @type {FlightOutcome} */
         const refusal = { ok: false, reason: 'refused', message };
         if (refused && flight === undefined) return refusal;
-        const earlier = sent.aim.starts ? this.open.startBefore(sent) : undefined;
         const verdict = this.conclude(sent, flight);
         if (verdict === 'counts') return { ok: true };
-        if (earlier?.state === 'arrived') return { ok: false, reason: 'earlier' };
+        if (used) {
+            this.open.forget(({ aim }) => aim.starts === true);
+            return { ok: false, reason: 'used' };
+        }
         if (refused) return refusal;
         if (verdict === 'open') return { ok: false, reason: 'unknown', write: sent };
         if (!sent.aim.starts && !isAbout(sent, this.flight)) {
@@ -458,15 +471,46 @@ export class FlightStore {
     }
 
     /**
-     * Starts a flight.
+     * Starts a flight. A repeat of an unanswered start is the same attempt, whose flight may run already.
      *
      * @param {{ jobId: string, routeIndex: number, sourceKind: string, savedRouteId?: string | null,
      *     unitRouteId?: string | null }} request the computed route and what it was opened from
      * @param {string | null} replacesFlightId the flight that ends as abandoned for it, null for none
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    start(request, replacesFlightId) {
-        return this.write('POST', '', { ...request, replacesFlightId }, startAim(replacesFlightId));
+    async start(request, replacesFlightId) {
+        const outcome = await this.launch({ ...request, replacesFlightId }, (startId) =>
+            startAim(replacesFlightId, startId),
+        );
+        const { startedFrom } = this.flight ?? {};
+        const isOther =
+            startedFrom &&
+            (startedFrom.jobId !== request.jobId || startedFrom.routeIndex !== request.routeIndex);
+        return outcome.ok && isOther ? { ok: false, reason: 'earlier' } : outcome;
+    }
+
+    /**
+     * Sends a start under the id of the member's attempt, which ends once the server answered it.
+     *
+     * @param {object} request what to start
+     * @param {(startId: string) => Aim} aimOf finds what tells its end
+     * @returns {Promise<FlightOutcome>} how it ended
+     */
+    async launch(request, aimOf) {
+        const { attempt, home } = this.ports;
+        const startId = attempt.begin();
+        const outcome = await this.write('POST', home, { ...request, startId }, aimOf(startId));
+        if (outcome.body || outcome.reason === 'used') attempt.end();
+        return outcome;
+    }
+
+    /**
+     * Starts the flight of a mission route, or takes the one that runs already (REQ-TRADE-136).
+     *
+     * @returns {Promise<FlightOutcome>} how it ended
+     */
+    startShared() {
+        return this.launch({}, sharedStartAim);
     }
 
     /**
@@ -477,9 +521,14 @@ export class FlightStore {
      * @returns {Promise<FlightOutcome>} how it ended
      */
     move(seen, by) {
-        const { id, step: fromStep = 0 } = seen;
+        const { id, step: fromStep = 0, stepCounter } = seen;
         const toStep = fromStep + by;
-        return this.write('POST', `/${id}/position`, { fromStep, toStep }, stepAim(seen, toStep));
+        return this.write(
+            'POST',
+            `${FLIGHT_URL}/${id}/position`,
+            { fromStep, toStep, stepCounter },
+            stepAim(seen, toStep),
+        );
     }
 
     /**
@@ -493,7 +542,7 @@ export class FlightStore {
     tick(seen, { id, version }, tick) {
         return this.write(
             'PUT',
-            `/${seen.id}/loading-jobs/${id}`,
+            `${FLIGHT_URL}/${seen.id}/loading-jobs/${id}`,
             { ...tick, version },
             tickAim(seen, id, tick),
         );
@@ -509,7 +558,7 @@ export class FlightStore {
     mark(seen, marks) {
         return this.write(
             'PUT',
-            `/${seen.id}/marks`,
+            `${FLIGHT_URL}/${seen.id}/marks`,
             { marks, routeCounter: seen.routeCounter },
             marksAim(seen, marks),
         );
@@ -524,7 +573,7 @@ export class FlightStore {
     takeShips(seen) {
         return this.write(
             'POST',
-            `/${seen.id}/ships`,
+            `${FLIGHT_URL}/${seen.id}/ships`,
             { routeCounter: seen.routeCounter },
             shipsAim(seen),
         );
@@ -539,7 +588,12 @@ export class FlightStore {
      */
     walk(seen, way) {
         const { id, routeCounter } = seen;
-        return this.write('POST', `/${id}/${way}`, { routeCounter }, walkAim(seen, way));
+        return this.write(
+            'POST',
+            `${FLIGHT_URL}/${id}/${way}`,
+            { routeCounter },
+            walkAim(seen, way),
+        );
     }
 
     /**
@@ -552,7 +606,7 @@ export class FlightStore {
     end(seen, how) {
         return this.write(
             'POST',
-            `/${seen.id}/${how}`,
+            `${FLIGHT_URL}/${seen.id}/${how}`,
             { routeCounter: seen.routeCounter },
             endAim(seen),
             () => null,

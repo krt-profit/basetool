@@ -3661,6 +3661,17 @@ label is in both message bundles. Phone means up to 768 px.
   it is "Doch gespeichert" when it lands, also after the member put the word away or another write
   counted. That it can no longer count is told only while the word stands.
 
+  **"Doch gespeichert" is said only where the flight tells whose write it was,** or shows the concrete state
+  the write asked for. "Optimieren" leaves the stops to the server, so any change of the route looks like it:
+  the page says "Die Route wurde geändert". A mission flight somebody else started reads "Es läuft jetzt ein
+  Flug".
+
+  A step names the step counter it was made on (REQ-TRADE-138), so a step that lands after the convoy moved
+  on and back is refused, and the page tells it like every write a change overtook.
+
+  Of two writes to one address the page speaks about the later one. The earlier one is told only when it
+  counts.
+
   "Nicht gespeichert" is said only of a write the server refused and one that was not sent. After a lost
   answer the page cannot know whether a write counted before the flight changed
   or ended. Two that did count are told like that: an undo after which a tick emptied the steps, and an
@@ -3670,11 +3681,17 @@ label is in both message bundles. Phone means up to 768 px.
   next write, an edit of the route included, or the flight is over. Another write that counts does not
   take away that one is unclear. A flight that is over takes everything the page says about it along: the
   view and the bar of the next flight say nothing about it.
-- **A start tells its own end above the route,** whatever became of other writes. It may still arrive when
-  the flight it was to replace is over, as the server then starts it. Without an answer for a minute the
-  page says that no new flight has started so far, and that the member can start again. Only one flight
-  runs in any case: the server refuses the later of the two (REQ-TRADE-135). When the first start has
-  arrived and the second is refused for it, the page says that the flight of the first one runs.
+- **A start tells its own end above the route,** whatever became of other writes. The page makes an id for
+  one attempt to start and sends it with every repeat, also for another route, after a refusal and after a
+  reload of the tab, until the server answered it with a flight or a flight with that id was seen
+  (REQ-TRADE-135, REQ-TRADE-137). So one attempt starts one flight at most, however late a request arrives.
+  - Only a flight with that id is the member's own start. Any other one is told as the change of another
+    device, and above the route as a flight that did not come from this start, which has not arrived so far.
+  - Without an answer for a minute the page says that no new flight has started so far, and that the member
+    can start again.
+  - When an earlier request of the attempt already flies another route, the page says that this flight runs
+    and does not open it. When its flight is over already, the page says that, and the next start is an
+    attempt of its own.
 - **Why a write does not count, and that nobody knows, stands in the page,** as error toasts stay away while
   the server is out of reach (REQ-FE-040): above the footer of the flight view, also when it opens again, in
   the bar of the running flight (REQ-TRADE-161), in the dialog
@@ -3710,8 +3727,20 @@ label is in both message bundles. Phone means up to 768 px.
 - [x] A write that lands after the page said that it had not arrived counts as the member's own, also when
   that word was put away; so does a start.
   *`flight-store.test.mjs`, `flight-outage.test.mjs`, `flight-start.test.mjs`.*
-- [x] A second start that meets the first one says that the flight of the first runs.
+- [x] Every repeat of a start sends the id of the first one until a flight came of it, also after a refusal
+  and a reload of the tab; the next start has another one.
+  *`flight-start.test.mjs`, `flight-store.test.mjs`, `mission-flight.test.mjs`.*
+- [x] A second start on another route that meets the flight of the first says so, and so does one whose
+  first flight is over already.
   *`flight-start.test.mjs`.*
+- [x] A flight another device started is not taken for the start that is open.
+  *`flight-start.test.mjs`, `mission-flight.test.mjs`, `flight-random.test.mjs`.*
+- [x] A lost optimisation is told as a changed route, not as the member's own change.
+  *`flight-store.test.mjs`.*
+- [x] A step without an answer is over once the convoy moved on and came back.
+  *`flight-store.test.mjs`, `flight-random.test.mjs`.*
+- [x] An earlier write to the same address still counts when it lands.
+  *`flight-store.test.mjs`, `flight-random.test.mjs`.*
 - [x] An open write that another device's change overtook, that is refused late, whose flight is gone or
   that did not arrive within a minute ends with a word, and the view and the bar say the same.
   *`flight-store.test.mjs`, `flight-outage.test.mjs`.*

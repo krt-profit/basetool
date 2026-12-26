@@ -19,6 +19,7 @@
 
 /** Keeps the working state of the browser tab and the form's last values (REQ-TRADE-027, REQ-TRADE-048). */
 
+import { keep, readKept } from '/js/traderoute/kept-value.js';
 import { RouteHistory } from '/js/traderoute/route-history.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 
@@ -84,36 +85,6 @@ const WORK_KEY = 'trade_route_work';
 
 /** The key of the form's last values in the browser. */
 const FORM_KEY = 'trade_route_request';
-
-/**
- * Reads what is stored under a key.
- *
- * @param {() => Pick<Storage, 'getItem'>} storage opens the storage, which may refuse
- * @param {string} key the key
- * @returns {any} the stored value, or null for nothing readable
- */
-function read(storage, key) {
-    try {
-        return JSON.parse(storage().getItem(key) || 'null');
-    } catch (_ignored) {
-        return null;
-    }
-}
-
-/**
- * Stores a value. A storage that refuses forgets it.
- *
- * @param {() => Pick<Storage, 'setItem'>} storage opens the storage
- * @param {string} key the key
- * @param {unknown} value the value
- */
-function store(storage, key, value) {
-    try {
-        storage().setItem(key, JSON.stringify(value));
-    } catch (_ignored) {
-        return;
-    }
-}
 
 /**
  * Starts a working state.
@@ -197,7 +168,7 @@ export function isStored(work) {
  * @returns {RouteWork | null} the state, or null when the tab has none
  */
 export function readWork(storage, steps) {
-    const work = read(storage, WORK_KEY);
+    const work = readKept(storage, WORK_KEY);
     if (!work?.draft) return null;
     return {
         draft: draftOf(work.draft),
@@ -223,7 +194,7 @@ export function readWork(storage, steps) {
  * @param {RouteWork} work the state
  */
 export function storeWork(storage, work) {
-    store(storage, WORK_KEY, work);
+    keep(storage, WORK_KEY, work);
 }
 
 /**
@@ -233,7 +204,7 @@ export function storeWork(storage, work) {
  * @returns {RouteDraft} the draft, a fresh one when nothing is stored
  */
 export function readForm(storage) {
-    return draftOf(read(storage, FORM_KEY));
+    return draftOf(readKept(storage, FORM_KEY));
 }
 
 /**
@@ -244,5 +215,5 @@ export function readForm(storage) {
  */
 export function storeForm(storage, draft) {
     const { avoided: _avoided, ...kept } = draft;
-    store(storage, FORM_KEY, kept);
+    keep(storage, FORM_KEY, kept);
 }

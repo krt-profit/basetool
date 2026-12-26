@@ -192,7 +192,8 @@ test('a start nobody confirmed stands above the route', async () => {
     assert.deepEqual(page.toasts(), []);
 
     page.net.out = null;
-    page.held.state = flight(['a', 'b'], { id: 'new' });
+    const { startId } = page.asked(`POST ${FLIGHT}`)[0].payload;
+    page.held.state = flight(['a', 'b'], { id: 'new', startId });
     page.did.heard.online.forEach((run) => run());
     await page.settle();
     assert.doesNotMatch(status(), /flight\.start\.unknown/);

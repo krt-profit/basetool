@@ -49,6 +49,8 @@ export const CONFLICT = 409;
  *     flight, as it is about the state that flight has
  * @property {boolean} [starts] whether the write starts a flight
  * @property {boolean} [ends] whether the write ends the flight
+ * @property {(flight: Flight | null) => 'route' | 'flight' | null} [vague] what came about on a flight that is
+ *     as the write wants it but does not tell whose write it was, null where it does
  */
 
 /**
@@ -126,15 +128,29 @@ const stopsText = (stops, ahead) =>
  * Describes a start.
  *
  * @param {string | null} replacesFlightId the flight that ends for it, null for none
- * @returns {Aim} another flight runs; a refusal tells of one that somebody else started. The server also
- *     starts it when the flight it replaces is over
+ * @param {string} startId the id of the attempt
+ * @returns {Aim} the flight of the attempt runs. While another one does, the server refuses the start, but
+ *     takes one that arrives after its end
  */
-export const startAim = (replacesFlightId) => ({
+export const startAim = (replacesFlightId, startId) => ({
     flightId: replacesFlightId,
-    reached: (flight, status) =>
-        isLost(status) && flight !== null && flight.id !== replacesFlightId,
-    arrives: (flight) => flight === null || flight.id === replacesFlightId,
+    reached: (flight) => flight?.startId === startId,
+    arrives: () => true,
     starts: true,
+});
+
+/**
+ * Describes the start of a flight that several members share.
+ *
+ * @param {string} startId the id of the attempt
+ * @returns {Aim} a flight runs, whoever started it
+ */
+export const sharedStartAim = (startId) => ({
+    flightId: null,
+    reached: (flight) => flight !== null,
+    arrives: () => true,
+    starts: true,
+    vague: (flight) => (flight?.startId === startId ? null : 'flight'),
 });
 
 /**
@@ -147,7 +163,7 @@ export const startAim = (replacesFlightId) => ({
 export const stepAim = (seen, toStep) =>
     aimAt(
         seen,
-        ({ step }) => step,
+        ({ stepCounter }) => stepCounter,
         ({ step }) => step === toStep,
     );
 
@@ -225,10 +241,11 @@ export const endAim = (seen) => ({
  *
  * @param {Flight} seen the flight as the member saw it
  * @param {EditStop[] | null} stops the stops it asks for, null where the server chooses them
- * @returns {Aim} the route changed and has these stops and marks
+ * @returns {Aim} the route changed and has these stops and marks. Without stops of its own every change of
+ *     the route looks like the edit
  */
-export const editAim = (seen, stops) =>
-    aimAt(seen, routeOf, (flight) => {
+export const editAim = (seen, stops) => ({
+    ...aimAt(seen, routeOf, (flight) => {
         const { route = {}, routeCounter } = flight;
         const now = editStops(route);
         const ahead = Math.max(placeOf(seen).target, placeOf(flight).target) + 1;
@@ -239,4 +256,6 @@ export const editAim = (seen, stops) =>
             (stops === null || stopsText(now, ahead) === stopsText(stops, ahead)) &&
             marksText(route.marks) === marksText(kept)
         );
-    });
+    }),
+    vague: () => (stops === null ? 'route' : null),
+});

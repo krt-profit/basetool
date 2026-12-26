@@ -24,9 +24,9 @@ import test from 'node:test';
 import { flight, later, load as job } from './flight-harness.mjs';
 import { load } from './route-harness.mjs';
 
-const { FlightStore, editAim, editStops } = load(
-    ['flight-store'],
-    ['FlightStore', 'editAim', 'editStops'],
+const { FlightStore, StartAttempt, editAim, editStops } = load(
+    ['route-address', 'flight-store', 'start-attempt'],
+    ['FlightStore', 'StartAttempt', 'editAim', 'editStops'],
 );
 
 const FLIGHT = '/api/proxy/trade-routes/flight';
@@ -77,12 +77,27 @@ function server() {
     };
 }
 
+/** Builds the attempts of a browser tab, whose storage outlives a page. Their ids tell their order. */
+const attemptIn = (held) =>
+    new StartAttempt(
+        FLIGHT,
+        () => ({
+            getItem: (key) => held.get(key) ?? null,
+            setItem: (key, value) => held.set(key, value),
+        }),
+        () => {
+            held.set('made', (held.get('made') ?? 0) + 1);
+            return `attempt-${held.get('made')}`;
+        },
+    );
+
 /** Opens a store that holds a flight already. */
-async function opened(state, online = () => true) {
+async function opened(state, online = () => true, held = new Map()) {
     const backend = server();
     const timers = new Map();
     const clock = { now: 0 };
     const store = new FlightStore({
+        home: FLIGHT,
         fetch: backend.fetch,
         online,
         later: (run, delay) => {
@@ -92,6 +107,7 @@ async function opened(state, online = () => true) {
         },
         cancel: (handle) => timers.delete(handle),
         now: () => clock.now,
+        attempt: attemptIn(held),
     });
     const giveUp = async () => {
         await settle();
@@ -372,7 +388,7 @@ test('an unconfirmed write the flight does not show may still arrive, and is an 
 });
 
 test('a start nobody confirmed may still arrive', async () => {
-    const started = flight(['a', 'b']);
+    const started = flight(['a', 'b'], { startId: 'attempt-1' });
     const request = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
     const { store, backend, heard } = await opened(null);
     const write = store.start(request, null);
@@ -633,7 +649,11 @@ test('a write is about the flight the member saw, whatever the page holds by now
     const other = { ...later(before, { routeCounter: 9 }), id: 'flight-2' };
     const [buy] = before.loadingJobs;
     for (const [send, call, payload] of [
-        [(store) => store.move(before, 1), 'POST /flight-1/position', { fromStep: 0, toStep: 1 }],
+        [
+            (store) => store.move(before, 1),
+            'POST /flight-1/position',
+            { fromStep: 0, toStep: 1, stepCounter: 0 },
+        ],
         [
             (store) => store.tick(before, buy, { ticked: false }),
             'PUT /flight-1/loading-jobs/buy',
@@ -655,7 +675,7 @@ test('a write is about the flight the member saw, whatever the page holds by now
 
 test('a flight starts for the one the member was asked about, also when only the flight tells it', async () => {
     const before = flight(['a', 'b']);
-    const started = { ...flight(['c', 'd']), id: 'flight-2' };
+    const started = { ...flight(['c', 'd']), id: 'flight-2', startId: 'attempt-1' };
     const request = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
     for (const [shown, reason] of [
         [started, undefined],
@@ -668,7 +688,7 @@ test('a flight starts for the one the member was asked about, also when only the
         assert.equal((await write).reason, reason);
         assert.deepEqual(backend.sent[0], {
             call: `POST ${FLIGHT}`,
-            payload: { ...request, replacesFlightId: 'flight-1' },
+            payload: { ...request, replacesFlightId: 'flight-1', startId: 'attempt-1' },
         });
     }
 });
@@ -775,4 +795,110 @@ test('only a refusal says that nothing changed, a lost answer that nobody knows'
         await backend.answer(200, later(before, { step: 2 }));
         assert.equal((await write).reason, reason);
     }
+});
+
+const REQUEST = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
+
+test('an attempt to start outlives a reload of the tab until its flight is seen', async () => {
+    const tab = new Map();
+    const lost = await opened(null, undefined, tab);
+    const start = lost.store.start(REQUEST, null);
+    await lost.backend.answer(502);
+    await lost.backend.answer(204);
+    assert.equal((await start).reason, 'unknown');
+
+    const page = await opened(null, undefined, tab);
+    page.store.read();
+    await page.backend.answer(200, flight(['a', 'b'], { startId: 'attempt-1' }));
+    assert.deepEqual([page.heard.at(-1).foreign, page.heard.at(-1).late], [false, true]);
+
+    const next = page.store.start(REQUEST, 'flight-1');
+    await page.backend.answer(502);
+    await page.backend.answer(204);
+    await next;
+    assert.equal(page.backend.sent.at(-2).payload.startId, 'attempt-2');
+});
+
+test('a start the server refused keeps its attempt, as an earlier request may be under way', async () => {
+    const { store, backend } = await opened(null);
+    for (const [status, reason] of [
+        [502, 'unknown'],
+        [400, 'refused'],
+        [409, 'changed'],
+        [502, 'unknown'],
+    ]) {
+        const start = store.start(REQUEST, null);
+        await backend.answer(status, {});
+        await backend.answer(204);
+        assert.equal((await start).reason, reason);
+        assert.equal(backend.sent.at(-2).payload.startId, 'attempt-1');
+    }
+});
+
+test('a storage that refuses keeps the attempt on the page', async () => {
+    const refuse = () => {
+        throw new Error('storage');
+    };
+    const attempt = new StartAttempt(FLIGHT, refuse, () => 'id');
+    assert.equal(attempt.begin(), 'id');
+    assert.equal(attempt.meet('other'), false);
+    assert.equal(attempt.meet('id'), true);
+    assert.equal(attempt.meet(null), false);
+});
+
+test('a lost optimisation tells of a changed route, not of the own one', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, heard } = await opened(before);
+    store.conclude(store.follow(editAim(before, null)), before);
+    store.take(later(before, { routeCounter: 1 }), true);
+    const { late, vague, foreign } = heard.at(-1);
+    assert.deepEqual([late, vague, foreign], [false, 'route', false]);
+});
+
+test('of two writes to one address the page speaks about the later one, and both may count', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const [buy] = before.loadingJobs;
+    const other = { ticked: true, scu: 3, price: 5 };
+    for (const [scu, late, word] of [
+        [10, true, 'lost'],
+        [3, true, null],
+        [7, false, 'lost'],
+    ]) {
+        const { store, backend, show } = await givenUp(before, (held) =>
+            held.tick(before, buy, TICK),
+        );
+        const again = store.tick(before, buy, other);
+        await backend.answer(504);
+        await backend.answer(200, before);
+        assert.equal((await again).reason, 'unknown');
+        assert.equal(store.word, 'unknown');
+        const news = await show(ticked(before, { actualScu: scu }));
+        assert.deepEqual([news.late, news.foreign, store.word], [late, !late, word], scu);
+    }
+});
+
+test('the time of an earlier write to the same address passes without a word', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const [buy] = before.loadingJobs;
+    const { store, backend, clock, show } = await unconfirmed(before, (held) =>
+        held.tick(before, buy, TICK),
+    );
+    clock.now = OPEN_FOR / 2;
+    const again = store.tick(before, buy, TICK);
+    await backend.answer(504);
+    await backend.answer(200, before);
+    await again;
+    clock.now = OPEN_FOR;
+    const news = await show(later(before, { pricesChanged: true }));
+    assert.deepEqual([news.missed, store.word], [false, 'unknown']);
+    clock.now = 2 * OPEN_FOR;
+    assert.equal((await show(before)).missed, true);
+});
+
+test('a step names the state it was made on, so it is over once the convoy moved on and back', async () => {
+    const before = flight(['a', 'b', 'c'], { stepCounter: 4 });
+    const { store, backend, show } = await unconfirmed(before, (held) => held.move(before, 1));
+    assert.deepEqual(backend.sent[0].payload, { fromStep: 0, toStep: 1, stepCounter: 4 });
+    const news = await show(later(before, { step: 0, stepCounter: 6 }));
+    assert.deepEqual([news.late, news.lost, store.word], [false, true, 'lost']);
 });
