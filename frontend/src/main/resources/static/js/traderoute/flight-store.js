@@ -23,6 +23,7 @@
  * (REQ-TRADE-143, REQ-TRADE-144).
  */
 
+import { answerWithin } from '/js/traderoute/answer-time.js';
 import {
     CONFLICT,
     endAim,
@@ -57,12 +58,6 @@ const NO_FLIGHT = 'TRADE_ROUTE_NO_FLIGHT';
 
 /** The first HTTP status of a request the server did not do. */
 const REFUSED = 400;
-
-/**
- * How long the page waits for an answer in milliseconds. The frontend gives a write up sooner, so its
- * own answer comes first; a read it repeats may take longer.
- */
-const ANSWER_WITHIN = 10_000;
 
 /** The refusals that share the HTTP status of an older state or of a flight that is over. */
 const REFUSALS = [
@@ -490,30 +485,12 @@ export class FlightStore {
     async request() {
         const { fetch, home } = this.ports;
         try {
-            return { flight: await this.within(fetch.getJson(home), undefined), hidden: false };
+            const flight = await answerWithin(fetch.getJson(home), undefined, this.ports);
+            return { flight, hidden: false };
         } catch (error) {
             const loss = lossOf(error);
             const isNone = loss === 'gone' || loss === 'hidden';
             return { flight: isNone ? null : undefined, hidden: loss === 'hidden' };
-        }
-    }
-
-    /**
-     * Waits for an answer for a limited time.
-     *
-     * @template T
-     * @param {Promise<T>} answer the answer
-     * @param {T} late what stands for it once the time is up
-     * @returns {Promise<T>} the answer or its stand-in
-     */
-    async within(answer, late) {
-        /** @type {PromiseWithResolvers<T>} */
-        const { promise, resolve } = Promise.withResolvers();
-        const timer = this.ports.later(() => resolve(late), ANSWER_WITHIN);
-        try {
-            return await Promise.race([answer, promise]);
-        } finally {
-            this.ports.cancel(timer);
         }
     }
 
@@ -556,7 +533,7 @@ export class FlightStore {
                 onLost: () => {},
             });
             const none = { ok: false, status: 0, body: null };
-            const settled = await this.within(answer, none);
+            const settled = await answerWithin(answer, none, this.ports);
             if (settled === none) {
                 void answer.then(({ ok }) => {
                     if (ok) this.confirmed.add(sent);

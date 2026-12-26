@@ -26,6 +26,8 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
 import { KnownRoutes } from '/js/traderoute/known-routes.js';
 import { ReadFailure } from '/js/traderoute/last-wish.js';
 import { renewalOf, sourceOf } from '/js/traderoute/live-route.js';
@@ -265,13 +267,12 @@ export function openMissionDialog(
  * Reads the units a route can be added to.
  *
  * @returns {ReturnType<typeof readUnitTargets>} the units with their taken places
+ * @throws {ReadFailure} when nobody answers in time
  */
 export async function readUnits() {
-    try {
-        return await readUnitTargets(routeFetch);
-    } catch (_ignored) {
-        throw new ReadFailure(routeText('unit.failed'));
-    }
+    const targets = await answerWithin(readUnitTargets(routeFetch), null, timers).catch(() => null);
+    if (!targets) throw new ReadFailure(routeText('unit.failed'));
+    return targets;
 }
 
 /**

@@ -23,6 +23,8 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
@@ -111,11 +113,11 @@ export function ownEntryUrl(id) {
  * Reads an ended flight.
  *
  * @param {string} url the address of the entry
- * @returns {Promise<EndedFlight | null>} the flight, or null when it cannot be read
+ * @returns {Promise<EndedFlight | null>} the flight, or null when it cannot be read in time
  */
 export async function readEntry(url) {
     try {
-        return await krtFetch.getJson(url);
+        return await answerWithin(krtFetch.getJson(url), null, timers);
     } catch (_ignored) {
         return null;
     }

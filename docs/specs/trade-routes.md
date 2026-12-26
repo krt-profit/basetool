@@ -3859,7 +3859,12 @@ label is in both message bundles. Phone means up to 768 px.
   when the page took another press while it read whether a flight runs. A mission flight whose start was
   sent runs, but its view stays closed then.
 - Closing the plan of a mission route while its flight opens leaves the view closed. What a crew card opens
-  goes on.
+  goes on. When the plan and a crew card ask for the same flight, or for the same own copy, the button
+  pressed last counts: its unit's share shows and it says why nothing opens.
+- An opening another press took back leaves the address without the flight, so "Fortsetzen" works again.
+- An ended flight, the units a route can go to and the actions of a mission route's plan wait ten seconds
+  for each answer. Then the page says that nothing could be read, and the button works again. A
+  computation may run longer, as long as the server tells its state.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 
@@ -3870,6 +3875,8 @@ label is in both message bundles. Phone means up to 768 px.
 - [x] A flight, an ended flight or a dialog that waits for a read stays closed once the page took another
   press.
   *`flight-start.test.mjs`, `flight-entry.test.mjs`, `flight-write-back.test.mjs`, `mission-flight.test.mjs`.*
+- [x] A press nobody answers for says so and can be repeated. *`flight-entry.test.mjs`,
+  `mission-flight.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 

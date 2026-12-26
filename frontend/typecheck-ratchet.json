@@ -478,6 +478,7 @@
       "supply/supply-stats.js"
     ],
     "traderoute": [
+      "traderoute/answer-time.js",
       "traderoute/browser-flight.js",
       "traderoute/flight-adjust.js",
       "traderoute/flight-aims.js",

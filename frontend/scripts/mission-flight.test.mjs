@@ -43,6 +43,12 @@ const START = `POST ${FLIGHT}`;
 const OWN = '/api/proxy/trade-routes/flight';
 const REST = 500;
 
+/** How long a page waits for an answer, in milliseconds. */
+const LONGEST_ANSWER = 10_000;
+
+/** How long a page waits before it asks for a job again, in milliseconds. */
+const ASK_AFTER = 2_000;
+
 /** Builds the flight of the mission route with a part of the member in it. */
 const shared = (part = {}, extra = {}) =>
     flight(['a', 'b'], {
@@ -551,7 +557,7 @@ test('a second press on "Losfliegen" starts nothing twice', async () => {
 const CARD = '[data-mission-crew="beta"]';
 
 /** Opens the tab beside whose plan the crew card stands, with a flight whose answers wait on demand. */
-async function waiting({ flown = shared(), ...options } = {}) {
+async function waiting({ flown = shared(), state = {}, answers = {}, ...options } = {}) {
     const held = { gate: null };
     const wait = () => ({ after: held.gate?.promise });
     let page = null;
@@ -561,6 +567,7 @@ async function waiting({ flown = shared(), ...options } = {}) {
             chains: [
                 { unitId: 'beta', links: [{ routeId: 'm1', ship: 1 }], transfers: [], seconds: 1 },
             ],
+            ...state,
         },
         answers: {
             [`GET ${FLIGHT}`]: () => ({ ...wait(), body: page ? page.held.flown : flown }),
@@ -568,6 +575,8 @@ async function waiting({ flown = shared(), ...options } = {}) {
                 page.held.flown = shared();
                 return { ...wait(), body: page.held.flown };
             },
+            [`POST ${ONE}/copy`]: () => ({ ...wait(), body: job([PLAN]) }),
+            ...answers,
         },
         ...options,
     });
@@ -615,7 +624,8 @@ test('a cancelled opening says nothing about a flight that is over', async () =>
     page.flow();
     await page.plan();
     await answer();
-    assert.deepEqual([page.did.opened, page.did.errors, page.notice(CARD)], [[], [], '']);
+    await page.plan();
+    assert.deepEqual([page.did.opened, page.did.errors, page.notice()], [[], [], '']);
 });
 
 test('a press after a cancelled opening opens one view, whatever becomes of the first', async () => {
@@ -637,6 +647,149 @@ test('closing the plan does not cancel what the crew card opens', async () => {
     await page.plan();
     await answer();
     assert.deepEqual(page.did.opened, ['flight-layer']);
+});
+
+test('a press on the crew card takes over what the plan waits for', async () => {
+    const page = await waiting();
+    const answer = await page.ask('[data-panel-actions] [data-mission-flight="join"]');
+    await page.page.press(`${CARD} [data-mission-flight="join"]`);
+    page.flow();
+    await page.plan();
+    await answer();
+    assert.deepEqual(page.did.opened, ['flight-layer']);
+});
+
+test('the crew card pressed last shows the share of its unit', async () => {
+    const page = await waiting({
+        open: false,
+        state: {
+            units: [unit('alpha', { aboard: true }), unit('beta', { aboard: true })],
+            chains: ['alpha', 'beta'].map((unitId, ship) => ({
+                unitId,
+                links: [{ routeId: 'm1', ship }],
+                transfers: [],
+                seconds: 1,
+            })),
+        },
+    });
+    const join = (id) => `[data-mission-crew="${id}"] [data-mission-flight="join"]`;
+    const answer = await page.ask(join('alpha'));
+    await page.page.press(join('beta'));
+    await answer();
+    assert.equal(page.view().querySelector('[data-flight-ship]').value, '1');
+});
+
+/** The write that starts an own flight. */
+const OWN_START = `POST ${OWN}`;
+
+/** The button that flies the plan as an own flight. */
+const COPY = '[data-panel-actions] [data-mission-flight="copy"]';
+
+/** Answers of a member who flies nothing of their own. */
+const ownFlight = {
+    [`GET ${OWN}`]: () => ({ status: 204 }),
+    [OWN_START]: () => ({ body: flight(['a', 'b']) }),
+};
+
+test('a copy asked for again after the plan was closed starts the flight', async () => {
+    const page = await waiting({ flies: false, answers: ownFlight });
+    const answer = await page.ask(COPY);
+    page.flow();
+    await page.plan();
+    await page.plan();
+    await page.page.press(COPY);
+    await answer();
+    assert.equal(page.page.asked(OWN_START).length, 1);
+    assert.deepEqual(page.did.addresses, ['/trade-routes#flight']);
+});
+
+test('closing the plan does not cancel the copy the crew card asks for', async () => {
+    const page = await waiting({ flies: false, flown: null, answers: ownFlight });
+    const answer = await page.ask(`${CARD} [data-mission-flight="copy"]`);
+    page.flow();
+    await page.plan();
+    await answer();
+    assert.equal(page.page.asked(OWN_START).length, 1);
+});
+
+test('a second press on the copy while the flight starts sends nothing', async () => {
+    const running = Promise.withResolvers();
+    const page = await waiting({
+        flies: false,
+        answers: {
+            ...ownFlight,
+            [OWN_START]: () => ({ body: flight(['a', 'b']), after: running.promise }),
+        },
+    });
+    await page.page.press(COPY);
+    await page.page.press(COPY);
+    running.resolve();
+    await settle();
+    assert.equal(page.page.asked(OWN_START).length, 1);
+});
+
+test('the button pressed last says why nothing happened', async () => {
+    const page = await waiting({
+        flies: false,
+        flown: null,
+        answers: { [`GET ${OWN}`]: () => ({ status: 204 }), [OWN_START]: () => ({ status: 409 }) },
+    });
+    const answer = await page.ask(COPY);
+    page.flow();
+    await page.page.press(`${CARD} [data-mission-flight="copy"]`);
+    await answer();
+    assert.deepEqual([page.notice(), page.notice(CARD) !== ''], ['', true]);
+
+    const lost = await waiting({ answers: { [`GET ${FLIGHT}`]: () => reading.promise } });
+    const reading = Promise.withResolvers();
+    await lost.page.press('[data-panel-actions] [data-mission-flight="join"]');
+    await lost.page.press(`${CARD} [data-mission-flight="join"]`);
+    reading.resolve({ status: 500 });
+    await settle();
+    assert.equal(lost.notice(), '');
+    assert.match(lost.notice(CARD), /^mission\.flight\.lost/);
+});
+
+test('a job whose state nobody tells any more is given up', async () => {
+    const page = await opened({
+        answers: {
+            [`POST ${ONE}/copy`]: () => ({ body: job([], { id: 'copy', status: 'RUNNING' }) }),
+            'GET /api/proxy/trade-routes/jobs/copy': () => new Promise(() => {}),
+        },
+    });
+    await page.page.press('[data-mission-action="share"]');
+    for (let read = 0; read < 6; read += 1) {
+        await elapse(page, ASK_AFTER);
+        await elapse(page, LONGEST_ANSWER);
+    }
+    assert.match(page.did.errors.join(), /^mission\.lost/);
+});
+
+test('an action of the plan nobody answers says so and can be pressed again', async () => {
+    const never = new Promise(() => {});
+    const TARGETS = 'GET /api/proxy/trade-routes/unit/targets';
+    for (const [action, url, reason] of [
+        ['edit', `POST ${ONE}/open`, /^mission\.lost/],
+        ['share', `POST ${ONE}/copy`, /^mission\.lost/],
+        ['save', `POST ${ONE}/copy`, /^mission\.lost/],
+        ['unit', TARGETS, /^unit\.failed/],
+    ]) {
+        const page = await opened({
+            state: { manageable: true },
+            answers: {
+                [`POST ${ONE}/copy`]: () => ({ body: job([PLAN]) }),
+                [url]: () => never,
+            },
+        });
+        const button = `[data-mission-action="${action}"]`;
+        const asked = () => page.page.asked(url).length;
+        const before = asked();
+        await page.page.press(button);
+        await elapse(page, LONGEST_ANSWER);
+        assert.match(page.did.errors.join(), reason, action);
+        await page.page.press(button);
+        assert.equal(asked() - before, 2, action);
+    }
 });
 
 test('a flight is only read where it shows', async () => {

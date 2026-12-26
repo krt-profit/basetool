@@ -469,7 +469,7 @@ async function run(seed) {
     server.access = 'open';
     await time.pass(REST);
     assert.equal(store.unsure, false, 'something stays unclear');
-    if (page.hasToFind)
+    if (page.hasToFind && server.flight !== null)
         assert.ok(store.flight || store.hidden, 'the page finds no flight that runs');
     void store.read();
     await time.pass(5 * SECOND);
