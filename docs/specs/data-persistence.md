@@ -440,8 +440,8 @@ controllers that cache the identical catalogue, so it is fetched at most once pe
 
 **Type-safe allowlist (FE-CACHE-1).** `getCached` takes a `CachedCatalog` enum constant, **not** a raw
 URI string — the `getCached(String, …)` overloads were removed. Each constant pins its exact request URI
-and its invalidation domain; the cache key is the constant's `name()`. This makes the unsafe state
-**unrepresentable**: a per-principal URI (`/api/v1/users/me`, `/api/v1/me/capabilities`,
+and its invalidation domain; the cache key is the constant and the number of evictions of its domain.
+This makes the unsafe state **unrepresentable**: a per-principal URI (`/api/v1/users/me`, `/api/v1/me/capabilities`,
 `/api/v1/org-units/me/active`, `/api/v1/org-units/me/switchable`) cannot be cached because no constant names it, and adding one is a
 reviewable, spec-gated act. Every `CachedCatalog` is verified global (no `sub` / role /
 `X-Active-Org-Unit-Id` / redaction variance). Each constant also declares its **fetch mode**: a
@@ -479,6 +479,9 @@ Invariants that must hold:
   more stale than the last mutation. Squadron lifecycle changes (`AdminMissionDataPageController` coarse;
   `SquadronAdminProxyController` precise `evict(SQUADRON, ORG_UNIT)`) evict, so the squadron catalogue is
   cacheable.
+- **An eviction also covers a read that is under way.** Every eviction of a domain changes the cache
+  keys of its catalogues, so an answer the backend gave before the change is never served to a later
+  read (`CatalogueEvictionDuringReadTest`).
 - **The same rule enrols the job-order age thresholds.** `GET /api/v1/orders/settings` (`ageYellowDays`,
   `ageRedDays`, one cached entry `SETTINGS_JOB_ORDER`) holds two global, slow-changing settings read
   through `getCached` on the orders list and detail renders (`JobOrderPageController`). The typed read

@@ -1,0 +1,149 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.kernel.backend;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.caffeine.CaffeineCache;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+
+/** An eviction also covers a catalogue read that is under way (REQ-DATA-007). */
+@SpringJUnitConfig(CatalogueEvictionDuringReadTest.Caches.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class CatalogueEvictionDuringReadTest {
+
+  private static final Duration LIMIT = Duration.ofSeconds(4);
+
+  @Autowired private BackendApiClient client;
+  @Autowired private HeldBackend backend;
+  @Autowired private CacheManager cacheManager;
+
+  @Test
+  void anAnswerFromBeforeTheEvictionIsNotKept() throws Exception {
+    evictDuringTheFirstRead();
+
+    assertThat(readMaterials()).as("the read after the eviction").isEqualTo("answer 2");
+    assertThat(readMaterials()).as("the kept answer").isEqualTo("answer 2");
+  }
+
+  @Test
+  void aLateAnswerLeavesTheCacheWithTheNextEviction() throws Exception {
+    evictDuringTheFirstRead();
+    assertThat(keptAnswers()).isEqualTo(1);
+
+    client.evict(CacheDomain.MATERIAL);
+
+    assertThat(keptAnswers()).isZero();
+  }
+
+  @Test
+  void anEvictionOfAnotherDomainKeepsTheAnswer() {
+    backend.release.countDown();
+    assertThat(readMaterials()).isEqualTo("answer 1");
+
+    client.evict(CacheDomain.SQUADRON);
+
+    assertThat(readMaterials()).isEqualTo("answer 1");
+  }
+
+  private void evictDuringTheFirstRead() throws InterruptedException {
+    CompletableFuture<String> early = CompletableFuture.supplyAsync(this::readMaterials);
+    assertThat(backend.reading.await(LIMIT.toSeconds(), TimeUnit.SECONDS)).isTrue();
+
+    client.evict(CacheDomain.MATERIAL);
+    assertThat(early).as("the eviction does not wait for the read").isNotDone();
+    backend.release.countDown();
+
+    assertThat(early).succeedsWithin(LIMIT).isEqualTo("answer 1");
+  }
+
+  private int keptAnswers() {
+    CaffeineCache cache =
+        (CaffeineCache) cacheManager.getCache(CacheDomain.MATERIAL.getCacheName());
+    return cache.getNativeCache().asMap().size();
+  }
+
+  private String readMaterials() {
+    return client.getCached(CachedCatalog.MATERIALS_LOOKUP, String.class);
+  }
+
+  /** Numbers its answers and holds the first one until it is released. */
+  static class HeldBackend {
+
+    private final AtomicInteger requests = new AtomicInteger();
+    private final CountDownLatch reading = new CountDownLatch(1);
+    private final CountDownLatch release = new CountDownLatch(1);
+
+    private ClientResponse answer() throws InterruptedException {
+      int number = requests.incrementAndGet();
+      reading.countDown();
+      if (!release.await(LIMIT.toSeconds(), TimeUnit.SECONDS)) {
+        throw new IllegalStateException("The answer was never released");
+      }
+      return ClientResponse.create(HttpStatus.OK).body("answer " + number).build();
+    }
+  }
+
+  /** The production caches and resolver around a client of the held backend. */
+  @Configuration
+  @EnableCaching(proxyTargetClass = true)
+  @Import({CacheConfig.class, CatalogCacheResolver.class})
+  static class Caches {
+
+    @Bean
+    HeldBackend heldBackend() {
+      return new HeldBackend();
+    }
+
+    @Bean
+    BackendApiClient backendApiClient(HeldBackend backend, CacheManager cacheManager) {
+      WebClient webClient =
+          WebClient.builder()
+              .exchangeFunction(request ->
+                  Mono.fromCallable(backend::answer).subscribeOn(Schedulers.boundedElastic()))
+              .build();
+      return new BackendApiClient(
+          webClient,
+          webClient,
+          new SimpleMeterRegistry(),
+          cacheManager,
+          BackendCallPolicyFixture.create());
+    }
+  }
+}
