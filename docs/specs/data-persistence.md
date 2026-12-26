@@ -870,6 +870,11 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   global `CATALOGUE` live-sync event, on which the frontend evicts its catalogue caches and open
   views refresh; a keep and a rolled-back write announce nothing. An administrator's concept-ship
   override (REQ-P4K-081) evicts the ship-type cache and publishes the same event after its commit.
+- **An eviction also covers the reads that are under way.** This holds for every backend cache and
+  every writer, the admin services included. A value read before an eviction is not stored after it. An
+  eviction inside a transaction clears again when the transaction ends, before the change is announced,
+  so a value read before the commit is not kept either. `@Cacheable(sync = true)` is refused, because it
+  bypasses this guard (`CacheEvictionDuringReadTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a
