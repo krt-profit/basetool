@@ -211,6 +211,10 @@ The owner reads the host; all of it is read-only. An admin does the last two poi
   `exchange.catalog.starmap.read` finds the pair as `fromBt` and `toBt` in the `redirects` of the starmap
   entry point (REQ-CATX-008).
 - **What section 1 left for later**: the parked places and the links that go to another object.
+- **The next patch.** When a patch changes many GUIDs, its preview shows the mass guard for the starmap
+  objects. Tick „Trotzdem markieren und entfernen" for that first P4K APPLY, once the preview's report
+  names the storage places that move (`p4k_uuid`). Without the box no place follows its station, no
+  later APPLY moves one either, and an admin decides about each place (REQ-P4K-116).
 
 ## 4. Recovery
 

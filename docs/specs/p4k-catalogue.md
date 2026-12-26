@@ -4627,8 +4627,8 @@ and the row's own as `storagePlaceId`, the other rows these places took as `left
 and `storagePlaceTakenBy`, and the rows a place gave up for a live one as `replacedRowIds`, each when
 there is one),
 `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
-`CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
-starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
+`CATALOGUE_STORAGE_PLACE_CREATED` (subject the place, details `starmapObjectId`, `hidden`) and
+`CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
 `CATALOGUE_STORAGE_PLACE_RELINKED` (subject the place, details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
 and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item, details
