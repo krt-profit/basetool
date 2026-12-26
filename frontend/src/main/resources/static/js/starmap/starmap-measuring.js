@@ -145,10 +145,19 @@ export class Measuring {
         this.measurement.start(points);
     }
 
+    /** Fits the chain to the limit and the map objects that were just read, and says what it lost. */
+    compare() {
+        if (this.measurement.shorten()) {
+            this.hint = mapText('measure.cut', this.page.model.maxMeasuringPoints);
+            this.news = this.hint;
+        }
+        this.measurement.compare();
+    }
+
     /** Follows star systems that were replaced by newer ones: the old values no longer count. */
     follows() {
         if (!this.active) return;
-        this.measurement.compare();
+        this.compare();
         this.measurement.renew();
     }
 
@@ -202,9 +211,9 @@ export class Measuring {
         this.news = this.hint ?? `${letter}: ${name}`;
     }
 
-    /** Says the total once every value is there. */
+    /** Says the total once every value is there, after what was not said yet. */
     sayTotal() {
-        this.page.map.say(this.totalNews().join(''));
+        this.page.map.say([this.takeNews(), ...this.totalNews()].filter(Boolean).join(' '));
     }
 
     /**

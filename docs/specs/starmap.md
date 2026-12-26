@@ -717,7 +717,8 @@ accepted this.
   their values. Removing the point joins its neighbours and measures again. A refusal while no point is missing is a failure
   (REQ-MAP-006).
 - A measurement holds 2 to 10 points; `starmap.measure.max-points` can only lower the ten. The
-  page takes the limit from the server and names it when it refuses a point. The way between two
+  page takes the limit from the server and names it when it refuses a point. A stored chain with more
+  points than the limit loses those beyond it, and the page says so. The way between two
   consecutive points is a **section**. Each section and the total show.
 - A measurement lives in the browser tab. It survives a reload and a change of page and ends with
   *Beenden* or with the tab. It is not in the address of the map and is stored nowhere else.
@@ -732,6 +733,8 @@ accepted this.
 - [x] An eleventh point is refused by the page (`starmap-measure.test.mjs`).
 - [x] With a lower limit in the settings the page refuses the first point above it and names the limit
   (`StarmapServiceTest`, `StarmapControllersMvcTest`, `starmap-measure.test.mjs`).
+- [x] A chain stored under a higher limit is cut down to the present one with a sentence, and no request
+  carries more points (`starmap-measure.test.mjs`).
 - [x] A reload keeps the chain; a new tab starts without one (`starmap-measure.test.mjs`).
 
 #### REQ-MAP-002 — The distance of a section is the flown path

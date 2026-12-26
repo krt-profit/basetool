@@ -485,7 +485,7 @@ and measures the way between them
 | Property | Default | Contract |
 | --- | --- | --- |
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
-| `starmap.measure.max-points` (`STARMAP_MEASURE_MAX_POINTS`) | `10` | The most points of a measurement, from two to ten. |
+| `starmap.measure.max-points` (`STARMAP_MEASURE_MAX_POINTS`) | `10` | The most points of a measurement, from two to ten. The frontend keeps the limit for up to six hours, so restart it together with the backend after a change. |
 | `starmap.measure.budget` (`STARMAP_MEASURE_BUDGET`) | `60` | How many measurements one member may send per minute; at least one. Over it the backend answers `429` with `Retry-After`. |
 | `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
 | `starmap.filter.budget` (`STARMAP_FILTER_BUDGET`) | `120` | How often one member may ask per minute for the places with stock or with a commodity or item; at least one. Over it the backend answers `429` with `Retry-After`. |

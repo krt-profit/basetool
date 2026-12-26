@@ -145,6 +145,18 @@ async function measured(ids, options) {
 }
 
 {
+    const { measurement, did } = chainOf({ most: 3, state: 'loading' });
+    const stored = [...'abcde'].map((id) => ({ id, name: id, systemId: 'stanton' }));
+    measurement.start(stored);
+    assert.equal(measurement.shorten(), true, 'a stored chain is cut down to the limit');
+    assert.equal(measurement.shorten(), false, 'one that fits stays');
+    measurement.compare();
+    await settle();
+    assert.deepEqual(did.asked, ['abc'], 'the points beyond the limit are never sent');
+    assert.equal(did.stored.at(-1).length, 3, 'nor remembered');
+}
+
+{
     const { measurement, objects } = await measured('a');
     assert.equal(measurement.add('a'), 'same');
     objects.get('b').mark = 'NOT_IN_GAME';
@@ -685,16 +697,31 @@ for (const view of ['top', 'schema', 'globe']) {
     ]);
 }
 
-/** A tab that already measures from two places. */
-const measuringTab = () =>
+/** A tab that already measures over some places. */
+const measuringTab = (ids = ['twin-a', 'twin-b']) =>
     new Map([
         [
             'starmap_measurement',
-            JSON.stringify(
-                ['twin-a', 'twin-b'].map((id) => ({ id, name: id, systemId: 'stanton' })),
-            ),
+            JSON.stringify(ids.map((id) => ({ id, name: id, systemId: 'stanton' }))),
         ],
     ]);
+
+{
+    const page = await open({
+        measure: flown,
+        tab: measuringTab(['twin-a', 'lorville', 'twin-b']),
+        overview: () => ({ ...OVERVIEW, maxMeasuringPoints: 2 }),
+    });
+    assert.deepEqual(page.measured, [['twin-a', 'lorville']]);
+    assert.match(panelOf(page), /measure\.cut2/, 'the page says why points are gone');
+    assert.match(page.voice(), /measure\.cut2/);
+    assert.doesNotMatch(panelOf(page), /data-measure-do="retry"/, 'no useless second try');
+}
+
+{
+    const page = await open({ measure: flown, tab: measuringTab() });
+    assert.doesNotMatch(panelOf(page), /measure\.cut/, 'a chain that fits stays whole');
+}
 
 {
     const page = await open({ measure: flown, tab: measuringTab(), address: '?object=lorville' });

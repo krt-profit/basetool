@@ -203,6 +203,19 @@ export class Measurement {
         if (this.points.length > 0) this.remove(this.points.length - 1);
     }
 
+    /**
+     * Cuts the chain down to the limit, which may be lower than when the chain was stored.
+     *
+     * @returns {boolean} whether points were left out
+     */
+    shorten() {
+        const most = this.ports.most();
+        if (this.points.length <= most) return false;
+        this.points = this.points.slice(0, most);
+        this.changed();
+        return true;
+    }
+
     /** Compares the chain with the loaded map objects, which were just read. */
     compare() {
         const points = this.points.map((point) => this.compared(point));
