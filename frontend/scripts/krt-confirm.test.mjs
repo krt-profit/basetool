@@ -19,8 +19,8 @@
 
 /**
  * Regression tests for the KRT confirmation dialog (toast.js) on the shared dialog contract
- * (krt-modal.js): which key answers which question, where the focus goes, and what happens to a
- * question whose dialog closes (REQ-UI-013).
+ * (krt-modal.js): which key answers which question, where the focus goes, what a screen reader is
+ * told, and what happens to a question whose dialog closes (REQ-UI-013).
  */
 
 import assert from 'node:assert/strict';
@@ -40,21 +40,29 @@ const MARKUP = `
         </div>
     </dialog>`;
 
+/** The page has no error beacon, so a text it lacks shows as its key. */
+const STUBS = {
+    '/js/kernel/krt-i18n.js': 'function krtI18nText(value, key) { return value || key; }',
+};
+
 /**
  * Opens a page with a button and two dialogs, where a press on `#opener` or `#inside` asks.
  *
+ * @param {{ entry?: string[], fetch?: (url: string) => Response }} [options] further modules of the
+ *     page and what the server answers; it cannot be reached by default
  * @returns {object} the page, its parts and the answers so far, each with the control that asked
  */
-function openPage() {
+function openPage({ entry = [], fetch = () => Promise.reject(new TypeError('offline')) } = {}) {
     const page = new BrowserPage({
         url: 'http://localhost/',
         markup: MARKUP,
-        fetch: () => Promise.reject(new TypeError('offline')),
+        fetch,
         globals: { krtToastI18n: { confirmTitle: 'Bestätigen', confirm: 'Ja', cancel: 'Nein' } },
     });
     page.run(
-        `${flattenModule(['kernel/krt-modal.js', 'kernel/toast.js'])}
+        `${flattenModule(['kernel/krt-modal.js', 'kernel/toast.js', ...entry], STUBS)}
         window.ask = showKrtConfirm;
+        window.maintenance = krtMaintenance;
         window.tell = showFrontendSuccessToast;`,
     );
     const { document, window } = page;
@@ -69,6 +77,7 @@ function openPage() {
         byId,
         modal: window.krtModal,
         tell: window.tell,
+        maintenance: window.maintenance,
         questions: () => document.querySelectorAll('.krt-confirm-overlay'),
         top: (part) => document.querySelectorAll(`.krt-confirm-${part}`).at(-1),
         has: (element) => page.active === element,
@@ -205,6 +214,131 @@ test('a question leaves the dialog under it open and usable', async () => {
     it.modal.close('host');
     assert.ok(it.has(it.byId('opener')));
     assert.deepEqual(it.answers, [['inside', false]]);
+});
+
+for (const where of ['on its button', 'on nothing']) {
+    test(`Escape on a question stays with it while the focus is ${where}`, async () => {
+        const it = openPage();
+        const { document } = it.page;
+        document.addEventListener('keydown', ({ key }) => {
+            if (key === 'Escape') it.modal.close('host');
+        });
+        it.modal.open('host');
+        await it.page.click(it.byId('inside'));
+        if (where === 'on nothing') await it.page.click(it.top('message'));
+        await it.page.escape();
+        assert.deepEqual(it.answers, [['inside', false]]);
+        assert.ok(it.modal.isOpen('host'), 'the dialog under the question stays');
+        await it.page.escape(true);
+        assert.ok(it.modal.isOpen('host'), 'the same press of the key is still held');
+        await it.page.escape();
+        assert.ok(!it.modal.isOpen('host'), 'the next press is for the dialog');
+    });
+}
+
+test('a screen reader is told the title and the text of a question', async () => {
+    const it = openPage();
+    const { document, window } = it.page;
+    const textOf = (question, name) =>
+        document.getElementById(question.getAttribute(name))?.textContent;
+    window.ask('Löschen?', 'Das lässt sich nicht zurücknehmen.');
+    window.ask('Verwerfen?', '');
+    const [first, second] = it.questions();
+    assert.equal(first.getAttribute('role'), 'alertdialog');
+    assert.equal(textOf(first, 'aria-labelledby'), 'Löschen?');
+    assert.equal(textOf(first, 'aria-describedby'), 'Das lässt sich nicht zurücknehmen.');
+    assert.equal(textOf(second, 'aria-labelledby'), 'Verwerfen?');
+    assert.ok(!second.hasAttribute('aria-describedby'));
+});
+
+test('a dialog on top takes the messages with it and hands them back', async () => {
+    const it = openPage();
+    it.tell('Gespeichert');
+    it.maintenance.enter();
+    const { document } = it.page;
+    const messages = ['.notification-toast', '.krt-maintenance-banner'].map((selector) =>
+        document.querySelector(selector),
+    );
+    const areIn = (place) => messages.every((message) => message.parentNode === place);
+    assert.ok(areIn(document.body));
+    it.modal.open('host');
+    assert.ok(areIn(it.byId('host')));
+    await it.page.click(it.byId('inside'));
+    assert.ok(areIn(it.top('overlay')));
+    await it.page.escape();
+    assert.ok(areIn(it.byId('host')));
+    it.modal.close('host');
+    assert.ok(areIn(document.body));
+});
+
+test('a question the browser closes itself keeps its messages and gives the focus back', async () => {
+    const it = await openQuestion();
+    it.tell('Gespeichert');
+    it.top('overlay').close();
+    await it.page.clock.pass(1);
+    const { document } = it.page;
+    assert.ok(document.querySelector('.notification-toast')?.parentNode === document.body);
+    assert.deepEqual(it.answers, [['opener', false]]);
+    assert.ok(it.has(it.byId('opener')));
+});
+
+test('the focus goes to the control that replaced the opener meanwhile', async () => {
+    const it = await openQuestion();
+    it.byId('opener').replaceWith(it.byId('opener').cloneNode(true));
+    await it.page.escape();
+    assert.ok(it.has(it.byId('opener')));
+});
+
+test('the page hears of an opener that cannot take the focus back', async () => {
+    const it = await openQuestion();
+    const lost = [];
+    it.page.document.addEventListener('krt:focus-lost', ({ detail }) => lost.push(detail.control));
+    it.byId('opener').disabled = true;
+    await it.page.escape();
+    assert.equal(lost.length, 1);
+    assert.ok(lost[0] === it.byId('opener'));
+});
+
+/** Saves with a press on a button, answers the question of the stale save and returns the button. */
+async function refuseStale(write) {
+    const it = openPage({
+        entry: ['kernel/krt-fetch.js'],
+        fetch: () =>
+            new Response(JSON.stringify({ code: 'OPTIMISTIC_LOCK', detail: 'veraltet' }), {
+                status: 409,
+                headers: { 'Content-Type': 'application/problem+json' },
+            }),
+    });
+    it.modal.open('host');
+    const save = it.byId('inside').cloneNode(true);
+    save.id = 'save';
+    save.addEventListener('click', () => write(it.page.window.krtFetch, save));
+    it.byId('inside').replaceWith(save);
+    await it.page.tabTo(save);
+    await it.page.enter();
+    await it.page.clock.pass(100);
+    assert.equal(it.questions().length, 1);
+    await it.page.escape();
+    await it.page.clock.pass(1);
+    return { it, save };
+}
+
+test('the button of a save refused as stale gets the focus back after the question', async () => {
+    const { it, save } = await refuseStale((krtFetch, submitter) =>
+        krtFetch.write({ method: 'POST', url: '/save', submitter }),
+    );
+    assert.ok(it.has(save));
+    assert.ok(!save.disabled);
+});
+
+test('a button its page disables for the save gets the focus back too', async () => {
+    const { it, save } = await refuseStale(async (krtFetch, button) => {
+        button.disabled = true;
+        await krtFetch.write({ method: 'POST', url: '/save' });
+        button.disabled = false;
+    });
+    assert.ok(it.has(save));
+    assert.ok(!save.disabled);
 });
 
 test('a toast shown over a question moves into the dialog under it', async () => {

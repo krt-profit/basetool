@@ -1244,9 +1244,13 @@ export class BrowserPage {
         return true;
     }
 
-    /** Presses Escape: a question takes it, else the topmost dialog. */
-    async escape() {
-        const event = new PageEvent('keydown', { key: 'Escape' });
+    /**
+     * Presses Escape, which the topmost dialog takes unless a script does.
+     *
+     * @param {boolean} [repeat] whether the key was held down before
+     */
+    async escape(repeat = false) {
+        const event = new PageEvent('keydown', { key: 'Escape', repeat });
         await this.#act(this.deliver(this.document.activeElement, event));
         const dialog = this.modals.at(-1);
         if (event.defaultPrevented || !dialog) return;

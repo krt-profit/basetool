@@ -588,14 +588,21 @@ function consumePendingSubmitter() {
  * disables it; an explicit `false` takes none.
  *
  * @param {KrtSendOpts} opts the request options, updated in place
+ * @returns {HTMLButtonElement | null} the control that is disabled while the request runs: the
+ *     submitter, else the one in use when its page disabled it
  */
 function resolveSubmitter(opts) {
+    // A control disabled in this task still has the focus; the browser takes it away afterwards.
+    const used = /** @type {HTMLButtonElement | null} */ (document.activeElement);
     if (opts.submitter == null) {
         opts.submitter = consumePendingSubmitter();
     }
     if (opts.submitter) {
-        /** @type {HTMLButtonElement} */ (opts.submitter).disabled = true;
+        const submitter = /** @type {HTMLButtonElement} */ (opts.submitter);
+        submitter.disabled = true;
+        return submitter;
     }
+    return used?.disabled ? used : null;
 }
 
 /** @type {Map<string, Promise<unknown>>} */
@@ -636,8 +643,9 @@ function runSerialized(key, task) {
  * @param {Response} response the non-ok response
  * @param {any} problem the parsed RFC 7807 body, or null
  * @param {KrtSendOpts} [opts] the localized strings
+ * @param {HTMLButtonElement | null} [disabled] the control that is disabled while the request runs
  */
-async function handleProblem(response, problem, opts) {
+async function handleProblem(response, problem, opts, disabled) {
     const options = opts || {};
     const prefix = options.conflictSectionLabel ? `${options.conflictSectionLabel}: ` : '';
     const genericError = text(
@@ -662,6 +670,7 @@ async function handleProblem(response, problem, opts) {
                       );
             errorToast(prefix + detail);
             {
+                if (disabled) release(disabled);
                 const ok = await showKrtConfirm(
                     text(conflict.title, defaults().conflictTitle, 'krtFetchI18n.conflictTitle'),
                     text(
@@ -802,10 +811,11 @@ async function parseBody(response, responseType) {
  * @param {KrtSendOpts} opts the shared write options
  * @param {() => RequestInit} buildInit builds the request init afresh for each attempt
  * @param {string} url the target URL
+ * @param {HTMLButtonElement | null} disabled the control that is disabled while the request runs
  * @param {HTMLFormElement | null} [form] the form whose fields the request carries
  * @returns {Promise<KrtWriteResult>} the outcome
  */
-async function send(opts, buildInit, url, form = null) {
+async function send(opts, buildInit, url, disabled, form = null) {
     const submitter = /** @type {HTMLButtonElement | null} */ (opts.submitter || null);
     if (submitter) {
         submitter.disabled = true;
@@ -864,7 +874,7 @@ async function send(opts, buildInit, url, form = null) {
                     return { ok: false, status: response.status, body };
                 }
             }
-            await handleProblem(response, body, opts);
+            await handleProblem(response, body, opts, disabled);
             return { ok: false, status: response.status, body };
         }
 
@@ -907,6 +917,17 @@ async function send(opts, buildInit, url, form = null) {
             submitter.disabled = false;
         }
     }
+}
+
+/**
+ * Enables the control of an answered write before a question opens, with the focus it lost, so that
+ * the question gives the focus back to it.
+ *
+ * @param {HTMLButtonElement} control the control that was disabled while the request ran
+ */
+function release(control) {
+    control.disabled = false;
+    if (document.activeElement === document.body) control.focus({ preventScroll: true });
 }
 
 /**
@@ -955,7 +976,7 @@ function reportCallbackFailure(error) {
 async function write(opts) {
     const method = opts.method || 'PATCH';
 
-    resolveSubmitter(opts);
+    const disabled = resolveSubmitter(opts);
 
     function exec() {
         const url = typeof opts.url === 'function' ? opts.url() : opts.url;
@@ -971,7 +992,7 @@ async function write(opts) {
             }
             return init;
         }
-        return send(opts, buildInit, url);
+        return send(opts, buildInit, url, disabled);
     }
 
     return runSerialized(opts.serialize, exec);
@@ -998,7 +1019,7 @@ async function submitForm(opts) {
         typeof opts.form === 'string' ? document.querySelector(opts.form) : opts.form
     );
 
-    resolveSubmitter(opts);
+    const disabled = resolveSubmitter(opts);
 
     function exec() {
         const url =
@@ -1017,7 +1038,7 @@ async function submitForm(opts) {
             return { method, headers, body };
         }
 
-        return send(opts, buildInit, /** @type {string} */ (url), form || null);
+        return send(opts, buildInit, /** @type {string} */ (url), disabled, form || null);
     }
 
     return runSerialized(opts.serialize, exec);

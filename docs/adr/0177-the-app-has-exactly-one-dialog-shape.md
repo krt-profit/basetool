@@ -213,6 +213,10 @@ page behind it.
 - **The confirm button keeps the first focus.** This is the one exception to "focus lands on a field,
   never on a button": a question has no field, and its confirm answers on Enter by design. An Enter
   held down since the question opened is ignored.
+- **One key listener stays, and it decides nothing.** Pages close their dialogs on Escape by
+  listeners on the document. While a question is topmost, a capturing listener keeps its Escape from
+  them; the browser still cancels the question. Changing every page's listener would leave the same
+  trap for the next page.
 - **It is built by script, not by `modal-wrapper :: modal`.** Its text comes from the caller and it
   has two buttons and no ✕, so it keeps its own frame `.krt-confirm-dialog`.
 

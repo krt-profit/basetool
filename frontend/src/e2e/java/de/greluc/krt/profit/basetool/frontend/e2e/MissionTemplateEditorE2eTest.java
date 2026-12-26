@@ -149,6 +149,8 @@ class MissionTemplateEditorE2eTest {
               .filter(new Locator.FilterOptions().setHasText(name))
               .locator("[data-template-edit]")
               .click();
+          // A closed editor keeps its rows, so only an open one shows the loaded template.
+          assertThat(writer.locator("#mission-template-editor")).isVisible();
           assertThat(titles.first()).hasValue("Scout ahead");
           assertThat(titles.last()).hasValue("Rally at the jump point");
 

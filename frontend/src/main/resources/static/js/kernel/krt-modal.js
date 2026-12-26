@@ -1,3 +1,5 @@
+import { giveFocusBack } from '/js/kernel/focus-return.js';
+
 /** Focus to restore on close, per dialog. */
 /** @type {WeakMap<HTMLElement, Element | null>} */
 const returnFocus = new WeakMap();
@@ -18,15 +20,14 @@ const FIELDS =
 const LAYERED = ':scope > .notification-toast, :scope > .krt-maintenance-banner';
 
 /**
- * Hands the layered overlays of a closed dialog to the dialog under it, else to the body, so they
- * stay visible.
+ * Moves the layered overlays into the topmost dialog, else into the body, because what lies under a
+ * modal dialog is neither read out nor in reach.
  *
- * @param {HTMLElement} dialog the closed dialog
+ * @param {HTMLElement} from the closed dialog, or the layer a new dialog covers
  */
-function handBackLayered(dialog) {
-    dialog.querySelectorAll(LAYERED).forEach((overlay) => {
-        layerRoot().appendChild(overlay);
-    });
+function liftLayered(from) {
+    const root = layerRoot();
+    if (root !== from) from.querySelectorAll(LAYERED).forEach((overlay) => root.append(overlay));
 }
 
 /**
@@ -86,15 +87,17 @@ function topmost() {
 }
 
 /**
- * Puts a dialog into the top layer, above every other one.
+ * Puts a dialog into the top layer, above every other one, together with the layered overlays.
  *
  * @param {HTMLDialogElement} dialog the overlay dialog
  */
 function showOnTop(dialog) {
+    const covered = layerRoot();
     try {
         dialog.showModal();
         showings += 1;
         shownAs.set(dialog, showings);
+        liftLayered(covered);
     } catch (_notModal) {}
 }
 
@@ -176,12 +179,10 @@ function close(ref) {
     if (overlay instanceof HTMLDialogElement && overlay.open) {
         overlay.close();
     }
-    handBackLayered(overlay);
+    liftLayered(overlay);
     const back = returnFocus.get(overlay);
     returnFocus.delete(overlay);
-    if (back instanceof HTMLElement && back.isConnected && !overlay.contains(back)) {
-        back.focus({ preventScroll: true });
-    }
+    if (!overlay.contains(back ?? null)) giveFocusBack(back);
     return overlay;
 }
 
@@ -285,7 +286,7 @@ function sync(dialog) {
     } else if (!shown && dialog.open) {
         announceClosing(dialog);
         dialog.close();
-        handBackLayered(dialog);
+        liftLayered(dialog);
     }
 }
 

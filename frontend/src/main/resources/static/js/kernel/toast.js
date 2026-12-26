@@ -97,23 +97,32 @@ export function showFrontendSuccessToast(message) {
 
 document.addEventListener('DOMContentLoaded', initToasts);
 
-/**
- * Whether an Enter key held down since a question opened or closed is still to be ignored. Its
- * repeats would press the button that got the focus.
- */
-let ignoresHeldEnter = false;
+/** The keys that answer a question. */
+const ANSWER_KEYS = ['Enter', 'Escape'];
 
+/**
+ * Whether an answer key held down since a question opened or closed is still to be ignored. Its
+ * repeats would answer the next question or close the dialog under this one.
+ */
+let ignoresHeldKey = false;
+
+// A page may close its dialog on Escape by a listener on the document, so a question's Escape must
+// not get there. The browser still cancels the question, unless the event is prevented.
 document.addEventListener(
     'keydown',
     (event) => {
-        if (event.key !== 'Enter' || !ignoresHeldEnter) return;
-        ignoresHeldEnter = event.repeat;
-        if (!event.repeat) return;
-        event.preventDefault();
-        event.stopPropagation();
+        if (!ANSWER_KEYS.includes(event.key)) return;
+        ignoresHeldKey &&= event.repeat;
+        if (ignoresHeldKey) event.preventDefault();
+        const isForQuestion =
+            event.key === 'Escape' && krtModal.topmost()?.matches('.krt-confirm-overlay');
+        if (ignoresHeldKey || isForQuestion) event.stopPropagation();
     },
     true,
 );
+
+/** How many questions the page has asked, which keeps the ids of their parts apart. */
+let questions = 0;
 
 /**
  * Builds an element of the question.
@@ -156,16 +165,19 @@ export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
     const actions = document.createElement('div');
     actions.className = 'krt-confirm-actions';
     actions.append(cancel, ok);
+    questions += 1;
+    const titled = textElement('h4', 'krt-confirm-title', heading);
+    titled.id = `krt-confirm-title-${questions}`;
+    const text = textElement('p', 'krt-confirm-message', message || '');
+    text.id = `krt-confirm-message-${questions}`;
     const frame = document.createElement('div');
     frame.className = 'krt-confirm-dialog';
-    frame.append(
-        textElement('h4', 'krt-confirm-title', heading),
-        textElement('p', 'krt-confirm-message', message || ''),
-        actions,
-    );
+    frame.append(titled, text, actions);
     const question = document.createElement('dialog');
     question.className = 'krt-modal-overlay krt-confirm-overlay';
-    question.setAttribute('aria-label', heading);
+    question.setAttribute('role', 'alertdialog');
+    question.setAttribute('aria-labelledby', titled.id);
+    if (message) question.setAttribute('aria-describedby', text.id);
     question.append(frame);
 
     const below = krtModal.topmost();
@@ -179,17 +191,19 @@ export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
         if (event.target === question) close();
     });
     question.addEventListener('krt:modal-closing', () => {
-        ignoresHeldEnter = true;
+        ignoresHeldKey = true;
     });
     below?.addEventListener('krt:modal-closing', close);
     return new Promise((resolve) => {
         question.addEventListener('close', () => {
+            // The browser may close a dialog by itself, past `krtModal`.
+            if (krtModal.isOpen(question)) close();
             below?.removeEventListener('krt:modal-closing', close);
             question.remove();
             resolve(isConfirmed);
         });
         document.body.appendChild(question);
-        ignoresHeldEnter = true;
+        ignoresHeldKey = true;
         krtModal.open(question, { focus: ok });
     });
 }

@@ -431,19 +431,30 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > dialog) is still shown — and upgraded to a modal one by the contract's observer, which also closes
 > the modal state of any dialog hidden without the contract, so no code path can leave an invisible
 > dialog holding the page inert. Because the page behind an open dialog is inert, a toast and a
-> programmatic download link are appended to `krtModal.layerRoot()` — the open dialog — and a toast
-> is handed to the dialog under it, else to the body, when its dialog closes. The topmost dialog is
-> the one opened last, wherever it stands in the document.
+> programmatic download link are appended to `krtModal.layerRoot()` — the open dialog. A toast and
+> the maintenance banner move with the topmost dialog: into one that opens above them, and on to the
+> dialog under it, else to the body, when it closes. The topmost dialog is the one opened last,
+> wherever it stands in the document.
+>
+> **The focus returns also to a control rendered anew.** When the control that opened a dialog or a
+> question left the page meanwhile, the one with the same `id` takes the focus. Without one, or when
+> it is disabled or hidden, `krt:focus-lost` names the control on the document, so a page that
+> renders its controls anew can choose another. A control whose dialog can outlive a refresh
+> therefore has an `id`. Code: `kernel/focus-return.js`.
 >
 > **The KRT confirm is a dialog of this contract.** `showKrtConfirm` (`kernel/toast.js`) builds a
 > `<dialog class="krt-modal-overlay krt-confirm-overlay">` in the body and opens and closes it
 > through `krtModal`, so the browser decides which one of several dialogs gets a key and keeps the
-> focus out of the page. The confirm button has the focus at once; Enter presses the button that has
-> the focus and does nothing while none has it; Escape and a click beside the frame cancel; the
-> opener gets the focus back. An Enter that is held down since a question opened or closed neither
-> answers it nor opens the next one. `krtModal` fires `krt:modal-closing` on a dialog before it
-> closes it, and a question whose dialog closes is cancelled. A control that opens a question stays
-> enabled until the answer, or it cannot take the focus back.
+> focus out of the page. It is an `alertdialog` named by its heading and, where it has a text,
+> described by it. The confirm button has the focus at once; Enter presses the button that has the
+> focus and does nothing while none has it; Escape and a click beside the frame cancel; the opener
+> gets the focus back. An Escape on a question does not reach the page's own listeners, which would
+> close the dialog under it and lose what was typed. An Enter or Escape that is held down since a
+> question opened or closed neither answers one nor acts on the page. `krtModal` fires
+> `krt:modal-closing` on a dialog before it closes it, and a question whose dialog closes is
+> cancelled. A control that opens a question stays enabled until the answer, or it cannot take the
+> focus back; `krtFetch` enables the control of a stale save before it asks, also one that its page
+> disabled for the save.
 >
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
@@ -523,6 +534,9 @@ the frame.
   a question is cancelled when the dialog under it closes.
 - [x] Enter on „Abbrechen" cancels a question, and a held Enter neither confirms one nor opens it
   again.
+- [x] Escape on the question of a stale save leaves the dialog and what was typed in it, and the
+  save button has the focus again.
+- [x] A dialog that opens takes the toasts and the maintenance banner with it and hands them back.
 - [x] A page script that binds a dialog's close by `closeClass` binds **every** control carrying
   that class (`querySelectorAll`), the ✕ in the head and a footer's „Abbrechen" alike — the wrapper
   renders the ✕ first, so a `querySelector` binds only the ✕ and leaves the footer button dead
@@ -531,8 +545,9 @@ the frame.
 **Enforced by:** `SingleModalShapeTest` (`everyOverlayIsANativeDialog`,
 `everyDialogIsRenderedByTheWrapper`), `ModalWrapperRenderTest`, `DialogA11yE2eTest`
 (`everyDialogFollowsTheContract`), `AdminMissionDataCrudE2eTest`
-(`cancelButtonClosesEachCreateDialog`), `scripts/krt-confirm.test.mjs` and
-`MissionTemplateEditorE2eTest` (the KRT confirm),
+(`cancelButtonClosesEachCreateDialog`), `scripts/krt-confirm.test.mjs`,
+`MissionTemplateEditorE2eTest` and `PersonalInventoryCrudE2eTest`
+(`escapeOnTheQuestionOfAStaleSaveKeepsTheDialogAndItsText`, the KRT confirm),
 `AdminPersonalBlueprintsPageControllerMvcTest`,
 `TouchClassLayoutE2eTest`
 

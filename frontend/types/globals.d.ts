@@ -856,6 +856,11 @@ interface HTMLElementEventMap {
  * `detail` shape.
  */
 interface DocumentEventMap {
+    /**
+     * Fired when the control that should get the focus back is gone or cannot take it, so a page that
+     * renders its controls anew can choose another one.
+     */
+    'krt:focus-lost': CustomEvent<{ control: HTMLElement }>;
     /** Fired for every notification the notification stream delivers. */
     'krt:notification': CustomEvent<null>;
     /**
