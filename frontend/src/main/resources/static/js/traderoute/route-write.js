@@ -20,12 +20,15 @@
 /** Sends every write of the route tool and tells a refused one from one whose answer is lost (REQ-TRADE-111). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { sayOnPage } from '/js/traderoute/page-notice.js';
+import { refusalOf } from '/js/traderoute/route-job.js';
+import { withWait } from '/js/traderoute/route-status.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { OwnDialog } from '/js/traderoute/own-dialog.js' */
+/** @import { JobRefusal } from '/js/traderoute/route-job.js' */
 
 /** The codes of a refusal that an earlier request for the same change may have caused. */
 const OVERTAKEN = ['OPTIMISTIC_LOCK', 'NOT_FOUND'];
@@ -92,6 +95,19 @@ function changeOf({ method, url, payload }) {
     return `${method} ${address} ${method === 'POST' ? JSON.stringify(payload) : ''}`;
 }
 
+/**
+ * Says why the server refused a request and when it takes the next one.
+ *
+ * @param {JobRefusal} refusal the refusal
+ * @param {string | undefined} failed the text for one without a reason
+ * @returns {boolean} false when the server names no time, which leaves it to the transport to say why
+ */
+function tellWait({ message, retryAfter }, failed) {
+    if (retryAfter === null) return false;
+    showFrontendErrorToast(withWait(message ?? failed ?? routeText('status.failed'), retryAfter));
+    return true;
+}
+
 /** @type {RouteFetch['write']} */
 async function write({ stores = true, dialog, lostMessage, reread, onLost, ...options }) {
     if (!stores) return krtFetch.write(options);
@@ -124,7 +140,8 @@ async function write({ stores = true, dialog, lostMessage, reread, onLost, ...op
             if (isLost(status)) return tell();
             const isOvertaken = unanswered.has(change) && OVERTAKEN.includes(body?.code);
             if (isOvertaken && (await holds())) return true;
-            return options.onError?.(status, body, response);
+            const isHandled = await options.onError?.(status, body, response);
+            return isHandled || tellWait(refusalOf(status, body, response), options.errorMessage);
         },
     });
     const result = found === null ? answer : { ...answer, ok: true, body: found };

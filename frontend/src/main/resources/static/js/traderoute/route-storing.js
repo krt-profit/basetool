@@ -17,9 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Stores a route from a dialog and says there what became of it (REQ-TRADE-111). */
+/** Stores a route from a dialog and says there that it runs and what became of it (REQ-TRADE-111). */
 
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { workingStatus } from '/js/traderoute/route-status.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
 
@@ -80,9 +81,9 @@ function wordsAfter({ added, isUnanswered }, { isRead, isRefused, isShown, unkno
 }
 
 /**
- * Stores a route and closes the dialog. When the answer is lost, the list tells whether the route is
- * there. The dialog stays with its texts when that is open, and names the routes that are new since
- * it opened; after such a request it looks again before it sends another one.
+ * Stores a route, shows meanwhile that it runs and closes the dialog. When the answer is lost, the list
+ * tells whether the route is there. The dialog stays with its texts when that is open, and names the
+ * routes that are new since it opened; after such a request it looks again before it sends another one.
  *
  * @template {StoredLine} Line
  * @template Stored
@@ -116,31 +117,33 @@ export async function storeRoute(dialog, known, storing) {
         if (!news || news.own || news.isFresh) return;
     }
     known.isSent = true;
-    await routeFetch.write({
-        method: 'POST',
-        url,
-        payload,
-        successMessage: done && routeText(done),
-        errorMessage: routeText(failed),
-        submitter: submitter ?? undefined,
-        onSuccess: (/** @type {Stored} */ stored) => {
-            finish();
-            onStored(stored);
-        },
-        onLost: () => {
-            known.isUnanswered = true;
-            return look(false);
-        },
-        onError: async (_status, body) => {
-            if (renew && FLOWN_ON.includes(body?.code)) {
-                const reason = await renew();
-                if (known.isUnanswered) await look(false);
-                else dialog.say(reason);
+    await dialog.work(workingStatus('store.running').markup, () =>
+        routeFetch.write({
+            method: 'POST',
+            url,
+            payload,
+            successMessage: done && routeText(done),
+            errorMessage: routeText(failed),
+            submitter: submitter ?? undefined,
+            onSuccess: (/** @type {Stored} */ stored) => {
+                finish();
+                onStored(stored);
+            },
+            onLost: () => {
+                known.isUnanswered = true;
+                return look(false);
+            },
+            onError: async (_status, body) => {
+                if (renew && FLOWN_ON.includes(body?.code)) {
+                    const reason = await renew();
+                    if (known.isUnanswered) await look(false);
+                    else dialog.say(reason);
+                    return true;
+                }
+                if (!STALE.includes(body?.code)) return false;
+                await look(true);
                 return true;
-            }
-            if (!STALE.includes(body?.code)) return false;
-            await look(true);
-            return true;
-        },
-    });
+            },
+        }),
+    );
 }

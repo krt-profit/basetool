@@ -3168,10 +3168,10 @@ spec).
 
 #### REQ-TRADE-131 — Every route stop and the terminal picker show the ratings
 
-- Every route stop in every route view (planner, saved, unit, shared and mission route) shows the
-  place's danger, the terminal's bugs and the availability of each planned commodity on its side,
-  with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's stored plan shows the
-  same ratings and carries "Bewerten" only (REQ-TRADE-112).
+- Every route stop in every route view (planner, saved, unit, shared and mission route, running
+  flight) shows the place's danger, the terminal's bugs and the availability of each planned commodity
+  on its side, with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's stored plan
+  shows the same ratings and carries "Bewerten" only (REQ-TRADE-112).
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
@@ -3184,6 +3184,9 @@ spec).
 - [x] Each route view shows the same aggregates for one stop on one data version.
 - [x] A stored plan and a route that cannot be computed show today's ratings.
 - [x] A stop's violation of a rating threshold never contradicts the mean beside it.
+- [x] An open flight drops an aggregate with the first read that no longer holds it, and an ended flight
+  shows none. *`flight-view.test.mjs`, `flight-adjust.test.mjs`, `mission-flight.test.mjs`,
+  `flight-entry.test.mjs`.*
 
 **Enforced by:** `RouteDescriberTest`, `RouteReopeningTest`, `MissionRouteViewsTest`,
 `:frontend:testRouteRatingsJs`, `:frontend:testMissionRoutesPageJs`
@@ -3662,8 +3665,9 @@ does not know what became of its source. It stores the plan with its stops and
 the figures of the moment of storing, never what was really bought, sold or paid, and the page says so
 beside the buttons. Storing plans the route anew: it shows that it runs and cannot be started twice.
 When today's data cannot plan the stops (`TRADE_ROUTE_FLIGHT_NOT_PLANNABLE`) or the budget of
-REQ-TRADE-042 is used up, nothing is stored, the page names the reason and the dialog stays open. A flight
-that changed meanwhile is read again, and the dialog says so.
+REQ-TRADE-042 is used up, nothing is stored, the page names the reason and the dialog stays open. For the
+budget it also says when to try again, from `Retry-After`. A flight that changed meanwhile is read again,
+and the dialog says so.
 
 A stored route holds a **plan**, never what a pilot really bought or paid; one rule for saved, unit
 and mission routes:
@@ -3703,6 +3707,8 @@ and mission routes:
   *`UnitRoutesControllerTest`.*
 - [x] A fleet crew without `canManageMission` cannot update the mission route from the flight.
   *`MissionFlightsTest`.*
+- [x] Storing shows that it runs until the answer is there, and a used-up budget says when to try again.
+  *`flight-write-back.test.mjs`.*
 
 ### Ending a flight and the flight history
 
@@ -3831,6 +3837,8 @@ label is in both message bundles. Phone means up to 768 px.
 - Of several presses the last one alone opens something, as in REQ-TRADE-112: "Losfliegen" starts nothing
   when the page took another press while it read whether a flight runs. A mission flight whose start was
   sent runs, but its view stays closed then.
+- Closing the plan of a mission route while its flight opens leaves the view closed. What a crew card opens
+  goes on.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 
@@ -4161,6 +4169,7 @@ speichern" and "Löschen"; a row opens the entry's detail.
 - [x] Deleting an entry removes the row in place on every open device.
   *`flight-entry.test.mjs`, `route-lists-page.test.mjs`; the backend's signal:
   `TradeRouteLiveSyncTest`.*
+- [x] With the tool switched off a deletion says so and leaves the row. *`flight-entry.test.mjs`.*
 
 #### REQ-TRADE-164 — The flight surfaces fit a phone
 

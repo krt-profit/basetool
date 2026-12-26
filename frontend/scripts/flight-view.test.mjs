@@ -21,9 +21,9 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flight, later, load as job } from './flight-harness.mjs';
+import { combined, flight, later, load as job, ratedFlight } from './flight-harness.mjs';
 import { FLIGHT, openFlight } from './flight-page.mjs';
-import { leg } from './route-harness.mjs';
+import { CHOICES, leg } from './route-harness.mjs';
 
 /** Answers a move with the flight at the wanted step. */
 const moving = (state) => ({
@@ -200,6 +200,23 @@ test('a change of another device shows in place with a word about it, its end cl
     await signal();
     assert.match(did.successes.at(-1), /^flight\.over/);
     assert.equal(did.closed.length, 1);
+});
+
+test('a combined rating shows while enough members stand for it and goes in the open flight', async () => {
+    const state = flight(['a', 'b']);
+    const [first, ...others] = CHOICES.terminals;
+    const terminals = [{ ...first, placeId: 'place-a', placeName: 'Place a' }, ...others];
+    const { held, signal, did, view } = await openFlight(ratedFlight(state, combined(4.25)), {
+        'GET /api/proxy/trade-routes/choices': () => ({ body: { ...CHOICES, terminals } }),
+    });
+    const said = () => view().querySelector('#flight-stop .route-ratings').textContent;
+    assert.match(said(), /rating\.danger.*4,3.*rating\.bugs.*4,3/s);
+    assert.doesNotMatch(said(), /rating\.none/);
+    held.state = ratedFlight(state, null);
+    await signal();
+    assert.match(said(), /rating\.danger.*rating\.none.*rating\.bugs.*rating\.none/s);
+    assert.doesNotMatch(said(), /4,3|rating\.members/);
+    assert.deepEqual(did.successes, []);
 });
 
 test("a reader's view carries no enabled write control", async () => {

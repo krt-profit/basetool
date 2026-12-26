@@ -201,6 +201,52 @@ test('a route nobody can plan today stays unsaved, and the page says why', async
     assert.deepEqual(page.did.closed, ['route-save-modal']);
 });
 
+test('a used-up budget says when the route can be stored', async () => {
+    const refusal = () => ({
+        status: 429,
+        body: { code: 'TRADE_ROUTE_BUDGET_EXCEEDED', detail: 'too many' },
+        headers: { 'Retry-After': '17' },
+    });
+    const page = await adjust(
+        { sourceKind: 'SAVED', savedRouteId: 's1' },
+        { [`POST ${ROUTES}/saved`]: refusal, [`PUT ${ROUTES}/saved/s1/content`]: refusal },
+    );
+    await page.store('update');
+    assert.match(page.did.errors.at(-1), /^too many status\.again<17/);
+    await page.store('save');
+    await page.submit('Mein Flug');
+    assert.match(page.did.errors.at(-1), /^too many status\.again<17/);
+    assert.deepEqual([page.did.errors.length, page.did.closed], [2, []]);
+});
+
+test('storing shows that it runs until the answer is there', async () => {
+    const reads = laterEach();
+    const page = await adjust({}, { [`POST ${ROUTES}/saved`]: reads.next });
+    await page.store('save');
+    await page.submit('Mein Flug');
+    assert.match(page.said(), /^store\.running/);
+    await reads.arrive(0, { status: 409, body: { code: 'ANY', detail: 'no plan' } });
+    assert.equal(page.said(), null);
+
+    await page.submit('Mein Flug');
+    assert.match(page.said(), /^store\.running/);
+    await reads.arrive(1, { status: 201, body: { id: 's2' } });
+    assert.deepEqual(page.did.closed, ['route-save-modal']);
+    await page.store('save');
+    assert.equal(page.said(), null);
+});
+
+test('a refusal after a lost answer leaves the route as unclear as it was', async () => {
+    const answers = [{ status: 503 }, { status: 409, body: { code: 'ANY', detail: 'no plan' } }];
+    const page = await adjust({}, { [`POST ${ROUTES}/saved`]: () => answers.shift() });
+    await page.store('save');
+    await page.submit('Mein Flug');
+    assert.match(page.said(), /^store\.unknown/);
+    await page.submit('Mein Flug');
+    assert.match(page.said(), /^store\.unknown/);
+    assert.equal(answers.length, 0);
+});
+
 test('a flight that changed while the dialog was open is read again and then saved', async () => {
     for (const code of ['OPTIMISTIC_LOCK', 'TRADE_ROUTE_FLIGHT_CHANGED']) {
         const answers = [
