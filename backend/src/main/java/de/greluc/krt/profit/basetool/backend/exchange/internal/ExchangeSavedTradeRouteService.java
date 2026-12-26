@@ -28,6 +28,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSaved
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteLabelDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberSavedRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceSyncReader;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteVersions;
@@ -53,6 +55,7 @@ public class ExchangeSavedTradeRouteService {
   private final TradeRouteHoldings holdings;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteNameReader names;
+  private final PriceSyncReader syncs;
 
   /**
    * Lists the member's saved routes.
@@ -67,9 +70,10 @@ public class ExchangeSavedTradeRouteService {
       @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
     List<TradeRouteHoldings.Listed<SavedRouteView>> saved =
         holdings.savedRoutes(caller, authentication);
+    PriceSync sync = syncs.current();
     return names.named(known ->
         new ExchangeSavedTradeRouteListDto(
-            saved.stream().map(route -> item(route, known)).toList()));
+            saved.stream().map(route -> item(route, known, sync)).toList()));
   }
 
   /**
@@ -87,6 +91,7 @@ public class ExchangeSavedTradeRouteService {
       @NotNull UUID routeId,
       @NotNull Authentication authentication) {
     SavedRouteView route = holdings.saved(routeId, caller, authentication);
+    PriceSync sync = syncs.current();
     return names.named(known ->
         new ExchangeSavedTradeRouteDto(
             route.id(),
@@ -96,6 +101,7 @@ public class ExchangeSavedTradeRouteService {
             route.contentVersion(),
             route.lastOpenedAt(),
             route.dataVersion(),
+            sync.of(route.dataVersion()),
             requests.shown(route.request()),
             TradeRouteJobAnswers.ships(route.ships()),
             TradeRouteRequestMapper.hasFrozenShips(route.request()),
@@ -192,7 +198,9 @@ public class ExchangeSavedTradeRouteService {
 
   @NotNull
   private ExchangeSavedTradeRouteItemDto item(
-      @NotNull TradeRouteHoldings.Listed<SavedRouteView> listed, @NotNull TradeRouteNames known) {
+      @NotNull TradeRouteHoldings.Listed<SavedRouteView> listed,
+      @NotNull TradeRouteNames known,
+      @NotNull PriceSync sync) {
     SavedRouteView saved = listed.held();
     TradeRoute route = saved.route();
     TradeRouteMapper mapper = new TradeRouteMapper(known);
@@ -205,6 +213,7 @@ public class ExchangeSavedTradeRouteService {
         saved.contentVersion(),
         saved.lastOpenedAt(),
         saved.dataVersion(),
+        sync.of(saved.dataVersion()),
         mapper.sequence(route),
         TradeRouteMapper.shipsByType(saved.ships()),
         !shown,

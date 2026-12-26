@@ -90,6 +90,10 @@
       "minimum": 1,
       "maximum": 100,
       "description": "How often the route is to be flown; left out, once."
+    },
+    "stopTimes": {
+      "$ref": "#/$defs/stopTimes",
+      "description": "The minutes a stop costs, for this route only; left out, the member's own."
     }
   },
   "required": [
@@ -342,6 +346,49 @@
             "$ref": "#/$defs/ref"
           },
           "description": "The star systems not to enter."
+        }
+      }
+    },
+    "stopTimes": {
+      "type": "object",
+      "description": "Minutes for this route in place of all of the member's own. What is left out has the default of the Basetool.",
+      "properties": {
+        "stopOverheads": {
+          "$ref": "#/$defs/minutes",
+          "description": "The minutes planned per stop."
+        },
+        "convoySurcharges": {
+          "$ref": "#/$defs/minutes",
+          "description": "The minutes planned per further ship of a convoy."
+        }
+      }
+    },
+    "minutes": {
+      "type": "object",
+      "properties": {
+        "spaceStation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "At a space station."
+        },
+        "city": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "In a city."
+        },
+        "outpost": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "At an outpost."
+        },
+        "other": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "At any other place."
         }
       }
     },

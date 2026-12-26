@@ -117,6 +117,7 @@ class TradeRouteJobAnswers {
     UnknownRouteReference unknown = result.unknownReference();
     return new ExchangeTradeRouteResultDto(
         result.dataVersion(),
+        result.dataAt(),
         IntStream.range(0, result.routes().size())
             .mapToObj(index -> mapper.route(index, result.routes().get(index)))
             .toList(),

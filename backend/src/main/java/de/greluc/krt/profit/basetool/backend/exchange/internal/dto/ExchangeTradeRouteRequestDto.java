@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MonitoringFilter;
@@ -28,6 +29,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -55,6 +58,7 @@ import org.jetbrains.annotations.Nullable;
  * @param offers the filters on offers
  * @param avoided the travel it avoids
  * @param plannedRuns how often it is to be flown
+ * @param stopTimes the minutes a stop costs, or {@code null} for the member's own
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExchangeTradeRouteRequestDto(
@@ -75,7 +79,34 @@ public record ExchangeTradeRouteRequestDto(
     @Nullable @Valid ExchangeTradeCommodityFiltersDto commodities,
     @Nullable @Valid ExchangeTradeOfferFiltersDto offers,
     @Nullable @Valid ExchangeTradeAvoidancesDto avoided,
-    @Nullable Integer plannedRuns) {
+    @Nullable Integer plannedRuns,
+    @Nullable @Valid ExchangeTradeStopTimesDto stopTimes) {
+
+  /**
+   * The minutes to compute with instead of the member's own. What is left out has the default.
+   *
+   * @param stopOverheads the minutes per stop
+   * @param convoySurcharges the minutes per further ship of a convoy
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record ExchangeTradeStopTimesDto(
+      @Nullable @Valid ExchangeTradeKindMinutesDto stopOverheads,
+      @Nullable @Valid ExchangeTradeKindMinutesDto convoySurcharges) {}
+
+  /**
+   * Minutes by the kind of place a stop is at.
+   *
+   * @param spaceStation at a space station
+   * @param city in a city
+   * @param outpost at an outpost
+   * @param other at any other place
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record ExchangeTradeKindMinutesDto(
+      @Nullable @Min(0) @Max(KindMinutes.MAX) Integer spaceStation,
+      @Nullable @Min(0) @Max(KindMinutes.MAX) Integer city,
+      @Nullable @Min(0) @Max(KindMinutes.MAX) Integer outpost,
+      @Nullable @Min(0) @Max(KindMinutes.MAX) Integer other) {}
 
   /**
    * Ships of one type, or one hangar ship.

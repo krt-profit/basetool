@@ -18423,6 +18423,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "dataAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "dataVersion" : {
             "type" : "string"
           },
@@ -18467,6 +18471,10 @@
           "contentVersion" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "dataAt" : {
+            "type" : "string",
+            "format" : "date-time"
           },
           "dataVersion" : {
             "type" : "string"
@@ -19478,6 +19486,10 @@
           "change" : {
             "$ref" : "#/components/schemas/ExchangeTradeChangeDto"
           },
+          "dataAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "dataVersion" : {
             "type" : "string"
           },
@@ -19703,6 +19715,35 @@
           "systemBt" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "ExchangeTradeKindMinutesDto" : {
+        "type" : "object",
+        "properties" : {
+          "city" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 120,
+            "minimum" : 0
+          },
+          "other" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 120,
+            "minimum" : 0
+          },
+          "outpost" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 120,
+            "minimum" : 0
+          },
+          "spaceStation" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 120,
+            "minimum" : 0
           }
         }
       },
@@ -20520,6 +20561,9 @@
           "startTerminal" : {
             "$ref" : "#/components/schemas/ExchangeTradeRefDto"
           },
+          "stopTimes" : {
+            "$ref" : "#/components/schemas/ExchangeTradeStopTimesDto"
+          },
           "timeLimitMinutes" : {
             "type" : "integer",
             "format" : "int32"
@@ -20538,6 +20582,10 @@
           },
           "candidates" : {
             "$ref" : "#/components/schemas/ExchangeTradeCandidatesDto"
+          },
+          "dataAt" : {
+            "type" : "string",
+            "format" : "date-time"
           },
           "dataVersion" : {
             "type" : "string"
@@ -20864,6 +20912,17 @@
           "spaceStation" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "ExchangeTradeStopTimesDto" : {
+        "type" : "object",
+        "properties" : {
+          "convoySurcharges" : {
+            "$ref" : "#/components/schemas/ExchangeTradeKindMinutesDto"
+          },
+          "stopOverheads" : {
+            "$ref" : "#/components/schemas/ExchangeTradeKindMinutesDto"
           }
         }
       },

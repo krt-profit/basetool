@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobShipDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
@@ -43,6 +44,7 @@ import org.jetbrains.annotations.Nullable;
  * @param ships what it counts with for each ship, frozen at the start
  * @param route the whole route: what is done as it was, the rest as planned
  * @param dataVersion the data version the rest was planned with
+ * @param dataAt when the prices of that data were last synced, absent once other data is in force
  * @param pricesChanged whether newer data waits for a re-plan
  * @param loadingJobs every purchase and sale of a ship at a stop, in flying order
  * @param shipStates how each ship stands, in the order of the ships
@@ -65,6 +67,7 @@ public record ExchangeTradeFlightDto(
     @NotNull List<ExchangeTradeJobShipDto> ships,
     @NotNull ExchangeTradeRouteDto route,
     @NotNull String dataVersion,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant dataAt,
     boolean pricesChanged,
     @NotNull List<ExchangeTradeLoadingJobDto> loadingJobs,
     @NotNull List<ExchangeTradeShipStateDto> shipStates,

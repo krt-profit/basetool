@@ -25,8 +25,9 @@ and note, the stops, the ships by type, the figures and the two counters. A memb
 
 `GET /exchange/v1/trade-routes/saved-routes/{id}` adds the request and the whole snapshot, in the
 form a [job result](trade-routes.md) has. Nothing is computed: the figures are those of the last
-computation, at the data version `dataVersion` names. The read does not count as opening the route,
-so `lastOpenedAt` stays.
+computation, at the data version `dataVersion` names. `dataAt` tells when the prices of that version
+were last synced; it is absent once newer data is in force. The read does not count as opening the
+route, so `lastOpenedAt` stays.
 
 An id that is unknown or belongs to another member is `404 TRADE_ROUTE_NOT_FOUND`.
 

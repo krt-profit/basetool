@@ -62,6 +62,11 @@
       "maxLength": 100,
       "description": "The data version the rest was planned with."
     },
+    "dataAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the prices of that data were last synced; absent once other data is in force, or when nobody knows."
+    },
     "pricesChanged": {
       "type": "boolean",
       "description": "Whether newer data waits; nothing is planned anew by itself."

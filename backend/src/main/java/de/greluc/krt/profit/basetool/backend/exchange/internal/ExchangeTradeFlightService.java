@@ -34,10 +34,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStepRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceSyncReader;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -61,6 +63,7 @@ public class ExchangeTradeFlightService {
   private final TradeRouteRequestMapper requests;
   private final TradeRouteReferenceReader references;
   private final TradeRouteNameReader names;
+  private final PriceSyncReader syncs;
 
   /**
    * Reads the running flight.
@@ -307,9 +310,10 @@ public class ExchangeTradeFlightService {
   private ExchangeTradeFlightDto shown(
       @NotNull Authentication authentication, @NotNull FlightView view) {
     FlightView showable = holdings.requireReadableFlight(view, authentication);
+    Instant dataAt = syncs.current().of(showable.flight().dataVersion());
     return names.named(known ->
         new TradeFlightMapper(known)
-            .flight(showable.flight(), requests.shown(showable.flight().request())));
+            .flight(showable.flight(), requests.shown(showable.flight().request()), dataAt));
   }
 
   /** Takes the planned price as planned, although a client only sees it in whole aUEC. */

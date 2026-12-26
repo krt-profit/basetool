@@ -23,12 +23,13 @@ stands, and what was earned. Without a flight it is `404 TRADE_ROUTE_NO_FLIGHT`.
 - `step` is twice the index of the stop the convoy is at, and one more on the leg after that stop.
 - `route` holds what is done as it was and the rest as planned. The index of a loading job's `stop`
   and `ship` points into `route.stops` and `ships`.
-- `pricesChanged` says that newer prices wait. Nothing is planned anew by itself.
+- `pricesChanged` says that newer prices wait. Nothing is planned anew by itself. `dataAt` tells when
+  the prices of the plan were last synced; it is absent once newer ones wait.
 - `earned` counts the ticked sales, `planned` the sales still to come, `aboardValue` what the cargo
   aboard cost, all in whole aUEC.
 
 The answer carries a strong `ETag` over its whole content. Poll with `If-None-Match`; while nothing
-changed the answer is `304` without a body.
+changed the answer is `304` without a body. A price sync moves `dataAt` and with it the `ETag`.
 
 `GET /exchange/v1/trade-routes/flight/history` lists the ended flights, the last ended first. A
 member keeps the last 100, for 90 days. No entry holds a time of a stop, a leg or the route.

@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -57,11 +58,14 @@ final class TradeFlightMapper {
    *
    * @param flight the flight
    * @param request its request for a client
+   * @param dataAt when the prices of its data were last synced, or {@code null} when unknown
    * @return the flight for a client
    */
   @NotNull
   ExchangeTradeFlightDto flight(
-      @NotNull MemberFlight flight, @NotNull ExchangeTradeRouteRequestDto request) {
+      @NotNull MemberFlight flight,
+      @NotNull ExchangeTradeRouteRequestDto request,
+      @Nullable Instant dataAt) {
     return new ExchangeTradeFlightDto(
         flight.id(),
         flight.sourceKind(),
@@ -74,6 +78,7 @@ final class TradeFlightMapper {
         TradeRouteJobAnswers.ships(flight.ships()),
         routes.route(0, flight.route()),
         flight.dataVersion(),
+        dataAt,
         flight.pricesChanged(),
         flight.loadingJobs().stream().map(this::loadingJob).toList(),
         flight.shipStates().stream().map(this::shipState).toList(),

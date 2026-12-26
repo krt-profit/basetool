@@ -69,6 +69,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -87,6 +88,7 @@ class ExchangeTradeFlightsTest {
   @Autowired private RouteJobs jobs;
   @Autowired private FlightStarting starting;
   @Autowired private FlightChanges changes;
+  @Autowired private JdbcTemplate jdbc;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private ExchangeTradeRouteWorld world;
@@ -142,6 +144,22 @@ class ExchangeTradeFlightsTest {
     assertAnswers(send(delete, "{}"), 200);
     assertRefused(send(delete, "{}"), 404, "TRADE_ROUTE_NO_FLIGHT");
     assertThat(history().path("items").isEmpty()).isTrue();
+  }
+
+  @Test
+  void jobAndFlightTellTheLastPriceSyncOfTheirData() throws Exception {
+    String syncedAt = world.syncPrices().toString();
+    String planned = planned();
+    assertThat(assertAnswers(world.read(JOBS + planned, PLAN), 200).at("/result/dataAt").asString())
+        .isEqualTo(syncedAt);
+    String flight = flight(world.send(FLIGHT, start(planned), FLY), 201).path("id").asString();
+    assertThat(flight(world.read(FLIGHT, FLY), 200).path("dataAt").asString()).isEqualTo(syncedAt);
+
+    jdbc.update(
+        "UPDATE trade_route_flight SET data_version = 'gone' WHERE id = ?",
+        UUID.fromString(flight));
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200).has("dataAt")).isFalse();
   }
 
   @Test

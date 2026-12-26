@@ -5,7 +5,7 @@
 > [ADR-0354](../adr/0354-bank-resources-on-the-exchange.md) (the precedent of a route family of its
 > own), [ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md),
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)
-> **Status:** Built except stop times of a request's own (REQ-TXCH-008). The decisions come from the
+> **Status:** Built. The decisions come from the
 > wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic [#4175](https://github.com/krt-profit/basetool/issues/4175).
@@ -65,9 +65,10 @@ The guiding rules:
 
 **Acceptance**
 
-- [ ] Every route of this spec is listed in `ExchangeRoutes` and the seam with its method and scope;
+- [x] Every route of this spec is listed in `ExchangeRoutes` and the seam with its method and scope;
   on the gateway, a path below the prefix no route serves is `404 NOT_FOUND` while the tool switch
   is on.
+  *`ExchangeRelaySeamParityTest`, `ExchangeRoutesContractTest`; the unserved path: `ExchangeGateTest` (gateway).*
 - [x] With the tool switch off every family path answers `404 TRADE_ROUTES_DISABLED` on the gateway
   and in the backend gate, before the quota and the cap; the global switch wins with `503`.
   *`ExchangeGateTest` on both sides, `ExchangeRegistryMirrorIntegrationTest`,
@@ -235,13 +236,18 @@ cover names, ship types and drives; the strong `ETag` is therefore a digest of t
 
 `GET /exchange/v1/trade-routes/settings` under `exchange.traderoutes.plan` answers the member's stop
 overheads and convoy surcharges per stop kind with their version (REQ-TRADE-027), the defaults
-where the member set none. A client never writes them. A request that carries its own values uses
-those, otherwise the stored ones.
+where the member set none. A client never writes them. A request that carries its own values
+(`stopTimes`, 0 to 120 minutes per stop kind) uses those, otherwise the stored ones. Its own values
+replace all stored ones: a kind it leaves out has the default. A flight keeps them; a saved route
+stores none.
 
 **Acceptance**
 
 - [x] The answer equals what the web's form shows; no route writes the settings.
   *`ExchangeTradeRouteReadsTest`.*
+- [x] A request with stop times of its own is computed with them, and the job shows them; one above
+  120 minutes starts no job.
+  *`ExchangeTradeRouteJobsTest`.*
 
 ### Route jobs
 
@@ -327,9 +333,10 @@ available, the rating thresholds and planned runs. A field left out takes the va
 
 A route result carries the best route and up to four alternatives (REQ-TRADE-037), each with its
 stops as trade places with their terminals, the cargo plan per stop and per ship, the convoy total,
-profit, duration, aUEC/h, the data version and the price age per planned commodity, the rating
-aggregates at every stop, the detour markers with their gateway sequence and extra time
-(REQ-TRADE-030), "demand unknown", runs covered and the deadline hint, each route with its index
+profit, duration, aUEC/h, the data version with the time of its last price sync (`dataAt`), the
+price age per planned commodity, the rating aggregates at every stop, the detour markers with their
+gateway sequence and extra time (REQ-TRADE-030), "demand unknown", runs covered and the deadline
+hint, each route with its index
 (0 for the best). It also carries how the ships load at a stop with the fee of automatic loading,
 the place of a waiting job in its queue, the number of better results of a running one, and for an
 opened route that cannot be computed the id that names nothing any more. It carries no member data.
@@ -339,10 +346,15 @@ without, that hangar ships count with their default loadout (REQ-LXCH-010).
 `frozenShipValues` says that a ship counts with the values it was shared with (REQ-TRADE-087), which
 the shown request cannot carry; a client never sends such values.
 
+A saved route and a flight carry `dataAt` while the data they were computed on is in force.
+
 **Acceptance**
 
 - [x] For one request the exchange result and the web's result carry the same routes and figures.
   *`ExchangeTradeRouteJobsTest`.*
+- [x] A job, a saved route and a flight tell the last price sync of their data, and leave it out when
+  nobody knows.
+  *`ExchangeTradeFlightsTest`, `ExchangeSavedTradeRoutesTest`.*
 
 ### Opening and editing
 
