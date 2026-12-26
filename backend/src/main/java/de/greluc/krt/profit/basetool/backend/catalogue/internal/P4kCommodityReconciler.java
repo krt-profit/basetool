@@ -458,7 +458,7 @@ public class P4kCommodityReconciler {
       @NotNull P4kCommodityDto commodity,
       @NotNull UUID guid,
       @NotNull P4kImportContext context) {
-    String name = commodity.displayName();
+    String name = P4kLocalisedText.isUnreadable(commodity.name()) ? null : commodity.displayName();
     if (name != null
         && !name.equals(context.key(P4kKind.COMMODITY, row, P4kRowKey.NAME, Material::getName))) {
       if (nameHeldElsewhere(name, row, context)) {
@@ -475,7 +475,7 @@ public class P4kCommodityReconciler {
         row.getCategory(),
         context.resourceGroup(commodity.typeGuid().value()),
         row::setCategory,
-        MaterialCategory::getName);
+        context.keys(P4kKind.RESOURCE_GROUP, P4kRowKey.NAME, MaterialCategory::getName));
     writer.lead(
         DENSITY,
         row.getDensityGramPerCc(),
@@ -497,6 +497,24 @@ public class P4kCommodityReconciler {
         P4kLocalisedText.enOf(commodity.description()),
         row::setDescription);
     writer.nameKey(row.getNameKey(), P4kLocalisedText.keyOf(commodity.name()), row::setNameKey);
+    reportUnreadable(commodity, context);
+  }
+
+  private static void reportUnreadable(
+      @NotNull P4kCommodityDto commodity, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, P4kReportColumns.NAME, commodity.name());
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, DESCRIPTION, commodity.description());
+    report.ifUnreadable(
+        P4kKind.COMMODITY, commodity, P4kReportColumns.RESOURCE_GROUP, commodity.typeGuid());
+    report.ifUnreadable(
+        P4kKind.COMMODITY, commodity, DENSITY, commodity.densityGramsPerCubicCentimetre());
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, SUBTYPE, commodity.subtypeGuid());
+    report.ifUnreadable(
+        P4kKind.COMMODITY,
+        commodity,
+        P4kReportColumns.REFINED_MATERIAL,
+        commodity.refinedSubtypeGuid());
   }
 
   /**
@@ -520,7 +538,7 @@ public class P4kCommodityReconciler {
    * @param guid the record's GUID, {@code null} when it has none
    * @param context the run
    * @return the created material (unsaved in a preview), or {@code null} when it has no GUID or
-   *     name, or its name is taken
+   *     name, or its name is taken or does not fit its column
    */
   @Nullable
   private Material create(
@@ -544,11 +562,13 @@ public class P4kCommodityReconciler {
     row.setP4kSubtypeUuid(P4kGuids.parse(commodity.subtypeGuid().value()));
     row.setDescription(P4kLocalisedText.enOf(commodity.description()));
     row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(commodity.name())));
-    if (context.isApply()) {
-      context.stamp(P4kKind.COMMODITY, commodity, row, guid);
-      context.commodityRows().add(materialRepository.save(row));
+    if (!P4kNewRows.admit(P4kKind.COMMODITY, commodity, row, context)) {
+      return null;
     }
+    context.stamp(P4kKind.COMMODITY, commodity, row, guid);
+    context.commodityRows().add(context.isApply() ? materialRepository.save(row) : row);
     context.getReport().added(P4kKind.COMMODITY, commodity);
+    reportUnreadable(commodity, context);
     return row;
   }
 
@@ -627,7 +647,7 @@ public class P4kCommodityReconciler {
         row.getRefinedMaterial(),
         refined,
         row::setRefinedMaterial,
-        Material::getName,
+        context.keys(P4kKind.COMMODITY, P4kRowKey.NAME, Material::getName),
         context);
   }
 

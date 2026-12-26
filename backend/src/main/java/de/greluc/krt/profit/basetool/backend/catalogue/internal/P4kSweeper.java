@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -38,7 +37,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
@@ -88,80 +86,40 @@ public class P4kSweeper {
       @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
     P4kSweepTarget target = P4kSweepTarget.of(kind);
     List<? extends P4kRecord> records = catalogue.records(kind);
-    P4kSweepOutcome obstacle = obstacle(kind, records, catalogue.head().isComplete(kind));
     Set<UUID> listed =
         records.stream()
             .map(P4kRecord::parsedGuid)
             .filter(Objects::nonNull)
             .collect(Collectors.toSet());
     List<P4kKnownRow> unlisted =
-        liveRows(target).stream().filter(row -> !listed.contains(row.guid())).toList();
+        P4kKnownRows.read(entityManager, target.liveRowsQuery(), kind, context).stream()
+            .filter(row -> !listed.contains(row.guid()))
+            .toList();
     P4kMassGuard guard = context.getMassGuard();
+    P4kSweepVerdict verdict = P4kSweepVerdict.of(kind, catalogue, unlisted.size(), guard);
     P4kImportReport report = context.getReport();
-    if (obstacle != null) {
-      report.sweep(kind, obstacle, P4kMassGuard.Base.of(guard.live(kind)), 0);
+    report.sweep(kind, verdict.outcome(), verdict.base(), verdict.isJudged() ? unlisted.size() : 0);
+    if (verdict.isJudged()) {
+      guard.settle(kind, null);
+    } else if (catalogue.head().isComplete(kind) && !records.isEmpty()) {
+      log.warn(
+          "P4K sweep of {} skipped, a GUID is unreadable or repeated: {}.",
+          kind,
+          verdict.outcome());
+    }
+    if (!verdict.sweeps()) {
+      if (verdict.guarded()) {
+        guard.hold(kind, null);
+      }
       keep(target, unlisted, context);
       return false;
     }
-    P4kMassGuard.Base base = guard.base(kind);
-    boolean guarded = base.isExceededBy(unlisted.size());
-    guard.settle(kind, null);
-    if (guarded && !guard.releases(kind, null, unlisted.size())) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, unlisted.size());
-      keep(target, unlisted, context);
-      return false;
-    }
-    report.sweep(kind, P4kSweepOutcome.SWEPT, base, unlisted.size());
     unlisted.forEach(row -> report.vanished(kind, row));
     if (context.isApply()) {
       change(
           target.rowsByIdQuery(), Map.of(), unlisted, row -> row.setP4kDeletedAt(context.getNow()));
     }
-    return guarded;
-  }
-
-  /**
-   * Tells why the catalogue's records of a kind do not tell which rows are gone.
-   *
-   * @param kind the kind
-   * @param records the kind's records
-   * @param complete whether the catalogue states the kind complete
-   * @return the reason, or {@code null} when they name every record of the kind once
-   */
-  @Nullable
-  private static P4kSweepOutcome obstacle(
-      @NotNull P4kKind kind, @NotNull List<? extends P4kRecord> records, boolean complete) {
-    if (records.isEmpty()) {
-      return P4kSweepOutcome.SKIPPED_EMPTY;
-    }
-    if (!complete) {
-      return P4kSweepOutcome.SKIPPED_PARTIAL;
-    }
-    Set<UUID> seen = new HashSet<>();
-    P4kSweepOutcome repeated = null;
-    for (P4kRecord record : records) {
-      UUID guid = record.parsedGuid();
-      if (guid == null) {
-        log.warn("P4K sweep of {} skipped: a record has no readable GUID.", kind);
-        return P4kSweepOutcome.SKIPPED_PARTIAL;
-      }
-      if (!seen.add(guid) && repeated == null) {
-        log.warn("P4K sweep of {} skipped: GUID {} occurs twice in the catalogue.", kind, guid);
-        repeated = P4kSweepOutcome.SKIPPED_DUPLICATE_GUID;
-      }
-    }
-    return repeated;
-  }
-
-  /**
-   * Reads the live P4K-known rows of a kind, those the sweep checks.
-   *
-   * @param target the kind's table
-   * @return every row with a P4K GUID that no sweep stamped yet
-   */
-  @NotNull
-  private List<P4kKnownRow> liveRows(@NotNull P4kSweepTarget target) {
-    return entityManager.createQuery(target.liveRowsQuery(), P4kKnownRow.class).getResultList();
+    return verdict.guarded();
   }
 
   /**

@@ -62,6 +62,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRegistration;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -421,9 +422,11 @@ class P4kReducedCatalogueReaderTest {
   void theAttachmentsTags_areReadAsTheCatalogueSpellsThem() {
     assertThat(item(read(P4kTestCatalogues.reducedTree()), LASER_CANNON).tags())
         .isEqualTo(
-            new P4kItemTags(
-                List.of("VNCL", "LaserCannon", "flightReady", "weaponMountUsable"),
-                List.of("VNCL_Scythe_Base"),
+            new P4kSourced<>(
+                new P4kItemTags(
+                    List.of("VNCL", "LaserCannon", "flightReady", "weaponMountUsable"),
+                    List.of("VNCL_Scythe_Base"),
+                    P4kValueOrigin.UNENCRYPTED),
                 P4kValueOrigin.UNENCRYPTED));
   }
 
@@ -434,7 +437,7 @@ class P4kReducedCatalogueReaderTest {
     cell(attachment, "tags").put("value", " VNCL  LaserCannon\tVNCL flightReady ");
     cell(attachment, "requiredTags").put("value", "");
 
-    P4kItemTags tags = item(read(root), LASER_CANNON).tags();
+    P4kItemTags tags = item(read(root), LASER_CANNON).tags().value();
 
     assertThat(tags).isNotNull();
     assertThat(tags.tags()).containsExactly("VNCL", "LaserCannon", "flightReady");
@@ -447,7 +450,7 @@ class P4kReducedCatalogueReaderTest {
     cell(P4kReducedRecords.attachment(root, LASER_CANNON), "requiredTags")
         .put("containsEncryptedSource", true);
 
-    P4kItemTags tags = item(read(root), LASER_CANNON).tags();
+    P4kItemTags tags = item(read(root), LASER_CANNON).tags().value();
 
     assertThat(tags).isNotNull();
     assertThat(tags.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
@@ -461,7 +464,17 @@ class P4kReducedCatalogueReaderTest {
         .put("state", "absent")
         .putNull("value");
 
-    assertThat(item(read(root), LASER_CANNON).tags()).isNull();
+    assertThat(item(read(root), LASER_CANNON).tags()).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"tags", "requiredTags"})
+  void aTagTextNobodyCanRead_makesTheTagsUnreadable(String field) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.attachment(root, LASER_CANNON).put(field, 5);
+
+    assertThat(item(read(root), LASER_CANNON).tags())
+        .isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
   @ParameterizedTest
@@ -1229,6 +1242,20 @@ class P4kReducedCatalogueReaderTest {
       }
     }
     throw new IllegalStateException("No contract of the fixture grants reputation");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"5", "[5]", "\"KRT\""})
+  void aPledgeStampThatIsNoObject_isCounted_andStatesNoDataset(@NotNull String stamp) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    pledgeDataset(root).set("snapshot", MAPPER.readTree(stamp));
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges().isPresent()).isFalse();
+    assertThat(catalogue.head().unreadKeys())
+        .extracting(P4kUnreadKey::dataset)
+        .contains("shipStorePledges.snapshot");
   }
 
   /**

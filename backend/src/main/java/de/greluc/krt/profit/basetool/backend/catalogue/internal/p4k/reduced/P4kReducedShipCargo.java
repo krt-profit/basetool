@@ -22,12 +22,17 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCargoMount;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCargoPurpose;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipCargo;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -38,6 +43,9 @@ import tools.jackson.databind.JsonNode;
  */
 final class P4kReducedShipCargo {
 
+  /** The purpose of the normal cargo. */
+  private static final String FREIGHT = "freight";
+
   /** The cargo by ship GUID; the first row of a GUID counts. */
   private final Map<String, Facts> ships = new HashMap<>();
 
@@ -46,13 +54,22 @@ final class P4kReducedShipCargo {
    *
    * @param freight the normal cargo capacity
    * @param cargo the other capacities and the mounts
-   * @param freightMounts the freight grids, or {@code null} when the catalogue does not tell them
+   * @param freightMounts the freight grids, without a value when the catalogue does not tell them
    *     all
    */
   private record Facts(
       @NotNull P4kSourced<Double> freight,
       @NotNull P4kShipCargo cargo,
-      @Nullable List<FreightMount> freightMounts) {}
+      @NotNull P4kSourced<List<FreightMount>> freightMounts) {}
+
+  /**
+   * One mount.
+   *
+   * @param position its place, or {@code null} when the source leaves it out
+   * @param purpose what the ship uses it for
+   */
+  private record Mount(
+      @Nullable P4kReducedPortPosition position, @NotNull P4kSourced<String> purpose) {}
 
   /**
    * One freight grid a ship mounts.
@@ -102,13 +119,14 @@ final class P4kReducedShipCargo {
    * Lists the freight grids a ship mounts, several of one definition one by one.
    *
    * @param shipGuid the ship's GUID
-   * @return the freight mounts; {@code null} when the purpose of a mount is open, and when the
-   *     loadout is unresolved while the freight total is incomplete
+   * @return the freight mounts; {@link P4kGap#UNREADABLE} when something of a mount cannot be read,
+   *     {@link P4kGap#UNKNOWN} when the purpose of a mount is open, and when the loadout is
+   *     unresolved while the freight total is incomplete
    */
-  @Nullable
-  List<FreightMount> freightMounts(@NotNull String shipGuid) {
+  @NotNull
+  P4kSourced<List<FreightMount>> freightMounts(@NotNull String shipGuid) {
     Facts facts = ships.get(shipGuid);
-    return facts == null ? null : facts.freightMounts();
+    return facts == null ? P4kSourced.missing(P4kGap.UNKNOWN) : facts.freightMounts();
   }
 
   /**
@@ -119,52 +137,140 @@ final class P4kReducedShipCargo {
    */
   @NotNull
   private static Facts facts(@NotNull JsonNode row) {
-    JsonNode cargo = P4kReducedCells.field(row, "cargo");
-    boolean installedComplete = Boolean.TRUE.equals(P4kReducedCells.bool(cargo.get("scuComplete")));
-    P4kSourced<Double> installed = P4kReducedCells.sourcedNumber(cargo.get("scu"));
-    Long ship = P4kReducedCells.whole(row.get("shipRecordIndex"));
-    List<JsonNode> rows = P4kReducedCells.list(cargo.get("mounts"));
-    List<P4kCargoMount> mounts = new ArrayList<>(rows.size());
+    JsonNode cargo = row.get("cargo");
+    P4kSourced<List<Mount>> mounts = mounts(row);
+    P4kSourced<Boolean> freightComplete =
+        roleValue(cargo, FREIGHT, "complete", P4kReducedCells::sourcedBool);
+    return new Facts(
+        role(cargo, FREIGHT),
+        new P4kShipCargo(
+            freightComplete.value(),
+            installed(cargo),
+            role(cargo, "crafting"),
+            role(cargo, "mining"),
+            P4kSourced.mapEntries(
+                mounts,
+                mount ->
+                    new P4kCargoMount(
+                        mount.position() == null ? null : mount.position().port(),
+                        mount.purpose()))),
+        freightMounts(
+            mounts,
+            Boolean.TRUE.equals(freightComplete.value())
+                || Boolean.FALSE.equals(
+                    P4kReducedCells.bool(P4kReducedCells.child(cargo, "unresolvedLoadout")))));
+  }
+
+  /**
+   * Reads the grids of a ship, which only tell together what it mounts.
+   *
+   * @param row the row
+   * @return the mounts, without a value when the place or the purpose of one cannot be read
+   */
+  @NotNull
+  private static P4kSourced<List<Mount>> mounts(@NotNull JsonNode row) {
+    P4kSourced<Long> ship = P4kReducedCells.sourcedWhole(row.get("shipRecordIndex"));
+    return P4kReducedCells.sourcedIn(
+        row.get("cargo"),
+        "mounts",
+        list ->
+            P4kReducedEntry.readList(
+                list,
+                mount ->
+                    new Mount(
+                        mount.sourced("position", cell -> position(ship, cell)).value(),
+                        mount.sourced("purpose", P4kReducedCells::sourcedText))));
+  }
+
+  @NotNull
+  private static P4kSourced<P4kReducedPortPosition> position(
+      @NotNull P4kSourced<Long> ship, @NotNull JsonNode cell) {
+    P4kReducedPortPosition position = P4kReducedPortPosition.read(ship.value(), cell);
+    if (position != null) {
+      return new P4kSourced<>(position, P4kReducedCells.strictest(cell));
+    }
+    return P4kSourced.missing(
+        Objects.requireNonNullElse(ship.gap(), P4kReducedCells.gap(cell)));
+  }
+
+  /**
+   * Picks the freight grids.
+   *
+   * @param mounts every grid of the ship
+   * @param all whether the catalogue tells that these are all
+   * @return the freight grids
+   */
+  @NotNull
+  private static P4kSourced<List<FreightMount>> freightMounts(
+      @NotNull P4kSourced<List<Mount>> mounts, boolean all) {
+    if (mounts.value() == null) {
+      return P4kSourced.missing(Objects.requireNonNullElse(mounts.gap(), P4kGap.UNKNOWN));
+    }
     List<FreightMount> freight = new ArrayList<>();
-    Boolean freightComplete =
-        P4kReducedCells.bool(P4kReducedCells.field(cargo, "freight").get("complete"));
-    boolean told =
-        Boolean.TRUE.equals(freightComplete)
-            || Boolean.FALSE.equals(P4kReducedCells.bool(cargo.get("unresolvedLoadout")));
-    for (JsonNode cell : rows) {
-      P4kReducedPortPosition position = P4kReducedPortPosition.read(ship, cell.get("position"));
-      P4kCargoMount mount =
-          new P4kCargoMount(
-              position == null ? null : position.port(),
-              P4kReducedCells.sourcedText(cell.get("purpose")));
-      mounts.add(mount);
-      P4kCargoPurpose purpose = mount.knownPurpose();
+    boolean told = all;
+    for (Mount mount : mounts.value()) {
+      P4kCargoPurpose purpose = P4kClosedSet.parse(P4kCargoPurpose.class, mount.purpose().value());
       told &= purpose != null;
       if (purpose == P4kCargoPurpose.FREIGHT) {
-        freight.add(new FreightMount(position, mount.purpose().origin()));
+        freight.add(new FreightMount(mount.position(), mount.purpose().origin()));
       }
     }
-    return new Facts(
-        role(P4kReducedCells.field(cargo, "freight")),
-        new P4kShipCargo(
-            freightComplete,
-            installedComplete || installed.value() == null ? installed : P4kSourced.absent(),
-            role(P4kReducedCells.field(cargo, "crafting")),
-            role(P4kReducedCells.field(cargo, "mining")),
-            mounts),
-        told ? List.copyOf(freight) : null);
+    return told
+        ? new P4kSourced<>(List.copyOf(freight), mounts.origin())
+        : P4kSourced.missing(P4kGap.UNKNOWN);
+  }
+
+  /**
+   * Reads the capacity of every grid together.
+   *
+   * @param cargo the {@code cargo} object, or {@code null}
+   * @return the capacity, absent while its total is incomplete and as unreadable as the statement
+   *     whether it is
+   */
+  @NotNull
+  private static P4kSourced<Double> installed(@Nullable JsonNode cargo) {
+    return whenComplete(
+        P4kReducedCells.sourcedIn(cargo, "scuComplete", P4kReducedCells::sourcedBool),
+        () -> P4kReducedCells.sourcedIn(cargo, "scu", P4kReducedCells::sourcedNumber));
   }
 
   /**
    * Reads the capacity of one purpose, plain values that share one marker.
    *
-   * @param role the role's object, a missing node when the ship states no cargo
-   * @return the capacity, absent while its total is incomplete
+   * @param cargo the {@code cargo} object, or {@code null}
+   * @param role the purpose
+   * @return the capacity, absent while its total is incomplete and as unreadable as the statement
+   *     whether it is
    */
   @NotNull
-  private static P4kSourced<Double> role(@NotNull JsonNode role) {
-    return Boolean.TRUE.equals(P4kReducedCells.bool(role.get("complete")))
-        ? P4kSourced.of(P4kReducedCells.number(role.get("scu")), P4kReducedCells.markedOrigin(role))
-        : P4kSourced.absent();
+  private static P4kSourced<Double> role(@Nullable JsonNode cargo, @NotNull String role) {
+    return whenComplete(
+        roleValue(cargo, role, "complete", P4kReducedCells::sourcedBool),
+        () -> roleValue(cargo, role, "scu", P4kReducedCells::sourcedNumber));
+  }
+
+  @NotNull
+  private static P4kSourced<Double> whenComplete(
+      @NotNull P4kSourced<Boolean> complete, @NotNull Supplier<P4kSourced<Double>> scu) {
+    if (complete.value() == null) {
+      return P4kSourced.missing(Objects.requireNonNullElse(complete.gap(), P4kGap.UNSTATED));
+    }
+    return complete.value() ? scu.get() : P4kSourced.absent();
+  }
+
+  @NotNull
+  private static <T> P4kSourced<T> roleValue(
+      @Nullable JsonNode cargo,
+      @NotNull String role,
+      @NotNull String name,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return P4kReducedCells.sourcedIn(
+        cargo,
+        role,
+        object ->
+            P4kReducedCells.sourcedIn(
+                object,
+                name,
+                value -> P4kReducedCells.withOriginOf(reader.apply(value), object)));
   }
 }

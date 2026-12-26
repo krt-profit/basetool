@@ -98,7 +98,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private UUID generatorGuid;
 
   /** The generator's record path without {@code .xml}. */
-  @Column(name = "generator_record_path")
+  @Column(name = "generator_record_path", columnDefinition = "TEXT")
   @Nullable
   private String generatorRecordPath;
 
@@ -118,25 +118,25 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private UUID missionTypeGuid;
 
   /** The English title, a game text (REQ-P4K-033). */
-  @Column(name = "title")
+  @Column(name = "title", columnDefinition = "TEXT")
   @Nullable
   @GameText
   private String title;
 
   /** The English description, a game text (REQ-P4K-033). */
-  @Column(name = "description")
+  @Column(name = "description", columnDefinition = "TEXT")
   @Nullable
   @GameText
   private String description;
 
   /** The English name of the mission type, a game text (REQ-P4K-033). */
-  @Column(name = "mission_type")
+  @Column(name = "mission_type", columnDefinition = "TEXT")
   @Nullable
   @GameText
   private String missionType;
 
   /** The English name of the contractor, a game text (REQ-P4K-033). */
-  @Column(name = "contractor")
+  @Column(name = "contractor", columnDefinition = "TEXT")
   @Nullable
   @GameText
   private String contractor;
@@ -152,7 +152,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private UUID giverFactionReputationGuid;
 
   /** Where the catalogue found the giver, e.g. {@code handler}. */
-  @Column(name = "giver_faction_source")
+  @Column(name = "giver_faction_source", length = 64)
   @Nullable
   private String giverFactionSource;
 
@@ -212,7 +212,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Double abandonedCooldownTimeVariation;
 
   /** The layer the cooldowns come from, e.g. {@code handler}. */
-  @Column(name = "cooldown_layer")
+  @Column(name = "cooldown_layer", length = 32)
   @Nullable
   private String cooldownLayer;
 
@@ -232,7 +232,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Boolean canBeShared;
 
   /** The layer that sets {@link #canBeShared}. */
-  @Column(name = "can_be_shared_layer")
+  @Column(name = "can_be_shared_layer", length = 32)
   @Nullable
   private String canBeSharedLayer;
 
@@ -242,7 +242,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Boolean illegal;
 
   /** The layer that sets {@link #illegal}. */
-  @Column(name = "illegal_layer")
+  @Column(name = "illegal_layer", length = 32)
   @Nullable
   private String illegalLayer;
 
@@ -252,7 +252,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Boolean onceOnly;
 
   /** The layer that sets {@link #onceOnly}. */
-  @Column(name = "once_only_layer")
+  @Column(name = "once_only_layer", length = 32)
   @Nullable
   private String onceOnlyLayer;
 
@@ -262,7 +262,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Integer maxPlayersPerInstance;
 
   /** The layer that sets {@link #maxPlayersPerInstance}. */
-  @Column(name = "max_players_per_instance_layer")
+  @Column(name = "max_players_per_instance_layer", length = 32)
   @Nullable
   private String maxPlayersPerInstanceLayer;
 
@@ -272,7 +272,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Boolean availableInPrison;
 
   /** The layer that sets {@link #availableInPrison}. */
-  @Column(name = "available_in_prison_layer")
+  @Column(name = "available_in_prison_layer", length = 32)
   @Nullable
   private String availableInPrisonLayer;
 
@@ -282,7 +282,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Boolean canReacceptAfterAbandoning;
 
   /** The layer that sets {@link #canReacceptAfterAbandoning}. */
-  @Column(name = "can_reaccept_after_abandoning_layer")
+  @Column(name = "can_reaccept_after_abandoning_layer", length = 32)
   @Nullable
   private String canReacceptAfterAbandoningLayer;
 
@@ -292,7 +292,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Boolean canReacceptAfterFailing;
 
   /** The layer that sets {@link #canReacceptAfterFailing}. */
-  @Column(name = "can_reaccept_after_failing_layer")
+  @Column(name = "can_reaccept_after_failing_layer", length = 32)
   @Nullable
   private String canReacceptAfterFailingLayer;
 
@@ -302,7 +302,7 @@ public class GameContract extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Boolean hideInMobiGlas;
 
   /** The layer that sets {@link #hideInMobiGlas}. */
-  @Column(name = "hide_in_mobiglas_layer")
+  @Column(name = "hide_in_mobiglas_layer", length = 32)
   @Nullable
   private String hideInMobiGlasLayer;
 

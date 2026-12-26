@@ -242,9 +242,8 @@ class P4kReputationImportTest {
     List<P4kImportChange> applied =
         P4kImportRuns.report(changeRepository, runs.apply(catalogue, false).runId());
     for (P4kKind kind : List.of(P4kKind.REPUTATION_SCOPE, P4kKind.FACTION_REPUTATION)) {
-      assertThat(P4kImportRuns.lines(applied, kind))
-          .isNotEmpty()
-          .containsExactlyInAnyOrderElementsOf(P4kImportRuns.lines(previewed, kind));
+      assertThat(P4kImportRuns.lines(applied, kind)).isNotEmpty();
+      P4kImportRuns.assertAlike(previewed, applied, kind);
     }
   }
 

@@ -1,3 +1,3 @@
 ### Fixed
 
-- **P4K-Import:** Ein Bauplan, dessen Item mit einem gleichnamigen zusammengefasst ist, wird jetzt diesem Item zugeordnet, statt zu fehlen. Doppelte Baupläne entfallen; weicht ein Bauplan in Zutaten oder Bauzeit ab, nennt der Bericht den Konflikt mit beiden Bauplänen.
+- **P4K-Import:** Ein Bauplan, dessen Item mit einem gleichnamigen zusammengefasst ist, wird jetzt diesem Item zugeordnet, statt zu fehlen. Doppelte Baupläne entfallen; weicht ein Bauplan in Zutaten oder Bauzeit ab, nennt der Bericht den Konflikt mit den anderen Bauplänen des Items. Auch ein schon gespeicherter doppelter Bauplan steht jetzt im Bericht.

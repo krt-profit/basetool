@@ -71,3 +71,7 @@ not depend on the order of the catalogue.
 
 Rejected: linking every blueprint, which gives one item two recipes without saying so, and giving
 the covered records rows of their own, which brings the duplicate items back.
+
+A link stays when a later export lists another blueprint for the item itself, and the report then
+names both, identical or not, so no item has two recipes without saying so. Of several identical
+candidates a stored one is linked before a new one.

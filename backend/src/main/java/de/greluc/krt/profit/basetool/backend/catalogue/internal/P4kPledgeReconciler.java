@@ -26,14 +26,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeProductionStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
@@ -48,7 +51,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -78,11 +80,10 @@ class P4kPledgeReconciler {
   static final String STAGE_FIELD = "rsiProductionStatus";
 
   /** The report field of an entry's production stage the import does not know. */
-  static final String STATUS_FIELD = "productionStatus";
+  static final String STATUS_FIELD = P4kShipStorePledge.PRODUCTION_STATUS;
 
   private final ShipTypeRepository shipTypes;
   private final ShipTypeRsiIdentityRepository identities;
-  private final ManufacturerRepository manufacturers;
   private final EntityManager entityManager;
 
   /**
@@ -95,7 +96,10 @@ class P4kPledgeReconciler {
   boolean reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     P4kPledgeShips ships = P4kPledgeShips.of(shipTypes.findAll(), context);
     Map<Integer, ShipTypeRsiIdentity> stored = new HashMap<>();
-    identities.findAll().forEach(identity -> stored.put(identity.getRsiId(), identity));
+    context
+        .getShips()
+        .settled(identities.findAll())
+        .forEach(identity -> stored.put(identity.getRsiId(), identity));
     bind(catalogue.shipStoreSlugs(), ships, stored, context);
     Set<UUID> listed = new HashSet<>();
     ships.getRows().stream()
@@ -111,6 +115,7 @@ class P4kPledgeReconciler {
           0);
       return false;
     }
+    reportStamp(Objects.requireNonNull(pledges.snapshot()), report);
     boolean complete = catalogue.head().isComplete(P4kKind.SHIP_PLEDGE);
     Plan plan = plan(pledges.rows(), ships, stored.values(), catalogue.ships(), context);
     Set<UUID> removed = new HashSet<>(plan.conflicted());
@@ -164,6 +169,8 @@ class P4kPledgeReconciler {
       }
     }
     for (P4kShipStoreSlug binding : bindings) {
+      P4kShipStorePledge entry = fitting(binding.identity());
+      reportUnreadable(entry, context.getReport());
       ShipType row =
           binding.isActive() && binding.rsiId() != null
               ? byGuid.get(P4kGuids.parse(binding.shipGuid()))
@@ -171,8 +178,6 @@ class P4kPledgeReconciler {
       if (row == null) {
         continue;
       }
-      P4kShipStorePledge entry =
-          new P4kShipStorePledge(binding.rsiId(), binding.slug(), binding.storeName(), null, null);
       ShipTypeRsiIdentity identity = stored.get(binding.rsiId());
       if (identity == null || !identity.getShipTypeId().equals(row.getId())) {
         ShipType before = identity == null ? null : byId.get(identity.getShipTypeId());
@@ -211,12 +216,15 @@ class P4kPledgeReconciler {
       @NotNull List<P4kShipDto> shipRecords,
       @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
-    P4kPledgeMatcher matcher = P4kPledgeMatcher.of(ships.getRows(), stored, ships::name);
+    P4kPledgeMatcher matcher =
+        P4kPledgeMatcher.of(ships.getRows(), stored, ships::name, ships.manufacturerWords());
     Map<UUID, List<Reach>> reached = new LinkedHashMap<>();
     Map<UUID, ShipType> byId = new HashMap<>();
     List<P4kShipStorePledge> unmatched = new ArrayList<>();
     Set<UUID> held = new HashSet<>();
-    for (P4kShipStorePledge entry : entries) {
+    for (P4kShipStorePledge stated : entries) {
+      P4kShipStorePledge entry = fitting(stated);
+      reportUnreadable(entry, report);
       UUID key = entry.parsedGuid();
       if (key == null) {
         report.unmatched(P4kKind.SHIP_PLEDGE, entry);
@@ -259,7 +267,7 @@ class P4kPledgeReconciler {
         conflicted.add(rowId);
         return;
       }
-      targets.put(rowId, new Target(row, kept, earliest(kept)));
+      targets.put(rowId, new Target(row, kept, stageOf(row, kept)));
     });
     return new Plan(targets, conflicted, held, creations(unmatched, ships, context));
   }
@@ -322,7 +330,8 @@ class P4kPledgeReconciler {
   /**
    * Decides for each entry no row matches whether the run creates its ship type: only while the
    * admin ticked "create items and ships", under its short store name, with the manufacturer whose
-   * abbreviation is the entry's RSI code. An unknown code or a name a type holds goes to review.
+   * abbreviation is the entry's RSI code. An unknown code or a name a type holds goes to review; an
+   * entry whose slug nobody can tell may stand for a stored type, so it creates none.
    *
    * @param unmatched the entries no row matches
    * @param ships the ship types as the run leaves them
@@ -330,7 +339,7 @@ class P4kPledgeReconciler {
    * @return the creations
    */
   @NotNull
-  private List<Creation> creations(
+  private static List<Creation> creations(
       @NotNull List<P4kShipStorePledge> unmatched,
       @NotNull P4kPledgeShips ships,
       @NotNull P4kImportContext context) {
@@ -340,7 +349,9 @@ class P4kPledgeReconciler {
     List<Creation> creations = new ArrayList<>();
     for (P4kShipStorePledge entry : unmatched) {
       String name = StringNormalization.blankToNull(entry.storeName());
-      if (!context.isCreateItemsAndShips() || name == null) {
+      if (!context.isCreateItemsAndShips()
+          || name == null
+          || entry.keepsStored(P4kShipStorePledge.SLUG)) {
         report.unmatched(P4kKind.SHIP_PLEDGE, entry);
         continue;
       }
@@ -360,27 +371,16 @@ class P4kPledgeReconciler {
   }
 
   /**
-   * Finds the manufacturers of an RSI code: the stored ones and those a preview created without
-   * saving them.
+   * Finds the manufacturers of an RSI code, by the abbreviations they hold within the run.
    *
    * @param code the code, or {@code null}
    * @param context the run
    * @return the manufacturers whose abbreviation is the code
    */
   @NotNull
-  private List<Manufacturer> makersOf(@Nullable String code, @NotNull P4kImportContext context) {
-    if (code == null) {
-      return List.of();
-    }
-    String abbreviation = code.strip();
-    Stream<Manufacturer> created =
-        context.stampedRows(P4kKind.MANUFACTURER).values().stream()
-            .filter(Manufacturer.class::isInstance)
-            .map(Manufacturer.class::cast)
-            .filter(maker ->
-                maker.getId() == null && abbreviation.equalsIgnoreCase(maker.getAbbreviation()));
-    return Stream.concat(manufacturers.findByAbbreviationIgnoreCase(abbreviation).stream(), created)
-        .toList();
+  private static List<Manufacturer> makersOf(
+      @Nullable String code, @NotNull P4kImportContext context) {
+    return code == null ? List.of() : context.manufacturerRows().byClassName(code);
   }
 
   /**
@@ -439,11 +439,13 @@ class P4kPledgeReconciler {
       if (changed) {
         marked.computeIfAbsent(target.stage(), _ -> new ArrayList<>()).add(row.getId());
         touched.add(row);
+        context.getShips().markPledge(row, true, target.stage());
       }
     }
     for (UUID id : removed) {
       ShipType row = Objects.requireNonNull(byId.get(id));
       report.pledgeLeft(leavingEntry(row, ships, stored), vanishes(row, ships));
+      context.getShips().markPledge(row, false, null);
       touched.add(row);
     }
     if (context.isApply()) {
@@ -518,10 +520,57 @@ class P4kPledgeReconciler {
     ShipTypeRsiIdentity row = identity == null || !apply ? new ShipTypeRsiIdentity() : identity;
     row.setRsiId(Objects.requireNonNull(entry.rsiId()));
     row.setShipTypeId(shipTypeId);
-    row.setSlug(StringNormalization.blankToNull(entry.slug()));
-    row.setStoreName(StringNormalization.blankToNull(entry.storeName()));
+    row.setSlug(
+        identity != null && entry.keepsStored(P4kShipStorePledge.SLUG)
+            ? identity.getSlug()
+            : StringNormalization.blankToNull(entry.slug()));
+    row.setStoreName(
+        identity != null && entry.keepsStored(P4kShipStorePledge.STORE_NAME)
+            ? identity.getStoreName()
+            : StringNormalization.blankToNull(entry.storeName()));
     row.setSource(source);
     return apply ? identities.save(row) : row;
+  }
+
+  /**
+   * Takes a slug and a store name no column holds as unreadable (REQ-P4K-003).
+   *
+   * @param entry the entry
+   * @return the entry with the texts that can be stored
+   */
+  @NotNull
+  private static P4kShipStorePledge fitting(@NotNull P4kShipStorePledge entry) {
+    P4kColumnLimits limits = P4kColumnLimits.of(ShipTypeRsiIdentity.class);
+    String slug = limits.held("slug", entry.slug());
+    String storeName = limits.held("store_name", entry.storeName());
+    Map<String, P4kGap> gaps = new HashMap<>(entry.gaps());
+    if (!Objects.equals(slug, entry.slug())) {
+      gaps.put(P4kShipStorePledge.SLUG, P4kGap.UNREADABLE);
+    }
+    if (!Objects.equals(storeName, entry.storeName())) {
+      gaps.put(P4kShipStorePledge.STORE_NAME, P4kGap.UNREADABLE);
+    }
+    return new P4kShipStorePledge(
+        entry.rsiId(), slug, storeName, entry.manufacturerCode(), entry.productionStatus(), gaps);
+  }
+
+  private static void reportUnreadable(
+      @NotNull P4kShipStorePledge entry, @NotNull P4kImportReport report) {
+    entry.unreadable().forEach(field -> report.unreadable(P4kKind.SHIP_PLEDGE, entry, field));
+  }
+
+  /**
+   * Reports each text of the dataset's stamp that the run cannot store (REQ-P4K-003).
+   *
+   * @param snapshot the stamp
+   * @param report the run's report
+   */
+  private static void reportStamp(
+      @NotNull P4kPledgeSnapshot snapshot, @NotNull P4kImportReport report) {
+    P4kImportRun.unheldStamps(snapshot)
+        .forEach(field ->
+            report.unreadableKey(
+                new P4kUnreadKey(P4kKind.SHIP_PLEDGE, P4kPledgeSnapshot.DATASET, field, 1)));
   }
 
   /**
@@ -565,13 +614,7 @@ class P4kPledgeReconciler {
    * @return {@code true} when it vanishes
    */
   private static boolean vanishes(@NotNull ShipType row, @NotNull P4kPledgeShips ships) {
-    boolean uex = row.getUexVehicleId() != null && row.getUexDeletedAt() == null;
-    boolean wiki = row.getScwikiSyncedAt() != null && row.getScwikiDeletedAt() == null;
-    return row.isRsiPledgeCreated()
-        && ships.guid(row) == null
-        && !row.isLoanerMatrixGrants()
-        && !uex
-        && !wiki;
+    return row.isRsiPledgeCreated() && ships.guid(row) == null && !ships.isListedElsewhere(row);
   }
 
   /**
@@ -612,6 +655,21 @@ class P4kPledgeReconciler {
       report.unknownValue(P4kKind.SHIP_PLEDGE, entry, STATUS_FIELD, raw);
     }
     return status == null ? null : status.getStage();
+  }
+
+  /**
+   * Returns the stage of a row: the stored one while an entry it stands for does not tell its own.
+   *
+   * @param row the row
+   * @param reaches the entries
+   * @return the stage, or {@code null} when none is known
+   */
+  @Nullable
+  private static RsiProductionStatus stageOf(@NotNull ShipType row, @NotNull List<Reach> reaches) {
+    return reaches.stream()
+            .anyMatch(reach -> reach.entry().keepsStored(P4kShipStorePledge.PRODUCTION_STATUS))
+        ? row.getRsiProductionStatus()
+        : earliest(reaches);
   }
 
   /**

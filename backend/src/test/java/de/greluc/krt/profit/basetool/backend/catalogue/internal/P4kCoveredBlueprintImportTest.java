@@ -206,6 +206,67 @@ class P4kCoveredBlueprintImportTest {
   }
 
   @Test
+  void aStoredBlueprintRepeatingTheItemsOwn_isReportedCovered_andGetsNoItem() {
+    wikiBlueprint(FIRST_KEY, FIRST, null);
+
+    P4kImportResultDto result = applyLikeItsPreview(withCopy(ARMS, COPY, FIRST, FIRST_KEY));
+
+    assertThat(blueprints.findByP4kUuid(FIRST))
+        .hasValueSatisfying(row -> assertThat(row.getOutputItem()).isNull());
+    assertThat(linesOf(result, FIRST_KEY)).contains("COVERED " + FIRST_KEY);
+  }
+
+  @Test
+  void ofTwoIdenticalBlueprints_theStoredOneIsLinked() {
+    Blueprint wiki = wikiBlueprint(SECOND_KEY, SECOND, null);
+
+    P4kImportResultDto result = applyLikeItsPreview(withTwoCopies());
+
+    assertThat(blueprints.findByP4kUuid(FIRST)).isEmpty();
+    assertThat(blueprints.findByP4kUuid(SECOND))
+        .hasValueSatisfying(row -> {
+          assertThat(row.getId()).isEqualTo(wiki.getId());
+          assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG);
+        });
+    assertThat(linesOf(result, FIRST_KEY)).containsExactly("COVERED " + FIRST_KEY);
+  }
+
+  @Test
+  void aLinkedBlueprintBesideALaterOwnOne_keepsItsLink_andIsReported() {
+    applyLikeItsPreview(withCopy(SMG, COPY, FIRST, FIRST_KEY));
+    ObjectNode root = withCopy(SMG, COPY, FIRST, FIRST_KEY);
+    P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, SECOND, SECOND_KEY);
+    P4kReducedRecords.blueprintPresentation(root, SECOND).put("producedItem", SMG.toString());
+
+    P4kImportResultDto result = applyLikeItsPreview(root);
+
+    for (UUID blueprint : List.of(FIRST, SECOND)) {
+      assertThat(blueprints.findByP4kUuid(blueprint))
+          .hasValueSatisfying(row -> assertThat(row.getOutputItem().getP4kUuid()).isEqualTo(SMG));
+    }
+    assertThat(conflicts(result))
+        .extracting(P4kImportChange::getClassName, P4kImportChange::getNewValue)
+        .containsExactly(tuple(FIRST_KEY, SECOND_KEY));
+  }
+
+  @Test
+  void aBlueprintAHeldSweepKeeps_stillCounts() {
+    ObjectNode root = withCopy(ARMS, COPY, FIRST, FIRST_KEY);
+    craftTime(root, FIRST);
+    applyLikeItsPreview(root);
+    P4kReducedRecords.remove(root, P4kReducedRecords.BLUEPRINTS, "guid", ARMS_BLUEPRINT.toString());
+
+    P4kImportResultDto held = applyLikeItsPreview(root);
+
+    assertThat(blueprints.findByP4kUuid(ARMS_BLUEPRINT))
+        .hasValueSatisfying(row -> assertThat(row.getP4kDeletedAt()).isNull());
+    assertThat(blueprints.findByP4kUuid(FIRST)).isEmpty();
+    assertThat(conflicts(held))
+        .extracting(P4kImportChange::getClassName, P4kImportChange::getNewValue)
+        .containsExactly(tuple(FIRST_KEY, ARMS_KEY));
+  }
+
+  @Test
   void aStoredBlueprintOfTheItem_keepsItsPlace_andTheDifferingOneIsAConflict() {
     GameItem smg = new GameItem();
     smg.setName("Custodian SMG");
@@ -263,9 +324,8 @@ class P4kCoveredBlueprintImportTest {
 
     P4kImportResultDto applied = runs.apply(catalogue, true);
 
-    assertThat(P4kImportRuns.lines(preview.changes(), P4kKind.BLUEPRINT))
-        .containsExactlyInAnyOrderElementsOf(
-            P4kImportRuns.lines(P4kImportRuns.report(changes, applied.runId()), P4kKind.BLUEPRINT));
+    P4kImportRuns.assertAlike(
+        preview.changes(), P4kImportRuns.report(changes, applied.runId()), P4kKind.BLUEPRINT);
     assertThat(preview.result().blueprints().created()).isEqualTo(applied.blueprints().created());
     assertThat(preview.result().blueprints().unmatched())
         .isEqualTo(applied.blueprints().unmatched());

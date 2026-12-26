@@ -94,7 +94,7 @@ final class P4kReducedItems {
    * @param nameId the text id of the name
    * @param descriptionId the text id of the description
    * @param mass the physics mass
-   * @param tags the attachment's tags, or {@code null} when it does not state them
+   * @param tags the attachment's tags
    * @param occupancy the space a cargo item takes in a cargo grid, absent for any other item
    */
   private record Definition(
@@ -106,7 +106,7 @@ final class P4kReducedItems {
       @NotNull P4kSourced<String> nameId,
       @NotNull P4kSourced<String> descriptionId,
       @NotNull P4kSourced<Double> mass,
-      @Nullable P4kItemTags tags,
+      @NotNull P4kSourced<P4kItemTags> tags,
       @NotNull P4kSourced<P4kCargoShape> occupancy) {
 
     /**
@@ -126,7 +126,7 @@ final class P4kReducedItems {
           P4kSourced.missing(gap),
           P4kSourced.missing(gap),
           P4kSourced.missing(gap),
-          null,
+          P4kSourced.missing(gap == P4kGap.UNREADABLE ? gap : P4kGap.UNKNOWN),
           P4kSourced.missing(gap));
     }
   }
@@ -244,10 +244,12 @@ final class P4kReducedItems {
         P4kReducedCells.sourcedIn(attachment, "manufacturer", P4kReducedCells::sourcedLink),
         text(attachment, localization, "name"),
         text(attachment, localization, "description"),
-        P4kReducedCells.sourcedIn(physics, "mass", P4kReducedCells::sourcedNumber),
+        physics == null && untold
+            ? P4kSourced.missing(P4kGap.UNREADABLE)
+            : P4kReducedCells.sourcedIn(physics, "mass", P4kReducedCells::sourcedNumber),
         tags(
-            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "tags")),
-            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "requiredTags"))),
+            P4kReducedCells.sourcedIn(attachment, "tags", P4kReducedCells::sourcedText),
+            P4kReducedCells.sourcedIn(attachment, "requiredTags", P4kReducedCells::sourcedText)),
         occupancy(attachment));
   }
 
@@ -305,20 +307,22 @@ final class P4kReducedItems {
    *
    * @param tags the text of the tags the item carries
    * @param requiredTags the text of the tags the item requires
-   * @return the tags with the stricter origin of the two texts, or {@code null} when either text is
-   *     absent
+   * @return the tags with the stricter origin of the two texts; without either text {@link
+   *     P4kGap#UNREADABLE} when one cannot be read, else {@link P4kGap#UNKNOWN}
    */
-  @Nullable
-  private static P4kItemTags tags(
+  @NotNull
+  private static P4kSourced<P4kItemTags> tags(
       @NotNull P4kSourced<String> tags, @NotNull P4kSourced<String> requiredTags) {
     String carried = tags.value();
     String required = requiredTags.value();
     if (carried == null || required == null) {
-      return null;
+      boolean unreadable =
+          tags.gap() == P4kGap.UNREADABLE || requiredTags.gap() == P4kGap.UNREADABLE;
+      return P4kSourced.missing(unreadable ? P4kGap.UNREADABLE : P4kGap.UNKNOWN);
     }
-    return new P4kItemTags(
-        P4kReducedCells.tags(carried),
-        P4kReducedCells.tags(required),
-        tags.origin().and(requiredTags.origin()));
+    P4kValueOrigin origin = tags.origin().and(requiredTags.origin());
+    return new P4kSourced<>(
+        new P4kItemTags(P4kReducedCells.tags(carried), P4kReducedCells.tags(required), origin),
+        origin);
   }
 }

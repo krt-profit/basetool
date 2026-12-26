@@ -177,7 +177,8 @@ public class P4kShopReconciler {
                     STARMAP_OBJECT_ID,
                     Shop::getStarmapObjectId,
                     Shop::setStarmapObjectId,
-                    record -> record.starmapObjectGuid().resolve(objects::id))));
+                    record -> record.starmapObjectGuid().resolve(objects::id),
+                    objects::label)));
     Map<UUID, Reconciled> run = new LinkedHashMap<>();
     for (P4kShopDto record : records) {
       String key = record.key();

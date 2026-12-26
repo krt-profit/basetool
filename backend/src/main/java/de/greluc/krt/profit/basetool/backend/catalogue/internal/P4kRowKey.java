@@ -21,7 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 /**
  * A key the class-name and name steps of a P4K match read off a stored row (REQ-P4K-007); a
- * blueprint's class-name key is its SC Wiki key.
+ * blueprint's class-name key is its SC Wiki key, a manufacturer's its abbreviation, which no match
+ * step reads.
  */
 enum P4kRowKey {
 

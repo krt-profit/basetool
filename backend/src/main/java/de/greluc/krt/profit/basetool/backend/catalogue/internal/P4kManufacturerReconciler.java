@@ -53,6 +53,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class P4kManufacturerReconciler {
 
+  /** The column of the abbreviation. */
+  private static final String ABBREVIATION = "abbreviation";
+
+  /** The column of the description. */
+  private static final String DESCRIPTION = "description";
+
   private final ManufacturerRepository manufacturerRepository;
   private final ManufacturerP4kAliasRepository p4kAliases;
   private final P4kRunResolvedCases resolvedCases;
@@ -70,7 +76,12 @@ public class P4kManufacturerReconciler {
     Function<Manufacturer, String> name =
         context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName);
     P4kRowIndex<Manufacturer> rows =
-        new P4kRowIndex<>(stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, name);
+        new P4kRowIndex<>(
+            stored,
+            p4kUuid,
+            Manufacturer::getScwikiUuid,
+            context.keys(P4kKind.MANUFACTURER, P4kRowKey.CLASS_NAME, Manufacturer::getAbbreviation),
+            name);
     context.indexManufacturerRows(rows);
     Set<UUID> aliasGuids = new HashSet<>();
     for (ManufacturerP4kAlias alias : p4kAliases.findLinkedAliases()) {
@@ -248,6 +259,9 @@ public class P4kManufacturerReconciler {
     UUID parsed = brand.primary().guid();
     String name = stripped(held.nameEn());
     if (name == null) {
+      context
+          .getReport()
+          .ifUnreadable(P4kKind.MANUFACTURER, held, P4kReportColumns.NAME, held.name());
       context.getReport().unmatched(P4kKind.MANUFACTURER, held);
       reportSiblings(brand, context.getReport()::unmatched);
       return;
@@ -256,8 +270,6 @@ public class P4kManufacturerReconciler {
       reportSiblings(brand, context.getReport()::unmatched);
       return;
     }
-    context.getReport().added(P4kKind.MANUFACTURER, held);
-    reportSiblings(brand, context.getReport()::covered);
     Manufacturer row = new Manufacturer();
     row.setName(name);
     String code = stripped(held.code().value());
@@ -266,6 +278,15 @@ public class P4kManufacturerReconciler {
     row.setDescription(StringNormalization.blankToNull(P4kLocalisedText.enOf(held.description())));
     row.setDescriptionDe(
         StringNormalization.blankToNull(P4kLocalisedText.deOf(held.description())));
+    if (!P4kNewRows.admit(P4kKind.MANUFACTURER, held, row, context)) {
+      context.getReport().unmatched(P4kKind.MANUFACTURER, held);
+      reportSiblings(brand, context.getReport()::unmatched);
+      return;
+    }
+    context.getReport().added(P4kKind.MANUFACTURER, held);
+    context.getReport().ifUnreadable(P4kKind.MANUFACTURER, held, ABBREVIATION, held.code());
+    reportTexts(held, context);
+    reportSiblings(brand, context.getReport()::covered);
     context.stamp(P4kKind.MANUFACTURER, held, row, parsed);
     if (context.isApply()) {
       attest(row, held);
@@ -363,11 +384,16 @@ public class P4kManufacturerReconciler {
       boolean borrower,
       @NotNull P4kImportContext context) {
     P4kRowWriter writer = new P4kRowWriter(context, P4kKind.MANUFACTURER, manufacturer);
-    writer.lead(
-        "abbreviation",
-        row.getAbbreviation(),
+    writer.leadKey(
+        P4kRowKey.CLASS_NAME,
+        ABBREVIATION,
+        row,
+        Manufacturer::getAbbreviation,
         stripped(manufacturer.code().value()),
         row::setAbbreviation);
+    context
+        .getReport()
+        .ifUnreadable(P4kKind.MANUFACTURER, manufacturer, ABBREVIATION, manufacturer.code());
     if (borrower) {
       dropBorrowedTexts(row, manufacturer, writer);
       return writer.isChanged();
@@ -379,7 +405,7 @@ public class P4kManufacturerReconciler {
         P4kFields.germanName(manufacturer.name()),
         row::setNameDe);
     writer.leadGameText(
-        "description",
+        DESCRIPTION,
         row.getDescription(),
         P4kLocalisedText.enOf(manufacturer.description()),
         row::setDescription);
@@ -388,7 +414,17 @@ public class P4kManufacturerReconciler {
         row.getDescriptionDe(),
         P4kLocalisedText.deOf(manufacturer.description()),
         row::setDescriptionDe);
+    reportTexts(manufacturer, context);
     return writer.isChanged();
+  }
+
+  private static void reportTexts(
+      @NotNull P4kManufacturerDto manufacturer, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    report.ifUnreadable(
+        P4kKind.MANUFACTURER, manufacturer, P4kReportColumns.NAME, manufacturer.name());
+    report.ifUnreadable(
+        P4kKind.MANUFACTURER, manufacturer, DESCRIPTION, manufacturer.description());
   }
 
   /**
@@ -409,7 +445,7 @@ public class P4kManufacturerReconciler {
         P4kFields.germanName(borrower.name()),
         row::setNameDe);
     writer.dropBorrowedGameText(
-        "description",
+        DESCRIPTION,
         row.getDescription(),
         P4kLocalisedText.enOf(borrower.description()),
         row::setDescription);
@@ -471,7 +507,7 @@ public class P4kManufacturerReconciler {
     row.setP4kValueOrigins(
         row.getP4kValueOrigins()
             .confirm(
-                "abbreviation",
+                ABBREVIATION,
                 row.getAbbreviation(),
                 stripped(record.code().value()),
                 record.code().origin())
@@ -479,7 +515,7 @@ public class P4kManufacturerReconciler {
             .confirm(
                 P4kReportColumns.NAME_DE, row.getNameDe(), P4kFields.germanName(name), nameOrigin)
             .confirm(
-                "description",
+                DESCRIPTION,
                 row.getDescription(),
                 StringNormalization.blankToNull(P4kLocalisedText.enOf(description)),
                 descriptionOrigin)
@@ -503,13 +539,13 @@ public class P4kManufacturerReconciler {
     row.setP4kValueOrigins(
         row.getP4kValueOrigins()
             .confirm(
-                "abbreviation",
+                ABBREVIATION,
                 row.getAbbreviation(),
                 stripped(record.code().value()),
                 record.code().origin())
             .withdraw("name")
             .withdraw(P4kReportColumns.NAME_DE)
-            .withdraw("description")
+            .withdraw(DESCRIPTION)
             .withdraw("description_de"));
   }
 

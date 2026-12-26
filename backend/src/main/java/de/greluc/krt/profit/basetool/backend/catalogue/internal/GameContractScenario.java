@@ -73,7 +73,7 @@ public class GameContractScenario extends AbstractEntity<UUID> implements P4kKey
   private String className;
 
   /** The record path without {@code .xml}. */
-  @Column(name = "record_path")
+  @Column(name = "record_path", columnDefinition = "TEXT")
   @Nullable
   private String recordPath;
 

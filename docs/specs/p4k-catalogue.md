@@ -789,10 +789,16 @@ name or name either, so the class-name and name steps, the kinds' rules and a bl
 name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
 (`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
 earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A preview keeps
-each manufacturer, item and ship it would create as an unsaved row for the rest of its run, so the
+each manufacturer, item, ship and commodity it would create as an unsaved row for the rest of its run, so the
 later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one, and every
 reference to a listed record, as a paint's ship, a perk's reward, a shop's item or a loadout's owner,
-resolves to it (`P4kRowIds`). A row
+resolves to it (`P4kRowIds`). The steps after the match read a row the same way: the pledge dataset
+finds a manufacturer under the code the run gave it, and a ship under its manufacturer of this run;
+it does not see a ship twin the run merges, whose RSI identities count for the survivor; the sweep
+counts neither that twin nor a row that moved to another GUID; the check of the concept overrides
+asks the sources as this run leaves them (`P4kRunShips`, `P4kKnownRows`); and the review of the
+materials without a resource group (REQ-P4K-025) names a material by the name the run gives it and
+leaves out one the run merges or hides. A row
 that two P4K GUIDs would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
@@ -835,12 +841,17 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
   name its item takes, as the APPLY does, and reports the same rows.
 - [x] A preview reports the perk list whose reward is an item it would create as changed, as the
   APPLY does.
+- [x] Over a catalogue with a changed manufacturer code, a ship twin, a departed twin, a moved GUID, a
+  forced concept override and a pledge entry, a preview reports the rows of its APPLY with the same
+  GUIDs, old and new values, and the same counts.
+- [x] A preview that would rename, merge or hide a material opens the resource-group cases of its APPLY.
 
 **Enforced by:** `P4kIdentityCleanupTest`, `P4kRowIdsTest`, `P4kGameFactionImportTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,
 `P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest`,
-`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest` · **Code:** `P4kRowMatcher`,
-`P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRowWriter`, `P4kItemParticipation`,
+`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest`, `P4kPreviewParityImportTest` ·
+**Code:** `P4kRowMatcher`, `P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRunShips`,
+`P4kKnownRows`, `P4kRowWriter`, `P4kItemParticipation`,
 `P4kMergeConflictRecorder` ·
 **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #3029
 
@@ -967,7 +978,8 @@ categories from `blueprintCategories`, REQ-P4K-027), the starmap objects (REQ-P4
   it incomplete, whatever its selection says.
 
 `P4kSweeper` runs after the reconcilers, in the APPLY's transaction; a preview computes the same
-outcome and writes nothing. A row whose GUID the catalogue lists is never stamped, also when the
+outcome from the GUIDs its rows would hold and writes nothing. What holds a sweep back is one verdict
+(`P4kSweepVerdict`), which the blueprints of a covered item ask as well (REQ-P4K-028). A row whose GUID the catalogue lists is never stamped, also when the
 import held it for review. The stamp goes through the entity, so the row's version and update time
 move. Each kind's outcome is `p4k_import_run_kind.sweep` (`SWEPT`, `SKIPPED_PARTIAL`,
 `SKIPPED_EMPTY`, `SKIPPED_DUPLICATE_GUID`, `SKIPPED_MASS_GUARD`) and, when skipped, a
@@ -2438,17 +2450,19 @@ item's other blueprints:
 - **None there:** it is linked to the covering item, which gives it its `output_item_id` and its
   name. `produced_item_guid` keeps the GUID the record states (REQ-P4K-029), and the blueprint keeps
   its own GUID, so the pools and contracts that name it reach it.
-- **An identical one there:** it is left out as a duplicate, `COVERED` in the report. Identical means
-  the same recipe and the same craft time, both known.
+- **An identical one there:** it is left out as a duplicate, `COVERED` in the report, also when the
+  Basetool already stores it. Identical means the same recipe and the same craft time, both known.
 - **A differing one there:** it is not linked. The report lists it as `BLUEPRINT_CONFLICT`: the row's
   record is the blueprint, `old_value` the item's name and `new_value` the keys of the item's other
-  blueprints. It opens no review case.
+  blueprints. It opens no review case. A conflicting blueprint the Basetool does not store is listed
+  as `UNMATCHED` as well.
 
 "There" means: a listed blueprint that names the item itself, an active stored blueprint of the item
-that this run does not retire, and a blueprint an earlier import linked. A link once made therefore
-stays, also when the item later gets a blueprint of its own; the report then lists the conflict if
-the two differ. When several blueprints of covered items compete for an item without one, they must
-all be identical; the one with the smallest GUID is linked. The origin of the link is the strictest
+that this run does not retire, and a blueprint an earlier import linked. A run whose blueprint sweep
+is held back (REQ-P4K-011) retires none. A link once made therefore stays, also when the item later
+gets a blueprint of its own; the report then lists the conflict, whether the two differ or not. When
+several blueprints of covered items compete for an item without one, they must all be identical; a
+stored one is linked before a new one, then the one with the smallest GUID. The origin of the link is the strictest
 one of the produced item's GUID and of the name, type, sub-type and size of both items
 (REQ-P4K-085).
 
@@ -2458,7 +2472,7 @@ the item's name.
 
 **Enforced by:** `P4kImportServiceSeedingTest`, `P4kCoveredBlueprintImportTest`,
 `ScWikiBlueprintSyncServiceTest`, `catalogue-admin.test.mjs` · **Code:** `P4kCoveredBlueprints`,
-`P4kBlueprintReconciler`, V556 · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
+`P4kBlueprintReconciler`, V566 · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
 
 ### REQ-P4K-029 — the import stores the produced item's GUID that keys a member's blueprints
 
@@ -2681,6 +2695,8 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   - A `scu` that equals the installed total while the freight was never confirmed
     (`freight_complete` `false`) is that total, not a capacity: every reader gets an unknown
     capacity, UEX may replace the value, and it is cleared once the installed total changes.
+  - A total, a `complete` or a list of mounts of another form is unreadable (REQ-P4K-003): the stored
+    values stay and the report names the column, for the mounts `cargo.mounts`.
   - Each default grid's purpose is stored on its loadout port (REQ-P4K-040). Capacities are never
     added up from the mounts: a complete role is taken as stated, also when a workbench's mount leads
     to no placement.
@@ -2708,6 +2724,7 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 - [x] Incomplete roles and then complete ones turn a stored 14 into unknown and then 12, and a
   corrected cargo stands through both.
 - [x] A complete role counts although a workbench's mount leads to no placement.
+- [x] A freight or a list of mounts that cannot be read keeps the stored values and is reported.
 - [x] An encrypted role is left out of the public Exchange row alone; the other roles stay in it.
 - [x] A corrected cargo or workbench storage replaces the catalogue's value on every import.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
@@ -2740,7 +2757,8 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
 `ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest`,
 `P4kShipFuelsTest`, `P4kFuelCapacityImportTest`, `P4kVehicleTagImportTest`,
-`P4kCargoContainerImportTest`, `P4kCargoRoleImportTest`, `ShipTypeTradeCapacityTest`,
+`P4kCargoContainerImportTest`, `P4kCargoRoleImportTest`, `P4kReducedShipCargoTest`,
+`ShipTypeTradeCapacityTest`,
 `HangarPageControllerMvcTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`,
 `P4kReducedShipCargo`, `ShipType.cargoCapacityScu`, `P4kShipFuels`, `P4kShipStoreSlugCheck`,
 `P4kLedColumns`, V484, V509, V512, V514, V549, V567 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
@@ -3262,7 +3280,7 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
   leave the units of unfinished missions, finished missions keeping them.
 - [x] A type that becomes flight ready changes no ship; its holders are told.
 - [x] A preview and an APPLY report every contradicting override, with and without a GUID, and no
-  override that agrees with the sources.
+  override that agrees with the sources, as the run's GUIDs and pledge marks leave them.
 - [x] The gauge counts the contradicting overrides.
 - [x] `/ship-data` shows the chip to every member and the override row to administrators only.
 - [x] A press on another segment of the setting sends that state with the override's counter, a
@@ -4147,8 +4165,8 @@ are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A 
 `cargo_purpose` (`FREIGHT`, `CRAFTING` or `MINING`) and `cargo_purpose_value_origin` to a ship's port:
 what the ship uses the grid at that port for, from `cargo.mounts[].purpose` of its base facts
 (REQ-P4K-031). It belongs to the mount and never to the grid's item. A purpose the catalogue leaves
-open or cannot read keeps the stored one without its origin while the port holds the same item, else
-it is `null`; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
+open or cannot read, and every other one of a ship whose mounts cannot all be read, keeps the stored
+one without its origin while the port holds the same item, else it is `null`; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
 body slot, which `P4kPortFlagWords` lists; every other word is one `UNKNOWN_VALUE` row per run and
 kind (field `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on
 the first listed ship or item with such a port, whether the Basetool holds its row or not. A damaged
@@ -5281,7 +5299,7 @@ loadout record and port ordinals, and from there by owner GUID and component ord
 - **Unknown.** The import states no sizes, so the stored ones stay (REQ-P4K-031), while the
   catalogue lists one of the three datasets with a restricted selection or states no container,
   and for a ship with an unresolved loadout and an incomplete freight total, a grid of missing,
-  unreadable or unknown purpose, or a freight grid whose port leads to no placement, to several
+  unreadable or unknown purpose or of an unreadable place, or a freight grid whose port leads to no placement, to several
   grids, or to one whose owner, mining flag, interior or limits it cannot read. An export without
   purposes therefore states none.
 - **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they

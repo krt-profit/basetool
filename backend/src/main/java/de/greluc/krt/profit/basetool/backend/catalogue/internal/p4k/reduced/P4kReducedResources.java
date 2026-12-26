@@ -133,7 +133,9 @@ final class P4kReducedResources {
             P4kReducedCells.sourcedBool(row.get("validateDefaultCargoBox"));
         P4kSourced<List<P4kResourceTypeCargoContainer>> containers =
             P4kReducedEntry.readList(
-                row.get("defaultCargoContainers"), P4kReducedResources::cargoContainer);
+                row.get("defaultCargoContainers"),
+                Map.of("entityClass", "entityClassGuid"),
+                P4kReducedResources::cargoContainer);
         types.add(texts ->
             new P4kResourceTypeDto(
                 identity.guid(),

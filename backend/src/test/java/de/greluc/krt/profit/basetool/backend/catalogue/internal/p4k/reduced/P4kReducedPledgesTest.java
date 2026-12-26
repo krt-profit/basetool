@@ -22,11 +22,15 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -95,7 +99,31 @@ class P4kReducedPledgesTest {
 
     assertThat(read.snapshot())
         .isEqualTo(new P4kPledgeSnapshot(null, null, null, null, null, null));
-    assertThat(read.rows()).containsExactly(new P4kShipStorePledge(null, null, null, null, null));
+    assertThat(read.rows())
+        .containsExactly(
+            new P4kShipStorePledge(
+                null,
+                null,
+                null,
+                null,
+                null,
+                Map.of(
+                    "slug", P4kGap.UNREADABLE,
+                    "storeName", P4kGap.UNKNOWN,
+                    "manufacturerCode", P4kGap.UNKNOWN,
+                    "productionStatus", P4kGap.UNKNOWN)));
+    assertThat(read.rows().getFirst().unreadable()).containsExactly("slug");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0", "-3", "2147483648", "'86.5'", "null"})
+  void onlyAPositiveWholeNumber_isAnRsiId(String id) {
+    P4kReducedPledges pledges = new P4kReducedPledges();
+    pledges.accept(P4kReducedPledges.SNAPSHOT, node(SNAPSHOT));
+    pledges.accept(
+        P4kReducedPledges.ROWS, node("{\"rsiId\": %s}".formatted(id.replace('\'', '"'))));
+
+    assertThat(pledges.build().rows().getFirst().rsiId()).isNull();
   }
 
   @Test

@@ -23,11 +23,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCargoMount;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kVehicleKind;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
@@ -64,6 +66,9 @@ public class P4kShipReconciler {
 
   /** The path of a cargo grid's purpose, for the report of an unknown one. */
   private static final String CARGO_PURPOSE = "cargo.mounts.purpose";
+
+  /** The cargo grids a ship mounts, for the report of a list that cannot be read. */
+  private static final String CARGO_MOUNTS = "cargo.mounts";
 
   /** The prefix an unreadable value of a ship's power pools is reported under. */
   private static final String POWER_POOLS = "powerPools.";
@@ -105,7 +110,11 @@ public class P4kShipReconciler {
     P4kSeededShipRetirement.Retirement retirement = seededRetirement.plan(found, catalogue.ships());
     List<P4kShipTwins.Twin> twinRows =
         twins.find(
-            found, catalogue.ships(), catalogue.head().isComplete(P4kKind.SHIP), retirement.ids());
+            found,
+            context.getShips().manufacturerWords(found),
+            catalogue.ships(),
+            catalogue.head().isComplete(P4kKind.SHIP),
+            retirement.ids());
     twins.lockBeforeMerging(twinRows, context);
     Set<UUID> retired = seededRetirement.retire(retirement, found, context);
     Set<UUID> twinIds =
@@ -132,7 +141,7 @@ public class P4kShipReconciler {
         new P4kRowIndex<>(
             stored,
             p4kUuid,
-            ShipType::getExternalUuid,
+            context.getShips()::wikiUuid,
             context.keys(P4kKind.SHIP, P4kRowKey.CLASS_NAME, ShipType::getClassName),
             name);
     context.indexShipRows(rows);
@@ -145,13 +154,16 @@ public class P4kShipReconciler {
             catalogue.ships(),
             p4kUuid,
             name,
-            P4kShipRsiBinding.of(catalogue.shipStoreSlugs(), rsiIdentities.findAll(), stored));
+            P4kShipRsiBinding.of(
+                catalogue.shipStoreSlugs(),
+                context.getShips().settled(rsiIdentities.findAll()),
+                stored));
     P4kRowMatcher<ShipType> matcher =
         new P4kRowMatcher<>(
             P4kKind.SHIP,
             rows::byP4kUuid,
             rows::byWikiUuid,
-            ShipType::getExternalUuid,
+            context.getShips()::wikiUuid,
             P4kReportColumns.EXTERNAL_UUID,
             className -> P4kShipClassAliases.classMatches(rows, aliased, className),
             rows::byName,
@@ -213,7 +225,9 @@ public class P4kShipReconciler {
    */
   private static void reportCargoPurposes(
       @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
-    ship.cargo().mounts().stream()
+    P4kSourced<List<P4kCargoMount>> mounts = ship.cargo().mounts();
+    context.getReport().ifUnreadable(P4kKind.SHIP, ship, CARGO_MOUNTS, mounts);
+    Objects.requireNonNullElse(mounts.readable(), List.<P4kCargoMount>of()).stream()
         .filter(mount -> mount.knownPurpose() == null)
         .map(mount -> mount.purpose().value())
         .filter(Objects::nonNull)
@@ -311,7 +325,7 @@ public class P4kShipReconciler {
         .getReport()
         .changed(
             P4kKind.SHIP, base, P4kReportColumns.P4K_UUID, oldGuid.toString(), guid.toString());
-    if (oldGuid.equals(row.getExternalUuid()) && rows.byWikiUuid(guid).isEmpty()) {
+    if (oldGuid.equals(context.getShips().wikiUuid(row)) && rows.byWikiUuid(guid).isEmpty()) {
       if (context.isApply()) {
         row.setExternalUuid(guid);
       }
@@ -400,7 +414,8 @@ public class P4kShipReconciler {
 
   /**
    * Creates an unmatched ship when the run's checkbox and the seeding rule allow it and its name is
-   * free, else reports it unmatched. A preview keeps the unsaved row for the rest of its run.
+   * free, else reports it unmatched, with a name the catalogue cannot give. A preview keeps the
+   * unsaved row for the rest of its run.
    *
    * @param ship the record
    * @param guid the record's GUID, or {@code null}
@@ -412,18 +427,26 @@ public class P4kShipReconciler {
       @Nullable UUID guid,
       @NotNull P4kSeeding seeding,
       @NotNull P4kImportContext context) {
-    String name = StringNormalization.blankToNull(ship.nameEn());
-    if (guid == null
-        || !context.isCreateItemsAndShips()
-        || seeding != P4kSeeding.CREATE
-        || name == null
-        || context.isRepeatedName(P4kKind.SHIP, name)
-        || !context.shipRows().byName(name.strip()).isEmpty()) {
+    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
       seeding.notCreated(P4kKind.SHIP, ship, guid, context);
       return;
     }
+    String name = StringNormalization.blankToNull(ship.nameEn());
+    if (name == null
+        || context.isRepeatedName(P4kKind.SHIP, name)
+        || !context.shipRows().byName(name.strip()).isEmpty()) {
+      context.getReport().ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
+      context.getReport().unmatched(P4kKind.SHIP, ship);
+      return;
+    }
+    ShipType row = newRow(ship, name.strip());
+    if (!P4kNewRows.admit(P4kKind.SHIP, ship, row, context)) {
+      context.getReport().unmatched(P4kKind.SHIP, ship);
+      return;
+    }
     manufacturerReconciler.seed(ship.manufacturerGuid().value(), context);
-    ShipType row = newRow(ship, context);
+    row.setManufacturer(context.shipManufacturer(ship).value());
+    attest(row, ship, context);
     context.stamp(P4kKind.SHIP, ship, row, guid);
     context.shipRows().add(context.isApply() ? shipTypeRepository.save(row) : row);
     context.getReport().added(P4kKind.SHIP, ship);
@@ -433,17 +456,16 @@ public class P4kShipReconciler {
   /**
    * Builds the row of a ship the run creates.
    *
-   * @param ship the record, whose English name is usable
-   * @param context the run
-   * @return the row, neither stamped nor saved
+   * @param ship the record
+   * @param name the ship's name
+   * @return the row without its manufacturer, neither stamped nor saved
    */
   @NotNull
-  private ShipType newRow(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+  private ShipType newRow(@NotNull P4kShipDto ship, @NotNull String name) {
     ShipType row = new ShipType();
-    row.setName(Objects.requireNonNull(ship.nameEn()).strip());
+    row.setName(name);
     row.setNameDe(P4kFields.germanName(ship.name()));
     row.setClassName(StringNormalization.blankToNull(ship.className()));
-    row.setManufacturer(context.shipManufacturer(ship).value());
     row.setDescriptionEn(
         StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
     row.setDescriptionDe(
@@ -451,7 +473,6 @@ public class P4kShipReconciler {
     baseData.seed(row, ship);
     row.setSourceSystems(GameItemSourceSystem.P4K);
     row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
-    attest(row, ship, context);
     return row;
   }
 }

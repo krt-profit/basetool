@@ -126,7 +126,7 @@ public class P4kSourcelessMaterials {
         .getReport()
         .changed(
             P4kKind.COMMODITY,
-            new P4kMaterialRecord(row),
+            P4kMaterialRecord.of(row, context),
             COLUMN,
             Objects.toString(from, null),
             Objects.toString(to, null));

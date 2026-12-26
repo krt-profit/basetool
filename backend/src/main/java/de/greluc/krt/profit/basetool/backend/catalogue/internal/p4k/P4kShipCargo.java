@@ -32,22 +32,21 @@ import org.jetbrains.annotations.Nullable;
  *     absent while the total is incomplete
  * @param craftingScu the storage in SCU of workbenches and fabricators, absent while incomplete
  * @param miningScu the storage in SCU of mined material, absent while incomplete
- * @param mounts the grids the ship mounts
+ * @param mounts the grids the ship mounts, without a value when the catalogue does not tell them all
  */
 public record P4kShipCargo(
     @Nullable Boolean freightComplete,
     @NotNull P4kSourced<Double> installedScu,
     @NotNull P4kSourced<Double> craftingScu,
     @NotNull P4kSourced<Double> miningScu,
-    @NotNull List<P4kCargoMount> mounts) {
+    @NotNull P4kSourced<List<P4kCargoMount>> mounts) {
 
   /** The cargo of a ship the catalogue states no base facts for. */
   public static final P4kShipCargo UNSTATED =
       new P4kShipCargo(
-          null, P4kSourced.absent(), P4kSourced.absent(), P4kSourced.absent(), List.of());
-
-  /** Copies the mounts. */
-  public P4kShipCargo {
-    mounts = List.copyOf(mounts);
-  }
+          null,
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.missing(P4kGap.UNKNOWN));
 }

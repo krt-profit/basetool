@@ -19,13 +19,17 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
-/** Reads lists of plain values, each usable as a whole only ({@link P4kReducedEntry#readList}). */
+/**
+ * Reads lists of plain values, each usable as a whole only ({@link P4kReducedEntry#readList}),
+ * unless every entry keeps its own gap.
+ */
 final class P4kReducedLists {
 
   /** Non-instantiable holder of static helpers. */
@@ -65,18 +69,25 @@ final class P4kReducedLists {
   }
 
   /**
-   * Reads a list of GUID texts, each with the origin of its own cell.
+   * Reads a list of GUID texts, each with the origin or the gap of its own cell, so a correction
+   * can replace an entry nobody can read.
    *
    * @param node the node, or {@code null}
-   * @return the GUIDs in stored order
+   * @return the GUIDs in stored order, an entry that states none as {@link P4kGap#UNREADABLE}; the
+   *     node's gap when it holds no list
    */
   @NotNull
   static P4kSourced<List<P4kSourced<String>>> sourcedGuids(@Nullable JsonNode node) {
-    return P4kReducedEntry.readList(
-        node,
-        entry -> {
-          String guid = entry.required(P4kReducedCells::sourcedGuid);
-          return P4kSourced.of(guid, P4kReducedCells.origin(entry.cell()));
-        });
+    return P4kReducedCells.value(node).isArray()
+        ? new P4kSourced<>(
+            P4kReducedCells.elements(node).stream().map(P4kReducedLists::entry).toList(),
+            P4kReducedCells.strictest(node))
+        : P4kSourced.missing(P4kReducedCells.gap(node));
+  }
+
+  @NotNull
+  private static P4kSourced<String> entry(@NotNull JsonNode cell) {
+    P4kSourced<String> guid = P4kReducedCells.sourcedGuid(cell);
+    return guid.value() == null ? P4kSourced.missing(P4kGap.UNREADABLE) : guid;
   }
 }

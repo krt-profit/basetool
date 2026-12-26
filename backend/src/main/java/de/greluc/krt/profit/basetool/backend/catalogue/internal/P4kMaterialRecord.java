@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,9 +32,23 @@ import org.jetbrains.annotations.Nullable;
  * A material as the record of a report row or a review case that no catalogue record stands for:
  * its GUID is the name-based case GUID of its unique name (REQ-P4K-025).
  *
- * @param material the material
+ * @param materialName the name the material holds within the run
  */
-record P4kMaterialRecord(@NotNull Material material) implements P4kRecord {
+record P4kMaterialRecord(@NotNull String materialName) implements P4kRecord {
+
+  /**
+   * Names a material as the run leaves it, in a preview by the name the APPLY would write.
+   *
+   * @param material the material
+   * @param context the run
+   * @return the record
+   */
+  @NotNull
+  static P4kMaterialRecord of(@NotNull Material material, @NotNull P4kImportContext context) {
+    return new P4kMaterialRecord(
+        Objects.requireNonNull(
+            context.key(P4kKind.COMMODITY, material, P4kRowKey.NAME, Material::getName)));
+  }
 
   /**
    * Returns the case GUID of the material.
@@ -41,7 +57,7 @@ record P4kMaterialRecord(@NotNull Material material) implements P4kRecord {
    */
   @NotNull
   UUID caseGuid() {
-    return P4kMaterialGroupReview.caseGuid(material.getName());
+    return P4kMaterialGroupReview.caseGuid(materialName);
   }
 
   @Override
@@ -61,6 +77,6 @@ record P4kMaterialRecord(@NotNull Material material) implements P4kRecord {
 
   @Override
   public @NotNull P4kLocalisedText name() {
-    return P4kLocalisedText.unattested(null, material.getName(), null);
+    return P4kLocalisedText.unattested(null, materialName, null);
   }
 }

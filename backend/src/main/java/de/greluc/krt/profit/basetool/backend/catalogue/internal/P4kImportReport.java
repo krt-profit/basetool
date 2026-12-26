@@ -19,10 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -478,6 +481,42 @@ public final class P4kImportReport {
   }
 
   /**
+   * Records a value when the catalogue states it but cannot read it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param value the value
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @NotNull P4kSourced<?> value) {
+    if (value.gap() == P4kGap.UNREADABLE) {
+      unreadable(kind, record, field);
+    }
+  }
+
+  /**
+   * Records a text when the record names it but the catalogue cannot give it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param text the text, or {@code null}
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @Nullable P4kLocalisedText text) {
+    if (P4kLocalisedText.isUnreadable(text)) {
+      unreadable(kind, record, field);
+    }
+  }
+
+  /**
    * Records the rows of a dataset whose key cannot be read, which belong to a record nobody can
    * name (REQ-P4K-003); {@code class_name} holds the dataset and {@code old_value} the number of
    * rows.
@@ -611,18 +650,27 @@ public final class P4kImportReport {
    * Records a ship type whose concept-ship override contradicts the run's result (REQ-P4K-081);
    * {@code old_value} holds the status the sources give it, {@code new_value} the override.
    *
-   * @param shipType the ship type as the run leaves it
+   * @param guid the P4K GUID the ship type holds after the run, or {@code null}
+   * @param className its class name after the run, or {@code null}
+   * @param name its name after the run, or {@code null}
+   * @param sources the status the sources give it
+   * @param override its override
    */
-  public void conceptOverrideContradicted(@NotNull ShipType shipType) {
+  void conceptOverrideContradicted(
+      @Nullable UUID guid,
+      @Nullable String className,
+      @Nullable String name,
+      @NotNull ShipTypeStatus sources,
+      @NotNull ConceptOverride override) {
     P4kImportChange change = new P4kImportChange();
     change.setKind(P4kKind.SHIP);
     change.setChangeType(P4kChangeType.CONCEPT_OVERRIDE_CONTRADICTED);
-    change.setGuid(shipType.getP4kUuid());
-    change.setClassName(shorten(shipType.getClassName()));
-    change.setNameEn(shorten(shipType.getName()));
+    change.setGuid(guid);
+    change.setClassName(shorten(className));
+    change.setNameEn(shorten(name));
     change.setFieldName(CONCEPT_OVERRIDE_FIELD);
-    change.setOldValue(ConceptShips.sourcesStatus(shipType).name());
-    change.setNewValue(shipType.getConceptOverride().name());
+    change.setOldValue(sources.name());
+    change.setNewValue(override.name());
     add(change);
   }
 

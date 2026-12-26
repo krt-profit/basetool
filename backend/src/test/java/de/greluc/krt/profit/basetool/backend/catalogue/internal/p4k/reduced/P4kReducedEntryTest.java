@@ -85,12 +85,24 @@ class P4kReducedEntryTest {
   }
 
   @Test
+  void theFieldsAnObjectLacks_areNamedUntilAValueCannotBeRead() {
+    P4kReducedEntry row = P4kReducedEntry.of(json("{'link':7,'size':null}"));
+
+    row.text("name");
+    assertThat(row.unusable()).containsExactly("name");
+    row.link("link");
+    assertThat(row.unusable()).containsExactly("link");
+    assertThat(row.lacks("name")).isTrue();
+    assertThat(row.lacks("size")).isFalse();
+  }
+
+  @Test
   void aNestedValue_isReportedByItsPath() {
     P4kReducedEntry row =
         P4kReducedEntry.of(json("{'ports':[{'size':'big','ports':[{'size':1},{'size':[]}]}]}"));
     row.list("ports", P4kReducedEntryTest::sizes);
 
-    assertThat(row.unreadable()).containsExactly("ports.ports.size", "ports.size");
+    assertThat(row.unusable()).containsExactly("ports.ports.size", "ports.size");
     assertThat(row.gap()).isEqualTo(P4kGap.UNREADABLE);
   }
 
@@ -102,7 +114,7 @@ class P4kReducedEntryTest {
     assertThat(none.in("link").text("guid")).isNull();
     assertThat(none.gap()).isNull();
     assertThat(broken.in("link").text("guid")).isNull();
-    assertThat(broken.unreadable()).containsExactly("link");
+    assertThat(broken.unusable()).containsExactly("link");
   }
 
   private static Integer sizes(P4kReducedEntry port) {

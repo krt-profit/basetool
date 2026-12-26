@@ -313,6 +313,47 @@ class P4kCargoRoleImportTest {
         .satisfies(change -> assertThat(change.getNewValue()).isEqualTo("ballroom"));
   }
 
+  @ParameterizedTest
+  @CsvSource({"complete,yes", "scu,much"})
+  void aFreightThatCannotBeRead_keepsTheConfirmedOne_andIsReported(
+      @NotNull String field, @NotNull String broken) {
+    apply(cargo(12.0, 2.0, 0.0, 14.0));
+    ObjectNode root = cargo(16.0, 2.0, 0.0, 18.0);
+    ((ObjectNode) P4kReducedRecords.cargo(root, SHIP).get("freight")).put(field, broken);
+
+    ShipType ship = apply(root);
+
+    assertThat(ship.getScu()).isEqualByComparingTo("12");
+    assertThat(ship.getFreightScu()).isEqualByComparingTo("12");
+    assertThat(ship.getFreightComplete()).isTrue();
+    assertThat(unreadable()).contains("scu", "freight_scu");
+  }
+
+  @Test
+  void mountsThatCannotBeRead_keepTheStoredPurposes_andAreReported() {
+    ObjectNode known = cargo(null, null, null, 14.0);
+    P4kReducedRecords.cargoMount(known, SHIP, "crafting", NOSE, 0);
+    apply(known);
+    ObjectNode root = cargo(null, null, null, 14.0);
+    P4kReducedRecords.cargo(root, SHIP).put("mounts", 5);
+
+    apply(root);
+
+    assertThat(port("hardpoint_class_2").getCargoPurpose()).isEqualTo(CargoPurpose.CRAFTING);
+    assertThat(port("hardpoint_class_2").getCargoPurposeValueOrigin()).isNull();
+    assertThat(unreadable()).contains("cargo.mounts");
+  }
+
+  /** Lists the columns of the ship the reports call unreadable. */
+  @NotNull
+  private List<String> unreadable() {
+    return changeRepository.findAll().stream()
+        .filter(change -> change.getKind() == P4kKind.SHIP && SHIP.equals(change.getGuid()))
+        .filter(change -> "unreadable".equals(change.getNewValue()))
+        .map(P4kImportChange::getFieldName)
+        .toList();
+  }
+
   /**
    * Stores a cargo of another origin on the ship type.
    *

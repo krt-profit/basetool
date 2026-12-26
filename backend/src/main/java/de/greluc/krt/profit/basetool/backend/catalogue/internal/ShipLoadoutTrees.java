@@ -27,11 +27,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortPath;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
@@ -101,17 +103,26 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
   }
 
   /**
-   * Sets the purposes of the ship's cargo grids. A purpose the catalogue does not state stays when
-   * the port still holds the same item, without its origin.
+   * Sets the purposes of the ship's cargo grids. A purpose the catalogue does not state, and every
+   * other one of a ship whose mounts it does not tell in full, stays when the port still holds the
+   * same item, without its origin.
    */
   @Override
   void complete(
       @NotNull UUID ownerId, @NotNull P4kRecord owner, @NotNull List<ShipTypeLoadoutPort> ports) {
-    if (!(owner instanceof P4kShipDto ship) || ship.cargo().mounts().isEmpty()) {
+    if (!(owner instanceof P4kShipDto ship)) {
+      return;
+    }
+    P4kSourced<List<P4kCargoMount>> mounts = ship.cargo().mounts();
+    List<P4kCargoMount> read = Objects.requireNonNullElse(mounts.readable(), List.of());
+    if (read.isEmpty() && !mounts.keepsStored()) {
       return;
     }
     Map<P4kPortPath, ShipTypeLoadoutPort> byPath = byPath(ports);
-    for (P4kCargoMount mount : ship.cargo().mounts()) {
+    if (mounts.keepsStored()) {
+      byPath.forEach((place, port) -> keepPurpose(ownerId, place, port));
+    }
+    for (P4kCargoMount mount : read) {
       P4kPortPath place = mount.port();
       ShipTypeLoadoutPort port = place == null ? null : byPath.get(place);
       if (place == null || port == null) {
@@ -121,9 +132,17 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
       if (purpose != null) {
         port.setCargoPurpose(purpose.toCargoPurpose());
         port.setCargoPurposeValueOrigin(mount.purpose().origin());
-      } else if (context().isApply()) {
-        port.setCargoPurpose(storedPurpose(ownerId, place, port.getItemGuid()));
+      } else {
+        keepPurpose(ownerId, place, port);
       }
+    }
+  }
+
+  /** Gives a port the stored purpose in an APPLY; a preview compares no tree. */
+  private void keepPurpose(
+      @NotNull UUID shipTypeId, @NotNull P4kPortPath place, @NotNull ShipTypeLoadoutPort port) {
+    if (context().isApply()) {
+      port.setCargoPurpose(storedPurpose(shipTypeId, place, port.getItemGuid()));
     }
   }
 

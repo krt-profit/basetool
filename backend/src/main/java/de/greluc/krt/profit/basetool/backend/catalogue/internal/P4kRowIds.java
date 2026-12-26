@@ -43,6 +43,9 @@ final class P4kRowIds {
   /** The row id per P4K GUID. */
   private final Map<UUID, UUID> idByGuid;
 
+  /** The P4K GUID per row id. */
+  private final Map<UUID, UUID> guidById = new HashMap<>();
+
   /** The ids of the rows that carry an earlier sweep's stamp and that the run does not match. */
   private final Set<UUID> stillStamped;
 
@@ -55,6 +58,7 @@ final class P4kRowIds {
   private P4kRowIds(@NotNull Map<UUID, UUID> idByGuid, @NotNull Set<UUID> stillStamped) {
     this.idByGuid = idByGuid;
     this.stillStamped = stillStamped;
+    idByGuid.forEach((guid, id) -> guidById.put(id, guid));
   }
 
   /**
@@ -96,9 +100,7 @@ final class P4kRowIds {
             .map(P4kKeyedRow::getId)
             .filter(Objects::nonNull)
             .collect(Collectors.toUnmodifiableSet());
-    entityManager
-        .createQuery(P4kSweepTarget.of(kind).knownRowsQuery(), P4kKnownRow.class)
-        .getResultList()
+    P4kKnownRows.read(entityManager, P4kSweepTarget.of(kind).knownRowsQuery(), kind, context)
         .stream()
         .filter(row -> !updatedRows.contains(row.id()))
         .forEach(row -> {
@@ -130,6 +132,17 @@ final class P4kRowIds {
   UUID id(@Nullable String guid) {
     UUID parsed = P4kGuids.parse(guid);
     return parsed == null ? null : idByGuid.get(parsed);
+  }
+
+  /**
+   * Names a row for the report, in a preview as in an APPLY.
+   *
+   * @param id the row id
+   * @return the row's P4K GUID, or the id of a row that holds none
+   */
+  @NotNull
+  String label(@NotNull UUID id) {
+    return guidById.getOrDefault(id, id).toString();
   }
 
   /**

@@ -59,12 +59,12 @@ public record GameContractScenarioTier(
     @Column(name = "faction_reputation_guid") @Nullable UUID factionReputationGuid,
     @Column(name = "points_as_percent") @Nullable Boolean pointsAsPercent,
     @Column(name = "progression_index", nullable = false) int progressionIndex,
-    @Column(name = "completion_type") @Nullable String completionType,
+    @Column(name = "completion_type", length = 64) @Nullable String completionType,
     @Column(name = "min_multiplier_threshold") @Nullable Double minMultiplierThreshold,
     @Column(name = "tier_index", nullable = false) int tierIndex,
     @Column(name = "min_points") @Nullable Long minPoints,
     @Column(name = "global_points_multiplier") @Nullable Long globalPointsMultiplier,
-    @Column(name = "badge_to_award") @Nullable String badgeToAward,
+    @Column(name = "badge_to_award", length = 128) @Nullable String badgeToAward,
     @JdbcTypeCode(SqlTypes.ARRAY)
         @Column(name = "blueprint_pool_guids", columnDefinition = "uuid[]", nullable = false)
         @NotNull

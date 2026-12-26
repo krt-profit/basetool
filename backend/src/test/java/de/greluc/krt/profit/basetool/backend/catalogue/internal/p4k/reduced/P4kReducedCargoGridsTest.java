@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortPath;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.Arrays;
@@ -33,6 +34,8 @@ import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -120,8 +123,11 @@ class P4kReducedCargoGridsTest {
 
   @Test
   void aShipWithoutFreight_takesNoContainer_andUnknownFreightLeavesTheSizesUnknown() {
-    assertThat(grids.containerSizes(List.of(), SHAPES, true).value()).isEmpty();
-    assertThat(grids.containerSizes(null, SHAPES, true)).isEqualTo(P4kSourced.absent());
+    assertThat(grids.containerSizes(freight(), SHAPES, true).value()).isEmpty();
+    for (P4kGap gap : P4kGap.values()) {
+      assertThat(grids.containerSizes(P4kSourced.missing(gap), SHAPES, true))
+          .isEqualTo(P4kSourced.missing(gap));
+    }
   }
 
   @Test
@@ -197,8 +203,8 @@ class P4kReducedCargoGridsTest {
 
   @Test
   void aFreightMountWithoutAPosition_leavesTheSizesUnknown() {
-    List<P4kReducedShipCargo.FreightMount> unplaced =
-        List.of(new P4kReducedShipCargo.FreightMount(null, P4kValueOrigin.UNENCRYPTED));
+    P4kSourced<List<P4kReducedShipCargo.FreightMount>> unplaced =
+        told(List.of(new P4kReducedShipCargo.FreightMount(null, P4kValueOrigin.UNENCRYPTED)));
 
     assertThat(grids.containerSizes(unplaced, SHAPES, true)).isEqualTo(P4kSourced.absent());
   }
@@ -286,6 +292,59 @@ class P4kReducedCargoGridsTest {
     assertThat(grid.unreadable()).containsExactly("capacity.scu");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", ""})
+  void aFacilityThatDoesNotSayItsKind_mayBeACargoGrid(@NotNull String kind) {
+    JsonNode row =
+        withCapacity(
+            grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "false"),
+            cell(number(12), false));
+    setKind((ObjectNode) row, kind);
+    grids.accept(P4kReducedCargoGrids.FACILITIES, row);
+    mount(grids, 1);
+
+    P4kComponentValue<CargoGridValues> grid = grids.grid(OWNER, SHAPES);
+
+    assertThat(grid.value()).isNull();
+    assertThat(grid.unreadable()).containsExactly("kind");
+    assertThat(sizes(1)).isEqualTo(P4kSourced.absent());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", ""})
+  void aMountThatDoesNotSayItsKind_leavesTheSizesUnknown(@NotNull String kind) {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
+    ObjectNode row = (ObjectNode) placement(1, owner(1));
+    setKind((ObjectNode) row.get("configurations").get(0), kind);
+    grids.accept(P4kReducedCargoGrids.MOUNTS, row);
+
+    assertThat(sizes(1)).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aListOfMountsThatCannotBeRead_leavesTheSizesUnknown() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
+    mount(grids, 1);
+    grids.accept(
+        P4kReducedCargoGrids.MOUNTS,
+        ((ObjectNode) placement(1, owner(1))).put("configurations", 5));
+
+    assertThat(sizes(1)).isEqualTo(P4kSourced.absent());
+  }
+
+  /** Puts a kind into a row, or takes it away for an empty text. */
+  private static void setKind(@NotNull ObjectNode row, @NotNull String kind) {
+    if (kind.isEmpty()) {
+      row.remove("kind");
+    } else {
+      row.set("kind", json(kind));
+    }
+  }
+
   /**
    * Adds a capacity to a grid row.
    *
@@ -369,16 +428,17 @@ class P4kReducedCargoGridsTest {
    */
   private static void mount(@NotNull P4kReducedCargoGrids grids, int... ordinals) {
     for (int ordinal : ordinals) {
-      grids.accept(
-          P4kReducedCargoGrids.MOUNTS,
-          placement(
-              ordinal,
-              "{'ownerGuid':"
-                  + cell("'" + OWNER + "'", false)
-                  + ",'componentOrdinal':"
-                  + cell(String.valueOf(ordinal), false)
-                  + "}"));
+      grids.accept(P4kReducedCargoGrids.MOUNTS, placement(ordinal, owner(ordinal)));
     }
+  }
+
+  @NotNull
+  private static String owner(int ordinal) {
+    return "{'ownerGuid':"
+        + cell("'" + OWNER + "'", false)
+        + ",'componentOrdinal':"
+        + cell(String.valueOf(ordinal), false)
+        + "}";
   }
 
   /**
@@ -407,13 +467,20 @@ class P4kReducedCargoGridsTest {
    * @return the mounts
    */
   @NotNull
-  private static List<P4kReducedShipCargo.FreightMount> freight(int... ports) {
-    return Arrays.stream(ports)
-        .mapToObj(port ->
-            new P4kReducedShipCargo.FreightMount(
-                new P4kReducedPortPosition(SHIP, LOADOUT, new P4kPortPath(List.of(port))),
-                P4kValueOrigin.UNENCRYPTED))
-        .toList();
+  private static P4kSourced<List<P4kReducedShipCargo.FreightMount>> freight(int... ports) {
+    return told(
+        Arrays.stream(ports)
+            .mapToObj(port ->
+                new P4kReducedShipCargo.FreightMount(
+                    new P4kReducedPortPosition(SHIP, LOADOUT, new P4kPortPath(List.of(port))),
+                    P4kValueOrigin.UNENCRYPTED))
+            .toList());
+  }
+
+  @NotNull
+  private static P4kSourced<List<P4kReducedShipCargo.FreightMount>> told(
+      @NotNull List<P4kReducedShipCargo.FreightMount> mounts) {
+    return new P4kSourced<>(mounts, P4kValueOrigin.UNENCRYPTED);
   }
 
   /**

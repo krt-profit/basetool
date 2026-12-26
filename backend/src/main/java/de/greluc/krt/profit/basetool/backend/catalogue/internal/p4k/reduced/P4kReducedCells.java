@@ -56,7 +56,7 @@ final class P4kReducedCells {
   private static final String ENCRYPTED = "containsEncryptedSource";
 
   /** The map of a plain row that states each field's marker by JSON Pointer. */
-  private static final String FIELD_ORIGINS = "fieldOrigins";
+  static final String FIELD_ORIGINS = "fieldOrigins";
 
   /** The field holding a typed float's value, {@code null} for a non-finite one. */
   private static final String FINITE = "finite";
@@ -186,10 +186,64 @@ final class P4kReducedCells {
       @NotNull JsonNode row,
       @NotNull String field,
       @NotNull Function<JsonNode, P4kSourced<T>> reader) {
-    P4kSourced<T> read = reader.apply(row.path(field));
-    return read.value() == null
-        ? read
-        : new P4kSourced<>(read.value(), fieldOrigin(row, "/" + field));
+    return withFieldOrigin(reader.apply(row.path(field)), row, "/" + field);
+  }
+
+  /**
+   * Gives a value the origin a plain row's {@code fieldOrigins} map states for it.
+   *
+   * @param read the value
+   * @param row the row
+   * @param pointer the JSON Pointer of the value's field
+   * @param <T> the value type
+   * @return the value with its origin, {@link P4kGap#UNREADABLE} when its marker cannot be read; a
+   *     missing value unchanged
+   */
+  @NotNull
+  static <T> P4kSourced<T> withFieldOrigin(
+      @NotNull P4kSourced<T> read, @NotNull JsonNode row, @NotNull String pointer) {
+    if (read.value() == null) {
+      return read;
+    }
+    return isFieldOriginUnreadable(row, pointer)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : new P4kSourced<>(read.value(), fieldOrigin(row, pointer));
+  }
+
+  /**
+   * Whether a plain row states the marker of one of its fields in a form nobody can read.
+   *
+   * @param row the row
+   * @param pointer the JSON Pointer of the field
+   * @return {@code false} for a readable marker and for a field without one
+   */
+  static boolean isFieldOriginUnreadable(@NotNull JsonNode row, @NotNull String pointer) {
+    JsonNode origins = row.get(FIELD_ORIGINS);
+    JsonNode marker = child(origins, pointer);
+    return isNoObject(origins) || isNoObject(marker) || isMarkerUnreadable(marker);
+  }
+
+  /**
+   * Gives a value the origin the plain object around it states.
+   *
+   * @param read the value
+   * @param object the object
+   * @param <T> the value type
+   * @return the value with its origin, {@link P4kGap#UNREADABLE} when the marker cannot be read; a
+   *     missing value unchanged
+   */
+  @NotNull
+  static <T> P4kSourced<T> withOriginOf(@NotNull P4kSourced<T> read, @NotNull JsonNode object) {
+    if (read.value() == null) {
+      return read;
+    }
+    return isMarkerUnreadable(object)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : new P4kSourced<>(read.value(), P4kValueOrigin.ofMarker(marker(object)));
+  }
+
+  private static boolean isMarkerUnreadable(@NotNull JsonNode object) {
+    return isUnusable(object.path(ENCRYPTED), P4kReducedCells::bool);
   }
 
   /**
@@ -265,7 +319,21 @@ final class P4kReducedCells {
   @NotNull
   static Set<String> unreadable(@Nullable JsonNode node, @NotNull String path) {
     Set<String> paths = new TreeSet<>();
-    collectUnreadable(node, path, paths);
+    collectUnreadable(node, path, false, paths);
+    return paths;
+  }
+
+  /**
+   * Lists the cells {@link #unreadable} finds, each element of an array under its own index.
+   *
+   * @param node the subtree's root, or {@code null}
+   * @param path the root's path
+   * @return the paths, such as {@code [2].amount}
+   */
+  @NotNull
+  static Set<String> unreadablePlaces(@Nullable JsonNode node, @NotNull String path) {
+    Set<String> paths = new TreeSet<>();
+    collectUnreadable(node, path, true, paths);
     return paths;
   }
 
@@ -281,7 +349,7 @@ final class P4kReducedCells {
   }
 
   private static void collectUnreadable(
-      @Nullable JsonNode node, @NotNull String path, @NotNull Set<String> paths) {
+      @Nullable JsonNode node, @NotNull String path, boolean indexed, @NotNull Set<String> paths) {
     if (node == null) {
       return;
     }
@@ -290,19 +358,22 @@ final class P4kReducedCells {
         paths.add(path);
       }
     } else if (isCell(node)) {
-      collectUnreadable(node.get(VALUE), path, paths);
+      collectUnreadable(node.get(VALUE), path, indexed, paths);
     } else if (node.isArray()) {
-      node.values().forEach(element -> collectUnreadable(element, path, paths));
+      for (int index = 0; index < node.size(); index++) {
+        collectUnreadable(
+            node.get(index), indexed ? path + '[' + index + ']' : path, indexed, paths);
+      }
     } else if (isBrokenNumber(node)) {
       paths.add(path);
     } else {
       node.properties()
           .forEach(field -> {
-            String inner = path + '.' + field.getKey();
+            String inner = indexed && path.isEmpty() ? field.getKey() : path + '.' + field.getKey();
             if (isBrokenGuid(field.getKey(), field.getValue())) {
               paths.add(inner);
             }
-            collectUnreadable(field.getValue(), inner, paths);
+            collectUnreadable(field.getValue(), inner, indexed, paths);
           });
     }
   }
@@ -381,18 +452,6 @@ final class P4kReducedCells {
       innermost = innermost.path(VALUE);
     }
     return P4kValueOrigin.ofMarker(marker(innermost));
-  }
-
-  /**
-   * Returns the origin a plain object states for its own values.
-   *
-   * @param node the object
-   * @return {@link P4kValueOrigin#UNENCRYPTED} when it states {@code containsEncryptedSource:
-   *     false}, else {@link P4kValueOrigin#ENCRYPTED}
-   */
-  @NotNull
-  static P4kValueOrigin markedOrigin(@NotNull JsonNode node) {
-    return P4kValueOrigin.ofMarker(marker(node));
   }
 
   /**
@@ -608,12 +667,13 @@ final class P4kReducedCells {
    * Reads a text value.
    *
    * @param node the node, or {@code null}
-   * @return the text, or {@code null} when the value is no string
+   * @return the text, or {@code null} when the value is no string or holds the character U+0000,
+   *     which PostgreSQL stores in no column
    */
   @Nullable
   static String text(@Nullable JsonNode node) {
     JsonNode value = value(node);
-    return value.isString() ? value.stringValue() : null;
+    return value.isString() && value.stringValue().indexOf('\0') < 0 ? value.stringValue() : null;
   }
 
   /**
@@ -661,7 +721,7 @@ final class P4kReducedCells {
       return number.isPresent() ? finite(number.getAsDouble()) : null;
     }
     try {
-      return value.isString() ? finite(Double.parseDouble(value.stringValue())) : null;
+      return value.isString() ? finite(new BigDecimal(value.stringValue()).doubleValue()) : null;
     } catch (NumberFormatException _) {
       return null;
     }
