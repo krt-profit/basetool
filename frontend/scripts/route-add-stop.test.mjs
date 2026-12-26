@@ -69,6 +69,7 @@ const terminal = (extra) => ({
     starSystemId: 'stanton',
     ...extra,
 });
+
 const over = (ids, extra) =>
     route(
         ids.map((id) => stop(id, [])),
@@ -120,6 +121,7 @@ const ask = (extra = {}) => ({
     verb: 'candidate.append',
     ...extra,
 });
+
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const both = { now: { profit: 1 }, upToHere: [candidate('b')], withOnwardFlight: [candidate('c')] };
 const click = (dataset) => ({

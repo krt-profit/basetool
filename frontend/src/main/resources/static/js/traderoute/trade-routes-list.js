@@ -135,6 +135,7 @@ for (const topic of (lists.dataset.unitTopics ?? '').split(' ').filter(Boolean))
 }
 new MutationObserver(writeRows).observe(lists, { childList: true });
 writeRows();
+
 /** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(
     'click',
     openCodeDialog,

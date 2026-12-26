@@ -389,6 +389,18 @@ export async function deleteRoute(kind, route, onDone) {
 }
 
 /**
+ * Shows one of the two views of the share dialog.
+ *
+ * @param {boolean} isShared whether it shows the code and no longer asks for a name
+ */
+function showShareView(isShared) {
+    for (const [view, isShown] of Object.entries({ form: !isShared, done: isShared })) {
+        element(`route-share-${view}`).hidden = !isShown;
+        element(`route-share-${view}-actions`).hidden = !isShown;
+    }
+}
+
+/**
  * Asks for a name, shares a route and then shows its code and link.
  *
  * @param {{ source: ComputedRoute } | { savedRouteId: string }} origin what is shared
@@ -397,10 +409,7 @@ export async function deleteRoute(kind, route, onDone) {
  */
 export function openShareDialog(origin, title, content) {
     const name = /** @type {HTMLInputElement} */ (element('route-share-name'));
-    const form = element('route-share-form');
-    const done = element('route-share-done');
-    form.hidden = false;
-    done.hidden = true;
+    showShareView(false);
     prefill(name, title);
     const known = new KnownRoutes(sharedList());
     const show = (/** @type {SharedRoute} */ route) => {
@@ -408,8 +417,7 @@ export function openShareDialog(origin, title, content) {
             showFrontendSuccessToast(routeText('share.done'));
             return;
         }
-        form.hidden = true;
-        done.hidden = false;
+        showShareView(true);
         showShare(/** @type {Required<SharedRoute>} */ (route), dialog);
     };
     const alone = oneAtATime();

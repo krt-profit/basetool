@@ -136,7 +136,7 @@ function storage() {
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
  * @param {boolean} [page.agrees] what the member answers when the page asks
- * @returns {Promise<any>} the document, what was asked and shown, the message of the page's own line,
+ * @returns {Promise<any>} the document, what was asked and shown, the messages of the lines the member sees of the page and of a dialog,
  *     and the exports of the scripts
  */
 export async function openPage({
@@ -303,6 +303,10 @@ export async function openPage({
         notice: () => {
             const line = document.querySelector('[data-page-notice]');
             return line.hidden ? null : line.textContent;
+        },
+        dialogNotice: (id) => {
+            const line = document.querySelector(`#${id} [data-dialog-notice]`);
+            return line.closest('[hidden]') ? null : line.textContent;
         },
         dismiss: (id) => window.krtModal.close(id),
         press: async (selector) => {

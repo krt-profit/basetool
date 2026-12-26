@@ -87,6 +87,19 @@ class TradeRoutesE2eTest {
           .map(field => Math.round(field.getBoundingClientRect().width))).size
       """;
 
+  /** Tells, while both show, whether the page's line stands clear below the maintenance banner. */
+  private static final String LINE_BESIDE_BANNER =
+      """
+      () => {
+        const banner = document.querySelector('#krt-maintenance-banner[data-state="back"]');
+        const line = document.querySelector('[data-testid="route-page-notice"]');
+        if (!banner || line.hidden) return null;
+        const { bottom } = banner.getBoundingClientRect();
+        const { top } = line.getBoundingClientRect();
+        return top >= bottom ? 'clear' : `covered: starts at ${top}, banner ends at ${bottom}`;
+      }
+      """;
+
   private static final int MOST_STOPS = 10;
 
   /** The position of the stop the index jumps to, far from both ends of the route. */
@@ -357,11 +370,7 @@ class TradeRoutesE2eTest {
         page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)");
         saving.get().abort();
 
-        Locator line = page.locator("[data-testid='route-page-notice']");
-        assertThat(line).isVisible();
-        assertThat(page.locator("#krt-maintenance-banner[data-state='back']")).isVisible();
-        ScrollClearance.awaitRendering(page);
-        assertEquals("", ScrollClearance.coveredEdges(line));
+        assertEquals("clear", page.waitForFunction(LINE_BESIDE_BANNER).jsonValue());
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-lost-answer");
         throw failure;

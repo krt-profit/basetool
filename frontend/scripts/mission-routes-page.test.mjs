@@ -276,6 +276,114 @@ test('the job of a route that left the mission is followed no more', async () =>
     assert.equal(page.asked(`GET ${JOB}`).length, asked);
 });
 
+/** A mission with two routes whose choices, plans and searches answer when the test says so. */
+async function waitingTab(answers) {
+    const TWO = `${ROUTES}/m2`;
+    const { page } = await tab({
+        state: { routes: [summary(3), summary(1, 'm2')] },
+        answers: {
+            [`GET ${TWO}`]: () => ({ body: { summary: summary(1, 'm2'), plan: PLAN } }),
+            [`POST ${TWO}/open`]: () => ({ body: job([PLAN]) }),
+            [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }),
+            ...answers,
+        },
+    });
+    const started = () =>
+        page.did.asked
+            .map(({ call }) => call)
+            .filter((call) => call.startsWith('POST '))
+            .map((call) => call.replace(`POST ${ROUTES}/`, ''));
+    const open = (id) => page.press(`[data-mission-route="${id}"] [data-mission-open]`);
+    const search = () => page.press('#mission-routes-search');
+    const plans = () => page.document.querySelectorAll('.mission-route__plan').length;
+    return { page, started, open, search, plans };
+}
+
+const CHOICES_READ = 'GET /api/proxy/trade-routes/choices';
+
+/** The presses before the choices are read, and the jobs that may start for them. */
+const EARLY_PRESSES = {
+    'the same plan twice': [['m1', 'm1'], ['m1/open'], 1],
+    'two plans': [['m1', 'm2'], ['m2/open'], 1],
+    'two plans and the first one again': [['m1', 'm2', 'm1'], ['m1/open'], 1],
+    'the search twice': [['search', 'search'], ['search'], 0],
+    'the search and a plan': [['search', 'm1'], ['m1/open'], 1],
+    'a plan and the search': [['m1', 'search'], ['search'], 0],
+};
+
+for (const [name, [presses, jobs, shown]] of Object.entries(EARLY_PRESSES)) {
+    test(`${name} before the choices are read: only the last wish starts, once`, async () => {
+        const choices = later();
+        const { page, started, open, search, plans } = await waitingTab({
+            [CHOICES_READ]: () => choices.answer,
+        });
+        for (const press of presses) await (press === 'search' ? search() : open(press));
+        assert.deepEqual(started(), []);
+        await choices.arrive(READS[CHOICES_READ]());
+
+        assert.deepEqual([started(), plans()], [jobs, shown]);
+        assert.equal(page.document.getElementById('mission-routes-found').hidden, shown === 1);
+    });
+}
+
+test('a route that left the mission before the choices are read is not opened', async () => {
+    const choices = later();
+    const { page, signal } = await tab({
+        answers: { [CHOICES_READ]: () => choices.answer },
+    });
+    await page.press('[data-mission-open]');
+    await signal({ routes: [] });
+    await choices.arrive(READS[CHOICES_READ]());
+    assert.deepEqual([page.asked(`GET ${ONE}`).length, page.did.errors], [0, []]);
+});
+
+test('choices that could not be read are read again with the next press', async () => {
+    let reads = 0;
+    const { started, open } = await waitingTab({
+        [CHOICES_READ]: () => {
+            reads += 1;
+            return reads === 1 ? { status: 500 } : READS[CHOICES_READ]();
+        },
+    });
+    await open('m1');
+    assert.deepEqual(started(), []);
+    await open('m1');
+    assert.deepEqual(started(), ['m1/open']);
+});
+
+test('a plan that was closed before it was read starts no job', async () => {
+    const plan = later();
+    const { started, open, plans } = await waitingTab({ [`GET ${ONE}`]: () => plan.answer });
+    await open('m1');
+    await open('m1');
+    await plan.arrive({ body: { summary: summary(3), plan: PLAN } });
+    assert.deepEqual([started(), plans()], [[], 0]);
+});
+
+const copying = (copy) => ({ [`POST ${ONE}/copy`]: () => copy.answer });
+
+test('of several copies of a plan only the last one opens its dialog', async () => {
+    const copy = later();
+    const { page, started, open } = await waitingTab(copying(copy));
+    await open('m1');
+    for (const action of ['save', 'save', 'share', 'share']) {
+        await page.press(`[data-mission-action="${action}"]`);
+    }
+    await copy.arrive({ body: job([PLAN]) });
+    assert.deepEqual(started(), ['m1/open', 'm1/copy', 'm1/copy']);
+    assert.deepEqual(page.did.opened, ['route-share-modal']);
+});
+
+test('a copy that arrives after its plan was closed opens no dialog', async () => {
+    const copy = later();
+    const { page, open } = await waitingTab(copying(copy));
+    await open('m1');
+    await page.press('[data-mission-action="save"]');
+    await open('m1');
+    await copy.arrive({ body: job([PLAN]) });
+    assert.deepEqual(page.did.opened, []);
+});
+
 test('the crew card says when a plan cannot be read and reads it again', async () => {
     let lost = true;
     const { page } = await tab({
@@ -560,10 +668,7 @@ async function addingTab() {
     };
     const sent = () =>
         page.asked(`POST ${ROUTES}`).map(({ payload }) => [payload.routesVersion, payload.name]);
-    const notice = () => {
-        const line = page.document.querySelector('#mission-route-add-modal [data-dialog-notice]');
-        return line.hidden ? null : line.textContent;
-    };
+    const notice = () => page.dialogNotice('mission-route-add-modal');
     return { ...opened, add, part, send, sent, notice };
 }
 
@@ -798,10 +903,7 @@ lostAnswers('the new name of a mission route', {
     before: listOf([summary(3)]),
     after: listOf([{ ...summary(3), name: 'Silver run' }]),
     done: 'rename.done<{0}|{1}>',
-    line: (page) =>
-        page.document.querySelector('#route-rename-modal [data-dialog-notice]').hidden
-            ? null
-            : page.document.querySelector('#route-rename-modal [data-dialog-notice]').textContent,
+    line: (page) => page.dialogNotice('route-rename-modal'),
 });
 
 lostAnswers('another order of the mission routes', {

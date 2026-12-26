@@ -475,6 +475,7 @@
     "traderoute": [
       "traderoute/held-draw.js",
       "traderoute/known-routes.js",
+      "traderoute/last-wish.js",
       "traderoute/lost-answer.js",
       "traderoute/mission-crew-card.js",
       "traderoute/mission-fleet-form.js",

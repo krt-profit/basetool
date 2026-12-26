@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { openPage, READS, settle } from './route-page.mjs';
+import { later, openPage, READS, settle } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/trade-routes';
 const OPEN = `POST ${ROUTES}/shared/open`;
@@ -99,6 +99,16 @@ test('an expired route is opened anew before it is saved', async () => {
     page.document.getElementById('route-save-form').fire('submit', { submitter: null });
     await settle();
     assert.equal(page.asked(`POST ${ROUTES}/saved`)[0].payload.source.jobId, 'open2');
+});
+
+test('of two actions that wait for the route, only the later one opens its dialog', async () => {
+    const held = later();
+    const page = await sharedPage({ [`GET ${ROUTES}/jobs/open1`]: () => held.answer });
+    for (const action of ['unit', 'save', 'save']) {
+        await page.press(`[data-route-action="${action}"]`);
+    }
+    await held.arrive({ body: {} });
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
 });
 
 test('a route revoked while it shows stays on the page', async () => {
@@ -194,8 +204,7 @@ test('the stop times can be saved once they show', async () => {
     await page.press('#route-times');
     page.document.querySelector('[data-route-time]').value = '7';
     await submit();
-    const line = page.document.querySelector('#route-times-modal [data-dialog-notice]');
-    assert.deepEqual([line.hidden, line.textContent], [false, 'lost<{0}|{1}>']);
+    assert.equal(page.dialogNotice('route-times-modal'), 'lost<{0}|{1}>');
     assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
     assert.deepEqual(page.did.closed, ['route-times-modal']);
 });
@@ -218,10 +227,7 @@ lostAnswers('the stop times', {
     before: { version: 4, stopOverheads: { city: 90 } },
     after: { version: 5, stopOverheads: { city: 7 }, convoySurcharges: { city: null } },
     done: 'times.done<{0}|{1}>',
-    line: (page) => {
-        const notice = page.document.querySelector('#route-times-modal [data-dialog-notice]');
-        return notice.hidden ? null : notice.textContent;
-    },
+    line: (page) => page.dialogNotice('route-times-modal'),
 });
 
 /** The texts of the settings page. */

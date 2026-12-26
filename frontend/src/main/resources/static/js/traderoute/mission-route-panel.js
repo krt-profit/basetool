@@ -24,6 +24,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { lastWish } from '/js/traderoute/last-wish.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
@@ -118,6 +119,9 @@ export class MissionRoutePanel {
         /** The content version the route computed on today's data started from. */
         this.based = /** @type {number | undefined} */ (undefined);
         this.alone = oneAtATime();
+        /** The action that goes on once the route is computed for it. */
+        this.wanted = lastWish(); /** Whether the tile was closed, after which it starts no job. */
+        this.left = false;
         this.box = document.createElement('div');
         this.box.className = 'mission-route__plan';
         krtHtml.set(
@@ -241,10 +245,17 @@ export class MissionRoutePanel {
         };
     }
 
+    /** Closes the tile, which follows its job and goes on with an action no more. */
+    leave() {
+        this.left = true;
+        this.wanted.drop(() => true);
+        this.view.jobs.leave();
+    }
+
     /** Reads the stored plan and lets a job plan its cargo on today's data. */
     async open() {
         this.searched = null;
-        if (!(await this.read())) return;
+        if (!(await this.read()) || this.left) return;
         this.based = this.route().contentVersion;
         await showComputed(this.view, `${this.url}/open`, undefined, this.source(null));
     }
@@ -395,7 +406,7 @@ export class MissionRoutePanel {
         if (action === 'rename') return this.rename();
         if (action === 'remove') return this.alone(() => this.remove());
         if (action === 'edit') return this.edit();
-        const found = await computeRoute(`${this.url}/copy`);
+        const found = await this.wanted.ask(action, () => computeRoute(`${this.url}/copy`));
         if (!found) return;
         const { job, route } = found;
         const storable = { route, content: contentOf(job, route.routeIndex) };
@@ -409,7 +420,7 @@ export class MissionRoutePanel {
     /** Opens the route in the planner, which writes it back to the mission. */
     async edit() {
         const before = this.route();
-        const found = await computeRoute(`${this.url}/open`);
+        const found = await this.wanted.ask('edit', () => computeRoute(`${this.url}/open`));
         if (!found) return;
         const { job, route } = found;
         const draft = draftOf(job.request);

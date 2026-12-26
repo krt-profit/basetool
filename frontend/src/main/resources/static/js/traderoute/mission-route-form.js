@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
 /** The form of an opened mission route: its fleet, its fixed stops and its stop times (REQ-TRADE-099). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';

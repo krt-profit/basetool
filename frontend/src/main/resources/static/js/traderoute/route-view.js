@@ -26,6 +26,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { lastWish } from '/js/traderoute/last-wish.js';
 import { contentOf } from '/js/traderoute/route-content.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
@@ -103,7 +104,8 @@ export class RouteView {
         this.again = /** @type {() => unknown} */ (() => ports.restart?.());
         /** Settles once the job that was asked for last ended: whether it found a route. */
         this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
-        /**
+        /** The action that goes on once its route can be stored. */
+        this.storing = lastWish(); /**
          * Draws the result, after a press on it ended: a control that is replaced under the pointer
          * hears no click (REQ-FE-038).
          */
@@ -259,9 +261,19 @@ export class RouteView {
      * planned anew first, which shows its deviations (REQ-TRADE-050).
      *
      * @returns {Promise<(StorableRoute & { renewed: boolean }) | null>} the route and whether it was
-     *     planned anew, or null when that failed
+     *     planned anew, or null when that failed or a later press asked again
      */
-    async storable() {
+    storable() {
+        return this.storing.ask({}, () => this.renewIfGone());
+    }
+
+    /**
+     * Reads whether the job of the shown route is held, and plans its cargo anew when it is not.
+     *
+     * @returns {Promise<(StorableRoute & { renewed: boolean }) | null>} the route, or null when
+     *     planning it failed
+     */
+    async renewIfGone() {
         const shown = this.shownContent();
         if (await isHeld(this.ports.fetch, shown.route.jobId)) return { ...shown, renewed: false };
         const { editor } = this.ports;

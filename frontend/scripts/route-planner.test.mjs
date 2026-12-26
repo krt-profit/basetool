@@ -185,12 +185,6 @@ test('a changed mission route gets a second one beside it, flown by the same uni
 const FIGURES = { title: SHOWN.title, stops: 2, ships: 1, profit: SHOWN.profit, seconds: 900 };
 const FLOWN = { ...FIGURES, ships: [{ unitId: 'u1', shipTypeId: 'cutlass' }] };
 
-/** The line in which a dialog says what became of a write, null while it is empty. */
-function noticeOf(page, id) {
-    const line = page.document.querySelector(`#${id}-modal [data-dialog-notice]`);
-    return line.hidden ? null : line.textContent;
-}
-
 /** What the member writes about the route they add. */
 const NOTE = 'Fly together';
 
@@ -224,7 +218,7 @@ async function addingToMission({ mission, add }, plan = SHOWN) {
     return {
         page,
         part,
-        notice: () => noticeOf(page, 'route-save'),
+        notice: () => page.dialogNotice('route-save-modal'),
         sent: () => page.asked(`POST ${IN_THE_MISSION}`).map(({ payload }) => payload),
         reads: () => page.asked(`GET ${IN_THE_MISSION}`).length,
     };
@@ -459,7 +453,7 @@ async function addingToList([kind, action, url, listed], { add, lines }) {
         listed: `GET ${listed}`,
         send: () => submit(page, `${id}-form`),
         sent: () => page.asked(`POST ${url}`).length,
-        notice: () => noticeOf(page, id),
+        notice: () => page.dialogNotice(`${id}-modal`),
         isOpen: () => !page.did.closed.includes(`${id}-modal`),
     };
 }
@@ -681,7 +675,7 @@ for (const [name, lostAnswer] of [
         ]) {
             await page.press(`[data-route-action="${action}"]`);
             await submit(page, `${form}-form`);
-            assert.equal(noticeOf(page, form), text, action);
+            assert.equal(page.dialogNotice(`${form}-modal`), text, action);
         }
         await page.press('[data-route-action="update"]');
         assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
@@ -1385,18 +1379,42 @@ test('a share whose answer is lost shows its code once the list has it', async (
     assert.equal(sent(), 1);
     assert.equal(isCodeShown(), true);
     assert.match(page.document.getElementById('route-share-link').value, /newCODE/);
-    assert.equal(noticeOf(page, 'route-share'), null);
+    assert.equal(page.dialogNotice('route-share-modal'), null);
     assert.deepEqual([page.did.closed, page.did.errors, page.did.muted], [[], [], []]);
+});
+
+lostAnswers('a share revoked in the dialog that shows its code', {
+    open: async (answers) => {
+        const page = await planner({
+            work: kept(),
+            answers: {
+                [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+                'POST /api/proxy/trade-routes/shared': () => ({ body: share('new') }),
+                ...answers,
+            },
+        });
+        await page.press('[data-route-action="share"]');
+        page.document.getElementById('route-share-name').value = 'Gold';
+        await submit(page, 'route-share-form');
+        return page;
+    },
+    send: (page) => page.press('#route-share-revoke'),
+    call: 'DELETE /api/proxy/trade-routes/shared/new',
+    read: 'GET /api/proxy/trade-routes/shared',
+    before: [share('new')],
+    after: [],
+    done: 'revoke.done<{0}|{1}>',
+    line: (page) => page.dialogNotice('route-share-modal'),
 });
 
 test('a share is not sent again before the member knows of the ones that are new', async () => {
     const shares = [];
     const { page, sent, isCodeShown } = await sharing(shares, () => {});
     await submit(page, 'route-share-form');
-    assert.equal(noticeOf(page, 'route-share'), 'lost<{0}|{1}>');
+    assert.equal(page.dialogNotice('route-share-modal'), 'lost<{0}|{1}>');
 
     shares.push(share('other', { profit: 1 }));
     await submit(page, 'route-share-form');
-    assert.equal(noticeOf(page, 'route-share'), 'list.added<Gold|{1}>');
+    assert.equal(page.dialogNotice('route-share-modal'), 'list.added<Gold|{1}>');
     assert.deepEqual([sent(), isCodeShown()], [1, false]);
 });

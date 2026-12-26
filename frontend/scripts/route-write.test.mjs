@@ -120,6 +120,7 @@ test('the line of the page comes to the middle of the window, clear of the banne
     await send();
     assert.deepEqual([...new Set(places)], ['center']);
 });
+
 for (const [name, answer] of Object.entries(SILENT)) {
     test(`${name}: an open dialog says at once that the outcome is unknown`, async () => {
         const { send, openOwnDialog, dialogLine, pageLine, banner, messages } = kernel(answer);

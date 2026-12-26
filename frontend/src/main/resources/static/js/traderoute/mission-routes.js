@@ -24,6 +24,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { lastWish } from '/js/traderoute/last-wish.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { openAddDialog } from '/js/traderoute/mission-route-add.js';
@@ -50,6 +51,9 @@ const SECTIONS = ['routes', 'crew'];
 
 /** The crew board, whose redraw follows a change of its units on this page. */
 const CREW_BOARD = 'crew-board-results';
+
+/** What the tab opens next when that is the search and no route. */
+const SEARCH = 'search';
 
 /**
  * Finds a part of the tab.
@@ -82,8 +86,9 @@ class MissionRoutesTab {
         this.panel = /** @type {MissionRoutePanel | null} */ (null);
         this.search = /** @type {{ view: RouteView, fleet: string[] } | null} */ (null);
         this.choices = /** @type {Promise<RouteChoices> | null} */ (null);
+        /** The route or the search that opens once the choices are read. */
+        this.wanted = lastWish();
     }
-
     /**
      * Reads what a route can name, once.
      *
@@ -99,6 +104,12 @@ class MissionRoutesTab {
             showFrontendErrorToast(routeText('mission.failed'));
             return null;
         }
+    }
+
+    /** Takes the opened plan off the tab, which follows its job no more. */
+    closePanel() {
+        this.panel?.leave();
+        this.panel = null;
     }
 
     /** Reads the mission's routes and draws them in place. */
@@ -126,10 +137,10 @@ class MissionRoutesTab {
     take(routes) {
         if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
         this.routes = routes;
-        if (this.panel && !routes.routes?.some(({ id }) => id === this.panel?.routeId)) {
-            this.panel.view.jobs.leave();
-            this.panel = null;
-        }
+        const isGone = (/** @type {string} */ routeId) =>
+            !routes.routes?.some(({ id }) => id === routeId);
+        if (this.panel && isGone(this.panel.routeId)) this.closePanel();
+        this.wanted.drop((wish) => wish !== SEARCH && isGone(/** @type {string} */ (wish)));
         this.draw();
     }
 
@@ -205,11 +216,10 @@ class MissionRoutesTab {
      */
     async toggle(routeId) {
         const closing = this.panel?.routeId === routeId;
-        this.panel?.view.jobs.leave();
-        this.panel = null;
+        this.closePanel();
         this.closeSearch();
         if (!closing) {
-            const choices = await this.readChoices();
+            const choices = await this.wanted.ask(routeId, () => this.readChoices());
             if (!choices) return;
             this.panel = new MissionRoutePanel(routeId, {
                 missionId: this.missionId,
@@ -258,7 +268,7 @@ class MissionRoutesTab {
             showFrontendErrorToast(routeText('mission.fleet.none'));
             return;
         }
-        const choices = await this.readChoices();
+        const choices = await this.wanted.ask(SEARCH, () => this.readChoices());
         if (!choices) return;
         if (this.panel) await this.toggle(this.panel.routeId);
         tabPart('found').hidden = false;

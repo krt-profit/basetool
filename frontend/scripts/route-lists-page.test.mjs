@@ -37,12 +37,6 @@ const TERMINALS = CHOICES.terminals.map((terminal) => ({
 
 const good = (side) => ({ scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side });
 
-/** The line in which a dialog says what became of a write, null while it is empty. */
-function noticeOf(page, dialog) {
-    const line = page.document.querySelector(`#${dialog} [data-dialog-notice]`);
-    return line.hidden ? null : line.textContent;
-}
-
 /** Opens the page of a place whose first terminal buys and sells gold. */
 const place = (answers = {}, slow = {}) => openPlace({ answers, slow });
 
@@ -306,7 +300,7 @@ for (const [kind, read] of [
         before: [{ id: 'r1', name: 'Gold' }],
         after: [{ id: 'r1', name: 'Silver', note: null }],
         done: 'rename.done<{0}|{1}>',
-        line: (page) => noticeOf(page, 'route-rename-modal'),
+        line: (page) => page.dialogNotice('route-rename-modal'),
     });
 }
 
@@ -335,7 +329,7 @@ lostAnswers('a report', {
     before: [{ object: good('SALE'), value: 100, reportedAt: '2026-05-09T07:00:00Z' }],
     after: [{ object: good('SALE'), value: 100, reportedAt: '2026-05-10T07:00:00Z' }],
     done: 'report.done.one<1|{1}>',
-    line: (page) => noticeOf(page, 'rating-report-modal'),
+    line: (page) => page.dialogNotice('rating-report-modal'),
 });
 
 /** Opens the page of the ratings with one report of the member. */

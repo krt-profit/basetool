@@ -153,22 +153,15 @@
 <th:block th:fragment="shareDialog">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='route-share-modal', titleKey='traderoute.share.title', titleId='route-share-modal-title', body=~{::shareDialog-body})}">
         <th:block th:ref="shareDialog-body">
-            <form id="route-share-form" class="no-track">
-                <div class="krt-modal-body">
+            <div class="krt-modal-body">
+                <form id="route-share-form" class="no-track">
                     <p class="form-hint" th:text="#{traderoute.share.hint}">Geteilt wird eine eingefrorene Kopie.</p>
                     <div class="form-group">
                         <label class="form-label" for="route-share-name" th:text="#{traderoute.name}">Name</label>
                         <input type="text" id="route-share-name" maxlength="80" required autocomplete="off">
                     </div>
-                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-share-notice"></p>
-                </div>
-                <div class="krt-modal-foot">
-                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-share-modal" th:text="#{general.cancel}">Abbrechen</button>
-                    <button type="submit" class="btn btn--cta" data-testid="route-share-modal-submit" th:text="#{traderoute.share.submit}">OK</button>
-                </div>
-            </form>
-            <div id="route-share-done" hidden data-testid="route-share-done">
-                <div class="krt-modal-body">
+                </form>
+                <div id="route-share-done" hidden data-testid="route-share-done">
                     <p class="form-label" th:text="#{traderoute.share.code}">Code</p>
                     <p class="route-code" id="route-share-code" data-testid="route-share-code"></p>
                     <div class="form-group">
@@ -176,11 +169,16 @@
                         <input type="text" id="route-share-link" readonly>
                     </div>
                 </div>
-                <div class="krt-modal-foot">
-                    <button type="button" class="btn btn-quiet-danger" id="route-share-revoke" th:text="#{traderoute.share.revoke}">Teilen widerrufen</button>
-                    <button type="button" class="btn btn-outline" id="route-share-copy-link" th:text="#{traderoute.share.copyLink}">Link kopieren</button>
-                    <button type="button" class="btn btn--cta" id="route-share-copy-code" th:text="#{traderoute.share.copyCode}">Code kopieren</button>
-                </div>
+                <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-share-notice"></p>
+            </div>
+            <div class="krt-modal-foot" id="route-share-form-actions">
+                <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-share-modal" th:text="#{general.cancel}">Abbrechen</button>
+                <button type="submit" form="route-share-form" class="btn btn--cta" data-testid="route-share-modal-submit" th:text="#{traderoute.share.submit}">OK</button>
+            </div>
+            <div class="krt-modal-foot" id="route-share-done-actions" hidden>
+                <button type="button" class="btn btn-quiet-danger" id="route-share-revoke" th:text="#{traderoute.share.revoke}">Teilen widerrufen</button>
+                <button type="button" class="btn btn-outline" id="route-share-copy-link" th:text="#{traderoute.share.copyLink}">Link kopieren</button>
+                <button type="button" class="btn btn--cta" id="route-share-copy-code" th:text="#{traderoute.share.copyCode}">Code kopieren</button>
             </div>
         </th:block>
     </th:block>

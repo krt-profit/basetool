@@ -35,6 +35,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {number} reservedScu the hold it keeps free
  * @property {string | null} quantumDriveId the drive to plan with, null for its own
  */
+
 /** @typedef {ApiDto<'MissionRouteSummary'>} MissionRoute */
 /** @typedef {ApiDto<'MissionRouteShip'>} MissionShip */
 /** @typedef {ApiDto<'RouteStopTimes'>} StopTimes */
