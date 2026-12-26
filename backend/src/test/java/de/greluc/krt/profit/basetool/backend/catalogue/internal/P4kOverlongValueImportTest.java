@@ -103,9 +103,15 @@ class P4kOverlongValueImportTest {
         root -> P4kReducedRecords.manufacturer(root, VGL).put("code", LONG)),
     COMMODITY(
         "material",
-        NEW,
+        P4kTestCatalogues.ASLARITE,
         "name",
-        root -> P4kCommodityFixtures.commodity(root, NEW, "krt_new", LONG, TYPE, null)),
+        root ->
+            P4kReducedRecords.translate(
+                root,
+                P4kReducedRecords.commodityPresentation(root, P4kTestCatalogues.ASLARITE),
+                "name",
+                "en",
+                LONG)),
     RESOURCE_GROUP(
         "material_category",
         TYPE,
@@ -283,7 +289,7 @@ class P4kOverlongValueImportTest {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.attachment(root, P4kTestCatalogues.SHIELD).put("itemType", "t".repeat(200));
 
-    assertReported(root, P4kTestCatalogues.SHIELD, "type");
+    assertReported(root, P4kTestCatalogues.SHIELD, "wiki_type");
 
     assertThat(value("game_item", "p4k_type", P4kTestCatalogues.SHIELD))
         .isNotNull()

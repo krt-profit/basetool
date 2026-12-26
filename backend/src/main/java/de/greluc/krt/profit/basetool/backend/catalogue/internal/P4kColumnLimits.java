@@ -22,11 +22,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.Transient;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -56,6 +59,9 @@ final class P4kColumnLimits {
           return new P4kColumnLimits(type);
         }
       };
+
+  /** The length of a text column whose field states none. */
+  private static final int DEFAULT_LENGTH = 255;
 
   /** The place in a field name where the column name has an underscore. */
   private static final Pattern WORD_START = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])");
@@ -99,6 +105,12 @@ final class P4kColumnLimits {
   record Excess(
       @NotNull Object row, @NotNull Field field, @NotNull String column, boolean mandatory) {
 
+    /** The same value of an embedded part, under the column the part has in its row. */
+    @NotNull
+    private Excess in(@NotNull Field part) {
+      return new Excess(row, field, columnOf(part, field, column), mandatory);
+    }
+
     /** Leaves the value out of the row. */
     void leaveOut() {
       try {
@@ -119,12 +131,12 @@ final class P4kColumnLimits {
           parts.add(field);
         }
         Column column = field.getAnnotation(Column.class);
-        Limit limit =
-            column == null || !column.columnDefinition().isEmpty() ? null : limit(field, column);
+        Limit limit = limit(field, column);
         if (limit != null) {
           field.setAccessible(true);
           String name = name(field, column);
-          columns.put(name, new LimitedColumn(name, field, !column.nullable(), limit));
+          boolean mandatory = column != null && !column.nullable();
+          columns.put(name, new LimitedColumn(name, field, mandatory, limit));
         }
       }
     }
@@ -199,17 +211,17 @@ final class P4kColumnLimits {
             columns.values().stream()
                 .filter(column -> !column.holds(value(column.field(), row)))
                 .map(column -> new Excess(row, column.field(), column.name(), column.mandatory())),
-            parts.stream()
-                .filter(part -> part.isAnnotationPresent(Embedded.class))
-                .map(part -> value(part, row))
-                .filter(Objects::nonNull)
-                .flatMap(part -> of(part.getClass()).excesses(part).stream()))
+            embedded()
+                .filter(part -> value(part, row) != null)
+                .flatMap(part ->
+                    of(part.getType()).excesses(Objects.requireNonNull(value(part, row))).stream()
+                        .map(excess -> excess.in(part))))
         .sorted(Comparator.comparing(Excess::column))
         .toList();
   }
 
   /**
-   * Whether a column holds a value.
+   * Whether a column of the row or of an embedded part of it holds a value.
    *
    * @param column the column
    * @param value the value, or {@code null}
@@ -217,7 +229,37 @@ final class P4kColumnLimits {
    */
   boolean holds(@NotNull String column, @Nullable Object value) {
     LimitedColumn limited = columns.get(column);
-    return limited == null || limited.holds(value);
+    if (limited != null) {
+      return limited.holds(value);
+    }
+    return embedded()
+        .flatMap(part ->
+            of(part.getType()).columns.values().stream()
+                .filter(inner -> column.equals(columnOf(part, inner.field(), inner.name()))))
+        .allMatch(inner -> inner.holds(value));
+  }
+
+  @NotNull
+  private Stream<Field> embedded() {
+    return parts.stream().filter(part -> part.isAnnotationPresent(Embedded.class));
+  }
+
+  /**
+   * Tells the column of a row that holds a value of an embedded part.
+   *
+   * @param part the field of the row that holds the part
+   * @param field the field of the part that holds the value
+   * @param column the column the part's own mapping names
+   * @return the column the row maps the value to
+   */
+  @NotNull
+  private static String columnOf(
+      @NotNull Field part, @NotNull Field field, @NotNull String column) {
+    return Stream.of(part.getAnnotationsByType(AttributeOverride.class))
+        .filter(override -> override.name().equals(field.getName()))
+        .map(override -> override.column().name())
+        .findFirst()
+        .orElse(column);
   }
 
   /**
@@ -256,20 +298,26 @@ final class P4kColumnLimits {
   }
 
   @NotNull
-  private static String name(@NotNull Field field, @NotNull Column column) {
-    return column.name().isEmpty()
+  private static String name(@NotNull Field field, @Nullable Column column) {
+    return column == null || column.name().isEmpty()
         ? WORD_START.matcher(field.getName()).replaceAll("_").toLowerCase(Locale.ROOT)
         : column.name();
   }
 
   @Nullable
-  private static Limit limit(@NotNull Field field, @NotNull Column column) {
-    if (field.getType() == String.class) {
-      return value ->
-          !(value instanceof String text)
-              || text.codePointCount(0, text.length()) <= column.length();
+  private static Limit limit(@NotNull Field field, @Nullable Column column) {
+    if (column != null && !column.columnDefinition().isEmpty()) {
+      return null;
     }
-    if (column.precision() == 0) {
+    if (field.getType() == String.class) {
+      if (Modifier.isStatic(field.getModifiers()) || field.isAnnotationPresent(Transient.class)) {
+        return null;
+      }
+      int length = column == null ? DEFAULT_LENGTH : column.length();
+      return value ->
+          !(value instanceof String text) || text.codePointCount(0, text.length()) <= length;
+    }
+    if (column == null || column.precision() == 0) {
       return null;
     }
     BigDecimal bound = BigDecimal.TEN.pow(column.precision() - column.scale());

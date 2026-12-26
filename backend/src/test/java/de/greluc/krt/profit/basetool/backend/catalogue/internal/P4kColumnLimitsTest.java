@@ -59,6 +59,23 @@ class P4kColumnLimitsTest {
   }
 
   @Test
+  void aTextOfAnEmbeddedPart_isHeldUnderTheColumnOfItsRow() {
+    P4kColumnLimits reputation = P4kColumnLimits.of(FactionReputation.class);
+
+    assertThat(reputation.holds("hostility_source_type", "x".repeat(255))).isTrue();
+    assertThat(reputation.holds("hostility_source_type", "x".repeat(256))).isFalse();
+    assertThat(reputation.holds("allied_source_type", "x".repeat(256))).isFalse();
+  }
+
+  @Test
+  void aTextWithoutAMappedLength_isHeldUpToTheLengthOfAPlainColumn() {
+    P4kColumnLimits planet = P4kColumnLimits.of(Planet.class);
+
+    assertThat(planet.holds("code", "x".repeat(255))).isTrue();
+    assertThat(planet.holds("code", "x".repeat(256))).isFalse();
+  }
+
+  @Test
   void aNumber_isHeldWithinThePrecisionOfItsColumn() {
     P4kColumnLimits ship = P4kColumnLimits.of(ShipType.class);
 

@@ -133,7 +133,9 @@ class P4kColumnLengthTest {
         && plural.getElementDescriptor() instanceof EmbeddableValuedModelPart element) {
       collectEmbedded(element, columns);
     } else if (attribute instanceof EmbeddableValuedModelPart embedded) {
-      collectEmbedded(embedded, columns);
+      embedded
+          .getEmbeddableTypeDescriptor()
+          .forEachAttributeMapping(part -> collect(mapped, part, columns));
     } else if (attribute instanceof BasicValuedModelPart part
         && attribute.getJavaType().getJavaTypeClass() == String.class) {
       String column = part.getSelectionExpression();
