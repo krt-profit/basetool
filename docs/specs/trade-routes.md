@@ -2281,6 +2281,9 @@ Recorded in
 - Its stop overheads and convoy surcharges are those the source was computed with; a saved, unit or
   shared route carries none and takes the puller's own. A mission manager may change them. A
   viewer's own never apply.
+- The **starting capital** a member set stays with them, as in REQ-TRADE-087: a route without a route
+  fleet carries none, whatever it was pulled in from, and the planned amounts stay as they are. The
+  mission manager sets the mission's own amounts per fleet entry (REQ-TRADE-099).
 - Mission templates carry no routes; a recurring run applies the template and pulls a unit route
   in. A route shows the planned profit; earnings are booked as mission finance entries.
 
@@ -2288,6 +2291,7 @@ Recorded in
 
 - [x] The 11th route of a mission is refused.
 - [x] Deleting a mission deletes its routes.
+- [x] A route pulled in without a fleet shows no reader a starting capital.
 - [x] A reader who does not manage the mission is refused every write.
 
 **Enforced by:** `MissionRoutesControllerTest`

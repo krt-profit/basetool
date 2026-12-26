@@ -128,8 +128,9 @@ public class RouteContent {
   }
 
   /**
-   * Copies the content for a mission: every hangar ship travels as its type with the values the
-   * snapshot counts with, and what each ship starts with and keeps free stays (REQ-TRADE-097).
+   * Copies the content for a fleet of a mission: every hangar ship travels as its type with the
+   * values the snapshot counts with. What each ship starts with and keeps free stays, for a mission
+   * manager sets it per fleet entry (REQ-TRADE-099).
    *
    * @return the copy
    */
@@ -149,6 +150,20 @@ public class RouteContent {
     }
     return new RouteContent(
         request.withShips(List.copyOf(entries)), withoutLoadouts(), route, dataVersion);
+  }
+
+  /**
+   * Copies the content for a mission without a fleet: as {@link #withoutHangarShips()}, and the
+   * starting capital stays with the member who set it (REQ-TRADE-097). The planned amounts stay.
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutFleet() {
+    RouteContent copy = withoutHangarShips();
+    List<RouteShipEntry> entries =
+        copy.request.ships().stream().map(entry -> entry.withStartingCapital(null)).toList();
+    return new RouteContent(copy.request.withShips(entries), copy.ships, route, dataVersion);
   }
 
   /**
