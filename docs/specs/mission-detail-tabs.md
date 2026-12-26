@@ -393,13 +393,13 @@ with each fresh crew board and overview, so the tab comes and goes without a rel
 
 **Acceptance**
 
-- [ ] A reader outside the circle gets no tab, no line on the crew board and a refusal from the
+- [x] A reader outside the circle gets no tab, no line on the crew board and a refusal from the
   backend; an old `?tab=loadouts` link opens the overview.
 - [x] The number of queries does not grow with the number of assigned ships.
 - [x] A loadout that changes shows anew without a reload.
 
 **Tests:** `MissionLoadoutReadsTest`, `MissionLoadoutsMvcTest`, `MissionPageControllerMvcTest`,
-`mission-loadouts.test.mjs`
+`mission-loadouts.test.mjs`, `mission-detail-tabs.test.mjs`
 
 ### REQ-MISSION-040 — The owner chooses the loadout of their ship for a mission
 
