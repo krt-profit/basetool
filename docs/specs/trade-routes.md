@@ -3580,7 +3580,7 @@ golden `authorization-matrix.txt` (REQ-SEC-074).
 
 **Acceptance**
 
-- [ ] An account with bank roles only is refused every route-tool endpoint, web and exchange.
+- [x] An account with bank roles only is refused every route-tool endpoint, web and exchange.
 - [ ] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
 
 #### REQ-TRADE-166 — Unit routes, mission routes, flights and the rating reset narrow the member gate
