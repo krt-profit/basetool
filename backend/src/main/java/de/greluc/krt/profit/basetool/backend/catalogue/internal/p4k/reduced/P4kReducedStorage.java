@@ -46,6 +46,15 @@ final class P4kReducedStorage {
   /** The storage registrations. */
   static final String INVENTORIES = "placements.locationInventories";
 
+  /** The slots of an inventory row. */
+  static final String LOCATIONS = "locations";
+
+  /** The redirects of an inventory row. */
+  static final String REDIRECTS = "locationRedirects";
+
+  /** The field of a slot and of a redirect naming its object. */
+  private static final String LOCATION = "location";
+
   private final Map<String, Folded> registrations = new HashMap<>();
   private final Map<String, P4kSourced<String>> redirects = new HashMap<>();
   private final Set<String> unreadableRegistrations = new HashSet<>();
@@ -58,50 +67,62 @@ final class P4kReducedStorage {
    * @param row the row
    */
   void accept(@NotNull JsonNode row) {
-    if (isListUnknown(row.get("locations"))) {
+    if (isListUnknown(row.get(LOCATIONS))) {
       withoutRegistration = P4kGap.UNKNOWN;
     }
-    if (isListUnknown(row.get("locationRedirects"))) {
+    if (isListUnknown(row.get(REDIRECTS))) {
       withoutRedirect = P4kGap.UNKNOWN;
     }
-    for (JsonNode cell : P4kReducedCells.elements(row.get("locations"))) {
-      JsonNode slot = P4kReducedCells.value(cell);
-      String guid = P4kReducedCells.link(slot.get("location"));
-      boolean unreadable = isUnreadable(cell);
+    for (JsonNode cell : P4kReducedCells.elements(row.get(LOCATIONS))) {
+      P4kReducedEntry slot = P4kReducedEntry.of(cell);
+      String guid = slot.link(LOCATION);
+      P4kStorageRegistration registration =
+          P4kStorageRegistration.slot(
+              slot.bool("visibleToPlayer"), slot.bool("lawful"), slot.bool("impoundLocation"));
+      boolean unreadable = isUnreadable(slot);
       if (unreadable && guid == null) {
         withoutRegistration = P4kGap.UNKNOWN;
       } else if (unreadable) {
         unreadableRegistrations.add(guid);
       } else if (guid != null) {
-        registrations.merge(
-            guid,
-            new Folded(
-                P4kStorageRegistration.slot(
-                    P4kReducedCells.bool(slot.get("visibleToPlayer")),
-                    P4kReducedCells.bool(slot.get("lawful")),
-                    P4kReducedCells.bool(slot.get("impoundLocation"))),
-                P4kReducedCells.strictest(cell)),
-            Folded::plus);
+        registrations.merge(guid, new Folded(registration, slot.strictest()), Folded::plus);
       }
     }
-    for (JsonNode cell : P4kReducedCells.elements(row.get("locationRedirects"))) {
-      JsonNode redirect = P4kReducedCells.value(cell);
-      String location = P4kReducedCells.link(redirect.get("location"));
-      String inventory = P4kReducedCells.link(redirect.get("inventoryLocation"));
-      boolean unreadable = isUnreadable(cell);
+    for (JsonNode cell : P4kReducedCells.elements(row.get(REDIRECTS))) {
+      P4kReducedEntry redirect = P4kReducedEntry.of(cell);
+      String location = redirect.link(LOCATION);
+      String inventory = redirect.link("inventoryLocation");
+      boolean unreadable = isUnreadable(redirect);
       if (unreadable && location == null) {
         withoutRedirect = P4kGap.UNKNOWN;
       } else if (unreadable) {
         redirects.putIfAbsent(location, P4kSourced.missing(P4kGap.UNREADABLE));
       } else if (location != null && inventory != null) {
-        redirects.putIfAbsent(
-            location, new P4kSourced<>(inventory, P4kReducedCells.strictest(cell)));
+        redirects.putIfAbsent(location, new P4kSourced<>(inventory, redirect.strictest()));
       }
     }
   }
 
-  private static boolean isUnreadable(@NotNull JsonNode cell) {
-    return !P4kReducedCells.unreadable(cell, "location").isEmpty();
+  private static boolean isUnreadable(@NotNull P4kReducedEntry entry) {
+    return entry.gap() == P4kGap.UNREADABLE
+        || !P4kReducedCells.unreadable(entry.cell(), LOCATION).isEmpty();
+  }
+
+  /**
+   * Whether every entry of a list of an inventory row tells which object it belongs to.
+   *
+   * @param row the row
+   * @param list {@link #LOCATIONS} or {@link #REDIRECTS}
+   * @return {@code false} for a value that is no list and for an entry whose object cannot be read;
+   *     {@code true} for a list the row leaves out or lacks
+   */
+  static boolean namesEveryObject(@NotNull JsonNode row, @NotNull String list) {
+    return !P4kReducedCells.isNoList(row.get(list))
+        && P4kReducedCells.elements(row.get(list)).stream()
+            .allMatch(entry ->
+                P4kReducedCells.value(entry).isObject()
+                    && P4kReducedCells.sourcedLink(P4kReducedCells.child(entry, LOCATION)).gap()
+                        != P4kGap.UNREADABLE);
   }
 
   /**

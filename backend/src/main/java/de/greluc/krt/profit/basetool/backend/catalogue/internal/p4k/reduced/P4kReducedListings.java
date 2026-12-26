@@ -31,7 +31,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -151,9 +150,11 @@ final class P4kReducedListings {
     String recordPath = P4kReducedCells.text(row.get("recordPath"));
     P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
     P4kSourced<String> code = P4kReducedCells.sourcedText(row.get("code"));
-    JsonNode localization = P4kReducedCells.value(row.get("localization"));
-    P4kSourced<String> nameId = P4kReducedCells.sourcedText(localization.get("name"));
-    P4kSourced<String> descriptionId = P4kReducedCells.sourcedText(localization.get("description"));
+    JsonNode localization = row.get("localization");
+    P4kSourced<String> nameId =
+        P4kReducedCells.sourcedIn(localization, "name", P4kReducedCells::sourcedText);
+    P4kSourced<String> descriptionId =
+        P4kReducedCells.sourcedIn(localization, "description", P4kReducedCells::sourcedText);
     return texts ->
         new P4kManufacturerDto(
             guid,
@@ -188,13 +189,15 @@ final class P4kReducedListings {
    */
   @NotNull
   private static P4kSourced<List<P4kSourced<String>>> shipGuids(@NotNull JsonNode row) {
-    return P4kReducedLists.guids(row.get("shipGuids"))
-        .map(guids ->
-            IntStream.range(0, guids.size())
-                .mapToObj(index ->
-                    new P4kSourced<>(
-                        guids.get(index), P4kReducedCells.fieldOrigin(row, "/shipGuids/" + index)))
-                .toList());
+    return P4kReducedEntry.readList(
+        row.get("shipGuids"),
+        entry -> {
+          String pointer = "/shipGuids/" + entry.place();
+          String guid =
+              entry.required(cell ->
+                  P4kReducedCells.withFieldOrigin(P4kReducedCells.sourcedGuid(cell), row, pointer));
+          return P4kSourced.of(guid, P4kReducedCells.fieldOrigin(row, pointer));
+        });
   }
 
   /**

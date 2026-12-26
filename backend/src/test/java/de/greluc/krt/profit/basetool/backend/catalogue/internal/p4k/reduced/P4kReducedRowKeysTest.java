@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,9 @@ class P4kReducedRowKeysTest {
     "definitions.blueprints,recordIndex,blueprints",
     "configurations.blueprintTiers,blueprint.recordIndex,blueprints",
     "projections.blueprintPresentation,blueprint.recordIndex,blueprints",
+    "definitions.gameplayProperties,guid,blueprints",
+    "definitions.gameplayProperties,className,blueprints",
+    "definitions.dismantleProcesses,guid,blueprints",
     "definitions.blueprintCategories,guid,blueprintCategories",
     "configurations.cargoLoadingGlobals,guid,cargoLoadingRules",
     "configurations.shopCommodityGlobals,guid,cargoLoadingRules",
@@ -179,6 +183,51 @@ class P4kReducedRowKeysTest {
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .containsExactly(
             new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 2));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "locations, 5, true",
+    "locationRedirects, 5, true",
+    "locations, '[null]', true",
+    "locations, '[{\"location\":5}]', true",
+    "locations, '[{\"location\":null}]', false",
+    "locations, '[]', false"
+  })
+  void anInventoryRowWithAnEntryThatNamesNoObject_makesTheRegistrationsPartial(
+      @NotNull String list, @NotNull String entries, boolean unread) {
+    ObjectNode row = row();
+    row.set(list, MAPPER.readTree(entries));
+
+    keys.accept(P4kReducedStorage.INVENTORIES, row);
+
+    P4kCatalogueHead narrowed = keys.narrow(head(P4kCatalogue.STORAGE_REGISTRATIONS));
+    assertThat(narrowed.unreadKeys())
+        .extracting(P4kUnreadKey::field)
+        .isEqualTo(unread ? List.of(list) : List.of());
+    assertThat(narrowed.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isEqualTo(!unread);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"5", "{\"/debugName\":5}"})
+  void aContractWhoseKeyHasAnUnreadableMarker_isCounted(@NotNull String origins) {
+    ObjectNode row = row().put("guid", GUID).put("debugName", "Haul");
+    row.set("fieldOrigins", MAPPER.readTree(origins));
+
+    keys.accept(P4kReducedContracts.CONTRACTS, row);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactly(
+            new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "fieldOrigins", 1));
+  }
+
+  @Test
+  void aRowThatIsNoObject_lacksEvenTheKeysARowMayLeaveOut() {
+    keys.accept(P4kReducedListings.STORE_SLUGS, MAPPER.readTree("5"));
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .extracting(P4kUnreadKey::field)
+        .contains(P4kReducedListings.SHIP_GUID);
   }
 
   @Test

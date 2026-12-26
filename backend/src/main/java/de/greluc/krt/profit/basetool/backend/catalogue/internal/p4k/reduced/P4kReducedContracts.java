@@ -136,8 +136,8 @@ final class P4kReducedContracts {
   /** The component of a location link that has another name than its field. */
   private static final Map<String, String> LOCATION = Map.of(TOKEN, "placeholder");
 
-  /** The pointer prefix of a standing requirement's field origins. */
-  private static final String STANDING_POINTER = "/standingRequirements/";
+  /** The pointer of the standing requirements' field origins. */
+  private static final String STANDING_LIST_POINTER = "/standingRequirements";
 
   private final List<Function<Texts, P4kContractDto>> contracts = new ArrayList<>();
   private final Map<String, P4kSourced<String>> descriptions = new HashMap<>();
@@ -152,7 +152,7 @@ final class P4kReducedContracts {
     switch (path) {
       case CONTRACTS -> contracts.add(contract(row));
       case MISSION_TITLES -> {
-        String key = sourceKey(row.get("contract"));
+        String key = sourceKey(row.get("contract")).value();
         if (key != null) {
           descriptions.putIfAbsent(
               key,
@@ -193,7 +193,7 @@ final class P4kReducedContracts {
         P4kReducedCells.origin(guidCell)
             .and(P4kReducedCells.origin(subCell))
             .and(P4kReducedCells.fieldOrigin(row, "/debugName"));
-    String sourceKey = sourceKey(row.get("source"));
+    P4kSourced<String> sourceKey = sourceKey(row.get("source"));
     P4kSourced<String> titleId = P4kReducedCells.sourcedText(row.get("title"));
     P4kSourced<String> missionTypeId = P4kReducedCells.sourcedText(row.get("missionType"));
     P4kSourced<String> contractorId = P4kReducedCells.sourcedText(row.get("contractor"));
@@ -442,8 +442,10 @@ final class P4kReducedContracts {
    */
   @NotNull
   private static P4kSourced<List<StandingRequirement>> standingRequirements(@NotNull JsonNode row) {
-    return P4kReducedEntry.readList(
-        row.get("standingRequirements"), entry -> standingRequirement(row, entry));
+    return P4kReducedCells.isFieldOriginUnreadable(row, STANDING_LIST_POINTER)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : P4kReducedEntry.readList(
+            row.get("standingRequirements"), entry -> standingRequirement(row, entry));
   }
 
   /**
@@ -456,7 +458,7 @@ final class P4kReducedContracts {
   @NotNull
   private static StandingRequirement standingRequirement(
       @NotNull JsonNode row, @NotNull P4kReducedEntry entry) {
-    P4kValueOrigin origin = P4kReducedCells.fieldOrigin(row, "/standingRequirements");
+    P4kValueOrigin origin = P4kReducedCells.fieldOrigin(row, STANDING_LIST_POINTER);
     for (String field :
         List.of(
             LEVEL,
@@ -466,19 +468,43 @@ final class P4kReducedContracts {
             "scopeGuid",
             "minStandingGuid",
             "maxStandingGuid")) {
-      origin =
-          origin.and(
-              P4kReducedCells.fieldOrigin(row, STANDING_POINTER + entry.place() + "/" + field));
+      origin = origin.and(P4kReducedCells.fieldOrigin(row, standingPointer(entry, field)));
     }
     return new StandingRequirement(
-        entry.text(LEVEL),
-        entry.bool("exclude"),
-        entry.bool("includePrerequisiteWhenSharing"),
-        entry.text("factionReputationGuid"),
-        entry.text("scopeGuid"),
-        entry.text("minStandingGuid"),
-        entry.text("maxStandingGuid"),
+        standingText(row, entry, LEVEL),
+        standingValue(row, entry, "exclude", P4kReducedCells::sourcedBool),
+        standingValue(row, entry, "includePrerequisiteWhenSharing", P4kReducedCells::sourcedBool),
+        standingText(row, entry, "factionReputationGuid"),
+        standingText(row, entry, "scopeGuid"),
+        standingText(row, entry, "minStandingGuid"),
+        standingText(row, entry, "maxStandingGuid"),
         origin);
+  }
+
+  @NotNull
+  private static String standingPointer(@NotNull P4kReducedEntry entry, @NotNull String field) {
+    return STANDING_LIST_POINTER + "/" + entry.place() + "/" + field;
+  }
+
+  @Nullable
+  private static String standingText(
+      @NotNull JsonNode row, @NotNull P4kReducedEntry entry, @NotNull String field) {
+    return standingValue(row, entry, field, P4kReducedCells::sourcedText);
+  }
+
+  @Nullable
+  private static <T> T standingValue(
+      @NotNull JsonNode row,
+      @NotNull P4kReducedEntry entry,
+      @NotNull String field,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return entry
+        .sourced(
+            field,
+            node ->
+                P4kReducedCells.withFieldOrigin(
+                    reader.apply(node), row, standingPointer(entry, field)))
+        .value();
   }
 
   /**
@@ -564,22 +590,30 @@ final class P4kReducedContracts {
    * handler, contract and sub contract.
    *
    * @param source the {@code source} or {@code contract} object, or {@code null}
-   * @return the key, or {@code null} when the object names no record index
+   * @return the key; the object's gap when it holds none, {@link P4kGap#UNREADABLE} when an index
+   *     cannot be read and {@link P4kGap#UNKNOWN} without a record index
    */
-  @Nullable
-  static String sourceKey(@Nullable JsonNode source) {
-    JsonNode value = P4kReducedCells.value(source);
-    Long record = P4kReducedCells.whole(value.get("recordIndex"));
-    if (record == null) {
-      return null;
+  @NotNull
+  static P4kSourced<String> sourceKey(@Nullable JsonNode source) {
+    if (source == null || !P4kReducedCells.value(source).isObject()) {
+      return P4kSourced.missing(P4kReducedCells.gap(source));
     }
-    return record
-        + "/"
-        + P4kReducedCells.text(value.get("handlerIndex"))
-        + "/"
-        + P4kReducedCells.text(value.get("contractIndex"))
-        + "/"
-        + P4kReducedCells.text(value.get("subContractIndex"));
+    P4kReducedEntry place = P4kReducedEntry.of(source);
+    Long record = place.whole("recordIndex");
+    String key =
+        record
+            + "/"
+            + place.text("handlerIndex")
+            + "/"
+            + place.text("contractIndex")
+            + "/"
+            + place.text("subContractIndex");
+    if (place.gap() == P4kGap.UNREADABLE) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
+    return record == null
+        ? P4kSourced.missing(P4kGap.UNKNOWN)
+        : new P4kSourced<>(key, place.strictest());
   }
 
   /**
@@ -606,13 +640,16 @@ final class P4kReducedContracts {
     /**
      * Resolves a contract's description.
      *
-     * @param sourceKey the contract's key, or {@code null}
-     * @return the description, or {@code null} when the mission titles name none
+     * @param sourceKey the contract's key
+     * @return the description, {@code null} when the mission titles name none and {@link
+     *     P4kLocalisedText#unreadable} when the contract's key cannot be read
      */
     @Nullable
-    P4kLocalisedText description(@Nullable String sourceKey) {
-      P4kSourced<String> id = sourceKey == null ? null : descriptionIds.get(sourceKey);
-      return id == null ? null : tables.resolve(id);
+    P4kLocalisedText description(@NotNull P4kSourced<String> sourceKey) {
+      return tables.resolve(
+          sourceKey.value() == null
+              ? sourceKey
+              : descriptionIds.getOrDefault(sourceKey.value(), P4kSourced.absent()));
     }
 
     /**

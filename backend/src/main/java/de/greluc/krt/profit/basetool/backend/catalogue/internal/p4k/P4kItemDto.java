@@ -50,8 +50,8 @@ import org.jetbrains.annotations.Nullable;
  * @param fuelCapacityScu the capacity in SCU of a fuel tank's resource containers (REQ-P4K-100);
  *     the absent value when a container states no readable capacity, {@code null} when the
  *     catalogue lists no container of the item
- * @param tags the tags of the item's attachment (REQ-P4K-102), or {@code null} when the catalogue
- *     does not state both the carried and the required tags
+ * @param tags the tags of the item's attachment (REQ-P4K-102), missing when the catalogue does not
+ *     state both the carried and the required tags
  * @param miningLaser the values of the item's mining laser component (REQ-P4K-105), or {@code null}
  *     when the catalogue lists no mining laser of the item
  * @param facts the item facts of its shield generator, quantum drive or suit armour (REQ-P4K-111),
@@ -78,7 +78,7 @@ public record P4kItemDto(
     @Nullable P4kItemStats stats,
     @Nullable P4kDefaultMounts defaultMounts,
     @Nullable P4kSourced<Double> fuelCapacityScu,
-    @Nullable P4kItemTags tags,
+    @NotNull P4kSourced<P4kItemTags> tags,
     @Nullable P4kMiningLaser miningLaser,
     @Nullable P4kItemFacts facts,
     @Nullable P4kItemPorts ports,

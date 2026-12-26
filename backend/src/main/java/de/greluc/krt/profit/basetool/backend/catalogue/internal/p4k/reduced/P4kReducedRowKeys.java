@@ -125,6 +125,30 @@ final class P4kReducedRowKeys {
   }
 
   /**
+   * The objects the entries of a list of an inventory row belong to.
+   *
+   * @param list the list
+   * @return the key, {@code null} when an entry does not tell
+   */
+  @NotNull
+  private static Key storageObjects(@NotNull String list) {
+    return new Key(list, row -> P4kReducedStorage.namesEveryObject(row, list) ? row : null);
+  }
+
+  /**
+   * The marker of a key of a plain row.
+   *
+   * @param field the key's field
+   * @return the key, {@code null} for a marker that cannot be read
+   */
+  @NotNull
+  private static Key marker(@NotNull String field) {
+    return new Key(
+        P4kReducedCells.FIELD_ORIGINS,
+        row -> P4kReducedCells.isFieldOriginUnreadable(row, "/" + field) ? null : row);
+  }
+
+  /**
    * The keys every row of some datasets needs.
    *
    * @param kind the kind the datasets belong to
@@ -151,8 +175,9 @@ final class P4kReducedRowKeys {
     if (watched == null) {
       return;
     }
+    boolean noRow = P4kReducedCells.isNoObject(row);
     for (Key key : watched.keys()) {
-      if (key.reader().apply(row) == null) {
+      if (noRow || key.reader().apply(row) == null) {
         unread.add(watched.kind(), path, key.field());
       }
     }
@@ -244,6 +269,11 @@ final class P4kReducedRowKeys {
                 Key.guid("starmapRecordGuid")),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
+                Set.of(P4kReducedStorage.INVENTORIES),
+                storageObjects(P4kReducedStorage.LOCATIONS),
+                storageObjects(P4kReducedStorage.REDIRECTS)),
+            Keys.of(
+                P4kKind.STARMAP_OBJECT,
                 Set.of(P4kReducedJumpPoints.CONFIGURATIONS),
                 owner,
                 Key.whole(OWNER_RECORD_INDEX),
@@ -257,6 +287,8 @@ final class P4kReducedRowKeys {
                 P4kKind.BLUEPRINT,
                 Set.of(P4kReducedBlueprints.TIERS, P4kReducedBlueprints.PRESENTATION),
                 new Key("blueprint.recordIndex", P4kReducedBlueprints::blueprintIndex)),
+            Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.PROPERTIES), guid, className),
+            Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.PROCESSES), guid),
             Keys.of(P4kKind.BLUEPRINT_CATEGORY, Set.of(P4kReducedBlueprints.CATEGORIES), guid),
             Keys.of(P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, guid),
             Keys.of(
@@ -269,11 +301,13 @@ final class P4kReducedRowKeys {
                 P4kKind.CONTRACT,
                 Set.of(P4kReducedContracts.CONTRACTS),
                 new Key(GUID, P4kReducedContracts::rowGuid),
-                Key.text("debugName")),
+                Key.text("debugName"),
+                marker("debugName")),
             Keys.of(
                 P4kKind.CONTRACT,
                 Set.of(P4kReducedContracts.MISSION_TITLES),
-                new Key("contract", row -> P4kReducedContracts.sourceKey(row.get("contract")))),
+                new Key(
+                    "contract", row -> P4kReducedContracts.sourceKey(row.get("contract")).value())),
             Keys.of(P4kKind.CONTRACT_SCENARIO, P4kReducedContractScenarios.PATHS, guid, className),
             Keys.of(P4kKind.GAME_FACTION, Set.of(P4kReducedGameFactions.FACTIONS), guid, className),
             Keys.of(
@@ -315,7 +349,8 @@ final class P4kReducedRowKeys {
             Keys.of(
                 P4kKind.ITEM,
                 Set.of(P4kReducedListings.PAINTS),
-                Key.guid(P4kReducedListings.PAINT_ITEM)))
+                Key.guid(P4kReducedListings.PAINT_ITEM),
+                marker(P4kReducedListings.PAINT_ITEM)))
         .forEach(keys -> keys.paths().forEach(path -> byPath.put(path, keys)));
     return Map.copyOf(byPath);
   }

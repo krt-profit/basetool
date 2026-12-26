@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -78,11 +77,11 @@ final class P4kReducedBlueprintPools {
     /** Reads a row. */
     @NotNull
     private static Source of(@NotNull JsonNode row) {
+      P4kReducedEntry entry = P4kReducedEntry.of(row);
+      Function<P4kReducedTexts, P4kBlueprintRewardSource> named = source(entry);
+      P4kDraft<?> draft = entry.asWhole(named, SOURCE_COMPONENTS).draft();
       return new Source(
-          source(row),
-          P4kReducedCells.unreadablePlaces(row, "").stream()
-              .map(field -> SOURCE_COMPONENTS.getOrDefault(field, field))
-              .collect(Collectors.toUnmodifiableSet()));
+          named, draft == null || entry.gap() != P4kGap.UNREADABLE ? Set.of() : draft.holes());
     }
   }
 
@@ -212,16 +211,17 @@ final class P4kReducedBlueprintPools {
   /**
    * Reads one reward source, its title resolved later.
    *
-   * @param row the source row
+   * @param entry the source row
    * @return the source once the texts are known
    */
   @NotNull
-  private static Function<P4kReducedTexts, P4kBlueprintRewardSource> source(@NotNull JsonNode row) {
-    P4kSourced<String> generatorGuid = P4kReducedCells.sourcedText(row.get("guid"));
-    P4kSourced<String> generatorPath = P4kReducedCells.sourcedText(row.get("recordPath"));
-    P4kSourced<String> contractId = P4kReducedCells.sourcedText(row.get("contractId"));
-    P4kSourced<String> titleId = P4kReducedCells.sourcedText(row.get("title"));
-    P4kSourced<Double> chance = P4kReducedCells.sourcedNumber(row.get("chance"));
+  private static Function<P4kReducedTexts, P4kBlueprintRewardSource> source(
+      @NotNull P4kReducedEntry entry) {
+    P4kSourced<String> generatorGuid = entry.sourced("guid", P4kReducedCells::sourcedText);
+    P4kSourced<String> generatorPath = entry.sourced("recordPath", P4kReducedCells::sourcedText);
+    P4kSourced<String> contractId = entry.sourced("contractId", P4kReducedCells::sourcedText);
+    P4kSourced<String> titleId = entry.sourced("title", P4kReducedCells::sourcedText);
+    P4kSourced<Double> chance = entry.sourced("chance", P4kReducedCells::sourcedNumber);
     return texts ->
         new P4kBlueprintRewardSource(
             generatorGuid, generatorPath, contractId, texts.resolve(titleId), chance);
