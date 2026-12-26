@@ -263,12 +263,12 @@ test before the release checks it.
 - [x] An unsaved change is in the answer, and nothing is stored.
 - [x] A state for a ship of another member is refused.
 - [x] In a state with a part the fit rule refuses, the factory part counts in its place and is named.
-- [ ] The editor, a mission and the unit overview show the same values for one saved loadout.
+- [x] The editor, a mission and the unit overview show the same values for one saved loadout.
 
 `POST /api/v1/loadouts/ships/{shipId}/calculation` takes the slots the member sets and names the ship
 instead of a loadout, so a loadout that was never saved is computed as well.
 
-**Tests:** `LoadoutCalculationServiceTest`, `LoadoutAccessMvcTest`
+**Tests:** `LoadoutCalculationServiceTest`, `LoadoutAccessMvcTest`, `LoadoutSurfacesAgreeTest`
 
 #### REQ-LCALC-008 — A value can be compared with one basis
 
