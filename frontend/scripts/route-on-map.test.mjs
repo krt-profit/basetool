@@ -497,7 +497,11 @@ const tabWith = (extra = {}) =>
 {
     const tab = tabWith();
     const page = await openRoute({ tab, address: '' });
-    assert.ok(!page.asked.some((url) => url.startsWith('/api/proxy/')), 'nothing is computed anew');
+    assert.deepEqual(
+        page.asked.filter((url) => url.startsWith('/api/proxy/')),
+        ['/api/proxy/trade-routes/ratings'],
+        'nothing is computed anew',
+    );
     assert.equal(page.element(ROUTE).hidden, false);
     assert.match(page.element('starmap-list-heading').textContent, /Stanton/);
     assert.match(listOf(page), /Terminal Lorville/);

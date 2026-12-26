@@ -24,11 +24,15 @@
 
 import { keep, readKept } from '/js/traderoute/kept-value.js';
 import { mapUrl } from '/js/traderoute/map-route-address.js';
+import { dangerOf } from '/js/traderoute/rating-objects.js';
+import { readRatings } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { withoutRatings } from '/js/traderoute/route-work.js';
 
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
+/** @import { StopRatings } from '/js/traderoute/rating-objects.js' */
 
 /**
  * The routes of a page as it shows them.
@@ -59,12 +63,12 @@ export function readTabRoutes() {
 }
 
 /**
- * Remembers the routes of the tab.
+ * Remembers the routes of the tab, without their combined ratings (REQ-TRADE-125).
  *
  * @param {TabRoutes | null} routes the routes, or null to forget them
  */
 export function keepTabRoutes(routes) {
-    keep(tab, ROUTES_KEY, routes);
+    keep(tab, ROUTES_KEY, routes, withoutRatings);
 }
 
 /**
@@ -83,6 +87,23 @@ export function openOnMap(routes, system) {
 }
 
 /**
+ * Adds the danger of today to the stops of a route, all the map says of the ratings along it.
+ *
+ * @param {Route} route the route
+ * @param {StopRatings} ratings the combined ratings
+ * @returns {Route} the route
+ */
+function withDanger(route, ratings) {
+    return {
+        ...route,
+        stops: route.stops?.map((stop) => ({
+            ...stop,
+            danger: stop.placeId ? (ratings.of(dangerOf(stop.placeId)) ?? undefined) : undefined,
+        })),
+    };
+}
+
+/**
  * The routes of the tab on the map.
  *
  * @implements {OpenRoute}
@@ -98,11 +119,15 @@ export class TabOnMap {
         this.onState = onState;
         this.address = {};
         this.notes = /** @type {ReadNote[]} */ ([]);
+        /** The combined ratings of today, null until they are read. */
+        this.ratings = /** @type {StopRatings | null} */ (null);
+        this.left = false;
     }
 
     /** @returns {Route} the shown route */
     get plan() {
-        return this.kept.routes[this.kept.shown];
+        const route = this.kept.routes[this.kept.shown];
+        return this.ratings ? withDanger(route, this.ratings) : route;
     }
 
     /** @returns {string} what it is called */
@@ -142,9 +167,16 @@ export class TabOnMap {
         this.onState();
     }
 
-    /** Has nothing to read. */
-    load() {}
+    /** Reads the combined ratings of today. Without an answer the map warns of no danger. */
+    async load() {
+        const ratings = await readRatings().catch(() => null);
+        if (ratings === null || this.left) return;
+        this.ratings = ratings;
+        this.onState();
+    }
 
-    /** Has nothing to leave. */
-    leave() {}
+    /** Takes no answer any more. */
+    leave() {
+        this.left = true;
+    }
 }

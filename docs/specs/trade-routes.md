@@ -4842,6 +4842,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   one of the mission, that one still takes its place; only without it does the route view close.
 - A computed or shared route lives in the browser tab: it survives a reload and has no link, so a new
   tab opens the starmap without it. A share code never appears in the map's address (REQ-TRADE-089).
+- The tab keeps that route without its combined ratings (REQ-TRADE-125). The map warns of a dangerous
+  stop by the rating of today, and of none until that rating is read.
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route
   nicht gefunden". This holds for mission routes on the map too, although their API tells `403` from
   `404`: a link may come from anyone, and the map must not confirm that a mission exists.
@@ -4855,6 +4857,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] No address of the map contains a share code (`route-on-map.test.mjs`).
 - [x] A computed or shared route survives a reload of the map and is gone once it is closed
   (`route-on-map.test.mjs`).
+- [x] A computed or shared route on the map warns of danger by the ratings of today, and the tab stores none
+  (`route-ratings-on-map.test.mjs`).
 
 #### REQ-TRADE-194 — A running flight moves on the map and can be stepped there
 

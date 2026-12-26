@@ -192,6 +192,7 @@ export class MapRoute {
         this.drop();
         const fresh = kept.asked === true;
         this.opened = new TabOnMap(kept, () => this.map.render());
+        this.opened.load();
         this.entering = fresh && !placed;
         this.ending = fresh;
         // The page goes on with the measurement of the tab only after it has read its address.

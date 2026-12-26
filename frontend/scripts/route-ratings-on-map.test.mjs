@@ -25,6 +25,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bundleModule } from './flatten-module.mjs';
+import { route, stop, trade } from './route-harness.mjs';
 import { object, open, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
 
 const VIEW = bundleModule('traderoute/starmap-route.js', {
@@ -203,6 +204,58 @@ const MARKETS = trading(
     object('market', 'STATION', [0, 7_000_000, 0], { tradeCount: 1 }),
     object('bazaar', 'STATION', [0, 9_000_000, 0], { tradeCount: 1 }),
 );
+
+/** A storage of a tab that holds a route over the market, as rated when a page computed it. */
+const tabRoute = () => {
+    const danger = aggregate(DANGER, 4.5);
+    const stops = [
+        stop('tdd', [trade('PURCHASE', { availability: aggregate(GOLD, 85) })], {
+            placeId: 'market',
+            danger,
+            bugs: aggregate(BUGS, 2),
+        }),
+        stop('lost', [], { danger }),
+    ];
+    const kept = {
+        routes: [route(stops)],
+        names: ['Best'],
+        shown: 0,
+        name: null,
+        page: '/',
+        asked: true,
+    };
+    return new Map([['starmap_tab_routes', JSON.stringify(kept)]]);
+};
+
+/** The route the map lists. */
+const listed = (page) => page.element('starmap-route-body').markup;
+
+test('the map keeps the routes of the tab without the combined ratings', async () => {
+    const tab = tabRoute();
+    await openMarket({ tab, address: '', readRoute: () => refused(500) });
+    const text = tab.get('starmap_tab_routes');
+    assert.match(text, /Terminal tdd/);
+    assert.doesNotMatch(text, /danger|bugs|availability/);
+});
+
+test('a route of the tab warns of the danger of today, and of none before it is read', async () => {
+    const tab = tabRoute();
+    await openMarket({ tab, address: '', readRoute: () => refused(500) });
+    for (const [ratings, warned] of [
+        [[aggregate(DANGER, 4)], 1],
+        [[aggregate(DANGER, 3)], 0],
+        [[], 0],
+    ]) {
+        const { waiting, read } = answering();
+        const page = await openMarket({ tab, address: '', readRoute: read });
+        assert.match(listed(page), /Terminal tdd/);
+        assert.doesNotMatch(listed(page), /map\.danger/);
+        for (const answer of waiting) answer.resolve({ ...ANSWER, ratings });
+        await page.rest();
+        assert.equal(listed(page).match(/map\.danger/g)?.length ?? 0, warned);
+        assert.doesNotMatch(tab.get('starmap_tab_routes'), /danger/);
+    }
+});
 
 test('a sent report shows at once as the own one', async () => {
     let own = [];
