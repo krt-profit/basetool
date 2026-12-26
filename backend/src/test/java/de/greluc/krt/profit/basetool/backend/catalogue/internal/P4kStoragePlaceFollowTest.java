@@ -869,6 +869,25 @@ class P4kStoragePlaceFollowTest {
   }
 
   @Test
+  void anApply_createsNoPlace_forALinkedCityWithAPlayerStorage() {
+    long places = locationRepository.count();
+    ObjectNode root =
+        P4kStorageRows.withInventories(
+            nodes(lorville(OLD)),
+            P4kStorageRows.inventory(
+                P4kStorageRows.slots(P4kStorageRows.slot(OLD, true, true, false)),
+                P4kStorageRows.redirects()));
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    StarmapObject object = objectRepository.findByP4kUuid(OLD).orElseThrow();
+    assertThat(object.getStorageSlots()).isEqualTo(1);
+    assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(object.getId());
+    assertThat(locationRepository.count()).isEqualTo(places);
+    assertThat(locationRepository.existsById(object.getId())).isFalse();
+  }
+
+  @Test
   void aPlaceWithoutACityOrStation_movesNowhere_andOpensOneCase() {
     UUID placeId = place(null, null);
 
