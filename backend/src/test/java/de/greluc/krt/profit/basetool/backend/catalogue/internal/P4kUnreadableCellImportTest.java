@@ -45,11 +45,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,10 +62,10 @@ import tools.jackson.databind.node.ObjectNode;
  * Whatever cell of a corrected item's rows the export cannot read, an APPLY loses and moves nothing
  * (REQ-P4K-092): each stored value stays, or is the one a correction gives it, and a correction
  * whose value is not stored has opened its case. One export holds a corrected copy of {@link
- * P4kCellSpecimen} per cell of the datasets a correction reaches; of the cells the reader makes the
- * same item of, one. A cell that joins a row to its record leaves a part of the catalogue
- * incomplete, of which a run removes nothing, so these cells have an export of their own. Items
- * without a correction are the matter of {@link P4kGeneratedFaultImportTest}.
+ * P4kCellSpecimen} for each of up to {@link #CELLS} cells of the datasets a correction reaches; of
+ * the cells the reader makes the same item of, one. A cell that joins a row to its record leaves a
+ * part of the catalogue incomplete, of which a run removes nothing, so these cells have an export
+ * of their own. Items without a correction are the matter of {@link P4kGeneratedFaultImportTest}.
  */
 @SpringBootTest
 @Transactional
@@ -109,6 +111,9 @@ class P4kUnreadableCellImportTest {
               "defaultMounts.vehicles",
               1,
               "{\"vehicleGuid\":\"db599a7a-7d25-4045-b770-c0c0ab3538e6\",\"editable\":9,\"fixed\":3}"));
+
+  /** How many cells an export breaks; an import takes much longer the more it cannot correct. */
+  private static final int CELLS = 50;
 
   /** How many differences a failure shows. */
   private static final int SHOWN = 60;
@@ -168,12 +173,14 @@ class P4kUnreadableCellImportTest {
    * one with the corrections again; the last tells what each correction may change.
    *
    * @param joining whether the cells are those that join a row to its record
+   * @param cells the cells
    */
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void anUnreadableCellOfACorrectedItem_losesAndMovesNoStoredValue(boolean joining) {
+  @ParameterizedTest(name = "{index} joining = {0}")
+  @MethodSource("cells")
+  void anUnreadableCellOfACorrectedItem_losesAndMovesNoStoredValue(
+      boolean joining, @NotNull List<Cell> cells) {
     P4kCellSpecimen specimen = new P4kCellSpecimen();
-    final List<Copy> copies = copies(readDifferently(specimen, joining));
+    final List<Copy> copies = copies(cells);
     final byte[] readable = export(specimen, copies, false);
     final byte[] broken = export(specimen, copies, true);
     assertThat(completeness(broken).equals(completeness(readable))).isNotEqualTo(joining);
@@ -229,6 +236,23 @@ class P4kUnreadableCellImportTest {
     assertThat(repeated)
         .filteredOn(line -> line.startsWith("CORRECTED"))
         .isEqualTo(applied.stream().filter(line -> line.startsWith("CORRECTED")).toList());
+  }
+
+  /**
+   * Shares the cells out among exports.
+   *
+   * @return per export whether its cells join a row to its record, and the cells
+   */
+  @NotNull
+  static Stream<Arguments> cells() {
+    P4kCellSpecimen specimen = new P4kCellSpecimen();
+    return Stream.of(false, true)
+        .flatMap(joining -> {
+          List<Cell> cells = readDifferently(specimen, joining);
+          return IntStream.iterate(0, from -> from < cells.size(), from -> from + CELLS)
+              .mapToObj(from -> cells.subList(from, Math.min(from + CELLS, cells.size())))
+              .map(part -> Arguments.of(joining, part));
+        });
   }
 
   @NotNull
