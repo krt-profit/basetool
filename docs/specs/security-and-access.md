@@ -4978,7 +4978,9 @@ unit, a moved parent unit or a changed permission set of a role stays without ef
 Keycloak session**. A fresh login always misses, because it opens a new session, so
 re-authentication picks up new authorities at once. A role assigned or withdrawn in the Basetool, a
 deletion and a departure do not wait for it: each evicts every entry of the member at its commit, so
-it bites on the member's next request (REQ-SEC-088). A refreshed token whose **claims** changed — a
+it bites on the member's next request (REQ-SEC-088). An account removed from Keycloak keeps its stored
+roles, so for it the limit is the lifetime of the last access token (300 s). A refreshed token whose
+**claims** changed — a
 renamed account, a new e-mail address — also misses: every claim except `iat`, `exp`, `nbf` and
 `jti` is hashed into the key. An approval does not wait for the TTL either: the pending-approval
 verdict (`ROLE_PENDING_APPROVAL`) is **never cached**, so the first request after an admin approves
@@ -7223,7 +7225,8 @@ says how the realm role `Admin` is kept in step with the Basetool's `Admin`.
 - [x] A role assigned in the Basetool applies on the member's next request of the same session.
 - [x] A withdrawn role, a deletion and a departure take effect at the commit, at an announcement and
   during a slow call to Keycloak alike (`RightsAtTheCommitTest`), and an assembly under way leaves
-  nothing old to read (`MemberAuthoritiesCacheTest`).
+  nothing old to read (`MemberAuthoritiesCacheTest`). An account removed from Keycloak is bounded by
+  its last access token instead (REQ-SEC-056).
 - [x] Approving a registration grants KRT Member.
 - [x] An account merge moves the source's roles onto the target and bumps both role-set counters
   (`UserAccountMergeEndStateTest`).
