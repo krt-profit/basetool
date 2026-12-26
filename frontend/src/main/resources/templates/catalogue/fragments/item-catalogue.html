@@ -16,7 +16,7 @@
            th:text="#{catalogue.item.availableAt.unknown}">Unknown: no shop list of the game names this item.</p>
         <ul th:unless="${#lists.isEmpty(details.availableAt)}">
             <li th:each="shop : ${details.availableAt}" data-testid="item-available-at-shop">
-                <span class="cell-title" th:text="${shop.shopName()}"></span>
+                <span class="cell-title" th:text="${shop.name}"></span>
                 <span class="cell-sub" th:text="${shop.placeName(#locale) ?: shop.starSystem}"></span>
             </li>
         </ul>

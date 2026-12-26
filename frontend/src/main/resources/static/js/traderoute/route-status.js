@@ -27,6 +27,7 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 /** @import { JobRefusal, RouteJob } from '/js/traderoute/route-job.js' */
 
 const MILLIS_PER_SECOND = 1_000;
+const PERCENT = 100;
 
 /** The refusal of a full slot for long searches. */
 const LONG_SLOT_FULL = 'TRADE_ROUTE_LONG_SLOT_FULL';
@@ -71,6 +72,17 @@ function phase({ kind, result, improvements = 0 }) {
 }
 
 /**
+ * Tells how much of the time is used.
+ *
+ * @param {number} seconds the seconds so far
+ * @param {number} deadline the most seconds
+ * @returns {number} the share in percent
+ */
+function share(seconds, deadline) {
+    return deadline > 0 ? (seconds / deadline) * PERCENT : 0;
+}
+
+/**
  * Renders a running or waiting job.
  *
  * @param {RouteJob} job the job
@@ -90,9 +102,9 @@ function open(job, long, now) {
     const seconds = Math.min(Math.floor(secondsOf(job, now)), deadlineSeconds);
     return krtHtml`<span class="krt-spinner" aria-hidden="true"></span><span>${phase(job)}${
         long ? ` · ${routeText('status.long', request?.maxStops ?? 0)}` : ''
-    }</span><progress class="route-progress" max="${deadlineSeconds}" value="${seconds}" aria-label="${routeText(
+    }</span><div class="meter route-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${deadlineSeconds}" aria-valuenow="${seconds}" aria-label="${routeText(
         'status.progress',
-    )}"></progress><span class="text-muted" aria-hidden="true">${seconds} s / ${deadlineSeconds} s</span>${
+    )}"><i data-krtm-width="${share(seconds, deadlineSeconds)}"></i></div><span class="text-muted" aria-hidden="true">${seconds} s / ${deadlineSeconds} s</span>${
         improvements > 0
             ? krtHtml`<span class="text-muted">${countText('status.improvements', improvements)}</span>`
             : ''

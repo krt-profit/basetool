@@ -21,7 +21,13 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { candidateList } from '/js/traderoute/route-candidates.js';
-import { duration, money, rate, SECONDS_PER_MINUTE } from '/js/traderoute/route-format.js';
+import {
+    duration,
+    estimatedDuration,
+    estimatedRate,
+    money,
+    SECONDS_PER_MINUTE,
+} from '/js/traderoute/route-format.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { refusalStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
@@ -163,7 +169,10 @@ export class CandidatePanel {
     press(event) {
         const button = /** @type {Element} */ (event.target).closest('button');
         const { routeKey, routeHold } = button?.dataset ?? {};
-        if (button?.hasAttribute('data-route-retry') && this.asked) this.show(this.asked);
+        if (button?.hasAttribute('data-route-retry') && this.asked) {
+            this.show(this.asked);
+            this.root.focus();
+        }
         if (routeKey === undefined && routeHold === undefined) return;
         if (routeKey !== undefined) this.chosen.key = /** @type {RankKey} */ (routeKey);
         if (routeHold !== undefined) this.chosen.hold = routeHold === 'true';
@@ -182,6 +191,12 @@ export class CandidatePanel {
         } catch (_ignored) {
             return;
         }
+    }
+
+    /** @returns {string | null} the end terminal the new stop comes right before, or null for none */
+    target() {
+        const { appended, request } = this.asked ?? {};
+        return (appended && this.choices.terminal(request?.endTerminalId)?.name) || null;
     }
 
     /** @returns {string | null} why only one ranking is there, or null for two or an inserted stop */
@@ -207,7 +222,7 @@ export class CandidatePanel {
             return routeText(
                 'candidate.limit',
                 duration(timeLimitMinutes * SECONDS_PER_MINUTE),
-                duration(seconds),
+                estimatedDuration(seconds),
             );
         }
         if (objective === 'FASTEST' && typeof minimumProfit === 'number') {
@@ -241,9 +256,9 @@ export class CandidatePanel {
             this.root,
             krtHtml`${
                 now
-                    ? krtHtml`<p>${routeText('candidate.now')}: <strong>${money(now.profit)}</strong> · ${duration(
+                    ? krtHtml`<p>${routeText('candidate.now')}: <strong>${money(now.profit)}</strong> · ${estimatedDuration(
                           now.seconds,
-                      )} · ${rate(now.profitPerHour)} · ${countText('stops', asked.stops)}</p>`
+                      )} · ${estimatedRate(now.profitPerHour)} · ${countText('stops', asked.stops)}</p>`
                     : ''
             }${
                 twoKeys
@@ -280,6 +295,7 @@ export class CandidatePanel {
                           taken: asked.taken,
                           verb: asked.verb,
                           holding: this.holds(),
+                          target: this.target(),
                       })
                     : ''
             }`,

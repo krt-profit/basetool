@@ -542,7 +542,7 @@ await test("a manufacturer's visibility toggle writes through the seam and re-re
     const [write] = p.writes;
     assert.equal(write.method, 'POST');
     assert.equal(write.url, '/ship-data/manufacturers/aegis-id/visibility?hidden=true');
-    assert.equal(write.submitter, form.querySelector('button'));
+    assert.ok(write.submitter === form.querySelector('button'));
     assert.equal(write.toast, false, 'the page toasts the saved toggle itself');
     assert.equal(write.errorMessage, 'toggle error');
     assert.equal(write.conflict.title, 'conflict');

@@ -24,6 +24,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
+import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -95,6 +96,7 @@ function pageOf(source) {
  * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a ship type
+ * @property {() => void} openRequest shows the request where the page collapsed it
  * @property {(draft: RouteDraft) => void} keepForm remembers the last values the member gave the form
  *     for a route of their own
  * @property {(work: RouteWork) => void} keepWork remembers the working state of the tab
@@ -132,6 +134,7 @@ export class RoutePlanner {
         this.ports = ports;
         this.choices = choices;
         this.locked = false;
+        this.alone = oneAtATime();
         this.editor = new RouteEditor(work, choices, {
             fetch: ports.fetch,
             later: (run, delay) => window.setTimeout(run, delay),
@@ -155,7 +158,7 @@ export class RoutePlanner {
         this.view = new RouteView(parts, choices, work, {
             fetch: ports.fetch,
             keepWork: ports.keepWork,
-            buttons: plannerButtons,
+            buttons: (shown) => plannerButtons(shown, choices.limits.searchStops),
             onAction: (action) => this.act(action),
             follow: ports.follow,
             ratings: ports.ratings,
@@ -169,6 +172,7 @@ export class RoutePlanner {
         this.form = new RouteForm(parts.form, choices, work.draft, {
             readDrives: ports.readDrives,
             onChange: (draft) => this.takeDraft(draft),
+            reveal: ports.openRequest,
         });
         this.begin = new StartScreen(parts.begin, this.editor, {
             fetch: ports.fetch,
@@ -269,10 +273,11 @@ export class RoutePlanner {
      */
     act(action) {
         if (action === 'save') this.save();
-        if (action === 'update') this.update();
+        if (action === 'update') void this.alone(() => this.update());
         if (action === 'share') this.ports.share(this.view);
         if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
+        if (action === 'optimise') this.editor.act(action);
     }
 
     /**
@@ -376,19 +381,24 @@ export class RoutePlanner {
         this.takeDraft(draft);
     }
 
-    /** Searches routes for the request of the form. */
+    /**
+     * Searches routes for the request of the form.
+     *
+     * @returns {Promise<boolean>} whether the search runs
+     */
     async search() {
-        if (this.showGap() || !(await this.mayDiscard())) return;
-        await this.find(structuredClone(this.work.draft));
+        if (this.showGap() || !(await this.mayDiscard())) return false;
+        return this.find(structuredClone(this.work.draft));
     }
 
     /**
      * Searches routes. What they answer is no stored route any more.
      *
      * @param {RouteDraft} asked the request
+     * @returns {Promise<boolean>} whether the search runs
      */
     async find(asked) {
-        await this.view.ask('search', asked, () => {
+        return this.view.ask('search', asked, () => {
             this.work.asked = asked;
             this.work.source = null;
             this.renderSource();
@@ -407,30 +417,34 @@ export class RoutePlanner {
     /**
      * Starts a route the member builds stop by stop (REQ-TRADE-068). With an end terminal the start
      * and the end are the first route.
+     *
+     * @returns {Promise<boolean>} whether the route is started
      */
     async build() {
         const { work } = this;
         const { startTerminalId } = work.draft;
         if (!startTerminalId) {
             this.form.askForStart(routeText('missing.start'));
-            return;
+            return false;
         }
-        if (this.showGap(['terminals']) || !(await this.mayDiscard(true))) return;
+        if (this.showGap(['terminals']) || !(await this.mayDiscard(true))) return false;
         const built = structuredClone(work.draft);
         if (built.endTerminalId) {
-            await this.connect(built);
-            return;
+            return this.connect(built);
         }
         this.view.jobs.leave();
         this.editor.leave();
         startBuilding(work, built);
         this.showBuilt();
+        this.begin.focus();
+        return true;
     }
 
     /**
      * Makes the first route of a build from its start and its end.
      *
      * @param {RouteDraft} built the request with both terminals
+     * @returns {Promise<boolean>} whether its job runs
      */
     async connect(built) {
         const { startTerminalId, endTerminalId } = built;
@@ -439,9 +453,10 @@ export class RoutePlanner {
             pinned: true,
         }));
         const edit = { request: built, stops };
-        if (!(await this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }))) return;
+        if (!(await this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }))) return false;
         Object.assign(this.work, { asked: built, built, source: null });
         this.showBuilt();
+        return true;
     }
 
     /** Shows the working state of a route the member builds. */

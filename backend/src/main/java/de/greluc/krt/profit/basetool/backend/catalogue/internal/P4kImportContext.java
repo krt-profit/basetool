@@ -45,6 +45,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
@@ -70,8 +71,10 @@ public final class P4kImportContext {
   /** Whether unmatched playable items and ships are created (REQ-P4K-009). */
   @Getter private final boolean createItemsAndShips;
 
-  /** Whether the admin lets the run remove more than the mass guard allows (REQ-P4K-012). */
-  @Getter private final boolean overrideMassGuard;
+  /** What the run's removals are measured against, and which of them the admin released. */
+  @Getter(AccessLevel.PACKAGE)
+  @Setter(AccessLevel.PACKAGE)
+  private P4kMassGuard massGuard = P4kMassGuard.idle();
 
   /** The admin categories the APPLY deleted once no material referenced them (REQ-P4K-025). */
   @Getter @Setter private int adminCategoriesRetired;
@@ -216,7 +219,6 @@ public final class P4kImportContext {
     this.now = now;
     this.runId = runId;
     this.createItemsAndShips = choices.createItemsAndShips();
-    this.overrideMassGuard = choices.overrideMassGuard();
     this.report = new P4kImportReport(adminClosed);
     indexRepeated(P4kKind.ITEM, catalogue.items());
     indexRepeated(P4kKind.SHIP, catalogue.ships());
@@ -362,6 +364,16 @@ public final class P4kImportContext {
    */
   boolean hasMoved(@NotNull P4kKind kind, @NotNull UUID rowId) {
     return moved.getOrDefault(kind, Set.of()).contains(rowId);
+  }
+
+  /**
+   * Counts the rows that took another record over in this run.
+   *
+   * @param kind the kind
+   * @return their number
+   */
+  int movedRows(@NotNull P4kKind kind) {
+    return moved.getOrDefault(kind, Set.of()).size();
   }
 
   /**

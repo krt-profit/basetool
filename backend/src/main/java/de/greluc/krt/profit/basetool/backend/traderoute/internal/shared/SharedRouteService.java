@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,6 +45,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -72,6 +74,12 @@ public class SharedRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   public long countOf(@NotNull UUID memberId) {
     return routes.countByUserId(memberId);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockOf(@NotNull Collection<UUID> memberIds) {
+    routes.lockAllOf(memberIds);
   }
 
   /**

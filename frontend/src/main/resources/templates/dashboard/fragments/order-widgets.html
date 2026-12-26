@@ -58,11 +58,12 @@
 
 <div th:fragment="refineryReady" data-widget-content data-testid="dashboard-refinery-ready">
     <ul th:if="${not #lists.isEmpty(readyOrders)}" class="dash-links">
-        <li th:each="order : ${readyOrders}">
+        <li th:each="order : ${readyOrders}" class="dash-place">
             <a class="dash-link" data-testid="dashboard-refinery-ready-row" th:href="@{/refinery-orders/{id}(id=${order.id()})}">
                 <span class="cell-title" th:text="${order.location() != null ? order.location().name() : '—'}">ARC-L1</span>
                 <span class="cell-sub" th:text="${order.owner() != null ? order.owner().effectiveName() : '—'}">greluc</span>
             </a>
+            <th:block th:replace="~{starmap/fragments/place-map :: symbol(${order.location()?.id()}, ${order.location()?.name()}, 'stock')}"></th:block>
         </li>
     </ul>
     <p th:if="${#lists.isEmpty(readyOrders)}" class="home-notifs__empty" data-testid="dashboard-refinery-ready-empty"

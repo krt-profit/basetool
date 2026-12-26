@@ -161,6 +161,12 @@ public enum LiveSyncTopicClass {
   /** An org unit's route list, keyed by the unit's id (REQ-TRADE-184). */
   TRADE_ROUTES_UNIT("traderoutes-unit", true, "traderoutes_unit"),
 
+  /**
+   * Global room of all units' route lists for readers of every unit; the backend pokes {@code list}
+   * and names no unit (REQ-TRADE-184).
+   */
+  TRADE_ROUTES_UNITS("traderoutes-units", false, "traderoutes_units"),
+
   /** Global route-data room; the backend pokes {@code data} for a new data version. */
   TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data");
 
@@ -262,7 +268,7 @@ public enum LiveSyncTopicClass {
       case ADMIN_DASHBOARD -> ADMIN_DASHBOARD_SECTIONS;
       case PATCH_CHANGE -> Set.of("history");
       case TRADE_ROUTES_OWN -> TRADE_ROUTES_OWN_SECTIONS;
-      case TRADE_ROUTES_UNIT -> Set.of("list");
+      case TRADE_ROUTES_UNIT, TRADE_ROUTES_UNITS -> Set.of("list");
       case TRADE_ROUTES_DATA -> Set.of("data");
     };
   }

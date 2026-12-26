@@ -139,9 +139,9 @@ Both open the alternatives of the editing section.
 **Acceptance**
 
 - [x] Each data case marks the stop; a lower stock shows the remaining quantity instead.
-- [ ] A member's mark appears only on that member's route.
+- [x] A member's mark appears only on that member's route.
 
-**Enforced by:** `RouteDeviationsTest`
+**Enforced by:** `RouteDeviationsTest`; **(the mark):** `RouteReplanTest`, `RouteJobsTest`, `SavedRouteServiceTest`
 
 #### REQ-TRADE-007 — The data basis is the current stock, without restock
 
@@ -162,7 +162,7 @@ the recheck runs on the member's click.
 
 **Acceptance**
 
-- [ ] A price sync during an open route shows the hint without changing the route.
+- [x] A price sync during an open route shows the hint without changing the route.
 
 A result carries when the last successful price sync of its data finished (`dataAt`). It is read with
 the data from the recorded sync runs, so it is never later than the prices, the same on every
@@ -351,14 +351,20 @@ a row cost their loading only, no second overhead.
   at an elevator or by auto-load an estimate, not one at a loading dock.
 - A route with an unknown leg has an unknown duration: the time objectives skip it, maximum profit
   without a time limit shows it with "time unknown". Estimated routes compete normally.
-- A route shows the game version of its drive data.
+- A route shows the game version of its drive data: the patch version of the latest applied import of
+  the game files (REQ-P4K-005), kept with the drive in every stored and copied route. Another
+  version alone makes no drive another one. A reader who may not see a drive (REQ-TRADE-104) sees no
+  version for it.
 
 **Acceptance**
 
 - [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
+- [x] A route names the game version of its drive data, and a new version with the same values
+  changes no fleet.
 
 **Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
-loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
+loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the version):**
+`EffectiveShipDrivesTest`, `FleetBoardsTest`, `:frontend:testRouteResultJs`
 
 ### Ships
 
@@ -1207,9 +1213,11 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] A reload restores the working state with its history; another browser tab starts without it.
-- [ ] A new search with an edited tab asks first and then discards all edits.
+- [x] A reload restores the working state with its history; another browser tab starts without it.
+- [x] A new search with an edited tab asks first and then discards all edits.
 - [ ] No request reaches the server for a working state before save, share or flight start.
+
+**Enforced by:** `:frontend:testRouteRequestJs`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-049 — Every change is an edit step with undo, redo and restore
 
@@ -1329,7 +1337,7 @@ need the plan itself, so they wait until the route is planned anew.
 
 **Acceptance**
 
-- [ ] The two keys return their own top 10; the dialog opens on "Mit Weiterflug".
+- [x] The two keys return their own top 10; the dialog opens on "Mit Weiterflug".
 - [x] A round trip, an end terminal and the append that fills the route limit show one key with
   its hint.
 - [x] Under a time limit a candidate over it ranks last and is marked.
@@ -1344,7 +1352,10 @@ need the plan itself, so they wait until the route is planned anew.
   lohnender Weiterflug"), Δ Gewinn, Δ Dauer, aUEC/h (Gewinn where the rank value is already aUEC/h),
   danger and bugs as means ("?" below the minimum count), "Anhängen" and an expand toggle.
 - Marks: erzwungen, verletzt Filter, über Zeitlimit, erreicht Mindestgewinn, "Preis veraltet · n
-  Tage" or "Preis abgelaufen", "Verfügbarkeit n % · Ware" below 75 %.
+  Tage" with the age of the oldest stale price, "Preis abgelaufen", "Verfügbarkeit n % · Ware" below
+  75 %, with "wenige Meldungen" below the minimum count. An expired price never enters a route
+  (REQ-TRADE-004), so "Preis abgelaufen" stands at a missing forced terminal whose every price is
+  expired.
 - Expanded:
   - **"Verkauft hier":** each commodity from the hold the plan sells there, with SCU, price,
     revenue, "Nachfrage unbekannt" and availability;
@@ -1358,7 +1369,12 @@ need the plan itself, so they wait until the route is planned anew.
 
 **Acceptance**
 
-- [ ] The onward hop is marked as an estimate; the reasons match the cargo plan the choice yields.
+- [x] The onward hop is marked as an estimate; the reasons match the cargo plan the choice yields.
+- [x] An outdated price names its days, an availability below 75 % its commodity, and a forced
+  terminal with nothing but expired prices says so.
+
+**Enforced by:** `RouteChoicesTest`, `:frontend:testRouteCandidatesJs`,
+`:frontend:testRouteAddStopJs`
 
 #### REQ-TRADE-056 — Appending holds the earlier cargo by default
 
@@ -1406,9 +1422,9 @@ need the plan itself, so they wait until the route is planned anew.
 - [ ] Moving an open stop of a flight away and back yields the cargo planned before, also with cargo
   aboard.
   *`FlightEditTest`, `FlightEditApplyTest`.*
-- [ ] A path whose sale precedes its purchase is struck through, never re-planned silently.
+- [x] A path whose sale precedes its purchase is struck through, never re-planned silently.
 
-**Enforced by:** `RouteReplanTest`
+**Enforced by:** `RouteReplanTest`, `:frontend:testRouteEditorJs`
 
 #### REQ-TRADE-058 — Pinned stops hold while "Rest optimieren" searches the others
 
@@ -1426,9 +1442,10 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] Fixed stops keep their positions in the result.
-- [ ] On a route longer than the search limit the action is disabled with its hint.
+- [x] On a route longer than the search limit the action is disabled with its hint.
 
-**Enforced by:** `RouteSearchTest`, `SearchQualityTest`, `RouteChoicesTest`
+**Enforced by:** `RouteSearchTest`, `SearchQualityTest`, `RouteChoicesTest`, `:frontend:testRouteEditorJs`,
+`:frontend:testRouteSourceJs`
 
 #### REQ-TRADE-059 — Sold-out and no-demand marks take the missing quantity out of the plan
 
@@ -1448,9 +1465,10 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] A mark with remaining quantity 0 removes the line and every sale that depended on it.
-- [ ] No availability report is sent without the click; a saved route carries no mark.
+- [x] No availability report is sent without the click; a saved route carries no mark.
 
-**Enforced by:** `MarkedOffersTest`, `RouteReplanTest`
+**Enforced by:** `MarkedOffersTest`, `RouteReplanTest`, `SavedRouteServiceTest`,
+`:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-060 — A mark offers alternative commodities or other buyers
 
@@ -1484,7 +1502,10 @@ need the plan itself, so they wait until the route is planned anew.
 
 **Acceptance**
 
-- [ ] A missing forced terminal heads the list and the route warns until it is inserted.
+- [x] A missing forced terminal heads the list and the route warns until it is inserted.
+
+**Enforced by:** `RouteChoicesTest`, `RouteDescriberTest`, `:frontend:testRouteCandidatesJs`,
+`:frontend:testRouteResultJs`
 
 #### REQ-TRADE-062 — Changing the request beside a result offers a new search or a cargo re-plan
 
@@ -1537,9 +1558,10 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] No edit yields a route above the route limit; the controls are disabled at it.
-- [ ] The confirmation names n when the shown route is longer.
+- [x] The confirmation names n when the shown route is longer.
 
-**Enforced by:** `:frontend:testRouteStopsJs`, `:frontend:testRouteAddStopJs`
+**Enforced by:** `:frontend:testRouteStopsJs`, `:frontend:testRouteAddStopJs`,
+`:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-065 — A convoy edit re-plans every ship's share
 
@@ -1753,9 +1775,11 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   the actions CTA "Speichern" (then "Gespeichert"), outline "Losfliegen", ghost "Teilen", ghost "Für
   Einheit". Their dialogs and pages are in the saved, shared, unit-route and flight sections.
 - Six key-figure tiles: Gewinn (with revenue), Pro Stunde, Dauer (with "n Stopps" and round trip),
-  Kapital nötig (peak outlay), Bestand reicht ~n× (with planned runs), Datenstand (age of the oldest
-  price, "ältester Preis veraltet"). The objective's tile is accented; "≈" prefixes an estimated
-  value. On phones two tiles per row.
+  Kapital nötig (peak outlay), Bestand reicht ~n× (with planned runs), Ältester Preis (its age, with
+  "veraltet" when it is stale; the status line above names the time of the last price sync as
+  Datenstand). The objective's tile is accented; "≈" prefixes every duration and every rate of a
+  route, here as in the mission tab, on the operation and in the lists of routes. On phones two tiles
+  per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
   the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
   estimated duration with its reasons, active marks, missing forced terminals, and the deadline or
@@ -1883,9 +1907,10 @@ routes page and route pages below.
 - [x] The 51st save is refused and stores nothing.
 - [x] A name over 80 or a note over 500 characters is refused.
 - [x] A hit of the person search in a note carries no excerpt.
-- [ ] A deleted saved route's shares still open.
+- [x] A deleted saved route's shares still open.
 
-**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`, `SavedRouteMentionTest`
+**Enforced by:** `SavedRouteServiceTest`, `SavedRoutesControllerTest`, `SavedRouteMentionTest`,
+`SharedRouteServiceTest`
 
 #### REQ-TRADE-082 — A saved route locks its label and its content apart
 
@@ -2015,7 +2040,8 @@ routes page and route pages below.
   refreshes the snapshot shares no computation with one that does not, such as an opening with other
   ships.
 - Opening also sets "Zuletzt geöffnet" and stores how much of the route still stood, for the marker
-  of the list (REQ-TRADE-107).
+  of the list (REQ-TRADE-107). Its answer carries the content version the open read, even when the
+  content changed meanwhile, so a later update meets the conflict (REQ-TRADE-106).
 - Edits after opening enter the saved route only through "Gespeicherte Route aktualisieren" or "Als
   neue speichern" (REQ-TRADE-106).
 
@@ -2207,8 +2233,8 @@ Recorded in
 - Visible to the members of that unit and, by the downward cascade, to the leadership above it
   (REQ-ORG-015, REQ-ORG-016), under the pin rule (REQ-ORG-032). There is no organisation-wide
   switch: beyond its unit, a route travels as a share.
-- The list shows the routes of the units the caller reads; an active unit narrows it to that unit
-  and the units below it (REQ-ORG-032).
+- The list shows the routes of the units the caller reads; an active unit narrows it to exactly that
+  unit (REQ-ORG-032).
 
 **Acceptance**
 
@@ -2240,12 +2266,15 @@ Recorded in
   stop overheads and convoy surcharges, and marks the deviations against the stored snapshot.
 - Nothing is written back: the snapshot changes only through "Einheitsroute aktualisieren" by
   someone who may manage the entry (REQ-TRADE-106).
+- The version the answer carries is never newer than the content the job computes, so an update
+  cannot overwrite a change the opener did not see.
 
 **Acceptance**
 
 - [x] Opening a unit route changes neither its content nor its counters.
+- [x] A change during the opening never gives the old content the new version.
 
-**Enforced by:** `UnitRoutesControllerTest`
+**Enforced by:** `UnitRoutesControllerTest`, `UnitRouteOpeningTest`
 
 ### Mission routes
 
@@ -2282,13 +2311,17 @@ Recorded in
   reordering echo it.
 - Editing one route's label or content collides neither with a reorder nor with another route's
   edit.
+- A reorder and a removal lock every route of the mission, ordered by id, after the order's counter
+  and before they write a position. An edit locks its own route only, so the two wait for each other
+  and never in a circle.
 
 **Acceptance**
 
 - [x] A reorder and a concurrent content update of one route both succeed.
+- [x] A removal and a concurrent content update of another route both succeed.
 - [x] Of two concurrent reorders, one answers `409`.
 
-**Enforced by:** `MissionRoutesControllerTest`
+**Enforced by:** `MissionRoutesControllerTest`, `RouteLockOrderIntegrationTest`
 
 #### REQ-TRADE-099 — The route fleet fills a mission route's ship list
 
@@ -2326,33 +2359,43 @@ Recorded in
   against the stored one: price change, sold out, ship swapped, mission unit gone. Nothing is
   written.
 - A mission manager adopts the recomputation with "Route aktualisieren"; other readers see that a
-  manager decides.
+  manager decides. The adoption echoes the content version the recomputation started from. When the
+  plan changed since, the page offers to compute it anew instead.
+- A manager's unsaved fleet choice survives a change by somebody else: the page says that the plan
+  changed, and the choice is used only after the manager has discarded it and chosen on the new plan.
+- A recomputation whose stored fleet has no unit left is refused with `409`
+  `TRADE_ROUTE_FLEET_CHANGED` and leaves the plan; the manager chooses a new fleet.
 - Every change of the stored plan (an adopted recomputation, a fleet or stop-time change, an adopted
   fleet search, a write-back from the planner) sends the "Routenplan geändert" notice through
-  `MissionNotices` to the registered participants of the fleet's units (the hangar-ship owners and
-  the crew), on the pattern of `HANGAR_SHIP_ASSIGNED` (REQ-HANGAR-005). Guests without an account
-  get none. The notice type is REQ-TRADE-176.
+  `MissionNotices` to the registered participants of the units of the old and the new fleet together
+  (the hangar-ship owners and the crew), on the pattern of `HANGAR_SHIP_ASSIGNED` (REQ-HANGAR-005).
+  Guests without an account get none. The notice type is REQ-TRADE-176.
 
 **Acceptance**
 
 - [x] Opening a mission route never changes its stored plan.
 - [x] Adopting stores the recomputed plan and notifies each registered fleet participant once.
+- [x] A recomputation started on an older plan is computed anew and never overwrites the newer plan.
+- [x] A recomputation for a fleet without any unit left is refused and changes nothing.
 
-**Enforced by:** `MissionRoutesControllerTest`
+**Enforced by:** `MissionRoutesControllerTest`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-101 — A mission manager searches routes for the fleet
 
 - "Für die Flotte optimieren" runs the full route search with the fleet as the ship list and the
   mission route's request (filters, objective, lists), for an existing route, pinned stops allowed,
-  or for a new one.
+  or for a new one. The stops of the stored route can be fixed beside the fleet; with a fixed stop
+  the search works as in REQ-TRADE-058, without one the whole route is searched anew.
 - The result replaces the stored plan only when the manager adopts it ("In den Einsatz
   übernehmen"); the notice of REQ-TRADE-100 follows.
 
 **Acceptance**
 
 - [x] A fleet search changes nothing stored until it is adopted.
+- [x] A fleet search keeps the fixed stops of the stored route at their positions.
 
-**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteChoicesTest`,
+`:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-102 — Crew-board changes mark the fleet changed and recompute nothing
 
@@ -2523,8 +2566,8 @@ in both message bundles. Phone means up to 768 px.
 #### REQ-TRADE-110 — An opened route's actions follow its source
 
 - **Saved:** CTA Losfliegen, Teilen, Für Einheit, "Mit diesen Einstellungen neu suchen" and "Mit
-  festen Stopps optimieren"; after an edit CTA "Gespeicherte Route aktualisieren" and "Als neue
-  speichern".
+  festen Stopps optimieren", which works like "Rest optimieren" (REQ-TRADE-058) and is disabled for
+  the same reasons; after an edit CTA "Gespeicherte Route aktualisieren" and "Als neue speichern".
 - **Unit:** CTA Losfliegen, "Als meine Route speichern", "Mit meinem Schiff berechnen", "Im Planer
   bearbeiten" and Teilen; after an edit CTA "Einheitsroute aktualisieren" for whoever may manage the
   entry, "Als neue Einheitsroute speichern" and "Als meine Route speichern" for everyone.
@@ -2782,6 +2825,9 @@ spec).
   proportion to the reports' weights.
 - Availability maps "wie angezeigt oder mehr" to 100, "weniger" to 50 and "nichts da" to 0; its
   aggregate is the **reliability** in percent.
+- A merge of two accounts keeps one report per object, scale and day. When a member reports an object
+  in the moment their account is merged, the database can refuse one of the two with `409`
+  (`PESSIMISTIC_LOCK`) and rolls it back whole; it can be repeated. There is no automatic retry.
 
 **Acceptance**
 
@@ -2800,9 +2846,9 @@ spec).
 
 **Acceptance**
 
-- [ ] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
+- [x] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
 
-**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`
+**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`, `:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
@@ -2871,8 +2917,14 @@ spec).
   body · system, armistice, monitored). A card "Gefahr am Ort": the aggregate, "Gefahr melden", the
   member's last report and the distribution as bars. A card per commodity terminal: its bug
   aggregate, "Bugs melden", the distribution, and per commodity and side the reliability with
-  "wenige Meldungen", the stacked bar, members, age and "Melden"; "Verfügbarkeit melden". Admins get
-  "Zurücksetzen" per object and scale (REQ-TRADE-120).
+  "wenige Meldungen", the stacked bar, members, age and "Melden"; "Verfügbarkeit melden". Every
+  commodity and side the terminal trades has its line. The lines that carry a report, the member's
+  own included, stand in the card; the others stand in a closed fold "Alle Waren (n)", n being all
+  lines of the terminal. A terminal without a report says so above the fold. "Verfügbarkeit melden"
+  stands outside the fold and offers every commodity and side. Admins get "Zurücksetzen" per object
+  and scale (REQ-TRADE-120).
+- **Fold:** an open fold stays open when new data swaps the page in place, and the focus stays at
+  its line. A line the member reports moves out of the fold and takes the focus with it.
 - **Meine Meldungen:** the list of REQ-TRADE-119 with "Löschen" per row.
 - A new data version swaps the aggregates in place; the page does not reload.
 
@@ -2880,8 +2932,12 @@ spec).
 
 - [x] Sorting by danger puts places without a counting report last.
 - [x] A report from the place page shows at once as "deine Meldung" without a reload.
+- [x] A terminal's card lists every commodity side it trades, each with "Melden".
+- [x] A line without a report stands in the fold, whose count names every line of the terminal; with
+  a report it stands outside, and an open fold and the focus survive the change.
 
-**Enforced by:** `:frontend:testRouteRatingsJs`, `TradeRoutePageRenderTest`
+**Enforced by:** `:frontend:testRouteRatingsJs`, `:frontend:testRouteListPagesJs`,
+`TradeRoutePageRenderTest`
 
 #### REQ-TRADE-130 — The report dialog offers the scales of what is reported
 
@@ -2896,9 +2952,9 @@ spec).
 **Acceptance**
 
 - [x] "Stopp bewerten" with two scales filled sends two reports.
-- [ ] Setting a mark sends nothing until the member clicks the offer.
+- [x] Setting a mark sends nothing until the member clicks the offer.
 
-**Enforced by:** `:frontend:testRouteRatingsJs`
+**Enforced by:** `:frontend:testRouteRatingsJs`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-131 — Every route stop and the terminal picker show the ratings
 
@@ -3639,8 +3695,10 @@ On top of REQ-TRADE-165:
 
 **Acceptance**
 
-- [ ] A unit member who did not contribute an entry is refused its update and its deletion.
+- [x] A unit member who did not contribute an entry is refused its update and its deletion.
 - [x] A member without `ADMIN` is refused the rating reset by the backend.
+
+**Enforced by:** `UnitRoutesControllerTest`, `StopRatingsControllerTest`
 
 #### REQ-TRADE-167 — The switch `traderoutes.enabled` is a system setting, off by default
 
@@ -3738,6 +3796,9 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
   its catalogue name; the cleanup and the purge summary have none.
 - A cleanup run that deleted nothing records nothing. The purge summary counts before the rows go
   and is written in the erasure's transaction.
+- An account's deletion and a merge lock the saved, shared and unit routes of their members, each kind
+  ordered by id, before the account rows (REQ-SEC-046), and the flights after the routes. An edit
+  locks its route before it references the account, so neither waits for the other in a circle.
 - A client's write carries the client id (REQ-AUDIT-005, REQ-TXCH-017).
 - The viewer offers every type in the area's event-type filter with DE/EN labels
   (`admin.audit.domain.TRADE_ROUTE`, `admin.audit.event.*`, `pdf.audit.title.TRADE_ROUTE`); both
@@ -3751,8 +3812,10 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 - [x] A cleanup run that deleted nothing records no event.
 - [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
+- [x] An edit of a saved, shared or unit route and the merge or deletion of its member's account both
+  complete.
 
-**Enforced by:** `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
+**Enforced by:** `RouteLockOrderIntegrationTest`, `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
 `audit_domain_silence_alerts_quiet_month_test.yml` (the vocabulary, the tab and the alert exclusion)
 
 #### REQ-TRADE-171 — A route's subject label is its stop sequence; no member free text enters a row
@@ -3860,8 +3923,8 @@ Each is a documented exception of REQ-AUDIT-001:
   `MISSION_ROUTE_PLAN_CHANGED` through `MissionNotices`, on the pattern of `HANGAR_SHIP_ASSIGNED`
   (REQ-HANGAR-005).
 - Its seeded rule of the same name is on by default; recipients are the registered participants of
-  the route fleet's units (`EVENT_RECIPIENTS`, the hangar-ship owners and the crew); guests without
-  an account get none. A new notice replaces the recipient's unread one of the same mission route
+  the units of the route's fleet before and after the change, each once (`EVENT_RECIPIENTS`, the
+  hangar-ship owners and the crew); guests without an account get none. A new notice replaces the recipient's unread one of the same mission route
   (REQ-NOTIF-017).
 - The notice names the mission and the route's position in its order, never the route's name, and
   opens `/missions/{id}?tab=routes`. Its subject is the mission route, so that only a notice of the
@@ -3874,6 +3937,7 @@ Each is a documented exception of REQ-AUDIT-001:
 
 - [x] Adopting a recomputation notifies each registered participant of the fleet's units once; a
   guest without an account gets nothing.
+- [x] A changed fleet is told to the units that left it and to those that joined.
 - [x] A second plan change replaces the unread first notice.
 - [x] Cancelling a mission clears the open plan notices of all its routes (REQ-MISSION-021).
 - [x] Deleting a mission clears them too, although its routes are gone when the notice is raised.
@@ -4019,13 +4083,22 @@ backend's registry where the backend publishes, under the section-map parity of 
 **Enforced by (the room):** `LiveSyncSubscriptionAuthorizerTest`, `LiveSyncTopicTest`,
 `LiveSyncTopicRegistryParityTest`, `TradeRouteLiveSyncTest`
 
-#### REQ-TRADE-184 — `traderoutes-unit:{orgUnitId}` carries a unit's route list
+#### REQ-TRADE-184 — `traderoutes-unit:{orgUnitId}` and `traderoutes-units` carry the unit route lists
 
-- Section `list`. Authorized by probing the backend's unit-route list read, on the pattern of
-  `mission-templates:{orgUnitId}`.
+- `traderoutes-unit:{orgUnitId}`, section `list`: authorized by probing the backend's unit-route list
+  read, on the pattern of `mission-templates:{orgUnitId}`.
+- `traderoutes-units` (global), section `list`: one room for whoever reads every unit, since a socket
+  holds only 16 rooms (`REQ-FE-010`). Authorized by `GET /api/v1/trade-routes/unit/reach`, which
+  answers `everyUnit` for the caller's active context and names no unit; anybody else is denied, so
+  the room tells nobody that a unit they may not see changed something.
+- A change of a unit's route is published to both rooms. The page "Routen" subscribes to the one
+  room when its member reads every unit, otherwise to one room per unit it shows.
+- When a room is denied, the page says that not every unit updates by itself.
 
 **Acceptance**
 
+- [x] A member who reads only some units is denied the room of all units.
+- [x] A denied room shows its hint.
 - [ ] A unit route saved by one member appears in place in another member's open unit list.
 
 #### REQ-TRADE-185 — `mission:{id}` gains the sections `routes` and `flight`
@@ -4047,7 +4120,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 - An open route page shows "new prices – check route" and changes nothing by itself
   (REQ-TRADE-008); the stop ratings page swaps its aggregates in place.
 - A shared route is a frozen copy and has no room; a revoke does not touch a recipient's open page.
-- While the switch is off nothing publishes into these four rooms' trade-route sections.
+- While the switch is off nothing publishes into these five rooms' trade-route sections.
 
 **Acceptance**
 

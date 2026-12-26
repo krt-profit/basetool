@@ -469,6 +469,9 @@ public class NavigationRegistry {
         of("hangar.overview", "/hangar", "nav.hangar")
             .keywords("palette.keywords.hangar")
             .testId("nav-hangar"),
+        of("starmap.map", "/starmap", "nav.starmap")
+            .keywords("palette.keywords.starmap")
+            .testId("nav-starmap"),
         of("hangar.catalog", "/ship-data", "nav.page.shipCatalog")
             .keywords("palette.keywords.shipCatalog")
             .with(PALETTE_ONLY),

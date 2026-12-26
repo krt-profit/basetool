@@ -21,7 +21,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { duration, money, rate } from '/js/traderoute/route-format.js';
+import { estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** The list whose refresh announces a change of a mission or of its routes. */
@@ -38,9 +38,12 @@ export function operationRoutes(missions) {
         routeText(`operation.column.${key}`),
     );
     const cells = (/** @type {ApiDto<'MissionRouteOverview'>} */ route) =>
-        [route.ships, money(route.profit), duration(route.seconds), rate(route.profitPerHour)].map(
-            (value, index) => krtHtml`<td data-label="${columns[index + 2]}">${value}</td>`,
-        );
+        [
+            route.ships,
+            money(route.profit),
+            estimatedDuration(route.seconds),
+            estimatedRate(route.profitPerHour),
+        ].map((value, index) => krtHtml`<td data-label="${columns[index + 2]}">${value}</td>`);
     return krtHtml`<table class="data-table data-table--stack"><thead><tr>${columns.map(
         (name) => krtHtml`<th scope="col">${name}</th>`,
     )}</tr></thead><tbody>${missions.flatMap(({ missionId, missionName, routes = [] }) =>

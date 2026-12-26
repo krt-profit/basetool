@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.shared;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -67,6 +69,16 @@ interface SharedRouteRepository extends JpaRepository<SharedRoute, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT s FROM SharedRoute s WHERE s.userId = :userId ORDER BY s.id")
   List<SharedRoute> lockAllOwn(@Param("userId") UUID userId);
+
+  /**
+   * Locks the routes some members hold until the transaction ends, by their ids. Loads no route.
+   *
+   * @param memberIds the members
+   * @return the locked routes' ids
+   */
+  @NativeQuery(
+      "SELECT id FROM trade_route_shared WHERE user_id IN (:memberIds) ORDER BY id FOR UPDATE")
+  List<UUID> lockAllOf(@Param("memberIds") Collection<UUID> memberIds);
 
   /**
    * Counts what a member shares.

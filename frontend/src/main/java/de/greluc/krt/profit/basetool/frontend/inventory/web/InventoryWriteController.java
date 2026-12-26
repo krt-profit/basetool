@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.frontend.joborder.model.UpdateDeliveredRequ
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendErrorLogging;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncLocalBus;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -88,6 +89,9 @@ public class InventoryWriteController {
 
   /** Re-renders the originating Lager list inline when a classic form handler fails validation. */
   private final InventoryListPageController listPageController;
+
+  /** Announces a book-in, whose page navigates away before it could itself (REQ-FE-015). */
+  private final LiveSyncLocalBus liveSyncLocalBus;
 
   /**
    * Books the entries of the booking form in: one entry with its allocations, several entries
@@ -199,7 +203,7 @@ public class InventoryWriteController {
 
   /**
    * Sends a validated booking to the backend: one entry through the single create, several through
-   * the batch create, which books all of them or none (REQ-INV-073).
+   * the batch create, which books all of them or none (REQ-INV-073), then announces the Lager.
    *
    * @param form the validated booking form
    */
@@ -209,6 +213,7 @@ public class InventoryWriteController {
     } else {
       inventoryClient.create(InventoryBookInForms.single(form));
     }
+    liveSyncLocalBus.publishStockChanged();
   }
 
   /**

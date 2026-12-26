@@ -27,7 +27,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 const CHAIN_KEY = 'starmap_measurement';
 
 /** How long to wait when an answer does not say it, in seconds. */
-const DEFAULT_WAIT = 5;
+const MEASURE_WAIT = 5;
 
 /**
  * Measures the way over some points.
@@ -37,7 +37,7 @@ const DEFAULT_WAIT = 5;
  * @returns {Promise<MeasurementAnswer>} the answer; a failure is one without values
  */
 export async function askMeasurement(url, request) {
-    let retryAfter = DEFAULT_WAIT;
+    let retryAfter = MEASURE_WAIT;
     const { ok, status, body } = await krtFetch.write({
         url,
         method: 'POST',
@@ -45,7 +45,7 @@ export async function askMeasurement(url, request) {
         submitter: false,
         toast: false,
         onError: (_status, _body, response) => {
-            retryAfter = Number(response.headers.get('Retry-After')) || DEFAULT_WAIT;
+            retryAfter = Number(response.headers.get('Retry-After')) || MEASURE_WAIT;
             return true;
         },
         onNetworkError: () => true,

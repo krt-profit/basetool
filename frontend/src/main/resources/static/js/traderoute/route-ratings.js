@@ -110,7 +110,7 @@ export class RouteRatings {
      * @param {number} index its position
      * @returns {KrtHtml} danger and bugs, the member's own reports and the ways to all ratings
      */
-    at({ terminalId = '', danger, bugs, trades = [] }, index) {
+    at({ terminalId = '', terminalName = '', danger, bugs, trades = [] }, index) {
         const terminal = this.choices.terminal(terminalId);
         const place = terminal?.placeId;
         const own = [
@@ -125,11 +125,11 @@ export class RouteRatings {
             terminal && !place
                 ? krtHtml`<span class="text-muted">${routeText('rating.danger')}: ${routeText('rating.unplaced')}</span>`
                 : rated('danger', danger)
-        }${rated('bugs', bugs)}</p>${own}<div class="route-actions"><button type="button" class="btn btn-ghost btn-xs" data-route-rate="${index}">${routeText(
+        }${rated('bugs', bugs)}</p>${own}<div class="route-actions"><button type="button" class="btn btn-ghost btn-xs" data-route-rate="${index}" aria-label="${routeText('rate')}: ${terminalName}">${routeText(
             'rate',
         )}</button>${
             terminal
-                ? krtHtml`<a class="btn btn-ghost btn-xs" href="${placeAddress(terminal)}">${routeText('rate.all')}</a>`
+                ? krtHtml`<a class="btn btn-ghost btn-xs" href="${placeAddress(terminal)}" aria-label="${routeText('rate.all')}: ${terminalName}">${routeText('rate.all')}</a>`
                 : ''
         }</div>`;
     }

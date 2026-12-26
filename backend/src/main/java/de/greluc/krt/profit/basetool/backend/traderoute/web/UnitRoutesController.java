@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteOpened;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteOpening;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteReach;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteSummary;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteTarget;
@@ -90,6 +91,23 @@ public class UnitRoutesController {
   public List<UnitRouteSummary> listUnitRoutes(
       @RequestParam(required = false) @Nullable UUID orgUnitId, @CurrentUserId UUID memberId) {
     return service.list(memberId, orgUnitId);
+  }
+
+  /**
+   * Tells how wide the caller reads the units' routes.
+   *
+   * @return whether the caller reads every unit's routes
+   */
+  @GetMapping("/reach")
+  @Operation(summary = "Tell whether the caller reads the routes of every unit.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The caller's reach."),
+    @ApiResponse(responseCode = "401", description = "Authentication required."),
+    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(responseCode = "404", description = "The route tool is switched off.")
+  })
+  public UnitRouteReach readUnitRouteReach() {
+    return service.reach();
   }
 
   /**

@@ -258,7 +258,8 @@ class ExchangeTradeRouteOpeningTest {
                 120,
                 List.of(),
                 false,
-                new RouteShipDrive(drive, DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON)),
+                new RouteShipDrive(
+                    drive, DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON, null)),
             null);
     String code = shared(JobsForSaving.REQUEST, List.of(crafted)).code();
 

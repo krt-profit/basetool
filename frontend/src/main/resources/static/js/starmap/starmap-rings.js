@@ -25,6 +25,7 @@
 import { isLarge } from '/js/starmap/starmap-frame.js';
 
 /** @import { MapNode } from '/js/starmap/starmap-frame.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
 /** The radius of the ring behind a chosen place, in pixels. */
@@ -40,18 +41,50 @@ export const BODY_RINGS = { glow: 3, hue: 1.5, edge: 3.5 };
 const HALF_LINE = { glow: 3.5, edge: 0.5, marker: 1 };
 
 /**
- * Measures how far a node reaches with its outermost ring. The cursor's ring counts at a marker only:
- * the name of a body stands clear of it by its own size.
+ * Measures how far a node reaches with its outermost ring, the keyboard cursor's included.
  *
  * @param {MapNode} node the node
  * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
  * @returns {number} the radius in pixels
  */
 export function outerRadius(node, { selected, cursor }) {
+    const ring = node.id === cursor ? node.r + CURSOR_GAP + HALF_LINE.marker : 0;
+    return Math.max(ownRadius(node, selected), ring);
+}
+
+/**
+ * Measures how far a node reaches with the rings of its look and of the choice.
+ *
+ * @param {MapNode} node the node
+ * @param {string | null} selected the chosen object
+ * @returns {number} the radius in pixels
+ */
+function ownRadius(node, selected) {
     if (node.type === 'star') return node.r + BODY_RINGS.glow + HALF_LINE.glow;
     if (isLarge(node)) return node.r + BODY_RINGS.edge + HALF_LINE.edge;
-    if (node.type !== 'place') return node.r;
-    if (node.id === cursor) return node.r + CURSOR_GAP + HALF_LINE.marker;
-    if (node.id === selected) return CHOSEN_RADIUS + HALF_LINE.marker;
+    if (node.type === 'place' && node.id === selected) return CHOSEN_RADIUS + HALF_LINE.marker;
     return node.r;
+}
+
+/**
+ * Boxes a node with its rings.
+ *
+ * @param {MapNode} node the node
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {ScreenBox} the box
+ */
+function nodeBox(node, state) {
+    const r = outerRadius(node, state);
+    return [node.x - r, node.y - r, node.x + r, node.y + r];
+}
+
+/**
+ * Boxes the markers of a level with their rings. Its own body has none.
+ *
+ * @param {MapNode[]} nodes all nodes on screen
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {{ node: MapNode, box: ScreenBox }[]} the markers with their boxes
+ */
+export function markerBoxes(nodes, state) {
+    return nodes.filter(({ own }) => !own).map((node) => ({ node, box: nodeBox(node, state) }));
 }

@@ -556,10 +556,11 @@ export class RouteEditor {
         const { pending } = this;
         if (!pending) return;
         const { edit } = pending;
-        if (refusal.code === JOB_EXPIRED && edit.base) {
-            pending.edit = withoutBase(this.state(), edit);
+        const state = stateOf(this.work, pending.tab);
+        if (refusal.code === JOB_EXPIRED && edit.base && state) {
+            pending.edit = withoutBase(state, edit);
             pending.asked = pending.edit.request ?? null;
-            pending.before = this.route();
+            pending.before = state.job.result?.routes?.[state.index] ?? null;
             pending.kind = 'replan';
             pending.mode = 'REPLAN';
             pending.what = 'renewed';

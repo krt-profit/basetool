@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
+import { availabilityText } from '/js/traderoute/rating-markup.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -249,16 +250,7 @@ function cargo(trade, { index, terminalId }, deviation, source) {
         }</span>
         <span class="route-cargo__trust text-muted"><span>${routeText('price.age', age(reportedAt))}</span><span>${
             open ? '' : routeText(`offered.${side}`, decimal(offeredScu))
-        }</span>${
-            availability
-                ? krtHtml`<span>${routeText(
-                      'rating.availability',
-                      decimal(availability.value ?? 0),
-                  )} (${countText('rating.members', availability.members ?? 0)})</span>${
-                      availability.conclusive ? '' : marker('fewReports')
-                  }`
-                : ''
-        }</span>
+        }</span>${availabilityText(availability)}</span>
         ${scuPerShip.length > 1 ? krtHtml`<span class="route-cargo__split text-muted">${split}</span>` : ''}
         ${source.editing && side && commodityId ? source.editing.trade({ stop: index, commodityId, side }) : ''}
     </li>`;
@@ -274,7 +266,7 @@ function cargo(trade, { index, terminalId }, deviation, source) {
 function perShip({ trades = [] }, source) {
     const ships = source.job.ships ?? [];
     if (ships.length < 2) return null;
-    return krtHtml`<details class="route-per-ship"><summary>${routeText('perShip')}</summary><ul>${ships.map(
+    return krtHtml`<details class="route-group route-per-ship"><summary><span class="route-group__name">${routeText('perShip')}</span></summary><ul>${ships.map(
         (_ship, index) => {
             const own = trades.filter(({ scuPerShip = [] }) => (scuPerShip[index] ?? 0) > 0);
             const jobs = own
@@ -311,7 +303,7 @@ function stopTime({
         surchargeSeconds > 0 && routeText('time.surcharge', duration(surchargeSeconds)),
     ].filter(Boolean);
     const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
-    return krtHtml`<p class="route-stop__time">${routeText(
+    return krtHtml`<p class="trade-stop__time">${routeText(
         'time.stop',
         duration(overheadSeconds + surchargeSeconds + loadingSeconds),
     )}${parts.length > 0 ? krtHtml` <span class="text-muted">(${parts.join(' + ')})</span>` : ''} ${
@@ -367,9 +359,9 @@ function stopTile(stop, index, source) {
     const place = [routeText(`kind.${locationKind}`), bodyName, starSystemName]
         .filter(Boolean)
         .join(' · ');
-    return krtHtml`<li class="card card--inset route-stop${broken ? ' route-stop--broken' : ''}${pinned ? ' route-stop--pinned' : ''}" id="route-stop-${index}" data-route-stop-tile="${index}" tabindex="-1">
-        <div class="route-stop__head"><span class="route-stop__number" aria-hidden="true">${index + 1}</span>
-        <div><h4 class="route-stop__name"><span class="visually-hidden">${routeText(
+    return krtHtml`<li class="card card--inset trade-stop${broken ? ' trade-stop--broken' : ''}${pinned ? ' trade-stop--pinned' : ''}" id="route-stop-${index}" data-route-stop-tile="${index}" tabindex="-1">
+        <div class="trade-stop__head"><span class="trade-stop__number" aria-hidden="true">${index + 1}</span>
+        <div><h4 class="trade-stop__name"><span class="visually-hidden">${routeText(
             'stop.number',
             index + 1,
         )} </span>${terminalName}</h4><p class="text-muted">${place}${
@@ -471,7 +463,7 @@ function legLine(leg, loaded, hold) {
     const crossing = (leg.sections ?? []).some(({ kind }) => kind === 'CROSSING');
     const gateways = [jumps[0]?.from, ...jumps.map(({ to }) => to)].filter(Boolean).join(' → ');
     const way = points.map(({ name, nameDe }) => localisedName(name, nameDe)).join(' → ');
-    return krtHtml`<li class="route-leg"${way ? krtHtml` title="${way}"` : ''}><span class="route-leg__figures"><strong>${
+    return krtHtml`<li class="trade-leg"${way ? krtHtml` title="${way}"` : ''}><span class="trade-leg__figures"><strong>${
         reasons ? '≈ ' : ''
     }${gap ? routeText(`gap.${gap}`) : duration(seconds)}</strong><span>${distance(metres)}</span>${
         jumps.length > 0
@@ -495,7 +487,7 @@ export function timeline(source) {
     const { stops = [], legs = [] } = route;
     const gap = (/** @type {number} */ position) => {
         const button = editing?.gap(position);
-        return button ? krtHtml`<li class="route-leg">${button}</li>` : null;
+        return button ? krtHtml`<li class="trade-leg">${button}</li>` : null;
     };
     const loaded = aboard(source.route);
     const hold = (source.job.ships ?? []).reduce((sum, { plannedScu = 0 }) => sum + plannedScu, 0);

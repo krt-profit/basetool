@@ -23,7 +23,8 @@
  * nothing of the page.
  */
 
-import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
+import { MapFilter } from '/js/starmap/starmap-filter.js';
+import { BODY_KIND, GATEWAY_KIND } from '/js/starmap/starmap-kinds.js';
 
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 
@@ -53,6 +54,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {string[]} aliases its German name, the name of its storage place, and how UEX names it
  * @property {NamedPart[]} terminals its terminals
  * @property {NamedPart[]} shops its shops
+ * @property {Set<string>} equipment its equipment
  * @property {number} tradeCount how many of its terminals trade commodities
  * @property {number} shopCount how many shops it has besides them
  */
@@ -63,6 +65,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @typedef {object} NamedPart
  * @property {string} id the terminal or shop
  * @property {string} name its name
+ * @property {string} gameName a shop's name in the game, empty for a terminal
  */
 
 /**
@@ -111,11 +114,13 @@ function surfaceOf({ body, surfaceType }) {
 /**
  * Names the terminals or shops of a place.
  *
- * @param {{ id?: string, name?: string | null }[]} [parts] the terminals or shops
+ * @param {{ id?: string, name?: string | null, gameName?: string | null }[]} [parts] the terminals or shops
  * @returns {NamedPart[]} those with a name
  */
 function namedParts(parts = []) {
-    return parts.flatMap(({ id, name }) => (id && name ? [{ id, name }] : []));
+    return parts.flatMap(({ id, name, gameName }) =>
+        id && name ? [{ id, name, gameName: gameName ?? '' }] : [],
+    );
 }
 
 /**
@@ -157,6 +162,7 @@ function toMapObject(dto, answer) {
         aliases: aliasesOf(dto),
         terminals: namedParts(dto.terminals),
         shops: namedParts(dto.shops),
+        equipment: new Set(dto.equipment ?? []),
         tradeCount: dto.tradeCount ?? 0,
         shopCount: dto.shopCount ?? 0,
     };
@@ -187,6 +193,12 @@ export class StarmapModel {
     constructor() {
         /** @type {Map<string, MapSystem>} */
         this.systems = new Map();
+        /**
+         * The checksums of the loaded star systems.
+         *
+         * @type {Map<string, string>}
+         */
+        this.checksums = new Map();
         /** @type {ApiDto<'StarmapConnectionDto'>[]} */
         this.connections = [];
         /** @type {Map<string, MapObject>} */
@@ -194,11 +206,14 @@ export class StarmapModel {
         /** @type {Map<string, MapObject[]>} */
         this.children = new Map();
         /**
-         * The chosen object, which stays whatever would hide it (REQ-MAP-023).
+         * The chosen object, or one an address names while nothing can be chosen. It stays whatever would
+         * hide it (REQ-MAP-023).
          *
          * @type {string | null}
          */
         this.chosen = null;
+        /** What the member filters by. */
+        this.filter = new MapFilter();
         /** The objects a layer keeps shown whatever would hide them. */
         this.kept = /** @type {Set<string>} */ (new Set());
         /** The objects the ways of the layers pass, which need a place even without a marker. */
@@ -216,7 +231,7 @@ export class StarmapModel {
     }
 
     /**
-     * Takes the overview over.
+     * Takes the overview over and forgets the star systems it no longer names.
      *
      * @param {MapOverview} overview the systems and jump connections
      */
@@ -234,6 +249,9 @@ export class StarmapModel {
             ]),
         );
         this.connections = overview.connections;
+        for (const id of [...this.checksums.keys()]) {
+            if (!this.systems.has(id)) this.take(id, []);
+        }
     }
 
     /**
@@ -242,13 +260,25 @@ export class StarmapModel {
      * @param {MapSystemAnswer} answer the system
      */
     setSystem(answer) {
+        this.take(
+            answer.id,
+            answer.objects.map((dto) => toMapObject(dto, answer)),
+        );
+        this.checksums.set(answer.id, answer.checksum);
+    }
+
+    /**
+     * Holds the objects of one star system in place of those it had.
+     *
+     * @param {string} id the star system
+     * @param {MapObject[]} objects its objects, none for one that is gone
+     */
+    take(id, objects) {
         for (const object of [...this.objects.values()]) {
-            if (object.systemId === answer.id) this.objects.delete(object.id);
+            if (object.systemId === id) this.objects.delete(object.id);
         }
-        for (const dto of answer.objects) {
-            const object = toMapObject(dto, answer);
-            this.objects.set(object.id, object);
-        }
+        this.checksums.delete(id);
+        for (const object of objects) this.objects.set(object.id, object);
         this.children = new Map();
         for (const object of this.objects.values()) {
             const parent = this.parentOf(object.id) || object.systemId;
@@ -336,14 +366,70 @@ export class StarmapModel {
     }
 
     /**
-     * Whether the map and the list show an object: its kind is on, it is the chosen one, or a layer
-     * keeps it.
+     * Whether the map shows an object: its kind is on and it matches the filters, it is the chosen one,
+     * or a layer keeps it. A gateway needs no match, and a planet or moon that holds something shown
+     * stays, because the way there leads through it.
      *
      * @param {MapObject} object the object
      * @returns {boolean} true for a shown one
      */
-    shows({ id, shownAtFirst }) {
-        return shownAtFirst || id === this.chosen || this.kept.has(id);
+    shows(object) {
+        if (this.stays(object.id)) return true;
+        if (isPlace(object)) {
+            const fits = object.kind === GATEWAY_KIND || this.filter.matches(object);
+            return fits && this.filter.showsKind(object);
+        }
+        return this.filter.showsKind(object) || this.holdsShown(object.id);
+    }
+
+    /**
+     * Whether no filter hides an object.
+     *
+     * @param {string} id the object
+     * @returns {boolean} true for the chosen one and for what a layer keeps
+     */
+    stays(id) {
+        return id === this.chosen || this.kept.has(id);
+    }
+
+    /**
+     * Whether a place that shows, the chosen object or one a layer keeps lies on a body.
+     *
+     * @param {string} id the star, planet or moon
+     * @returns {boolean} true when the way to something shown leads through it
+     */
+    holdsShown(id) {
+        const staying = [...this.kept, ...(this.chosen === null ? [] : [this.chosen])];
+        return this.placesOn(id) > 0 || staying.some((object) => this.liesIn(object, id));
+    }
+
+    /**
+     * Whether the list names an object the map shows: with a filter, a gateway that does not match and
+     * a celestial body without a match stay on the map alone.
+     *
+     * @param {MapObject} object the object
+     * @returns {boolean} true for a listed one
+     */
+    lists(object) {
+        if (this.stays(object.id)) return true;
+        if (isPlace(object)) return this.filter.matches(object);
+        return !this.filter.narrows || this.holdsShown(object.id);
+    }
+
+    /**
+     * Lists the places that match the filters and are hidden because their kind is off.
+     *
+     * @returns {MapObject[]} the places, none while only kinds are filtered
+     */
+    hiddenMatches() {
+        if (!this.filter.narrows) return [];
+        return [...this.objects.values()].filter(
+            (object) =>
+                isPlace(object) &&
+                this.filter.matches(object) &&
+                !this.filter.showsKind(object) &&
+                !this.stays(object.id),
+        );
     }
 
     /**
@@ -357,14 +443,28 @@ export class StarmapModel {
     }
 
     /**
-     * Counts the places on a body, those of its moons included.
+     * Counts the places on a body or in a system, those of its moons and planets included.
      *
-     * @param {string} id the body
-     * @returns {number} how many places of a kind that is on lie there
+     * @param {string} id the body or system
+     * @returns {number} how many places lie there whose kind is on and that match the filters
      */
     placesOn(id) {
-        return this.childrenOf(id)
-            .filter((object) => object.shownAtFirst)
-            .reduce((sum, object) => sum + (isPlace(object) ? 1 : this.placesOn(object.id)), 0);
+        return this.childrenOf(id).reduce((sum, object) => {
+            if (!isPlace(object)) return sum + this.placesOn(object.id);
+            const counts = this.filter.showsKind(object) && this.filter.matches(object);
+            return sum + (counts ? 1 : 0);
+        }, 0);
+    }
+
+    /**
+     * Counts the places of a star system, which the overview knows for the starting state before the
+     * system is loaded.
+     *
+     * @param {string} id the star system
+     * @returns {number | null} the count, or null while a filter is set and the system is missing
+     */
+    placesIn(id) {
+        if (!this.filter.changed) return this.systems.get(id)?.places ?? 0;
+        return this.children.has(id) ? this.placesOn(id) : null;
     }
 }

@@ -114,7 +114,22 @@ test('each warning appears exactly when its condition holds', () => {
     assert.deepEqual(kinds(plain(), { status: 'STOPPED' }), ['cut']);
 });
 
-test('the tile of the objective is accented and an estimate is marked', () => {
+test('a route names each game version of its drive data once, and none that nothing states', () => {
+    const flying = (...versions) => {
+        const ships = versions.map((gameVersion) => ({ values: { drive: { gameVersion } } }));
+        return String(
+            routeCard(
+                { route: plain(), job: job([plain()], { ships }), choices, ratings: NO_RATINGS },
+                [],
+            ),
+        );
+    };
+
+    assert.match(flying('4.10.0', '4.10.0', '4.9.0'), /driveVersion&lt;4\.10\.0, 4\.9\.0\|/);
+    assert.doesNotMatch(flying(null), /driveVersion/);
+});
+
+test('the tile of the objective is accented and every duration is marked as an estimate', () => {
     const figures = (objective, extra = {}) =>
         String(
             keyFigures({
@@ -126,8 +141,9 @@ test('the tile of the objective is accented and an estimate is marked', () => {
 
     assert.match(figures('MAX_PROFIT'), /route-figure--about" data-figure="profit"/);
     assert.match(figures('FASTEST'), /route-figure--about" data-figure="duration"/);
-    assert.match(figures('FASTEST', { estimated: true }), /≈ 15 min/);
-    assert.match(figures('FASTEST', { seconds: null }), /duration\.unknown/);
+    assert.match(figures('FASTEST'), /≈ 15 min/);
+    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈ 4\.000 aUEC/);
+    assert.match(figures('FASTEST', { seconds: null }), /value">duration\.unknown/);
 });
 
 test('a convoy adds a table per ship with its total, a single ship none', () => {
@@ -304,7 +320,7 @@ test('each deviation lands in its group', () => {
 test('the timeline shows a deviation on its line', () => {
     const text = (extra) => String(timeline(opened({ stops: [became(extra)] })));
 
-    assert.match(text({ kinds: ['SOLD_OUT'] }), /route-stop--broken/);
+    assert.match(text({ kinds: ['SOLD_OUT'] }), /trade-stop--broken/);
     assert.match(text({}), /before&lt;4\|.*?\+25 %/);
     assert.match(text({ priceHighlighted: true }), /<strong class="text-warning">before/);
     assert.match(

@@ -19,6 +19,9 @@
 
 package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapShopFacts;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTerminalFacts;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapUexName;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapConnectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapKindCountDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapObjectDto;
@@ -69,6 +72,60 @@ class StarmapFixtures {
                     body(STRAY, "Stray", "MOON", null),
                     object(LORVILLE, "Lorville", "LANDING_ZONE", null, HURSTON)))),
         List.of(new StarmapConnectionDto(PYRO, "Stanton Gateway", STANTON, "Pyro Gateway")));
+  }
+
+  /**
+   * Builds the starmap of one system.
+   *
+   * @param objects its objects
+   * @return the starmap
+   */
+  static StarmapResponse of(StarmapObjectDto... objects) {
+    return new StarmapResponse(
+        List.of(new StarmapSystemDto(STANTON, "Stanton", "decade", List.of(), List.of(objects))),
+        List.of());
+  }
+
+  /**
+   * Builds a place with all its names.
+   *
+   * @param id the object
+   * @param name the English name
+   * @param nameDe the German name, or {@code null}
+   * @param storagePlace the name of its storage place, or {@code null}
+   * @param uexNames its UEX names
+   * @param terminals its terminals
+   * @param shops its shops
+   * @return the place
+   */
+  static StarmapObjectDto place(
+      UUID id,
+      String name,
+      @Nullable String nameDe,
+      @Nullable String storagePlace,
+      List<MapUexName> uexNames,
+      List<MapTerminalFacts> terminals,
+      List<MapShopFacts> shops) {
+    return new StarmapObjectDto(
+        id,
+        name,
+        nameDe,
+        storagePlace,
+        uexNames,
+        "STATION",
+        null,
+        null,
+        null,
+        null,
+        null,
+        false,
+        null,
+        true,
+        List.of(),
+        terminals,
+        shops,
+        0,
+        0);
   }
 
   private static StarmapObjectDto body(UUID id, String name, String body, @Nullable UUID planetId) {

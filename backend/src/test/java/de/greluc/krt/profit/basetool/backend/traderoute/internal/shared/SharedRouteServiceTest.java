@@ -110,7 +110,7 @@ class SharedRouteServiceTest {
             List.of(1, 8),
             false,
             new RouteShipDrive(
-                UUID.randomUUID(), DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON));
+                UUID.randomUUID(), DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON, null));
     RouteBase source =
         JobsForSaving.ended(
             jobs,

@@ -96,6 +96,16 @@ interface SavedRouteRepository extends JpaRepository<SavedRoute, UUID> {
   List<RouteOwner> findOwners(@Param("ids") Collection<UUID> ids);
 
   /**
+   * Locks the routes some members hold until the transaction ends, by their ids. Loads no route.
+   *
+   * @param memberIds the members
+   * @return the locked routes' ids
+   */
+  @NativeQuery(
+      "SELECT id FROM trade_route_saved WHERE user_id IN (:memberIds) ORDER BY id FOR UPDATE")
+  List<UUID> lockAllOf(@Param("memberIds") Collection<UUID> memberIds);
+
+  /**
    * Counts a member's saved routes.
    *
    * @param userId the member

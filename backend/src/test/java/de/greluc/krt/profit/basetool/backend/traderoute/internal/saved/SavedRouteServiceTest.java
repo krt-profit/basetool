@@ -173,8 +173,10 @@ class SavedRouteServiceTest {
         owner, seen.id(), content(JobsForSaving.ended(jobs, owner, newer), seen.contentVersion()));
 
     service.refresh(member, opened, snapshot(opened, made.route()));
-    service.markOpened(member, opened, ReopenedRoute.State.NOT_COMPUTABLE);
+    SavedRouteSummary marked =
+        service.markOpened(member, opened, ReopenedRoute.State.NOT_COMPUTABLE);
 
+    assertThat(marked.contentVersion()).isEqualTo(seen.contentVersion());
     assertThat(service.list(member))
         .singleElement()
         .returns(newer.title(), SavedRouteSummary::title)

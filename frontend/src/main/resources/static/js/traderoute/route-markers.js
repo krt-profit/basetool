@@ -22,28 +22,29 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @typedef {'info' | 'warning' | 'danger' | 'accent' | 'muted' | 'success'} Tint */
+/** @typedef {'info' | 'warning' | 'danger' | 'primary' | 'muted' | 'success'} Tint */
 
 /** @type {Record<string, Tint>} */
 const TINTS = {
     estimated: 'info',
     demandUnknown: 'info',
     stale: 'warning',
+    expired: 'danger',
     violates: 'warning',
     fewReports: 'muted',
     own: 'info',
-    forced: 'accent',
+    forced: 'primary',
     illegal: 'danger',
     soldOut: 'danger',
     noDemand: 'danger',
     new: 'success',
     changed: 'info',
-    edited: 'accent',
+    edited: 'primary',
     reduced: 'warning',
     inserted: 'info',
     appended: 'info',
-    start: 'accent',
-    end: 'accent',
+    start: 'primary',
+    end: 'primary',
 };
 
 /**
@@ -55,7 +56,7 @@ const TINTS = {
  * @returns {KrtHtml} the label
  */
 export function label(text, tint, reason) {
-    return krtHtml`<span class="route-mark route-mark--${tint}"${
+    return krtHtml`<span class="chip chip--${tint}"${
         reason ? krtHtml` title="${reason}"` : ''
     }>${text}</span>`;
 }

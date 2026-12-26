@@ -150,6 +150,46 @@ const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
 /** Whether two boxes overlap by more than their edges. */
 const covers = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
+/** Whether a line runs through a box. */
+const runsThrough = (points, [left, top, right, bottom]) =>
+    points.slice(1).some((to, index) =>
+        Array.from({ length: 401 }, (_, step) => step / 400).some((share) => {
+            const [x, y] = points[index].map((from, axis) => from + (to[axis] - from) * share);
+            return x > left && x < right && y > top && y < bottom;
+        }),
+    );
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const ends of [
+        ['west', 'hurston'],
+        ['west', 'to-pyro'],
+        ['hurston', 'to-pyro'],
+    ]) {
+        const data = { paths: [way(ends)] };
+        const { scene, overlay, markup } = draw(twoSystems(), 'stanton', data, {
+            view: new View(),
+        });
+        const { points } = overlay.paths[0].runs[0];
+        const struck = scene.labels.filter(({ box }) => runsThrough(points, box));
+        assert.deepEqual(
+            struck.map(({ text }) => text),
+            [],
+            `${name}: the way ${ends.join(' to ')} runs through no name`,
+        );
+        assert.equal(scene.labels.length, 4, `${name}: and every name shows`);
+        assert.ok(
+            markup.lastIndexOf('map-path__line') < markup.indexOf('class="map-label'),
+            `${name}: names lie over the ways`,
+        );
+    }
+    const between = { paths: [way(['west', 'ruin'])] };
+    const { markup } = draw(twoSystems(), null, between, { view: new View() });
+    assert.ok(
+        markup.lastIndexOf('map-path__line') < markup.indexOf('class="map-label'),
+        `${name}: so do the names of the systems`,
+    );
+    assert.equal(markup.match(/class="map-label map-label--body"/g).length, 2, name);
+}
 for (const [name, View] of Object.entries(VIEWS)) {
     const { scene, overlay, markup } = draw(
         twoSystems(),
@@ -175,6 +215,20 @@ for (const [name, View] of Object.entries(VIEWS)) {
     assert.doesNotMatch(markup, /NaN|undefined|null|style=/, name);
 }
 
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const sign of ['ship', 'warning']) {
+        const ends = ['lorville', 'everus'];
+        const data = {
+            paths: [way(ends, { label: '4:10 min · 28,4 Gm' })],
+            signs: [{ on: { from: ends[0], to: ends[1] }, sign }],
+        };
+        const { overlay } = draw(twoSystems(), 'hurston', data, { view: new View() });
+        const [x, y] = overlay.signs[0].at;
+        const box = [x - 10, y - 10, x + 10, y + 10];
+        assert.ok(!covers(overlay.paths[0].label.box, box), `${name}: text beside a ${sign}`);
+    }
+}
+
 {
     const data = { paths: [way(['west', 'point', 'everus'], { label: '9 min' })] };
     const { scene, overlay, markup } = draw(twoSystems(), 'stanton', data);
@@ -198,6 +252,13 @@ for (const [name, View] of Object.entries(VIEWS)) {
     assert.match(draw(twoSystems(), 'stanton', told).markup, />9 min</);
 }
 
+{
+    const low = { width: 800, height: 260, touch: false };
+    const model = twoSystems();
+    model.bringForward({ single: new Set(), paths: [way(['west', 'to-pyro'])] });
+    const { nameWidth } = new SchemaView().frame(model, 'stanton', low);
+    assert.ok(nameWidth > 150, `the room for the ways takes none from the names: ${nameWidth}`);
+}
 {
     const data = { paths: [way(['west', 'to-pyro']), way(['to-pyro', 'west'])] };
     for (const View of Object.values(VIEWS)) {
@@ -274,6 +335,31 @@ for (const [name, View] of Object.entries(VIEWS)) {
     );
 }
 
+{
+    const model = twoSystems();
+    for (const id of ['to-pyro', 'to-stanton']) model.objects.get(id).shownAtFirst = false;
+    const data = {
+        paths: [
+            way(['lorville', 'to-pyro', 'to-stanton', 'ruin'], {
+                ways: ['line', 'tunnel', 'line'],
+                next: 'B',
+            }),
+        ],
+    };
+    for (const [name, View] of Object.entries(VIEWS)) {
+        const marksOn = (level) => {
+            const { scene, overlay } = draw(model, level, data, { view: new View() });
+            assert.ok(!scene.nodes.some(({ id }) => id.startsWith('to-')), 'no gateway shows');
+            return overlay.exits.map(({ to, text }) => [to, text]);
+        };
+        assert.deepEqual(
+            marksOn('stanton'),
+            [['pyro', 'exit pyro · B ›']],
+            `${name}: the way leaves the system although its gateway is not shown`,
+        );
+        assert.deepEqual(marksOn('pyro'), [['stanton', '\u2039 entry stanton']], name);
+    }
+}
 {
     const arc = { paths: [way(['lorville', 'edmond'], { ways: ['arc'] })] };
     const { overlay } = draw(twoSystems(), 'hurston', arc);
@@ -375,4 +461,343 @@ for (const size of [SIZE, PHONE]) {
     const { scene, overlay } = draw(model, 'stanton', data, { view });
     assert.ok(!scene.nodes.some(({ id }) => id === 'to-pyro'), 'the gateway is off the screen');
     assert.equal(overlay.paths[0].runs.length, 1, 'the line still runs towards it');
+}
+
+/** Reads the boxes of what a pattern finds in a drawing: a middle, then its rectangle around it. */
+function drawnBoxes(markup, pattern) {
+    const rest =
+        '[^>]*translate\\((-?[\\d.]+) (-?[\\d.]+)\\)[^>]*?>?(?:<rect class="map-badge__box")? x="(-?[\\d.]+)" y="(-?[\\d.]+)" width="([\\d.]+)" height="([\\d.]+)"';
+    return [...markup.matchAll(new RegExp(`${pattern}${rest}`, 'g'))].map((found) => {
+        const [x, y, left, top, width, height] = found.slice(1).map(Number);
+        return [x + left, y + top, x + left + width, y + top + height];
+    });
+}
+
+/** Checks that no badge of a level lies on a name, a sign, another badge or a foreign marker. */
+function badgesAreFree({ scene, markup }, holders, about) {
+    const badges = drawnBoxes(markup, 'class="map-badge[^"]*"');
+    const signs = drawnBoxes(markup, 'class="map-stock"');
+    assert.ok(badges.length >= holders.length, `${about}: the badges are drawn`);
+    badges.forEach((badge, index) => {
+        const others = [
+            ...signs.map((box) => ['a sign', box]),
+            ...badges.slice(index + 1).map((box) => ['a badge', box]),
+            ...scene.labels.map(({ id, box }) => [`the name of ${id}`, box]),
+            ...scene.nodes
+                .filter(({ id, own }) => !own && !holders.includes(id))
+                .map(({ id, x, y, r }) => [`the marker of ${id}`, [x - r, y - r, x + r, y + r]]),
+        ];
+        for (const [what, box] of others) {
+            assert.ok(!covers(badge, box), `${about}: badge ${index} lies on ${what}`);
+        }
+    });
+}
+
+const badge = (on, text, look = 'measure') => ({ on, text, state: 'planned', look });
+const crate = (on) => ({ on, sign: 'stock-own' });
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    const at = (data, model = twoSystems()) => draw(model, 'hurston', data, { view: new View() });
+
+    for (const text of ['A', 'A · C · +3']) {
+        const signed = { badges: [badge('everus', text)], signs: [crate('everus')] };
+        badgesAreFree(at(signed), ['everus'], `${name}, ${text} beside signs`);
+    }
+
+    const both = {
+        badges: [badge('everus', '1 · 3', 'route'), badge('everus', 'A · B')],
+        signs: [crate('everus')],
+    };
+    badgesAreFree(at(both), ['everus'], `${name}, route and measurement at one place`);
+
+    const held = ['lorville', 'everus'];
+    const flown = at({
+        paths: [way(held, { label: '4:10 min · 28,4 Gm' })],
+        badges: held.map((on) => badge(on, 'A')),
+        signs: held.map(crate),
+    });
+    const [{ label }] = flown.overlay.paths;
+    const marks = drawnBoxes(flown.markup, 'class="map-(?:badge|stock)[^"]*"');
+    assert.equal(marks.length, 4);
+    for (const box of marks) {
+        assert.ok(!covers(label.box, box), `${name}: the text of a way keeps clear of both`);
+    }
+
+    for (const [x, y] of [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+    ]) {
+        const model = twoSystems();
+        const { objects } = model;
+        const beside = onHurston('beside', 'STATION', [250 * x, -2500 + 250 * y, 250 * y]);
+        model.setSystem({
+            id: 'stanton',
+            checksum: 'n',
+            tones: {},
+            objects: [...objects.values()]
+                .filter(({ systemId }) => systemId === 'stanton')
+                .concat(beside),
+        });
+        const near = at({ badges: [badge('everus', 'A')] }, model);
+        badgesAreFree(near, ['everus'], `${name}, a neighbour at ${x} ${y}`);
+    }
+}
+
+{
+    const data = {
+        paths: [way(['lorville', 'everus'])],
+        badges: [badge('everus', '1', 'route'), badge('everus', 'A')],
+    };
+    const drawn = draw(twoSystems(), 'hurston', data, { view: new SchemaView() });
+    const [x] = spotOf(drawn.scene, 'everus');
+    for (const [, , right] of drawnBoxes(drawn.markup, 'class="map-badge[^"]*"')) {
+        assert.ok(right < x, 'with room for both, both badges stand left of the marker');
+    }
+}
+
+for (const size of [SIZE, PHONE]) {
+    for (const [focus, root] of [
+        ['stanton', 'sun'],
+        ['hurston', 'hurston'],
+    ]) {
+        for (const badges of [
+            [badge(root, 'A')],
+            [badge(root, 'A · C · +3')],
+            [badge(root, '1', 'route'), badge(root, 'A')],
+        ]) {
+            const view = new SchemaView();
+            const about = `schema, ${root} at ${size.width} with ${badges.length}`;
+            const drawn = draw(
+                twoSystems(),
+                focus,
+                { badges, signs: [crate(root)] },
+                { view, size },
+            );
+            badgesAreFree(drawn, [root], about);
+            const sign = drawnBoxes(drawn.markup, 'class="map-stock"')[0];
+            const name = drawn.scene.labels.find(({ id }) => id === root).box;
+            assert.ok(!covers(sign, name), `${about}: the sign keeps clear of the name`);
+            for (const [left, top, right, bottom] of drawnBoxes(
+                drawn.markup,
+                'class="map-badge[^"]*"',
+            )) {
+                const inside =
+                    left >= 0 && top >= 0 && right <= size.width && bottom <= size.height;
+                assert.ok(inside, `${about}: the badge at the root is whole`);
+            }
+        }
+    }
+}
+
+/** The part of a phone's map above a half-open sheet, with the buttons that lie on it. */
+const LOW_PHONE = {
+    width: 375,
+    height: 300,
+    touch: true,
+    covered: [
+        [12, 12, 249, 56],
+        [12, 72, 119, 116],
+        [319, 90, 363, 290],
+    ],
+};
+
+/** How far a text stands off its line at most, in pixels, with a pixel for rounding. */
+const MOST_GAP = 31;
+
+/** How far the sampled gap to a line may be off, in pixels. */
+const ROUNDING = 1;
+
+/** How many of two texts find a free spot in Stanton on that part. */
+const LOW_PHONE_TEXTS = { top: 1, schema: 2, globe: 0 };
+
+/** Stanton with four planets and Hurston with four moons, two stations and a crowd of outposts. */
+function crowded() {
+    const model = twoSystems();
+    const around = (angle, distance) => [distance * Math.cos(angle), distance * Math.sin(angle), 0];
+    const planets = ['Crusader', 'ArcCorp', 'microTech'].map((id, index) =>
+        object(id, 'CELESTIAL_BODY', around(2 * index + 2.5, HURSTON_AT * (1 + index)), {
+            body: 'PLANET',
+            radius: 1e6,
+        }),
+    );
+    const moons = ['Aberdeen', 'Arial', 'Ita', 'Magda'].map((id, index) =>
+        onHurston(id, 'CELESTIAL_BODY', around(1.6 * index + 0.8, 60_000 + 10_000 * index), {
+            body: 'MOON',
+            radius: 3e5,
+        }),
+    );
+    const camps = Array.from({ length: 30 }, (_, index) =>
+        onHurston(`camp-${index}`, 'OUTPOST', around(index * 0.7, 100 * (index % 10))),
+    );
+    model.setSystem({
+        id: 'stanton',
+        checksum: 'crowd',
+        tones: {},
+        objects: [
+            ...[...model.objects.values()].filter(({ systemId }) => systemId === 'stanton'),
+            ...planets,
+            ...moons,
+            ...camps,
+        ],
+    });
+    return model;
+}
+
+/** Lists what a text or mark must not lie on: names, badges, foreign markers and buttons. */
+const obstacles = ({ scene, markup }, { covered = [] }) => [
+    ...scene.labels.map(({ id, box }) => [`the name of ${id}`, box]),
+    ...drawnBoxes(markup, 'class="map-badge[^"]*"').map((box) => ['a badge', box]),
+    ...scene.nodes
+        .filter(({ own }) => !own)
+        .map(({ id, x, y, r }) => [`the marker of ${id}`, [x - r, y - r, x + r, y + r]]),
+    ...covered.map((box) => ['a button', box]),
+];
+
+/** The gap between a box and the nearest point of a line. */
+const gapTo = ([left, top, right, bottom], points) =>
+    Math.min(
+        ...points.slice(1).flatMap((to, index) =>
+            Array.from({ length: 101 }, (_, step) => {
+                const [x, y] = to.map(
+                    (end, axis) => points[index][axis] + ((end - points[index][axis]) * step) / 100,
+                );
+                return Math.hypot(
+                    Math.max(left - x, 0, x - right),
+                    Math.max(top - y, 0, y - bottom),
+                );
+            }),
+        ),
+    );
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const size of [SIZE, LOW_PHONE]) {
+        const points = ['hurston', 'Crusader', 'ArcCorp'];
+        const paths = [
+            way(points.slice(0, 2), { label: '\u2248 31,9 Gm · 3:44 min', look: 'measure' }),
+            way(points.slice(1), { label: '\u2248 42,3 Gm · 4:48 min', look: 'measure' }),
+        ];
+        const badges = points.map((on, index) => badge(on, 'ABC'[index]));
+        const drawn = draw(crowded(), 'stanton', { paths, badges }, { view: new View(), size });
+        const written = drawn.overlay.paths.filter(({ label }) => label !== null);
+        assert.equal(
+            written.length,
+            size === SIZE ? paths.length : LOW_PHONE_TEXTS[name],
+            `${name}, ${size.width}: texts with a free spot`,
+        );
+        for (const { label, runs } of drawn.overlay.paths) {
+            if (label === null) continue;
+            for (const [what, box] of obstacles(drawn, size)) {
+                assert.ok(
+                    !covers(label.box, box),
+                    `${name}, ${size.width}: ${label.text} on ${what}`,
+                );
+            }
+            const gap = Math.min(...runs.map((run) => gapTo(label.box, run.points)));
+            assert.ok(
+                gap <= MOST_GAP,
+                `${name}, ${size.width}: ${label.text} lies ${gap} px off its line`,
+            );
+            for (const other of drawn.overlay.paths.filter((path) => path.runs !== runs)) {
+                const near = Math.min(...other.runs.map((run) => gapTo(label.box, run.points)));
+                assert.ok(
+                    near >= gap - ROUNDING,
+                    `${name}, ${size.width}: ${label.text} lies nearer to another way`,
+                );
+            }
+        }
+
+        const leaving = {
+            paths: [way(['lorville', 'Crusader'], { next: 'B', look: 'measure' })],
+            badges: [badge('lorville', 'A')],
+        };
+        const planet = draw(crowded(), 'hurston', leaving, { view: new View(), size });
+        const [{ at, width }] = planet.overlay.exits;
+        const mark = [at[0] - width / 2, at[1] - 11, at[0] + width / 2, at[1] + 11];
+        for (const [what, box] of obstacles(planet, size)) {
+            assert.ok(!covers(mark, box), `${name}, ${size.width}: the exit mark lies on ${what}`);
+        }
+    }
+}
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    const label = '\u2248 95,7 Gm · 5:37 min';
+    for (const angle of [0.2, 0.4, 0.6, 0.8]) {
+        const model = twoSystems();
+        const arm = (id, turn) =>
+            object(id, 'STATION', [2e7 * Math.sin(turn), 2e7 * Math.cos(turn), 0]);
+        const [sun, tip] = [model.objects.get('sun'), object('tip', 'STATION', [0, -2e7, 0])];
+        const objects = [sun, tip, arm('right', angle), arm('left', -angle)];
+        model.setSystem({ id: 'stanton', checksum: 'narrow', tones: {}, objects });
+        const paths = [
+            way(['right', 'tip'], { label, look: 'measure' }),
+            way(['tip', 'left'], { label, look: 'measure' }),
+        ];
+        const { overlay } = draw(model, 'stanton', { paths }, { view: new View(), size: PHONE });
+        const [there, back] = overlay.paths;
+        for (const [own, other] of [
+            [there, back],
+            [back, there],
+        ]) {
+            if (own.label === null) continue;
+            const [near, far] = [own, other].map(({ runs }) =>
+                Math.min(...runs.map((run) => gapTo(own.label.box, run.points))),
+            );
+            assert.ok(near <= far + ROUNDING, `${name}, ${angle}: a text at the wrong way`);
+        }
+        if (name === 'top') assert.ok(there.label && back.label, `${angle}: both have room`);
+    }
+}
+{
+    const rows = ['Aberdeen', 'Arial', 'Ita', 'Magda', 'everus', 'lorville'];
+    const label = '\u2248 31,9 Mm · 3:44 min · 2 Umwege';
+    const paths = rows
+        .slice(1)
+        .map((id, index) => way([rows[index], id], { label, look: 'measure' }));
+    const badges = rows.map((on, index) => badge(on, 'ABCDEF'[index]));
+    for (const size of [SIZE, LOW_PHONE, PHONE]) {
+        const { overlay } = draw(
+            crowded(),
+            'hurston',
+            { paths, badges },
+            { view: new SchemaView(), size },
+        );
+        for (const { label: text, runs } of overlay.paths) {
+            if (text === null) continue;
+            const gap = Math.min(...runs.map((run) => gapTo(text.box, run.points)));
+            assert.ok(gap <= MOST_GAP, `${size.width}: a long text lies ${gap} px off its line`);
+        }
+    }
+}
+
+{
+    const far = object('to-pyro', 'GATEWAY', [-30_000_000, 0, 0]);
+    const model = twoSystems();
+    model.setSystem({
+        id: 'stanton',
+        checksum: 'edge',
+        tones: {},
+        objects: [model.objects.get('sun'), model.objects.get('hurston'), far],
+    });
+    const next = 'B · C · D · E · F · G · H';
+    const paths = [way(['hurston', 'to-pyro', 'to-stanton', 'ruin'], { next })];
+    const { scene, overlay } = draw(model, 'stanton', { paths }, { size: PHONE });
+    const [{ at, width }] = overlay.exits;
+    const [x, y] = spotOf(scene, 'to-pyro');
+    assert.ok(x < width / 2, 'the mark is wider than its place allows');
+    assert.equal(at[0], width / 2 + 2, 'it moves in from the edge of the map');
+    const [gap, name] = [Math.abs(at[1] - y), scene.labels.find(({ id }) => id === 'to-pyro')];
+    assert.ok(gap > 0 && gap < 50, 'and stays right above or below its place');
+    assert.ok(!covers([at[0] - width / 2, at[1] - 11, at[0] + width / 2, at[1] + 11], name.box));
+}
+
+{
+    const covered = { ...SIZE, covered: [] };
+    const data = { badges: [badge('everus', 'A')] };
+    const [free] = drawnBoxes(draw(twoSystems(), 'hurston', data).markup, 'class="map-badge[^"]*"');
+    covered.covered.push([free[0] + 5, free[1] - 10, free[2] + 5, free[3] - 5]);
+    const { markup } = draw(twoSystems(), 'hurston', data, { size: covered });
+    const [moved] = drawnBoxes(markup, 'class="map-badge[^"]*"');
+    assert.ok(!covers(moved, covered.covered[0]), 'a badge keeps out from under the buttons');
 }

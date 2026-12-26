@@ -41,6 +41,8 @@ class StarmapPatternsTest {
 
   private static final String STARMAP_CSS = "static/css/kernel/starmap.css";
 
+  private static final String STARMAP_PAGE_CSS = "static/css/pages/starmap/starmap-page.css";
+
   /**
    * The symbols the starmap names: the eight kinds of place, the system, the body and the signs.
    */
@@ -135,6 +137,7 @@ class StarmapPatternsTest {
         .containsExactlyInAnyOrder(
             "(width >= 1200px)",
             "(width < 768px)",
+            "(width < 768px) or (height < 520px)",
             "(width < 768px) and (height < 520px)",
             "(568px <= width < 768px) and (height < 520px)");
   }
@@ -147,6 +150,37 @@ class StarmapPatternsTest {
               .contains("[data-sheet='full']")
               .endsWith("> .map-page__stage > :is(.map-top, .map-controls, .map-bottom)");
           assertThat(CssRules.declares(rule.body(), "display", "none")).isTrue();
+        });
+  }
+
+  @Test
+  void aNameTooLongForItsFieldEndsInAnEllipsis() throws IOException, URISyntaxException {
+    assertThat(
+            CssRules.declarations(
+                CssRules.read("static/css/kernel/pickers.css"),
+                ".krt-combobox .krt-combobox__input"))
+        .anySatisfy(
+            rule -> assertThat(CssRules.declares(rule, "text-overflow", "ellipsis")).isTrue());
+    assertThat(
+            CssRules.declarations(
+                CssRules.read(STARMAP_PAGE_CSS), ".measure__fields .form-group > select"))
+        .singleElement()
+        .satisfies(
+            rule -> assertThat(CssRules.declares(rule, "text-overflow", "ellipsis")).isTrue());
+  }
+
+  @Test
+  void theMeasurementFadesAtACutEdgeButNeverOverAnOpenList()
+      throws IOException, URISyntaxException {
+    assertThat(CssRules.read(STARMAP_PAGE_CSS))
+        .filteredOn(rule -> rule.body().contains("mask-image"))
+        .singleElement()
+        .satisfies(rule -> {
+          assertThat(rule.selector())
+              .isEqualTo(
+                  ".measure:is(.is-clipped-start, .is-clipped-end)"
+                      + ":not(:has([aria-expanded='true']))");
+          assertThat(rule.body()).contains("to bottom");
         });
   }
 

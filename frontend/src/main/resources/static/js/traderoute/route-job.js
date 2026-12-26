@@ -19,6 +19,8 @@
 
 /** Starts a route job, follows it to its end and stops it (REQ-TRADE-039 to REQ-TRADE-042). */
 
+import { routeText } from '/js/traderoute/route-text.js';
+
 /** @typedef {ApiDto<'RouteJob'>} RouteJob */
 
 /** The address of the route jobs. */
@@ -95,11 +97,17 @@ export async function isHeld(fetch, jobId) {
     }
 }
 
+/** How many followers the page made, which tells their reads apart. */
+let followers = 0;
+
 /** Follows one job at a time. */
 export class RouteJobs {
     /** @param {JobPorts} ports what the follower works with */
     constructor(ports) {
         this.ports = ports;
+        followers += 1;
+        /** Lets a newer read replace an older one of this follower and of no other. */
+        this.readKey = `trade-route-job-${followers}`;
         /** The id of the followed job. */
         this.followed = /** @type {string | null} */ (null);
         /** The run of the follower, which an answer has to belong to. */
@@ -189,6 +197,7 @@ export class RouteJobs {
         const answer = await this.ports.fetch.write({
             method: 'POST',
             url: `${JOBS}/${followed}/stop`,
+            errorMessage: routeText('status.stop.failed'),
             toast: false,
             submitter: false,
         });
@@ -207,7 +216,7 @@ export class RouteJobs {
         this.unplan();
         try {
             const job = await this.ports.fetch.getJson(`${JOBS}/${followed}`, {
-                key: 'trade-route-job',
+                key: this.readKey,
             });
             if (turn === this.turn) this.take(job);
         } catch (error) {

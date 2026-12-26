@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -95,6 +96,18 @@ final class P4kReducedWeaponActions {
   /** The field of a child entry and of a wrapping node naming the child. */
   private static final String WEAPON_ACTION = "weaponAction";
 
+  /** The path of a node's payload in a row. */
+  private static final String PAYLOAD = "weaponActions.actionNodes.kind.value";
+
+  /** The paths of a payload's links to the node's children. */
+  private static final Set<String> CHILD_LINKS =
+      Set.of(
+          PAYLOAD + ".weaponAction",
+          PAYLOAD + ".weaponActions",
+          PAYLOAD + ".sequenceEntries",
+          PAYLOAD + ".conditionalWeaponActions",
+          PAYLOAD + ".defaultWeaponAction");
+
   /** The tool values of a tool beam that states none. */
   private static final P4kItemStats.Tool NO_TOOL_VALUE =
       new P4kItemStats.Tool(null, null, null, null, null);
@@ -136,7 +149,8 @@ final class P4kReducedWeaponActions {
    * Reads the fire modes and the tractor beam of a row.
    *
    * @param row the {@code configurations.weaponActions} row
-   * @return what the row states
+   * @return what the row states; no fire action and no tractor beam when it does not tell which
+   *     comes first
    * @throws
    *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException
    *     when a walk over the graph enters more nodes than {@link P4kReducedGraphWalk} allows
@@ -164,11 +178,26 @@ final class P4kReducedWeaponActions {
         modeTools.put(slot, tool);
       }
     }
+    boolean placed = isPlaced(row);
     return new Read(
-        List.copyOf(fireActions),
-        actions.firstTractorBeam(order),
+        placed ? List.copyOf(fireActions) : List.of(),
+        placed ? actions.firstTractorBeam(order) : null,
         List.copyOf(modeKinds),
         Map.copyOf(modeTools));
+  }
+
+  /**
+   * Whether a row tells how its actions hang together, so that its fire modes have certain places.
+   *
+   * @param row the {@code configurations.weaponActions} row
+   * @return {@code false} when a cell other than a value of one action cannot be read
+   */
+  static boolean isPlaced(@NotNull JsonNode row) {
+    return P4kReducedCells.unreadable(row, "weaponActions").stream()
+        .allMatch(path ->
+            !path.equals(PAYLOAD)
+                && P4kReducedCells.isWithin(path, PAYLOAD)
+                && CHILD_LINKS.stream().noneMatch(link -> P4kReducedCells.isWithin(path, link)));
   }
 
   /**
@@ -520,7 +549,7 @@ final class P4kReducedWeaponActions {
    * Returns the kind of the node at an index.
    *
    * @param index the index, or {@code null}
-   * @return the kind, or {@code null} for no index or one out of range
+   * @return the kind, or {@code null} for no index, one out of range and a kind without a type
    */
   @Nullable
   private JsonNode kind(@Nullable Integer index) {
@@ -528,17 +557,17 @@ final class P4kReducedWeaponActions {
       return null;
     }
     JsonNode kind = P4kReducedCells.value(nodes.get(index).get("kind"));
-    return kind.isObject() ? kind : null;
+    return kind.isObject() && P4kReducedCells.text(kind.get(TYPE)) != null ? kind : null;
   }
 
   /**
    * Returns the type of a node's kind.
    *
    * @param kind the kind
-   * @return the type, or {@code null}
+   * @return the type
    */
-  @Nullable
+  @NotNull
   private static String type(@NotNull JsonNode kind) {
-    return P4kReducedCells.text(kind.get(TYPE));
+    return Objects.requireNonNull(P4kReducedCells.text(kind.get(TYPE)));
   }
 }

@@ -32,7 +32,8 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
     '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
-    '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
+    '/js/kernel/krt-searchable-select.js':
+        'export const krtSearchableSelect = (field, options) => { field.searchable = options; };',
     '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
         .map((name) => `export const ${name} = window.toasts.${name};`)
         .join('\n'),
@@ -78,6 +79,10 @@ function storage() {
  * @param {string} [page.hash] the fragment of its address
  * @param {object} [page.work] the working state the tab kept
  * @param {object} [page.form] the form values the browser kept
+ * @param {string} [page.around] further markup of the page
+ * @param {boolean} [page.narrow] whether the page has the width of a phone
+ * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {boolean} [page.agrees] what the member answers when the page asks
  * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
  */
 export async function openPage({
@@ -89,8 +94,12 @@ export async function openPage({
     hash = '',
     work,
     form,
+    narrow = false,
+    slow = {},
+    agrees = true,
+    around = '',
 }) {
-    const document = miniDocument(templates.map(template).join(''));
+    const document = miniDocument(around + templates.map(template).join(''));
     for (const [key, value] of Object.entries(data)) {
         document.getElementById(root).dataset[key] = value;
     }
@@ -103,6 +112,8 @@ export async function openPage({
         addresses: [],
         timers: [],
         topics: {},
+        observed: [],
+        questions: [],
     };
     const answer = (method, url, payload) => {
         did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
@@ -121,7 +132,7 @@ export async function openPage({
         krtRouteI18n: TEXTS,
         krtI18nText: (value) => value,
         addEventListener() {},
-        matchMedia: () => ({ matches: true, addEventListener() {} }),
+        matchMedia: () => ({ matches: !narrow, addEventListener() {} }),
         sessionStorage: tab,
         localStorage: browser,
         location: {
@@ -145,12 +156,16 @@ export async function openPage({
                 return { ok, status, body };
             },
             getJson: async (url) => {
+                if (slow[url]) return slow[url];
                 const { ok, status, body } = answer('GET', url);
                 if (ok) return body;
                 throw Object.assign(new Error('read'), { status, code: body?.code });
             },
         },
-        krtLiveSync: { subscribe: (topic, hear) => (did.topics[topic] = hear) },
+        krtLiveSync: {
+            subscribe: (topic, hear) => (did.topics[topic] = hear),
+            createReceiver: () => ({ apply() {}, retarget() {} }),
+        },
         krtModal: {
             open: (id) => did.opened.push(id),
             close: (id) => did.closed.push(id),
@@ -158,11 +173,18 @@ export async function openPage({
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
             showFrontendSuccessToast: (text) => did.successes.push(text),
-            showKrtConfirm: async () => true,
+            showKrtConfirm: async (_title, text) => {
+                did.questions.push(text);
+                return agrees;
+            },
         },
     };
     Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
     globalThis.MutationObserver = class {
+        constructor(changed) {
+            did.observed.push(changed);
+        }
+
         observe() {}
     };
     const module = vm.runInThisContext(bundleModule(`traderoute/${entry}.js`, STUBS));

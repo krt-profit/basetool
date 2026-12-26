@@ -24,6 +24,7 @@
  */
 
 import { isEnterable } from '/js/starmap/starmap-model.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -33,8 +34,10 @@ import { isEnterable } from '/js/starmap/starmap-model.js';
  *
  * @typedef {object} MapPlace
  * @property {string | null} focus the star system, planet or moon on screen, or null for the overview
- * @property {string | null} selected the chosen object
+ * @property {string | null} selected the chosen object, or the level itself
  * @property {string | null} cursor the node the keyboard stands on
+ * @property {string | null} [looked] an object brought into view without choosing it, until the next
+ *     choice
  * @property {string[] | null} listed the places of a group the list shows alone
  */
 
@@ -83,33 +86,37 @@ export class MapNavigator {
         return this.standing;
     }
 
-    /** @param {MapPlace} place where the member goes; the chosen object stays shown */
+    /** @param {MapPlace} place where the member goes; what they chose or look at stays shown */
     set place(place) {
         this.standing = place;
-        this.model.chosen = place.selected;
+        this.model.chosen = place.selected ?? place.looked ?? null;
     }
 
     /**
      * Goes to a level.
      *
      * @param {string | null} focus the star system, planet or moon, or null for the overview
-     * @param {{ selected?: string | null, cursor?: string | null }} [marks] the chosen object and the
-     *     node the keyboard stands on
+     * @param {Partial<Pick<MapPlace, 'selected' | 'cursor' | 'looked'>>} [marks] the chosen object, the
+     *     node the keyboard stands on and the object looked at
      */
-    go(focus, { selected = null, cursor = null } = {}) {
+    go(focus, { selected = null, cursor = null, looked = null } = {}) {
         if (focus !== this.place.focus) this.view.reset();
-        this.place = { focus, selected, cursor, listed: null };
+        this.place = { focus, selected, cursor, looked, listed: null };
         this.pulled = 0;
     }
 
     /**
-     * Opens a system or body, or chooses a star or place and brings it into view. While something else
-     * takes the choice, nothing is selected.
+     * Opens a system or body, or chooses a star or place and brings it into view. The level on screen is
+     * chosen itself. While something else takes the choice, nothing is selected.
      *
      * @param {string} id the system or object
      * @param {MapSize} size the map area
      */
     open(id, size) {
+        if (id === this.place.focus) {
+            this.place = { ...this.place, selected: this.pick ? null : id, listed: null };
+            return;
+        }
         const object = this.model.objects.get(id);
         if (!object || isEnterable(object)) {
             this.go(id);
@@ -129,7 +136,7 @@ export class MapNavigator {
     look(id, size) {
         const object = this.model.objects.get(id);
         if (!object) return;
-        this.go(this.model.parentOf(id), { cursor: id });
+        this.go(this.model.parentOf(id), { cursor: id, looked: id });
         this.view.bringIntoView(id, this.model, this.place.focus, size);
     }
 
@@ -154,7 +161,7 @@ export class MapNavigator {
      */
     activate(node, size) {
         if (!node) {
-            this.place = { ...this.place, selected: null, cursor: null, listed: null };
+            this.place = { focus: this.place.focus, selected: null, cursor: null, listed: null };
         } else if (node.type === 'group') {
             const nearer = this.view.scale * STEP.group <= this.view.maxZoom;
             if (nearer) this.view.zoom(STEP.group, [node.x, node.y], size, this.place.focus);
@@ -167,7 +174,7 @@ export class MapNavigator {
         } else if (node.type === 'place' || node.type === 'star') {
             this.pick?.(node.id);
             const selected = this.pick ? null : node.id;
-            this.place = { ...this.place, selected, cursor: node.id, listed: null };
+            this.place = { focus: this.place.focus, selected, cursor: node.id, listed: null };
         } else {
             this.go(node.id);
         }
@@ -208,8 +215,9 @@ export class MapNavigator {
     step(direction, { size, nodes, held = false }) {
         const { selected, cursor } = this.place;
         const node = nodes.find(({ id }) => id === (cursor ?? selected));
+        const { x, y } = node ?? freeRoom(size);
         /** @type {ScreenPoint} */
-        const about = node ? [node.x, node.y] : [size.width / 2, size.height / 2];
+        const about = [x, y];
         const factor = direction === 'in' ? STEP.button : 1 / STEP.button;
         if (!held && direction === 'in' && this.enterNear(nodes, about)) return;
         const zoomed = this.view.zoom(factor, about, size, this.place.focus);
@@ -261,7 +269,7 @@ export class MapNavigator {
     moveCursor([dx, dy], { size, nodes }) {
         const targets = nodes.filter(({ own }) => !own);
         const from = targets.find(({ id }) => id === this.place.cursor);
-        const start = from ?? { x: size.width / 2, y: size.height / 2 };
+        const start = from ?? freeRoom(size);
         const best = targets
             .filter((node) => node !== from)
             .map((node) => {

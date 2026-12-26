@@ -159,9 +159,7 @@ class FlightEditApplyTest {
   }
 
   private TradeRoute kept(MemberFlight seen, UUID... terminals) {
-    return Objects.requireNonNull(world.cut(seen, terminals).result())
-        .routes()
-        .getFirst();
+    return Objects.requireNonNull(world.cut(seen, terminals).result()).routes().getFirst();
   }
 
   @Test

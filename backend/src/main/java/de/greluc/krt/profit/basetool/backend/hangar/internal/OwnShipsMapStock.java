@@ -23,13 +23,16 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockRow;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSource;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
@@ -63,6 +66,17 @@ class OwnShipsMapStock implements MapStockSource {
         .map(caller -> hangarService.getMyShipsFiltered(caller, there, page))
         .map(OwnShipsMapStock::pageOf)
         .orElse(MapStockPage.EMPTY);
+  }
+
+  @Override
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<MapStockCount> places() {
+    return authHelperService
+        .currentUserId()
+        .map(hangarService::countMyShipsByLocation)
+        .orElse(List.of());
   }
 
   @NotNull

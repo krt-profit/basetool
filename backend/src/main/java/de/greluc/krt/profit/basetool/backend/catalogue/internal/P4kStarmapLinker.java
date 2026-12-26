@@ -130,7 +130,9 @@ public class P4kStarmapLinker {
             tree,
             guidById,
             placeGuids(places, guidById),
+            absence,
             new EnumMap<>(StarmapPlaceKind.class),
+            new HashSet<>(),
             new HashSet<>(),
             context);
     StarmapGonePlaces gone = new StarmapGonePlaces(places, guidById, absence.gone());
@@ -147,7 +149,8 @@ public class P4kStarmapLinker {
     }
     if (context.isApply()) {
       pass.writes().forEach(placeRows::autoLink);
-      runResolvedCases.settle(KIND, REASONS, pass.found(), context.getNow());
+      runResolvedCases.settleWithin(
+          KIND, REASONS, pass.found(), guid -> !pass.undecided().contains(guid), context.getNow());
     }
     for (P4kStoragePlaceFollower.Move move : outcome.moves()) {
       placeByGuid.remove(move.object().getP4kUuid());
@@ -216,7 +219,8 @@ public class P4kStarmapLinker {
 
   /**
    * Links one row the import owns, reporting a changed link, an unmatched row and its case; a row
-   * with a storage place links to no object but the place's.
+   * with a storage place links to no object but the place's. While the run cannot tell whether that
+   * object left the game, it neither opens nor closes a case of the row.
    *
    * @param row the row
    * @param pass the run's state
@@ -231,7 +235,11 @@ public class P4kStarmapLinker {
     if (!Objects.equals(current, target)) {
       if (pass.placeGuids().containsKey(row.id())
           && !Objects.equals(pass.placeGuids().get(row.id()), target)) {
-        pass.review(record, P4kReviewReason.STARMAP_LINK_PROTECTED);
+        if (pass.absence().isUndecided(pass.placeGuids().get(row.id()))) {
+          pass.undecided().add(record.caseGuid());
+        } else {
+          pass.review(record, P4kReviewReason.STARMAP_LINK_PROTECTED);
+        }
         return current;
       }
       pass.write(record, target);
@@ -287,8 +295,10 @@ public class P4kStarmapLinker {
    * @param guidById the GUIDs of the stored objects by id
    * @param placeGuids the starmap object of the storage place of each city and space station row
    *     that has one
+   * @param absence the objects that left the game
    * @param writes the links the APPLY writes by table and row, extended while it links
    * @param found the cases the run found, extended while it links
+   * @param undecided the GUIDs of the cases the run could not judge, extended while it links
    * @param context the import run
    */
   private record LinkPass(
@@ -296,8 +306,10 @@ public class P4kStarmapLinker {
       @NotNull P4kStarmapTree tree,
       @NotNull Map<UUID, UUID> guidById,
       @NotNull Map<UUID, UUID> placeGuids,
+      @NotNull P4kStarmapAbsence absence,
       @NotNull Map<StarmapPlaceKind, Map<UUID, UUID>> writes,
       @NotNull Set<P4kRunResolvedCases.Found> found,
+      @NotNull Set<UUID> undecided,
       @NotNull P4kImportContext context) {
 
     /**

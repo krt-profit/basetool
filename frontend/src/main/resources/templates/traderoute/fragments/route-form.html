@@ -43,14 +43,14 @@
         <details class="route-group" data-route-group="places">
             <summary><span class="route-group__name" th:text="#{traderoute.page.group.places}">places</span> <span class="route-group__summary" data-route-summary="places"></span></summary>
             <div class="route-group__body">
-                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.systems}">traderoute.form.systems</legend><div class="route-toggles" data-route-systems="places.starSystemIds"></div><p class="form-hint" th:text="#{traderoute.form.systems.hint}">traderoute.form.systems.hint</p></fieldset>
-                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.kinds}">traderoute.form.kinds</legend><div class="route-toggles"><button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="SPACE_STATION" th:text="#{traderoute.page.kind.SPACE_STATION}">SPACE_STATION</button>
-                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="CITY" th:text="#{traderoute.page.kind.CITY}">CITY</button>
-                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="OUTPOST" th:text="#{traderoute.page.kind.OUTPOST}">OUTPOST</button>
-                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="OTHER" th:text="#{traderoute.page.kind.OTHER}">OTHER</button></div></fieldset>
-                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.modes}">traderoute.form.modes</legend><div class="route-toggles"><button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="AUTO_LOAD" th:text="#{traderoute.page.mode.AUTO_LOAD}">AUTO_LOAD</button>
-                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="LOADING_DOCK" th:text="#{traderoute.page.mode.LOADING_DOCK}">LOADING_DOCK</button>
-                    <button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="FREIGHT_ELEVATOR" th:text="#{traderoute.page.mode.FREIGHT_ELEVATOR}">FREIGHT_ELEVATOR</button></div></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.systems}">traderoute.form.systems</legend><div class="krt-toggles" data-route-systems="places.starSystemIds"></div><p class="form-hint" th:text="#{traderoute.form.systems.hint}">traderoute.form.systems.hint</p></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.kinds}">traderoute.form.kinds</legend><div class="krt-toggles"><button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="SPACE_STATION" th:text="#{traderoute.page.kind.SPACE_STATION}">SPACE_STATION</button>
+                    <button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="CITY" th:text="#{traderoute.page.kind.CITY}">CITY</button>
+                    <button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="OUTPOST" th:text="#{traderoute.page.kind.OUTPOST}">OUTPOST</button>
+                    <button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="places.locationKinds" data-value="OTHER" th:text="#{traderoute.page.kind.OTHER}">OTHER</button></div></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.modes}">traderoute.form.modes</legend><div class="krt-toggles"><button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="AUTO_LOAD" th:text="#{traderoute.page.mode.AUTO_LOAD}">AUTO_LOAD</button>
+                    <button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="LOADING_DOCK" th:text="#{traderoute.page.mode.LOADING_DOCK}">LOADING_DOCK</button>
+                    <button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="places.loadingModes" data-value="FREIGHT_ELEVATOR" th:text="#{traderoute.page.mode.FREIGHT_ELEVATOR}">FREIGHT_ELEVATOR</button></div></fieldset>
                 <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="places.refuellingOnly"><span th:text="#{traderoute.form.refuelling}">traderoute.form.refuelling</span></label>
                 <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="places.armisticeOnly"><span th:text="#{traderoute.form.armistice}">traderoute.form.armistice</span></label>
                 <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.monitoring}">&Uuml;berwachung</legend><div class="krt-segmented">
@@ -73,14 +73,14 @@
         <details class="route-group" data-route-group="jumps">
             <summary><span class="route-group__name" th:text="#{traderoute.page.group.jumps}">jumps</span> <span class="route-group__summary" data-route-summary="jumps"></span></summary>
             <div class="route-group__body">
-                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.connections}">traderoute.form.connections</legend><div class="route-toggles" data-route-connections></div></fieldset>
-                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.avoidedSystems}">traderoute.form.avoidedSystems</legend><div class="route-toggles" data-route-systems="avoided.starSystemIds"></div><p class="form-hint" th:text="#{traderoute.form.avoided.hint}">traderoute.form.avoided.hint</p></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.connections}">traderoute.form.connections</legend><div class="krt-toggles" data-route-connections></div></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.avoidedSystems}">traderoute.form.avoidedSystems</legend><div class="krt-toggles" data-route-systems="avoided.starSystemIds"></div><p class="form-hint" th:text="#{traderoute.form.avoided.hint}">traderoute.form.avoided.hint</p></fieldset>
             </div>
         </details>
         <details class="route-group" data-route-group="commodities">
             <summary><span class="route-group__name" th:text="#{traderoute.page.group.commodities}">commodities</span> <span class="route-group__summary" data-route-summary="commodities"></span></summary>
             <div class="route-group__body">
-                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.categories}">traderoute.form.categories</legend><div class="route-toggles" data-route-categories></div><p class="form-hint" th:text="#{traderoute.form.systems.hint}">traderoute.form.systems.hint</p></fieldset>
+                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.categories}">traderoute.form.categories</legend><div class="krt-toggles" data-route-categories></div><p class="form-hint" th:text="#{traderoute.form.systems.hint}">traderoute.form.systems.hint</p></fieldset>
                 <div class="form-group"><label class="form-label" for="route-pick-included" th:text="#{traderoute.form.included}">traderoute.form.included</label>
                     <select id="route-pick-included" data-route-pick="included" disabled></select>
                     <ul class="chip-picker__chips route-chips" data-route-chips="included"></ul></div>

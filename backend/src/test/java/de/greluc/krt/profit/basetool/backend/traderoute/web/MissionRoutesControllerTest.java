@@ -395,6 +395,61 @@ class MissionRoutesControllerTest {
   }
 
   @Test
+  void aRecomputationForAFleetThatIsGoneIsRefusedAndLeavesThePlan() throws Exception {
+    String id = added();
+    MissionUnit alpha = unit("Alpha");
+    fly(id, 0, alpha).andExpect(status().isOk());
+    entityManager.flush();
+    jdbc.update("DELETE FROM mission_unit WHERE id = ?", alpha.getId());
+    entityManager.clear();
+    String before = row(id);
+
+    replace(id, 1, List.of())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_FLEET_CHANGED"));
+
+    entityManager.flush();
+    assertThat(row(id)).isEqualTo(before);
+  }
+
+  @Test
+  void aChangedFleetIsToldToTheUnitsThatLeftAndToThoseThatJoined() throws Exception {
+    String id = added();
+    User left = accounts.member("left");
+    User joined = accounts.member("joined");
+    MissionUnit alpha = unit("Alpha");
+    MissionUnit bravo = unit("Bravo");
+    crew(alpha, participant(left, null));
+    crew(bravo, participant(joined, null));
+    entityManager.flush();
+    entityManager.clear();
+    fly(id, 0, alpha).andExpect(status().isOk());
+
+    fly(id, 1, bravo).andExpect(status().isOk());
+
+    assertThat(notices(NotificationEventType.MISSION_ROUTE_PLAN_CHANGED))
+        .extracting(NoticeEvent::contextRecipientUserIds)
+        .containsExactly(Set.of(left.getId()), Set.of(left.getId(), joined.getId()));
+  }
+
+  @Test
+  void aMissionTheCallerMayNotSeeShowsNoRoute() throws Exception {
+    String id = added();
+    OrgUnit theirs =
+        OrgUnitFixtures.persistedSquadron(squadrons, "Own " + UUID.randomUUID(), "OWN", null);
+    mission.setIsInternal(true);
+    mission.setOwningOrgUnit(theirs);
+    missions.saveAndFlush(mission);
+    entityManager.clear();
+
+    list(reader).andExpect(status().isForbidden());
+    perform(reader, get(path("/" + id)), "").andExpect(status().isForbidden());
+    perform(reader, post(path("/" + id + "/open")), "").andExpect(status().isForbidden());
+    perform(reader, post(path("/" + id + "/copy")), "{\"name\":\"Mine\"}")
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void aUnitWithoutAShipCannotJoinTheFleet() throws Exception {
     MissionUnit escort = new MissionUnit();
     escort.setMission(mission);
@@ -414,8 +469,8 @@ class MissionRoutesControllerTest {
     entityManager.flush();
     assertThat(routesInTheTable()).isEqualTo(1);
 
-    jdbc.update("DELETE FROM mission_managers WHERE mission_id = ?", mission.getId());
-    jdbc.update("DELETE FROM mission WHERE id = ?", mission.getId());
+    service.deleteMission(mission.getId());
+    entityManager.flush();
 
     assertThat(routesInTheTable()).isZero();
   }
@@ -468,6 +523,7 @@ class MissionRoutesControllerTest {
     entityManager.flush();
     assertThat(
             audits.findAll().stream()
+                .filter(event -> mission.getId().equals(event.getSubjectId()))
                 .map(AuditEvent::getEventType)
                 .filter(type -> type.name().startsWith("MISSION_ROUTE"))
                 .toList())
@@ -626,6 +682,15 @@ class MissionRoutesControllerTest {
         manager,
         put(path("/" + id + "/content")),
         "{\"source\":%s,\"contentVersion\":%d}".formatted(json(computed(manager, ships)), version));
+  }
+
+  private ResultActions fly(String id, long version, MissionUnit unit) throws Exception {
+    return perform(
+        manager,
+        put(path("/" + id + "/content")),
+        "{\"source\":%s,\"contentVersion\":%d,\"fleet\":[\"%s\"]}"
+            .formatted(
+                json(computed(manager, List.of(entry(hauler.getId())))), version, unit.getId()));
   }
 
   private static String label(long version) {

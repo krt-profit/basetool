@@ -740,6 +740,11 @@
     .krt-modal-body input[type='time'] {
         padding: 0.5rem 0.6rem;
     }
+    /* Room for the arrow, which a long option would otherwise run under. */
+    select,
+    .krt-modal-body select {
+        padding-right: var(--space-8);
+    }
 
     .attendance {
         display: flex;

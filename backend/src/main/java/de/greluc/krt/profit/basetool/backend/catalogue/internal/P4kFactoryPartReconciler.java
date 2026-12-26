@@ -90,14 +90,17 @@ class P4kFactoryPartReconciler {
     boolean removes =
         listed
             && new P4kTableSweep(head, context)
-                .removes(P4kCatalogue.FACTORY_PARTS, stored.size(), removed.size());
+                .removesListed(
+                    P4kCatalogue.FACTORY_PARTS,
+                    null,
+                    new P4kTableSweep.Rows(stored.size(), removed.size(), 0));
     if (!listed) {
       context
           .getReport()
           .sweepTable(
               P4kCatalogue.FACTORY_PARTS,
               mounted.isEmpty() ? P4kSweepOutcome.SKIPPED_EMPTY : P4kSweepOutcome.SKIPPED_PARTIAL,
-              stored.size(),
+              P4kMassGuard.Base.of(stored.size()),
               0);
     }
     if (!context.isApply()) {

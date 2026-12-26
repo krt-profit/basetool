@@ -138,10 +138,16 @@ public class TradeRoutePageController {
         : "traderoute/routes";
   }
 
-  /** Names the live-sync rooms of the units whose routes the page shows, separated by blanks. */
+  /**
+   * Names the live-sync rooms of the unit routes the page shows, separated by blanks: one for all
+   * units for a member who reads every unit, otherwise one per unit.
+   */
   @NotNull
-  private static String topicsOf(
+  private String topicsOf(
       @NotNull List<UnitRouteSummary> listed, @NotNull List<UnitRouteTarget> targets) {
+    if (unitRoutes.readsEveryUnit()) {
+      return LiveSyncTopicClass.TRADE_ROUTES_UNITS.prefix();
+    }
     return Stream.concat(
             listed.stream().map(route -> route.unit().id()),
             targets.stream().map(target -> target.unit().id()))

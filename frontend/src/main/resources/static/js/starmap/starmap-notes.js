@@ -24,7 +24,8 @@ import { missingText } from '/js/starmap/starmap-list.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
-/** @import { LoadState, StarmapLoader } from '/js/starmap/starmap-loader.js' */
+/** @import { StarmapLoader } from '/js/starmap/starmap-loader.js' */
+/** @import { ReadState } from '/js/starmap/starmap-read.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /** The `data-map-retry` value that stands for the overview. */
@@ -32,6 +33,15 @@ export const RETRY_ALL = 'all';
 
 /** The `data-map-retry` value that stands for the 3D drawing. */
 export const RETRY_GLOBE = 'globe';
+
+/**
+ * Something the page reads beside the systems.
+ *
+ * @typedef {object} ReadNote
+ * @property {string} name what it is, such as „Die 3D-Ansicht"
+ * @property {string} retry the `data-map-retry` value that reads it again
+ * @property {ReadState} state how far it is
+ */
 
 /**
  * Renders the notice of something that failed to load.
@@ -69,20 +79,24 @@ function loadingNote(name) {
  *     for what failed
  * @param {StarmapLoader} loader the loading states
  * @param {StarmapModel} model the names of the systems
- * @param {LoadState} globe the loading state of the 3D drawing
+ * @param {ReadNote[]} reads what is read beside the systems
  */
-export function renderNotes(regions, loader, model, globe) {
+export function renderNotes(regions, loader, model, reads) {
     const nameOf = (/** @type {string} */ id) => model.systems.get(id)?.name ?? '';
     /** @type {(string | null)[]} */
     const loading =
         loader.overview === 'loading' ? [null] : loader.in('loading').slice(0, 1).map(nameOf);
-    if (globe === 'loading') loading.push(mapText('globe'));
+    loading.push(...reads.filter(({ state }) => state === 'loading').map(({ name }) => name));
     updateRegion(regions.status, krtHtml`${loading.map(loadingNote)}`);
     const failed = loader.overview === 'failed' ? [RETRY_ALL] : loader.in('failed');
     updateRegion(
         regions.alerts,
-        krtHtml`${failed.map((id) => failureNote(id === RETRY_ALL ? null : nameOf(id), id))}${
-            globe === 'failed' ? failureNote(mapText('globe'), RETRY_GLOBE) : ''
+        krtHtml`${failed.map((id) => failureNote(id === RETRY_ALL ? null : nameOf(id), id))}${reads
+            .filter(({ state }) => state === 'failed')
+            .map(({ name, retry }) => failureNote(name, retry))}${
+            reads.some(({ state }) => state === 'limited')
+                ? krtHtml`<p class="alert alert-warning map-note">${mapText('limited')}</p>`
+                : ''
         }`,
     );
 }

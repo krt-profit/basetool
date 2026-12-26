@@ -19,11 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.web;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapRedirectReader;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapRedirectDto;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapResponse;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapService;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class StarmapController {
 
   private final StarmapService starmap;
+  private final MapRedirectReader redirects;
 
   /**
    * Returns the star systems with their map objects; the frontend keeps the answer as one catalogue
@@ -45,5 +51,18 @@ public class StarmapController {
   @GetMapping
   public StarmapResponse getStarmap() {
     return starmap.read();
+  }
+
+  /**
+   * Returns the object the id of a merged or moved one leads to, so an old link still opens its
+   * place (REQ-MAP-033).
+   *
+   * @param id the former id
+   * @return the object; {@code 404} for an id that never was an object
+   */
+  @GetMapping("/redirects/{id}")
+  public StarmapRedirectDto getRedirect(@PathVariable UUID id) {
+    return new StarmapRedirectDto(
+        Entities.require(redirects.redirectOf(id), "Starmap object not found"));
   }
 }

@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.OrgUnitReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteReach;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteTarget;
 import java.math.BigDecimal;
@@ -199,6 +200,17 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void whoReadsEveryUnitListensInTheOneRoomOfAllUnits() throws Exception {
+    unitRoutes(List.of(unitRoute("Ada", false, true)), 12);
+    when(backendApiClient.get("/api/v1/trade-routes/unit/reach", UnitRouteReach.class))
+        .thenReturn(new UnitRouteReach(true));
+
+    assertThat(page("/trade-routes/routes?tab=unit"))
+        .contains("data-unit-topics=\"traderoutes-units\"")
+        .doesNotContain("traderoutes-unit:");
+  }
+
+  @Test
   void aUnitRouteHandsItsIdToThePageAndAsksForNoCode() throws Exception {
     assertThat(page("/trade-routes/unit/" + ROUTE))
         .contains("data-unit-route=\"" + ROUTE + "\"")
@@ -326,6 +338,8 @@ class TradeRoutePageRenderTest {
 
   private void unitRoutes(List<UnitRouteSummary> routes, int kept) {
     when(backendApiClient.get(eq("/api/v1/trade-routes/unit"), anyTypeRef())).thenReturn(routes);
+    when(backendApiClient.get("/api/v1/trade-routes/unit/reach", UnitRouteReach.class))
+        .thenReturn(new UnitRouteReach(false));
     when(backendApiClient.get(eq("/api/v1/trade-routes/unit/targets"), anyTypeRef()))
         .thenReturn(List.of(new UnitRouteTarget(ALPHA, kept, 100)));
   }

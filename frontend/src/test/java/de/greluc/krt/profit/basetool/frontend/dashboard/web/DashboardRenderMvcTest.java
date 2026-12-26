@@ -167,7 +167,8 @@ class DashboardRenderMvcTest {
     assertThat(html)
         .containsPattern(
             "class=\"home-top__actions\"[^>]*>\\s*<button type=\"button\" class=\"btn btn-ghost"
-                + " btn-xs\" data-trigger=\"dashboard-customise\"");
+                + " btn-xs\" data-trigger=\"dashboard-customise\"")
+        .doesNotContainPattern("data-trigger=\"dashboard-customise\"[^>]*aria-pressed");
     assertThat(html.indexOf("data-testid=\"dashboard-customise\""))
         .isLessThan(html.indexOf("id=\"dashboard-board\""));
   }

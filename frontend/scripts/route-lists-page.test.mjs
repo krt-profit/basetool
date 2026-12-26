@@ -1,0 +1,192 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of the pages "Routen" and "Stoppbewertungen" (REQ-TRADE-107, REQ-TRADE-129). */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CHOICES } from './route-harness.mjs';
+import { openPage, settle } from './route-page.mjs';
+
+const RATINGS = '/api/proxy/trade-routes/ratings';
+const TERMINALS = CHOICES.terminals.map((terminal) => ({
+    ...terminal,
+    placeId: 'lorville',
+    placeName: 'Lorville',
+    starSystemId: 'stanton',
+    starSystemName: 'Stanton',
+}));
+
+const good = (side) => ({ scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side });
+
+/** Opens the page of a place whose first terminal buys and sells gold. */
+function place(answers = {}, slow = {}) {
+    return openPage({
+        templates: ['rating-place', 'fragments/rating-dialog'],
+        entry: 'trade-rating-place',
+        root: 'rating-page',
+        data: { place: 'lorville', liveSyncTopic: 'own', admin: 'false' },
+        slow,
+        answers: {
+            'GET /api/proxy/trade-routes/choices': () => ({
+                body: { ...CHOICES, terminals: TERMINALS },
+            }),
+            [`GET ${RATINGS}?terminalId=a&terminalId=b&terminalId=c`]: () => ({
+                body: { reportable: [good('PURCHASE'), good('SALE')] },
+            }),
+            ...answers,
+        },
+    });
+}
+
+test('a place lists every commodity side a terminal trades, each with its report', async () => {
+    const { document } = await place();
+    const [first, second] = document.querySelectorAll('[data-testid="rated-terminal"]');
+
+    const lines = first.querySelectorAll('.rating-goods li');
+    assert.equal(lines.length, 2);
+    for (const line of lines) {
+        assert.match(line.textContent, /Gold/);
+        assert.ok(line.querySelector('[data-rating-report]') !== null);
+    }
+    assert.match(second.textContent, /rating\.noGoods/);
+});
+
+test('a drawn place keeps the button in use', async () => {
+    const page = await place();
+    page.document.querySelector('[data-testid="rating-fold"]').setAttribute('open', '');
+    const button = page.document.querySelector('.rating-goods [data-rating-report]');
+    button.focus();
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.ok(page.document.activeElement === button);
+    assert.ok(page.document.body.contains(button));
+});
+
+/** Stands in for the answer of the ratings, which a test changes. */
+const RATED = `GET ${RATINGS}?terminalId=a&terminalId=b&terminalId=c`;
+const keyOf = (side) => `AVAILABILITY::a:gold:${side}`;
+const own = (side) => ({ object: good(side), value: 1, reportedAt: '2026-05-10T07:00:00Z' });
+
+/** Opens the page of a place with an opened fold and a body that a test changes. */
+async function foldedPlace() {
+    const body = { reportable: [good('PURCHASE'), good('SALE')], own: [], ratings: [] };
+    const page = await place({ [RATED]: () => ({ body: { ...body } }) });
+    const fold = page.document.querySelector('[data-testid="rating-fold"]');
+    fold.setAttribute('open', '');
+    const button = (side) => page.document.querySelector(`[data-rating-report="${keyOf(side)}"]`);
+    const change = async (next) => {
+        Object.assign(body, next);
+        page.did.topics['traderoutes-data'].onChanged();
+        await settle();
+    };
+    return { ...page, fold, button, change };
+}
+
+test('a terminal without a report says so, and its fold counts every line', async () => {
+    const { document, fold } = await foldedPlace();
+    const [card] = document.querySelectorAll('[data-testid="rated-terminal"]');
+
+    assert.match(card.textContent, /rating\.noReports/);
+    assert.match(fold.textContent, /rating\.allGoods<2\|/);
+    assert.equal(fold.querySelectorAll('li').length, 2);
+});
+
+test('a line moves out of the open fold with its report, and the focus goes with it', async () => {
+    const { document, fold, button, change } = await foldedPlace();
+    button('SALE').focus();
+    await change({ own: [own('SALE')] });
+
+    assert.ok(document.activeElement === button('SALE'));
+    assert.ok(!fold.contains(button('SALE')));
+    assert.ok(document.body.contains(fold) && fold.hasAttribute('open'));
+    assert.equal(fold.querySelectorAll('li').length, 1);
+});
+
+test('the focus stays at its line in the fold when another line leaves it', async () => {
+    const { document, fold, button, change } = await foldedPlace();
+    button('SALE').focus();
+    await change({ own: [own('PURCHASE')] });
+
+    assert.ok(document.activeElement === button('SALE'));
+    assert.ok(fold.contains(button('SALE')) && fold.hasAttribute('open'));
+});
+
+test('a line that goes back into a closed fold leaves the focus at the fold', async () => {
+    const { document, fold, button, change } = await foldedPlace();
+    await change({ own: [own('PURCHASE')] });
+    fold.removeAttribute('open');
+    button('PURCHASE').focus();
+    await change({ own: [] });
+
+    assert.ok(document.activeElement === fold.querySelector('summary'));
+});
+
+test('an older answer does not replace a newer one', async () => {
+    const answers = [];
+    const slow = {};
+    Object.defineProperty(slow, `${RATINGS}?terminalId=a&terminalId=b&terminalId=c`, {
+        get: () => new Promise((resolve) => answers.push(resolve)),
+    });
+    const page = await place({}, slow);
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    answers.at(-1)({ reportable: [good('PURCHASE'), good('SALE')] });
+    await settle();
+    answers.at(0)({ reportable: [] });
+    await settle();
+
+    assert.equal(page.document.querySelectorAll('.rating-goods li').length, 2);
+});
+
+test('a refresh that fails says so and leaves what was read', async () => {
+    let down = false;
+    const page = await place({
+        [`GET ${RATINGS}?terminalId=a&terminalId=b&terminalId=c`]: () =>
+            down ? { status: 503 } : { body: { reportable: [good('SALE')] } },
+    });
+    down = true;
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.equal(page.document.getElementById('rating-lost').hidden, false);
+    assert.equal(page.document.querySelectorAll('.rating-goods li').length, 1);
+});
+
+test('the lists tell when they do not follow every unit and show how old a route is', async () => {
+    const page = await openPage({
+        templates: ['routes', 'fragments/route-dialogs'],
+        entry: 'trade-routes-list',
+        root: 'route-lists',
+        data: { liveSyncTopic: 'own', unitTopics: 'traderoutes-unit:u traderoutes-unit:v' },
+        answers: {},
+    });
+    const hint = page.document.getElementById('route-lists-not-live');
+    assert.equal(hint.hidden, true);
+    page.did.topics['traderoutes-unit:v'].onDenied();
+    assert.equal(hint.hidden, false);
+
+    const stored = page.document.querySelector('[data-route-age]');
+    stored.dateTime = '2020-01-01T10:00:00Z';
+    for (const changed of page.did.observed) changed();
+    assert.match(stored.title, /2020/);
+    assert.doesNotMatch(stored.textContent, /2020/);
+    assert.notEqual(stored.textContent, '');
+});

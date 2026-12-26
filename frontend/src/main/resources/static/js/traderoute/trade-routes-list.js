@@ -22,6 +22,7 @@
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
+import { age, time } from '/js/traderoute/route-format.js';
 import {
     copy,
     deleteRoute,
@@ -35,8 +36,13 @@ const LISTS = '#route-lists';
 
 const lists = /** @type {HTMLElement} */ (document.querySelector(LISTS));
 
-/** Writes the codes of the list in groups. */
-function groupCodes() {
+/** Writes the codes of the list in groups and how old each stored state is. */
+function writeRows() {
+    for (const element of lists.querySelectorAll('[data-route-age]')) {
+        const stored = /** @type {HTMLTimeElement} */ (element);
+        stored.textContent = age(stored.dateTime);
+        stored.title = time(stored.dateTime);
+    }
     for (const code of lists.querySelectorAll('[data-share-code]')) {
         code.textContent = groupedCode(code.getAttribute('data-share-code') ?? '');
     }
@@ -101,10 +107,17 @@ lists.addEventListener('click', (event) => {
 });
 
 for (const topic of (lists.dataset.unitTopics ?? '').split(' ').filter(Boolean)) {
-    krtLiveSync.subscribe(topic, { onChanged: refreshUnits, onResync: refreshUnits });
+    krtLiveSync.subscribe(topic, {
+        onChanged: refreshUnits,
+        onResync: refreshUnits,
+        onDenied: () => {
+            /** @type {HTMLElement} */ (document.getElementById('route-lists-not-live')).hidden =
+                false;
+        },
+    });
 }
-new MutationObserver(groupCodes).observe(lists, { childList: true });
-groupCodes();
+new MutationObserver(writeRows).observe(lists, { childList: true });
+writeRows();
 /** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(
     'click',
     openCodeDialog,

@@ -34,6 +34,9 @@ final class P4kItemStatPlaces {
   /** A weapon's base values per fire mode and ammunition. */
   static final String FIRE_MODES = "stats.weapon.fireModes";
 
+  /** The damage of one projectile per damage type. */
+  static final String PROJECTILE_DAMAGE = "stats.weapon.ammo.damage";
+
   /** Non-instantiable holder of static helpers. */
   private P4kItemStatPlaces() {}
 
@@ -50,7 +53,7 @@ final class P4kItemStatPlaces {
       case HEALTH_MAX_HEALTH -> Set.of("stats.health");
       case WEAPON_DAMAGE ->
           Set.of(
-              "stats.weapon.ammo.damage",
+              PROJECTILE_DAMAGE,
               "stats.weapon.fireActions.damagePerSecond",
               "stats.weapon.fireActions.hitType");
       case WEAPON_FIRE_RATE -> Set.of("stats.weapon.fireActions.fireRate");

@@ -21,7 +21,13 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
+import {
+    decimal,
+    estimatedDuration,
+    estimatedRate,
+    money,
+    signed,
+} from '/js/traderoute/route-format.js';
 import { label } from '/js/traderoute/route-markers.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -76,14 +82,15 @@ function tileMarks({ priceChangePercent, fleetSelected, fleetChanged }) {
  * Renders a button that moves a route by one place.
  *
  * @param {'up' | 'down'} way where to
+ * @param {string} icon the symbol of the way
  * @param {MissionRoute} route the mission route
  * @param {boolean} possible whether there is a place
  * @returns {KrtHtml} the button
  */
-function mover(way, { name }, possible) {
+function mover(way, icon, { name }, possible) {
     return krtHtml`<button type="button" class="btn btn-icon btn-ghost" data-mission-move="${way}"${
         possible ? '' : krtHtml` disabled`
-    } aria-label="${routeText(`mission.${way}`, name ?? '')}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-${way}"/></svg></button>`;
+    } aria-label="${routeText(`mission.${way}`, name ?? '')}"><svg class="krt-icon" aria-hidden="true"><use href="${icon}"/></svg></button>`;
 }
 
 /**
@@ -97,12 +104,12 @@ function mover(way, { name }, possible) {
 export function routeTile(route, { index, count, manageable, open }) {
     const { id, name, note, title, ships = [], profit, seconds, profitPerHour } = route;
     return krtHtml`<li class="card mission-route" data-mission-route="${id}">
-        <div class="mission-route__head"><span class="route-stop__number">${index + 1}</span>
+        <div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
         <div class="mission-route__what"><h3 class="card-title">${name}</h3><p>${title}</p>${
             note ? krtHtml`<p class="text-muted">${note}</p>` : ''
         }</div>${
             manageable
-                ? krtHtml`<div class="route-bar">${mover('up', route, index > 0)}${mover('down', route, index < count - 1)}</div>`
+                ? krtHtml`<div class="route-bar">${mover('up', '#krt-icon-chevron-up', route, index > 0)}${mover('down', '#krt-icon-chevron-down', route, index < count - 1)}</div>`
                 : ''
         }</div>
         <ul class="route-marks" aria-label="${routeText('mission.fleet')}">${ships.map(
@@ -110,7 +117,7 @@ export function routeTile(route, { index, count, manageable, open }) {
                 krtHtml`<li class="chip${ship.aboard ? ' chip--data' : ''}">${unitShipName(ship)}</li>`,
         )}</ul>
         <div class="route-marks">${tileMarks(route)}</div>
-        <div class="route-bar"><strong>${money(profit)}</strong><span>${duration(seconds)}</span><span>${rate(
+        <div class="route-bar"><strong>${money(profit)}</strong><span>${estimatedDuration(seconds)}</span><span>${estimatedRate(
             profitPerHour,
         )}</span><button type="button" class="btn btn-outline mission-route__open" data-mission-open aria-expanded="${open}">${routeText(
             open ? 'mission.close' : 'mission.open',

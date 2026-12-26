@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import java.util.Objects;
@@ -85,7 +86,8 @@ record FleetShip(
       return values == null && asked == null;
     }
     return holdsLike(asked)
-        && (entry.quantumDriveId() != null || Objects.equals(values.drive(), asked.drive()));
+        && (entry.quantumDriveId() != null
+            || RouteShipDrive.flySame(values.drive(), asked.drive()));
   }
 
   /**
@@ -107,7 +109,7 @@ record FleetShip(
    * @return {@code false} when another drive or other values count today
    */
   boolean fliesLike(@NotNull RouteShipValues planned) {
-    return values == null || Objects.equals(values.drive(), planned.drive());
+    return values == null || RouteShipDrive.flySame(values.drive(), planned.drive());
   }
 
   /**

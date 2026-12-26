@@ -180,9 +180,7 @@ final class FlightWorld {
   @NotNull
   RouteJob cut(@NotNull MemberFlight seen, @NotNull UUID... terminals) {
     return ended(
-        new RouteEdit(baseOf(seen), null, stops(terminals), null, null),
-        RouteCargoMode.KEEP,
-        null);
+        new RouteEdit(baseOf(seen), null, stops(terminals), null, null), RouteCargoMode.KEEP, null);
   }
 
   @NotNull

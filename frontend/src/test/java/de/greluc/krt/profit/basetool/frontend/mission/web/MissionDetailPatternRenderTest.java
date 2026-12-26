@@ -28,6 +28,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.OperationReferenceDto;
@@ -36,6 +37,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionFinanceTotalsDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderListDto;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collections;
@@ -424,5 +426,43 @@ class MissionDetailPatternRenderTest {
     assertThat(dialogs)
         .as("at most one primary action per dialog")
         .allSatisfy(dialog -> assertThat(count(dialog, "btn--cta")).isLessThanOrEqualTo(1));
+  }
+
+  /** A refinery order of the mission links its refinery on the starmap. */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aRefineryOrderLinksItsRefineryOnTheStarmap() throws Exception {
+    stubMission(true);
+    UUID refinery = UUID.fromString("00000000-0000-0000-0000-000000001043");
+    when(backendApiClient.get(
+            eq("/api/v1/refinery-orders?missionId={id}"), anyTypeRef(), eq(MISSION_ID)))
+        .thenReturn(
+            List.of(
+                new RefineryOrderListDto(
+                    UUID.randomUUID(),
+                    null,
+                    new LocationDto(refinery, "ARC-L1", null, false, false, 1L),
+                    null,
+                    Instant.parse("2026-10-01T10:00:00Z"),
+                    60L,
+                    0d,
+                    0d,
+                    0d,
+                    0d,
+                    null,
+                    "OPEN",
+                    List.of(),
+                    null,
+                    1L,
+                    null,
+                    null)));
+
+    assertThat(render("/missions/" + MISSION_ID))
+        .contains("ARC-L1")
+        .doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, refinery);
+
+    assertThat(render("/missions/" + MISSION_ID)).contains(StarmapPlaces.link(refinery, "stock"));
   }
 }

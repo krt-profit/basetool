@@ -476,6 +476,19 @@ public enum LiveSyncTopicClass {
       null),
 
   /**
+   * Global room of all units' route lists, whose frames name no unit; admits only who reads every
+   * unit's routes (REQ-TRADE-184).
+   */
+  TRADE_ROUTES_UNITS(
+      "traderoutes-units",
+      false,
+      Set.of("list"),
+      false,
+      "traderoutes_units",
+      "/api/v1/trade-routes/unit/reach",
+      "everyUnit"),
+
+  /**
    * Global room of the route tool's data with the {@code data} section, which the backend publishes
    * for a new data version; authorized locally by {@code ROLE_KRT_MEMBER} or {@code ROLE_ADMIN}
    * ({@link #requiredAnyRole}, REQ-TRADE-186).

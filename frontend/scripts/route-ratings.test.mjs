@@ -192,11 +192,13 @@ test('the shares of an availability follow each other in one bar', () => {
     );
 
     assert.deepEqual(
-        [...text.matchAll(/x="(\d+)" y="0" width="(\d+)"/g)].map(([, x, width]) => [x, width]),
+        [...text.matchAll(/meter__fill--(\w+)" data-krtm-width="(\d+)"/g)].map(
+            ([, tone, width]) => [tone, width],
+        ),
         [
-            ['0', '50'],
-            ['50', '20'],
-            ['70', '30'],
+            ['success', '50'],
+            ['warning', '20'],
+            ['danger', '30'],
         ],
     );
 });

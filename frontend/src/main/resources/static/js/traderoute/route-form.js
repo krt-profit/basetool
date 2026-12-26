@@ -45,6 +45,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a type
  * @property {(draft: RouteDraft) => void} onChange hears of every change of the member
+ * @property {() => void} reveal shows the form where the page collapsed it
  */
 
 /**
@@ -167,7 +168,7 @@ export class RouteForm {
             /** @type {string | undefined} */ id,
             /** @type {string | undefined} */ label,
         ) =>
-            krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="${path}" data-value="${id}">${label}</button>`;
+            krtHtml`<button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="${path}" data-value="${id}">${label}</button>`;
         for (const place of this.form.querySelectorAll('[data-route-systems]')) {
             const path = place.getAttribute('data-route-systems') ?? '';
             krtHtml.set(
@@ -179,7 +180,7 @@ export class RouteForm {
             this.part('[data-route-connections]'),
             this.choices.connections.map(
                 ({ starSystemName, otherStarSystemName }, index) =>
-                    krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-connection="${index}">${starSystemName} – ${otherStarSystemName}</button>`,
+                    krtHtml`<button type="button" class="krt-toggle" aria-pressed="false" data-route-connection="${index}">${starSystemName} – ${otherStarSystemName}</button>`,
             ),
         );
         krtHtml.set(
@@ -188,6 +189,9 @@ export class RouteForm {
                 toggle('commodities.categoryIds', id, name),
             ),
         );
+        for (const place of this.form.querySelectorAll('.krt-toggles')) {
+            /** @type {HTMLElement} */ (place.parentElement).hidden = place.childElementCount === 0;
+        }
         const { searchStops } = this.choices.limits;
         krtHtml.set(
             this.part('[data-route-stops]'),
@@ -316,6 +320,9 @@ export class RouteForm {
             this.toggleConnection(Number(routeConnection), pressed);
         } else if (routeUnpick) {
             this.picks.unpick(button, draft);
+        } else if (button.dataset.routeDrives) {
+            this.ships.readAgain(button.dataset.routeDrives);
+            return false;
         } else if (button.dataset.routeShipRemove !== undefined) {
             const tile = button.closest('[data-route-ship]');
             draft.ships.splice(Number(tile?.getAttribute('data-route-ship')), 1);
@@ -422,11 +429,13 @@ export class RouteForm {
         field.scrollIntoView({ block: 'center' });
     }
 
-    /** Takes back that a start is missing, once there is one. */
+    /** Takes back that a start is missing, which every other state of the form does. */
     clearStartError() {
-        if (!this.draft.startTerminalId) return;
-        this.part('[data-route-start-error]').hidden = true;
+        const error = this.part('[data-route-start-error]');
+        if (error.hidden) return;
+        error.hidden = true;
         this.startInput().removeAttribute('aria-invalid');
+        this.startInput().removeAttribute('aria-describedby');
     }
 
     /**
@@ -438,6 +447,7 @@ export class RouteForm {
         const details = /** @type {HTMLDetailsElement} */ (
             this.part(`[data-route-group="${group}"]`)
         );
+        this.ports.reveal();
         details.open = true;
         details.querySelector('summary')?.focus();
     }

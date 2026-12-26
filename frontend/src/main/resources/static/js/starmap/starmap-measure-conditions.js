@@ -231,7 +231,10 @@ export class MeasuringConditions {
             )}`,
         );
         field.disabled = false;
-        krtSearchableSelect(field, { maxResults: SHIPS_LISTED });
+        krtSearchableSelect(field, {
+            maxResults: SHIPS_LISTED,
+            noResultsText: mapText('measure.ship.none'),
+        });
     }
 
     /** Shows the drives, the notes and what the switch does. */

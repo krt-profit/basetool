@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import java.util.EnumSet;
 import java.util.List;
@@ -35,24 +34,20 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What the catalogue says about the stats, the fire modes and the facts of one item, beside the
- * rows the item holds.
+ * What the catalogue says about the stats and the facts of one item, beside the rows the item
+ * holds.
  *
  * @param row the item's row
  * @param stats the catalogue's base values
- * @param modes the catalogue's fire modes
  * @param facts the catalogue's facts, or {@code null} when it states none
  * @param storedStats the stored base values
- * @param storedModes the stored fire modes
  * @param storedFacts the stored facts
  */
 record P4kItemStatChange(
     @NotNull GameItem row,
     @NotNull P4kItemStatExtractor.Reading stats,
-    @NotNull P4kFireModeReading modes,
     @Nullable P4kItemFacts facts,
     @NotNull List<GameItemStat> storedStats,
-    @NotNull List<GameItemWeaponMode> storedModes,
     @NotNull List<GameItemFactValue> storedFacts) {
 
   /**
@@ -70,6 +65,34 @@ record P4kItemStatChange(
         .filter(property -> !stats.unstated().contains(property))
         .filter(property -> !stats.cleared().contains(property))
         .collect(Collectors.toCollection(() -> EnumSet.noneOf(BlueprintStatProperty.class)));
+  }
+
+  /**
+   * Counts the stored P4K values the catalogue tells about.
+   *
+   * @return the number of rows whose value it does not leave unstated
+   */
+  int judgedStats() {
+    return (int)
+        storedStats.stream()
+            .filter(stat -> stat.getSource() == GameItemStatSource.P4K)
+            .filter(stat -> !stats.unstated().contains(stat.getProperty()))
+            .count();
+  }
+
+  /**
+   * Counts the stored facts of some groups the catalogue tells about.
+   *
+   * @param groups the groups
+   * @return the number of rows whose fact it does not leave unstated
+   */
+  int judgedFacts(@NotNull Set<GameItemFactGroup> groups) {
+    return (int)
+        storedFacts.stream()
+            .map(GameItemFactValue::getFact)
+            .filter(fact -> groups.contains(fact.getGroup()))
+            .filter(fact -> facts == null || !facts.unstated().contains(fact))
+            .count();
   }
 
   /**

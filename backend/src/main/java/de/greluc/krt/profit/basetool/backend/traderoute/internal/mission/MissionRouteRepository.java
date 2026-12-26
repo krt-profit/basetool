@@ -80,10 +80,11 @@ interface MissionRouteRepository extends JpaRepository<MissionRoute, UUID> {
   Optional<String> findName(@Param("id") UUID id);
 
   /**
-   * Locks a mission's routes until the transaction ends, in the order of their ids.
+   * Lists a mission's routes and locks them until the transaction ends, one after the other by
+   * their ids.
    *
    * @param missionId the mission
-   * @return the routes
+   * @return the routes by id
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT r FROM MissionRoute r WHERE r.missionId = :missionId ORDER BY r.id")
@@ -116,12 +117,4 @@ interface MissionRouteRepository extends JpaRepository<MissionRoute, UUID> {
       ORDER BY r.missionId, r.orderIndex, r.id
       """)
   List<RouteOfMission> findOverviews(@Param("missionIds") Collection<UUID> missionIds);
-
-  /**
-   * Counts a mission's routes.
-   *
-   * @param missionId the mission
-   * @return how many there are
-   */
-  long countByMissionId(UUID missionId);
 }

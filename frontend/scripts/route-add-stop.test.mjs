@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, job, load, route, SHIPS, stop } from './route-harness.mjs';
+import { CHOICES, job, load, route, SHIPS, stop, trade } from './route-harness.mjs';
 
 const names = [
     'CandidatePanel',
@@ -150,6 +150,19 @@ test('the switch ranks anew and keeps its value in the tab', async () => {
     assert.deepEqual(readChosen(tab()), { key: 'withOnwardFlight', hold: true });
 });
 
+test('a stop right before the end terminal buys for that terminal', async () => {
+    const buying = { ...candidate('b'), stop: stop('b', [trade('PURCHASE')]) };
+    const shown = async (extra) => {
+        const { drawn, root } = panel({ upToHere: [buying], withOnwardFlight: null });
+        drawn.show(ask({ request: draftOf({ endTerminalId: 'c' }), ...extra }));
+        await settle();
+        return String(root.innerHTML);
+    };
+
+    assert.match(await shown({}), /candidate\.buysFor&lt;Terminal c\|/);
+    assert.match(await shown({ appended: false, holdable: false }), /candidate\.buys&lt;/);
+});
+
 test('one ranking alone names its reason', async () => {
     const alone = { upToHere: [candidate('b')], withOnwardFlight: null };
     const reasons = [
@@ -245,7 +258,10 @@ test('the search finds terminals by every word and marks those on the route', ()
         terminalList(choices.terminals, excluded, new Set(['a']), 'candidate.insert'),
     );
 
-    assert.match(text, /data-route-take="a" disabled>candidate\.taken/);
+    assert.match(
+        text,
+        /data-route-take="a" aria-label="[^"]*Terminal a" disabled>candidate\.taken/,
+    );
     assert.match(text, /marker\.violates&lt;violation\.EXCLUDED/);
 });
 
