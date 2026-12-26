@@ -105,11 +105,16 @@ export function moneyLine({ earned = 0, planned = 0, aboardValue }) {
  * Renders the head of the view.
  *
  * @param {FlightScene} scene the flight
- * @returns {KrtHtml} the route's name, the progress, the choice of a ship and the money line
+ * @returns {KrtHtml} the route's name, what opens its timeline, the progress, the choice of a ship and
+ *     the money line
  */
 export function flightHead(scene) {
-    const { flight, rights } = scene;
+    const { flight, rights, adjusting } = scene;
     return krtHtml`<div class="flight-head__line"><h3 class="flight-head__name">${flight.route?.title}</h3>${
-        rights.fly ? '' : label(routeText('flight.readOnly'), 'info')
+        rights.fly
+            ? krtHtml`<button type="button" class="btn btn-outline" data-flight-act="adjust"${
+                  adjusting ? krtHtml` hidden` : ''
+              }>${routeText('flight.adjust')}</button>`
+            : label(routeText('flight.readOnly'), 'info')
     }</div>${progressMeter(flight)}<div class="flight-head__line">${moneyLine(flight)}${shipChoice(scene)}</div>`;
 }

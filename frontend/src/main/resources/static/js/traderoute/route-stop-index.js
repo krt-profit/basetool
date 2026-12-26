@@ -57,9 +57,10 @@ export function signalOf({ terminalId, violations = [], inserted }, { marks = []
  * Renders the bar.
  *
  * @param {Route} route the route
+ * @param {number} [done] how many stops at the start are behind the convoy of a flight
  * @returns {KrtHtml | null} one chip per stop, or null for a short route
  */
-export function stopIndex(route) {
+export function stopIndex(route, done = 0) {
     const { stops = [] } = route;
     if (stops.length < LEAST_STOPS_OF_INDEX) return null;
     return krtHtml`<nav class="route-index" aria-label="${routeText('index')}">${stops.map(
@@ -68,13 +69,14 @@ export function stopIndex(route) {
             const name = [
                 routeText('index.stop', index + 1, stop.terminalName ?? ''),
                 stop.pinned && routeText('index.pinned'),
+                index < done && routeText('index.done'),
                 signal && routeText(`index.${signal}`),
             ]
                 .filter(Boolean)
                 .join(', ');
             return krtHtml`<button type="button" class="route-index__chip" data-route-jump="${index}" aria-label="${name}"${
                 stop.pinned ? krtHtml` data-pinned` : ''
-            }${signal ? krtHtml` data-signal="${signal}"` : ''}>${index + 1}</button>`;
+            }${index < done ? krtHtml` data-done` : ''}${signal ? krtHtml` data-signal="${signal}"` : ''}>${index + 1}</button>`;
         },
     )}</nav>`;
 }
@@ -95,9 +97,10 @@ export function currentStop(tops) {
  * Lets the bar of a result follow the scrolling and jump.
  *
  * @param {HTMLElement} result the element the result is drawn in
+ * @param {EventTarget} [scroller] what scrolls the timeline, the page when left out
  * @returns {() => void} marks the chip of the current stop, for the time after a redraw
  */
-export function bindStopIndex(result) {
+export function bindStopIndex(result, scroller = window) {
     const bar = () => /** @type {HTMLElement | null} */ (result.querySelector('.route-index'));
     const tiles = () => [...result.querySelectorAll(TILE)];
     const follow = () => {
@@ -111,7 +114,7 @@ export function bindStopIndex(result) {
         });
     };
     let waiting = false;
-    window.addEventListener(
+    scroller.addEventListener(
         'scroll',
         () => {
             if (waiting) return;

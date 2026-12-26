@@ -69,11 +69,13 @@ import {
  * @property {string} step what the last step did
  * @property {KrtHtml} bar undo, redo and what works on the whole route
  * @property {KrtHtml} pins how many stops are fixed and the search for the others
+ * @property {number} done how many stops at the start are behind the convoy of a flight
  * @property {(index: number) => KrtHtml | null} stop the controls of a stop, null for a round trip's
  *     return
  * @property {(position: number) => KrtHtml | null} gap the button that adds a stop at a position,
  *     null where none can go
- * @property {(trade: TradeAtStop) => KrtHtml} trade the button that marks a trade
+ * @property {(trade: TradeAtStop) => KrtHtml | null} trade the button that marks a trade, null for one
+ *     that is done
  * @property {(index: number, sides: string[]) => KrtHtml[]} marks a row per mark of a stop
  * @property {(index: number) => 'start' | 'end' | 'appended' | null} role what a stop is to a route
  *     that is built stop by stop, null for every other route
@@ -317,7 +319,7 @@ function stopTile(stop, index, source) {
     const role = back ? null : source.editing?.role(index);
     const isStart = terminalId === request.startTerminalId && index === 0;
     const isEnd = terminalId === request.endTerminalId && last;
-    return krtHtml`<li class="card card--inset route-stop${broken ? ' route-stop--broken' : ''}${pinned ? ' route-stop--pinned' : ''}" id="route-stop-${index}" data-route-stop-tile="${index}" tabindex="-1">
+    return krtHtml`<li class="card card--inset route-stop${broken ? ' route-stop--broken' : ''}${pinned ? ' route-stop--pinned' : ''}${index < (source.editing?.done ?? 0) ? ' route-stop--done' : ''}" id="route-stop-${index}" data-route-stop-tile="${index}" tabindex="-1">
         <div class="route-stop__head"><span class="route-stop__number" aria-hidden="true">${index + 1}</span>
         <div><h4 class="route-stop__name"><span class="visually-hidden">${routeText(
             'stop.number',

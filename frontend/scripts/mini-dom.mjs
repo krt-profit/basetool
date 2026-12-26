@@ -314,6 +314,11 @@ class MiniElement {
         }
     }
 
+    /** Nothing is laid out. */
+    get offsetParent() {
+        return null;
+    }
+
     /** Presses the element unless it is disabled. */
     click() {
         if (!this.disabled) this.fire('click');

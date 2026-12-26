@@ -162,6 +162,26 @@
         align-items: center;
     }
 
+    .flight-adjust {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .flight-adjust .route-index {
+        top: 0;
+    }
+
+    .flight-adjust .route-stop--done,
+    .flight-adjust .route-index__chip[data-done] {
+        color: var(--color-gray-2-text);
+    }
+
+    .flight-adjust .route-stop--done {
+        background: none;
+        border-style: dashed;
+    }
+
     .flight-entry {
         display: grid;
         grid-template-columns: minmax(0, 1fr);

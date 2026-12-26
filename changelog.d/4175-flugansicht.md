@@ -7,3 +7,6 @@
   „Fortsetzen“ zurück in die Flugansicht.
 - **Handelsrouten: Meine Flüge.** Beendete Flüge stehen 90 Tage lang im neuen Tab der Seite „Routen“ und sind nur
   für dich sichtbar. Du kannst sie ansehen, mit aktuellen Preisen nochmal fliegen, als Route speichern oder löschen.
+- **Handelsrouten: Route anpassen.** Während des Flugs lassen sich alle Stopps nach dem aktuellen verschieben,
+  entfernen, einfügen und festhalten. „Rückgängig“ und „Wiederholen“ gelten auf jedem deiner Geräte, bis du den
+  nächsten Ladeauftrag abhakst.

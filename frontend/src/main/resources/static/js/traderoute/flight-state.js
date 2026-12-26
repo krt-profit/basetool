@@ -208,6 +208,7 @@ export function unsoldOf(flight) {
  * @property {{ pending: FlightEdit | null, refused: FlightEdit | null }} editing the edit that runs and
  *     the one that was not applied
  * @property {number | null} ship the ship whose share shows, null for the whole convoy
+ * @property {boolean} adjusting whether the timeline shows in the place of the step
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */
 

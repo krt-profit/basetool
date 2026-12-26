@@ -1565,8 +1565,10 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
 
 **Acceptance**
 
-- [ ] No edit in a flight changes a done stop or a ticked loading job.
-- [ ] Every re-plan sells the cargo aboard on the remaining stops and does not pay for it again.
+- [x] No edit in a flight changes a done stop or a ticked loading job.
+  *`FlightEditTest`, `FlightsTest`, `flight-adjust.test.mjs`.*
+- [x] Every re-plan sells the cargo aboard on the remaining stops and does not pay for it again.
+  *`FlightEditTest`.*
 
 #### REQ-TRADE-067 — An edited route writes back to its source by the member's right
 
@@ -3232,7 +3234,8 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] An edit made on the desktop is undone from the phone.
+- [x] An edit made on the desktop is undone from the phone.
+  *`flight-adjust.test.mjs`, `FlightsTest`.*
 - [x] After a tick, and after an untick that plans the rest anew, "Rückgängig" has nothing to undo.
   *`FlightsTest`.*
 
@@ -3420,7 +3423,8 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] The undo count equals the server's edit steps since the last tick on every device.
+- [x] The undo count equals the server's edit steps since the last tick on every device.
+  *`flight-adjust.test.mjs`, `FlightsTest`.*
 
 #### REQ-TRADE-160 — The last stop offers the next stop, finishing and building on
 

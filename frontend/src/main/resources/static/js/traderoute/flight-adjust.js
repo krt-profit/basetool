@@ -1,0 +1,120 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** "Route anpassen": the timeline of a flight, whose part after the current stop can change (REQ-TRADE-159). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { isTicked, jobsAt, placeOf, routeOf } from '/js/traderoute/flight-state.js';
+import {
+    editButton,
+    gapButton,
+    markButton,
+    markRows,
+    pinBar,
+    stopButtons,
+} from '/js/traderoute/route-edit-controls.js';
+import { label } from '/js/traderoute/route-markers.js';
+import { stopIndex } from '/js/traderoute/route-stop-index.js';
+import { canInsert } from '/js/traderoute/route-stops.js';
+import { timeline } from '/js/traderoute/route-timeline.js';
+import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { FlightScene } from '/js/traderoute/flight-state.js' */
+/** @import { EditMarkup } from '/js/traderoute/route-timeline.js' */
+
+/**
+ * Renders the bar with the undo, which the server holds for every device (REQ-TRADE-147).
+ *
+ * @param {FlightScene} scene the flight
+ * @returns {KrtHtml} undo with its count, redo, the new plan and what ends the undo
+ */
+function workBar({ flight: { undoSteps = 0, redoSteps = 0 }, editing }) {
+    const locked = editing.pending !== null;
+    return krtHtml`<div class="route-bar" role="group" aria-label="${routeText('edit')}">${editButton(
+        'undo',
+        routeText('flight.adjust.undo', undoSteps),
+        { disabled: locked || undoSteps === 0 },
+    )}${editButton('redo', routeText('edit.redo'), {
+        disabled: locked || redoSteps === 0,
+    })}${editButton('replan', routeText('edit.replan'), {
+        disabled: locked,
+    })}</div><p class="form-hint">${routeText('flight.adjust.note')}</p>`;
+}
+
+/**
+ * Renders the controls of the timeline. The done stops and the one the convoy is at or flies to are
+ * fixed (REQ-TRADE-066).
+ *
+ * @param {FlightScene} scene the flight
+ * @returns {EditMarkup} the controls
+ */
+function flightMarkup(scene) {
+    const { flight, choices, editing } = scene;
+    const { route = {}, request } = flight;
+    const { target } = placeOf(flight);
+    const { searchStops, routeStops } = choices.limits;
+    const free = target + 1;
+    const state = {
+        locked: editing.pending !== null,
+        searchStops,
+        routeStops,
+        endTerminalId: request?.endTerminalId ?? null,
+        nameOf: (/** @type {string} */ id) => choices.commodity(id)?.name ?? routeText('chip.gone'),
+    };
+    return {
+        step: '',
+        bar: workBar(scene),
+        pins: pinBar(route, state),
+        done: target,
+        stop: (index) =>
+            index < free
+                ? index < target
+                    ? label(routeText('flight.stop.done'), 'muted')
+                    : label(routeText('flight.stop.current'), 'info')
+                : stopButtons(route, index, state.locked, free),
+        gap: (position) => (position < free ? null : gapButton(route, position, state)),
+        trade: (trade) => {
+            const open = jobsAt(flight, trade.stop, null).some(
+                ({ commodityId, side, ...job }) =>
+                    commodityId === trade.commodityId && side === trade.side && !isTicked(job),
+            );
+            return trade.stop >= target && open ? markButton(trade, state.locked) : null;
+        },
+        marks: (index, sides) => (index < target ? [] : markRows(route, index, sides, state)),
+        role: () => null,
+        full: canInsert(route, routeStops) ? '' : routeText('insert.full.hint', routeStops),
+    };
+}
+
+/**
+ * Renders the timeline of a flight with what changes it.
+ *
+ * @param {FlightScene} scene the flight, which the member flies
+ * @param {KrtHtml | null} news what the last plan of this page changed
+ * @returns {KrtHtml} the work bar, the change, the stop index and the stops
+ */
+export function adjustStep(scene, news) {
+    const editing = flightMarkup(scene);
+    return krtHtml`<section class="flight-adjust" aria-labelledby="flight-adjust"><h3 class="section-title" id="flight-adjust" tabindex="-1">${routeText(
+        'flight.adjust',
+    )}</h3>${editing.bar}${news}${editing.pins}${stopIndex(
+        scene.flight.route ?? {},
+        editing.done,
+    )}${timeline({ ...routeOf(scene), editing })}</section>`;
+}

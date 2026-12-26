@@ -58,7 +58,7 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  *     why not and how it looks
  * @returns {KrtHtml} the button
  */
-function button(action, text, { disabled = false, reason, kind = 'btn-ghost' } = {}) {
+export function editButton(action, text, { disabled = false, reason, kind = 'btn-ghost' } = {}) {
     return krtHtml`<button type="button" class="btn ${kind} btn-xs" data-route-edit="${action}"${
         disabled ? krtHtml` disabled` : ''
     }${reason ? krtHtml` title="${reason}"` : ''}>${text}</button>`;
@@ -116,10 +116,10 @@ export function editedStatus(history, { job }) {
  * Renders the pin bar.
  *
  * @param {Route} route the route
- * @param {EditState} state what the controls depend on
+ * @param {Pick<EditState, 'locked' | 'searchStops'>} state what the controls depend on
  * @returns {KrtHtml} how many stops are fixed and the search for the others
  */
-function pinBar(route, { locked, searchStops }) {
+export function pinBar(route, { locked, searchStops }) {
     const stops = editStops(route);
     const fixed = stops.filter(({ pinned }) => pinned).length;
     const long = (route.stops ?? []).length > searchStops;
@@ -132,7 +132,7 @@ function pinBar(route, { locked, searchStops }) {
         'pins',
         fixed,
         stops.length,
-    )}</span>${button('optimise', routeText('optimise'), {
+    )}</span>${editButton('optimise', routeText('optimise'), {
         disabled: locked || reason !== undefined,
         reason,
         kind: 'btn-outline',
@@ -145,9 +145,10 @@ function pinBar(route, { locked, searchStops }) {
  * @param {Route} route the route
  * @param {number} index the position of the stop
  * @param {boolean} locked whether every edit has to wait
+ * @param {number} [first] the first position a stop can move to
  * @returns {KrtHtml} pin, move and remove
  */
-function stopButtons(route, index, locked) {
+export function stopButtons(route, index, locked, first = 0) {
     const stops = editStops(route);
     const { terminalId, pinned } = stops[index];
     const name = route.stops?.[index].terminalName ?? '';
@@ -168,7 +169,7 @@ function stopButtons(route, index, locked) {
     )}"${locked ? krtHtml` disabled` : ''}>${routeText(pinned ? 'pin.fixed' : 'pin.free')}</button>${tool(
         'up',
         '↑',
-        index > 0,
+        index > first,
     )}${tool('down', '↓', index < stops.length - 1)}${
         canRemove(route) ? tool('remove', '✕', true) : ''
     }</div>`;
@@ -179,10 +180,11 @@ function stopButtons(route, index, locked) {
  *
  * @param {Route} route the route
  * @param {number} position where the stop goes
- * @param {EditState} state what the controls depend on
+ * @param {Pick<EditState, 'locked' | 'routeStops' | 'endTerminalId'>} state what the controls depend
+ *     on
  * @returns {KrtHtml | null} the button, or null where no stop can go
  */
-function gapButton(route, position, { locked, routeStops, endTerminalId }) {
+export function gapButton(route, position, { locked, routeStops, endTerminalId }) {
     const count = editStops(route).length;
     const appended = isAppended(route, position, endTerminalId);
     if (position < 1 || position > count || (position === count && !appended)) return null;
@@ -261,24 +263,25 @@ export function editMarkup(route, state) {
     const { history, locked, built, endTerminalId } = state;
     return {
         step: history.isEdited() ? stepText(history.current()) : '',
-        bar: krtHtml`<div class="route-bar" role="group" aria-label="${routeText('edit')}" data-testid="route-edit-bar">${button(
+        bar: krtHtml`<div class="route-bar" role="group" aria-label="${routeText('edit')}" data-testid="route-edit-bar">${editButton(
             'undo',
             routeText('edit.undo'),
             { disabled: locked || !history.canUndo() },
-        )}${button('redo', routeText('edit.redo'), {
+        )}${editButton('redo', routeText('edit.redo'), {
             disabled: locked || !history.canRedo(),
         })}${
             built
                 ? ''
-                : button('restore', routeText('edit.restore'), {
+                : editButton('restore', routeText('edit.restore'), {
                       disabled: locked || !history.isEdited(),
                   })
-        }${button('replan', routeText('edit.replan'), { disabled: locked })}${
+        }${editButton('replan', routeText('edit.replan'), { disabled: locked })}${
             history.length > 0
                 ? krtHtml`<span class="text-muted">${countText(built ? 'edit.sinceStart' : 'edit.steps', history.length)}</span>`
                 : ''
         }</div>`,
         pins: pinBar(route, state),
+        done: 0,
         stop: (index) => stopButtons(route, index, locked),
         gap: (position) => gapButton(route, position, state),
         trade: (trade) => markButton(trade, locked),

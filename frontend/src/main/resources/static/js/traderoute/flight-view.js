@@ -29,6 +29,7 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { adjustStep } from '/js/traderoute/flight-adjust.js';
 import { replannedCard } from '/js/traderoute/flight-card.js';
 import { conflictBanner } from '/js/traderoute/flight-conflict.js';
 import { FlightEditor } from '/js/traderoute/flight-editor.js';
@@ -42,6 +43,7 @@ import { FlightTicks } from '/js/traderoute/flight-ticks.js';
 import { afterPress } from '/js/traderoute/route-drawing.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { workingStatus } from '/js/traderoute/route-status.js';
+import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { FlightEditorPorts } from '/js/traderoute/flight-editor.js' */
@@ -87,10 +89,14 @@ export class FlightView {
         this.ship = /** @type {number | null} */ (ports.ship ?? null);
         /** Whether every following stop shows. */
         this.all = false;
+        /** Whether the timeline shows in the place of the step. */
+        this.adjusting = false;
         krtHtml.set(
             host,
             krtHtml`<div class="flight-head" data-flight-head></div><div class="krt-modal-body flight-body" data-flight-body></div><div class="krt-modal-foot flight-foot" data-flight-foot></div>`,
         );
+        /** Marks the stop at the top of the timeline after a redraw. */
+        this.follow = bindStopIndex(host, this.part('body'));
         /** Draws the flight, after a press on it ended. */
         this.draw = afterPress(host, () => this.drawNow());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
@@ -118,6 +124,8 @@ export class FlightView {
             back: () => this.move(-1),
             on: () => this.move(1),
             values: (about) => this.ticks.switchForm(about),
+            adjust: () => this.adjust(true),
+            adjusted: () => this.adjust(false),
             abandon: () => this.abandon(),
             again: () => this.editor.again(),
             drop: () => this.editor.drop(),
@@ -192,9 +200,28 @@ export class FlightView {
      * @param {1 | -1} by on, or back from a leg
      */
     async move(by) {
-        if (!this.settled(await this.ports.store.move(by))) return;
+        if (this.settled(await this.ports.store.move(by))) this.showTop('#flight-step');
+    }
+
+    /**
+     * Shows the timeline or the step from its top.
+     *
+     * @param {boolean} adjusting whether the timeline shows
+     */
+    adjust(adjusting) {
+        this.adjusting = adjusting;
+        this.draw();
+        this.showTop(adjusting ? '#flight-adjust' : '#flight-step');
+    }
+
+    /**
+     * Scrolls to the top and moves the focus to a heading.
+     *
+     * @param {string} heading finds the heading
+     */
+    showTop(heading) {
         this.part('body').scrollTop = 0;
-        /** @type {HTMLElement | null} */ (this.host.querySelector('#flight-step'))?.focus();
+        /** @type {HTMLElement | null} */ (this.host.querySelector(heading))?.focus();
     }
 
     /** Gives the flight up once the member confirms it. */
@@ -219,9 +246,9 @@ export class FlightView {
      */
     scene(flight) {
         const { choices, rights, fleet } = this.ports;
-        const { ship, ratings } = this;
+        const { ship, ratings, adjusting } = this;
         const { ticks: desk, editor: editing } = this;
-        return { flight, choices, rights, fleet, ship, ratings, desk, editing };
+        return { flight, choices, rights, fleet, ship, ratings, desk, editing, adjusting };
     }
 
     /** Draws the flight. Once it ended, the last drawing stays until the surface closes the view. */
@@ -229,15 +256,8 @@ export class FlightView {
         const { flight } = this.ports.store;
         if (!flight) return;
         const scene = this.scene(flight);
-        const { onLeg } = placeOf(flight);
-        const replanned = this.news.about(flight);
         patchHtml(this.part('head'), flightHead(scene));
-        patchHtml(
-            this.part('body'),
-            krtHtml`${this.edit(scene)}${onLeg ? legStep(scene) : stopStep(scene)}${
-                replanned ? replannedCard(replanned, scene) : ''
-            }${flightHints(scene)}${nextStops(scene, this.all)}`,
-        );
+        patchHtml(this.part('body'), krtHtml`${this.edit(scene)}${this.content(scene)}`);
         // A tapped checkbox no longer follows its attribute.
         for (const box of this.host.querySelectorAll('[data-flight-tick]')) {
             /** @type {HTMLInputElement} */ (box).checked = box.hasAttribute('checked');
@@ -246,6 +266,22 @@ export class FlightView {
         patchHtml(this.part('foot'), krtHtml`${foot}`);
         this.part('foot').hidden = foot.length === 0;
         this.ratings.follow(flight.route?.stops ?? []);
+        this.follow();
+    }
+
+    /**
+     * Renders what the member works on.
+     *
+     * @param {FlightScene} scene the flight
+     * @returns {KrtHtml} the timeline, or the step with what follows it
+     */
+    content(scene) {
+        const { flight, adjusting } = scene;
+        const replanned = this.news.about(flight);
+        const card = replanned && replannedCard(replanned, scene);
+        if (adjusting) return adjustStep(scene, card);
+        const step = placeOf(flight).onLeg ? legStep(scene) : stopStep(scene);
+        return krtHtml`${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}`;
     }
 
     /**
@@ -263,12 +299,12 @@ export class FlightView {
     }
 
     /**
-     * Renders the buttons that move the convoy or give the flight up.
+     * Renders the buttons that move the convoy, give the flight up or leave the timeline.
      *
      * @param {FlightScene} scene the flight
      * @returns {KrtHtml[]} the buttons, none for a reader
      */
-    foot({ flight, rights }) {
+    foot({ flight, rights, adjusting }) {
         const { onLeg, stop, last } = placeOf(flight);
         const button = (
             /** @type {string} */ act,
@@ -276,6 +312,7 @@ export class FlightView {
             /** @type {string} */ text,
         ) =>
             krtHtml`<button type="button" class="btn ${look}" data-flight-act="${act}">${text}</button>`;
+        if (adjusting) return [button('adjusted', 'btn--cta', routeText('flight.adjust.back'))];
         if (onLeg) {
             return rights.fly
                 ? [

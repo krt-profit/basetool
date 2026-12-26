@@ -26,7 +26,15 @@ import { placeOf } from '/js/traderoute/flight-state.js';
 import { stepText } from '/js/traderoute/route-edit-controls.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
-import { accepting, editStops, inserted } from '/js/traderoute/route-stops.js';
+import {
+    accepting,
+    editStops,
+    inserted,
+    moved,
+    pinSwitched,
+    releasing,
+    without,
+} from '/js/traderoute/route-stops.js';
 import { draftOf, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
 import { refusalText } from '/js/traderoute/route-status.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -66,7 +74,8 @@ const CONFLICT = 409;
  * @property {JobPorts['fetch']} fetch the requests
  * @property {JobPorts['later']} later runs something after a delay
  * @property {JobPorts['cancel']} cancel takes that back
- * @property {{ markTrade: (editor: DialogEditor, trade: TradeAtStop) => void,
+ * @property {{ insertStop: (editor: DialogEditor, position: number) => void,
+ *     markTrade: (editor: DialogEditor, trade: TradeAtStop) => void,
  *     otherWay: (editor: DialogEditor, trade: TradeAtStop) => void }} dialogs the dialogs that edit a
  *     route
  * @property {FlightNews} news hears of a new plan
@@ -174,6 +183,14 @@ export class FlightEditor {
         const actions = {
             replan: () => this.ask({ what: 'replanned' }),
             check: () => this.ask({ what: 'checked' }),
+            optimise: () => this.ask({ kind: 'optimise', what: 'optimised' }),
+            undo: () => this.walk('undo'),
+            redo: () => this.walk('redo'),
+            pin: () => this.pin(trade.stop),
+            up: () => this.move(trade.stop, -1),
+            down: () => this.move(trade.stop, 1),
+            remove: () => this.remove(trade.stop),
+            insert: () => dialogs.insertStop(this, trade.stop),
             ships: () => this.takeShips(),
             mark: () => dialogs.markTrade(this, trade),
             alternatives: () => dialogs.otherWay(this, trade),
@@ -212,6 +229,66 @@ export class FlightEditor {
     }
 
     /**
+     * Takes an edit back or repeats it. The server holds the steps for every device
+     * (REQ-TRADE-147).
+     *
+     * @param {'undo' | 'redo'} way which one
+     */
+    async walk(way) {
+        this.ports.settled(await this.store.writeRoute('POST', way));
+    }
+
+    /**
+     * Fixes a stop or frees it, which leaves the cargo as it is.
+     *
+     * @param {number} index its position
+     */
+    pin(index) {
+        const stops = pinSwitched(editStops(this.route()), index);
+        const what = stops[index].pinned ? 'pinned' : 'freed';
+        return this.ask({ stops, mode: 'KEEP', what, about: this.nameOf(index) });
+    }
+
+    /**
+     * Moves a stop and keeps what still works of the cargo.
+     *
+     * @param {number} index its position
+     * @param {-1 | 1} by the direction
+     */
+    move(index, by) {
+        const stops = moved(editStops(this.route()), index, by);
+        if (!stops) return;
+        void this.ask({ stops, mode: 'KEEP', what: 'moved', about: this.nameOf(index) });
+    }
+
+    /**
+     * Takes a stop off and plans the rest anew.
+     *
+     * @param {number} index its position
+     */
+    remove(index) {
+        const stops = editStops(this.route());
+        return this.ask({
+            request: this.changed((request) => releasing(request, stops[index].terminalId)),
+            stops: without(stops, index),
+            what: 'removed',
+            about: this.nameOf(index),
+        });
+    }
+
+    /**
+     * Changes what the flight asks for.
+     *
+     * @param {(request: RouteDraft) => RouteDraft} change the change
+     * @returns {RouteDraft | undefined} the request, or nothing when it stays the same
+     */
+    changed(change) {
+        const asked = this.request();
+        const request = change(asked);
+        return sameDraft(request, asked) ? undefined : request;
+    }
+
+    /**
      * Adds a stop and plans the rest anew.
      *
      * @param {number} position where it goes
@@ -221,10 +298,8 @@ export class FlightEditor {
      * @returns {Promise<boolean>} settles once the edit ended: whether it was applied
      */
     insert(position, { id, name }, what, hold) {
-        const asked = this.request();
-        const request = accepting(asked, id);
         return this.ask({
-            request: sameDraft(request, asked) ? undefined : request,
+            request: this.changed((request) => accepting(request, id)),
             stops: inserted(editStops(this.route()), position, id),
             mode: hold ? 'HOLD' : 'REPLAN',
             what,
