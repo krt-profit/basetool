@@ -48,7 +48,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -82,7 +81,6 @@ class P4kPledgeReconciler {
 
   private final ShipTypeRepository shipTypes;
   private final ShipTypeRsiIdentityRepository identities;
-  private final ManufacturerRepository manufacturers;
   private final EntityManager entityManager;
 
   /**
@@ -95,7 +93,10 @@ class P4kPledgeReconciler {
   boolean reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     P4kPledgeShips ships = P4kPledgeShips.of(shipTypes.findAll(), context);
     Map<Integer, ShipTypeRsiIdentity> stored = new HashMap<>();
-    identities.findAll().forEach(identity -> stored.put(identity.getRsiId(), identity));
+    context
+        .getShips()
+        .settled(identities.findAll())
+        .forEach(identity -> stored.put(identity.getRsiId(), identity));
     bind(catalogue.shipStoreSlugs(), ships, stored, context);
     Set<UUID> listed = new HashSet<>();
     ships.getRows().stream()
@@ -211,7 +212,8 @@ class P4kPledgeReconciler {
       @NotNull List<P4kShipDto> shipRecords,
       @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
-    P4kPledgeMatcher matcher = P4kPledgeMatcher.of(ships.getRows(), stored, ships::name);
+    P4kPledgeMatcher matcher =
+        P4kPledgeMatcher.of(ships.getRows(), stored, ships::name, ships.manufacturerWords());
     Map<UUID, List<Reach>> reached = new LinkedHashMap<>();
     Map<UUID, ShipType> byId = new HashMap<>();
     List<P4kShipStorePledge> unmatched = new ArrayList<>();
@@ -330,7 +332,7 @@ class P4kPledgeReconciler {
    * @return the creations
    */
   @NotNull
-  private List<Creation> creations(
+  private static List<Creation> creations(
       @NotNull List<P4kShipStorePledge> unmatched,
       @NotNull P4kPledgeShips ships,
       @NotNull P4kImportContext context) {
@@ -360,27 +362,16 @@ class P4kPledgeReconciler {
   }
 
   /**
-   * Finds the manufacturers of an RSI code: the stored ones and those a preview created without
-   * saving them.
+   * Finds the manufacturers of an RSI code, by the abbreviations they hold within the run.
    *
    * @param code the code, or {@code null}
    * @param context the run
    * @return the manufacturers whose abbreviation is the code
    */
   @NotNull
-  private List<Manufacturer> makersOf(@Nullable String code, @NotNull P4kImportContext context) {
-    if (code == null) {
-      return List.of();
-    }
-    String abbreviation = code.strip();
-    Stream<Manufacturer> created =
-        context.stampedRows(P4kKind.MANUFACTURER).values().stream()
-            .filter(Manufacturer.class::isInstance)
-            .map(Manufacturer.class::cast)
-            .filter(maker ->
-                maker.getId() == null && abbreviation.equalsIgnoreCase(maker.getAbbreviation()));
-    return Stream.concat(manufacturers.findByAbbreviationIgnoreCase(abbreviation).stream(), created)
-        .toList();
+  private static List<Manufacturer> makersOf(
+      @Nullable String code, @NotNull P4kImportContext context) {
+    return code == null ? List.of() : context.manufacturerRows().byClassName(code);
   }
 
   /**
@@ -439,11 +430,13 @@ class P4kPledgeReconciler {
       if (changed) {
         marked.computeIfAbsent(target.stage(), _ -> new ArrayList<>()).add(row.getId());
         touched.add(row);
+        context.getShips().markPledge(row, true, target.stage());
       }
     }
     for (UUID id : removed) {
       ShipType row = Objects.requireNonNull(byId.get(id));
       report.pledgeLeft(leavingEntry(row, ships, stored), vanishes(row, ships));
+      context.getShips().markPledge(row, false, null);
       touched.add(row);
     }
     if (context.isApply()) {
@@ -565,13 +558,7 @@ class P4kPledgeReconciler {
    * @return {@code true} when it vanishes
    */
   private static boolean vanishes(@NotNull ShipType row, @NotNull P4kPledgeShips ships) {
-    boolean uex = row.getUexVehicleId() != null && row.getUexDeletedAt() == null;
-    boolean wiki = row.getScwikiSyncedAt() != null && row.getScwikiDeletedAt() == null;
-    return row.isRsiPledgeCreated()
-        && ships.guid(row) == null
-        && !row.isLoanerMatrixGrants()
-        && !uex
-        && !wiki;
+    return row.isRsiPledgeCreated() && ships.guid(row) == null && !ships.isListedElsewhere(row);
   }
 
   /**

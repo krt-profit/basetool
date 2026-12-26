@@ -218,9 +218,7 @@ class P4kPreviewRunGuidImportTest {
 
     assertThat(P4kImportRuns.lines(previewed, kind)).contains(expected);
     for (P4kKind compared : List.of(kind, P4kKind.MANUFACTURER)) {
-      assertThat(P4kImportRuns.lines(applied, compared))
-          .as("%s rows", compared)
-          .containsExactlyInAnyOrderElementsOf(P4kImportRuns.lines(previewed, compared));
+      P4kImportRuns.assertAlike(previewed, applied, compared);
     }
     return previewed;
   }

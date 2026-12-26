@@ -149,8 +149,7 @@ class P4kItemCaseRulesImportTest {
     assertThat(preview.result().items().created()).isEqualTo(applied.items().created());
     assertThat(preview.result().blueprints().created()).isEqualTo(applied.blueprints().created());
     for (P4kKind kind : List.of(P4kKind.ITEM, P4kKind.BLUEPRINT)) {
-      assertThat(P4kImportRuns.lines(preview.changes(), kind))
-          .containsExactlyInAnyOrderElementsOf(P4kImportRuns.lines(written, kind));
+      P4kImportRuns.assertAlike(preview.changes(), written, kind);
     }
   }
 

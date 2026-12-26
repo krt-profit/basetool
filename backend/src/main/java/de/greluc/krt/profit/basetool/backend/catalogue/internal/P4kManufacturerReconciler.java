@@ -70,7 +70,12 @@ public class P4kManufacturerReconciler {
     Function<Manufacturer, String> name =
         context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName);
     P4kRowIndex<Manufacturer> rows =
-        new P4kRowIndex<>(stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, name);
+        new P4kRowIndex<>(
+            stored,
+            p4kUuid,
+            Manufacturer::getScwikiUuid,
+            context.keys(P4kKind.MANUFACTURER, P4kRowKey.CLASS_NAME, Manufacturer::getAbbreviation),
+            name);
     context.indexManufacturerRows(rows);
     Set<UUID> aliasGuids = new HashSet<>();
     for (ManufacturerP4kAlias alias : p4kAliases.findLinkedAliases()) {
@@ -363,9 +368,11 @@ public class P4kManufacturerReconciler {
       boolean borrower,
       @NotNull P4kImportContext context) {
     P4kRowWriter writer = new P4kRowWriter(context, P4kKind.MANUFACTURER, manufacturer);
-    writer.lead(
+    writer.leadKey(
+        P4kRowKey.CLASS_NAME,
         "abbreviation",
-        row.getAbbreviation(),
+        row,
+        Manufacturer::getAbbreviation,
         stripped(manufacturer.code().value()),
         row::setAbbreviation);
     if (borrower) {

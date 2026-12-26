@@ -443,8 +443,7 @@ class P4kCorrectedRecipeImportTest {
     final P4kBlueprintRecipe stored = stored();
     final List<P4kImportChange> second = P4kImportRuns.report(changeRepository, apply(true));
 
-    assertThat(P4kImportRuns.lines(ofArms(first), P4kKind.BLUEPRINT))
-        .isEqualTo(P4kImportRuns.lines(ofArms(preview), P4kKind.BLUEPRINT));
+    P4kImportRuns.assertAlike(ofArms(preview), ofArms(first), P4kKind.BLUEPRINT);
     assertThat(ofArms(second))
         .isNotEmpty()
         .extracting(P4kImportChange::getChangeType)

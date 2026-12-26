@@ -346,7 +346,7 @@ public class P4kItemReconciler {
         row.getManufacturer(),
         values.manufacturer(),
         row::setManufacturer,
-        Manufacturer::getName);
+        context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName));
     writer.lead(
         P4kReportColumns.NAME_DE,
         row.getNameDe(),

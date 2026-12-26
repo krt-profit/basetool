@@ -102,7 +102,11 @@ public class P4kShipReconciler {
     P4kSeededShipRetirement.Retirement retirement = seededRetirement.plan(found, catalogue.ships());
     List<P4kShipTwins.Twin> twinRows =
         twins.find(
-            found, catalogue.ships(), catalogue.head().isComplete(P4kKind.SHIP), retirement.ids());
+            found,
+            context.getShips().manufacturerWords(found),
+            catalogue.ships(),
+            catalogue.head().isComplete(P4kKind.SHIP),
+            retirement.ids());
     twins.lockBeforeMerging(twinRows, context);
     Set<UUID> retired = seededRetirement.retire(retirement, found, context);
     Set<UUID> twinIds =
@@ -129,7 +133,7 @@ public class P4kShipReconciler {
         new P4kRowIndex<>(
             stored,
             p4kUuid,
-            ShipType::getExternalUuid,
+            context.getShips()::wikiUuid,
             context.keys(P4kKind.SHIP, P4kRowKey.CLASS_NAME, ShipType::getClassName),
             name);
     context.indexShipRows(rows);
@@ -142,13 +146,16 @@ public class P4kShipReconciler {
             catalogue.ships(),
             p4kUuid,
             name,
-            P4kShipRsiBinding.of(catalogue.shipStoreSlugs(), rsiIdentities.findAll(), stored));
+            P4kShipRsiBinding.of(
+                catalogue.shipStoreSlugs(),
+                context.getShips().settled(rsiIdentities.findAll()),
+                stored));
     P4kRowMatcher<ShipType> matcher =
         new P4kRowMatcher<>(
             P4kKind.SHIP,
             rows::byP4kUuid,
             rows::byWikiUuid,
-            ShipType::getExternalUuid,
+            context.getShips()::wikiUuid,
             P4kReportColumns.EXTERNAL_UUID,
             className -> P4kShipClassAliases.classMatches(rows, aliased, className),
             rows::byName,
@@ -291,7 +298,7 @@ public class P4kShipReconciler {
         .getReport()
         .changed(
             P4kKind.SHIP, base, P4kReportColumns.P4K_UUID, oldGuid.toString(), guid.toString());
-    if (oldGuid.equals(row.getExternalUuid()) && rows.byWikiUuid(guid).isEmpty()) {
+    if (oldGuid.equals(context.getShips().wikiUuid(row)) && rows.byWikiUuid(guid).isEmpty()) {
       if (context.isApply()) {
         row.setExternalUuid(guid);
       }

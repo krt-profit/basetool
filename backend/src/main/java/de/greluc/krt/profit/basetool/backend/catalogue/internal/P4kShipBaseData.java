@@ -127,12 +127,14 @@ class P4kShipBaseData {
         ShipType::getClassName,
         StringNormalization.blankToNull(ship.className()),
         row::setClassName);
+    Manufacturer manufacturer = context.shipManufacturer(ship).value();
     writer.lead(
         "manufacturer_id",
-        row.getManufacturer(),
-        context.shipManufacturer(ship).value(),
+        context.getShips().manufacturer(row),
+        manufacturer,
         row::setManufacturer,
-        Manufacturer::getName);
+        context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName));
+    context.getShips().leadManufacturer(row, manufacturer);
     facts(row, ship, new Leading(writer));
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();

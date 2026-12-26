@@ -63,14 +63,15 @@ final class P4kPledgeMatcher {
    * @param rows the stored ship types
    * @param identities their RSI identities
    * @param name reads a row's name within the run
+   * @param words the manufacturer words the name keys drop
    * @return the matcher
    */
   @NotNull
   static P4kPledgeMatcher of(
       @NotNull Collection<ShipType> rows,
       @NotNull Collection<ShipTypeRsiIdentity> identities,
-      @NotNull Function<ShipType, String> name) {
-    ShipManufacturerWords words = ShipManufacturerWords.of(rows);
+      @NotNull Function<ShipType, String> name,
+      @NotNull ShipManufacturerWords words) {
     Map<UUID, ShipType> byId = new HashMap<>();
     Map<String, List<ShipType>> bySlug = new HashMap<>();
     Map<String, List<ShipType>> byShortName = new HashMap<>();

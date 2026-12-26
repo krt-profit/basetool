@@ -217,8 +217,7 @@ class P4kItemValueGuardImportTest {
         .filteredOn(change -> SMG.equals(change.getGuid()))
         .extracting(P4kImportChange::getFieldName)
         .contains(P4kReviewReason.SEEDED_NOT_CREATABLE.name());
-    assertThat(P4kImportRuns.lines(applied, P4kKind.ITEM))
-        .isEqualTo(P4kImportRuns.lines(preview, P4kKind.ITEM));
+    P4kImportRuns.assertAlike(preview, applied, P4kKind.ITEM);
   }
 
   @Test

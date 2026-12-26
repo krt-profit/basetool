@@ -138,6 +138,14 @@ public final class P4kImportContext {
    */
   private final P4kPreviewKeys previewKeys = new P4kPreviewKeys();
 
+  /** What the run gives the ship types besides their match keys. */
+  @Getter(AccessLevel.PACKAGE)
+  @NotNull
+  private final P4kRunShips ships = new P4kRunShips(this);
+
+  /** The rows the run merged into another, per kind. */
+  private final Map<P4kKind, Set<UUID>> mergedAway = new EnumMap<>(P4kKind.class);
+
   /** The corrections the run laid over its catalogue, by kind and P4K GUID. */
   private Map<P4kKind, Map<UUID, P4kRecordCorrections>> corrections = Map.of();
 
@@ -291,6 +299,28 @@ public final class P4kImportContext {
    */
   public boolean isRetired(@NotNull P4kKind kind, @Nullable UUID rowId) {
     return rowId != null && retired.getOrDefault(kind, Set.of()).contains(rowId);
+  }
+
+  /**
+   * Records a row the run merges into another; an APPLY has deleted it, a preview leaves it out of
+   * every later step.
+   *
+   * @param kind the kind
+   * @param rowId the row
+   */
+  void mergeAway(@NotNull P4kKind kind, @NotNull UUID rowId) {
+    mergedAway.computeIfAbsent(kind, _ -> new HashSet<>()).add(rowId);
+  }
+
+  /**
+   * Whether the run merged a row into another.
+   *
+   * @param kind the kind
+   * @param rowId the row, or {@code null} before it is saved
+   * @return {@code true} when {@link #mergeAway} recorded it
+   */
+  boolean isMergedAway(@NotNull P4kKind kind, @Nullable UUID rowId) {
+    return rowId != null && mergedAway.getOrDefault(kind, Set.of()).contains(rowId);
   }
 
   /**

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipManufacturerWords;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.ArrayList;
@@ -43,7 +44,7 @@ import org.jetbrains.annotations.Unmodifiable;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kPledgeShips {
 
-  /** The stored rows and those a preview created, each with an id. */
+  /** The stored rows without those the run merged away, and those a preview created, with an id. */
   @Getter @NotNull @Unmodifiable private final List<ShipType> rows;
 
   /** The rows the run matched or created, by GUID. */
@@ -66,6 +67,7 @@ final class P4kPledgeShips {
   static P4kPledgeShips of(@NotNull List<ShipType> stored, @NotNull P4kImportContext context) {
     Map<UUID, P4kKeyedRow> stamped = context.stampedRows(P4kKind.SHIP);
     List<ShipType> rows = new ArrayList<>(stored);
+    rows.removeIf(row -> context.isMergedAway(P4kKind.SHIP, row.getId()));
     for (P4kKeyedRow row : stamped.values()) {
       if (row instanceof ShipType created && created.getId() == null) {
         created.setId(UUID.randomUUID());
@@ -97,6 +99,31 @@ final class P4kPledgeShips {
   String name(@NotNull ShipType row) {
     return Objects.requireNonNullElseGet(
         context.key(P4kKind.SHIP, row, P4kRowKey.NAME, ShipType::getName), row::getName);
+  }
+
+  /**
+   * Returns the manufacturer words of the rows, by the names their manufacturers hold after the
+   * run.
+   *
+   * @return the words
+   */
+  @NotNull
+  ShipManufacturerWords manufacturerWords() {
+    return context.getShips().manufacturerWords(rows);
+  }
+
+  /**
+   * Whether a source other than the P4K and the pledge dataset lists a row after the run: the
+   * loaner matrix, UEX or the SC Wiki.
+   *
+   * @param row the row
+   * @return {@code true} with a matrix mark or a live listing
+   */
+  boolean isListedElsewhere(@NotNull ShipType row) {
+    return context.getShips().isGrantingLoaners(row)
+        || (row.getUexVehicleId() != null && row.getUexDeletedAt() == null)
+        || (row.getScwikiSyncedAt() != null && row.getScwikiDeletedAt() == null)
+        || context.getShips().gainsListing(row.getId());
   }
 
   /**

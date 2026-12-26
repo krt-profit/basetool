@@ -475,7 +475,7 @@ public class P4kCommodityReconciler {
         row.getCategory(),
         context.resourceGroup(commodity.typeGuid().value()),
         row::setCategory,
-        MaterialCategory::getName);
+        context.keys(P4kKind.RESOURCE_GROUP, P4kRowKey.NAME, MaterialCategory::getName));
     writer.lead(
         DENSITY,
         row.getDensityGramPerCc(),
@@ -627,7 +627,7 @@ public class P4kCommodityReconciler {
         row.getRefinedMaterial(),
         refined,
         row::setRefinedMaterial,
-        Material::getName,
+        context.keys(P4kKind.COMMODITY, P4kRowKey.NAME, Material::getName),
         context);
   }
 

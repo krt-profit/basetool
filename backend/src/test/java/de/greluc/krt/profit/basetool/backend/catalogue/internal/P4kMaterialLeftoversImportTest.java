@@ -241,9 +241,20 @@ class P4kMaterialLeftoversImportTest {
     assertThat(uex.getScwikiUuid()).isNull();
   }
 
+  /**
+   * Previews and applies the fixture, and checks that both report the same commodities.
+   *
+   * @return the report rows of the APPLY
+   */
   private List<P4kImportChange> apply() {
-    return P4kImportRuns.report(
-        changeRepository, runs.apply(P4kTestCatalogues.fixtureBytes(), false).runId());
+    materialRepository.flush();
+    List<P4kImportChange> previewed =
+        runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes();
+    List<P4kImportChange> applied =
+        P4kImportRuns.report(
+            changeRepository, runs.apply(P4kTestCatalogues.fixtureBytes(), false).runId());
+    P4kImportRuns.assertAlike(previewed, applied, P4kKind.COMMODITY);
+    return applied;
   }
 
   private boolean openCase(UUID guid, P4kReviewReason reason) {

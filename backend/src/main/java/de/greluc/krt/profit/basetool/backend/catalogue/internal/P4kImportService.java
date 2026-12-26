@@ -277,7 +277,7 @@ public class P4kImportService {
     }
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
-    conceptOverrideCheck.report(context.getReport());
+    conceptOverrideCheck.report(context);
     context.getMassGuard().standing().forEach(context.getReport()::holdStands);
     return overridden;
   }
