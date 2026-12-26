@@ -332,6 +332,27 @@ const cases = {
         await submit();
         assert.equal(page.writes.at(-1).method, 'POST');
     },
+    async 'deleting a note that is gone already leaves an empty field without a notice'() {
+        for (const typed of [null, '  ']) {
+            const { elements, page, wired, store, type } = openNotes({
+                text: 'old',
+                noteId: 'n1',
+                noteVersion: '1',
+            });
+            if (typed !== null) type(typed);
+            page.answer = { ok: false, status: 404, body: {} };
+            let notice;
+            page.onRerender = () => {
+                ({ notice } = store({}));
+            };
+            const button = new HTMLElement({}, { noteId: 'n1', noteVersion: '1' });
+            button.place = new HTMLElement({ 'data-slot': 'nose' });
+            await page.handlers['loadout-note-delete'](button);
+            assert.equal(notice.hidden, true);
+            assert.equal(elements[FIELD].value, '');
+            assert.equal(wired.unsavedForm(), null);
+        }
+    },
     async 'an emptied note is deleted after asking'() {
         const { page, type, submit } = openNotes({ text: 'old', noteId: 'n1', noteVersion: '3' });
         type('  ');

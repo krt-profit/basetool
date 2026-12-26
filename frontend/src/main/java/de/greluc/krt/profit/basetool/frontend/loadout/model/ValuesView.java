@@ -72,7 +72,7 @@ public record ValuesView(
   /**
    * Lists damage and shield for the closed bar.
    *
-   * @return those of the two the ship has
+   * @return those the ship has
    */
   public @NotNull @Unmodifiable List<ValueLine> inBrief() {
     return lines().filter(ValueLine::brief).toList();

@@ -27,7 +27,10 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** The one rule for the recipe a crafted part was made by (REQ-LOADOUT-007). */
+/**
+ * The rule for the recipe a crafted part is calculated and shown with (REQ-LOADOUT-007). Saving a
+ * loadout differs in one point: there the only recipe takes the place of a named one that is gone.
+ */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RecipeChoice {
 

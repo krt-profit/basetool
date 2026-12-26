@@ -93,8 +93,9 @@ export function initNotes({ editor, sections, text, draft }) {
     }
 
     /**
-     * Shows above the typed text what another page stored, or that it deleted the note. The
-     * rendered form carries the present counter, so the next save goes through.
+     * Shows above the typed text what another page stored, or that it deleted the note, which needs
+     * no word when nothing is typed. The rendered form carries the present counter, so the next save
+     * goes through.
      *
      * @param {string} fieldId the id of the note's field
      */
@@ -107,8 +108,14 @@ export function initNotes({ editor, sections, text, draft }) {
         const deleted = notice?.querySelector('[data-note-gone]');
         if (!field?.form || !(notice instanceof HTMLElement) || !stored) return;
         if (!(changed instanceof HTMLElement) || !(deleted instanceof HTMLElement)) return;
+        const gone = !field.form.dataset.noteId;
+        if (gone && !typed.get(fieldId)?.trim()) {
+            typed.delete(fieldId);
+            field.value = field.defaultValue;
+            return;
+        }
         stored.textContent = field.defaultValue;
-        deleted.hidden = !!field.form.dataset.noteId;
+        deleted.hidden = !gone;
         changed.hidden = !deleted.hidden;
         notice.hidden = false;
     }
