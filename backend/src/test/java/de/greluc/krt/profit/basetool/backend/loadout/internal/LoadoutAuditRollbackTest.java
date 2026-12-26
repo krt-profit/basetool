@@ -60,6 +60,8 @@ class LoadoutAuditRollbackTest {
   @Autowired private ApplicationContext context;
   @Autowired private LoadoutCommandService commands;
   @Autowired private LoadoutShareService shares;
+  @Autowired private LoadoutShareReportService reporting;
+  @Autowired private SharingBanAdministration banning;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
 
@@ -67,9 +69,11 @@ class LoadoutAuditRollbackTest {
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private UUID member;
+  private UUID banned;
   private UUID ship;
   private UUID shared;
   private UUID plain;
+  private ReportedValue reported;
 
   @BeforeEach
   void seed() {
@@ -84,8 +88,25 @@ class LoadoutAuditRollbackTest {
     ship = hangar.ship(owner, parts.type).getId();
     shared = commands.create(member, ship, new LoadoutCreateRequest("Shared", null)).id();
     plain = commands.create(member, ship, new LoadoutCreateRequest("Plain", null)).id();
-    shares.share(member, shared);
+    String code = shares.share(member, shared).code();
     commands.changeActive(member, ship, new ActiveLoadoutRequest(shared, 0L));
+    banned = hangar.user("banned").getId();
+    reporting.report(banned, new LoadoutShareReportRequest(code, null));
+    banning.set(banned);
+    reported = new ReportedValue(parts.type.getId(), LoadoutValueKind.ALPHA, "4.4.0-live.1", 1);
+    jdbc.update(
+        """
+        INSERT INTO loadout_value_report
+            (id, ship_type_id, ship_type_name, value_kind, build_version, formula_version,
+             calculated, shown, setup, reporter_id, reported_at)
+        VALUES (?, ?, 'Gladius', ?, ?, ?, 24, 30, '{"parts": [], "assignments": {}}', ?, now())
+        """,
+        UUID.randomUUID(),
+        reported.shipTypeId(),
+        reported.value().name(),
+        reported.buildVersion(),
+        reported.formulaVersion(),
+        banned);
   }
 
   /** The writes of a member and an administrator that leave a row of the area. */
@@ -98,7 +119,11 @@ class LoadoutAuditRollbackTest {
     DELETE,
     SHARE,
     SHARE_END,
-    BAN
+    SHARE_END_BY_ADMIN,
+    SHARE_REPORTS_CLOSED,
+    VALUE_REPORTS_CLOSED,
+    BAN,
+    BAN_LIFTED
   }
 
   @ParameterizedTest
@@ -118,6 +143,8 @@ class LoadoutAuditRollbackTest {
       child.registerBean("loadoutEquipmentWriter", LoadoutEquipmentWriter.class);
       child.registerBean("loadoutEquipmentService", LoadoutEquipmentService.class);
       child.registerBean("loadoutShareService", LoadoutShareService.class);
+      child.registerBean("loadoutShareModeration", LoadoutShareModeration.class);
+      child.registerBean("loadoutValueModeration", LoadoutValueModeration.class);
       child.registerBean("sharingBanAdministration", SharingBanAdministration.class);
       child.refresh();
       assertThatThrownBy(() -> transactions.executeWithoutResult(_ -> perform(write, child)))
@@ -150,7 +177,17 @@ class LoadoutAuditRollbackTest {
       case DELETE -> loadouts.delete(member, shared, null);
       case SHARE -> failing.getBean(LoadoutShareService.class).share(member, plain);
       case SHARE_END -> failing.getBean(LoadoutShareService.class).end(member, shared);
+      case SHARE_END_BY_ADMIN -> failing.getBean(LoadoutShareModeration.class).endShare(shared);
+      case SHARE_REPORTS_CLOSED ->
+          failing
+              .getBean(LoadoutShareModeration.class)
+              .close(shared, new LoadoutReportsCloseRequest(LoadoutReportOutcome.REJECTED, 1));
+      case VALUE_REPORTS_CLOSED ->
+          failing
+              .getBean(LoadoutValueModeration.class)
+              .close(new ValueReportsCloseRequest(reported, LoadoutReportOutcome.REJECTED, 1));
       case BAN -> failing.getBean(SharingBanAdministration.class).set(member);
+      case BAN_LIFTED -> failing.getBean(SharingBanAdministration.class).lift(banned);
     }
   }
 
@@ -165,7 +202,11 @@ class LoadoutAuditRollbackTest {
         rows("SELECT r::text FROM ship_active_loadout r WHERE ship_id = ?", ship),
         rows("SELECT r::text FROM share_code r WHERE owner_id = ? ORDER BY 1", member),
         rows("SELECT r::text FROM sharing_ban r WHERE user_id = ?", member),
-        rows("SELECT r::text FROM audit_event r WHERE target_user_id = ? ORDER BY 1", member));
+        rows("SELECT r::text FROM sharing_ban r WHERE user_id = ?", banned),
+        rows("SELECT r::text FROM loadout_share_report r WHERE loadout_id = ?", shared),
+        rows("SELECT r::text FROM loadout_value_report r WHERE reporter_id = ?", banned),
+        rows("SELECT r::text FROM audit_event r WHERE target_user_id = ? ORDER BY 1", member),
+        rows("SELECT r::text FROM audit_event r WHERE target_user_id = ? ORDER BY 1", banned));
   }
 
   private List<String> rows(String query, UUID id) {
