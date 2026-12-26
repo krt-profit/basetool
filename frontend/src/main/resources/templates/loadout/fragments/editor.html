@@ -93,7 +93,7 @@
     <section th:if="${resolved != null and !#lists.isEmpty(resolved.withoutSlot())}" class="card lo-orphans"
              data-testid="loadout-without-slot">
         <h2 class="card-title" th:text="#{loadout.withoutSlot.title}">Eintr&auml;ge ohne Slot</h2>
-        <p class="form-hint" th:text="#{loadout.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Eintr&auml;ge z&auml;hlen nicht mit.</p>
+        <p class="form-hint" th:text="${resolved.dormant()} ? #{loadout.withoutSlot.dormant} : #{loadout.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Eintr&auml;ge z&auml;hlen nicht mit.</p>
         <ul>
             <li th:each="gone : ${resolved.withoutSlot()}" data-orphan-entry
                 th:with="partName=${gone.part() == null ? #messages.msg('loadout.part.empty') : gone.part().displayName(#locale)}"
@@ -113,7 +113,7 @@
     <section th:if="${noteBoard != null and !#lists.isEmpty(noteBoard.withoutSlot())}" class="card lo-orphans"
              data-testid="loadout-notes-without-slot">
         <h2 class="card-title" th:text="#{loadout.note.withoutSlot.title}">Notizen ohne Slot</h2>
-        <p class="form-hint" th:text="#{loadout.note.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Notizen bleiben, bis du sie l&ouml;schst oder &uuml;bertr&auml;gst.</p>
+        <p class="form-hint" th:text="${resolved.dormant()} ? #{loadout.note.withoutSlot.dormant} : #{loadout.note.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Notizen bleiben, bis du sie l&ouml;schst oder &uuml;bertr&auml;gst.</p>
         <ul>
             <li th:each="gone : ${noteBoard.withoutSlot()}" th:attr="data-slot=${gone.slot()}">
                 <span class="lo-text" th:text="${gone.text()}">Vor dem Einsatz tauschen</span>
@@ -243,12 +243,13 @@
                 </section>
                 <section th:if="${reading == null and !#lists.isEmpty(values.parts())}" class="lo-values" data-testid="loadout-part-values">
                     <h3 th:text="#{loadout.values.parts}">Werte je Teil</h3>
-                    <details th:each="part : ${values.parts()}" class="lo-part-values" data-testid="loadout-part-details">
+                    <details th:each="part : ${values.parts()}" class="lo-part-values" data-preserve-open data-testid="loadout-part-details"
+                             th:id="|loadout-part-values-${part.key()}|">
                         <summary><span th:text="${part.count() == 1} ? ${part.name()} : |${part.count()}× ${part.name()}|">2&times; Attrition-3</span><svg
                             class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
                         <dl><div th:each="line : ${part.lines()}" class="lo-value">
                             <dt><span th:text="${line.label()}">Flugweite</span>
-                                <span th:if="${line.assumption() != null}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
+                                <span th:if="${line.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
                             <dd th:text="${line.text()}">2.400 m</dd></div></dl>
                     </details>
                     <ul th:if="${!#lists.isEmpty(values.partAssumptions())}" class="lo-assumptions">
@@ -314,8 +315,8 @@
 <th:block th:fragment="slotItem(row)" th:with="edited=${draftBar != null and (row.changeable() or row.slot().weaponAssignable())}">
     <th:block th:if="${reading != null}"><th:block th:replace="~{loadout/fragments/reading :: slot(${row})}"></th:block></th:block>
     <th:block th:if="${reading == null and !edited}"><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span></th:block>
-    <details th:if="${edited}" class="lo-run"
-             data-testid="loadout-slot"
+    <details th:if="${edited}" class="lo-run" data-preserve-open data-testid="loadout-slot"
+             th:id="|loadout-slot-${row.slot().path()}|"
              th:attr="data-slot=${row.slot().path()},data-slot-name=${row.name()},data-item-id=${row.slot().part() == null ? null : row.slot().part().itemId()}">
         <summary><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span><svg
             class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
@@ -350,8 +351,11 @@
         <div class="form-group">
             <label th:for="|loadout-note-${path}|" th:text="#{loadout.note.title}">Private Notiz</label>
             <div class="alert alert-warning" role="alert" data-note-stored hidden data-testid="loadout-note-stored">
-                <p th:text="#{loadout.note.stored}">Die Notiz wurde inzwischen woanders ge&auml;ndert. Beim Speichern gilt dein Text. Gespeichert ist jetzt:</p>
-                <p class="lo-text" data-note-stored-text></p>
+                <p data-note-gone hidden th:text="#{loadout.note.gone}">Die Notiz wurde inzwischen woanders gel&ouml;scht. Beim Speichern wird dein Text wieder angelegt.</p>
+                <div data-note-changed>
+                    <p th:text="#{loadout.note.stored}">Die Notiz wurde inzwischen woanders ge&auml;ndert. Beim Speichern gilt dein Text. Gespeichert ist jetzt:</p>
+                    <p class="lo-text" data-note-stored-text></p>
+                </div>
             </div>
             <textarea th:id="|loadout-note-${path}|" name="text" rows="3" maxlength="2000" autocomplete="off" data-testid="loadout-note"
                       th:aria-describedby="|loadout-note-hint-${path}|" th:text="${note == null ? '' : note.text()}"></textarea>
@@ -405,7 +409,7 @@
                            th:text="${quality.name() == null} ? #{loadout.quality.position(${quality.number()})} : (${quality.numbered()} ? |${quality.name()} (${quality.number()})| : ${quality.name()})">Emitter</label>
                     <input type="text" inputmode="numeric" data-number-input min="0" max="1000" step="1" placeholder="500" autocomplete="off"
                            th:id="|loadout-quality-${field}-${quality.number()}|" data-trigger="loadout-quality" data-testid="loadout-quality"
-                           th:data-position="${quality.position()}" th:value="${quality.quality()}" th:aria-describedby="|loadout-quality-hint-${field}|">
+                           th:data-blueprint="${origin.madeFrom()}" th:data-position="${quality.position()}" th:value="${quality.quality()}" th:aria-describedby="|loadout-quality-hint-${field}|">
                 </div>
                 <p th:id="|loadout-quality-hint-${field}|" class="form-hint" th:text="#{loadout.quality.hint}">0 bis 1000. Ohne Angabe z&auml;hlt 500.</p>
             </fieldset>

@@ -95,7 +95,8 @@ final class ProvenanceEdits {
   }
 
   /**
-   * States one quality of crafted parts; the default quality is the same as none.
+   * States one quality of crafted parts; the default quality is the same as none. The parts then
+   * come from the blueprint the quality belongs to, and the qualities of another one are dropped.
    *
    * @param current the draft's state
    * @param edit the edit
@@ -111,14 +112,17 @@ final class ProvenanceEdits {
 
   private static @NotNull SlotEntryRequest stated(
       @NotNull SlotEntryRequest entry, @NotNull LoadoutEdit.StateQuality edit) {
+    boolean sameRecipe =
+        entry.blueprintGuid() == null || entry.blueprintGuid().equals(edit.blueprintGuid());
     List<PartQualityDto> qualities =
-        new ArrayList<>(entry.qualities() == null ? List.of() : entry.qualities());
+        new ArrayList<>(
+            sameRecipe && entry.qualities() != null ? entry.qualities() : List.of());
     qualities.removeIf(quality -> quality.position().equals(edit.position()));
     if (edit.quality() != null && edit.quality() != DEFAULT_QUALITY) {
       qualities.add(new PartQualityDto(edit.position(), edit.quality()));
     }
     return new SlotEntryRequest(
-        entry.slot(), entry.itemId(), entry.acquisition(), entry.blueprintGuid(), qualities);
+        entry.slot(), entry.itemId(), entry.acquisition(), edit.blueprintGuid(), qualities);
   }
 
   /**

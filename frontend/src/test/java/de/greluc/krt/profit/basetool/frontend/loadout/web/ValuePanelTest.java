@@ -53,6 +53,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * What the values panel and the rows say of the calculator's answer (REQ-LCALC-001, -004, -006,
@@ -205,6 +206,19 @@ class ValuePanelTest {
   @Test
   void withoutAnAnswer_noRowHasAValue() {
     assertThat(new RowValues(quantities).bySlot(null, Locale.GERMAN)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "loadout.values.power",
+        "loadout.values.cooling",
+        "loadout.value.shieldCapacity",
+        "loadout.value.cargo"
+      })
+  void whatIsAddedUpOverTheParts_readsAsInstalled(String key) {
+    assertThat(messages().getMessage(key, null, Locale.GERMAN)).containsIgnoringCase("installiert");
+    assertThat(messages().getMessage(key, null, Locale.ENGLISH)).containsIgnoringCase("installed");
   }
 
   @ParameterizedTest

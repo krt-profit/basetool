@@ -26,16 +26,21 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The stored values of a part, which no rule adds up over the ship (REQ-LCALC-003).
  *
+ * @param key tells it from the other parts with values, also after a new calculation
  * @param name the part
  * @param count how many equal ones are mounted
  * @param lines its values
  */
 public record PartValues(
-    @NotNull String name, int count, @NotNull @Unmodifiable List<PartValueLine> lines) {
+    @NotNull String key,
+    @NotNull String name,
+    int count,
+    @NotNull @Unmodifiable List<PartValueLine> lines) {
 
   /**
    * Copies the values.
    *
+   * @param key tells it from the other parts with values
    * @param name the part
    * @param count how many equal ones are mounted
    * @param lines its values

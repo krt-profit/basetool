@@ -75,7 +75,7 @@ public final class BackendSeeder {
   private static final String BACKEND_BASE_URL = "https://localhost:11261";
   private static final String CLIENT_ID = "basetool-frontend";
   private static final String STARMAP_OBJECTS_PATH = "/api/v1/catalog/admin/starmap/objects";
-  private static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
+  static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
 
   /**
    * The endpoints that write org units and their members, on which a member's rights depend. The

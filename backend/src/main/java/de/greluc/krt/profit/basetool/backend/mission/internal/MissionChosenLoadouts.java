@@ -67,11 +67,14 @@ public class MissionChosenLoadouts implements ChosenLoadoutObserver {
 
   /**
    * Takes the choice of a unit back because the unit no longer carries the ship it was made for.
+   * Writes the unit's pending change first: its row lock makes a choice at the same moment wait or
+   * become visible here.
    *
    * @param unitId the unit
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void shipLeft(@NotNull UUID unitId) {
+    choices.flush();
     choices
         .lockOf(unitId)
         .filter(choice -> choice.getLoadoutId() != null)

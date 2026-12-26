@@ -19,53 +19,143 @@
 
 /**
  * Regression tests for the unsaved state of the loadout page (REQ-LOADOUT-032): what an edit, a
- * refused save, a refresh and discarding send, and when leaving the page asks first. The transport
- * and the guard are recording stand-ins.
+ * refused save, a refresh and discarding send, when leaving the page asks first, and what stays
+ * open, focused and compared while answers arrive. The transport is the real one over a scripted
+ * fetch; the sections, the workspace and the guard are stand-ins.
  */
 
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 
 const STUBS = {
+    ...UI_STUBS,
     '/js/kernel/event-delegation.js':
         'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
-    '/js/kernel/krt-fetch.js':
-        'const krtFetch = { setTrustedHtml(el, html) { __page.placed.push([el.id, html]); if (el.id === "loadout-workspace") Object.assign(__page.bar.dataset, JSON.parse(html)); } };',
+    '/js/kernel/krt-i18n.js': 'function krtI18nText(value, key) { return value || key; }',
     '/js/kernel/unsaved-changes.js': [
         'function armUnsavedChanges() { __page.armed = true; }',
         'function resetUnsavedChanges() { __page.armed = false; }',
     ].join('\n'),
 };
 
-class HTMLElement {}
+class HTMLElement {
+    dataset = {};
+}
 class HTMLSelectElement extends HTMLElement {}
 class HTMLInputElement extends HTMLElement {}
+
+/** A disclosure of the workspace with its summary and the disclosures inside it. */
+class HTMLDetailsElement extends HTMLElement {
+    open = false;
+    parentElement = null;
+
+    constructor({ id, slot = null, members = [] }, page) {
+        super();
+        this.id = id;
+        this.slot = slot;
+        this.members = members.map((member) => {
+            const inner = new HTMLDetailsElement(member, page);
+            inner.parentElement = this;
+            return inner;
+        });
+        this.summary = Object.assign(new HTMLElement(), {
+            id: '',
+            closest: () => this,
+            focus: () => (page.active = this.summary),
+        });
+    }
+
+    /** @returns {HTMLDetailsElement[]} this disclosure and all inside it, in document order */
+    all() {
+        return [this, ...this.members.flatMap((member) => member.all())];
+    }
+
+    getAttribute(name) {
+        return name === 'data-slot' ? this.slot : null;
+    }
+
+    closest() {
+        return this;
+    }
+
+    querySelector(selector) {
+        return selector === 'summary'
+            ? this.summary
+            : this.all().find((details) => details.slot !== null) || null;
+    }
+
+    querySelectorAll(selector) {
+        return selector.startsWith('details') ? this.members.flatMap((it) => it.all()) : [];
+    }
+}
+
+/** The slots and values, built anew from the page's layout with each answer. */
+class Workspace extends HTMLElement {
+    id = 'loadout-workspace';
+
+    constructor(page, elements) {
+        super();
+        this.page = page;
+        this.elements = elements;
+        this.build();
+    }
+
+    build() {
+        this.details = this.page.layout.map((one) => new HTMLDetailsElement(one, this.page));
+    }
+
+    set innerHTML(html) {
+        const { basis, ...bar } = JSON.parse(html);
+        Object.assign(this.page.bar.dataset, bar);
+        this.elements['loadout-basis'] = Object.assign(new HTMLSelectElement(), {
+            id: 'loadout-basis',
+            value: basis || '',
+        });
+        this.build();
+    }
+
+    all() {
+        return this.details.flatMap((details) => details.all());
+    }
+
+    querySelectorAll(selector) {
+        return this.all().filter((details) => selector !== 'details[open]' || details.open);
+    }
+
+    contains(element) {
+        return this.all().some((details) => details.summary === element);
+    }
+}
 
 const SAVED = { entries: [{ slot: 'nose', itemId: 'gun' }], paintItemId: null, assignments: [] };
 const EMPTIED = { ...SAVED, entries: [{ slot: 'nose', itemId: null }] };
 
-/** The save bar's data for a state; the stand-in workspace is this data as text. */
+/** The save bar's data for a state; the stand-in workspace is this data and the basis as text. */
 const barOf = (current, changes) => ({
     state: JSON.stringify({ equipmentVersion: 4, saved: SAVED, current }),
     changes: String(changes),
 });
 
 /** The disclosure of a slot, or without a path that of a run with the slots it holds. */
-const disclosure = (slot, members = []) => ({
-    getAttribute: () => slot,
-    querySelectorAll: () => members.map((member) => disclosure(member)),
-});
+const disclosure = (slot, members = []) =>
+    new HTMLDetailsElement({ id: slot, slot, members: members.map((it) => ({ id: it, slot: it })) });
+
+/** Lets every answer that has arrived be shown. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A field of a slot's or a run's panel. */
 const field = (Type, place, props) =>
     Object.assign(new Type(), { closest: () => place, reportValidity: () => true, ...props });
 
-/** Opens the page on the stored state. `answers` holds the next answer of each address. */
-function open() {
+/**
+ * Opens the page on the stored state. `answers` holds the next answer of each address: a text, a
+ * refusal or a promise of one; without one a draft is rendered as it was sent.
+ */
+function open(layout = []) {
     const page = {
+        layout,
         handlers: {},
-        placed: [],
         armed: false,
         bar: { id: 'loadout-draft', dataset: { loadoutId: 'one', ...barOf(SAVED, 0) } },
         sent: [],
@@ -73,47 +163,71 @@ function open() {
         refreshes: 0,
         rendered: true,
         focused: 0,
+        active: null,
     };
     const listeners = {};
     const elements = {
         'loadout-draft': page.bar,
-        'loadout-workspace': {
-            id: 'loadout-workspace',
-            querySelectorAll: () => [],
-            contains: () => false,
-        },
-        'loadout-conflict': { id: 'loadout-conflict', scrollIntoView() {} },
+        'loadout-conflict': { id: 'loadout-conflict', innerHTML: '', scrollIntoView() {} },
     };
+    const workspace = new Workspace(page, elements);
+    elements['loadout-workspace'] = workspace;
+    const asSent = ({ draft, basis }) =>
+        JSON.stringify({
+            ...barOf(draft.current, JSON.stringify(draft.current) === JSON.stringify(SAVED) ? 0 : 1),
+            basis,
+        });
     const context = vm.createContext({
         __page: page,
+        AbortController,
+        AbortSignal,
+        URL,
         HTMLElement,
         HTMLSelectElement,
         HTMLInputElement,
+        HTMLButtonElement: class extends HTMLElement {},
+        ErrorEvent: class {
+            constructor(type, { error }) {
+                page.failure = error;
+            }
+        },
         CustomEvent: class {},
+        addEventListener() {},
+        dispatchEvent() {},
+        setTimeout,
+        console,
+        async fetch(url, init) {
+            const payload = JSON.parse(init.body);
+            page.sent.push({ method: init.method, url, payload });
+            const answer = await (page.answers[url] ?? asSent(payload));
+            return answer.status === 409
+                ? Response.json({ code: answer.code }, { status: 409 })
+                : new Response(answer);
+        },
         document: {
-            getElementById: (id) => elements[id] || null,
+            getElementById: (id) => elements[id] || workspace.all().find((it) => it.id === id) || null,
+            querySelector: () => null,
             dispatchEvent() {},
             addEventListener: (type, fn) => (listeners[type] = fn),
+            get activeElement() {
+                return page.active;
+            },
+            body: { dataset: {} },
         },
     });
+    context.window = context;
     vm.runInContext(flattenModule('loadout/ship-loadout-draft.js', STUBS), context);
+    const krtFetch = vm.runInContext('krtFetch', context);
     const sections = {
-        async write(opts) {
-            const url = opts.url();
-            const payload = JSON.parse(
-                JSON.stringify(typeof opts.payload === 'function' ? opts.payload() : opts.payload),
-            );
-            page.sent.push({ method: opts.method, url, payload });
-            const answer = page.answers[url] ?? '<html>';
-            if (answer.status === 409) {
-                await opts.onConflict({ code: answer.code });
-                return { ok: false };
-            }
-            opts.onSuccess?.(answer);
-            return { ok: true };
-        },
+        write: (opts) =>
+            krtFetch.write({
+                ...opts,
+                onError: async (status, body) =>
+                    status === 409 && !!opts.onConflict && (await opts.onConflict(body)) !== false,
+            }),
         async refresh() {
             page.refreshes += 1;
+            await page.reading;
             if (page.rendered) {
                 Object.assign(page.bar.dataset, barOf(SAVED, 0));
                 listeners['krt:swapped']({ detail: { container: editor } });
@@ -137,29 +251,66 @@ function open() {
     });
     const submit = async () => {
         listeners.submit({ target: page.bar, submitter: null, preventDefault() {} });
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await settle();
     };
     /** Empties the slot, so one change is not saved. */
     const change = async () => {
-        page.answers['/page/one/draft'] = JSON.stringify(barOf(EMPTIED, 1));
+        page.answers['/page/one/draft'] = JSON.stringify({ ...barOf(EMPTIED, 1), basis: 'DEFAULT' });
         await page.handlers['loadout-slot-empty'](button);
+        delete page.answers['/page/one/draft'];
+    };
+    /** Empties the slot; the change is answered when the returned function is called. */
+    const changeLate = () => {
+        let arrive = () => {};
+        page.answers['/page/one/draft'] = new Promise((resolve) => (arrive = resolve));
+        const answered = page.handlers['loadout-slot-empty'](button);
+        return async () => {
+            delete page.answers['/page/one/draft'];
+            arrive(JSON.stringify({ ...barOf(EMPTIED, 1), basis: 'DEFAULT' }));
+            await answered;
+            await settle();
+        };
     };
     /** Chooses what the values are compared with. */
     const compare = async (value) => {
-        page.answers['/page/one/draft'] = JSON.stringify(barOf(SAVED, 0));
         const select = Object.assign(new HTMLSelectElement(), { id: 'loadout-basis', value });
-        elements['loadout-basis'] = select;
         listeners.change({ target: select });
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        return select;
+        await settle();
     };
+    /** Names the open disclosures. */
+    const opened = () =>
+        workspace
+            .all()
+            .filter((details) => details.open)
+            .map((details) => details.id);
+    /** Finds a disclosure of the present rendering. */
+    const details = (id) => workspace.all().find((it) => it.id === id);
     /** Another page's change renders the whole editor anew. */
     const swapped = async () => {
         listeners['krt:swapped']({ detail: { container: editor } });
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await settle();
     };
-    return { page, draft, button, submit, change, compare, swapped };
+    return {
+        page,
+        elements,
+        draft,
+        submit,
+        change,
+        changeLate,
+        compare,
+        swapped,
+        opened,
+        details,
+    };
 }
+
+/** A page with two single slots and the values of two parts. */
+const LAYOUT = [
+    { id: 'loadout-slot-nose', slot: 'nose' },
+    { id: 'loadout-slot-wing', slot: 'wing' },
+    { id: 'loadout-part-values-gun-1' },
+    { id: 'loadout-part-values-shield-1' },
+];
 
 const cases = {
     async 'an edit sends the unsaved state and arms the guard'() {
@@ -183,7 +334,6 @@ const cases = {
     async 'the panel of a run changes every slot of it with one edit'() {
         const { page } = open();
         const run = disclosure(null, ['m1', 'm2', 'm3']);
-        page.answers['/page/one/draft'] = JSON.stringify(barOf(EMPTIED, 1));
         await page.handlers['loadout-acquire'](
             field(HTMLSelectElement, run, { value: 'CRAFTED', dataset: { itemId: 'ignite' } }),
         );
@@ -201,15 +351,15 @@ const cases = {
             page.handlers['loadout-quality'](
                 field(HTMLInputElement, disclosure('nose'), {
                     value,
-                    dataset: { position: JSON.stringify(position) },
+                    dataset: { position: JSON.stringify(position), blueprint: 'recipe' },
                     reportValidity: () => valid,
                 }),
             );
-        page.answers['/page/one/draft'] = JSON.stringify(barOf(EMPTIED, 1));
         await send('900');
         assert.deepEqual(page.sent.at(-1).payload.edit, {
             kind: 'QUALITY',
             slots: ['nose'],
+            blueprintGuid: 'recipe',
             position,
             quality: 900,
         });
@@ -245,14 +395,14 @@ const cases = {
         assert.equal(page.focused, 1);
     },
     async 'a stale save names what changed elsewhere and keeps the changes'() {
-        const { page, draft, submit, change } = open();
+        const { page, elements, draft, submit, change } = open();
         await change();
         page.answers['/page/one/equipment'] = { status: 409, code: 'OPTIMISTIC_LOCK' };
         page.answers['/page/one/draft/conflict'] = '<notice>';
         await submit();
         assert.equal(page.sent.at(-1).url, '/page/one/draft/conflict');
         assert.deepEqual(page.sent.at(-1).payload.current, EMPTIED);
-        assert.deepEqual([...page.placed.at(-1)], ['loadout-conflict', '<notice>']);
+        assert.equal(elements['loadout-conflict'].innerHTML, '<notice>');
         assert.equal(draft.holdsChanges(), true);
         assert.equal(page.armed, true);
         assert.equal(page.focused, 0);
@@ -260,7 +410,8 @@ const cases = {
     async 'a refresh puts the unsaved state back'() {
         const { page, draft, change } = open();
         await change();
-        assert.equal(await draft.refresh({ broadcast: false }), true);
+        const refreshed = await draft.refresh({ broadcast: false });
+        assert.equal(refreshed, true);
         assert.equal(page.refreshes, 1);
         assert.deepEqual(page.sent.at(-1).payload.draft.current, EMPTIED);
         assert.equal(page.sent.at(-1).payload.edit, null);
@@ -297,9 +448,8 @@ const cases = {
     },
     async 'a basis the server no longer offers is given up'() {
         const { page, draft, compare } = open();
-        const select = await compare('gone');
-        select.value = '';
-        await draft.rerender();
+        page.answers['/page/one/draft'] = JSON.stringify({ ...barOf(SAVED, 0), basis: '' });
+        await compare('gone');
         await draft.rerender();
         assert.equal(page.sent.at(-1).payload.basis, null);
     },
@@ -319,6 +469,66 @@ const cases = {
         assert.equal(draft.holdsChanges(), true);
         assert.equal(page.armed, true);
         assert.equal(page.focused, 0);
+    },
+    async 'an answer keeps exactly the disclosures open that were open'() {
+        const { change, opened, details } = open(LAYOUT);
+        details('loadout-part-values-shield-1').open = true;
+        await change();
+        assert.deepEqual(opened(), ['loadout-part-values-shield-1']);
+        details('loadout-slot-wing').open = true;
+        await change();
+        assert.deepEqual(opened(), ['loadout-slot-wing', 'loadout-part-values-shield-1']);
+    },
+    async 'a slot that joined a run stays open inside the opened run'() {
+        const { page, change, opened, details } = open(LAYOUT);
+        details('loadout-slot-nose').open = true;
+        page.layout = [
+            { id: 'loadout-run-nose', members: [LAYOUT[0], LAYOUT[1]] },
+            ...LAYOUT.slice(2),
+        ];
+        await change();
+        assert.deepEqual(opened(), ['loadout-run-nose', 'loadout-slot-nose']);
+    },
+    async 'the focus returns to the disclosure it was in'() {
+        const { page, change, details } = open(LAYOUT);
+        details('loadout-part-values-shield-1').summary.focus();
+        await change();
+        assert.ok(page.active === details('loadout-part-values-shield-1').summary);
+        assert.equal(page.focused, 0);
+    },
+    async 'a comparison chosen while an edit is under way stays chosen'() {
+        const { page, elements, changeLate, compare } = open();
+        const arrive = changeLate();
+        await settle();
+        await compare('WITHOUT_QUALITY');
+        await arrive();
+        assert.deepEqual(
+            page.sent.map(({ payload }) => payload.basis),
+            ['DEFAULT', 'WITHOUT_QUALITY'],
+        );
+        assert.deepEqual(page.sent.at(-1).payload.draft.current, EMPTIED);
+        assert.equal(elements['loadout-basis'].value, 'WITHOUT_QUALITY');
+    },
+    async 'an edit answered while the editor is rendered anew is kept'() {
+        const { page, draft, changeLate } = open();
+        const arrive = changeLate();
+        const refreshed = draft.refresh({ broadcast: false });
+        await settle();
+        await arrive();
+        await refreshed;
+        assert.deepEqual(page.sent.at(-1).payload.draft.current, EMPTIED);
+        assert.equal(draft.holdsChanges(), true);
+        assert.equal(page.armed, true);
+    },
+    async 'discarding also drops an edit that is still under way'() {
+        const { page, draft, changeLate } = open();
+        const arrive = changeLate();
+        const dropped = page.handlers['loadout-draft-drop']();
+        await settle();
+        await arrive();
+        await dropped;
+        assert.equal(draft.holdsChanges(), false);
+        assert.equal(page.armed, false);
     },
 };
 

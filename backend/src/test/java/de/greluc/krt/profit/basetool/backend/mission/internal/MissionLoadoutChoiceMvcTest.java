@@ -180,6 +180,21 @@ class MissionLoadoutChoiceMvcTest {
   }
 
   @Test
+  void aMissionTheCallerCannotSee_isAnsweredAsAnUnknownOne() throws Exception {
+    jdbc.update("UPDATE mission SET is_internal = true WHERE id = ?", missionId);
+    renew();
+    User outsider = HangarFixtures.of(context).withTag("Out" + UUID.randomUUID()).user("outsider");
+    String body = "{\"loadoutId\":null,\"choiceVersion\":0}";
+
+    for (User caller : List.of(outsider, owner)) {
+      assertThat(refused(json(put(CHOICE, missionId, unitId), body), caller, MEMBER))
+          .isEqualTo(refused(json(put(CHOICE, UUID.randomUUID(), unitId), body), caller, MEMBER));
+      assertThat(refused(get(CHOICE, missionId, unitId), caller, MEMBER))
+          .isEqualTo(refused(get(CHOICE, UUID.randomUUID(), unitId), caller, MEMBER));
+    }
+  }
+
+  @Test
   void aLoadoutOfAnotherShip_isAnsweredAsAnUnknownOne() throws Exception {
     UUID foreign = loadout(otherShip, "Foreign");
 

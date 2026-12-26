@@ -1177,7 +1177,7 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 | --- | --- | --- |
 | `loadouts:{userId}` | that member only, no admin | a loadout, a note or a share changed |
 | `hangar:{userId}`, new section `loadouts` | the member, and admins in the member hangar | a loadout changed; **never that a note did** |
-| `mission-loadouts:{missionId}` | managers, registered participants and admins, until the mission ends | a loadout shown there changed |
+| `mission-loadouts:{missionId}` | managers, registered participants and admins, until the mission ends | a loadout of a member with a ship there changed, or a choice for the mission |
 | `hangar-unit:{orgUnitId}`, `hangar-units` | as today | the existing section `ships` changed, also by a loadout of a ship's owner; **never by a note** |
 | `loadout-share:{id}` | signed-in members with the page open | the share changed or ended |
 | `loadout-admin` | admins | reports or bans changed, or a reported loadout's name or share |
@@ -1185,6 +1185,8 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 - No signal carries data; each page fetches what its reader may see.
 - A mission has a room of its own because readers outside the circle listen to `mission:{id}` and would
   notice each change.
+- Every loadout of a ship's owner counts for that room, since the owner finds all loadouts of the ship
+  in the choice for the mission. The circle can notice that the owner changed something, never what.
 - `mission-loadouts:{missionId}` is authorized by a check of its own for managers and participants. The
   re-check of REQ-FE-015 repeats it at most every two minutes, so a participant who leaves the roster
   stops hearing the room. The read itself refuses at once.

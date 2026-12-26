@@ -176,7 +176,11 @@ function openNotes(stored = {}) {
         const form = new HTMLFormElement({}, { slot: 'nose', noteId, noteVersion });
         const notice = new HTMLElement();
         notice.hidden = true;
-        notice.found = { '[data-note-stored-text]': new HTMLElement() };
+        notice.found = {
+            '[data-note-stored-text]': new HTMLElement(),
+            '[data-note-changed]': new HTMLElement(),
+            '[data-note-gone]': Object.assign(new HTMLElement(), { hidden: true }),
+        };
         form.found = { '[data-note-stored]': notice };
         const field = new HTMLTextAreaElement();
         Object.assign(field, { id: FIELD, form, value: text, defaultValue: text });
@@ -300,6 +304,8 @@ const cases = {
         assert.equal(elements[FIELD].value, 'mine');
         assert.equal(notice.hidden, false);
         assert.equal(notice.found['[data-note-stored-text]'].textContent, 'theirs');
+        assert.equal(notice.found['[data-note-changed]'].hidden, false);
+        assert.equal(notice.found['[data-note-gone]'].hidden, true);
         assert.equal(page.notified, 0);
         page.answer = { ok: true };
         await submit();
@@ -313,9 +319,15 @@ const cases = {
         });
         type('mine');
         page.answer = { ok: false, status: 404, body: {} };
-        page.onRerender = () => store({});
+        let notice;
+        page.onRerender = () => {
+            ({ notice } = store({}));
+        };
         await submit();
         assert.equal(elements[FIELD].value, 'mine');
+        assert.equal(notice.hidden, false);
+        assert.equal(notice.found['[data-note-gone]'].hidden, false);
+        assert.equal(notice.found['[data-note-changed]'].hidden, true);
         page.answer = { ok: true };
         await submit();
         assert.equal(page.writes.at(-1).method, 'POST');

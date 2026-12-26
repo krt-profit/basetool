@@ -89,6 +89,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -206,9 +208,24 @@ class LoadoutDraftMvcTest {
         .contains("Emitter</label>")
         .contains("Frame (2)</label>")
         .contains("Frame (3)</label>")
+        .contains("data-blueprint=\"" + blueprint + "\"")
         .containsPattern("data-position=\"\\{&quot;tierIndex&quot;:0[^>]*value=\"900\"")
         .contains("Ohne Angabe zählt 500.")
         .doesNotContain("data-testid=\"loadout-blueprint\"");
+  }
+
+  @Test
+  void everyDisclosure_hasAnIdOfItsOwn_thatKeepsItOpen() throws Exception {
+    String html = render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT));
+
+    List<String> disclosures =
+        Pattern.compile("<details[^>]*>").matcher(html).results().map(MatchResult::group).toList();
+    assertThat(disclosures)
+        .hasSizeGreaterThan(1)
+        .allMatch(tag -> tag.contains("data-preserve-open"))
+        .allMatch(tag -> tag.contains(" id=\"loadout-"));
+    assertThat(disclosures.stream().map(tag -> tag.replaceAll(".* id=\"([^\"]*)\".*", "$1")))
+        .doesNotHaveDuplicates();
   }
 
   @Test

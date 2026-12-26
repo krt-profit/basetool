@@ -19,15 +19,39 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * One stored value of a part, written for the reader (REQ-LCALC-003).
  *
  * @param label what the value is
  * @param text the value with its unit
- * @param assumption what it rests on, or {@code null} when it is evidenced (REQ-LCALC-001)
+ * @param assumptions what it rests on, empty when it is evidenced (REQ-LCALC-001)
  */
 public record PartValueLine(
-    @NotNull String label, @NotNull String text, @Nullable ValueAssumption assumption) {}
+    @NotNull String label,
+    @NotNull String text,
+    @NotNull @Unmodifiable List<ValueAssumption> assumptions) {
+
+  /**
+   * Copies the assumptions.
+   *
+   * @param label what the value is
+   * @param text the value with its unit
+   * @param assumptions what it rests on
+   */
+  public PartValueLine {
+    assumptions = List.copyOf(assumptions);
+  }
+
+  /**
+   * Tells whether the value is an estimate.
+   *
+   * @return {@code true} when it rests on an assumption
+   */
+  public boolean estimated() {
+    return !assumptions.isEmpty();
+  }
+}

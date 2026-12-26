@@ -166,14 +166,16 @@ public sealed interface LoadoutEdit {
   }
 
   /**
-   * States one quality of crafted parts.
+   * States one quality of crafted parts, which come from the blueprint the quality belongs to.
    *
    * @param slots the paths of the slots
+   * @param blueprintGuid the P4K GUID of the blueprint with the recipe position
    * @param position the recipe position
    * @param quality the quality there, or {@code null} when it is not known
    */
   record StateQuality(
       @NotNull @Unmodifiable List<String> slots,
+      @NotNull UUID blueprintGuid,
       @NotNull BlueprintRecipePositionDto position,
       @Nullable Integer quality)
       implements LoadoutEdit {
@@ -182,11 +184,13 @@ public sealed interface LoadoutEdit {
      * Copies the slots.
      *
      * @param slots the paths of the slots
+     * @param blueprintGuid the blueprint with the recipe position
      * @param position the recipe position
      * @param quality the quality there
      */
     public StateQuality {
       slots = List.copyOf(slots);
+      Objects.requireNonNull(blueprintGuid, "blueprintGuid");
       Objects.requireNonNull(position, "position");
     }
   }

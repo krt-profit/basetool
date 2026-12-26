@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeChoice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +32,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The recorded crafting of a part against the recipes of the current Build (REQ-LOADOUT-017).
  *
- * @param recipe the recipe, or {@code null} when none is recorded or the Build lacks it
+ * @param recipe the recorded recipe, or the only one when none is recorded; {@code null} when the
+ *     Build lacks it or several are possible
  * @param blueprintGone whether a recipe is recorded that the Build lacks
  * @param counting the qualities that count, by recipe position
  * @param flagged the qualities whose blueprint or position is gone, by recipe position
@@ -52,10 +54,7 @@ record CraftedPart(
   static @NotNull CraftedPart of(
       @NotNull Provenance provenance, @NotNull List<CraftingRecipe> recipes) {
     CraftingRecipe recipe =
-        recipes.stream()
-            .filter(candidate -> candidate.blueprintGuid().equals(provenance.blueprintGuid()))
-            .findFirst()
-            .orElse(null);
+        RecipeChoice.of(provenance.blueprintGuid(), recipes, CraftingRecipe::blueprintGuid);
     Map<BlueprintRecipePosition, Integer> counting = new LinkedHashMap<>();
     Map<BlueprintRecipePosition, Integer> flagged = new LinkedHashMap<>();
     provenance

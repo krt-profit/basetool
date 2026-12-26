@@ -116,43 +116,58 @@ export function createLoadoutDraft(page) {
     }
 
     /**
-     * Shows the answer to an edit and keeps what was open and focused.
+     * Shows the answer to an edit and keeps what was open and focused. The answer says which basis
+     * the server took, unless another one was chosen since it was asked.
      *
      * @param {any} html the rendered workspace
+     * @param {string} asked the basis the request named
      */
-    function place(html) {
+    function place(html, asked) {
         const workspace = document.getElementById('loadout-workspace');
         if (!workspace || typeof html !== 'string') return;
-        const open = openSlots(workspace);
+        const open = openDisclosures(workspace);
         const focused = focusKey(workspace);
         krtFetch.setTrustedHtml(workspace, html);
         const compared = document.getElementById('loadout-basis');
-        if (compared instanceof HTMLSelectElement) basis = compared.value;
+        if (compared instanceof HTMLSelectElement && basis === asked) basis = compared.value;
         reopen(workspace, open);
         document.dispatchEvent(
             new CustomEvent('krt:swapped', { detail: { container: workspace } }),
         );
         guard();
-        if (focused && !focusAgain(workspace, focused)) page.focusShown();
+        if (focused && !focusAgain(focused)) page.focusShown();
     }
 
     /**
-     * Sends the unsaved state and shows the workspace the server renders from it.
+     * Sends an unsaved state and shows the workspace the server renders from it. Only for a task
+     * that holds the queue.
      *
      * @param {string} path the endpoint below the loadout
-     * @param {() => object} payload builds the body when the request is sent
+     * @param {any} draft the unsaved state
+     * @param {DraftEdit | null} edit what to change about it
      */
-    async function render(path, payload) {
+    async function send(path, draft, edit) {
+        const asked = basis;
         await sections.write({
             method: 'POST',
-            url: () => loadoutUrl() + path,
-            payload,
-            serialize: QUEUE,
+            url: loadoutUrl() + path,
+            payload: { draft, edit, basis: asked || null },
             accept: 'text/html',
             toast: false,
             errorMessage: page.text('loadError'),
-            onSuccess: place,
+            onSuccess: (html) => place(html, asked),
         });
+    }
+
+    /**
+     * Renders the workspace from the state that stands when its turn in the queue comes.
+     *
+     * @param {string} path the endpoint below the loadout
+     * @param {DraftEdit | null} [edit] what to change about it
+     * @returns {Promise<void>} when the answer is shown
+     */
+    function render(path, edit = null) {
+        return krtFetch.serialize(QUEUE, () => send(path, state(), edit));
     }
 
     /**
@@ -161,16 +176,26 @@ export function createLoadoutDraft(page) {
      * @param {DraftEdit} edit the edit
      */
     function makeEdit(edit) {
-        return render('/draft', () => ({ draft: state(), edit, basis: basis || null }));
+        return render('/draft', edit);
     }
 
     /**
-     * Renders the editor anew and puts the unsaved state back.
+     * Renders the editor anew and puts the unsaved state back, edits under way included.
      *
      * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
      * @returns {Promise<boolean>} whether the editor was rendered
      */
-    async function refresh(opts) {
+    function refresh(opts) {
+        return krtFetch.serialize(QUEUE, () => refreshNow(opts));
+    }
+
+    /**
+     * Does what {@link refresh} promises, for a task that holds the queue.
+     *
+     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @returns {Promise<boolean>} whether the editor was rendered
+     */
+    async function refreshNow(opts) {
         const kept = holdsChanges() ? state() : null;
         const before = loadoutId();
         refreshing = true;
@@ -179,27 +204,29 @@ export function createLoadoutDraft(page) {
         });
         const same = shown && loadoutId() === before;
         if (same && kept) {
-            await render('/draft', () => ({ draft: kept, edit: null, basis: basis || null }));
+            await send('/draft', kept, null);
         } else {
             guard();
-            if (shown) await compareAgain();
+            if (shown && comparesOtherwise()) await send('/draft', state(), null);
         }
         return shown;
     }
 
-    /** Puts another comparison than the preset back after the whole editor was rendered. */
-    async function compareAgain() {
-        if (basis !== PRESET_BASIS && bar()) await rerender();
+    /** @returns {boolean} whether a new rendering of the whole editor lacks the chosen comparison */
+    function comparesOtherwise() {
+        return basis !== PRESET_BASIS && !!bar();
     }
 
     /** Renders the slots and values anew from the state here. */
     function rerender() {
-        return render('/draft', () => ({ draft: state(), edit: null, basis: basis || null }));
+        return render('/draft');
     }
 
-    /** Drops what is not saved and shows the stored loadout. */
+    /** Drops what is not saved, edits under way included, and shows the stored loadout. */
     async function drop() {
-        const [shown] = await sections.refresh('loadouts', { broadcast: false });
+        const [shown] = await krtFetch.serialize(QUEUE, () =>
+            sections.refresh('loadouts', { broadcast: false }),
+        );
         guard();
         if (shown) page.focusShown();
     }
@@ -269,7 +296,8 @@ export function createLoadoutDraft(page) {
     });
 
     document.addEventListener('krt:swapped', (event) => {
-        if (event.detail.container === editor && !refreshing) void compareAgain();
+        if (event.detail.container !== editor || refreshing) return;
+        if (comparesOtherwise()) void rerender();
     });
 
     krtEvents.on('click', 'loadout-slot-empty', (button) =>
@@ -307,13 +335,12 @@ export function createLoadoutDraft(page) {
         return makeEdit({
             kind: 'QUALITY',
             slots: slotsOf(field),
+            blueprintGuid: field.dataset.blueprint,
             position: JSON.parse(field.dataset.position || 'null'),
             quality: field.value === '' ? null : Number(field.value),
         });
     });
-    krtEvents.on('click', 'loadout-draft-rebase', () =>
-        render('/draft/rebase', () => ({ draft: state(), edit: null, basis: basis || null })),
-    );
+    krtEvents.on('click', 'loadout-draft-rebase', () => render('/draft/rebase'));
     krtEvents.on('click', 'loadout-draft-drop', drop);
 
     return {
@@ -348,36 +375,25 @@ export function slotsOf(control) {
 }
 
 /**
- * Names a disclosure: a slot by its path, a run by the path of its first slot.
- *
- * @param {Element} details the disclosure
- * @returns {string} the key
- */
-function disclosureKey(details) {
-    const own = details.getAttribute('data-slot');
-    if (own !== null) return own;
-    return `run:${details.querySelector('[data-slot]')?.getAttribute('data-slot') || ''}`;
-}
-
-/**
- * Lists the open disclosures.
+ * Lists the open disclosures. The server gives a slot, a run and the values of a part an id that
+ * outlives a new rendering.
  *
  * @param {Element} workspace the slots and values
- * @returns {Set<string>} their keys
+ * @returns {Set<string>} their ids
  */
-function openSlots(workspace) {
-    return new Set(Array.from(workspace.querySelectorAll('details[open]'), disclosureKey));
+function openDisclosures(workspace) {
+    return new Set(Array.from(workspace.querySelectorAll('details[open]'), (details) => details.id));
 }
 
 /**
  * Opens the disclosures that were open, and the run an open slot is in.
  *
  * @param {Element} workspace the slots and values
- * @param {Set<string>} open the keys of those that were open
+ * @param {Set<string>} open the ids of those that were open
  */
 function reopen(workspace, open) {
     workspace.querySelectorAll('details').forEach((details) => {
-        if (!open.has(disclosureKey(details))) return;
+        if (!open.has(details.id)) return;
         details.open = true;
         const run = details.parentElement?.closest('details');
         if (run) run.open = true;
@@ -395,7 +411,7 @@ function focusKey(workspace) {
     if (!(active instanceof HTMLElement) || !workspace.contains(active)) return null;
     const place = active.closest('details');
     return {
-        place: place ? disclosureKey(place) : '',
+        place: place?.id || '',
         trigger: active.dataset.trigger || '',
         assignment: active.dataset.assignment || '',
         id: active.id,
@@ -407,31 +423,28 @@ function focusKey(workspace) {
 }
 
 /**
- * Focuses the control that had the focus, or its slot when the control is gone or disabled. What
- * was typed and not sent yet stays in the field.
+ * Focuses the control that had the focus, or its disclosure when the control is gone or disabled.
+ * What was typed and not sent yet stays in the field.
  *
- * @param {Element} workspace the slots and values
  * @param {FocusKey} key the control
  * @returns {boolean} whether something has the focus
  */
-function focusAgain(workspace, key) {
+function focusAgain(key) {
     const same = key.id ? document.getElementById(key.id) : null;
     if (same) {
         same.focus({ preventScroll: true });
         if (key.typed !== null && same instanceof HTMLInputElement) same.value = key.typed;
         return true;
     }
-    const slot = Array.from(workspace.querySelectorAll('details')).find(
-        (details) => disclosureKey(details) === key.place,
-    );
-    const control = Array.from(slot?.querySelectorAll('button[data-trigger]') || []).find(
+    const place = document.getElementById(key.place);
+    const control = Array.from(place?.querySelectorAll('button[data-trigger]') || []).find(
         (button) =>
             button instanceof HTMLButtonElement &&
             !button.disabled &&
             button.dataset.trigger === key.trigger &&
             (button.dataset.assignment || '') === key.assignment,
     );
-    const target = control || slot?.querySelector('summary');
+    const target = control || place?.querySelector('summary');
     if (!(target instanceof HTMLElement)) return false;
     target.focus({ preventScroll: true });
     return true;

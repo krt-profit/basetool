@@ -43,12 +43,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Lets a member choose the loadout of an own ship for a mission (REQ-MISSION-040). A unit without
- * the member's ship and a member who left the roster read as a missing unit, for a manager and an
- * admin as well.
+ * Lets a member choose the loadout of an own ship for a mission (REQ-MISSION-040). A mission the
+ * member cannot see, a unit without the member's ship and a member who left the roster read as a
+ * missing unit, for a manager and an admin as well.
  *
  * <p>The choice has a counter of its own and never writes the unit, so it conflicts with no edit of
- * the unit or its crew.
+ * the unit or its crew. It locks the ship, the unit and the choice in this order, so no choice is
+ * stored for a ship that leaves the unit at the same moment.
  */
 @Service
 @RequiredArgsConstructor
@@ -58,8 +59,10 @@ public class MissionLoadoutChoiceService {
   private static final List<String> LOADOUTS = List.of("loadouts");
 
   private final MissionRepository missions;
+  private final MissionUnitRepository units;
   private final MissionLoadoutChoiceRepository choices;
   private final MissionEditor missionEditor;
+  private final MissionAccessPolicy access;
   private final MissionCircleRooms rooms;
   private final LoadoutChoiceGuard guard;
   private final LiveSyncPublisher liveSync;
@@ -71,14 +74,13 @@ public class MissionLoadoutChoiceService {
    * @param missionId the mission
    * @param unitId the unit
    * @return the choice, or none, and its counter
-   * @throws NotFoundException when the mission has no unit with a ship of the member, or the member
-   *     is not on its roster
+   * @throws NotFoundException when the member cannot see the mission or is not on its roster, or the
+   *     mission has no unit with a ship of the member
    */
   @Transactional(readOnly = true)
   public @NotNull MissionUnitLoadoutDto view(
       @NotNull UUID userId, @NotNull UUID missionId, @NotNull UUID unitId) {
-    Mission mission = Entities.require(missions.findById(missionId), UNIT_NOT_FOUND);
-    UUID shipId = ownShipOf(mission, unitId, userId);
+    UUID shipId = ownShipOf(seen(missionId), unitId, userId);
     return dto(choices.findById(unitId).orElseGet(() -> new MissionLoadoutChoice(unitId)), shipId);
   }
 
@@ -91,8 +93,8 @@ public class MissionLoadoutChoiceService {
    * @param unitId the unit
    * @param request the loadout, or none, and the counter the caller last saw
    * @return the choice after the write
-   * @throws NotFoundException when the mission has no unit with a ship of the member, the member is
-   *     not on its roster, or the ship has no such loadout
+   * @throws NotFoundException when the member cannot see the mission or is not on its roster, the
+   *     mission has no unit with a ship of the member, or the ship has no such loadout
    * @throws MissionFinishedException when the mission is completed or cancelled
    * @throws de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException when the
    *     ship's type carries no loadouts
@@ -105,6 +107,7 @@ public class MissionLoadoutChoiceService {
       @NotNull UUID missionId,
       @NotNull UUID unitId,
       @NotNull MissionUnitLoadoutRequest request) {
+    ownShipOf(seen(missionId), unitId, userId);
     Mission mission =
         missionEditor.edit(
             missionId, MissionGate.SEE, loaded -> store(loaded, unitId, userId, request));
@@ -123,6 +126,7 @@ public class MissionLoadoutChoiceService {
     }
     UUID wanted = request.loadoutId();
     guard.lockForChoice(userId, shipId, wanted);
+    Entities.require(units.lockShipOf(unitId).filter(shipId::equals), UNIT_NOT_FOUND);
     MissionLoadoutChoice choice =
         choices.lockOf(unitId).orElseGet(() -> new MissionLoadoutChoice(unitId));
     OptimisticLock.checkRequired(
@@ -144,6 +148,18 @@ public class MissionLoadoutChoiceService {
         userId,
         AuditDetails.of("unit", unitId)
             .with("state", wanted == null ? ChoiceState.CLEARED : ChoiceState.SET));
+  }
+
+  /**
+   * Reads a mission the caller can see; any other one answers like an unknown unit.
+   *
+   * @param missionId the mission
+   * @return the mission
+   * @throws NotFoundException when the mission is unknown or not the caller's to see
+   */
+  private @NotNull Mission seen(@NotNull UUID missionId) {
+    return Entities.require(
+        missions.findById(missionId).filter(access::canSeeMission), UNIT_NOT_FOUND);
   }
 
   /**

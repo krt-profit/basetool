@@ -418,8 +418,9 @@ the active loadout, with a hint who sees it. Without a loadout of the ship there
 - The choice has a version of its own: it never collides with an edit of the unit or its crew
   (REQ-MISSION-016).
 - A completed or cancelled mission takes no choice (`409 MISSION_FINISHED`).
-- A unit that carries no ship of the caller, or whose mission does not have them on its roster, answers
-  like an unknown unit, for a manager and an admin as well. A dormant loadout is not chosen.
+- A unit that carries no ship of the caller, or whose mission they cannot see or does not have them on
+  its roster, answers like an unknown unit, for a manager and an admin as well. A dormant loadout is not
+  chosen.
 - Assigning another ship ends the choice for good: it does not come back with the former ship. The
   counter goes on, so a page that still shows the former choice is refused as stale.
 - Other modules read a mission's ships with the choice, or else the active loadout, through

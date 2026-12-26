@@ -54,7 +54,7 @@ class RowValues {
               "dps",
               "beamDps",
               "missiles",
-              "shieldCapacity",
+              "part.shieldCapacity",
               "shieldRegeneration",
               "quantumSpeed",
               "spoolUpTime",
@@ -154,7 +154,7 @@ class RowValues {
   private @NotNull List<RowValue> shield(@NotNull LoadoutShieldDto shield, @NotNull Locale locale) {
     List<RowValue> shown = new ArrayList<>();
     if (shield.capacity() != null) {
-      shown.add(value("shieldCapacity", shield.capacity(), quantities::plain, false, locale));
+      shown.add(value("part.shieldCapacity", shield.capacity(), quantities::plain, false, locale));
     }
     for (LoadoutFactDto fact : shield.facts()) {
       if (SHIELD_REGENERATION.equals(fact.fact())) {

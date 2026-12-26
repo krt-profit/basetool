@@ -54,6 +54,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** How the stored values of a single part are written (REQ-LCALC-003). */
 class PartDetailsTest {
 
+  private static final List<ValueAssumption> RATE =
+      List.of(ValueAssumption.SHIP_WEAPON_FIRE_RATE, ValueAssumption.SEQUENCE_STEP_RATE);
+
   private final Quantities quantities = new Quantities(messages());
   private final PartDetails details =
       new PartDetails(quantities, new DamageTypes(messages()), messages());
@@ -69,19 +72,41 @@ class PartDetailsTest {
         .containsExactly(tuple("Attrition-3 Repeater", 2));
     assertThat(parts.getFirst().lines())
         .containsExactly(
-            new PartValueLine("Feuermodus", "Dauerfeuer, der erste von 2", null),
-            new PartValueLine("Feuerrate", "750 /min", ValueAssumption.SHIP_WEAPON_FIRE_RATE),
-            new PartValueLine("Flugweite", "2.400 m", null),
-            new PartValueLine("Hitze je Schuss", "1,5", null),
-            new PartValueLine("Feuert beim Hochlaufen", "Nein", null),
-            new PartValueLine("Schaden fällt ab", "Physisch 1.200 m", null));
+            new PartValueLine("Feuermodus", "Dauerfeuer, der erste von 2", List.of()),
+            new PartValueLine("Feuerrate", "750 /min", RATE),
+            new PartValueLine("Flugweite", "2.400 m", List.of()),
+            new PartValueLine("Hitze je Schuss", "1,5", List.of()),
+            new PartValueLine("Feuert beim Hochlaufen", "Nein", List.of()),
+            new PartValueLine("Schaden fällt ab", "Physisch 1.200 m", List.of()));
+  }
+
+  @Test
+  void unequalOnesOfOnePart_haveKeysOfTheirOwn() {
+    LoadoutValuesDto values =
+        new LoadoutValuesDto(
+            noValues().damage(),
+            new LoadoutDefenceDto(
+                null,
+                List.of(
+                    new LoadoutShieldDto(
+                        new SlotPartDto("left", RACK), null, List.of(delay(8.0))),
+                    new LoadoutShieldDto(
+                        new SlotPartDto("right", RACK), null, List.of(delay(6.0)))),
+                List.of(),
+                null),
+            noValues().resources(),
+            noValues().travel());
+
+    assertThat(details.of(values, Locale.GERMAN))
+        .extracting(PartValues::key, PartValues::count)
+        .containsExactly(tuple(RACK.itemId() + "-1", 1), tuple(RACK.itemId() + "-2", 1));
   }
 
   @Test
   void aShieldsRanges_shareOneLinePerValue_andCarryTheirAssumption() {
     LoadoutValuesDto values =
         shield(
-            new LoadoutFactDto("SHIELD_DOWNED_REGEN_DELAY", "SECOND", 8.0, null),
+            delay(8.0),
             resistance("PHYSICAL_MIN", 0.0),
             resistance("PHYSICAL_MAX", 0.45),
             resistance("ENERGY_MIN", 0.1),
@@ -89,11 +114,11 @@ class PartDetailsTest {
 
     assertThat(details.of(values, Locale.GERMAN).getFirst().lines())
         .containsExactly(
-            new PartValueLine("Pause nach Ausfall", "8 s", null),
+            new PartValueLine("Pause nach Ausfall", "8 s", List.of()),
             new PartValueLine(
                 "Widerstand",
                 "Physisch 0 % bis 45 % · Energie 10 %",
-                ValueAssumption.SHIELD_DAMAGE_TYPES));
+                List.of(ValueAssumption.SHIELD_DAMAGE_TYPES)));
   }
 
   @Test
@@ -117,11 +142,12 @@ class PartDetailsTest {
     assertThat(details.of(values, Locale.ENGLISH))
         .containsExactly(
             new PartValues(
+                RACK.itemId() + "-1",
                 "MSD-322 Rack",
                 1,
                 List.of(
-                    new PartValueLine("EM signature", "120", null),
-                    new PartValueLine("IR signature", "0", null))));
+                    new PartValueLine("EM signature", "120", List.of()),
+                    new PartValueLine("IR signature", "0", List.of()))));
   }
 
   @Test
@@ -165,6 +191,10 @@ class PartDetailsTest {
     assertThat(details.of(values, Locale.ENGLISH)).hasSize(1);
   }
 
+  private static LoadoutFactDto delay(double seconds) {
+    return new LoadoutFactDto("SHIELD_DOWNED_REGEN_DELAY", "SECOND", seconds, null);
+  }
+
   private static LoadoutFactDto resistance(String end, double value) {
     return new LoadoutFactDto(
         "SHIELD_RESISTANCE_" + end, "FRACTION", value, ValueAssumption.SHIELD_DAMAGE_TYPES);
@@ -200,7 +230,7 @@ class PartDetailsTest {
         List.of(),
         null,
         750.0,
-        List.of(ValueAssumption.SHIP_WEAPON_FIRE_RATE),
+        RATE,
         2_400.0,
         null,
         null,

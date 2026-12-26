@@ -86,6 +86,7 @@ final class ProvenancePanels {
           entry == null ? null : entry.blueprintOwned(),
           List.of(),
           false,
+          null,
           List.of(),
           false);
     }
@@ -96,6 +97,7 @@ final class ProvenancePanels {
         entry.blueprintOwned(),
         recipes.size() > 1 ? options(recipes, made) : List.of(),
         recipes.size() > 1 && made == null,
+        made == null ? null : made.blueprintGuid(),
         made == null ? List.of() : fields(made.qualities(), entry.qualities()),
         entry.blueprintGone() || entry.qualities().stream().anyMatch(ResolvedQualityDto::stale));
   }

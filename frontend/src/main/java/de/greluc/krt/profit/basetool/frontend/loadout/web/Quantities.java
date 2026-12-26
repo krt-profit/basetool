@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.text.NumberFormat;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +38,12 @@ class Quantities {
 
   private static final int SMALL_AMOUNT_DECIMALS = 2;
 
+  /** The digits of an amount below 1, such as the damage a shot loses per metre. */
+  private static final MathContext FRACTION_DIGITS = new MathContext(3);
+
+  /** The decimals of an amount below 1; what is left of a difference of equal sums is below them. */
+  private static final int FRACTION_DECIMALS = 6;
+
   /** What a speed in metres per second is divided by for {@link #KILOMETER_PER_SECOND}. */
   static final double METERS_PER_KILOMETER = 1_000.0d;
 
@@ -51,12 +59,18 @@ class Quantities {
    *
    * @param value the number
    * @param locale the page's language
-   * @return the grouped number, whole from 100 on, else with at most two decimals
+   * @return the grouped number: whole from 100 on, with at most two decimals from 1 on, else with
+   *     three significant digits
    */
   @NotNull
   String plain(double value, @NotNull Locale locale) {
     NumberFormat format = NumberFormat.getNumberInstance(locale);
-    format.setMaximumFractionDigits(Math.abs(value) >= WHOLE_FROM ? 0 : SMALL_AMOUNT_DECIMALS);
+    double size = Math.abs(value);
+    if (size < 1.0d) {
+      format.setMaximumFractionDigits(FRACTION_DECIMALS);
+      return format.format(BigDecimal.valueOf(value).round(FRACTION_DIGITS));
+    }
+    format.setMaximumFractionDigits(size >= WHOLE_FROM ? 0 : SMALL_AMOUNT_DECIMALS);
     return format.format(value);
   }
 
