@@ -349,12 +349,13 @@ test('a new search takes the name of an opened route away, and the route opens a
 });
 
 test('an opened saved route is searched around its fixed stops', async () => {
+    const stored = route([{ ...stop('a', []), pinned: true }, stop('b', [])]);
     const page = await planner({
         data: { savedRoute: 'r1' },
         answers: {
             'POST /api/proxy/trade-routes/saved/r1/open': () => ({
                 status: 202,
-                body: { job: found('open', { result: { routes: [SHOWN] } }), route: SAVED },
+                body: { job: found('open', { result: { routes: [stored] } }), route: SAVED },
             }),
             [`POST ${JOBS}/optimise`]: () => ({ status: 202, body: found('better') }),
         },
@@ -363,6 +364,13 @@ test('an opened saved route is searched around its fixed stops', async () => {
 
     const { edit } = page.asked(`POST ${JOBS}/optimise`)[0].payload;
     assert.deepEqual(edit.base, { jobId: 'open', routeIndex: 0 });
+    assert.deepEqual(
+        edit.stops.map(({ terminalId, pinned }) => [terminalId, pinned]),
+        [
+            ['a', true],
+            ['b', false],
+        ],
+    );
 });
 
 test('after a reload the member can start an aborted search again', async () => {
