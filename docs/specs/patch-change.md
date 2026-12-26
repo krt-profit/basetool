@@ -443,8 +443,8 @@ counts as before). A pledged ship, a ship of unknown origin and a ship whose ori
 pledge id locked stay. Each ship goes through the ordinary deletion path (`HangarShipRemoval`), so
 `ShipLeavesMissionsObserver` releases a mission unit that carried it with its notice (cause
 `DELETED`); the exchange ship feed records the removal under the `patch` source. Like every write
-that can change a member's loaners (REQ-HANGAR-036), the wipe takes the owners' loaner locks before
-it locks a ship and reconciles their loaners once the ships are gone (trigger `PATCH_CHANGE`): a
+that can change a member's loaners (REQ-HANGAR-036), the wipe runs under the owners' loaner locks,
+which the trigger takes before it locks a ship (REQ-PATCH-065), and reconciles their loaners once the ships are gone (trigger `PATCH_CHANGE`): a
 loaner only a wiped ship granted ends with it, one another ship still grants stays. A ship that
 became wipeable after its owner's loaner lock was taken refuses the trigger, which rolls back whole.
 
@@ -1532,20 +1532,29 @@ web and exchange refinery-order writes, the decisions on a supply pledge, a purc
 the job-order money notice guard, the account erasure and the account merge. The effects run in one
 fixed order: stock, ships, refinery orders, money, reputation, active loadouts, home-location phase.
 
+Between the stock and the ships the trigger takes the loaner locks (REQ-HANGAR-036) of all members
+whose ships the wipe removes or whose active loadouts the reset clears, together in ascending key
+order. The hangar writes of these members wait until the trigger ends. A member who joins them later,
+because an undo brought an old mark back for example, is locked without waiting; while a hangar write
+of that member runs, the trigger is refused with `409 PESSIMISTIC_LOCK` and rolls back whole.
+
 **Acceptance**
 
 - [x] The trigger takes the history, then the hierarchy exclusively, before any effect runs.
 - [x] The effects run stock, ships, refinery orders, currency, reputation, active loadouts, home
   location.
+- [x] The loaner locks of the ship wipe's and the loadout reset's members are taken together, after
+  the stock and before the first ship; a patch change without either takes none.
 - [x] A stock write under the exclusive hold takes no lot lock; any other takes one per lot.
 - [x] The refinery-order, exchange refinery-order, supply-pledge, purchasing-deal, money-notice,
   erasure and merge paths take the hierarchy lock before their row locks.
 
 **Enforced by:** `PatchChangeTriggerLockOrderTest`, `PatchChangeTriggerIntegrationTest`,
-`InventoryStockCommandsTest`, `RefineryOrderServiceLifecycleTest`,
+`MemberLockEffectTest`, `LoadoutPatchResetRaceTest`, `InventoryStockCommandsTest`, `RefineryOrderServiceLifecycleTest`,
 `RefineryExchangeWritesLockOrderTest`, `SupplyDonationServiceTest`, `PurchasingDealServiceTest`,
 `JobOrderMoneyNoticeGuardTest`, `UserDeletionServiceTest`, `UserAccountMergeLockOrderTest` ·
-**Code:** `PatchChangeTrigger`, `PatchEffectOrder`, `ProfitHierarchyService#lockExclusively`,
+**Code:** `PatchChangeTrigger`, `PatchEffectOrder`, `MemberLockEffect`,
+`ProfitHierarchyService#lockExclusively`,
 `ProfitHierarchyService#holdsExclusiveLock`, `OrderLinkedStockWriteObserver#holdsStockWritesOff`,
 `InventoryOrderWrites#lockStockLots`, `RefineryOrderService#lockRefineryOrder`,
 `RefineryExchangeWrites#lockOwn`, `SupplyDonationService`, `PurchasingDealService`,

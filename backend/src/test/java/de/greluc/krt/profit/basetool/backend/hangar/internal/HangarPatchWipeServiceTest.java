@@ -122,7 +122,7 @@ class HangarPatchWipeServiceTest {
 
     assertThat(wiped).isEqualTo(new ShipWipeCount(2, 1));
     InOrder order = inOrder(loanerLocks, shipRepository, shipRemoval, loanerHoldings);
-    order.verify(loanerLocks).forMembers(Set.of(owner.getId()));
+    order.verify(loanerLocks).forFurtherMembers(Set.of(owner.getId()));
     order.verify(shipRepository).lockPatchWipeable(LIVE_AT);
     order.verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS);
     order.verify(loanerHoldings).reconcile(Set.of(owner.getId()), LoanerTrigger.PATCH_CHANGE);

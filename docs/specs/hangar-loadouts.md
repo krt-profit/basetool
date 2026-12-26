@@ -525,13 +525,19 @@ whether the game returns them fitted is not evidenced. `fitted` is not touched.
 
 - [x] A mark set before the live time is cleared, one set after it stays.
 - [x] The preview counts the ships whose mark would go.
+- [x] Emptying a hangar, an account deletion and a catalogue trigger that marks two types as concept
+  ships take marks in another order than the reset and do not deadlock with it.
+- [x] A mark that comes back while the patch change waits for a member is cleared too; one that comes
+  back beside another hangar write of its member refuses the patch change, which rolls back whole.
 
 The effect runs after the ship wipe, so a mark that went with its ship is not counted, in the preview
 either. The same holds for the mark of a loaner that ends because the wipe takes the ships granting
-it. The reset takes the marks' locks and no ship's; a member's write that waited for one is refused as
-stale. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
+it. The reset takes the marks' locks in ascending ship order and no ship's; a member's write that waited
+for one is refused as stale. Before the patch change locks its first ship it takes the loaner locks of
+every member whose mark the reset clears (REQ-PATCH-065, REQ-HANGAR-036), so a hangar write that takes
+several marks runs before or after it. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
 
-**Tests:** `LoadoutPatchResetServiceTest`, `LoadoutFullWipeIntegrationTest`, `PatchChangeOptionsTest`,
+**Tests:** `LoadoutPatchResetServiceTest`, `LoadoutPatchResetRaceTest`, `MemberLockEffectTest`, `LoadoutFullWipeIntegrationTest`, `PatchChangeOptionsTest`,
 `PatchChangeTriggerIntegrationTest`, `AdminPatchChangePageControllerMvcTest`
 
 #### REQ-LOADOUT-024 — Reads resolve a loadout in one place
