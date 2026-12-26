@@ -236,8 +236,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   touches at its start, in the ascending order of REQ-LXCH-006. When it sets a ship back, the member's
   loaners are among them, since the end of the undo can end or change any of them. The marks of those ships
   follow in the same order.
-- **An undo locks the refinery orders it sets back before any stock row or ship,** after the Profit
-  hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
+- **An undo locks the refinery orders it sets back before any stock row or ship,** after the member's undo
+  lock (REQ-XCH-022) and the Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.

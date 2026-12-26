@@ -1902,7 +1902,9 @@ admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005
 are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
 ends the shares the client made (specified, not implemented). **Undos of one member run one after the
 other**, the member's own and an administrator's: the second one finds what the first set back closed, so
-a removed entry comes back once.
+a removed entry comes back once. Each undo takes the member's undo lock before it reads the journal and
+before every other lock; a bulk undo undoes each member in a transaction of its own and holds one of
+these locks at a time (REQ-XCH-034).
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
