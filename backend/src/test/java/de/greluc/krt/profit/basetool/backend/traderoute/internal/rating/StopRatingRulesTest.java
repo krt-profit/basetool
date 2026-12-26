@@ -69,8 +69,7 @@ class StopRatingRulesTest {
     assertThat(rules.terminalsAmong(Set.of(known, oreSales))).containsExactly(known);
     assertThatCode(() -> rules.require(RatingObject.bugs(known))).doesNotThrowAnyException();
     RatingObject unknown = RatingObject.bugs(oreSales);
-    assertThatThrownBy(() -> rules.require(unknown))
-        .isInstanceOf(TradeRouteProblemException.class);
+    assertThatThrownBy(() -> rules.require(unknown)).isInstanceOf(TradeRouteProblemException.class);
   }
 
   private static StopRatingRules rulesOf(@Nullable UUID... places) {
