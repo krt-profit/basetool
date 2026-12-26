@@ -34,6 +34,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -151,7 +152,7 @@ public class FrequencyTypeController {
    */
   @PostMapping("/reorder")
   @PreAuthorize(Roles.HAS_ROLE_ADMIN)
-  public void reorderFrequencyTypes(@RequestBody @Valid @NotNull List<UUID> ids) {
+  public void reorderFrequencyTypes(@RequestBody @Validated @NotNull List<UUID> ids) {
     frequencyTypeService.reorderFrequencyTypes(ids);
   }
 }
