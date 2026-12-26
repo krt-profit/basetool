@@ -26,7 +26,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** The locks {@link ShipRepository} takes on all ships of accounts. */
-interface OwnedShipLocks {
+public interface OwnedShipLocks {
 
   /**
    * Locks every ship of the given owners in ascending id order without loading one, for an account
