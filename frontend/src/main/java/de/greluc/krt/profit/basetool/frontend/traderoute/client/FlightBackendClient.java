@@ -38,7 +38,9 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 
 /**
@@ -83,10 +85,11 @@ public class FlightBackendClient {
    * Starts a flight on a computed route.
    *
    * @param request the job's route, what it was opened from and the flight it replaces
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight
    */
-  public MemberFlight start(@NotNull FlightStartRequest request) {
-    return backendApiClient.post(CURRENT, request, MemberFlight.class);
+  public MemberFlight start(@NotNull FlightStartRequest request, @Nullable FlightDevice device) {
+    return write(HttpMethod.POST, CURRENT, request, device);
   }
 
   /**
@@ -94,10 +97,12 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the step it is at and the one to take
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight
    */
-  public MemberFlight move(@NotNull UUID flightId, @NotNull FlightStepRequest request) {
-    return backendApiClient.post(FLIGHT + "/position", request, MemberFlight.class, flightId);
+  public MemberFlight move(
+      @NotNull UUID flightId, @NotNull FlightStepRequest request, @Nullable FlightDevice device) {
+    return write(HttpMethod.POST, FLIGHT + "/position", request, device, flightId);
   }
 
   /**
@@ -106,12 +111,16 @@ public class FlightBackendClient {
    * @param flightId the flight
    * @param loadingId the loading job
    * @param request what was traded and the version the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight with what a new plan of the rest changed
    */
   public MemberFlight tick(
-      @NotNull UUID flightId, @NotNull UUID loadingId, @NotNull FlightTickRequest request) {
-    return backendApiClient.put(
-        FLIGHT + "/loading-jobs/{loadingId}", request, MemberFlight.class, flightId, loadingId);
+      @NotNull UUID flightId,
+      @NotNull UUID loadingId,
+      @NotNull FlightTickRequest request,
+      @Nullable FlightDevice device) {
+    return write(
+        HttpMethod.PUT, FLIGHT + "/loading-jobs/{loadingId}", request, device, flightId, loadingId);
   }
 
   /**
@@ -119,10 +128,12 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request all marks and the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight
    */
-  public MemberFlight mark(@NotNull UUID flightId, @NotNull FlightMarksRequest request) {
-    return backendApiClient.put(FLIGHT + "/marks", request, MemberFlight.class, flightId);
+  public MemberFlight mark(
+      @NotNull UUID flightId, @NotNull FlightMarksRequest request, @Nullable FlightDevice device) {
+    return write(HttpMethod.PUT, FLIGHT + "/marks", request, device, flightId);
   }
 
   /**
@@ -130,10 +141,12 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight
    */
-  public MemberFlight undo(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
-    return backendApiClient.post(FLIGHT + "/undo", request, MemberFlight.class, flightId);
+  public MemberFlight undo(
+      @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
+    return write(HttpMethod.POST, FLIGHT + "/undo", request, device, flightId);
   }
 
   /**
@@ -141,10 +154,12 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight
    */
-  public MemberFlight redo(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
-    return backendApiClient.post(FLIGHT + "/redo", request, MemberFlight.class, flightId);
+  public MemberFlight redo(
+      @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
+    return write(HttpMethod.POST, FLIGHT + "/redo", request, device, flightId);
   }
 
   /**
@@ -152,10 +167,12 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight with what the new plan of the rest changed
    */
-  public MemberFlight takeShips(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
-    return backendApiClient.post(FLIGHT + "/ships", request, MemberFlight.class, flightId);
+  public MemberFlight takeShips(
+      @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
+    return write(HttpMethod.POST, FLIGHT + "/ships", request, device, flightId);
   }
 
   /**
@@ -229,5 +246,23 @@ public class FlightBackendClient {
    */
   public SavedRouteSummary save(@NotNull UUID entryId, @NotNull SavedRouteLabel label) {
     return backendApiClient.post(ENTRY + "/save", label, SavedRouteSummary.class, entryId);
+  }
+
+  private MemberFlight write(
+      @NotNull HttpMethod method,
+      @NotNull String uri,
+      @NotNull Object request,
+      @Nullable FlightDevice device,
+      Object... uriVariables) {
+    return backendApiClient.execute(
+        method,
+        uri,
+        client ->
+            client
+                .method(method)
+                .uri(uri, uriVariables)
+                .headers(FlightDevice.header(device))
+                .bodyValue(request),
+        response -> response.bodyToMono(MemberFlight.class));
   }
 }

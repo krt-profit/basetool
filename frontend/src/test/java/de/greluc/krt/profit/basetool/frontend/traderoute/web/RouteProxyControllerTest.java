@@ -335,19 +335,19 @@ class RouteProxyControllerTest {
     assertThat(asked()).isEqualTo("GET " + flight);
     assertThat(
             flights
-                .start(new FlightStartRequest(OTHER, 0, "UNIT", null, OTHER, ID))
+                .start(new FlightStartRequest(OTHER, 0, "UNIT", null, OTHER, ID), null)
                 .getStatusCode())
         .isEqualTo(HttpStatus.CREATED);
     assertThat(asked()).isEqualTo("POST " + flight);
-    flights.move(ID, new FlightStepRequest(0, 1));
+    flights.move(ID, new FlightStepRequest(0, 1), null);
     assertThat(asked()).isEqualTo("POST " + own + "/position");
-    flights.mark(ID, new FlightMarksRequest(List.of(), 3L));
+    flights.mark(ID, new FlightMarksRequest(List.of(), 3L), null);
     assertThat(asked()).isEqualTo("PUT " + own + "/marks");
-    flights.undo(ID, seen);
+    flights.undo(ID, seen, null);
     assertThat(asked()).isEqualTo("POST " + own + "/undo");
-    flights.redo(ID, seen);
+    flights.redo(ID, seen, null);
     assertThat(asked()).isEqualTo("POST " + own + "/redo");
-    flights.takeShips(ID, seen);
+    flights.takeShips(ID, seen, null);
     assertThat(asked()).isEqualTo("POST " + own + "/ships");
   }
 
@@ -355,7 +355,7 @@ class RouteProxyControllerTest {
   void aTickReachesTheBackendWithItsQuantityItsPriceAndItsVersion() throws Exception {
     server.enqueue(json(200, "{}"));
 
-    flights.tick(ID, OTHER, new FlightTickRequest(true, 96, new BigDecimal("12.5"), 4L));
+    flights.tick(ID, OTHER, new FlightTickRequest(true, 96, new BigDecimal("12.5"), 4L), null);
 
     RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
     assertThat(request).isNotNull();

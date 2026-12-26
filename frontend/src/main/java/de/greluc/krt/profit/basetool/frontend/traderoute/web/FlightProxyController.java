@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.FlightBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.FlightDevice;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightMarksRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStartRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStepRequest;
@@ -33,6 +34,7 @@ import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +45,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -75,23 +78,25 @@ public class FlightProxyController {
                 .<ResponseEntity<Object>>map(
                     flight -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(flight))
                 .orElseGet(
-                    () ->
-                        ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()));
+                    () -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()));
   }
 
   /**
    * Starts a flight on a computed route.
    *
    * @param request the job's route, what it was opened from and the flight it replaces
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight, or the backend's refusal
    */
   @PostMapping("/flight")
   @NotNull
-  public ResponseEntity<Object> start(@RequestBody @NotNull FlightStartRequest request) {
+  public ResponseEntity<Object> start(
+      @RequestBody @NotNull FlightStartRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
     return relay(
         log,
         "Starting a flight",
-        () -> ResponseEntity.status(HttpStatus.CREATED).body(flights.start(request)));
+        () -> ResponseEntity.status(HttpStatus.CREATED).body(flights.start(request, device)));
   }
 
   /**
@@ -99,13 +104,16 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the step it is at and the one to take
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/position")
   @NotNull
   public ResponseEntity<Object> move(
-      @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightStepRequest request) {
-    return answer("Moving the flight", () -> flights.move(flightId, request));
+      @PathVariable @NotNull UUID flightId,
+      @RequestBody @NotNull FlightStepRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer("Moving the flight", () -> flights.move(flightId, request, device));
   }
 
   /**
@@ -114,6 +122,7 @@ public class FlightProxyController {
    * @param flightId the flight
    * @param loadingId the loading job
    * @param request what was traded and the version the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight with what a new plan of the rest changed, or the backend's refusal
    */
   @PutMapping("/flight/{flightId}/loading-jobs/{loadingId}")
@@ -121,8 +130,10 @@ public class FlightProxyController {
   public ResponseEntity<Object> tick(
       @PathVariable @NotNull UUID flightId,
       @PathVariable @NotNull UUID loadingId,
-      @RequestBody @NotNull FlightTickRequest request) {
-    return answer("Ticking a loading job", () -> flights.tick(flightId, loadingId, request));
+      @RequestBody @NotNull FlightTickRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer(
+        "Ticking a loading job", () -> flights.tick(flightId, loadingId, request, device));
   }
 
   /**
@@ -130,13 +141,16 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request all marks and the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight, or the backend's refusal
    */
   @PutMapping("/flight/{flightId}/marks")
   @NotNull
   public ResponseEntity<Object> mark(
-      @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightMarksRequest request) {
-    return answer("Marking the flight", () -> flights.mark(flightId, request));
+      @PathVariable @NotNull UUID flightId,
+      @RequestBody @NotNull FlightMarksRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer("Marking the flight", () -> flights.mark(flightId, request, device));
   }
 
   /**
@@ -144,13 +158,16 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/undo")
   @NotNull
   public ResponseEntity<Object> undo(
-      @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightWriteRequest request) {
-    return answer("Taking a flight edit back", () -> flights.undo(flightId, request));
+      @PathVariable @NotNull UUID flightId,
+      @RequestBody @NotNull FlightWriteRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer("Taking a flight edit back", () -> flights.undo(flightId, request, device));
   }
 
   /**
@@ -158,13 +175,16 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/redo")
   @NotNull
   public ResponseEntity<Object> redo(
-      @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightWriteRequest request) {
-    return answer("Repeating a flight edit", () -> flights.redo(flightId, request));
+      @PathVariable @NotNull UUID flightId,
+      @RequestBody @NotNull FlightWriteRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer("Repeating a flight edit", () -> flights.redo(flightId, request, device));
   }
 
   /**
@@ -172,13 +192,17 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the flight with what the new plan of the rest changed, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/ships")
   @NotNull
   public ResponseEntity<Object> takeShips(
-      @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightWriteRequest request) {
-    return answer("Updating the ships of the flight", () -> flights.takeShips(flightId, request));
+      @PathVariable @NotNull UUID flightId,
+      @RequestBody @NotNull FlightWriteRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer(
+        "Updating the ships of the flight", () -> flights.takeShips(flightId, request, device));
   }
 
   /**
