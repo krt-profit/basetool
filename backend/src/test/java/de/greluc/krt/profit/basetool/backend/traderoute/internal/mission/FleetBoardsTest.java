@@ -251,7 +251,6 @@ class FleetBoardsTest {
             hangarShip,
             null,
             ownerOnRoster,
-            false,
             false));
   }
 }

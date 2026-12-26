@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * @param routesVersion the counter of its route order
  * @param finished whether it is completed or cancelled
  * @param manageable whether the caller may manage the mission
- * @param loadouts whose loadouts the caller may see
+ * @param loadouts which loadouts the caller may see
  */
 public record RouteMission(
     @NotNull UUID id,
@@ -41,4 +41,4 @@ public record RouteMission(
     long routesVersion,
     boolean finished,
     boolean manageable,
-    @NotNull LoadoutReach loadouts) {}
+    @NotNull LoadoutSight loadouts) {}

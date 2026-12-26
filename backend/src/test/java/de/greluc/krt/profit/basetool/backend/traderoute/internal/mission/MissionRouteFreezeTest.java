@@ -25,9 +25,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +58,7 @@ class MissionRouteFreezeTest {
   }
 
   private static RouteMission mission(boolean finished) {
-    return new RouteMission(MISSION, "Haul", null, 0, finished, true, LoadoutReach.MISSION);
+    return new RouteMission(
+        MISSION, "Haul", null, 0, finished, true, new LoadoutSight(LoadoutReach.MISSION, Set.of()));
   }
 }

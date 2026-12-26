@@ -19,9 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
-import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -54,16 +53,13 @@ record FleetBoard(@NotNull @Unmodifiable List<FleetShip> ships) {
    * Whether the caller may see what a stored member was fitted with (REQ-TRADE-104).
    *
    * @param member the member of a stored fleet
-   * @param reach whose loadouts they may see
-   * @return {@code false} for everyone but an admin once the unit no longer carries the ship
+   * @param sight which loadouts they may see
+   * @return {@code false} for everyone but the ship's owner and admins once the unit no longer
+   *     carries the ship
    */
-  boolean showsLoadoutOf(@NotNull FleetMember member, @NotNull LoadoutReach reach) {
-    return reach == LoadoutReach.EVERY
-        || find(member.unitId())
-            .map(FleetShip::unit)
-            .filter(unit -> Objects.equals(unit.hangarShipId(), member.hangarShipId()))
-            .filter(unit -> unit.showsLoadoutTo(reach))
-            .isPresent();
+  boolean showsLoadoutOf(@NotNull FleetMember member, @NotNull LoadoutSight sight) {
+    return sight.shows(
+        member.hangarShipId(), find(member.unitId()).map(FleetShip::unit).orElse(null));
   }
 
   /**

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
@@ -78,6 +79,7 @@ class MissionRouteJobsTest {
   private static final UUID ROUTE = UUID.randomUUID();
   private static final UUID SHIP_TYPE = UUID.randomUUID();
   private static final UUID HANGAR_SHIP = UUID.randomUUID();
+  private static final UUID OWN_SHIP = UUID.randomUUID();
   private static final JobOwner CALLER = new JobOwner(UUID.randomUUID(), RouteJobChannel.WEB);
   private static final RouteShipDrive CRAFTED =
       RouteShipDrive.of(TestDrives.known(TestDrives.TS_2));
@@ -159,7 +161,7 @@ class MissionRouteJobsTest {
 
   @Test
   void anOwnerOutsideTheCircleOpensTheRouteWithTheDriveOfTheirOwnShip() {
-    readAs(LoadoutReach.OWN);
+    readAs(LoadoutReach.OWN, OWN_SHIP);
     flyWithAnOwnShip();
 
     jobs.open(CALLER, MISSION, ROUTE);
@@ -172,7 +174,7 @@ class MissionRouteJobsTest {
 
   @Test
   void aCopyForAnOwnerOutsideTheCircleKeepsTheDriveOfTheirOwnShip() {
-    readAs(LoadoutReach.OWN);
+    readAs(LoadoutReach.OWN, OWN_SHIP);
     flyWithAnOwnShip();
 
     jobs.copy(CALLER, MISSION, ROUTE);
@@ -259,8 +261,41 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void anOwnerKeepsTheDriveOfTheirShipAndLearnsNoneOfTheOneTheUnitGotSince() {
+    FleetShip swapped = ship("Alpha", UUID.randomUUID(), CRAFTED, null);
+    MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
+    route.store(
+        route.getContent(),
+        List.of(new FleetMember(swapped.unit().id(), "Alpha", HANGAR_SHIP, 7_000L, 2, null)),
+        Instant.EPOCH);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(swapped)));
+    readAs(LoadoutReach.OWN, HANGAR_SHIP);
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(CRAFTED);
+    assertThat(echo().concealed()).containsExactly(0);
+  }
+
+  @Test
+  void anOwnersCopyOutOfAMissionThatIsOverKeepsTheDriveOfTheirShip() {
+    when(missions.readable(MISSION))
+        .thenReturn(
+            new RouteMission(
+                MISSION, "Haul", null, 0, true, false, sight(LoadoutReach.OWN, HANGAR_SHIP)));
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of()));
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships().getFirst().values())
+        .isEqualTo(hold(CRAFTED));
+    assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(CRAFTED);
+  }
+
+  @Test
   void nothingIsComputedForAMissionThatIsOver() {
-    RouteMission over = new RouteMission(MISSION, "Haul", null, 0, true, true, LoadoutReach.EVERY);
+    RouteMission over =
+        new RouteMission(MISSION, "Haul", null, 0, true, true, sight(LoadoutReach.EVERY));
     when(missions.readable(MISSION)).thenReturn(over);
     when(missions.manageable(MISSION)).thenReturn(over);
 
@@ -274,11 +309,10 @@ class MissionRouteJobsTest {
   @EnumSource
   void aCopyOutOfAMissionThatIsOverFliesTheShipsOfThePlan(LoadoutReach reach) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, false, reach));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, false, sight(reach)));
     FleetShip swapped =
         new FleetShip(
-            new RouteUnit(
-                alpha.unit().id(), "Alpha", UUID.randomUUID(), null, null, false, false, false),
+            new RouteUnit(alpha.unit().id(), "Alpha", UUID.randomUUID(), null, null, false, false),
             "Other",
             null,
             null,
@@ -409,7 +443,7 @@ class MissionRouteJobsTest {
 
   /** Stores a fleet of another member's ship and one of the caller's. */
   private void flyWithAnOwnShip() {
-    FleetShip own = FleetShips.owned(ship("Own", UUID.randomUUID(), CRAFTED, null));
+    FleetShip own = ship("Own", OWN_SHIP, CRAFTED, null);
     List<RouteShipEntry> entries = List.of(alpha.entry(null, 0, null), own.entry(null, 0, null));
     RouteJobShip planned = new RouteJobShip(SHIP_TYPE, null, 74, hold(CRAFTED), null);
     MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
@@ -455,9 +489,9 @@ class MissionRouteJobsTest {
         List.of(new MissionFleetEntry(unit, null, 0, null)), ROUTE, pinned);
   }
 
-  private void readAs(LoadoutReach reach) {
+  private void readAs(LoadoutReach reach, UUID... own) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, reach));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, sight(reach, own)));
   }
 
   private void manage() {
@@ -466,7 +500,7 @@ class MissionRouteJobsTest {
 
   private void manage(LoadoutReach reach) {
     when(missions.manageable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, true, reach));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, true, sight(reach)));
   }
 
   private StoredRoute opened() {
@@ -481,6 +515,10 @@ class MissionRouteJobsTest {
     return echo.getValue();
   }
 
+  private static LoadoutSight sight(LoadoutReach reach, UUID... own) {
+    return new LoadoutSight(reach, Set.of(own));
+  }
+
   private static RouteShipValues hold(RouteShipDrive drive) {
     return new RouteShipValues(74, List.of(1, 8), false, drive);
   }
@@ -489,7 +527,7 @@ class MissionRouteJobsTest {
       String name, UUID hangarShip, RouteShipDrive drive, FleetObstacle obstacle) {
     return new FleetShip(
         new RouteUnit(
-            UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, hangarShip != null, false, false),
+            UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, hangarShip != null, false),
         "Hauler",
         null,
         hangarShip,

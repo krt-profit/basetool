@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
-import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -54,7 +54,7 @@ public record MissionFleetUnit(
     @Nullable FleetObstacle obstacle) {
 
   @NotNull
-  static MissionFleetUnit of(@NotNull FleetShip ship, @NotNull LoadoutReach reach) {
+  static MissionFleetUnit of(@NotNull FleetShip ship, @NotNull LoadoutSight sight) {
     RouteUnit unit = ship.unit();
     return new MissionFleetUnit(
         unit.id(),
@@ -66,6 +66,6 @@ public record MissionFleetUnit(
         unit.hangarShipId() != null && ship.hangarShipId() == null,
         unit.aboard(),
         ship.scu(),
-        ship.obstacle() == null ? null : ship.obstacle().toldTo(unit.showsLoadoutTo(reach)));
+        ship.obstacle() == null ? null : ship.obstacle().toldTo(ship.showsLoadout(sight)));
   }
 }

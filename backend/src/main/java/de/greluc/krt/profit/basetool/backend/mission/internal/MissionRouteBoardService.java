@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOwnershipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDtoRedaction;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
@@ -60,6 +62,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
   private final MissionRepository missions;
   private final MissionUnitRepository units;
   private final MissionParticipantRepository participants;
+  private final ShipOwnershipRepository ships;
   private final MissionAccessPolicy access;
   private final AuthHelperService callers;
   private final UserMapper users;
@@ -163,17 +166,17 @@ class MissionRouteBoardService implements MissionRouteBoard {
         MissionSection.ROUTES.current(mission),
         finished,
         manages,
-        reachOf(mission, finished, manages));
+        sightOf(mission, finished, manages));
   }
 
   @NotNull
-  private LoadoutReach reachOf(@NotNull Mission mission, boolean finished, boolean manages) {
+  private LoadoutSight sightOf(@NotNull Mission mission, boolean finished, boolean manages) {
     if (callers.isAdmin()) {
-      return LoadoutReach.EVERY;
+      return new LoadoutSight(LoadoutReach.EVERY, Set.of());
     }
-    return !finished && (manages || isRegistered(mission))
-        ? LoadoutReach.MISSION
-        : LoadoutReach.OWN;
+    return new LoadoutSight(
+        !finished && (manages || isRegistered(mission)) ? LoadoutReach.MISSION : LoadoutReach.OWN,
+        callers.currentUserId().map(ships::findIdsByOwnerId).orElse(Set.of()));
   }
 
   private boolean isRegistered(@NotNull Mission mission) {
@@ -196,7 +199,6 @@ class MissionRouteBoardService implements MissionRouteBoard {
         ship == null ? null : ship.getId(),
         ship == null ? null : peer(ship.getOwner()),
         ownerId != null && roster.contains(ownerId),
-        caller != null && caller.equals(ownerId),
         caller != null && membersOf(unit).anyMatch(caller::equals));
   }
 

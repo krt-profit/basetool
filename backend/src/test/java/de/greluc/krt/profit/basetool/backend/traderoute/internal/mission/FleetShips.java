@@ -27,32 +27,6 @@ final class FleetShips {
   private FleetShips() {}
 
   /**
-   * Makes the caller the owner of a hangar ship.
-   *
-   * @param ship the ship
-   * @return the same ship as its owner reads it
-   */
-  static FleetShip owned(FleetShip ship) {
-    RouteUnit unit = ship.unit();
-    return new FleetShip(
-        new RouteUnit(
-            unit.id(),
-            unit.name(),
-            unit.shipTypeId(),
-            unit.hangarShipId(),
-            unit.owner(),
-            unit.ownerOnRoster(),
-            true,
-            true),
-        ship.typeName(),
-        ship.typeNameDe(),
-        ship.hangarShipId(),
-        ship.values(),
-        ship.scu(),
-        ship.obstacle());
-  }
-
-  /**
    * Takes the owner of a hangar ship off the roster, which makes the ship count as its type.
    *
    * @param ship the ship
@@ -68,7 +42,6 @@ final class FleetShips {
             unit.hangarShipId(),
             unit.owner(),
             false,
-            unit.ownShip(),
             unit.aboard()),
         ship.typeName(),
         ship.typeNameDe(),

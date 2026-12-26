@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
@@ -122,17 +123,31 @@ class MissionRouteViewsTest {
 
   @Test
   void theOwnerSeesTheDriveOfTheirOwnShipOutsideTheCircle() {
-    today(FleetShips.owned(ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.BEACON)));
-    assertThat(shipFor(LoadoutReach.OWN).drive())
+    today(ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.BEACON));
+    assertThat(shipFor(LoadoutReach.OWN, HANGAR_SHIP).drive())
         .isEqualTo(shipFor(LoadoutReach.MISSION).drive())
         .isNotNull();
-    assertThat(shipFor(LoadoutReach.OWN).changes()).containsExactly(FleetChange.DRIVE_CHANGED);
+    assertThat(shipFor(LoadoutReach.OWN, HANGAR_SHIP).changes())
+        .containsExactly(FleetChange.DRIVE_CHANGED);
 
-    today(FleetShips.offRoster(FleetShips.owned(stored)));
-    assertThat(shipFor(LoadoutReach.OWN).drive()).isNotNull();
+    today(FleetShips.offRoster(stored));
+    assertThat(shipFor(LoadoutReach.OWN, HANGAR_SHIP).drive()).isNotNull();
+  }
 
-    today(FleetShips.owned(ship(SHIP_TYPE, UUID.randomUUID(), 74, TestDrives.TS_2)));
-    assertThat(shipFor(LoadoutReach.OWN).drive()).isNull();
+  @ParameterizedTest
+  @EnumSource(names = {"MISSION", "OWN"})
+  void theOwnerSeesTheDriveOfTheStoredShipWhateverTheUnitCarriesToday(LoadoutReach reach) {
+    UUID other = UUID.randomUUID();
+    today(ship(SHIP_TYPE, other, 74, TestDrives.TS_2));
+    MissionRouteShip seen = shipFor(reach, HANGAR_SHIP);
+    assertThat(seen.drive()).isNotNull();
+    assertThat(seen.changes()).containsExactly(FleetChange.SHIP_SWAPPED);
+    assertThat(shipFor(reach, other).drive()).isNull();
+
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of()));
+    assertThat(shipFor(reach, HANGAR_SHIP).drive()).isNotNull();
+    assertThat(listed(true, reach, HANGAR_SHIP).routes().getFirst().ships().getFirst().drive())
+        .isNotNull();
   }
 
   @Test
@@ -196,10 +211,8 @@ class MissionRouteViewsTest {
         .isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
     assertThat(unitFor(LoadoutReach.OWN).obstacle()).isEqualTo(FleetObstacle.NO_CARGO);
 
-    today(
-        FleetShips.owned(
-            ship(SHIP_TYPE, HANGAR_SHIP, 0, TestDrives.TS_2, FleetObstacle.NO_CARGO_IN_LOADOUT)));
-    assertThat(unitFor(LoadoutReach.OWN).obstacle()).isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
+    assertThat(unitFor(LoadoutReach.OWN, HANGAR_SHIP).obstacle())
+        .isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
 
     today(ship(null, null, 0, TestDrives.TS_2, FleetObstacle.NO_SHIP));
     assertThat(unitFor(LoadoutReach.OWN).obstacle()).isEqualTo(FleetObstacle.NO_SHIP);
@@ -255,7 +268,6 @@ class MissionRouteViewsTest {
                 other.hangarShipId(),
                 null,
                 true,
-                false,
                 false),
             "Other",
             null,
@@ -284,9 +296,9 @@ class MissionRouteViewsTest {
     assertThat(views.read(MISSION, route.getId()).summary()).isEqualTo(summary);
   }
 
-  private MissionRoutesResponse listed(boolean finished, LoadoutReach reach) {
+  private MissionRoutesResponse listed(boolean finished, LoadoutReach reach, UUID... own) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, finished, false, reach));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, finished, false, sight(reach, own)));
     when(routes.findByIdAndMissionId(route.getId(), MISSION)).thenReturn(Optional.of(route));
     return views.list(MISSION);
   }
@@ -295,16 +307,20 @@ class MissionRouteViewsTest {
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(ship)));
   }
 
-  private MissionRouteShip shipFor(LoadoutReach reach) {
+  private MissionRouteShip shipFor(LoadoutReach reach, UUID... own) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, reach));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, sight(reach, own)));
     return views.list(MISSION).routes().getFirst().ships().getFirst();
   }
 
-  private MissionFleetUnit unitFor(LoadoutReach reach) {
+  private MissionFleetUnit unitFor(LoadoutReach reach, UUID... own) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, reach));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, sight(reach, own)));
     return views.list(MISSION).units().getFirst();
+  }
+
+  private static LoadoutSight sight(LoadoutReach reach, UUID... own) {
+    return new LoadoutSight(reach, Set.of(own));
   }
 
   private static RouteShipValues hold(int scu, QuantumDrive drive) {
@@ -319,7 +335,7 @@ class MissionRouteViewsTest {
   private static FleetShip ship(
       UUID type, UUID hangarShip, int scu, QuantumDrive drive, FleetObstacle obstacle) {
     return new FleetShip(
-        new RouteUnit(UNIT, "Alpha", type, hangarShip, null, hangarShip != null, false, false),
+        new RouteUnit(UNIT, "Alpha", type, hangarShip, null, hangarShip != null, false),
         "Hauler",
         null,
         hangarShip,

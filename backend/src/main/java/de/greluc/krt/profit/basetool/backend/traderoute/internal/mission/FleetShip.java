@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
@@ -106,6 +107,16 @@ record FleetShip(
    */
   boolean fliesLike(@NotNull RouteShipValues planned) {
     return values == null || RouteShipDrive.flySame(values.drive(), planned.drive());
+  }
+
+  /**
+   * Whether the caller may see the loadout the ship counts with today (REQ-TRADE-104).
+   *
+   * @param sight which loadouts they may see
+   * @return {@code true} as well for a ship that counts as its type
+   */
+  boolean showsLoadout(@NotNull LoadoutSight sight) {
+    return sight.shows(hangarShipId, unit);
   }
 
   /**

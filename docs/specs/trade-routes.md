@@ -2461,10 +2461,12 @@ Recorded in
   in are for admins, for the ship's owner, and for managers and registered participants. Managers and
   participants see them until the mission is `COMPLETED` or `CANCELLED`, and only while the owner is on
   the roster and the unit still carries the ship; after that a stored plan and a copy of it tell them
-  no more than everybody else. The owner sees those of their own ship, and of no other, also once they left the
-  roster or the mission ended, as long as the unit still carries the ship. Seeing one's own ship here
-  presupposes seeing the mission. A drive the mission manager chose is part of the plan and for
-  everyone.
+  no more than everybody else. The owner sees those of their own ship, and of no other, also once they
+  left the roster, the unit got another ship or the mission ended. A plan stores which ship it counts
+  with, so its owner is the owner of that ship and is never read off the ship the unit carries today.
+  A ship deleted from the hangar has no owner any more, so only admins see its drive. Seeing one's own
+  ship here presupposes seeing the mission. A drive the mission manager chose is part of the plan and
+  for everyone.
 - **Everybody else** may learn that a figure is estimated, never a reason that speaks of a loadout. The
   mark "Frachtraum geschätzt" is for every reader: the capacity is public, and an unmarked figure would
   claim too much. The "≈" of a duration stands for them as well, also where the drive is withheld. A
@@ -2484,7 +2486,8 @@ Recorded in
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, and learns neither
   which loadout counts nor which parts stand in.
 - [x] A manager or participant sees no drive of a ship whose owner left the roster or that its unit no
-  longer carries, neither in the stored plan and the opened route nor in a copy; an admin does.
+  longer carries, neither in the stored plan and the opened route nor in a copy; the ship's
+  owner and an admin do.
 - [x] An owner outside the circle sees the drive of their own ship in the stored plan, in the opened
   route and in a copy, and of no other ship; also where today's fleet has fewer ships and the route
   cannot be computed.
@@ -2495,9 +2498,8 @@ Recorded in
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `RouteContentTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`, `RouteEchoTest`,
-`RouteReopeningTest`, `MissionRouteBoardServiceTest`, `MissionRoutesControllerTest`,
-`OperationRoutesServiceTest`,
-`:frontend:testMissionRoutesPageJs`
+`RouteReopeningTest`, `LoadoutSightTest`, `MissionRouteBoardServiceTest`,
+`MissionRoutesControllerTest`, `OperationRoutesServiceTest`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 

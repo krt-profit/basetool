@@ -23,7 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOwnershipRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
@@ -31,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.UserMapper;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -39,10 +42,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 class MissionRouteBoardServiceTest {
 
   private static final UUID CALLER = UUID.randomUUID();
+  private static final UUID SHIP = UUID.randomUUID();
 
   private final MissionRepository missions = mock(MissionRepository.class);
   private final MissionParticipantRepository participants =
       mock(MissionParticipantRepository.class);
+  private final ShipOwnershipRepository ships = mock(ShipOwnershipRepository.class);
   private final MissionAccessPolicy access = mock(MissionAccessPolicy.class);
   private final AuthHelperService callers = mock(AuthHelperService.class);
   private final MissionRouteBoardService board =
@@ -50,6 +55,7 @@ class MissionRouteBoardServiceTest {
           missions,
           mock(MissionUnitRepository.class),
           participants,
+          ships,
           access,
           callers,
           mock(UserMapper.class),
@@ -76,9 +82,11 @@ class MissionRouteBoardServiceTest {
     when(access.canManageLoadedMission(mission, null)).thenReturn(manages);
     when(callers.isAdmin()).thenReturn(admin);
     when(callers.currentUserId()).thenReturn(Optional.of(CALLER));
+    when(ships.findIdsByOwnerId(CALLER)).thenReturn(Set.of(SHIP));
     when(participants.findByMissionIdAndUserId(mission.getId(), CALLER))
         .thenReturn(registered ? Optional.of(new MissionParticipant()) : Optional.empty());
 
-    assertThat(board.readable(mission.getId()).loadouts()).isEqualTo(reach);
+    assertThat(board.readable(mission.getId()).loadouts())
+        .isEqualTo(new LoadoutSight(reach, admin ? Set.of() : Set.of(SHIP)));
   }
 }

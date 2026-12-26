@@ -52,13 +52,15 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Integration tests for the personal-hangar queries of {@link ShipRepository} against real
  * Postgres: the multi-key ordering and the server-side search (REQ-HANGAR-002), the bulk home
- * location and the fitted reset the relocation lock narrows (REQ-PATCH-023).
+ * location and the fitted reset the relocation lock narrows (REQ-PATCH-023), and of {@link
+ * ShipOwnershipRepository}.
  */
 @SpringBootTest
 @Transactional
 class ShipRepositoryPersonalHangarTest {
 
   @Autowired private ShipRepository shipRepository;
+  @Autowired private ShipOwnershipRepository ownerships;
 
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private UserRepository userRepository;
@@ -146,6 +148,16 @@ class ShipRepositoryPersonalHangarTest {
             shipRepository.findByOwnerIdFiltered(
                 owner.getId(), null, null, null, null, null, null, PageRequest.of(0, 50)))
         .hasSize(3);
+  }
+
+  @Test
+  void findIdsByOwnerId_listsTheOwnersShipsOnly() {
+    Ship first = saveShip("s-A", avenger, "LTI", true, area18);
+    Ship second = saveShip("s-G", gladius, "LTI", false, orison);
+    saveShipFor(otherOwner, "s-O", cutlass, "LTI", false, area18);
+
+    assertThat(ownerships.findIdsByOwnerId(owner.getId()))
+        .containsExactlyInAnyOrder(first.getId(), second.getId());
   }
 
   /** The fitted filter narrows the page and its count, and combines with the search term. */

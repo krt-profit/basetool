@@ -33,7 +33,6 @@ import org.jetbrains.annotations.Nullable;
  * @param hangarShipId the assigned hangar ship, or {@code null} when only a type is set
  * @param owner the hangar ship's owner as a peer sees them, or {@code null} without one
  * @param ownerOnRoster whether that owner is a registered participant of the mission
- * @param ownShip whether the hangar ship is the caller's own
  * @param aboard whether the caller owns the ship or belongs to the unit's crew
  */
 public record RouteUnit(
@@ -43,20 +42,4 @@ public record RouteUnit(
     @Nullable UUID hangarShipId,
     @Nullable UserReferenceDto owner,
     boolean ownerOnRoster,
-    boolean ownShip,
-    boolean aboard) {
-
-  /**
-   * Whether a reader may see what the unit's hangar ship is fitted with.
-   *
-   * @param reach whose loadouts the reader may see
-   * @return {@code true} for the reader's own ship in any case
-   */
-  public boolean showsLoadoutTo(@NotNull LoadoutReach reach) {
-    return switch (reach) {
-      case EVERY -> true;
-      case MISSION -> ownShip || ownerOnRoster;
-      case OWN -> ownShip;
-    };
-  }
-}
+    boolean aboard) {}
