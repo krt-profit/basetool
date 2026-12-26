@@ -243,7 +243,8 @@
                 </section>
                 <section th:if="${reading == null and !#lists.isEmpty(values.parts())}" class="lo-values" data-testid="loadout-part-values">
                     <h3 th:text="#{loadout.values.parts}">Werte je Teil</h3>
-                    <details th:each="part : ${values.parts()}" class="lo-part-values" data-testid="loadout-part-details">
+                    <details th:each="part : ${values.parts()}" class="lo-part-values" data-preserve-open data-testid="loadout-part-details"
+                             th:id="|loadout-part-values-${part.key()}|">
                         <summary><span th:text="${part.count() == 1} ? ${part.name()} : |${part.count()}× ${part.name()}|">2&times; Attrition-3</span><svg
                             class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
                         <dl><div th:each="line : ${part.lines()}" class="lo-value">
@@ -314,8 +315,8 @@
 <th:block th:fragment="slotItem(row)" th:with="edited=${draftBar != null and (row.changeable() or row.slot().weaponAssignable())}">
     <th:block th:if="${reading != null}"><th:block th:replace="~{loadout/fragments/reading :: slot(${row})}"></th:block></th:block>
     <th:block th:if="${reading == null and !edited}"><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span></th:block>
-    <details th:if="${edited}" class="lo-run"
-             data-testid="loadout-slot"
+    <details th:if="${edited}" class="lo-run" data-preserve-open data-testid="loadout-slot"
+             th:id="|loadout-slot-${row.slot().path()}|"
              th:attr="data-slot=${row.slot().path()},data-slot-name=${row.name()},data-item-id=${row.slot().part() == null ? null : row.slot().part().itemId()}">
         <summary><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span><svg
             class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
@@ -405,7 +406,7 @@
                            th:text="${quality.name() == null} ? #{loadout.quality.position(${quality.number()})} : (${quality.numbered()} ? |${quality.name()} (${quality.number()})| : ${quality.name()})">Emitter</label>
                     <input type="text" inputmode="numeric" data-number-input min="0" max="1000" step="1" placeholder="500" autocomplete="off"
                            th:id="|loadout-quality-${field}-${quality.number()}|" data-trigger="loadout-quality" data-testid="loadout-quality"
-                           th:data-position="${quality.position()}" th:value="${quality.quality()}" th:aria-describedby="|loadout-quality-hint-${field}|">
+                           th:data-blueprint="${origin.madeFrom()}" th:data-position="${quality.position()}" th:value="${quality.quality()}" th:aria-describedby="|loadout-quality-hint-${field}|">
                 </div>
                 <p th:id="|loadout-quality-hint-${field}|" class="form-hint" th:text="#{loadout.quality.hint}">0 bis 1000. Ohne Angabe z&auml;hlt 500.</p>
             </fieldset>

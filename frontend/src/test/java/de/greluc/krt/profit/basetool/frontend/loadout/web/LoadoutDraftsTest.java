@@ -223,6 +223,34 @@ class LoadoutDraftsTest {
   }
 
   @Test
+  void aQuality_namesTheBlueprintItBelongsTo_andDropsThoseOfAnotherOne() {
+    LoadoutDraft unnamed =
+        LoadoutDrafts.of(
+            equipment(
+                1,
+                null,
+                new SlotEntryDto("nose", GUN.itemId(), Acquisition.CRAFTED, null, List.of())));
+    LoadoutDraft gone =
+        LoadoutDrafts.of(
+            equipment(
+                1,
+                null,
+                new SlotEntryDto(
+                    "nose",
+                    GUN.itemId(),
+                    Acquisition.CRAFTED,
+                    UUID.randomUUID(),
+                    List.of(quality(1, 700)))));
+
+    assertThat(stated(unnamed, 0, 800).current().entries())
+        .extracting(SlotEntryRequest::blueprintGuid, SlotEntryRequest::qualities)
+        .containsExactly(tuple(RECIPE, List.of(quality(0, 800))));
+    assertThat(stated(gone, 0, 800).current().entries())
+        .extracting(SlotEntryRequest::blueprintGuid, SlotEntryRequest::qualities)
+        .containsExactly(tuple(RECIPE, List.of(quality(0, 800))));
+  }
+
+  @Test
   void leavingCrafted_andAnotherBlueprint_dropWhatBelongedToTheFormer() {
     LoadoutDraft crafted = LoadoutDrafts.of(equipment(1, null, crafted(quality(0, 900))));
     UUID other = UUID.randomUUID();
@@ -248,7 +276,8 @@ class LoadoutDraftsTest {
         .edit(
             LOADOUT,
             draft,
-            new LoadoutEdit.StateQuality(List.of("nose"), quality(option, 0).position(), quality))
+            new LoadoutEdit.StateQuality(
+                List.of("nose"), RECIPE, quality(option, 0).position(), quality))
         .draft();
   }
 

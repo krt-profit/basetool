@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.WeaponFalloff;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.WeaponHeat;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.WeaponPenetration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +65,10 @@ class PartDetails {
   private static final String PERCENT = "PERCENT";
   private static final String FRACTION = "FRACTION";
   private static final String POWER_SEGMENT = "POWER_SEGMENT";
+
+  /** Stands for the catalogue id of a part that is no item. */
+  private static final String NO_ITEM = "none";
+
   private static final double PERCENT_PER_FRACTION = 100.0d;
 
   private final Quantities quantities;
@@ -80,18 +85,34 @@ class PartDetails {
   @NotNull
   @Unmodifiable
   List<PartValues> of(@NotNull LoadoutValuesDto values, @NotNull Locale locale) {
-    return written(values, locale).values().stream()
-        .collect(
-            Collectors.groupingBy(
-                lines -> new PartValues(lines.name, 1, lines.lines),
-                LinkedHashMap::new,
-                Collectors.summingInt(lines -> 1)))
-        .entrySet()
-        .stream()
-        .map(equal ->
-            new PartValues(equal.getKey().name(), equal.getValue(), equal.getKey().lines()))
-        .toList();
+    Map<EqualParts, Integer> counts =
+        written(values, locale).values().stream()
+            .collect(
+                Collectors.groupingBy(
+                    lines -> new EqualParts(lines.item, lines.name, List.copyOf(lines.lines)),
+                    LinkedHashMap::new,
+                    Collectors.summingInt(lines -> 1)));
+    Map<String, Integer> numbers = new HashMap<>();
+    List<PartValues> parts = new ArrayList<>();
+    counts.forEach((equal, count) ->
+        parts.add(
+            new PartValues(
+                equal.item() + "-" + numbers.merge(equal.item(), 1, Integer::sum),
+                equal.name(),
+                count,
+                equal.lines())));
+    return List.copyOf(parts);
   }
+
+  /**
+   * What equal parts share.
+   *
+   * @param item the part's catalogue id, or {@link #NO_ITEM}
+   * @param name its name
+   * @param lines its values
+   */
+  private record EqualParts(
+      @NotNull String item, @NotNull String name, @NotNull List<PartValueLine> lines) {}
 
   /**
    * Lists the values of the parts by the slot they are mounted on.
@@ -154,6 +175,7 @@ class PartDetails {
   @RequiredArgsConstructor
   private final class Lines {
 
+    private final String item;
     private final String name;
     private final Locale locale;
     private final List<PartValueLine> lines = new ArrayList<>();
@@ -184,7 +206,9 @@ class PartDetails {
 
   private @NotNull Lines at(
       @NotNull Map<String, Lines> bySlot, @NotNull SlotPartDto slot, @NotNull Locale locale) {
-    return bySlot.computeIfAbsent(slot.slot(), _ -> new Lines(name(slot.part(), locale), locale));
+    LoadoutPartDto part = slot.part();
+    String item = part == null ? NO_ITEM : part.itemId().toString();
+    return bySlot.computeIfAbsent(slot.slot(), _ -> new Lines(item, name(part, locale), locale));
   }
 
   private @NotNull String name(@Nullable LoadoutPartDto part, @NotNull Locale locale) {

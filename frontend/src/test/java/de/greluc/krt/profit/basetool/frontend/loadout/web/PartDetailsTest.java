@@ -78,10 +78,32 @@ class PartDetailsTest {
   }
 
   @Test
+  void unequalOnesOfOnePart_haveKeysOfTheirOwn() {
+    LoadoutValuesDto values =
+        new LoadoutValuesDto(
+            noValues().damage(),
+            new LoadoutDefenceDto(
+                null,
+                List.of(
+                    new LoadoutShieldDto(
+                        new SlotPartDto("left", RACK), null, List.of(delay(8.0))),
+                    new LoadoutShieldDto(
+                        new SlotPartDto("right", RACK), null, List.of(delay(6.0)))),
+                List.of(),
+                null),
+            noValues().resources(),
+            noValues().travel());
+
+    assertThat(details.of(values, Locale.GERMAN))
+        .extracting(PartValues::key, PartValues::count)
+        .containsExactly(tuple(RACK.itemId() + "-1", 1), tuple(RACK.itemId() + "-2", 1));
+  }
+
+  @Test
   void aShieldsRanges_shareOneLinePerValue_andCarryTheirAssumption() {
     LoadoutValuesDto values =
         shield(
-            new LoadoutFactDto("SHIELD_DOWNED_REGEN_DELAY", "SECOND", 8.0, null),
+            delay(8.0),
             resistance("PHYSICAL_MIN", 0.0),
             resistance("PHYSICAL_MAX", 0.45),
             resistance("ENERGY_MIN", 0.1),
@@ -117,6 +139,7 @@ class PartDetailsTest {
     assertThat(details.of(values, Locale.ENGLISH))
         .containsExactly(
             new PartValues(
+                RACK.itemId() + "-1",
                 "MSD-322 Rack",
                 1,
                 List.of(
@@ -163,6 +186,10 @@ class PartDetailsTest {
 
     assertThat(details.of(values, Locale.GERMAN)).hasSize(1);
     assertThat(details.of(values, Locale.ENGLISH)).hasSize(1);
+  }
+
+  private static LoadoutFactDto delay(double seconds) {
+    return new LoadoutFactDto("SHIELD_DOWNED_REGEN_DELAY", "SECOND", seconds, null);
   }
 
   private static LoadoutFactDto resistance(String end, double value) {
