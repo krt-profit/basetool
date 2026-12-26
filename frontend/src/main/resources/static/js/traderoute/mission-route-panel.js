@@ -120,6 +120,8 @@ export class MissionRoutePanel {
         /** The content version the route computed on today's data started from. */
         this.based = /** @type {number | undefined} */ (undefined);
         this.alone = oneAtATime();
+        /** Removing does not wait for a running write: its question comes at once. */
+        this.aloneRemoving = oneAtATime();
         /** Whether the tile was closed, after which it starts no job. */
         this.left = false;
         this.box = document.createElement('div');
@@ -404,7 +406,7 @@ export class MissionRoutePanel {
         const name = this.route().name ?? '';
         if (action === 'optimise') return this.optimise();
         if (action === 'rename') return this.rename();
-        if (action === 'remove') return this.alone(() => this.remove());
+        if (action === 'remove') return this.aloneRemoving(() => this.remove());
         if (action === 'edit') return this.edit();
         if (action === 'unit') return this.toUnit(name);
         const storable = await askLast(this.wish(action), () => this.copy());

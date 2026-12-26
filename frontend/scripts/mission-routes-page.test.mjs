@@ -472,6 +472,18 @@ for (const [name, held] of [
     });
 }
 
+test('removing a route asks at once, even while its plan is stored', async () => {
+    const send = later();
+    const { page, open } = await waitingTab({ [`GET ${JOB}`]: () => ({ body: {} }) });
+    page.answers[`PUT ${ONE}/content`] = () => send.answer;
+    await open('m1');
+    await page.press('[data-mission-tab="today"]');
+    await page.press('[data-route-action="adopt"]');
+    await does(page, 'remove');
+    assert.equal(page.asked(`PUT ${ONE}/content`).length, 1);
+    assert.equal(page.did.questions.length, 1);
+});
+
 test('choices that two presses wait for fail with one message', async () => {
     const choices = later();
     const { page, open } = await waitingTab({ [CHOICES_READ]: () => choices.answer });
