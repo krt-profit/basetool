@@ -195,6 +195,35 @@ class LiveSyncSubscriptionAuthorizerTest {
   }
 
   @Test
+  void aMembersLoadoutRoomRefusesEveryoneElse_anAdminIncluded() {
+    UUID member = UUID.randomUUID();
+    UUID admin = UUID.randomUUID();
+    LiveSyncTopic topic = LiveSyncTopic.parse("loadouts:" + member);
+    Set<String> adminAuthorities = Set.of("ROLE_ADMIN", "ROLE_KRT_MEMBER");
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of(), member)).isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, adminAuthorities, admin))
+        .isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, adminAuthorities, null))
+        .isEqualTo(Decision.DENY);
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
+  void aMissionsLoadoutRoomRefusesAParticipantWhoLeftTheRoster() throws Exception {
+    UUID mission = UUID.randomUUID();
+    LiveSyncTopic topic = LiveSyncTopic.parse("mission-loadouts:" + mission);
+    server.enqueue(new MockResponse().setResponseCode(204));
+    server.enqueue(new MockResponse().setResponseCode(404));
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.ALLOW);
+    RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/loadouts/missions/" + mission + "/access");
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+  }
+
+  @Test
   void theAllUnitsHangarRoomNeedsOnlyTheSocketsAuthentication() {
     assertThat(authorizer.authorize(LiveSyncTopic.parse("hangar-units"), null, null))
         .isEqualTo(Decision.ALLOW);

@@ -1189,13 +1189,15 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 
 **Acceptance**
 
-- [ ] An admin's subscribe to `loadouts:{userId}` of another member is refused.
+- [x] An admin's subscribe to `loadouts:{userId}` of another member is refused
+  (`LiveSyncSubscriptionAuthorizerTest`).
 - [x] A note write sends nothing to `hangar:{userId}` (`LoadoutRoomsTest`).
 - [x] Only the id a read with the code gave admits to `loadout-share:{id}`; an ended share, the loadout's
   id and an unknown id get the same answer.
 - [x] After the end by the owner, a deletion or a ban, the room of the ended share carries no signal of a
   later share.
-- [ ] A participant who left the roster is evicted from the mission's room by the next re-check.
+- [x] A participant who left the roster is evicted from the mission's room by the next re-check
+  (`MissionLoadoutReadsTest`, `LiveSyncSubscriptionAuthorizerTest`, `LiveSyncWebSocketHandlerTest`).
 
 ### Data protection
 
