@@ -23,9 +23,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
@@ -58,7 +60,36 @@ class UserAccountMergeCoverageTest {
       List.of(
           "audit_event.target_user_id",
           "bank_audit_event.target_user_id",
-          "blueprint_external_alias.created_by");
+          "blueprint_external_alias.created_by",
+          "operation_payout_status.participant_key");
+
+  private static final String HOLDER_STAYS =
+      "The holder is never dropped, it becomes an alias of the survivor's.";
+
+  /**
+   * The tables whose rows hang on a row the merge can drop as a duplicate, as {@code child ->
+   * parent}, each with the reason nothing is lost.
+   */
+  private static final Map<String, String> CHILDREN_OF_DROPPED_ROWS =
+      Map.of(
+          "mission_finance_entry -> mission_participant",
+          "Moves to the surviving participation before the drop.",
+          "mission_crew -> mission_participant",
+          "Moves, or gives way to the survivor's own crew place, before the drop.",
+          "mission_participant_org_unit -> mission_participant",
+          "The survivor's participation keeps its own org units.",
+          "exchange_bulk_undo_run -> exchange_installation",
+          "The run keeps the installation key it works by.",
+          "job_order_linked_money_attempt -> job_order_money_holder",
+          HOLDER_STAYS,
+          "job_order_money_holder -> job_order_money_holder",
+          HOLDER_STAYS,
+          "job_order_money_holder_change -> job_order_money_holder",
+          HOLDER_STAYS,
+          "job_order_money_operation -> job_order_money_holder",
+          HOLDER_STAYS,
+          "job_order_money_recipient -> job_order_money_holder",
+          HOLDER_STAYS);
 
   /**
    * Columns the sweep finds that do not reference a member, each excluded with a reason; currently
@@ -122,5 +153,38 @@ class UserAccountMergeCoverageTest {
     Set<String> both = new LinkedHashSet<>(follows);
     both.retainAll(stays);
     assertThat(both).as("a column classified as both following and staying").isEmpty();
+  }
+
+  @Test
+  @DisplayName("every table hanging on a row the merge can drop has a decision")
+  void everyChildOfADroppedRowHasADecision() {
+    List<String> deduped =
+        mergeService.inRunOrder().stream()
+            .flatMap(participant -> participant.followsTheMember().stream())
+            .filter(rows -> !rows.conflictKeys().isEmpty())
+            .map(OwnedRows::table)
+            .toList();
+
+    List<String> children =
+        new JdbcTemplate(dataSource)
+            .queryForList(
+                """
+                SELECT DISTINCT child.relname || ' -> ' || parent.relname
+                FROM pg_constraint con
+                JOIN pg_class child ON child.oid = con.conrelid
+                JOIN pg_class parent ON parent.oid = con.confrelid
+                WHERE con.contype = 'f' AND parent.relname = ANY (?)
+                """,
+                String.class,
+                (Object) deduped.toArray(String[]::new));
+
+    assertThat(children)
+        .as(
+            """
+            Rows of these tables hang on a row the account merge deletes when both accounts hold \
+            it. Without a step of its own they vanish with it or block the merge. Move them to \
+            the surviving row first, or record here why nothing is lost.\
+            """)
+        .containsExactlyInAnyOrderElementsOf(CHILDREN_OF_DROPPED_ROWS.keySet());
   }
 }

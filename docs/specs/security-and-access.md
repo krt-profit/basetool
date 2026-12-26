@@ -3797,7 +3797,7 @@ would not repair an identity, it would falsify history.
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
 | Stock, hangar, refinery orders, personal inventory and blueprints                                   | The audit trail, in both its forms                                                                                    |
 | Org-unit memberships and the Grand-Admiral office                                                   | Who granted, requested, decided, initiated, executed, paid out                                                        |
-| Missions owned, party-lead and unit responsibility, manager and participant rows, order assignments | The account's own approval history, and who decided it                                                                |
+| Missions owned, party-lead and unit responsibility, manager and participant rows with their finance entries and crew places, the payout marks of operations, order assignments | The account's own approval history, and who decided it                                                                |
 | Materialbörse offers, requests and interest                                                         | `terms_acceptance` — consent is recorded per account; the member is asked once more rather than having one back-dated |
 | Bank grants, view grants, approval limits, the holder row                                           | The exchange's client revocations, change sequence and write journal (REQ-XCH-008, REQ-XCH-013, REQ-XCH-022)          |
 | Notifications, rule selectors                                                                       | The admin bulk-undo runs (who requested them) and their per-member skips (REQ-XCH-034)                                |
@@ -3814,21 +3814,21 @@ A participant whose module's writers take a lock before they reference an accoun
 `PreparedUserReassignmentParticipant`, and the merge takes that lock before it locks the two
 account rows: the job-order money identity lock comes first, as in every money writer and money
 notice, so a merge never deadlocks against a writer of either account
-(`JobOrderAccountMergeLockOrderIntegrationTest`). Eighteen participants in seventeen modules take part; `UserReassignmentOrderTest` pins their order,
+(`JobOrderAccountMergeLockOrderIntegrationTest`). `UserReassignmentOrderTest` pins the participants, their order,
 columns and conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
-foreign key into `app_user` out of the live schema, adds the two deliberately FK-less audit target
-columns, and fails the build unless each appears in exactly one of the two classifications — the
+foreign key into `app_user` out of the live schema, adds the member references kept without a foreign
+key (the audit targets, the alias author, the payout key), and fails the build unless each appears in exactly one of the two classifications — the
 union of the participants' declarations — and unless every declared column still exists. A new
 user-referencing column cannot be forgotten here; it can only be classified, by someone who had to
 decide which side it belongs on.
 
-**Conflicts are deduplicated where they are duplicates and refused where they are not.** Fifteen
+**Conflicts are deduplicated where they are duplicates and refused where they are not.** Some
 moved tables carry a unique constraint over the user column, so one member may legitimately hold a
 row on both accounts (two sign-ups for one Einsatz, the same blueprint owned twice). The source's
 row is dropped where the target already has an equivalent — safe precisely because the two accounts
-are one person. A duplicate membership is dropped only if the survivor's row already preserves
+are one person — once what hangs on it is safe (below). A duplicate membership is dropped only if the survivor's row already preserves
 its rank, Kommandogruppe and capability flags. The combined memberships must satisfy REQ-ORG-017.
 An incompatible merge returns HTTP 409 before a Discord link is written to Keycloak, and the
 database merge checks the same rules again. If the database transaction fails, consolidation
@@ -3838,6 +3838,29 @@ linked identity is preserved. The audit event includes dropped-row counts.
 `bank_holder` is unique on the
 user **alone**, so a holder on both means two ledgers; that is an accounting decision with money in
 it, and the merge aborts with `409` rather than guessing which postings belong to whom.
+
+**Two participations in one mission become one without losing what hangs on them.** Before the
+source's participation is dropped, `SharedMissionReassignment` moves
+
+- **every finance entry** to the surviving participation, so the mission's sums stay the same;
+- **the crew place** with its jobs, when the survivor has none in that mission; otherwise the
+  survivor keeps its own and the source's is dropped;
+- **check-in and check-out**, when the survivor has no check-in; otherwise the survivor's stay.
+
+The survivor keeps its own payout choice, org units, job wishes, planned job and comment. The
+audit row names the entries, crew places and attendances moved and the crew places dropped.
+`UserAccountMergeCoverageTest` reads every table that hangs on a row the merge can drop out of the
+live schema and fails until each has a decision.
+
+**The payout mark follows the member, and a settled operation never joins two payouts.**
+`operation_payout_status.participant_key` holds the member's id as text; it moves to the survivor, so
+a member who was paid stays paid. In an operation without a paid mark the source's duplicate mark is
+dropped. While an operation has a paid mark, its amounts are frozen (REQ-MISSION-034, ADR-0375). The
+merge returns `409` with the operation's name, before anything moves, when it would join two payout
+rows there: both accounts take part in the operation (in the same or in different missions) or hold a
+mark in it, or one does and the other advanced refining costs in it. The way out is the existing
+reversal: withdraw the paid marks, merge, mark the payouts again. The merge takes the payout lock of
+every operation concerned before it locks the account rows.
 
 **What it deliberately does not do.** It does not approve the registration — repairing the data must
 not imply admitting the member — and it does not delete the emptied source row, which is the
@@ -3852,11 +3875,16 @@ user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DAT
 - [x] A row the target already has is dropped instead of violating the unique constraint.
 - [x] A row recording an act stays on the source.
 - [x] Two bank ledgers refuse the merge; an account cannot be merged into itself.
+- [x] Two accounts in one mission: its income and expense sums are the same before and after, every
+  entry is on the survivor's participation, and a crew place of either account blocks nothing.
+- [x] A paid mark follows the member; a settled operation both accounts have a part in refuses the
+  merge and names the operation, and nothing has moved.
 - [x] Every column referencing a member is classified, and no classification names a column that no
   longer exists.
 - [x] One `USER_MERGED` audit event names both ids and the per-table counts, never the callsign.
 
-**Enforced by:** `UserAccountMergeEndStateTest` (real Postgres: the 29 followed columns, the
+**Enforced by:** `UserAccountMergeSharedMissionTest` (real Postgres: shared missions and operations),
+`OperationUserReassignmentTest`, `UserAccountMergeEndStateTest` (real Postgres: 29 followed columns, the
 duplicates dropped, a bystander's rows, the rows that stay, the `USER_MERGED` details and their
 order), `UserAccountMergeServiceTest`, `UserAccountMergeCoverageTest`, `UserReassignmentOrderTest` ·
 **Code:** `UserAccountMergeService`, `platform/api/UserReassignmentParticipant`,
@@ -4898,7 +4926,8 @@ round from `POST /admin/registrations/{id}/merge`. Deliberate: the admin acts on
 in the member list, so the URL names the row they clicked.
 
 It composes rather than reimplements. `UserAccountMergeService#merge` (`REQ-SEC-046`) decides which
-rows follow the member and which stay with the act, and refuses two bank ledgers rather than guessing;
+rows follow the member and which stay with the act, and refuses two bank ledgers and a settled
+operation both accounts have a part in rather than guessing;
 `KeycloakService` moves the federated identity and removes the duplicate's realm user;
 `UserDeletionService` purges the emptied row. A read-only transaction reserves both account IDs
 before preflight. A concurrent consolidation or registration link that shares either account
@@ -4916,7 +4945,8 @@ deletes the throwaway row first and stamps the survivor second.
 reassigns shared aggregates to „some other admin“, and that fallback must not be reasoning about the
 row being removed); a target that is not `ACTIVE`; a target carrying a **different** Discord identity
 — the *same* one is the ordinary half-finished case, where someone linked the survivor before
-disposing of the duplicate, and is allowed; two bank ledgers (`REQ-SEC-046`); and a stale
+disposing of the duplicate, and is allowed; two bank ledgers or a settled
+operation both accounts have a part in (`REQ-SEC-046`); and a stale
 optimistic-lock version. Each is a `409`.
 
 **Acceptance**

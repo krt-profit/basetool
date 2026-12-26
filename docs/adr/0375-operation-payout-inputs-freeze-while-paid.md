@@ -30,6 +30,10 @@ database therefore lets the name change, or be removed, on a settled operation a
 mark to the new key in the same statement, so an erasure or rectification request never waits for
 a reversal. A rename that would merge two payout rows stays frozen.
 
+An account merge moves the member's paid mark to the surviving account. It is refused while it
+would join two payout rows of a settled operation, because the joined amount would differ from what
+was paid (REQ-SEC-046).
+
 ## Consequences
 
 If amounts need correction after settlement starts, the authorized reviewer must clear all current

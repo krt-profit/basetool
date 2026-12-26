@@ -66,6 +66,7 @@ class UserReassignmentOrderTest {
           "60:OrgUnitMembershipUserReassignment|org_unit_membership.user_id[org_unit_id]|",
           "70:ActiveOrgUnitChoiceUserReassignment||member_active_org_unit.user_id",
           "80:OrgUnitGrandAdmiralReassignment|org_unit.grand_admiral_user_id|",
+          "85:SharedMissionReassignment||",
           "90:MissionUserReassignment|mission.owner_id,mission_ownership.owner_id,"
               + "mission.party_lead_user_id,mission_unit.responsible_user_id,"
               + "mission_managers.user_id[mission_id],mission_participant.user_id[mission_id]"
@@ -108,7 +109,8 @@ class UserReassignmentOrderTest {
               + "exchange_journal.user_id,exchange_bulk_undo_run.requested_by,"
               + "exchange_bulk_undo_skip.user_id,exchange_name_withholding.user_id",
           "160:AuditUserReassignment||audit_event.actor_user_id,audit_event.target_user_id",
-          "170:OperationUserReassignment||operation_payout_status.paid_out_by_user_id",
+          "170:OperationUserReassignment|operation_payout_status.participant_key[operation_id]"
+              + "|operation_payout_status.paid_out_by_user_id",
           "180:IdentityUserReassignment|user_roles.user_id[role_id]"
               + "|app_user.approved_by_id,user_approval_event.user_id,"
               + "user_approval_event.decided_by_id,deletion_request.user_id,"
@@ -149,7 +151,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(98);
+    assertThat(all).doesNotHaveDuplicates().hasSize(99);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {
