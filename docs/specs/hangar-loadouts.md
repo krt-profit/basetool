@@ -815,11 +815,11 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 - [ ] After a conflict, applying the own changes keeps the other tab's change to another slot.
 - [ ] Dropping them shows the new state, and nothing was written.
-
 - [x] An edit right before another tab or another active loadout is kept or asked about, and never
   reaches the other loadout, also in random order and with lost answers.
 
 **Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-races.test.mjs`
+
 ### Who sees a loadout
 
 #### REQ-LOADOUT-033 — Beside owner and admins, two circles read a loadout
@@ -833,6 +833,9 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 - Everyone else reads none: a member who only reads the mission, a unit member without officer reach,
   and an external participant.
+- **Whoever is refused the mission is refused its loadouts**, with the answer of an unknown mission. That
+  holds for its owner and co-managers too, for example of an internal mission of a unit they left, and
+  for the owner's choice (REQ-MISSION-040).
 - **In a mission** a loadout shows only while its owner is a registered participant and the ship is
   assigned. The managers' ship picker shows no loadout and no value.
 - **There is no switch to hide a loadout.** Whoever wants to show nothing marks none as active and
@@ -843,9 +846,6 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - A dormant loadout is not shown to either circle.
 
 **Acceptance**
-- **Whoever is refused the mission is refused its loadouts**, with the answer of an unknown mission. That
-  holds for its owner and co-managers too, for example of an internal mission of a unit they left, and
-  for the owner's choice (REQ-MISSION-040).
 
 - [x] Each circle reads what the table says, and every other caller is refused by the backend.
 - [x] After the owner leaves the roster, and after the mission is completed, the read is refused.
