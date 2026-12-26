@@ -57,6 +57,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightSt
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -456,18 +457,15 @@ class MissionFlightsTest {
                     on(world.pilot),
                     flight.id(),
                     bought.id(),
-                    new FlightTickRequest(true, 60, null, bought.version())));
-    assertThat(deviating.route().lots().getFirst().scu()).isEqualTo(60);
+                    new FlightTickRequest(true, 60, new BigDecimal("97.25"), bought.version())));
+    assertThat(deviating.route().lots().getFirst())
+        .satisfies(lot -> assertThat(lot.scu()).isEqualTo(60))
+        .satisfies(lot -> assertThat(lot.purchasePrice()).isEqualByComparingTo("97.25"));
 
     writeBack(world.manager, contentOf(deviating));
 
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT (route #>> '{lots,0,scuPerShip,0}')::int FROM trade_route_mission"
-                    + " WHERE id = ?",
-                Integer.class,
-                world.routeId))
-        .isEqualTo(100);
+    assertThat(stored("{lots,0,scuPerShip,0}")).isEqualByComparingTo("100");
+    assertThat(stored("{lots,0,purchasePrice}")).isEqualByComparingTo("100");
   }
 
   @Test
@@ -495,6 +493,14 @@ class MissionFlightsTest {
                 Long.class,
                 world.routeId))
         .isZero();
+  }
+
+  private BigDecimal stored(String path) {
+    return jdbc.queryForObject(
+        "SELECT (route #>> ?::text[])::numeric FROM trade_route_mission WHERE id = ?",
+        BigDecimal.class,
+        path,
+        world.routeId);
   }
 
   private static MissionRouteContentRequest contentOf(MemberFlight flight) {
