@@ -535,7 +535,7 @@ shell/sc-links.html body <body data-nav-mode="drawer">
 shell/sc-links.html parts chrome:fff189ede5670cee x-content x-tail
 starmap/starmap.html html <html lang="de">
 starmap/starmap.html head-fixed 6038b478127f26d1
-starmap/starmap.html head-own <title>Sternenkarte - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/reports.css"><link rel="stylesheet" href="/css/pages/starmap/starmap-page.css">
+starmap/starmap.html head-own <title>Sternenkarte - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/reports.css"><link rel="stylesheet" href="/css/pages/traderoute/routes.css"><link rel="stylesheet" href="/css/pages/traderoute/flight.css"><link rel="stylesheet" href="/css/pages/starmap/starmap-page.css">
 starmap/starmap.html body <body data-nav-mode="drawer">
 starmap/starmap.html parts chrome:95e74bcf3f90e6ba x-content x-tail
 supply/admin/supply-settings.html html <html lang="de">

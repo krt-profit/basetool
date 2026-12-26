@@ -53,8 +53,8 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteOpenRe
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingResetResult;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteCreateRequest;
-import java.math.BigDecimal;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteDetail;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
