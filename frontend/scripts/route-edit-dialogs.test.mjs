@@ -408,6 +408,14 @@ const FOLLOWED = {
     ],
 };
 
+/** What the page says while a job of a kind runs. */
+const RUNNING = {
+    search: /phase\./,
+    replan: /edit\.running/,
+    alternatives: /way\.running/,
+    candidates: /candidate\.running/,
+};
+
 for (const [name, [opening, kind, line, result]] of Object.entries(FOLLOWED)) {
     test(`${name} goes on after the route tool was switched off for long`, async () => {
         const { page, backend, arrive } = await planner();
@@ -424,6 +432,10 @@ for (const [name, [opening, kind, line, result]] of Object.entries(FOLLOWED)) {
             await arrive(`/${id}`, SWITCHED_OFF);
             assert.match(text(), /status\.off/);
         }
+        await askAgain(page);
+        await arrive(`/${id}`, { body: { ...ended.body, status: 'RUNNING', result: null } });
+        assert.doesNotMatch(text(), /status\.off/);
+        assert.match(text(), RUNNING[kind]);
         await askAgain(page);
         await arrive(`/${id}`, { body: ended.body });
 

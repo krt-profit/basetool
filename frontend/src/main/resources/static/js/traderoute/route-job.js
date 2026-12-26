@@ -73,7 +73,7 @@ const OPEN = ['QUEUED', 'RUNNING'];
  * @property {(refusal: JobRefusal) => void} onRefused hears why a job did not start
  * @property {(jobId: string) => void} onLost hears that the job cannot be read any more
  * @property {(isOff: boolean) => void} onSwitched hears that the route tool was switched off while the
- *     job is followed, and that it answers again
+ *     job is followed, and that a later read no longer says so
  */
 
 /**
@@ -272,15 +272,15 @@ export class RouteJobs {
             if (this.offReads === 1) this.ports.onSwitched(true);
             return;
         }
+        this.endOff();
         this.failures += 1;
         if (loss === 'gone' || this.failures > PATIENCE) {
-            this.endOff();
             this.leave();
             this.ports.onLost(jobId);
         } else this.plan();
     }
 
-    /** Says that the route tool answers again, if it was switched off. */
+    /** Says that the last read no longer found the route tool switched off, if one did. */
     endOff() {
         if (!this.isOff) return;
         this.offReads = 0;

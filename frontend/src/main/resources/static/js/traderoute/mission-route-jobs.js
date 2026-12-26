@@ -66,7 +66,7 @@ export function computeRoute(url, payload) {
                 else fail(null);
             },
             onRefused: ({ message }) => fail(message),
-            onLost: () => fail(null),
+            onLost: () => fail(routeText('mission.lost')),
             onSwitched: (isOff) => {
                 const text = routeText('status.off');
                 if (isOff) sayOnPage(text);

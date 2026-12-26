@@ -197,6 +197,20 @@ for (const [name, arrivals] of [
     });
 }
 
+test('a fleet whose computation expired says so', async () => {
+    const it = await openedTile();
+    swapUnits(it);
+    await it.applyFleet();
+    const { body } = it.backend.open.at(-1).find();
+    await it.arrive('/plan', { status: 202, body: { ...body, status: 'RUNNING', result: null } });
+    it.page.did.timers.findLast((timer) => timer?.delay >= 2_000).run();
+    await settle();
+    await it.arrive(`/${body.id}`, { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED' } });
+
+    assert.match([it.page.notice(), ...it.page.did.errors].join(), /mission\.lost/);
+    assert.deepEqual(it.page.asked(STORE), []);
+});
+
 /** A found route whose cargo names the ship that carries it. */
 const withCargo = ({ backend }, title) => {
     const cargo = (side) => [trade(side, { scuPerShip: [1] })];

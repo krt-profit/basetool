@@ -182,7 +182,12 @@ test('a server that fails after the route tool was switched off loses the job af
         reads: [...failures(4), ...switchedOff(1), ...failures(6)],
     });
     await jobs.start('search', {});
-    await askTimes(did, 10);
+    await askTimes(did, 5);
+    assert.equal(jobs.isOff, true);
+    const [pause] = await askTimes(did, 2);
+    assert.deepEqual([pause, jobs.isOff, did.switched], [2 * ASK_AFTER, false, [true, false]]);
+    assert.equal(did.timers.findLast(Boolean).delay, ASK_AFTER);
+    await askTimes(did, 3);
     assert.deepEqual(did.lost, []);
     await askTimes(did, 1);
 
