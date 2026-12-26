@@ -888,7 +888,10 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   when the announcement is out, so a method that carries it must not announce the catalogue, neither
   itself nor through what it calls. It may tell the `catalogue-admin` room, which evicts nothing, but
   not by a method that names the `catalogue` room too, as those for map objects, place links and shop
-  links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`).
+  links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`). The travel geometry (REQ-TRADE-043)
+  follows the same order: it is stale from the commit on, ahead of the announcement. A
+  `@TransactionalEventListener` runs only after every announcement, so it may build the next geometry
+  but not retire the old one (`TravelGeometryRefreshIntegrationTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a

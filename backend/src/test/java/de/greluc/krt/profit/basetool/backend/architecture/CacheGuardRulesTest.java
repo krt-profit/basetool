@@ -167,9 +167,9 @@ class CacheGuardRulesTest {
                     || calledUnit(target).anyMatch(called -> reachesAnAnnouncer(called, visited)));
   }
 
-  private static Stream<JavaCodeUnit> calledUnit(AccessTarget target) {
-    return target.resolveMember().stream()
-        .filter(JavaCodeUnit.class::isInstance)
-        .map(JavaCodeUnit.class::cast);
+  private static Stream<? extends JavaCodeUnit> calledUnit(AccessTarget target) {
+    return target instanceof AccessTarget.CodeUnitAccessTarget unit
+        ? unit.resolveMember().stream()
+        : Stream.empty();
   }
 }

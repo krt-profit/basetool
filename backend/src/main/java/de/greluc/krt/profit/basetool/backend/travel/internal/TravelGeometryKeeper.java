@@ -37,11 +37,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -105,13 +109,26 @@ class TravelGeometryKeeper implements TravelGeometrySource {
     return latest != null && isCurrent(latest) ? latest.geometry() : rebuild();
   }
 
-  /** Replaces the geometry after a committed change to its data. */
+  /**
+   * Makes the geometry stale at the commit of a change to its data, ahead of whatever else acts on
+   * the commit: no caller gets it any more once the change is announced (REQ-DATA-011).
+   */
+  @EventListener(TravelDataChangedEvent.class)
+  @Order(Ordered.HIGHEST_PRECEDENCE)
+  void onDataChanging() {
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(new StaleFromTheCommit());
+    } else {
+      changes.incrementAndGet();
+    }
+  }
+
+  /** Builds the next geometry after a committed change, so the next caller need not wait for it. */
   @TransactionalEventListener(
       classes = TravelDataChangedEvent.class,
       phase = TransactionPhase.AFTER_COMMIT,
       fallbackExecution = true)
   void onDataChanged() {
-    changes.incrementAndGet();
     prepare();
   }
 
@@ -160,6 +177,22 @@ class TravelGeometryKeeper implements TravelGeometrySource {
   private boolean isCurrent(@NotNull Kept candidate) {
     return candidate.change() == changes.get()
         && clock.instant().isBefore(candidate.readAt().plus(properties.geometry().maxAge()));
+  }
+
+  /**
+   * Counts a change at its commit, which a transactional listener does only after an announcement.
+   */
+  private final class StaleFromTheCommit implements TransactionSynchronization {
+
+    @Override
+    public int getOrder() {
+      return Ordered.HIGHEST_PRECEDENCE;
+    }
+
+    @Override
+    public void afterCommit() {
+      changes.incrementAndGet();
+    }
   }
 
   /**
