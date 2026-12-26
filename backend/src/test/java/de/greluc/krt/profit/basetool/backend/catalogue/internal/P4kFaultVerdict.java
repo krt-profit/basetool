@@ -61,7 +61,10 @@ final class P4kFaultVerdict {
   /** How many names of a path one report field may join. */
   private static final int JOINED = 4;
 
-  /** The report fields that are not named like the value of the export. */
+  /**
+   * The report fields and columns that are not named like the value of the export, such as the
+   * editability of a port, which is reported as {@code mountFlags.editability} (REQ-P4K-040).
+   */
   private static final Map<String, Set<String>> ALIASES =
       Map.ofEntries(
           Map.entry("requirement_groups", Set.of("tiers", "ingredients", "gameplay_properties")),
