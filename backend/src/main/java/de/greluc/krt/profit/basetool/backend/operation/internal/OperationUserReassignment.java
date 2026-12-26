@@ -35,8 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The operation module's part of the account merge: the payout mark follows the member, who marked
- * a payout stays with the act, and a settled operation whose payout rows would join (ADR-0375) or
- * two different payout choices for one mission refuse the merge.
+ * a payout stays with the act, and a settled operation whose payout rows would join refuses the
+ * merge (ADR-0375).
  */
 @Component
 @RequiredArgsConstructor
@@ -96,26 +96,18 @@ public class OperationUserReassignment implements PreparedUserReassignmentPartic
 
   /**
    * Refuses the merge while a settled operation would have to join the payouts of both accounts,
-   * whether or not an amount would change, and while both checked in to a mission of an open
-   * operation with different payout choices, since nothing says which one the member means.
+   * whether or not an amount would change.
    *
    * @param source the account being emptied
    * @param target the account being kept
-   * @throws BusinessConflictException when there is such an operation or mission
+   * @throws BusinessConflictException when such an operation has a current paid mark
    */
   @Override
   public void assertMergeable(@NotNull UUID source, @NotNull UUID target) {
-    refuseNaming(
-        "error.account_merge.settled_operation",
-        operations.findNamesOfSettled(stakes.joinedByMerging(source, target)));
-    refuseNaming(
-        "error.account_merge.payout_choices_differ",
-        operations.findMissionsWithDifferentChoices(source, target));
-  }
-
-  private static void refuseNaming(@NotNull String messageKey, @NotNull List<String> names) {
-    if (!names.isEmpty()) {
-      throw new BusinessConflictException(messageKey, List.of(String.join(", ", names)));
+    List<String> settled = operations.findNamesOfSettled(stakes.joinedByMerging(source, target));
+    if (!settled.isEmpty()) {
+      throw new BusinessConflictException(
+          "error.account_merge.settled_operation", List.of(String.join(", ", settled)));
     }
   }
 

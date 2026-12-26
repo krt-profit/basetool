@@ -135,8 +135,7 @@ public class UserAccountMergeService {
    * @return the surviving target account
    * @throws NotFoundException when either account is unknown
    * @throws BusinessConflictException when the two ids are the same, or a module refuses the merge
-   *     (both accounts hold a bank-holder row, have a part in the payout of a settled operation, or
-   *     chose different payouts for one mission of an open one)
+   *     (both accounts hold a bank-holder row, or have a part in the payout of a settled operation)
    */
   @Transactional
   @NotNull

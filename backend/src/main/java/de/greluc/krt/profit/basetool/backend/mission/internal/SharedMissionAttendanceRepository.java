@@ -59,22 +59,6 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
           + " mission.actual_end_time, now())), '[]')";
 
   /**
-   * Counts the pairs in which both checked in and chose different payouts; no choice is a payout.
-   *
-   * @param source the account being emptied
-   * @param target the account being kept
-   * @return the choices of the emptied account that give way
-   */
-  @Query(
-      value =
-          "SELECT COUNT(*) FROM mission_participant kept, mission_participant emptied "
-              + BOTH_ATTENDED
-              + " AND COALESCE(emptied.payout_preference, 'PAYOUT')"
-              + " <> COALESCE(kept.payout_preference, 'PAYOUT')",
-      nativeQuery = true)
-  int countDifferentChoices(@Param("source") UUID source, @Param("target") UUID target);
-
-  /**
    * Joins two attendances that overlap or touch: earliest check-in to latest check-out, open when
    * either is.
    *
@@ -158,8 +142,8 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
   int takeLongerAttendances(@Param("source") UUID source, @Param("target") UUID target);
 
   /**
-   * Copies check-in, check-out and the payout choice made for them to the kept participation where
-   * that one has no check-in.
+   * Copies check-in and check-out to the kept participation where that one has no check-in. The
+   * payout choice made for them comes along only in a mission without an operation.
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -172,9 +156,12 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
           UPDATE mission_participant kept
           SET start_time = emptied.start_time,
               end_time = emptied.end_time,
-              payout_preference = emptied.payout_preference,
+              payout_preference = CASE
+                WHEN mission.operation_id IS NULL THEN emptied.payout_preference
+                ELSE kept.payout_preference
+              END,
               version = kept.version + 1
-          FROM mission_participant emptied
+          FROM mission_participant emptied JOIN mission ON mission.id = emptied.mission_id
           """
               + SHARED
               + " AND kept.start_time IS NULL AND emptied.start_time IS NOT NULL",

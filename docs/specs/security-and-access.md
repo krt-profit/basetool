@@ -3853,21 +3853,29 @@ source's participation is dropped, `SharedMissionReassignment` moves
 - **the planned job**, with the mission lead when the source held it, and **the comment**, each when
   the survivor has none; otherwise the survivor keeps its own.
 
-Two attendances become one. When only the source checked in, the survivor takes over check-in,
-check-out and the payout choice made for them. When both did and the two windows overlap or touch,
+Two attendances become one. When only the source checked in, the survivor takes over check-in and
+check-out. When both did and the two windows overlap or touch,
 the survivor gets the earliest check-in and the latest check-out. With a gap between them the longer
 window stays, at equal length the survivor's. A window without a check-out is compared as running
 until the mission's actual end, or until now while the mission has none, as in the payout; it stays
 open when it stays or is joined.
 
-**Two payout choices for one mission are never settled by the merge.** Where both accounts checked in
-to a mission of an operation that has no paid mark and chose differently, the merge returns `409`
-(`error.account_merge.payout_choices_differ`) with the mission's name before anything moves, whether
-the windows overlap, touch or lie apart. The way out is to set the same choice for both participations
-on the mission page, which an admin can do in an ended mission as well, and to merge then. In an
-operation with a paid mark the refusal below comes first. In a mission without an operation no payout
-depends on the choice: the survivor's stays, and the audit row counts the other one as
-`mission_participant.payout_preference.dropped`. No choice counts as `PAYOUT`.
+**The survivor's payout choice counts for the whole operation.** The payout has one row per member and
+operation, and one participation with `DONATE` makes that row a donation. Where both accounts take
+part in an operation without a paid mark, in one mission or in different ones, only the survivor's
+stored choice counts and the source's is dropped: `SharedMissionReassignment` sets the source's
+donations there to `PAYOUT` before the participations join, so the payout derives the choice from the
+survivor's own participations alone, while the attendance of both still adds up. A mere sign-up counts
+as taking part, and so does a mission that has not ended.
+
+A stored `PAYOUT` cannot be told from the default, because every sign-up stores it unless the member
+or their default says `DONATE`. So a donation of the source becomes a payout even when the survivor
+never chose. The choice can be set again on the mission page while the operation has no paid mark.
+
+In an operation the survivor takes no part in, the source's choice stays. In a mission without an
+operation no payout depends on the choice: an attendance only the source has brings its choice, of two
+attendances the survivor's choice stays. The audit row counts the choices that gave way as
+`mission_participant.payout_preference.dropped`.
 
 The survivor keeps its own org units and job wishes. The audit row names what was moved and what was
 dropped per kind, and the attendances joined as `mission_participant.start_time.joined`.
@@ -3888,11 +3896,6 @@ operation, merge, mark the payouts again. The text is localized
 payout lock of every operation concerned before it locks the account rows, and collects them again
 until no further one turns up.
 
-**A donation in one mission applies to the member's whole operation.** The payout has one row per
-member, and one participation with `DONATE` makes that row a donation. Where the accounts took part in
-different missions of an open operation, the merge brings their choices together in one row, and a
-payout can become a donation this way.
-
 **What it deliberately does not do.** It does not approve the registration — repairing the data must
 not imply admitting the member — and it does not delete the emptied source row, which is the
 user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DATA-008).
@@ -3909,9 +3912,10 @@ user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DAT
 - [x] Two accounts in one mission: its income and expense sums are the same before and after, every
   entry is on the survivor's participation, and a crew place of either account blocks nothing.
 - [x] Two attendances in one mission become one: joined when they overlap or touch, the longer one
-  with a gap. Where only the emptied account checked in, its payout choice comes along.
-- [x] Two different payout choices for one mission of an open operation refuse the merge and name the
-  mission in the caller's language; with one choice set for both, it runs.
+  with a gap.
+- [x] Two different payout choices in an open operation, in one mission or in several, leave the
+  survivor's for the whole operation, a mere sign-up included; the attendance of both adds up, and the
+  audit row counts the source's choice. A choice in an operation the survivor takes no part in stays.
 - [x] A mission led by the source keeps its lead when the survivor has no planned job of its own.
 - [x] A paid mark follows the member; a settled operation both accounts have a part in refuses the
   merge and names the operation in the caller's language, and nothing has moved. With the paid marks
