@@ -1145,7 +1145,9 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 
 **Acceptance**
 
-- [ ] Writing and deleting a note and making a report record no row.
+- [x] Writing and deleting a note and making a report record no row.
+
+**Tests:** `LoadoutNoteServiceTest`, `LoadoutShareReportServiceTest`, `LoadoutValueReportServiceTest`
 
 #### REQ-LOADOUT-047 — Seven events tell someone, and an admin's acts cannot be muted
 

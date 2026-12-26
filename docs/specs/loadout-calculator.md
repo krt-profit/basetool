@@ -360,7 +360,7 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 **Acceptance**
 
 - [x] Three reports by one member, two above and one below, and three within 2 % set no mark.
-- [ ] The mark shows on that ship type only, and goes with a new Build or formula version.
+- [x] The mark shows on that ship type only, and goes with a new Build or formula version.
 - [x] After its confirmed reports are deleted, the mark stays.
 
 **Tests:** `LoadoutValueReportServiceTest`

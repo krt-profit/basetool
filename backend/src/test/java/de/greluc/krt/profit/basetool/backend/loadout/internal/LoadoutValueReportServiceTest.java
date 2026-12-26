@@ -37,6 +37,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -213,6 +214,42 @@ class LoadoutValueReportServiceTest {
   }
 
   @Test
+  void theMark_goesWithAnotherFormulaVersion() {
+    dispute();
+
+    jdbc.update(
+        "UPDATE loadout_disputed_value SET formula_version = formula_version - 1"
+            + " WHERE ship_type_id = ?",
+        loadouts.type().getId());
+
+    assertThat(disputed()).isEmpty();
+  }
+
+  @Test
+  void theMark_showsOnItsShipTypeOnly() {
+    ValuedLoadout.Held other = ValuedLoadout.of(context).held("other");
+    dispute();
+
+    LoadoutCalculationDto otherType = calculated(other);
+    assertThat(LoadoutValueKind.ALPHA.of(otherType.values())).isEqualTo(ValuedLoadout.ALPHA);
+    assertThat(otherType.disputed()).isEmpty();
+  }
+
+  @Test
+  void reportingAValue_leavesNoAuditRow_evenWhenItSetsTheMark() {
+    ValuedLoadout.Held second = loadouts.held("second");
+    ValuedLoadout.Held third = loadouts.held("third");
+    long before = audits();
+
+    loadouts.report(first, 30.0, "Zwei Waffen.");
+    loadouts.report(second, 30.0, null);
+    loadouts.report(third, 30.0, null);
+
+    assertThat(disputed()).containsExactly(LoadoutValueKind.ALPHA);
+    assertThat(audits()).isEqualTo(before);
+  }
+
+  @Test
   void rejecting_takesTheMark_andTheRejectedReportsCountNoMore() {
     dispute();
 
@@ -262,9 +299,19 @@ class LoadoutValueReportServiceTest {
   }
 
   private LoadoutCalculationDto calculated() {
+    return calculated(first);
+  }
+
+  private LoadoutCalculationDto calculated(ValuedLoadout.Held held) {
     return calculations.calculate(
-        first.member().getId(),
-        first.ship().getId(),
+        held.member().getId(),
+        held.ship().getId(),
         new LoadoutCalculationRequest(List.of(), List.of()));
+  }
+
+  private long audits() {
+    reports.flush();
+    return Objects.requireNonNull(
+        jdbc.queryForObject("SELECT COUNT(*) FROM audit_event", Long.class));
   }
 }
