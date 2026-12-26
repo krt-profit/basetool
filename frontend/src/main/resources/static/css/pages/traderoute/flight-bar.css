@@ -29,6 +29,11 @@
         color: var(--color-text-strong);
     }
 
+    .flight-bar__unsure {
+        flex: 1 1 100%;
+        order: 3;
+    }
+
     .flight-bar__open {
         margin-left: auto;
     }

@@ -3473,7 +3473,14 @@ label is in both message bundles. Phone means up to 768 px.
   member wanted it, else the view says why. A write that got no answer or a server error may still
   arrive, so the view says that this is unclear, never that it is not saved. When a later read shows
   it, it is the member's own change: "Doch gespeichert", no toast about another device, and the end
-  screen for an end. While a tick is under way its row says so, and so does the button of a step or an
+  screen for an end. When a later read shows that it no longer can, the view says that it does not count.
+- **Why a write does not count, and that nobody knows, stands in the page,** as error toasts stay away while
+  the server is out of reach (REQ-FE-040): above the footer of the flight view until the member puts it away,
+  the next write counts or a read settles it, in the bar of the running flight (REQ-TRADE-161), in the dialog
+  that stores a route, above the route whose "Losfliegen" got no answer and above the lists for an entry of
+  "Meine Flüge". No connection, a 5xx and the maintenance answer of the edge are a lost answer, never a
+  refusal; an edit of the route whose job got lost counts among them.
+- While a tick is under way its row says so, and so does the button of a step or an
   end.
 - "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
   offer (REQ-TRADE-059, REQ-TRADE-130). The stop time shows.
@@ -3492,6 +3499,10 @@ label is in both message bundles. Phone means up to 768 px.
   *`flight-seen.test.mjs`.*
 - [x] A tick the server stored counts although its answer was an error or got lost.
   *`flight-store.test.mjs`, `flight-seen.test.mjs`.*
+- [x] Without a connection, on a 502 and on the maintenance answer of the edge the page itself says that a tick,
+  an edit, a start or storing the route is unclear.
+  *`flight-outage.test.mjs` on the real transport, maintenance mode and toasts, `flight-write-back.test.mjs`,
+  `flight-entry.test.mjs`.*
 - [x] A write that arrives after its error or its time counts as the member's own, and a late end shows
   the end screen.
   *`flight-store.test.mjs`, `flight-seen.test.mjs`.*

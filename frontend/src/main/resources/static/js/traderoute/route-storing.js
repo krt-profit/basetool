@@ -24,6 +24,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { isLost } from '/js/traderoute/lost-answer.js';
 import { refusalOf } from '/js/traderoute/route-job.js';
 import { withWait, workingStatus } from '/js/traderoute/route-status.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -112,6 +113,10 @@ export async function storeRoute(dialog, { url, payload, texts, live, submitter,
     let refused = /** @type {string | null} */ (null);
     showState(dialog, 'info', workingStatus('store.running').markup);
     submitter?.setAttribute('aria-busy', 'true');
+    const lost = () => {
+        refused = routeText('store.unknown');
+        return true;
+    };
     await krtFetch.write({
         method: 'POST',
         url,
@@ -120,7 +125,9 @@ export async function storeRoute(dialog, { url, payload, texts, live, submitter,
         errorMessage: routeText(texts.failed),
         submitter,
         onSuccess: onStored,
+        onNetworkError: lost,
         onError: async (status, body, response) => {
+            if (isLost(status)) return lost();
             const { code, message, retryAfter } = refusalOf(status, body, response);
             if (live && CHANGED.includes(code ?? '')) {
                 await live.refresh();

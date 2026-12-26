@@ -226,7 +226,7 @@ test('an end whose answer was lost shows the entry of the flight', async () => {
     await page.press('[data-flight-act="finish"]');
     assert.match(page.text(), new RegExp(TITLE));
     assert.equal(page.did.closed.length, 0);
-    assert.deepEqual(page.did.errors, []);
+    assert.equal(page.notice(), '');
 });
 
 test('a refused end leaves the flight on the page', async () => {
@@ -234,7 +234,7 @@ test('a refused end leaves the flight on the page', async () => {
         [FINISH]: () => ({ status: 409 }),
     });
     await page.press('[data-flight-act="finish"]');
-    assert.match(page.did.errors.at(-1), /^flight\.not\.changed/);
+    assert.match(page.notice(), /^flight\.not\.changed/);
     assert.equal(page.did.closed.length, 0);
     assert.ok(button(page, 'finish') !== null);
 });

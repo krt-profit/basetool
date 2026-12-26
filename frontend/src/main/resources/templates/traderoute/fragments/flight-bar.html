@@ -7,6 +7,7 @@
     <strong class="flight-bar__title" id="flight-bar-title" th:text="#{traderoute.flight.bar}">Flug l&auml;uft</strong>
     <span class="flight-bar__name" data-flight-bar="name"></span>
     <span class="flight-bar__place" data-flight-bar="place"></span>
+    <span class="flight-bar__unsure" data-flight-bar="unsure" role="status" hidden th:text="#{traderoute.page.flight.not.unknown}">Keine Best&auml;tigung: Ob es gespeichert ist, ist noch unklar.</span>
     <a class="btn btn--cta flight-bar__open" th:href="@{/trade-routes#flight}" data-testid="flight-bar-open" th:text="#{traderoute.flight.continue}">Fortsetzen</a>
 </section>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">

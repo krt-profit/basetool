@@ -38,6 +38,9 @@ const LISTS = '#route-lists';
 
 const lists = /** @type {HTMLElement} */ (document.querySelector(LISTS));
 
+/** Says that nobody knows whether the entry of a flight is gone, until the lists are drawn anew. */
+const unsure = /** @type {HTMLElement} */ (document.getElementById('flight-delete-unsure'));
+
 /** Writes the codes of the list in groups and how old each stored state is. */
 function writeRows() {
     for (const element of lists.querySelectorAll('[data-route-age]')) {
@@ -118,7 +121,14 @@ const ACTIONS = {
     revoke: ({ id = '' }) => revokeShare(id, () => refresh('shares')),
     'save-flight': ({ id = '', name = '' }) => saveFlight(id, name),
     'delete-flight': ({ id = '', name = '' }) =>
-        deleteEntry(id, name, () => refresh('flight-history')),
+        deleteEntry(
+            id,
+            name,
+            () => refresh('flight-history'),
+            () => {
+                unsure.hidden = false;
+            },
+        ),
 };
 
 lists.addEventListener('click', (event) => {
@@ -147,7 +157,10 @@ for (const topic of (lists.dataset.unitTopics ?? '').split(' ').filter(Boolean))
 }
 const asked = new URLSearchParams(window.location.search).get('entry');
 if (asked) void showFlight(asked);
-new MutationObserver(writeRows).observe(lists, { childList: true });
+new MutationObserver(() => {
+    unsure.hidden = true;
+    writeRows();
+}).observe(lists, { childList: true });
 writeRows();
 /** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(
     'click',

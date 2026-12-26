@@ -22,6 +22,7 @@
  * REQ-TRADE-110).
  */
 
+import { isLost } from '/js/traderoute/lost-answer.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
 import { searchObstacle } from '/js/traderoute/route-edit-controls.js';
@@ -47,6 +48,8 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
  * @property {(...heard: Heard) => void} onStored hears that the route was updated
  * @property {(conflict: Conflict) => void} onConflict hears that the update found another route or
  *     none
+ * @property {() => void} [onLost] hears that nobody knows whether the route was updated, left out
+ *     where a toast says that it failed
  */
 
 /** The answer to an update whose route changed meanwhile. */
@@ -324,7 +327,11 @@ export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitS
  *     the new content and the version it replaces
  * @param {WriteBackPorts<[any]>} ports what writing back works with; `onStored` hears the answer
  */
-export async function writeBack(url, payload, { fetch, onStored, onConflict }) {
+export async function writeBack(url, payload, { fetch, onStored, onConflict, onLost }) {
+    const lost = () => {
+        onLost?.();
+        return onLost !== undefined;
+    };
     await fetch.write({
         method: 'PUT',
         url: `${url}/content`,
@@ -333,7 +340,9 @@ export async function writeBack(url, payload, { fetch, onStored, onConflict }) {
         errorMessage: routeText('update.failed'),
         submitter: false,
         onSuccess: onStored,
+        onNetworkError: lost,
         onError: (status, body) => {
+            if (isLost(status)) return lost();
             const { code = '' } = /** @type {{ code?: string }} */ (body ?? {});
             const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
             if ((status !== CONFLICT || NO_CONFLICT.includes(code)) && !gone) return false;

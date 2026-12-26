@@ -106,6 +106,7 @@ export async function openFlight(state, answers = {}, { rested = true, ...page }
             await elapse(opened, REST);
             await opened.press(selector);
         },
+        notice: () => view().querySelector('[data-flight-notice] span')?.textContent ?? '',
         text: () => view().textContent.replace(/\s+/g, ' '),
         signal: async () => {
             opened.did.topics[TOPIC].onChanged(['flight']);

@@ -107,6 +107,8 @@ class MiniElement {
             },
         );
         const classList = {
+            add: (name) => classList.toggle(name, true),
+            remove: (name) => classList.toggle(name, false),
             toggle: (name, on) => {
                 const names = new Set(this.className.split(/\s+/).filter(Boolean));
                 if (on ?? !names.has(name)) names.add(name);
@@ -234,6 +236,11 @@ class MiniElement {
             this.adopt(node);
             this.childNodes.push(node);
         }
+    }
+
+    appendChild(node) {
+        this.append(node);
+        return node;
     }
 
     replaceChildren(...nodes) {

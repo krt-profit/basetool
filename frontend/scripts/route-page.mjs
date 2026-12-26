@@ -39,6 +39,18 @@ const STUBS = {
         .join('\n'),
 };
 
+/** The stand-ins of a page whose requests and toasts go through the real modules. */
+const { '/js/kernel/krt-fetch.js': _fetch, '/js/kernel/toast.js': _toast, ...BROWSER_ONLY } = STUBS;
+
+/** Answers like a server the browser reaches, or like none for the status 0. */
+function response({ status, body, headers }) {
+    if (status === 0) throw new TypeError('Failed to fetch');
+    return new Response(status === 204 || body === null ? null : JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json', ...headers },
+    });
+}
+
 /**
  * Reads the markup of a template below `templates/traderoute`. The opening tag of a dialog, which
  * the shared wrapper would replace, gets the dialog's id and, where the page names it, its title.
@@ -122,6 +134,8 @@ function storage() {
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {boolean} [page.real] whether requests and toasts go through the real modules of the kernel;
+ *     an answer with the status 0 is a lost connection
  * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it to
  *     another answer or to the promise of one
  * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
@@ -139,6 +153,7 @@ export async function openPage({
     narrow = false,
     slow = {},
     agrees = true,
+    real = false,
     around = '',
 }) {
     const document = miniDocument(around + templates.map(template).join(''));
@@ -173,7 +188,13 @@ export async function openPage({
             headers = {},
             after,
         } = answers[`${method} ${url}`]?.(payload) ?? { status: 404, body: { code: 'NOT_FOUND' } };
-        return { status, body: structuredClone(body), headers, ok: status < 400, after };
+        return {
+            status,
+            body: structuredClone(body),
+            headers,
+            ok: status > 0 && status < 400,
+            after,
+        };
     };
     let sure = agrees;
     const tab = storage();
@@ -214,7 +235,8 @@ export async function openPage({
                     request.headers,
                 );
                 await after;
-                if (ok) onSuccess?.(body);
+                if (status === 0) request.onNetworkError?.();
+                else if (ok) onSuccess?.(body);
                 else if (!(await onError?.(status, body, { headers: new Headers(headers) })))
                     did.errors.push(body?.detail ?? errorMessage);
                 return { ok, status, body };
@@ -240,6 +262,7 @@ export async function openPage({
         krtModal: {
             open: (dialog) => did.opened.push(idOf(dialog)),
             close: (dialog) => did.closed.push(idOf(dialog)),
+            layerRoot: () => document.body,
         },
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
@@ -264,10 +287,18 @@ export async function openPage({
 
         observe() {}
     };
+    if (real) {
+        Object.assign(window, { krtToastI18n: {} });
+        Object.assign(globalThis, {
+            setTimeout: window.setTimeout,
+            fetch: async (url, { method = 'GET', body, headers } = {}) =>
+                response(answer(method, url, body && JSON.parse(body), headers)),
+        });
+    }
     const module = vm.runInThisContext(
         bundleModule(
             [entry].flat().map((name) => `traderoute/${name}.js`),
-            STUBS,
+            real ? BROWSER_ONLY : STUBS,
         ),
     );
     await settle();

@@ -24,6 +24,7 @@
 
 import { basisOf } from '/js/traderoute/flight-request.js';
 import { SeenRoute } from '/js/traderoute/flight-seen-route.js';
+import { isLost } from '/js/traderoute/lost-answer.js';
 import { stepText } from '/js/traderoute/route-edit-controls.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { refusalText } from '/js/traderoute/route-status.js';
@@ -72,6 +73,7 @@ const CONFLICT = 409;
  * @property {(outcome: FlightOutcome) => boolean} settled takes the end of a write and tells whether
  *     it counts
  * @property {(text: string) => void} failed hears why an edit changed nothing
+ * @property {() => void} unsure hears that nobody knows whether an edit will count
  */
 
 /** Edits the route of a flight, one edit at a time. */
@@ -102,7 +104,7 @@ export class FlightEditor {
                 if (isEnded(job)) void this.end(job);
             },
             onRefused: (refusal) => void this.refuse(refusal),
-            onLost: () => void this.fail(routeText('status.ABORTED')),
+            onLost: () => void this.lose(),
         });
     }
 
@@ -217,7 +219,8 @@ export class FlightEditor {
      */
     run(intent, flight) {
         const ask = this.busy ? null : this.possible(intent, flight);
-        if (!ask) return Promise.resolve(false);
+        if (ask && !this.store.online) this.ports.failed(routeText('flight.not.offline'));
+        if (!ask || !this.store.online) return Promise.resolve(false);
         const { kind = 'replan', mode = 'REPLAN', taken = [], request, stops } = ask;
         const basis = basisOf(flight);
         const edit = { ...basis, request: request ?? basis.request, stops };
@@ -272,6 +275,7 @@ export class FlightEditor {
         const { status, code } = refusal;
         const stale = status === CONFLICT && !code?.startsWith(ROUTE_PROBLEM);
         if (stale || code === FLIGHT_CHANGED) return this.conflict();
+        if (isLost(status)) return this.lose();
         return this.fail(refusalText(refusal, this.choices.limits.shortSearchStops));
     }
 
@@ -296,6 +300,19 @@ export class FlightEditor {
         return this.close(() => {
             this.ports.failed(text);
             return false;
+        });
+    }
+
+    /**
+     * Ends the running edit without knowing what became of it. The server may still apply it, which then is
+     * a change of this page.
+     */
+    lose() {
+        return this.close(({ before }) => {
+            const arrived = this.store.flight?.routeCounter !== before.routeCounter;
+            this.store.awaited = !arrived;
+            if (!arrived) this.ports.unsure();
+            return arrived;
         });
     }
 

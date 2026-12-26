@@ -60,6 +60,7 @@ async function openPlanner(state, { source = null, answers = {} } = {}) {
         ...page,
         bar,
         fly: () => page.press('[data-route-action="fly"]'),
+        status: () => page.document.getElementById('route-status').textContent,
         layer: () => page.did.opened.length > 0,
     };
 }
@@ -117,7 +118,7 @@ test('a flight another device started meanwhile is neither replaced nor opened',
         },
     });
     await page.fly();
-    assert.match(page.did.errors.at(-1), /^flight\.start\.changed/);
+    assert.match(page.status(), /^flight\.start\.changed/);
     assert.equal(page.layer(), false);
     assert.equal(page.asked(START).length, 1);
 });
@@ -138,7 +139,7 @@ test('a start whose answer got lost counts when the new flight runs', async () =
     };
     await page.fly();
     assert.equal(page.layer(), true);
-    assert.deepEqual(page.did.errors, []);
+    assert.doesNotMatch(page.status(), /flight\.start/);
 });
 
 test('the bar names the route and the place, and follows the other devices', async () => {

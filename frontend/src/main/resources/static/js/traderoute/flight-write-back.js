@@ -24,6 +24,7 @@ import { storedRouteUrl, storedRoutesUrl } from '/js/traderoute/route-address.js
 import { writeBack } from '/js/traderoute/route-source.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { FlightNotices } from '/js/traderoute/flight-notices.js' */
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
@@ -85,11 +86,13 @@ export class FlightWriteBack {
     /**
      * @param {FlightStore} store holds the flight
      * @param {FlightWriteBackPorts} ports what storing works with
+     * @param {FlightNotices} notices takes what the view has to say about it
      * @param {() => void} draw draws the flight again
      */
-    constructor(store, ports, draw) {
+    constructor(store, ports, notices, draw) {
         this.store = store;
         this.ports = ports;
+        this.notices = notices;
         this.draw = draw;
         /** The source as it was last read, null when it is gone or unknown. */
         this.source = /** @type {StoredSource | null} */ (null);
@@ -185,6 +188,7 @@ export class FlightWriteBack {
         );
         if (!sure || this.storing) return;
         this.storing = true;
+        this.notices.forget('store');
         this.draw();
         await writeBack(
             storedRouteUrl(from.kind, from),
@@ -195,6 +199,7 @@ export class FlightWriteBack {
                     this.source = route;
                 },
                 onConflict: (conflict) => void this.settle(conflict),
+                onLost: () => this.notices.tell('store', routeText('store.unknown')),
             },
         );
         this.storing = false;

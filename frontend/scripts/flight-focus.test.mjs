@@ -148,7 +148,7 @@ test('two quick taps on "Rückgängig" take one step back and say nothing', asyn
         page.asked(UNDO).map(({ payload }) => payload),
         [{ routeCounter: 4 }],
     );
-    assert.deepEqual(page.did.errors, []);
+    assert.equal(page.notice(), '');
     assert.equal(page.view().querySelector('[data-route-edit="undo"]').disabled, false);
 });
 
@@ -222,5 +222,5 @@ test('an edit that ends with a reason the page has no words for shows another re
         { get: (_none, key) => (String(key).endsWith('_NEW') ? undefined : texts[key]) },
     );
     await page.press('[data-route-edit="check"]');
-    assert.match(page.did.errors.at(-1), /^refused\.other</);
+    assert.match(page.notice(), /^refused\.other</);
 });

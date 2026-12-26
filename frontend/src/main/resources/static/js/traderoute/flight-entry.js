@@ -25,6 +25,7 @@ import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
+import { isLost } from '/js/traderoute/lost-answer.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -143,14 +144,19 @@ export async function openEntry(id, save) {
  * @param {string} id the entry
  * @param {string} title its stop sequence
  * @param {() => void} onDone hears that the entry is gone
+ * @param {() => void} onLost hears that nobody knows whether it is
  */
-export async function deleteEntry(id, title, onDone) {
+export async function deleteEntry(id, title, onDone, onLost) {
     const sure = await showKrtConfirm(
         routeText('entry.delete.title'),
         routeText('entry.delete.text', title),
         routeText('delete'),
     );
     if (!sure) return;
+    const lost = () => {
+        onLost();
+        return true;
+    };
     await krtFetch.write({
         method: 'DELETE',
         url: `${ENTRIES}/${id}`,
@@ -158,7 +164,9 @@ export async function deleteEntry(id, title, onDone) {
         errorMessage: routeText('entry.delete.failed'),
         submitter: false,
         onSuccess: onDone,
+        onNetworkError: lost,
         onError: (status) => {
+            if (isLost(status)) return lost();
             if (status === GONE) onDone();
             return status === GONE;
         },

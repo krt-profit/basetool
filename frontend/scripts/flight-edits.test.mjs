@@ -238,7 +238,7 @@ test('an edit that found no route says why without a banner', async () => {
         [REPLAN]: () => ended({ refusal: 'TRADE_ROUTE_SYSTEM_UNREACHABLE', routes: [] }),
     });
     await page.press('[data-route-edit="check"]');
-    assert.match(page.did.errors.at(-1), /^refused\.TRADE_ROUTE_SYSTEM_UNREACHABLE/);
+    assert.match(page.notice(), /^refused\.TRADE_ROUTE_SYSTEM_UNREACHABLE/);
     assert.ok(banner(page) === null);
     assert.equal(page.view().querySelector('[data-route-edit="check"]').disabled, false);
 });
@@ -273,7 +273,7 @@ test('new ship values the cargo aboard does not fit are refused with the reason,
         }),
     });
     await page.press('[data-route-edit="ships"]');
-    assert.equal(page.did.errors.at(-1), 'does not fit');
+    assert.equal(page.notice(), 'does not fit');
     assert.ok(page.view().querySelector('[data-route-edit="ships"]'));
 });
 

@@ -258,6 +258,22 @@ test('an update nobody can plan today says so and takes the source for unchanged
     assert.deepEqual(page.ways(), ['update', 'save']);
 });
 
+test('an update without an answer stays unclear until the next one', async () => {
+    for (const status of [0, 502, 503]) {
+        const answers = [{ status }, { body: { id: 's1', name: 'Gold', contentVersion: 5 } }];
+        const page = await adjust(
+            { sourceKind: 'SAVED', savedRouteId: 's1' },
+            { [`PUT ${ROUTES}/saved/s1/content`]: () => answers.shift() },
+        );
+        await page.store('update');
+        assert.match(page.notice(), /^store\.unknown/);
+        assert.deepEqual(page.did.errors, []);
+
+        await page.store('update');
+        assert.equal(page.notice(), '');
+    }
+});
+
 test('an update under way locks the ways to store the route', async () => {
     const { promise, resolve } = Promise.withResolvers();
     const page = await adjust(

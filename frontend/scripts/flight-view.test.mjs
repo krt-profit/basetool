@@ -138,11 +138,11 @@ test('"Angekommen", "Zurück" and "Stopp erledigt" move the convoy one step from
 
 test('a step nobody confirmed says so and leaves the convoy where it is', async () => {
     const state = flight(['a', 'b'], { step: 1 });
-    const { press, did, view } = await openFlight(state, {
+    const { press, notice, view } = await openFlight(state, {
         [`POST ${FLIGHT}/flight-1/position`]: () => ({ status: 409, body: { detail: 'stale' } }),
     });
     await press('[data-flight-act="on"]');
-    assert.match(did.errors.at(-1), /^flight\.not\.changed/);
+    assert.match(notice(), /^flight\.not\.changed/);
     assert.match(view().querySelector('#flight-step').textContent, /flight\.leg\.to/);
 });
 

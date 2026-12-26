@@ -33,6 +33,7 @@ import { flightHead } from '/js/traderoute/flight-head.js';
 import { flightHints } from '/js/traderoute/flight-hints.js';
 import { legStep, nextStops } from '/js/traderoute/flight-leg.js';
 import { FlightNews } from '/js/traderoute/flight-news.js';
+import { FlightNotices } from '/js/traderoute/flight-notices.js';
 import { appendBarrier, isTicked, openAt, placeOf } from '/js/traderoute/flight-state.js';
 import { stopStep } from '/js/traderoute/flight-stop.js';
 import { FlightTicks } from '/js/traderoute/flight-ticks.js';
@@ -120,7 +121,7 @@ export class FlightView {
         this.resting = /** @type {number | null} */ (null);
         krtHtml.set(
             host,
-            krtHtml`<div class="visually-hidden" role="status" data-flight-said></div><div class="flight-head" data-flight-head></div><div class="krt-modal-body flight-body" data-flight-body></div><div class="krt-modal-foot flight-foot" data-flight-foot></div>`,
+            krtHtml`<div class="visually-hidden" role="status" data-flight-said></div><div class="flight-head" data-flight-head></div><div class="krt-modal-body flight-body" data-flight-body></div><div class="flight-notice" role="alert" data-flight-notice></div><div class="krt-modal-foot flight-foot" data-flight-foot></div>`,
         );
         /** Marks the stop at the top of the timeline after a redraw. */
         this.follow = bindStopIndex(host, this.part('body'));
@@ -128,6 +129,7 @@ export class FlightView {
         this.draw = heldDraw(host, () => this.drawNow());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
         this.news = new FlightNews();
+        this.notices = new FlightNotices();
         const draw = () => this.draw();
         const settled = (/** @type {FlightOutcome} */ outcome) => this.settled(outcome);
         this.ticks = new FlightTicks(ports.store, this.news, draw, settled);
@@ -136,9 +138,11 @@ export class FlightView {
             news: this.news,
             draw,
             settled,
-            failed: showFrontendErrorToast,
+            failed: (text) => this.say(text),
+            unsure: () => this.say(routeText('flight.not.unknown'), () => ports.store.awaited),
         });
-        this.writeBack = ports.stored && new FlightWriteBack(ports.store, ports.stored, draw);
+        this.writeBack =
+            ports.stored && new FlightWriteBack(ports.store, ports.stored, this.notices, draw);
         /**
          * What the buttons do, given the flight as it was drawn and the id of the loading job a button is
          * about.
@@ -164,9 +168,17 @@ export class FlightView {
             abandon: (flight) => this.abandon(flight),
             again: (flight) => this.editor.again(flight),
             drop: () => this.editor.drop(),
+            noted: (_flight, about) => {
+                this.notices.forget(about === 'store' ? about : 'flight');
+                this.draw();
+            },
         };
         this.bind();
-        this.unlisten = ports.store.listen(draw);
+        this.unlisten = ports.store.listen((_flight, { lost }) => {
+            if (lost) this.say(routeText('flight.not.lost'));
+            else this.draw();
+        });
+        if (ports.store.unsure) this.sayUnknown();
         this.draw();
     }
 
@@ -186,7 +198,7 @@ export class FlightView {
     /**
      * Finds a part of the view.
      *
-     * @param {'said' | 'head' | 'body' | 'foot'} name its name
+     * @param {'said' | 'head' | 'body' | 'notice' | 'foot'} name its name
      * @returns {HTMLElement} the part
      */
     part(name) {
@@ -239,9 +251,33 @@ export class FlightView {
      * @returns {boolean} whether it counts
      */
     settled(outcome) {
-        if (!outcome.ok) showFrontendErrorToast(outcomeText(outcome));
-        this.draw();
+        if (outcome.reason === 'unknown') this.sayUnknown();
+        else if (!outcome.ok) this.say(outcomeText(outcome));
+        else {
+            this.notices.forget('flight');
+            this.draw();
+        }
         return outcome.ok;
+    }
+
+    /** Says that a write is open, until a state of the flight tells its end. */
+    sayUnknown() {
+        this.say(routeText('flight.not.unknown'), () => this.ports.store.unsure);
+    }
+
+    /**
+     * Says something about the flight, in a toast once the view is gone.
+     *
+     * @param {string} text what
+     * @param {() => boolean} [holds] whether it is still true
+     */
+    say(text, holds) {
+        if (this.editor?.left) {
+            showFrontendErrorToast(text);
+            return;
+        }
+        this.notices.tell('flight', text, holds);
+        this.draw();
     }
 
     /**
@@ -398,6 +434,10 @@ export class FlightView {
         for (const box of this.host.querySelectorAll('[data-flight-tick]')) {
             /** @type {HTMLInputElement} */ (box).checked = box.hasAttribute('checked');
         }
+        const notice = this.part('notice');
+        const notices = this.notices.render();
+        patchHtml(notice, krtHtml`${notices}`);
+        notice.hidden = notices.length === 0;
         const foot = this.part('foot');
         patchHtml(foot, krtHtml`${buttons.map((button) => this.footButton(button))}`);
         foot.hidden = buttons.length === 0;

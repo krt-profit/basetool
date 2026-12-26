@@ -17,6 +17,7 @@
     </th:block>
 
     <p class="alert alert-warning" id="route-lists-not-live" role="status" hidden th:text="#{traderoute.routes.notLive}" data-testid="route-lists-not-live">Nicht alle Einheiten aktualisieren sich von selbst.</p>
+    <p class="alert alert-warning" id="flight-delete-unsure" role="alert" hidden th:text="#{traderoute.routes.deleteUnsure}">Keine Antwort: Ob der Flug gel&ouml;scht ist, ist noch unklar.</p>
     <div id="route-lists" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-unit-topics="${unitRouteTopics}" th:data-saved-limit="${savedRouteLimit}" th:data-load-error="#{traderoute.routes.refreshError}">
     <th:block th:fragment="routeLists">
         <nav class="tab-nav" th:aria-label="#{traderoute.routes.tabs}">

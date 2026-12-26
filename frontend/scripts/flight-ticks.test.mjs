@@ -108,7 +108,7 @@ test('a refused tick says why and shows the box as the job is', async () => {
         [TICK]: () => ({ status: 400, body: { detail: 'Passt nicht in den Frachtraum.' } }),
     });
     await tap(page, 'buy');
-    assert.equal(page.did.errors.at(-1), 'Passt nicht in den Frachtraum.');
+    assert.equal(page.notice(), 'Passt nicht in den Frachtraum.');
     assert.equal(page.view().querySelector('[data-flight-tick="buy"]').checked, false);
 });
 
@@ -119,7 +119,7 @@ test('without a connection a tick is refused and nothing is sent, then or later'
     await tap(page, 'buy');
     globalThis.window.navigator.onLine = true;
     await page.signal();
-    assert.match(page.did.errors.at(-1), /^flight\.not\.offline/);
+    assert.match(page.notice(), /^flight\.not\.offline/);
     assert.deepEqual(page.asked(TICK), []);
     assert.equal(page.view().querySelector('[data-flight-tick="buy"]').checked, false);
 });
@@ -172,7 +172,7 @@ test('a form echoes the job it was opened on, and after a refusal the current on
         return page.asked(TICK).at(-1).payload;
     };
     assert.equal((await submit()).version, 0);
-    assert.match(page.did.errors.at(-1), /^flight\.not\.changed/);
+    assert.match(page.notice(), /^flight\.not\.changed/);
     const again = await submit();
     assert.equal(again.version, 4);
     assert.equal(again.scu, 6);

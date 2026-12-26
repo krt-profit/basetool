@@ -99,7 +99,7 @@ test('running an edit again whose stop is gone says so and asks for nothing', as
     await page.press('[data-route-edit="down"][data-stop="2"]');
     await page.press('[data-flight-act="again"]');
     assert.equal(page.asked(REPLAN).length, 1);
-    assert.match(page.did.errors.at(-1), /^flight\.conflict\.gone<step\.moved/);
+    assert.match(page.notice(), /^flight\.conflict\.gone<step\.moved/);
     assert.ok(page.view().querySelector('[data-flight-conflict]') === null);
 });
 
@@ -207,7 +207,7 @@ test('a step another device took under the finger is not taken twice', async () 
     await page.signal();
     await finger.release();
     assert.deepEqual(page.asked(MOVE).at(-1).payload, { fromStep: 0, toStep: 1 });
-    assert.deepEqual(page.did.errors, [], 'the convoy is where the member wanted it');
+    assert.equal(page.notice(), '', 'the convoy is where the member wanted it');
 });
 
 test('a tap meant as a tick never takes the tick of another device back', async () => {
@@ -231,7 +231,7 @@ test('a tap meant as a tick never takes the tick of another device back', async 
         [{ ticked: true, scu: 10, price: 5, version: 0 }],
     );
     assert.equal(page.view().querySelector('[data-flight-tick="buy"]').checked, true);
-    assert.deepEqual(page.did.errors, []);
+    assert.equal(page.notice(), '');
 });
 
 test('only the flight the member was asked about ends', async () => {
@@ -253,7 +253,7 @@ test('only the flight the member was asked about ends', async () => {
             page.asked(`POST ${FLIGHT}/flight-1/${act}`).map(({ payload }) => payload),
             [{ routeCounter: 3 }],
         );
-        assert.match(page.did.errors.at(-1), /^flight\.not\.changed/);
+        assert.match(page.notice(), /^flight\.not\.changed/);
         assert.deepEqual(page.did.closed, [], 'the flight that runs stays open');
     }
 });
@@ -276,7 +276,7 @@ test('a tick the server stored counts although its answer was an error', async (
         box.checked = true;
         box.fire('change');
         await page.settle();
-        assert.deepEqual(page.did.errors, [], String(status));
+        assert.equal(page.notice(), '', String(status));
         assert.equal(page.view().querySelector('[data-flight-tick="buy"]').checked, true);
     }
 });
@@ -294,7 +294,7 @@ test('a tick at a stop the convoy left meanwhile says why and shows where it is'
     box.checked = true;
     box.fire('change');
     await page.settle();
-    assert.equal(page.did.errors.at(-1), 'not here');
+    assert.equal(page.notice(), 'not here');
     assert.match(page.view().querySelector('#flight-step').textContent, /flight\.leg\.to/);
 });
 
@@ -372,7 +372,7 @@ test('a tick that arrives after its error is the own one, whoever tells of it', 
     box().checked = true;
     box().fire('change');
     await page.settle();
-    assert.match(page.did.errors.at(-1), /^flight\.not\.unknown/);
+    assert.match(page.notice(), /^flight\.not\.unknown/);
     assert.equal(box().checked, false);
 
     const [buy, sell] = state.loadingJobs;
@@ -406,7 +406,7 @@ test('an end that arrives late shows the end of the flight', async () => {
             [`GET ${entries}/own`]: () => ({ body: { line: own } }),
         });
         await page.press(`[data-flight-act="${act}"]`);
-        assert.match(page.did.errors.at(-1), /^flight\.not\.unknown/);
+        assert.match(page.notice(), /^flight\.not\.unknown/);
         assert.deepEqual(page.did.closed, []);
 
         page.held.state = null;

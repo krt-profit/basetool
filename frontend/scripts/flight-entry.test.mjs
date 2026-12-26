@@ -91,10 +91,24 @@ test('deleting an entry asks first and draws the list again', async () => {
 });
 
 test('an entry that could not be deleted stays', async () => {
-    const page = await openList({ [`DELETE ${ENTRY}`]: () => ({ status: 503 }) });
+    const page = await openList({ [`DELETE ${ENTRY}`]: () => ({ status: 403 }) });
     await page.press('[data-route-row="delete-flight"]');
     assert.deepEqual(page.did.swapped, []);
     assert.equal(page.did.errors.length, 1);
+});
+
+test('a deletion nobody confirmed is unclear until the lists are read again', async () => {
+    for (const status of [0, 502, 503]) {
+        const page = await openList({ [`DELETE ${ENTRY}`]: () => ({ status }) });
+        const unsure = page.document.getElementById('flight-delete-unsure');
+        assert.equal(unsure.hidden, true);
+        await page.press('[data-route-row="delete-flight"]');
+        assert.equal(unsure.hidden, false);
+        assert.deepEqual(page.did.errors, []);
+
+        page.did.observed.forEach((changed) => changed());
+        assert.equal(unsure.hidden, true);
+    }
 });
 
 test('an entry another device deleted already leaves the list without an error', async () => {

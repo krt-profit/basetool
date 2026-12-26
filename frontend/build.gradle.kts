@@ -1748,6 +1748,24 @@ val testFlightFocusJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testFlightOutageJs =
+  registerNodeScriptTest(
+    "testFlightOutageJs",
+    "Tests what a flight says while the server is out of reach (REQ-TRADE-156, REQ-FE-040).",
+    "scripts/flight-outage.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testFlightSeenJs =
   registerNodeScriptTest(
     "testFlightSeenJs",
@@ -2753,6 +2771,7 @@ tasks.named("check").configure {
     testFlightEndJs,
     testFlightEntryJs,
     testFlightFocusJs,
+    testFlightOutageJs,
     testFlightSeenJs,
     testFlightStartJs,
     testFlightStoreJs,

@@ -22,6 +22,8 @@
  * overtook is repeated, so the shown flight never falls back (REQ-TRADE-143, REQ-TRADE-144).
  */
 
+import { isLost } from '/js/traderoute/lost-answer.js';
+
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
 
 /** The address of the member's flight. */
@@ -33,8 +35,8 @@ const NONE = 404;
 /** The HTTP status of a write on an older state. */
 const CONFLICT = 409;
 
-/** The first HTTP status of a request the server refused, and the first one of a server that failed. */
-const [REFUSED, FAILED] = [400, 500];
+/** The first HTTP status of a request the server did not do. */
+const REFUSED = 400;
 
 /**
  * How long the page waits for an answer in milliseconds. The frontend gives a write up sooner, so its
@@ -60,7 +62,7 @@ const REFUSALS = [
 function isRefused(status, code) {
     return (
         REFUSALS.includes(code ?? '') ||
-        (status >= REFUSED && status < FAILED && status !== NONE && status !== CONFLICT)
+        (status >= REFUSED && !isLost(status) && status !== NONE && status !== CONFLICT)
     );
 }
 
@@ -91,8 +93,8 @@ function isRefused(status, code) {
  *
  * @callback FlightListener
  * @param {Flight | null} flight the flight, or null when the member flies nothing
- * @param {{ foreign: boolean, late: boolean }} change whether another device changed it, and whether a
- *     write of this page counts that was unknown until now
+ * @param {{ foreign: boolean, late: boolean, lost: boolean }} change whether another device changed it, and
+ *     whether a write of this page that was unknown until now counts, or does not
  * @returns {void}
  */
 
@@ -223,6 +225,18 @@ export class FlightStore {
          * @type {Map<string, SentWrite>}
          */
         this.open = new Map();
+        /** Whether the listeners know of an open write. */
+        this.unsureSaid = false;
+    }
+
+    /** @returns {boolean} whether nobody knows yet what became of a write */
+    get unsure() {
+        return this.open.size > 0;
+    }
+
+    /** @returns {boolean} whether the browser has a connection */
+    get online() {
+        return this.ports.online();
     }
 
     /**
@@ -247,30 +261,40 @@ export class FlightStore {
         const first = !this.known;
         this.flight = flight;
         this.known = true;
-        const late = this.arrivedIn(flight);
-        if (!first && !late && alike(before, flight)) return;
+        const { late, lost } = this.arrivedIn(flight);
+        if (!first && !late && this.unsure === this.unsureSaid && alike(before, flight)) return;
         const changed = before?.id !== flight?.id || before?.lastWriteAt !== flight?.lastWriteAt;
         const own = this.awaited && before?.routeCounter !== flight?.routeCounter;
         if (own) this.awaited = false;
-        for (const listener of [...this.listeners]) {
-            listener(flight, { foreign: foreign && !first && changed && !own && !late, late });
-        }
+        this.tell({ foreign: foreign && !first && changed && !own && !late, late, lost });
+    }
+
+    /**
+     * Tells the listeners.
+     *
+     * @param {Parameters<FlightListener>[1]} change what is new about the flight
+     */
+    tell(change) {
+        this.unsureSaid = this.unsure;
+        for (const listener of [...this.listeners]) listener(this.flight, change);
     }
 
     /**
      * Forgets the open writes whose end a state of the flight tells.
      *
      * @param {Flight | null} flight the state
-     * @returns {boolean} whether one of them counts
+     * @returns {{ late: boolean, lost: boolean }} whether one of them counts, and whether one does not
      */
     arrivedIn(flight) {
-        let late = false;
+        let [late, lost] = [false, false];
         for (const [url, sent] of this.open) {
             const counts = sent.reached(flight, sent.status);
-            if (counts || !sent.arrives(flight)) this.open.delete(url);
+            if (!counts && sent.arrives(flight)) continue;
+            this.open.delete(url);
             late ||= counts;
+            lost ||= !counts;
         }
-        return late;
+        return { late, lost };
     }
 
     /**
@@ -353,7 +377,7 @@ export class FlightStore {
         const url = `${FLIGHT}${path}`;
         /** @returns {Promise<FlightOutcome>} */
         const run = async () => {
-            if (!this.ports.online()) {
+            if (!this.online) {
                 return { ok: false, reason: 'offline' };
             }
             this.overtaken = true;
@@ -375,7 +399,7 @@ export class FlightStore {
                 onError: (status, problem) => {
                     sent.message = problem?.detail ?? null;
                     sent.refused = isRefused(status, problem?.code);
-                    sent.denied = status < FAILED;
+                    sent.denied = !isLost(status);
                     return true;
                 },
                 onNetworkError: () => true,
@@ -419,11 +443,11 @@ export class FlightStore {
         }
         const { message } = sent;
         if (sent.refused) return { ok: false, reason: 'refused', message };
-        if (!sent.denied && (flight === undefined || sent.arrives(flight))) {
+        if (flight === undefined || (!sent.denied && sent.arrives(flight))) {
             this.open.set(sent.url, sent);
+            this.tell({ foreign: false, late: false, lost: false });
             return { ok: false, reason: 'unknown' };
         }
-        if (flight === undefined) return { ok: false, reason: 'unknown' };
         return { ok: false, reason: flight === null ? 'ended' : 'changed', message };
     }
 
@@ -442,9 +466,7 @@ export class FlightStore {
             { ...request, replacesFlightId },
             {
                 reached: (flight, status) =>
-                    (status === 0 || status >= FAILED) &&
-                    flight !== null &&
-                    flight.id !== replacesFlightId,
+                    isLost(status) && flight !== null && flight.id !== replacesFlightId,
                 arrives: (flight) => (flight?.id ?? null) === replacesFlightId,
             },
         );

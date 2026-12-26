@@ -19,7 +19,7 @@
 
 /** "Losfliegen": starts a flight on the shown route (REQ-TRADE-134, REQ-TRADE-135). */
 
-import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import { showKrtConfirm } from '/js/kernel/toast.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -40,6 +40,20 @@ export function startedFrom(source) {
 }
 
 /**
+ * Says above the route that nobody knows whether the flight started, until the flight tells.
+ *
+ * @param {RouteView} view the result
+ */
+function showUnknown(view) {
+    view.showProblem(routeText('flight.start.unknown'));
+    const stop = memberFlight.listen(() => {
+        if (memberFlight.unsure) return;
+        stop();
+        view.renderStatus();
+    });
+}
+
+/**
  * Flies the shown route. The member decides first about a flight that still runs.
  *
  * @param {RouteView} view the result
@@ -49,7 +63,7 @@ export async function fly(view) {
     const { route } = (await view.storable()) ?? {};
     if (!route) return false;
     if (!(await memberFlight.read())) {
-        showFrontendErrorToast(routeText('flight.lost'));
+        view.showProblem(routeText('flight.lost'));
         return false;
     }
     const { flight } = memberFlight;
@@ -67,8 +81,12 @@ export async function fly(view) {
         flight?.id ?? null,
     );
     if (ok) return true;
-    const own = reason === 'offline' || reason === 'changed' || reason === 'unknown';
-    showFrontendErrorToast(
+    if (reason === 'unknown') {
+        showUnknown(view);
+        return false;
+    }
+    const own = reason === 'offline' || reason === 'changed';
+    view.showProblem(
         (!own && message) || routeText(own ? `flight.start.${reason}` : 'flight.start.refused'),
     );
     return false;

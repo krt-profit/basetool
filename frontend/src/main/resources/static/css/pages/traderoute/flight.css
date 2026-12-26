@@ -81,6 +81,17 @@
         gap: var(--space-4);
     }
 
+    .flight-notice {
+        width: 100%;
+        max-width: 60rem;
+        margin-inline: auto;
+        padding: var(--space-2) var(--space-4) 0;
+    }
+
+    .flight-notice[hidden] {
+        display: none;
+    }
+
     .flight-step,
     .flight-next,
     .flight-jobs,
