@@ -438,17 +438,20 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > wherever it stands in the document.
 >
 > **A dialog that only asks opens on its cancel button** (owner decision, 2026-12-26), so two quick
-> presses of Enter delete, reverse and book nothing. `krtModal` recognises it: its foot offers
-> `.btn-ghost`, the cancel button, beside another action, and it either shows no field, or its action
-> is a `.btn-danger` and no `required` field is empty. While a required reason or word is missing,
-> the focus is on the first field instead. Where the safe button is not a `.btn-ghost`, or a dialog
-> with fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
-> „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY and a booking out
-> of stock, which is preset to the whole entry. Whenever the focus goes to a button of the foot, the
-> dialog is described by its text. An Enter or Escape held down since any dialog opened or closed is
-> ignored until it is released. The confirmations inside a page (lifting a P4K correction, the
-> preview of a P4K review) put the focus on „Abbrechen" too. A dialog that is filled in and sent
-> with Enter keeps the focus on its first field.
+> presses of Enter delete, reverse and book nothing. The same holds for a dialog that opens on a
+> preset amount and is ready to send. `krtModal` recognises a question: its foot offers `.btn-ghost`,
+> the cancel button, beside another action, and it either shows no field, or its action is a
+> `.btn-danger` and no `required` field is empty. While a required reason or word is missing, the
+> focus is on the first field instead. Where the safe button is not a `.btn-ghost`, or a dialog with
+> fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
+> „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY, booking stock out,
+> marking it as stolen, receiving a donation, storing the yield of a refinery order, the delivery,
+> acceptance and settlement of a purchase, and the Bank repair of order money. A dialog that opens on
+> a stored value and changes nothing when it is sent unchanged keeps its first field. A dialog that
+> opens on a button of its foot is described by its text. An Enter or Escape held down since any
+> dialog opened or closed is ignored until it is released. The confirmations inside a page (lifting a
+> P4K correction, the preview of a P4K review) put the focus on „Abbrechen" too. A dialog that is
+> filled in and sent with Enter keeps the focus on its first field.
 >
 > **The focus returns also to a control rendered anew.** When the control that opened a dialog or a
 > question left the page meanwhile, the one with the same `id` takes the focus. Without one, or when
@@ -552,6 +555,8 @@ the frame.
 - [x] A dialog that only asks opens on „Abbrechen", and one whose required field is empty on its
   first field. Templates set `autofocus` only on a safe button, every dialog
   that asks names its cancel button, and no script gives the focus to a button that confirms.
+- [x] A dialog whose first field is a preset number opens on „Abbrechen", unless the number is a
+  stored value.
 - [x] An Enter held down opens a dialog once and leaves it open.
 - [x] Escape on the question of a stale save leaves the dialog and what was typed in it, and the
   save button has the focus again.

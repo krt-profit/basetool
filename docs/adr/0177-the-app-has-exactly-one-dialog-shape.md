@@ -217,9 +217,11 @@ page behind it.
 - **The same holds for a dialog of the wrapper that only asks.** `krtModal` recognises one by its
   foot and its fields instead of a mark in some forty dialogs, so a new dialog has it without a
   line of its own: no field, or a red action and no empty `required` field. A template names the
-  button with `autofocus` only where the markup does not tell. Tests hold every template and script to
-  it. Rejected: the cancel button in every dialog with a red action, because a reason that must be
-  given is typed first.
+  button with `autofocus` only where the markup does not tell. That is also how a dialog with a
+  preset amount opens on its cancel button (owner decision, 2026-12-26): `krtModal` cannot tell a
+  preset amount from a stored value that is edited. Tests hold every template and script to it.
+  Rejected: the cancel button in every dialog with a red action, because a reason that must be given
+  is typed first.
 - **One key listener stays, and it decides nothing.** Pages close their dialogs on Escape by
   listeners on the document. While a question is topmost, a capturing listener keeps its Escape from
   them; the browser still cancels the question. Changing every page's listener would leave the same

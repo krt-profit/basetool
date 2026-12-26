@@ -187,11 +187,47 @@ test('a dialog that asks names its cancel button', () => {
     assert.deepEqual(nameless, []);
 });
 
+/** The cancel button of a foot, when the template gives it the first focus. */
+const SAFE = /<button\b[^>]*btn-ghost" autofocus/;
+
+/** Numbers a dialog opens on and may send unchanged, because the server then changes nothing. */
+const STORED = ['freq-value', 'purchasing-limit-value', 'umbuchenTargetAmount'];
+
+/** Whether the page or a script fills a field in before its dialog opens. */
+function isPreset(tag, id, scripts) {
+    if (/\s(th:field|th:value)=|\svalue="[^"]/.test(tag)) return true;
+    const name = `'${RegExp.escape(id)}'`;
+    const direct = new RegExp(`${name}\\)\\)?\\.value = (?!'')`);
+    const named = new RegExp(`(\\w+) = [^;]*${name}[^;]*;[^]*?\\b\\1\\.value = (?!'')`);
+    return scripts.some(([, text]) => direct.test(text) || named.test(text));
+}
+
+test('a dialog that opens on a preset number opens on its cancel button', () => {
+    const scripts = filesOf('static/js', '**/*.js');
+    const preset = [];
+    const unsafe = [];
+    for (const [file, text] of TEMPLATES) {
+        for (const [, body, foot] of text.matchAll(PARTS)) {
+            const first = body.match(
+                /<(?:input(?![^>]*type="hidden")|select|textarea)\b[^>]*>/,
+            )?.[0];
+            if (!first?.includes('data-number-input') || !foot.includes('type="submit"')) continue;
+            if (foot.includes('btn-danger')) continue;
+            const id = /\s(?:th:)?id="([^"]*)"/.exec(first)?.[1];
+            if (STORED.includes(id) || !isPreset(first, id, scripts)) continue;
+            preset.push(id);
+            if (!SAFE.test(foot)) unsafe.push(`${file}: ${id}`);
+        }
+    }
+    assert.ok(preset.length >= 8, `only ${preset} found`);
+    assert.deepEqual(unsafe, []);
+});
+
 /** Dialogs that open ready to send although no field of the template tells it. */
 const READY = {
     'bank-confirm-request-modal': 1,
     'krt-p4k-apply-modal': 1,
-    bookOutModal: 2,
+    'order-money-repair-modal': 1,
 };
 
 for (const [id, templates] of Object.entries(READY)) {
