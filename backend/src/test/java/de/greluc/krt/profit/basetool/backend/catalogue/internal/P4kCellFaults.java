@@ -106,7 +106,10 @@ final class P4kCellFaults {
               + "|damageResistance=\\.\\w+=\\.multiplier="
               + "|(m(in|ax)PermittedItemSize|interiorDimensions)=\\.\\w=)\\.finite");
 
-  /** The key of a port's name, which is not stored when it is encrypted. */
+  /**
+   * The key of a port's name, which is not stored when it is encrypted; another text is no key
+   * (REQ-P4K-040).
+   */
   private static final Pattern PORT_NAME = Pattern.compile("loadouts\\[].*\\.displayNameKey");
 
   /** The states of a cell that tells what the source states. */
@@ -180,6 +183,16 @@ final class P4kCellFaults {
     @NotNull
     private Fault ofText() {
       return effect == Effect.MAY_BE_UNKNOWN ? word(name, UNKNOWN_TEXT) : this;
+    }
+
+    /** The same fault in the key of a port's name, of which a word is none. */
+    @NotNull
+    private Fault ofPortName() {
+      return switch (effect) {
+        case MAY_BE_UNKNOWN -> new Fault(name, Effect.KEEPS, change);
+        case KEEPS_UNTOLD -> ENCRYPTED.equals(name) ? replacing() : this;
+        case KEEPS, MAY_REPLACE, MAY_RENAME -> this;
+      };
     }
 
     /**
@@ -313,11 +326,13 @@ final class P4kCellFaults {
     if (TEXT_ID.matcher(path).matches()) {
       return fault.ofText();
     }
+    if (PORT_NAME.matcher(path).matches()) {
+      return fault.ofPortName();
+    }
     boolean replaces =
         LINKED.matcher(path).matches()
             || ENTRY_NAME.matcher(path).matches() && fault.effect() == Effect.MAY_BE_UNKNOWN
-            || FACTOR.matcher(path).matches() && !fault.states().isEmpty()
-            || PORT_NAME.matcher(path).matches() && ENCRYPTED.equals(fault.name());
+            || FACTOR.matcher(path).matches() && !fault.states().isEmpty();
     return replaces ? fault.replacing() : fault;
   }
 

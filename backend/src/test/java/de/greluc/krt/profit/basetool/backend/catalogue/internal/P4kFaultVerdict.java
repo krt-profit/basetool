@@ -97,7 +97,8 @@ final class P4kFaultVerdict {
           Map.entry("position_z", Set.of("position")),
           Map.entry("quantum_destination", Set.of("destination")),
           Map.entry("tiers", Set.of("faction_tiers", "faction_reward_tiers")),
-          Map.entry("wiki_type", Set.of("item_type")));
+          Map.entry("wiki_type", Set.of("item_type")),
+          Map.entry("mount_editability", Set.of("editability")));
 
   /**
    * The columns, and places within one, that hold what the import derives from the values of the
@@ -138,14 +139,40 @@ final class P4kFaultVerdict {
           "configurations\\.blueprintTiers\\.rows\\[]\\.costs\\[]\\.meaning\\.quantityScu"
               + "|definitions\\.dismantleProcesses\\.rows\\[]\\..*\\.efficiency(=.*)?");
 
+  /** The mounts of a vehicle flagged editable, added up where a vehicle is stated twice. */
+  private static final String SUM = "game_item_default_mount.editable_mounts";
+
+  /** The mounts one row of a vehicle adds to it (REQ-P4K-084). */
+  private static final String SUMMAND = "items[].defaultMountEditability=.byVehicle[].editable";
+
   /** The columns that hold a list the export states as one text, which another one replaces. */
   private static final Set<String> TEXT_LISTS = Set.of("game_item_tags.tags");
 
   /** The column that hides an item nobody can get, which only a value the export states may do. */
   private static final String HIDDEN = "game_item.p4k_hidden_at";
 
-  /** The fire action of a weapon's mode; a place that states none is a mode of no known kind. */
-  private static final String FIRE_ACTION = "configurations.weaponActions.rows[].fireActions=[]";
+  /**
+   * A value the import stores for one of the export that it cannot store as it stands.
+   *
+   * @param column the table and the column
+   * @param place the place of the value in the export
+   * @param value what is stored for it, as the database prints it
+   */
+  private record Substitute(@NotNull String column, @NotNull String place, @NotNull String value) {}
+
+  /**
+   * The substitutes: a weapon's mode whose fire action or action node states no kind is one of no
+   * known kind (REQ-P4K-030), and a quality beyond the range is cut to it (REQ-DATA-023).
+   */
+  private static final List<Substitute> SUBSTITUTES =
+      List.of(
+          kindOfMode("fireActions=[]"),
+          kindOfMode("actionNodes[].kind"),
+          kindOfMode("actionNodes[].kind="),
+          new Substitute(
+              "blueprint_requirement_modifier.quality_min",
+              "configurations.blueprintTiers.rows[].costs[].context.modifiers[].ranges[].startQuality",
+              "1000.0"));
 
   /** The freight of a ship, which is read of a complete one only. */
   private static final String FREIGHT = "projections.shipBaseFacts.rows[].cargo.freight.scu";
@@ -359,6 +386,9 @@ final class P4kFaultVerdict {
           || RETURNED_AMOUNT.equals(place) && FACTORS.matcher(one.place()).matches();
     }
     String column = table + "." + place;
+    if (SUM.equals(column)) {
+      return SUMMAND.equals(one.place());
+    }
     return DERIVED.stream()
         .anyMatch(derived -> column.equals(derived) || column.startsWith(derived + "."));
   }
@@ -418,25 +448,38 @@ final class P4kFaultVerdict {
       @NotNull Difference difference, @NotNull List<Case> cases, boolean hides) {
     Set<String> states =
         cases.stream()
-            .flatMap(P4kFaultVerdict::states)
+            .flatMap(one -> one.fault().states().stream())
             .map(stated -> stated.toLowerCase(Locale.ROOT))
             .collect(Collectors.toSet());
     return difference.stated().entrySet().stream()
         .filter(column ->
             cases.stream().noneMatch(one -> isDerived(difference.table(), column.getKey(), one)))
         .filter(column -> !hides || !HIDDEN.equals(difference.table() + "." + column.getKey()))
-        .flatMap(column -> column.getValue().stream())
-        .map(value -> value.toLowerCase(Locale.ROOT))
-        .anyMatch(value -> states.stream().noneMatch(stated -> isStated(value, stated)));
+        .anyMatch(column -> {
+          Set<String> substitutes = substitutes(difference.table() + "." + column.getKey(), cases);
+          return column.getValue().stream()
+              .filter(value -> !substitutes.contains(value))
+              .map(value -> value.toLowerCase(Locale.ROOT))
+              .anyMatch(value -> states.stream().noneMatch(stated -> isStated(value, stated)));
+        });
   }
 
-  /** The values a fault states, with the kind a place without a fire action has. */
   @NotNull
-  private static Stream<String> states(@NotNull Case one) {
-    Stream<String> stated = one.fault().states().stream();
-    return FIRE_ACTION.equals(one.place())
-        ? Stream.concat(stated, Stream.of(WeaponFireModeKind.OTHER.name()))
-        : stated;
+  private static Substitute kindOfMode(@NotNull String place) {
+    return new Substitute(
+        "game_item_weapon_mode.mode_kind",
+        "configurations.weaponActions.rows[]." + place,
+        WeaponFireModeKind.OTHER.name());
+  }
+
+  /** What a column may hold for the values the faults state. */
+  @NotNull
+  private static Set<String> substitutes(@NotNull String column, @NotNull List<Case> cases) {
+    return SUBSTITUTES.stream()
+        .filter(it -> it.column().equals(column))
+        .filter(it -> cases.stream().anyMatch(one -> it.place().equals(one.place())))
+        .map(Substitute::value)
+        .collect(Collectors.toSet());
   }
 
   /** Whether a stored value holds a stated one, a number in whatever form the database prints. */

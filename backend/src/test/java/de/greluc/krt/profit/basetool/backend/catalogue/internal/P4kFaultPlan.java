@@ -55,6 +55,15 @@ final class P4kFaultPlan {
   /** The index or the GUID of a row in a reading. */
   private static final Pattern ROW = Pattern.compile("\\[(\\d+|\\p{XDigit}{8}(-\\p{XDigit}+){4})]");
 
+  /**
+   * The datasets of which one part of the model holds many values, so that a fault is tried at each
+   * place that states one.
+   */
+  private static final Set<String> BY_PLACE = Set.of("loadouts", "configurations.weaponActions");
+
+  /** The ports in a port, which hold the same values as their parent. */
+  private static final Pattern NESTED_PORTS = Pattern.compile("(\\.ports\\[])+");
+
   /** The longest part of a message a failure shows. */
   private static final int SHOWN = 160;
 
@@ -125,7 +134,8 @@ final class P4kFaultPlan {
 
     /**
      * Tells what the import gets to see of the fault: its dataset, what it may do and what became
-     * of which part of the model, and the fault itself where it states another value.
+     * of which part of the model, and the fault itself where it states another value, with its
+     * place where the part holds many.
      *
      * @return the mark; faults with the same one take the same way into the database
      */
@@ -139,7 +149,13 @@ final class P4kFaultPlan {
       boolean isStated =
           !keeps() && changes.stream().anyMatch(change -> change.mark() == Mark.OTHER);
       return String.join(
-          " ", dataset(), effect.name(), isStated ? fault.name() : "", parts.toString());
+          " ",
+          keeps() || !BY_PLACE.contains(dataset())
+              ? dataset()
+              : NESTED_PORTS.matcher(place).replaceAll(".ports[]"),
+          effect.name(),
+          isStated ? fault.name() : "",
+          parts.toString());
     }
 
     /** Whether nothing stored may change. */

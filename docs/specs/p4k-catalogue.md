@@ -330,7 +330,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   each changed catalogue to its end, and the model names every value of it that has the wrong form,
   except for the places `P4kFaultVerdict` lists with their reason.
 - [x] After the import of that valid catalogue, one change per dataset, part of the model it reaches
-  and what becomes of that part there is imported. Each run ends and its preview reports what its
+  and what becomes of that part there is imported, and another usable value at every place of a
+  loadout and of a weapon's actions. Each run ends and its preview reports what its
   APPLY reports. A value the import cannot use replaces no stored value, and a report row names it
   with its own record and field, except for the places `P4kFaultVerdict` lists. Another usable value
   may only store itself or nothing, except in the columns listed there, which the import derives; a
@@ -2713,7 +2714,7 @@ column (`P4K`, `SCWIKI`):
   ranges of one. A tool beam's mode has a kind of its own, after the node its slot points at: a
   salvage or repair beam (`salvageRepair`) is `SALVAGE_REPAIR`, a healing beam (`healingBeam`)
   `HEALING`, a gathering beam (`gatheringBeam`) `GATHERING` and a tractor beam (`tractorBeam`)
-  `TRACTOR`. Every entry of such a mode states the node's own values from its `kind.value`, which
+  `TRACTOR`. A mode whose action or whose node states no kind is `OTHER`. Every entry of such a mode states the node's own values from its `kind.value`, which
   no quality changes: a salvage or repair beam's `maxHealthRepairRate`, `maxDamageMapRepairRate`
   and `materialEfficiency` (`health_repair_rate`, `damage_map_repair_rate`,
   `material_efficiency`), a healing beam's `mSCUPerSec` in thousandths of an SCU per second
@@ -4518,7 +4519,9 @@ The P4K is the only source. The `loadouts` kind is stored as a port tree per `sh
 (`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `portTags` and
 `requiredTags` (REQ-P4K-102), the default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
 parent reference. Item loadouts (`entityKind = item`) are stored per item (REQ-P4K-101). A ship
-port keeps `displayNameKey` and stores its display name in `display_name_en` and `display_name_de`
+port keeps `displayNameKey` when it is a localisation key, a text that begins with `@`: a text from an
+encrypted source and a `@LOC…` placeholder count as no key, and any other text of an open source is a
+value of the wrong form (REQ-P4K-003). It stores its display name in `display_name_en` and `display_name_de`
 (`V513`), resolved as an item port's (REQ-P4K-101): p4kx 0.5.3 publishes the text of every
 loadout port's key in `texts.gameTexts` (p4kx#1221), English and German each where the game has
 them. APPLY stores the tree of every ship the `loadouts` kind
@@ -4567,7 +4570,7 @@ because it is most of the file. An item merge moves the default item of a port o
   missing digest rewrites the tree.
 - [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 - [x] A ship port stores the display names of its key with their origin; a changed text rewrites
-  the tree.
+  the tree. A text of an open source that is no key keeps the ship's tree and is reported.
 - [x] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
   both `null`.
 - [x] A flag neither p4kx nor the list of known words knows is one report row per run and kind with
