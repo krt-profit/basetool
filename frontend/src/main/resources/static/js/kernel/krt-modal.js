@@ -2,6 +2,15 @@
 /** @type {WeakMap<HTMLElement, Element | null>} */
 const returnFocus = new WeakMap();
 
+/**
+ * The number of a dialog's last showing; a higher one lies above a lower one.
+ *
+ * @type {WeakMap<Element, number>}
+ */
+const shownAs = new WeakMap();
+
+let showings = 0;
+
 const FIELDS =
     'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
 
@@ -9,13 +18,14 @@ const FIELDS =
 const LAYERED = ':scope > .notification-toast, :scope > .krt-maintenance-banner';
 
 /**
- * Hands the layered overlays of a closing dialog back to the body, so they stay visible.
+ * Hands the layered overlays of a closed dialog to the dialog under it, else to the body, so they
+ * stay visible.
  *
- * @param {HTMLElement} dialog the closing dialog
+ * @param {HTMLElement} dialog the closed dialog
  */
 function handBackLayered(dialog) {
     dialog.querySelectorAll(LAYERED).forEach((overlay) => {
-        document.body.appendChild(overlay);
+        layerRoot().appendChild(overlay);
     });
 }
 
@@ -68,9 +78,33 @@ function openOverlays() {
  */
 function topmost() {
     const open = openOverlays();
-    const modal = open.filter((o) => o.matches(':modal'));
+    const modal = open
+        .filter((o) => o.matches(':modal'))
+        .sort((a, b) => (shownAs.get(a) ?? 0) - (shownAs.get(b) ?? 0));
     const pool = modal.length ? modal : open;
     return pool.length ? pool[pool.length - 1] : null;
+}
+
+/**
+ * Puts a dialog into the top layer, above every other one.
+ *
+ * @param {HTMLDialogElement} dialog the overlay dialog
+ */
+function showOnTop(dialog) {
+    try {
+        dialog.showModal();
+        showings += 1;
+        shownAs.set(dialog, showings);
+    } catch (_notModal) {}
+}
+
+/**
+ * Tells that a dialog is about to close, while it still holds the focus and lies in the top layer.
+ *
+ * @param {HTMLElement} dialog the dialog
+ */
+function announceClosing(dialog) {
+    dialog.dispatchEvent(new CustomEvent('krt:modal-closing'));
 }
 
 /**
@@ -118,9 +152,7 @@ function open(ref, options) {
     overlay.classList.remove('is-hidden');
     overlay.classList.add('is-open');
     if (overlay instanceof HTMLDialogElement && !overlay.open && overlay.isConnected) {
-        try {
-            overlay.showModal();
-        } catch (_notModal) {}
+        showOnTop(overlay);
     }
     focusInside(overlay, options ? options.focus : null);
     return overlay;
@@ -137,6 +169,7 @@ function close(ref) {
     if (!overlay) {
         return null;
     }
+    announceClosing(overlay);
     overlay.style.removeProperty('display');
     overlay.classList.remove('is-open');
     overlay.classList.add('is-hidden');
@@ -213,7 +246,7 @@ document.addEventListener(
     'pointerdown',
     (event) => {
         const target = event.target instanceof Element ? event.target : null;
-        pressStartedInsideFrame = !!target && !!target.closest('.krt-modal');
+        pressStartedInsideFrame = !!target && !!target.closest('.krt-modal, .krt-confirm-dialog');
     },
     true,
 );
@@ -248,10 +281,9 @@ document.addEventListener('click', (event) => {
 function sync(dialog) {
     const shown = isOpen(dialog);
     if (shown && !dialog.open && dialog.isConnected) {
-        try {
-            dialog.showModal();
-        } catch (_notModal) {}
+        showOnTop(dialog);
     } else if (!shown && dialog.open) {
+        announceClosing(dialog);
         dialog.close();
         handBackLayered(dialog);
     }

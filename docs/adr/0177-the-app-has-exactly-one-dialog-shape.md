@@ -1,6 +1,6 @@
 # ADR-0177 — The app has exactly one dialog shape
 
-- **Status:** Accepted — implemented; amended 2026-09-23 (native `<dialog>`; one shell). *Status corrected 2026-09-22:* it read "Proposed", but the change it decides has been on `main` since 2026-09-14 (`0a7c1d592`).
+- **Status:** Accepted — implemented; amended 2026-09-23 (native `<dialog>`; one shell) and 2026-12-26 (the KRT confirm is a dialog of the contract). *Status corrected 2026-09-22:* it read "Proposed", but the change it decides has been on `main` since 2026-09-14 (`0a7c1d592`).
 - **Date:** 2026-09-14
 - **Deciders:** @greluc (pending)
 - **Related:** specs [`REQ-UI-013`](../specs/ui-design-system.md) (amended here) ·
@@ -195,3 +195,26 @@ that mistake.
   wrapper. `ModalWrapperRenderTest` renders every parameter shape. `DialogA11yE2eTest` walks every
   page route plus seeded detail pages and runs the contract on every dialog it finds. A declared
   dialog it cannot reach must be listed with its reason.
+
+## Amendment 2026-12-26 — the KRT confirm is a dialog of the contract
+
+The confirm was a `div` inside the open dialog with a key listener of its own on the document. The
+listener confirmed on Enter whichever button had the focus, answered every open question at once,
+and took the keys of a dialog opened above the question. The focus could leave the question for the
+page behind it.
+
+- **`showKrtConfirm` builds a native `<dialog>` and opens it through `krtModal`.** The browser gives
+  the keys to the topmost dialog and holds the focus; no script decides that a second time.
+- **It lies in the body, not in the open dialog.** A dialog inside one that closes stays in the top
+  layer unseen and keeps the page inert. `krtModal` announces `krt:modal-closing` before it closes a
+  dialog, and a question cancels itself when the dialog under it goes.
+- **`topmost()` follows the order of opening.** With questions in the body, the document order no
+  longer tells which dialog lies on top.
+- **The confirm button keeps the first focus.** This is the one exception to "focus lands on a field,
+  never on a button": a question has no field, and its confirm answers on Enter by design. An Enter
+  held down since the question opened is ignored.
+- **It is built by script, not by `modal-wrapper :: modal`.** Its text comes from the caller and it
+  has two buttons and no ✕, so it keeps its own frame `.krt-confirm-dialog`.
+
+Rejected: another correction of the key listener. Each of its faults was a decision the browser takes
+for a modal dialog anyway.

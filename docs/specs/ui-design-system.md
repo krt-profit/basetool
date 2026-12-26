@@ -430,9 +430,20 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > dialog shown by its class alone (a server-rendered open dialog, the layout guard revealing every
 > dialog) is still shown — and upgraded to a modal one by the contract's observer, which also closes
 > the modal state of any dialog hidden without the contract, so no code path can leave an invisible
-> dialog holding the page inert. Because the page behind an open dialog is inert, a toast, the KRT
-> confirm and a programmatic download link are appended to `krtModal.layerRoot()` — the open dialog —
-> and a toast is handed back to the body when its dialog closes.
+> dialog holding the page inert. Because the page behind an open dialog is inert, a toast and a
+> programmatic download link are appended to `krtModal.layerRoot()` — the open dialog — and a toast
+> is handed to the dialog under it, else to the body, when its dialog closes. The topmost dialog is
+> the one opened last, wherever it stands in the document.
+>
+> **The KRT confirm is a dialog of this contract.** `showKrtConfirm` (`kernel/toast.js`) builds a
+> `<dialog class="krt-modal-overlay krt-confirm-overlay">` in the body and opens and closes it
+> through `krtModal`, so the browser decides which one of several dialogs gets a key and keeps the
+> focus out of the page. The confirm button has the focus at once; Enter presses the button that has
+> the focus and does nothing while none has it; Escape and a click beside the frame cancel; the
+> opener gets the focus back. An Enter that is held down since a question opened or closed neither
+> answers it nor opens the next one. `krtModal` fires `krt:modal-closing` on a dialog before it
+> closes it, and a question whose dialog closes is cancelled. A control that opens a question stays
+> enabled until the answer, or it cannot take the focus back.
 >
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
@@ -508,6 +519,10 @@ the frame.
 - [x] Every dialog on every page route and on a seeded mission, operation, order, refinery order and
   bank account opens modally with a title, an accessible name and a visible ✕, takes focus, and
   closes on Escape and on its ✕. A declared dialog the walk does not reach is listed with its reason.
+- [x] A key answers only the topmost of two questions, a dialog above a question takes the keys, and
+  a question is cancelled when the dialog under it closes.
+- [x] Enter on „Abbrechen" cancels a question, and a held Enter neither confirms one nor opens it
+  again.
 - [x] A page script that binds a dialog's close by `closeClass` binds **every** control carrying
   that class (`querySelectorAll`), the ✕ in the head and a footer's „Abbrechen" alike — the wrapper
   renders the ✕ first, so a `querySelector` binds only the ✕ and leaves the footer button dead
@@ -516,7 +531,8 @@ the frame.
 **Enforced by:** `SingleModalShapeTest` (`everyOverlayIsANativeDialog`,
 `everyDialogIsRenderedByTheWrapper`), `ModalWrapperRenderTest`, `DialogA11yE2eTest`
 (`everyDialogFollowsTheContract`), `AdminMissionDataCrudE2eTest`
-(`cancelButtonClosesEachCreateDialog`),
+(`cancelButtonClosesEachCreateDialog`), `scripts/krt-confirm.test.mjs` and
+`MissionTemplateEditorE2eTest` (the KRT confirm),
 `AdminPersonalBlueprintsPageControllerMvcTest`,
 `TouchClassLayoutE2eTest`
 

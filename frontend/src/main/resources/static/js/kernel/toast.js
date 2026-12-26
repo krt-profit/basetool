@@ -98,7 +98,42 @@ export function showFrontendSuccessToast(message) {
 document.addEventListener('DOMContentLoaded', initToasts);
 
 /**
- * Shows the KRT confirmation dialog in place of the native confirm.
+ * Whether an Enter key held down since a question opened or closed is still to be ignored. Its
+ * repeats would press the button that got the focus.
+ */
+let ignoresHeldEnter = false;
+
+document.addEventListener(
+    'keydown',
+    (event) => {
+        if (event.key !== 'Enter' || !ignoresHeldEnter) return;
+        ignoresHeldEnter = event.repeat;
+        if (!event.repeat) return;
+        event.preventDefault();
+        event.stopPropagation();
+    },
+    true,
+);
+
+/**
+ * Builds an element of the question.
+ *
+ * @template {keyof HTMLElementTagNameMap} T
+ * @param {T} tag the tag name
+ * @param {string} className the classes
+ * @param {string} text the text
+ * @returns {HTMLElementTagNameMap[T]} the element
+ */
+function textElement(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
+
+/**
+ * Shows the KRT confirmation dialog in place of the native confirm. It lies above every open
+ * dialog, and it is cancelled when the dialog under it closes.
  *
  * @param {string | null} [title] the heading; the localized default when empty
  * @param {string} [message] the question
@@ -107,74 +142,54 @@ document.addEventListener('DOMContentLoaded', initToasts);
  * @returns {Promise<boolean>} true when confirmed, false when cancelled or dismissed
  */
 export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
+    const i18n = window.krtToastI18n;
+    const heading = title || i18n.confirmTitle;
+    const cancel = textElement(
+        'button',
+        'btn btn-secondary krt-confirm-cancel',
+        cancelLabel || i18n.cancel,
+    );
+    cancel.type = 'button';
+    cancel.setAttribute('data-modal-dismiss', '');
+    const ok = textElement('button', 'btn btn-danger krt-confirm-ok', confirmLabel || i18n.confirm);
+    ok.type = 'button';
+    const actions = document.createElement('div');
+    actions.className = 'krt-confirm-actions';
+    actions.append(cancel, ok);
+    const frame = document.createElement('div');
+    frame.className = 'krt-confirm-dialog';
+    frame.append(
+        textElement('h4', 'krt-confirm-title', heading),
+        textElement('p', 'krt-confirm-message', message || ''),
+        actions,
+    );
+    const question = document.createElement('dialog');
+    question.className = 'krt-modal-overlay krt-confirm-overlay';
+    question.setAttribute('aria-label', heading);
+    question.append(frame);
+
+    const below = krtModal.topmost();
+    const close = () => krtModal.close(question);
+    let isConfirmed = false;
+    ok.addEventListener('click', () => {
+        isConfirmed = true;
+        close();
+    });
+    question.addEventListener('click', (event) => {
+        if (event.target === question) close();
+    });
+    question.addEventListener('krt:modal-closing', () => {
+        ignoresHeldEnter = true;
+    });
+    below?.addEventListener('krt:modal-closing', close);
     return new Promise((resolve) => {
-        const overlay = document.createElement('div');
-        overlay.className = 'krt-confirm-overlay';
-        overlay.setAttribute('role', 'dialog');
-        overlay.setAttribute('aria-modal', 'true');
-
-        const dialog = document.createElement('div');
-        dialog.className = 'krt-confirm-dialog';
-
-        const h = document.createElement('h4');
-        h.className = 'krt-confirm-title';
-        h.textContent = title || window.krtToastI18n.confirmTitle;
-
-        const p = document.createElement('p');
-        p.className = 'krt-confirm-message';
-        p.textContent = message || '';
-
-        const actions = document.createElement('div');
-        actions.className = 'krt-confirm-actions';
-
-        const btnCancel = document.createElement('button');
-        btnCancel.type = 'button';
-        btnCancel.className = 'btn btn-secondary krt-confirm-cancel';
-        btnCancel.textContent = cancelLabel || window.krtToastI18n.cancel;
-
-        const btnOk = document.createElement('button');
-        btnOk.type = 'button';
-        btnOk.className = 'btn btn-danger krt-confirm-ok';
-        btnOk.textContent = confirmLabel || window.krtToastI18n.confirm;
-
-        /**
-         * Removes the dialog and settles the promise.
-         *
-         * @param {boolean} result the answer to resolve with
-         */
-        function close(result) {
-            document.removeEventListener('keydown', onKey, true);
-            overlay.remove();
-            resolve(result);
-        }
-        /**
-         * Escape cancels, Enter confirms.
-         *
-         * @param {KeyboardEvent} e the key event
-         */
-        function onKey(e) {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                close(false);
-            } else if (e.key === 'Enter') close(true);
-        }
-
-        btnCancel.addEventListener('click', () => close(false));
-        btnOk.addEventListener('click', () => close(true));
-        overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) close(false);
+        question.addEventListener('close', () => {
+            below?.removeEventListener('krt:modal-closing', close);
+            question.remove();
+            resolve(isConfirmed);
         });
-        document.addEventListener('keydown', onKey, true);
-
-        actions.appendChild(btnCancel);
-        actions.appendChild(btnOk);
-        dialog.appendChild(h);
-        dialog.appendChild(p);
-        dialog.appendChild(actions);
-        overlay.appendChild(dialog);
-        toastLayer().appendChild(overlay);
-
-        setTimeout(() => btnOk.focus(), 50);
+        document.body.appendChild(question);
+        ignoresHeldEnter = true;
+        krtModal.open(question, { focus: ok });
     });
 }

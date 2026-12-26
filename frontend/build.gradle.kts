@@ -1264,6 +1264,22 @@ val testBankConfirmModalJs =
     )
   }
 
+val testConfirmDialogJs =
+  registerNodeScriptTest(
+    "testConfirmDialogJs",
+    "Regression tests for the KRT confirmation dialog: the keys, the focus, two questions at once and a question whose dialog closes.",
+    "scripts/krt-confirm.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-modal.js"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/toast.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-maintenance.js"),
+    )
+  }
+
 val testShortcutsJs =
   registerNodeScriptTest(
     "testShortcutsJs",
@@ -2248,6 +2264,7 @@ tasks.named("check").configure {
     testBoardSyncJs,
     testBankLiveSyncJs,
     testBankConfirmModalJs,
+    testConfirmDialogJs,
     testMemberRolesJs,
     testHomeLocationJs,
     testOrdersMoneyBankJs,

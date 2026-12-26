@@ -54,7 +54,7 @@ interface KrtModalApi {
     isOpen(ref: Element | string | null | undefined): boolean;
     /** The topmost open overlay, or null. */
     topmost(): HTMLElement | null;
-    /** Where toasts, confirms and download links are appended: the open modal, else the body. */
+    /** Where toasts and download links are appended: the topmost open modal, else the body. */
     layerRoot(): HTMLElement;
 }
 
@@ -843,6 +843,12 @@ interface KrtComboboxI18n extends Partial<Record<string, unknown>> {
     failed?: string;
     /** Per-remote-source label overrides, keyed by combobox kind. */
     kinds?: Record<string, Partial<Omit<KrtComboboxI18n, 'kinds'>>>;
+}
+
+/** The application's custom events of a single element. */
+interface HTMLElementEventMap {
+    /** Fired on a dialog that is about to close through `krtModal`; what depends on it closes first. */
+    'krt:modal-closing': CustomEvent<null>;
 }
 
 /**
