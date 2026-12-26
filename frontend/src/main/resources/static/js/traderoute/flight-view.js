@@ -197,6 +197,7 @@ export class FlightView {
     leave() {
         this.unlisten();
         this.editor.leave();
+        this.maps?.leave();
         this.drawn = null;
         this.pace.leave();
     }

@@ -32,7 +32,7 @@ const moving = (state) => ({
 });
 
 /** Opens the view of a flight and records what its small map draws. */
-async function mapped(state, answers = {}) {
+async function mapped(state, answers = {}, after = undefined) {
     const drawn = [];
     const model = {
         systems: new Map([['s1', { id: 's1', name: 'Stanton' }]]),
@@ -41,7 +41,10 @@ async function mapped(state, answers = {}) {
     for (const each of state.route.stops) each.placeId = each.terminalId ?? each.placeId;
     const page = await openFlight(state, answers, {
         map: {
-            read: async () => model,
+            read: async () => {
+                await after;
+                return model;
+            },
             draw: (_drawing, { data }) => {
                 drawn.push(data);
                 return true;
@@ -75,6 +78,31 @@ test('the small map follows the steps of the flight', async () => {
         page.drawn[1].badges.map(({ state: look }) => look),
     );
     assert.equal(page.field().getAttribute('data-route-map'), 's1');
+});
+
+test('a view that is left reads and draws no small map any more', async () => {
+    const page = await mapped(flight(['a', 'b']));
+    const seen = [...page.did.watched.values()];
+    page.document.getElementById('flight-layer').fire('close');
+    assert.equal(page.did.watched.size, 0, 'nothing waits for its place on screen');
+    for (const see of seen) see([{ isIntersecting: true }]);
+    await page.settle();
+    assert.equal(page.drawn.length, 0);
+});
+
+test('a map whose answer comes after the view is left stays away', async () => {
+    const read = Promise.withResolvers();
+    const lost = [];
+    const hear = (reason) => lost.push(reason);
+    process.on('unhandledRejection', hear);
+    const page = await mapped(flight(['a', 'b']), {}, read.promise);
+    await page.scrollTo();
+    page.document.getElementById('flight-layer').fire('close');
+    read.resolve();
+    await page.settle();
+    process.off('unhandledRejection', hear);
+    assert.deepEqual(lost, []);
+    assert.equal(page.drawn.length, 0);
 });
 
 test('the timeline of the flight has no small map beside it', async () => {

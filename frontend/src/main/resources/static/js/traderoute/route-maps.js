@@ -167,6 +167,12 @@ export class RouteMaps {
         this.sight.observe(box);
     }
 
+    /** Stops waiting for the place, and lets a read that is under way draw nothing. */
+    leave() {
+        this.sight?.disconnect();
+        this.shown = null;
+    }
+
     /** Reads and draws the shown route. */
     async draw() {
         const { shown } = this;
