@@ -1,3 +1,5 @@
+@layer base, components, page, utilities;
+
 @layer page {
     .flight-bar {
         display: flex;

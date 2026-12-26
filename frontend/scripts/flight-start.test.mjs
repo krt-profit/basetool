@@ -150,8 +150,12 @@ test('the bar names the route and the place, and follows the other devices', asy
     await page.signal();
     assert.match(text(), /flight\.bar\.leg<Terminal b/);
     assert.match(page.did.successes.at(-1), /^flight\.foreign/);
-    page.window.krtRouteI18n = { 'flight.bar.stop': '{0}/{1} {2}' };
+    page.window.krtRouteI18n = undefined;
+    page.window.krtFlightBarI18n = { 'flight.bar.stop': '{0}/{1} {2}' };
     assert.equal(page.module.whereabouts(state), '1/2 Terminal a');
+    page.window.krtFlightBarI18n = undefined;
+    page.window.krtFlightI18n = { 'flight.bar.stop': '{0} of {1}' };
+    assert.equal(page.module.whereabouts(state), '1 of 2');
 });
 
 test('ending the flight on another device removes the bar in place', async () => {

@@ -10,7 +10,7 @@
 </th:block>
 <th:block th:fragment="flightI18n">
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
-    Object.assign(window.krtRouteI18n, {
+    window.krtFlightI18n = {
         'flight.heading': /*[[#{traderoute.page.flight.heading}]]*/ 'flight.heading',
         'flight.source.COMPUTED': /*[[#{traderoute.page.flight.source.COMPUTED}]]*/ 'flight.source.COMPUTED',
         'flight.source.SAVED': /*[[#{traderoute.page.flight.source.SAVED}]]*/ 'flight.source.SAVED',
@@ -119,7 +119,7 @@
         'flight.store.text': /*[[#{traderoute.page.flight.store.text}]]*/ 'flight.store.text',
         'flight.store.replace': /*[[#{traderoute.page.flight.store.replace}]]*/ 'flight.store.replace',
         'flight.store.changed': /*[[#{traderoute.page.flight.store.changed}]]*/ 'flight.store.changed',
-    });
+    };
 </script>
 </th:block>
 </body>

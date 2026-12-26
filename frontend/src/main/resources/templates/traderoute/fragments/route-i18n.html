@@ -3,7 +3,7 @@
 <body>
 <th:block th:fragment="routeI18n">
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
-    window.krtRouteI18n = Object.assign(window.krtRouteI18n || {}, {
+    window.krtRouteI18n = {
         'age.minutes': /*[[#{traderoute.page.age.minutes}]]*/ 'age.minutes',
         'age.hours': /*[[#{traderoute.page.age.hours}]]*/ 'age.hours',
         'age.days': /*[[#{traderoute.page.age.days}]]*/ 'age.days',
@@ -644,7 +644,7 @@
         'flight.start.offline': /*[[#{traderoute.page.flight.start.offline}]]*/ 'flight.start.offline',
         'flight.start.changed': /*[[#{traderoute.page.flight.start.changed}]]*/ 'flight.start.changed',
         'flight.start.refused': /*[[#{traderoute.page.flight.start.refused}]]*/ 'flight.start.refused',
-    });
+    };
 </script>
 </th:block>
 </body>

@@ -10,7 +10,7 @@
     <a class="btn btn--cta flight-bar__open" th:href="@{/trade-routes#flight}" data-testid="flight-bar-open" th:text="#{traderoute.flight.continue}">Fortsetzen</a>
 </section>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
-    window.krtRouteI18n = Object.assign(window.krtRouteI18n || {}, {
+    window.krtFlightBarI18n = {
         'flight.bar.stop': /*[[#{traderoute.page.flight.bar.stop}]]*/ 'flight.bar.stop',
         'flight.bar.leg': /*[[#{traderoute.page.flight.bar.leg}]]*/ 'flight.bar.leg',
         'flight.foreign': /*[[#{traderoute.page.flight.foreign}]]*/ 'flight.foreign',
@@ -18,7 +18,7 @@
         'flight.device': /*[[#{traderoute.page.flight.device}]]*/ 'flight.device',
         'flight.device.PHONE': /*[[#{traderoute.page.flight.device.PHONE}]]*/ 'flight.device.PHONE',
         'flight.device.DESKTOP': /*[[#{traderoute.page.flight.device.DESKTOP}]]*/ 'flight.device.DESKTOP',
-    });
+    };
 </script>
 <script type="module" th:src="@{/js/traderoute/flight-bar.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>

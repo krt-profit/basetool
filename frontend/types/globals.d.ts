@@ -1086,6 +1086,10 @@ interface Window {
     krtMapI18n?: KrtI18nDict;
     /** Texts of the route pages, from `traderoute/fragments/route-i18n.html`. */
     krtRouteI18n?: KrtI18nDict;
+    /** Texts of the flight view, from `traderoute/fragments/flight-layer.html`. */
+    krtFlightI18n?: KrtI18nDict;
+    /** Texts of the flight bar, from `traderoute/fragments/flight-bar.html`. */
+    krtFlightBarI18n?: KrtI18nDict;
     /** Labels of the admin shops page, from `shops.html`. */
     krtShopsI18n?: KrtI18nDict;
     /** Labels of the admin factions page, from `factions.html`. */

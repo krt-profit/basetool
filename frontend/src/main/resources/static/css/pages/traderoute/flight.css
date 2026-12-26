@@ -268,7 +268,7 @@
 
     .flight-conflict > ul {
         margin: 0;
-        padding-left: var(--space-5);
+        padding-left: var(--space-6);
     }
 
     .flight-hint p,

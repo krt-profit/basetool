@@ -17,19 +17,31 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Reads the texts the pages of the route tool provide in `krtRouteI18n`. */
+/** Reads the texts the fragments of the route tool provide. */
 
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 
 /**
+ * Finds a text among those the page's fragments provide: the route's, the flight's and the bar's.
+ *
+ * @param {string} key the text's name
+ * @returns {string | undefined} the text, or undefined when the page has none
+ */
+function provided(key) {
+    return (
+        window.krtRouteI18n?.[key] ?? window.krtFlightI18n?.[key] ?? window.krtFlightBarI18n?.[key]
+    );
+}
+
+/**
  * Reads a text and fills its placeholders.
  *
- * @param {string} key the text's name in `krtRouteI18n`
+ * @param {string} key the text's name
  * @param {...(string | number)} values what stands for `{0}`, `{1}` and so on
  * @returns {string} the text
  */
 export function routeText(key, ...values) {
-    const text = krtI18nText((window.krtRouteI18n || {})[key], `krtRouteI18n.${key}`);
+    const text = krtI18nText(provided(key), `krtRouteI18n.${key}`);
     return values.reduce(
         (/** @type {string} */ filled, value, index) =>
             filled.replaceAll(`{${index}}`, () => String(value)),

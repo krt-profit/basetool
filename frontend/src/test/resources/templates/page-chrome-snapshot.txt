@@ -570,26 +570,26 @@ traderoute/admin/trade-route-settings.html body <body data-nav-mode="drawer">
 traderoute/admin/trade-route-settings.html parts chrome:f1e00087aad28f8a x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/planner.html html <html lang="de">
 traderoute/planner.html head-fixed 26d46100a8b4cc71
-traderoute/planner.html head-own <title>Routenplaner - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
+traderoute/planner.html head-own <title>Routenplaner - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css"><link rel="stylesheet" href="/css/pages/traderoute/flight.css">
 traderoute/planner.html body <body data-nav-mode="drawer">
 traderoute/planner.html parts chrome:f1e00087aad28f8a x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/rating-place.html html <html lang="de">
 traderoute/rating-place.html head-fixed 26d46100a8b4cc71
-traderoute/rating-place.html head-own <title>Stoppbewertungen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
+traderoute/rating-place.html head-own <title>Stoppbewertungen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css"><link rel="stylesheet" href="/css/pages/traderoute/flight.css">
 traderoute/rating-place.html body <body data-nav-mode="drawer">
 traderoute/rating-place.html parts chrome:f1e00087aad28f8a x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/ratings.html html <html lang="de">
 traderoute/ratings.html head-fixed 26d46100a8b4cc71
-traderoute/ratings.html head-own <title>Stoppbewertungen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
+traderoute/ratings.html head-own <title>Stoppbewertungen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css"><link rel="stylesheet" href="/css/pages/traderoute/flight.css">
 traderoute/ratings.html body <body data-nav-mode="drawer">
 traderoute/ratings.html parts chrome:f1e00087aad28f8a x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/routes.html html <html lang="de">
 traderoute/routes.html head-fixed 26d46100a8b4cc71
-traderoute/routes.html head-own <title>Routen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
+traderoute/routes.html head-own <title>Routen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css"><link rel="stylesheet" href="/css/pages/traderoute/flight.css">
 traderoute/routes.html body <body data-nav-mode="drawer">
 traderoute/routes.html parts chrome:f1e00087aad28f8a x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/stored-route.html html <html lang="de">
 traderoute/stored-route.html head-fixed 26d46100a8b4cc71
-traderoute/stored-route.html head-own <title>Geteilte Route - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
+traderoute/stored-route.html head-own <title>Geteilte Route - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css"><link rel="stylesheet" href="/css/pages/traderoute/flight.css">
 traderoute/stored-route.html body <body data-nav-mode="drawer">
 traderoute/stored-route.html parts chrome:f1e00087aad28f8a x-content toast:a1359ecc4bd4b21d x-tail

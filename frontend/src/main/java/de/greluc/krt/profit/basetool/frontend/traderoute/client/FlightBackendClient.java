@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.client;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightEnded;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryLine;
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteJob;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabel;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +44,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
 
 /**
  * Typed backend client of the member's flight and the ended ones, over {@link BackendApiClient}.
@@ -52,6 +55,10 @@ public class FlightBackendClient {
 
   private static final String CURRENT = "/api/v1/trade-routes/flight";
   private static final String FLIGHT = CURRENT + "/{flightId}";
+
+  /** The path variable of {@link #FLIGHT}. */
+  private static final String FLIGHT_ID = "flightId";
+
   private static final String HISTORY = "/api/v1/trade-routes/flight-history";
   private static final String ENTRY = HISTORY + "/{entryId}";
 
@@ -74,6 +81,7 @@ public class FlightBackendClient {
     try {
       return Optional.ofNullable(backendApiClient.get(CURRENT, MemberFlight.class));
     } catch (BackendServiceException e) {
+      SectionFallback.rethrowHandOff(e);
       if (NO_FLIGHT.equals(e.getProblemCode())) {
         return Optional.empty();
       }
@@ -89,7 +97,7 @@ public class FlightBackendClient {
    * @return the flight
    */
   public MemberFlight start(@NotNull FlightStartRequest request, @Nullable FlightDevice device) {
-    return write(HttpMethod.POST, CURRENT, request, device);
+    return post(CURRENT, Map.of(), request, device);
   }
 
   /**
@@ -102,7 +110,7 @@ public class FlightBackendClient {
    */
   public MemberFlight move(
       @NotNull UUID flightId, @NotNull FlightStepRequest request, @Nullable FlightDevice device) {
-    return write(HttpMethod.POST, FLIGHT + "/position", request, device, flightId);
+    return post(FLIGHT + "/position", Map.of(FLIGHT_ID, flightId), request, device);
   }
 
   /**
@@ -119,8 +127,11 @@ public class FlightBackendClient {
       @NotNull UUID loadingId,
       @NotNull FlightTickRequest request,
       @Nullable FlightDevice device) {
-    return write(
-        HttpMethod.PUT, FLIGHT + "/loading-jobs/{loadingId}", request, device, flightId, loadingId);
+    return put(
+        FLIGHT + "/loading-jobs/{loadingId}",
+        Map.of(FLIGHT_ID, flightId, "loadingId", loadingId),
+        request,
+        device);
   }
 
   /**
@@ -133,7 +144,7 @@ public class FlightBackendClient {
    */
   public MemberFlight mark(
       @NotNull UUID flightId, @NotNull FlightMarksRequest request, @Nullable FlightDevice device) {
-    return write(HttpMethod.PUT, FLIGHT + "/marks", request, device, flightId);
+    return put(FLIGHT + "/marks", Map.of(FLIGHT_ID, flightId), request, device);
   }
 
   /**
@@ -146,7 +157,7 @@ public class FlightBackendClient {
    */
   public MemberFlight undo(
       @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
-    return write(HttpMethod.POST, FLIGHT + "/undo", request, device, flightId);
+    return post(FLIGHT + "/undo", Map.of(FLIGHT_ID, flightId), request, device);
   }
 
   /**
@@ -159,7 +170,7 @@ public class FlightBackendClient {
    */
   public MemberFlight redo(
       @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
-    return write(HttpMethod.POST, FLIGHT + "/redo", request, device, flightId);
+    return post(FLIGHT + "/redo", Map.of(FLIGHT_ID, flightId), request, device);
   }
 
   /**
@@ -172,7 +183,7 @@ public class FlightBackendClient {
    */
   public MemberFlight takeShips(
       @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
-    return write(HttpMethod.POST, FLIGHT + "/ships", request, device, flightId);
+    return post(FLIGHT + "/ships", Map.of(FLIGHT_ID, flightId), request, device);
   }
 
   /**
@@ -248,21 +259,34 @@ public class FlightBackendClient {
     return backendApiClient.post(ENTRY + "/save", label, SavedRouteSummary.class, entryId);
   }
 
-  private MemberFlight write(
-      @NotNull HttpMethod method,
+  private MemberFlight post(
       @NotNull String uri,
+      @NotNull Map<String, UUID> path,
       @NotNull Object request,
-      @Nullable FlightDevice device,
-      Object... uriVariables) {
+      @Nullable FlightDevice device) {
     return backendApiClient.execute(
-        method,
+        HttpMethod.POST,
         uri,
-        client ->
-            client
-                .method(method)
-                .uri(uri, uriVariables)
-                .headers(FlightDevice.header(device))
-                .bodyValue(request),
+        client -> body(client.post().uri(uri, path), request, device),
         response -> response.bodyToMono(MemberFlight.class));
+  }
+
+  private MemberFlight put(
+      @NotNull String uri,
+      @NotNull Map<String, UUID> path,
+      @NotNull Object request,
+      @Nullable FlightDevice device) {
+    return backendApiClient.execute(
+        HttpMethod.PUT,
+        uri,
+        client -> body(client.put().uri(uri, path), request, device),
+        response -> response.bodyToMono(MemberFlight.class));
+  }
+
+  private static WebClient.RequestHeadersSpec<?> body(
+      @NotNull WebClient.RequestBodySpec spec,
+      @NotNull Object request,
+      @Nullable FlightDevice device) {
+    return spec.headers(FlightDevice.header(device)).bodyValue(request);
   }
 }
