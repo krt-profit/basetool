@@ -572,6 +572,10 @@ A token whose `azp` names no known client drove `/api/**` for 10 minutes. Either
 
 Check recent deploys; look for a coarse lock or a missed `data-version` propagation on the affected surface.
 
+### BackendLockWaitsEnded
+
+A request waited for a database lock until its bound ended it — the general lock timeout of 30 s (REQ-DATA-009), the patch-change trigger's 20 s — or PostgreSQL ended a deadlock. The user got `409 PESSIMISTIC_LOCK` and nothing was saved. In Loki, the backend's WARN line `Pessimistic locking conflict` names the route and the correlation id; the audit log shows a patch change or a catalogue import at that time. A single one behind such a run needs nothing more. If it returns, find the session that holds the lock while it lasts: `pg_stat_activity` with `pg_blocking_pids(pid)` names it, and `HikariPoolPending` shows whether the pool runs short.
+
 ### IdentityProviderUnavailable
 
 Check Keycloak reachability / DNS before 5xx surfaces to users. The ingest gateway's 503 for a full DPoP replay store is subtracted (its auth-failure reason `dpop_store_full`); `IngestDpopReplayCacheFull` covers that.

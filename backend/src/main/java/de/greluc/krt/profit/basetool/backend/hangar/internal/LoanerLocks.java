@@ -96,7 +96,7 @@ class LoanerLocks {
 
   /**
    * Takes the shared loaner-grants lock and the given members' loaner locks for the transaction,
-   * waiting for a catalogue trigger as long as it runs.
+   * waiting for a catalogue trigger up to the general lock timeout (REQ-DATA-009).
    *
    * @param members the members whose loaners the write can change
    */

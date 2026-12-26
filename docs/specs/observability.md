@@ -2150,7 +2150,9 @@ reports.
   asserts no `http_server_requests_active_seconds_bucket` while `http_server_requests_seconds_bucket`
   is still exported.
 - `basetool_http_error_total{code}` counter at the `GlobalExceptionHandler` 409/401/403 methods
-  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK`,
+  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK` = a lock wait
+  that ran into its bound (REQ-DATA-009) or a deadlock, a series that exists at zero from the start,
+  so that `BackendLockWaitsEnded` (`warning`) fires on each one within 15 minutes,
   `UNAUTHENTICATED`, `ACCESS_DENIED`) plus two filter-level codes that bypass the advice and are
   incremented directly at their servlet-filter reject site: `SERVICE_UNAVAILABLE`
   (`IdentityProviderUnavailableFilter`, an unreachable Keycloak JWKS re-mapped to a retryable 503,

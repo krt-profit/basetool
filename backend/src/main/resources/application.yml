@@ -96,6 +96,9 @@ logging:
 springdoc:
   auto-tag-classes: false
 app:
+  database:
+    lock:
+      timeout: ${APP_DB_LOCK_TIMEOUT_MS:30000}
   bootstrap:
     admin-subs: ${APP_BOOTSTRAP_ADMIN_SUBS:}
   inventory:
