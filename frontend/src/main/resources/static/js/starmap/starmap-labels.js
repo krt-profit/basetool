@@ -71,6 +71,9 @@ const LABEL_GAP = 5;
 /** The room at both ends of a name, so that a wide one does not touch what is beside it, in pixels. */
 const END_ROOM = 4;
 
+/** How far from the edge and the buttons a name can surely move on with the map, in pixels. */
+const ROOM_TO_MOVE = 28;
+
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
 
@@ -242,15 +245,16 @@ export function placeRowLabels(nodes, width, { selected, cursor, front }, signs)
 }
 
 /**
- * Finds the spot that costs least.
+ * Finds the spots that cost least.
  *
- * @param {LabelSpot[]} spots the spots, at least one
+ * @param {LabelSpot[]} spots the spots
  * @param {(spot: LabelSpot) => number} costOf what a spot costs
- * @returns {LabelSpot} the first of the cheapest
+ * @returns {LabelSpot[]} the cheapest, which all cost the same
  */
 function cheapest(spots, costOf) {
     const costs = spots.map(costOf);
-    return spots[costs.indexOf(Math.min(...costs))];
+    const least = Math.min(...costs);
+    return spots.filter((_, index) => costs[index] === least);
 }
 
 /**
@@ -283,22 +287,30 @@ function restingSpot({ node, same, beside, apart }, room, isChosen) {
     const far = apart();
     const good = far.find(isGood);
     if (good || !isChosen) return good ?? null;
-    return cheapest([...near, ...far], (spot) => room.costOf(node, spot));
+    return cheapest([...near, ...far], (spot) => room.costOf(node, spot))[0];
 }
 
 /**
- * Finds the spot of the chosen object's name that can move on farthest with the level, a free one
- * beside the object first, then a free one apart.
+ * Finds the spot of the chosen object's name that can move on farthest with the level: a free one, with
+ * the whole name before its short form and beside the object before apart. Where none is free, it is
+ * one that covers least among those with room to move.
  *
  * @param {NameChoice} choice what it may choose from
  * @param {NameRoom} room what lies on the map
- * @returns {LabelSpot} the spot farthest from the edge and the buttons
+ * @returns {LabelSpot} the spot
  */
 function lastingSpot({ node, beside, apart }, room) {
+    const isWhole = (/** @type {LabelSpot} */ { text }) => text === node.name;
     const [near, far] = [beside(), apart()];
-    const good = [near, far].map((spots) => spots.filter((spot) => room.isGood(node, spot)));
-    const best = good.find((spots) => spots.length > 0) ?? [...near, ...far];
-    return cheapest(best, (spot) => -room.clearanceOf(spot));
+    const good = [near, far]
+        .map((spots) => spots.filter((spot) => room.isGood(node, spot)))
+        .flatMap((spots) => [spots.filter(isWhole), spots])
+        .find((spots) => spots.length > 0);
+    const all = [...near, ...far];
+    const roomy = all.filter((spot) => room.clearanceOf(spot) >= ROOM_TO_MOVE);
+    const costOf = (/** @type {LabelSpot} */ spot) => room.costOf(node, spot);
+    const best = good ?? (roomy.length > 0 ? cheapest(roomy, costOf) : all);
+    return cheapest(best, (spot) => -room.clearanceOf(spot))[0];
 }
 
 /**

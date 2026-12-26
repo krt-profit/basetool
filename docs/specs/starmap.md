@@ -127,7 +127,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
     then stays at least as long, unless it would lie on another name or read as that of another body.
   - The name of the chosen object shows as long as the object is on the map. When it would leave
     the map or come under a button, it moves at once to the free place farthest from both, one beside the
-    object first.
+    object first, with the whole name before its short code. Where none is free, it covers least among
+    the places at least 28 px from both, and takes the farthest of those that cover the same; only
+    where there is no such place does it take the farthest of all, whatever that covers.
 - The names look for new places when the map has rested for a fifth of a second, or at once when the
   view jumps in one step, as with reduced motion. A name that still stands well beside its object keeps
   its side then, right beyond the ring or the signs the object has by now.
@@ -158,9 +160,15 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   another, and none with a line stands within 10 px of another body. In a full turn a name comes or goes
   twice at most on average, and on a desktop five of the seven bodies of Pyro have their name on average
   (`starmap-names.test.mjs`).
-- [x] While the map is dragged, the name of the chosen object lies on the map and clear of the buttons
-  as long as the middle of the object is on the map. It moves only when it would not, and not in two
-  steps running (`starmap-names.test.mjs`).
+- [x] Tested with three bodies and two places of Pyro, each chosen and dragged in four directions over
+  the top view at zoom 1.5, on five map sizes: the name lies on the map and clear of the buttons as
+  long as the middle of the object is on the map. It moves only when it would come within 20 px of the
+  edge or of a button, and not in two steps running (`starmap-names.test.mjs`).
+- [x] In the same drags, 320 px each, with every object of Pyro chosen in turn and as long as its middle
+  is on the map, its name moves at most three times in a drag. It then covers no more than the place
+  where it would stand at rest, up to the 60 px² that a line over something counts, if that place is
+  48 px from the edge and the buttons. The name of a Lagrange point, chosen and dragged like that,
+  stays whole when the whole name would stand beside the object at rest (`starmap-names.test.mjs`).
 - [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
   without a line (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
