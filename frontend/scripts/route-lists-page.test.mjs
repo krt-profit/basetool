@@ -39,6 +39,7 @@ const good = (side) => ({ scale: 'AVAILABILITY', terminalId: 'a', commodityId: '
 function place(answers = {}, slow = {}) {
     return openPage({
         templates: ['rating-place', 'fragments/rating-dialog'],
+        around: '<h2 id="rating-report-modal-title"></h2>',
         entry: 'trade-rating-place',
         root: 'rating-page',
         data: { place: 'lorville', liveSyncTopic: 'own', admin: 'false' },
@@ -170,6 +171,28 @@ test('a refresh that fails says so and leaves what was read', async () => {
     assert.equal(page.document.querySelectorAll('.rating-goods li').length, 1);
 });
 
+test('a report whose refresh failed does not pull the focus later', async () => {
+    let down = false;
+    const page = await place({
+        [RATED]: () => (down ? { status: 503 } : { body: { reportable: [good('SALE')] } }),
+        [`POST ${RATINGS}`]: () => ({ status: 204 }),
+    });
+    await page.press(`[data-rating-report="${keyOf('SALE')}"]`);
+    await page.press('[data-rating-ask]');
+    down = true;
+    const form = page.document.getElementById('rating-report-modal-form');
+    form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
+    await settle();
+    assert.equal(page.asked(`POST ${RATINGS}`).length, 1);
+    const elsewhere = page.document.getElementById('rating-lost-retry');
+    elsewhere.focus();
+    down = false;
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.ok(page.document.activeElement === elsewhere);
+});
+
 /** Opens the page with the stored routes of a member of two units. */
 const lists = () =>
     openPage({
@@ -179,6 +202,30 @@ const lists = () =>
         data: { liveSyncTopic: 'own', unitTopics: 'traderoutes-unit:u traderoutes-unit:v' },
         answers: {},
     });
+
+test('a changed mission draws the routes of an operation around the link in use', async () => {
+    const missions = [
+        { missionId: 'm', missionName: 'Convoy', routes: [{ id: 'r', name: 'Gold', ships: 1 }] },
+    ];
+    const page = await openPage({
+        templates: [],
+        around: '<div id="operation-routes" data-operation-id="o"><p id="operation-routes-lost"></p><div id="operation-routes-list"></div></div>',
+        entry: 'operation-routes',
+        root: 'operation-routes',
+        answers: { 'GET /api/proxy/operations/o/trade-routes': () => ({ body: missions }) },
+    });
+    const link = page.document.querySelector('#operation-routes-list a');
+    link.focus();
+    missions[0].routes[0].ships = 2;
+    page.document.dispatchEvent({
+        type: 'krt:swapped',
+        detail: { container: { id: 'op-missions-results' } },
+    });
+    await settle();
+
+    assert.ok(page.document.activeElement === link);
+    assert.match(page.document.getElementById('operation-routes-list').textContent, /Gold.*2/s);
+});
 
 test('a route stored in another tab or by another member draws the open list anew', async () => {
     const { did } = await lists();

@@ -20,6 +20,7 @@
 /** The panel that ranks terminals for one more stop (REQ-TRADE-054 to REQ-TRADE-056). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { heldDraw } from '/js/traderoute/held-draw.js';
 import { candidateList } from '/js/traderoute/route-candidates.js';
 import {
     duration,
@@ -102,6 +103,8 @@ export class CandidatePanel {
             },
             onLost: () => this.showStatus(krtHtml`${routeText('status.ABORTED')}`),
         });
+        /** Draws the panel, after a press on it ended. */
+        this.render = heldDraw(root, () => this.draw());
         root.addEventListener('click', (event) => this.press(event));
     }
 
@@ -179,9 +182,18 @@ export class CandidatePanel {
         this.remember();
         if (routeHold !== undefined && this.asked) this.show(this.asked);
         else this.render();
+        this.focusSwitch({ routeKey, routeHold });
+    }
+
+    /**
+     * Gives the focus to a switch of the panel.
+     *
+     * @param {DOMStringMap} data the data that names it
+     */
+    focusSwitch({ routeKey, routeHold }) {
         const attribute = routeKey === undefined ? 'data-route-hold' : 'data-route-key';
-        const again = this.root.querySelector(`[${attribute}="${routeKey ?? routeHold}"]`);
-        /** @type {HTMLElement | null} */ (again)?.focus();
+        const button = this.root.querySelector(`[${attribute}="${routeKey ?? routeHold}"]`);
+        /** @type {HTMLElement | null} */ (button)?.focus();
     }
 
     /** Keeps the choice for the next stop in this tab. */
@@ -233,8 +245,8 @@ export class CandidatePanel {
         return null;
     }
 
-    /** Draws the panel. */
-    render() {
+    /** Draws the panel and leaves the focus on the switch that has it. */
+    draw() {
         const { asked, found, chosen, status } = this;
         if (!asked) return;
         const now = found?.now;
@@ -252,6 +264,9 @@ export class CandidatePanel {
             this.reasonForOneKey(),
             twoKeys && asked.ships > 1 && routeText('candidate.convoy'),
         ].filter(Boolean);
+        const used = /** @type {HTMLElement | null} */ (
+            this.root.querySelector('.krt-segmented__item:focus')
+        );
         krtHtml.set(
             this.root,
             krtHtml`${
@@ -300,5 +315,6 @@ export class CandidatePanel {
                     : ''
             }`,
         );
+        if (used) this.focusSwitch(used.dataset);
     }
 }

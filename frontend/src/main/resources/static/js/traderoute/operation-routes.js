@@ -21,6 +21,8 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { patchHtml } from '/js/kernel/krt-patch.js';
+import { heldDraw } from '/js/traderoute/held-draw.js';
 import { estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -65,7 +67,7 @@ async function refreshOperationRoutes(card) {
     try {
         const url = `/api/proxy/operations/${card.dataset.operationId}/trade-routes`;
         const missions = await krtFetch.getJson(url, { key: 'operation-routes' });
-        krtHtml.set(list, operationRoutes(missions));
+        heldDraw(list, () => patchHtml(list, operationRoutes(missions)))();
         lost.hidden = true;
         card.hidden = missions.length === 0;
     } catch (error) {
