@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -52,8 +53,54 @@ public class StarmapPlaceRows {
    */
   @NotNull
   public List<StarmapPlaceRow> rows(@NotNull StarmapPlaceKind kind) {
-    List<?> tuples = entityManager.createNativeQuery(kind.rowsQuery()).getResultList();
-    return tuples.stream().map(t -> StarmapPlaceRow.of(kind, (Object[]) t)).toList();
+    return read(kind, "", Map.of());
+  }
+
+  /**
+   * Reads some rows of one table.
+   *
+   * @param kind the table
+   * @param ids the rows
+   * @return those that exist
+   */
+  @NotNull
+  List<StarmapPlaceRow> rows(@NotNull StarmapPlaceKind kind, @NotNull Collection<UUID> ids) {
+    return read(
+        kind, " WHERE id = ANY(CAST(:ids AS UUID[]))", Map.of("ids", UuidArrayLiteral.of(ids)));
+  }
+
+  /**
+   * Reads the rows of one table that are linked to an object.
+   *
+   * @param kind the table
+   * @param objectId the starmap object
+   * @return the rows
+   */
+  @NotNull
+  List<StarmapPlaceRow> rowsAt(@NotNull StarmapPlaceKind kind, @NotNull UUID objectId) {
+    return read(kind, " WHERE starmap_object_id = :objectId", Map.of("objectId", objectId));
+  }
+
+  /**
+   * Reads the rows of one table that have a link.
+   *
+   * @param kind the table
+   * @return the rows
+   */
+  @NotNull
+  List<StarmapPlaceRow> linkedRows(@NotNull StarmapPlaceKind kind) {
+    return read(kind, " WHERE starmap_object_id IS NOT NULL", Map.of());
+  }
+
+  /**
+   * Reads the rows of one table that have no link.
+   *
+   * @param kind the table
+   * @return the rows
+   */
+  @NotNull
+  List<StarmapPlaceRow> unlinkedRows(@NotNull StarmapPlaceKind kind) {
+    return read(kind, " WHERE starmap_object_id IS NULL", Map.of());
   }
 
   /**
@@ -65,12 +112,18 @@ public class StarmapPlaceRows {
    */
   @NotNull
   public Optional<StarmapPlaceRow> row(@NotNull StarmapPlaceKind kind, @NotNull UUID id) {
-    List<?> tuples =
-        entityManager
-            .createNativeQuery(kind.rowsQuery() + " WHERE id = :id")
-            .setParameter("id", id)
-            .getResultList();
-    return tuples.stream().map(t -> StarmapPlaceRow.of(kind, (Object[]) t)).findFirst();
+    return read(kind, " WHERE id = :id", Map.of("id", id)).stream().findFirst();
+  }
+
+  @NotNull
+  private List<StarmapPlaceRow> read(
+      @NotNull StarmapPlaceKind kind,
+      @NotNull String condition,
+      @NotNull Map<String, Object> parameters) {
+    Query query = entityManager.createNativeQuery(kind.rowsQuery() + condition);
+    parameters.forEach(query::setParameter);
+    List<?> tuples = query.getResultList();
+    return tuples.stream().map(t -> StarmapPlaceRow.of(kind, (Object[]) t)).toList();
   }
 
   /**

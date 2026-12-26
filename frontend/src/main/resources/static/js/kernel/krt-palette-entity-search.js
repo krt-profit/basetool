@@ -56,6 +56,7 @@ function toHit(e) {
     const date = typeof e.date === 'string' ? new Date(e.date) : null;
     const crumb = [
         typeof e.crumb === 'string' ? e.crumb : '',
+        typeof e.foundBy === 'string' ? e.foundBy : '',
         typeof e.status === 'string' ? e.status : '',
         date && !Number.isNaN(date.getTime())
             ? date.toLocaleDateString(document.documentElement.lang || undefined)

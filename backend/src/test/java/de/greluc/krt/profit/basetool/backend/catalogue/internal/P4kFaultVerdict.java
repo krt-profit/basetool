@@ -105,7 +105,6 @@ final class P4kFaultVerdict {
    */
   private static final Set<String> DERIVED =
       Set.of(
-          "blueprint_dismantle_return.quantity_scu",
           "blueprint_ingredient.min_quality",
           "blueprint_ingredient.quantity_scu",
           "blueprint_ingredient.quantity_units",
@@ -122,6 +121,22 @@ final class P4kFaultVerdict {
           "game_item_weapon_mode.details.damagePerPellet",
           "ship_type.cargo_container_scu",
           "ship_type_loadout_port.types");
+
+  /** The returns of a dismantle, a share of each cost without the excluded materials. */
+  private static final String RETURNS = "blueprint_dismantle_return";
+
+  /** The amount of a return. */
+  private static final String RETURNED_AMOUNT = "quantity_scu";
+
+  /** The excluded materials, which decide which returns there are. */
+  private static final String EXCLUDED =
+      "configurations.craftingGlobal.rows[].dismantleBlacklistResources";
+
+  /** The two values whose product is the amount of a return. */
+  private static final Pattern FACTORS =
+      Pattern.compile(
+          "configurations\\.blueprintTiers\\.rows\\[]\\.costs\\[]\\.meaning\\.quantityScu"
+              + "|definitions\\.dismantleProcesses\\.rows\\[]\\..*\\.efficiency(=.*)?");
 
   /** The columns that hold a list the export states as one text, which another one replaces. */
   private static final Set<String> TEXT_LISTS = Set.of("game_item_tags.tags");
@@ -151,7 +166,7 @@ final class P4kFaultVerdict {
           "definitions.reputationScopes.rows[].standingMap.standings",
           "definitions.resourceTypes.rows[].groupGuids",
           "definitions.starmapObjects.rows[].amenities",
-          "configurations.craftingGlobal.rows[].dismantleBlacklistResources");
+          EXCLUDED);
 
   /** The faults every cell of a stat source can have, whether or not a stat is read from it. */
   private static final Set<String> OF_ANY_CELL =
@@ -321,11 +336,28 @@ final class P4kFaultVerdict {
   @NotNull
   private static Stream<Case> suspects(
       @NotNull String column, @NotNull Difference difference, @NotNull List<Case> cases) {
-    boolean isDerived = isDerived(difference.table(), column);
-    return cases.stream().filter(one -> isDerived || isField(column, one));
+    return cases.stream()
+        .filter(one -> isDerived(difference.table(), column, one) || isField(column, one));
   }
 
-  private static boolean isDerived(@NotNull String table, @NotNull String place) {
+  /**
+   * Whether an import may try a fault with no other one: it allows any return of a dismantle or any
+   * amount of one, which must not cover for another fault.
+   *
+   * @param one the fault
+   * @return {@code true} when it may change the returns
+   */
+  static boolean standsAlone(@NotNull Case one) {
+    return !one.keeps() && isDerived(RETURNS, RETURNED_AMOUNT, one);
+  }
+
+  /** Whether the import derives a column, or a place within one, from what a fault changes. */
+  private static boolean isDerived(
+      @NotNull String table, @NotNull String place, @NotNull Case one) {
+    if (RETURNS.equals(table)) {
+      return one.place().startsWith(EXCLUDED)
+          || RETURNED_AMOUNT.equals(place) && FACTORS.matcher(one.place()).matches();
+    }
     String column = table + "." + place;
     return DERIVED.stream()
         .anyMatch(derived -> column.equals(derived) || column.startsWith(derived + "."));
@@ -390,7 +422,8 @@ final class P4kFaultVerdict {
             .map(stated -> stated.toLowerCase(Locale.ROOT))
             .collect(Collectors.toSet());
     return difference.stated().entrySet().stream()
-        .filter(column -> !isDerived(difference.table(), column.getKey()))
+        .filter(column ->
+            cases.stream().noneMatch(one -> isDerived(difference.table(), column.getKey(), one)))
         .filter(column -> !hides || !HIDDEN.equals(difference.table() + "." + column.getKey()))
         .flatMap(column -> column.getValue().stream())
         .map(value -> value.toLowerCase(Locale.ROOT))

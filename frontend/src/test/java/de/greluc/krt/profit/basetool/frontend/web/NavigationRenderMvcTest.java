@@ -178,7 +178,7 @@ class NavigationRenderMvcTest {
     assertThat(member)
         .doesNotContain("data-entries-url")
         .contains("data-entity-search-url=\"/quick-access/search\"")
-        .contains("data-prefix-kind=\"mission\"")
+        .contains("data-prefix-kind=\"mission\"", "data-prefix-kind=\"place\"")
         .doesNotContain("data-prefix-kind=\"blueprint\"")
         .doesNotContain("data-testid=\"palette-action-create-order\"")
         .contains("data-testid=\"palette-action-create-mission\"")

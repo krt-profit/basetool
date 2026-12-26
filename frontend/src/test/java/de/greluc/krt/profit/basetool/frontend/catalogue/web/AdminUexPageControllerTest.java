@@ -212,7 +212,7 @@ class AdminUexPageControllerTest {
 
     assertEquals("redirect:/admin/uex-data", view);
     verify(client).put(eq("/api/v1/terminals/{id}"), any(), eq(Void.class), eq(id));
-    verify(client).evict(CacheDomain.TERMINAL);
+    verify(client).evict(CacheDomain.TERMINAL, CacheDomain.STARMAP);
   }
 
   @Test
@@ -228,7 +228,7 @@ class AdminUexPageControllerTest {
     assertTrue(
         response.getStatusCode().is2xxSuccessful(), "ajax toggle must return 2xx on success");
     verify(client).put(eq("/api/v1/terminals/{id}"), any(), eq(Void.class), eq(id));
-    verify(client).evict(CacheDomain.TERMINAL);
+    verify(client).evict(CacheDomain.TERMINAL, CacheDomain.STARMAP);
   }
 
   @Test

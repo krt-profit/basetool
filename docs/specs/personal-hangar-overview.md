@@ -86,9 +86,11 @@ already in the DOM:
 Writes (add / edit / delete / import / home-location) re-render the `hangarResults` fragment in place
 (REQ-FE-001/005) carrying the active `page`/`size`/`search` from the address bar, so a write never
 bounces the user back to page 0 or drops the filter. The home-location and delete-all affordances act
-on **all** the caller's ships (not the current page), so their count reflects the page envelope's
-`totalElements`. The home-location write advances every updated ship's `version`, so an edit form
-opened before it answers `409`.
+on **all** the caller's ships whatever the list shows, so the dialog names the size of the whole
+fleet, and both are disabled only when the hangar is empty. The tab count of „Meine Schiffe" is that
+size as well. When it cannot be read, the dialog names no number and both stay enabled. The
+home-location write advances every updated ship's `version`, so an edit form opened before it answers
+`409`.
 
 A connected application's ship writes (REQ-XCH-017) run through the Hangar's own create, update and
 delete (`HangarService`), so the ships they create, change or remove appear in this list exactly
@@ -103,8 +105,8 @@ without a reload.
 - [ ] The optional `search` parameter filters case-insensitively on ship-type or manufacturer name;
   blank means "no filter". The filter spans the whole fleet, not the rows currently rendered.
 - [ ] The optional `fitted` parameter narrows the page and `totalElements` to fitted or unfitted
-  ships; the readiness counter and the „Meine Schiffe" tab count follow the search, not the fitted
-  segment, and update in place after every swap.
+  ships; the readiness counter follows the search, not the fitted segment, and updates in place after
+  every swap.
 - [x] A concept ship is listed only under „Alle" and counts in neither part of „n von m
   einsatzbereit"; its row shows the type chip and „–"; the dialog offers concept ships in their own
   group with the hint, without the fitted switch and with the origin fixed.
@@ -119,7 +121,10 @@ without a reload.
 - [ ] The page renders distinct empty states for "no ships in hangar" vs. "no match for this search",
   and the filter stays clearable when a search yields nothing.
 - [ ] An add / edit / delete / import / home-location write re-renders the table in place keeping the
-  active page/size/search; the home-location modal's ship count reflects `totalElements`.
+  active page/size/search.
+- [x] Under a search and a place, also one no ship lies at, the home-location dialog, the tab count
+  and the state of both menu entries go by the whole fleet. *`HangarLocationFilterMvcTest`,
+  `hangar-page.test.mjs`.*
 
 **Enforced by:** `HangarPaginationMvcTest`, `HangarPageControllerMvcTest`, `HangarPagePatternRenderTest`,
 `ShipRepositoryPersonalHangarTest`, `HangarControllerTest`, `HangarPaginationE2eTest`,
@@ -841,17 +846,39 @@ catalogue lists.
 
 ### REQ-HANGAR-045 — „Meine Schiffe" filters by location
 
-> **Status:** Specified, not implemented.
-
 `GET /api/v1/hangar/my-ships` takes an optional `locationId` that narrows the page, its count and the
 readiness counter to the ships at that storage place. It combines with every other filter as AND and
 has a control on the page. The choice is remembered (REQ-UI-017) and mirrored to the address, so the
 starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows its own location.
 
+- **Counters.** `GET /api/v1/hangar/my-ships/readiness` takes the same `locationId`. On the page the
+  list, the readiness and the kind counts follow the filter; the tab count, the count of ships of
+  unknown origin and of the hidden loaners stay fleet-wide.
+- **Offer.** The control offers the storage places the listed ships and loaners lie at, from
+  `GET /api/v1/hangar/my-ships/locations` (`visibility` as on the list, own ships only, any
+  authenticated caller). Every swap of the list brings the current offer along; a chosen place no
+  ship lies at any more stays chosen as „Gewählter Ort".
+- **Remembered.** The browser key is `hangar_filter`. An address that names another filter but no
+  place is shown as it is; the remembered place does not narrow it. The page and its size are no
+  filter. Only a choice at the control, a link that names a place and „Filter zurücksetzen" change
+  the remembered place: another filter's change or a list that does not offer the place keeps it.
+- The control, its offer and the remembering are shared with the personal inventory (REQ-INV-076)
+  and the refinery list (REQ-REFINERY-031).
+
 **Acceptance**
 
-- [ ] The filter spans the whole fleet, not the rendered page, and survives paging and a write.
-- [ ] A link with a `locationId` beats the remembered choice.
+- [x] The filter spans the whole fleet, not the rendered page, and survives paging and a write.
+  *`ShipRepositoryPersonalHangarTest`, `HangarLocationFilterMvcTest`,
+  `krt-location-filter.test.mjs`, `hangar-page.test.mjs`.*
+- [x] A link with a `locationId` beats the remembered choice. *`krt-list-filter.test.mjs`.*
+
+**Enforced by:** `ShipRepositoryPersonalHangarTest`, `HangarServiceTest`, `HangarControllerTest`,
+`HangarListFilterTest`, `HangarBackendClientTest`, `HangarLocationFilterMvcTest`,
+`LocationFilterViewTest`, `krt-list-filter.test.mjs`, `krt-location-filter.test.mjs` · **Code:**
+`ShipRepository#findByOwnerIdFiltered`, `ShipRepository#findLocationsByOwnerId`, `OwnShipFilter`,
+`HangarController#getMyShips`, `HangarController#getMyShipLocations`, `HangarListFilter`,
+`LocationFilterView`, `kernel/krt-list-filter.js`, `kernel/krt-location-filter.js`,
+`templates/kernel/fragments/components.html`
 
 **Issues:** [#4349](https://github.com/krt-profit/basetool/issues/4349)
 
@@ -864,13 +891,10 @@ starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows
 - New user-facing sortable columns. The personal hangar keeps its fixed rich order; the `/my-ships`
   endpoint no longer accepts a `sort` parameter (the order is server-fixed).
 - The add / edit / delete / import / home-location flows themselves — this spec only governs the list
-  view's pagination, ordering and filter. The home-location count is the only count this spec pins.
+  view's pagination, ordering, filter and counts.
 - The shared pagination fragment's look — governed by the design system
   ([`ui-design-system.md`](ui-design-system.md)).
 
 ## Open questions
 
-- With an active `search`, `totalElements` (and therefore the home-location modal's ship count)
-  reflects the filtered match count, while the home-location/delete-all actions still operate on the
-  caller's whole fleet. Accepted as a minor display nuance — these global affordances are normally
-  used without a filter, and the delete-all confirmation shows no count.
+None.

@@ -46,7 +46,7 @@
     <form id="audit-filter-form" method="get" th:action="@{/admin/audit-log}" class="no-track">
         <input type="hidden" name="domain" th:value="${activeDomain}">
         <div class="toolbar">
-            <div class="audit-event-filter">
+            <div class="toolbar__select">
                 <label for="audit-event" class="visually-hidden" th:text="#{admin.audit.filter.event}">Ereignistyp</label>
                 <select id="audit-event" name="eventType" data-testid="audit-filter-event" data-filter-chip-ignore>
                     <option value="" th:text="#{admin.audit.filter.allEvents}">Alle Ereignisse</option>

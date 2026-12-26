@@ -283,7 +283,7 @@
                                 <div class="tree-cell tree-name">
                                     <button type="button" class="tree-chevron" aria-expanded="false" th:aria-controls="${entriesId}"
                                             th:aria-label="#{inventory.tree.toggle.stack(${stack.location.name})}">▶</button>
-                                    <span class="tree-label" th:text="${stack.location.name}" th:title="${stack.location.name}">Ort</span>
+                                    <span class="place-name"><span class="tree-label" th:text="${stack.location.name}" th:title="${stack.location.name}">Ort</span><th:block th:replace="~{starmap/fragments/place-map :: symbol(${stack.location.id}, ${stack.location.name}, 'stock')}"></th:block></span>
                                     <span th:if="${stack.stolen}" class="chip chip--danger" data-testid="stolen-chip"
                                           th:title="#{inventory.stolen.chip.title}" th:text="#{inventory.stolen.chip}">Gestohlen</span>
                                 </div>
@@ -348,7 +348,7 @@
                                 <div class="tree-cell tree-name">
                                     <button type="button" class="tree-chevron" aria-expanded="false" th:aria-controls="${entriesId}"
                                             th:aria-label="#{inventory.tree.toggle.stack(${stack.location.name})}">▶</button>
-                                    <span class="tree-label" th:text="${stack.location.name}" th:title="${stack.location.name}">Ort</span>
+                                    <span class="place-name"><span class="tree-label" th:text="${stack.location.name}" th:title="${stack.location.name}">Ort</span><th:block th:replace="~{starmap/fragments/place-map :: symbol(${stack.location.id}, ${stack.location.name}, 'stock')}"></th:block></span>
                                     <span th:if="${stack.stolen}" class="chip chip--danger" data-testid="stolen-chip"
                                           th:title="#{inventory.stolen.chip.title}" th:text="#{inventory.stolen.chip}">Gestohlen</span>
                                 </div>

@@ -29,7 +29,7 @@ import java.util.UUID;
  * visibility (REQ-P4K-034, REQ-P4K-038).
  *
  * @param id the object
- * @param version the optimistic-lock version a visibility override echoes
+ * @param version the optimistic-lock version a visibility override or a surface type echoes
  * @param guid the P4K GUID
  * @param className the P4K class name, or {@code null}
  * @param type the P4K type, or {@code null}
@@ -40,6 +40,9 @@ import java.util.UUID;
  * @param hideInStarmap the P4K flag, or {@code null} when the catalogue does not state it
  * @param hasPosition whether the catalogue gives the object a position
  * @param visibilityOverride {@code VISIBLE}, {@code HIDDEN}, or {@code null} when the rule decides
+ * @param surfaceType how the starmap draws the planet or moon (REQ-P4K-118), e.g. {@code ICE}, or
+ *     {@code null} for none
+ * @param hasSurface whether the object is a planet or moon, which alone takes a surface type
  * @param visible whether the object is visible after rule and override
  * @param retired whether the last import no longer carried the object
  * @param storagePlaceId the storage place created on the object, or {@code null}
@@ -62,6 +65,8 @@ public record StarmapObjectAdminDto(
     Boolean hideInStarmap,
     boolean hasPosition,
     @BackendEnumAsString String visibilityOverride,
+    @BackendEnumAsString String surfaceType,
+    boolean hasSurface,
     boolean visible,
     boolean retired,
     UUID storagePlaceId,

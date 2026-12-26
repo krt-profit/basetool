@@ -68,8 +68,8 @@ moving a script under `static/js`. Its rules:
   `@ts-ignore`; DTO types come from the generated `ApiDto<…>` aliases, never restated by hand.
 - **A new script is added to its domain's list in `typecheck-ratchet.json`.**
 - **Every script is an ES module** (REQ-FE-035, ADR-0250): linked as `type="module"`, imports by
-  absolute path from its own domain or `/js/kernel/` only, no `import()`, no IIFE, no new `window`
-  seam — a page's parts meet in the domain's hook registry.
+  absolute path from its own domain or `/js/kernel/` only, no `import()` outside
+  `starmap/starmap-globe-loader.js`, no IIFE, no new `window` seam — a page's parts meet in the domain's hook registry.
 
 ## Package, template and asset layout
 

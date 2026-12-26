@@ -19,12 +19,13 @@
 
 package de.greluc.krt.profit.basetool.frontend.hangar.model;
 
+import java.util.UUID;
 import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The filters of one read of a hangar's entries (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042,
- * REQ-HANGAR-044), each {@code null} when it does not filter.
+ * REQ-HANGAR-044, REQ-HANGAR-045), each {@code null} when it does not filter.
  *
  * <dl>
  *   <dt>{@code fitted}
@@ -36,6 +37,8 @@ import org.jetbrains.annotations.Nullable;
  *   <dt>{@code visibility}
  *   <dd>which entries the hide marks let through, or {@code null} for the own ships and the shown
  *       loaners
+ *   <dt>{@code locationId}
+ *   <dd>the storage place the entries lie at, or {@code null} for every place
  *   <dt>{@code search}
  *   <dd>the ship-type/manufacturer search term, or {@code null} for none
  * </dl>
@@ -46,8 +49,9 @@ public record ShipListQuery(
     @Nullable ShipOrigin origin,
     @Nullable HangarEntryKind kind,
     @Nullable LoanerVisibility visibility,
+    @Nullable UUID locationId,
     @Nullable String search) {
 
   /** Every own ship and every shown loaner. */
-  public static final ShipListQuery ALL = new ShipListQuery(null, null, null, null, null);
+  public static final ShipListQuery ALL = new ShipListQuery(null, null, null, null, null, null);
 }

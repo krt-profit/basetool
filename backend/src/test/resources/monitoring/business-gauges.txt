@@ -213,5 +213,14 @@ GAUGE|basetool.registration.pending.oldest.age|{}|seconds
 GAUGE|basetool.reputation.sharing.members|{}|null
 GAUGE|basetool.reputation.standings|{}|null
 GAUGE|basetool.scheduled.job.enabled|{task=business_metrics}|null
+GAUGE|basetool.starmap.objects|{kind=ASTEROID_BASE}|null
+GAUGE|basetool.starmap.objects|{kind=CELESTIAL_BODY}|null
+GAUGE|basetool.starmap.objects|{kind=GATEWAY}|null
+GAUGE|basetool.starmap.objects|{kind=INSTALLATION}|null
+GAUGE|basetool.starmap.objects|{kind=LAGRANGE_POINT}|null
+GAUGE|basetool.starmap.objects|{kind=LANDING_ZONE}|null
+GAUGE|basetool.starmap.objects|{kind=OUTPOST}|null
+GAUGE|basetool.starmap.objects|{kind=SPECIAL_SITE}|null
+GAUGE|basetool.starmap.objects|{kind=STATION}|null
 GAUGE|basetool.users.pending.deletion.count|{}|null
 GAUGE|basetool.users.pending.deletion.oldest.age|{}|seconds

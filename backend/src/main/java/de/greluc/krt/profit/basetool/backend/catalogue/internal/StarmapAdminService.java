@@ -25,6 +25,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
@@ -48,6 +51,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -57,10 +61,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The admin side of the starmap (REQ-P4K-034…038, ADR-0345): lists the objects with their
- * visibility and storage registration (REQ-P4K-083), sets or clears an object's visibility
- * override, lists the UEX location rows with their links, and sets, clears or releases a link by
- * hand. Every mutation records one {@code CATALOGUE} audit event (REQ-P4K-046) and pokes the admin
- * room's {@code starmap} section.
+ * visibility and storage registration (REQ-P4K-083), sets or clears an object's visibility override
+ * and surface type, lists the UEX location rows with their links, and sets, clears or releases a
+ * link by hand. Every mutation records one {@code CATALOGUE} audit event (REQ-P4K-046), pokes the
+ * admin room's {@code starmap} section and, when it can move a place, has the travel geometry
+ * rebuilt (REQ-TRADE-043).
  */
 @Service
 @RequiredArgsConstructor
@@ -89,6 +94,7 @@ public class StarmapAdminService {
   private final SyncCoordinator syncCoordinator;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
+  private final ApplicationEventPublisher events;
 
   /**
    * Pages the starmap objects, each with its visibility, storage place and storage registration.
@@ -147,13 +153,58 @@ public class StarmapAdminService {
           null,
           AuditDetails.of("visibility", override == null ? "RULE" : override.name()));
       adminLiveSync.starmapChanged();
+      events.publishEvent(new TravelDataChangedEvent());
     }
-    List<StarmapObject> one = List.of(object);
-    return toDto(
-        object,
-        visibility.liveSystems(),
-        storagePlaces(one),
-        inventoryOf(object, storageInventories(one)));
+    return toDto(object);
+  }
+
+  /**
+   * Sets or clears how the starmap draws a planet or moon (REQ-P4K-118); no APPLY writes it. An
+   * unchanged type records nothing.
+   *
+   * @param id the planet or moon
+   * @param surfaceType the surface type, or {@code null} for none
+   * @param version the object version the admin saw
+   * @return the object after the change
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when no object has the
+   *     id
+   * @throws ObjectOptimisticLockingFailureException when the version is stale
+   * @throws BadRequestException when the object is no planet or moon
+   */
+  @Transactional
+  @NotNull
+  public StarmapObjectAdminDto changeSurfaceType(
+      @NotNull UUID id, @Nullable SurfaceType surfaceType, long version) {
+    StarmapObject object = requireObject(id);
+    OptimisticLock.checkRequired(object.getVersion(), version, StarmapObject.class, id);
+    if (surfaceType != null && !SurfaceType.fits(object.getType())) {
+      throw new BadRequestException("Only a planet or moon has a surface type.");
+    }
+    SurfaceType previous = object.getSurfaceType();
+    if (previous != surfaceType) {
+      object.setSurfaceType(surfaceType);
+      objectRepository.saveAndFlush(object);
+      auditRecorder.record(
+          CatalogueAuditEventType.CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED,
+          object.getId(),
+          object.getClassName(),
+          null,
+          AuditDetails.of("surfaceType", nameOf(surfaceType))
+              .with("previousSurfaceType", nameOf(previous)));
+      adminLiveSync.starmapChanged();
+    }
+    return toDto(object);
+  }
+
+  /**
+   * Names a surface type in the audit log.
+   *
+   * @param surfaceType the surface type, or {@code null} for none
+   * @return its constant, or {@code NONE}
+   */
+  @NotNull
+  private static String nameOf(@Nullable SurfaceType surfaceType) {
+    return surfaceType == null ? "NONE" : surfaceType.name();
   }
 
   /**
@@ -334,6 +385,22 @@ public class StarmapAdminService {
   }
 
   /**
+   * Maps one object with what is read for it alone.
+   *
+   * @param object the object
+   * @return its DTO
+   */
+  @NotNull
+  private StarmapObjectAdminDto toDto(@NotNull StarmapObject object) {
+    List<StarmapObject> one = List.of(object);
+    return toDto(
+        object,
+        visibility.liveSystems(),
+        storagePlaces(one),
+        inventoryOf(object, storageInventories(one)));
+  }
+
+  /**
    * Maps an object.
    *
    * @param o the object
@@ -361,6 +428,8 @@ public class StarmapAdminService {
         o.getHideInStarmap(),
         o.hasPosition(),
         o.getVisibilityOverride(),
+        o.getSurfaceType(),
+        SurfaceType.fits(o.getType()),
         StarmapVisibility.isVisible(o, liveSystems),
         o.isP4kRetired(),
         storagePlaces.containsKey(o.getId()) ? o.getId() : null,

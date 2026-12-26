@@ -25,12 +25,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Maps a UEX planet name to a stable CSS class that tints terminal columns on the materials matrix.
+ * Maps a planet name to its stable tone, the CSS class that tints terminal columns on the materials
+ * matrix and the tone of the planet on the starmap.
  *
- * <p>Known planets use a hand-picked class; others hash (system, planet) into one of {@link
- * #HASH_PALETTE_SIZE} {@code planet-hash-*} classes. A blank planet yields {@link #UNKNOWN_CLASS}.
+ * <p>Known planets use a hand-picked tone; others hash (system, planet) into one of {@link
+ * #HASH_PALETTE_SIZE} {@code hash-*} tones. A blank planet yields {@link #UNKNOWN_CLASS}.
  */
-final class PlanetColorResolver {
+public final class PlanetColorResolver {
 
   /** CSS class applied to terminals that are not attached to any planet system. */
   static final String UNKNOWN_CLASS = "planet-unknown";
@@ -79,13 +80,23 @@ final class PlanetColorResolver {
     if (planetName == null || planetName.isBlank()) {
       return UNKNOWN_CLASS;
     }
+    return "planet-" + toneOf(starSystemName, planetName);
+  }
+
+  /**
+   * Resolves the tone of a planet, the {@code <p>} of the token {@code --krt-planet-<p>}.
+   *
+   * @param starSystemName parent star system; may be {@code null} or blank
+   * @param planetName the planet's name
+   * @return a tone such as {@code hurston} or {@code hash-3}; never blank
+   */
+  @NotNull
+  public static String toneOf(@Nullable String starSystemName, @NotNull String planetName) {
     String normalised = planetName.trim().toLowerCase(Locale.ROOT);
     String canonical = CANONICAL.get(normalised);
-    if (canonical != null) {
-      return "planet-" + canonical;
-    }
-    int index = stableHashIndex(starSystemName, normalised, HASH_PALETTE_SIZE);
-    return "planet-hash-" + index;
+    return canonical != null
+        ? canonical
+        : "hash-" + stableHashIndex(starSystemName, normalised, HASH_PALETTE_SIZE);
   }
 
   /**

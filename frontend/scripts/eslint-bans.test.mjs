@@ -182,6 +182,15 @@ await test('the modern-syntax rules report their shapes', async () => {
     }
 });
 
+await test('a domain module may import the vendored library, the kernel may not', async () => {
+    const vendored = "import { a } from '/js/vendor/three.js';\nconsole.log(a);";
+    assert.deepEqual(await rulesFor(vendored, 'bank/planted.js'), []);
+    assert.ok(
+        (await rulesFor(vendored, 'kernel/planted.js')).includes('no-restricted-imports'),
+        'the kernel is on every page and imports no library',
+    );
+});
+
 await test('a module imports only its own domain and the kernel, by absolute path', async () => {
     const own = "import { a } from '/js/bank/a.js';\nconsole.log(a);";
     const kernel = "import { a } from '/js/kernel/a.js';\nconsole.log(a);";
@@ -204,6 +213,21 @@ await test('a module imports only its own domain and the kernel, by absolute pat
         ),
         'a re-export crosses the boundary too',
     );
+});
+
+await test('only the loader of the 3D drawing uses import(), and only for that module', async () => {
+    const globe = "import('/js/starmap/starmap-globe.js');";
+    assert.deepEqual(await rulesFor(globe, 'starmap/starmap-globe-loader.js'), []);
+    for (const [code, file] of [
+        [globe, 'starmap/starmap.js'],
+        [globe, 'bank/planted.js'],
+        ["import('/js/starmap/starmap-list.js');", 'starmap/starmap-globe-loader.js'],
+        ['import(window.name);', 'starmap/starmap-globe-loader.js'],
+        [globe, 'kernel/krt-html.js'],
+    ]) {
+        const rules = await rulesFor(code, file);
+        assert.ok(rules.includes('no-restricted-syntax'), `${code} passes in ${file}`);
+    }
 });
 
 await test('a dynamic import is rejected, a classic script cannot import at all', async () => {

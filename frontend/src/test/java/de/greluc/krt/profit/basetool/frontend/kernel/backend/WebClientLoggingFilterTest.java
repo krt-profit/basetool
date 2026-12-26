@@ -121,6 +121,23 @@ class WebClientLoggingFilterTest {
   }
 
   @Test
+  void logsThePathWithoutTheQuery() {
+    server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+    WebClient wc =
+        WebClient.builder()
+            .baseUrl(server.url("/").toString())
+            .filter(filter.callLogging())
+            .build();
+
+    wc.get().uri("/api/v1/starmap/places?id={id}", "place-1").retrieve().toBodilessEntity().block();
+
+    assertThat(appender.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .anyMatch(line -> line.contains("/api/v1/starmap/places -> 200"))
+        .noneMatch(line -> line.contains("place-1"));
+  }
+
+  @Test
   void logsSlowSuccessfulCallAtInfoNotWarn() {
     LoggingProperties slowProps =
         new LoggingProperties("X-Correlation-Id", "correlationId", "userId", 2000L, 0L, false);

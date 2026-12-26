@@ -127,10 +127,8 @@ public class DashboardOrderWidgetController {
     PageResponse<RefineryOrderListDto> page =
         refineryClient.orderPage(
             false,
-            RefineryProgress.ACTIVE_STATUSES,
-            true,
-            null,
-            REFINERY_SORT,
+            new RefineryBackendClient.OrderQuery(
+                RefineryProgress.ACTIVE_STATUSES, true, null, null, REFINERY_SORT),
             0,
             options.rows(DashboardWidgetType.REFINERY_READY, rows));
     model.addAttribute("readyOrders", PageResponse.contentOf(page));

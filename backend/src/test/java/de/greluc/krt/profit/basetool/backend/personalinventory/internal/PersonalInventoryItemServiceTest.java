@@ -85,29 +85,29 @@ class PersonalInventoryItemServiceTest {
   @Test
   void listOwnShouldQueryRepositoryWithOwnerUserIdFilter() {
     Pageable pageable = PageRequest.of(0, 10);
-    when(repository.findAllByOwnerUserId(eq(OWNER), eq(pageable)))
+    when(repository.findOwnedFiltered(OWNER, null, null, pageable))
         .thenReturn(new PageImpl<>(List.of(sample(OWNER, 1L, lorville))));
 
-    Page<PersonalInventoryItemResponse> result = service.listOwn(OWNER, null, pageable);
+    Page<PersonalInventoryItemResponse> result = service.listOwn(OWNER, null, null, pageable);
 
     assertEquals(1, result.getTotalElements());
     assertEquals(lorville.getId(), result.getContent().get(0).locationId());
     assertEquals(PersonalInventoryLocationType.CITY, result.getContent().get(0).locationType());
-    verify(repository).findAllByOwnerUserId(OWNER, pageable);
     verify(repository, never()).findAll(any(Pageable.class));
   }
 
   @Test
-  void listOwnShouldDelegateToFilteredQueryWhenSearchTermIsProvided() {
+  void listOwnShouldTrimAndEscapeTheSearchAndPassThePlace() {
     Pageable pageable = PageRequest.of(0, 10);
-    when(repository.findAllByOwnerUserIdAndNameContainingIgnoreCase(
-            eq(OWNER), eq("med"), eq(pageable)))
+    UUID place = UUID.randomUUID();
+    when(repository.findOwnedFiltered(any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of()));
 
-    service.listOwn(OWNER, "  med  ", pageable);
+    service.listOwn(OWNER, "  50% med  ", place, pageable);
+    service.listOwn(OWNER, "  ", null, pageable);
 
-    verify(repository).findAllByOwnerUserIdAndNameContainingIgnoreCase(OWNER, "med", pageable);
-    verify(repository, never()).findAllByOwnerUserId(any(), any());
+    verify(repository).findOwnedFiltered(OWNER, "50\\% med", place, pageable);
+    verify(repository).findOwnedFiltered(OWNER, null, null, pageable);
   }
 
   @Test

@@ -40,7 +40,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Resolves every script, stylesheet, font and image a template links to a file of the asset trees
  * the application serves, and every script and stylesheet to a template that links it, so a moved
- * asset cannot leave a dead link or an orphaned file behind (REQ-FE-034).
+ * asset cannot leave a dead link or an orphaned file behind (REQ-FE-034). The vendored library is
+ * exempt: a view imports it on demand (ADR-0484), and {@code checkVendoredThree} holds its files.
  */
 class AssetReferenceResolutionTest {
 
@@ -48,6 +49,8 @@ class AssetReferenceResolutionTest {
   private static final int MIN_REFERENCES = 283;
 
   private static final Path RESOURCES = AssetReferences.MAIN_RESOURCES;
+
+  private static final String VENDORED = "/js/vendor/";
 
   @Test
   void everyAssetATemplateLinksExists() {
@@ -98,6 +101,7 @@ class AssetReferenceResolutionTest {
   void anAssetNoTemplateLinksIsReported(@TempDir Path root) throws IOException {
     write(root.resolve("static/js/bank/planted.js"));
     write(root.resolve("static/js/bank/unlinked.js"));
+    write(root.resolve("static/js/vendor/library.js"));
     write(root.resolve("static/css/pages/bank/unlinked.css"));
 
     assertThat(orphans(root, Set.of("/js/bank/planted.js")))
@@ -145,7 +149,7 @@ class AssetReferenceResolutionTest {
       try (Stream<Path> files = Files.walk(base)) {
         for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
           String url = "/" + tree + "/" + base.relativize(file).toString().replace('\\', '/');
-          if (!linked.contains(url)) {
+          if (!url.startsWith(VENDORED) && !linked.contains(url)) {
             orphans.add(url);
           }
         }

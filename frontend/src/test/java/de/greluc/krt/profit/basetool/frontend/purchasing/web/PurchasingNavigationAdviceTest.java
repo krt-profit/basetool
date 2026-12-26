@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.frontend.purchasing.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.QualityTierCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.LayoutContextLoader;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncLocalBus;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.supply.client.SupplyBackendClient;
@@ -75,7 +77,8 @@ class PurchasingNavigationAdviceTest {
   }
 
   private MockHttpServletRequest bodyWritingRequest() throws NoSuchMethodException {
-    PurchasingProxyController proxy = new PurchasingProxyController(purchasingClient);
+    PurchasingProxyController proxy =
+        new PurchasingProxyController(purchasingClient, mock(LiveSyncLocalBus.class));
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.setAttribute(
         HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE,

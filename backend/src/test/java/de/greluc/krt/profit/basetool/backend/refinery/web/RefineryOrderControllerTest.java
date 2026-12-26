@@ -23,9 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -42,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderCreateRequest;
+import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderFilter;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderMapper;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderPart;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderQueryService;
@@ -87,6 +86,7 @@ class RefineryOrderControllerTest {
   @InjectMocks private RefineryOrderController controller;
 
   private static final UUID CALLER_ID = UUID.randomUUID();
+  private static final UUID PLACE_ID = UUID.randomUUID();
   private static final UUID OTHER_USER_ID = UUID.randomUUID();
   private static final UUID ORDER_ID = UUID.randomUUID();
 
@@ -379,15 +379,16 @@ class RefineryOrderControllerTest {
     void getAllRefineryOrders_passesStatusesReadyQueryAndEndsAtSortToTheService() {
       List<RefineryOrderStatus> statuses =
           List.of(RefineryOrderStatus.OPEN, RefineryOrderStatus.IN_PROGRESS);
-      when(queryService.getAllRefineryOrders(eq(statuses), eq(true), eq("laranite"), any()))
+      RefineryOrderFilter filter = new RefineryOrderFilter(statuses, true, "laranite", PLACE_ID);
+      when(queryService.getAllRefineryOrders(eq(filter), any()))
           .thenReturn(new PageImpl<>(List.of()));
 
       PageResponse<RefineryOrderListDto> result =
-          controller.getAllRefineryOrders(statuses, true, "laranite", 2, 10, "endsAt,asc");
+          controller.getAllRefineryOrders(
+              statuses, true, "laranite", PLACE_ID, 2, 10, "endsAt,asc");
 
       ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-      verify(queryService)
-          .getAllRefineryOrders(eq(statuses), eq(true), eq("laranite"), pageable.capture());
+      verify(queryService).getAllRefineryOrders(eq(filter), pageable.capture());
       assertEquals(2, pageable.getValue().getPageNumber());
       assertEquals(10, pageable.getValue().getPageSize());
       assertEquals(
@@ -397,13 +398,14 @@ class RefineryOrderControllerTest {
 
     @Test
     void getAllRefineryOrders_absentReady_isFalseAndTheDefaultSortStaysStartedAt() {
-      when(queryService.getAllRefineryOrders(any(), eq(false), any(), any()))
-          .thenReturn(new PageImpl<>(List.of()));
+      when(queryService.getAllRefineryOrders(any(), any())).thenReturn(new PageImpl<>(List.of()));
 
-      controller.getAllRefineryOrders(null, null, null, null, null, null);
+      controller.getAllRefineryOrders(null, null, null, null, null, null, null);
 
       ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-      verify(queryService).getAllRefineryOrders(isNull(), eq(false), isNull(), pageable.capture());
+      verify(queryService)
+          .getAllRefineryOrders(
+              eq(new RefineryOrderFilter(null, false, null, null)), pageable.capture());
       assertEquals(
           Sort.by(Sort.Order.asc("startedAt"), Sort.Order.asc("id")),
           pageable.getValue().getSort());
@@ -411,20 +413,21 @@ class RefineryOrderControllerTest {
 
     @Test
     void getMyRefineryOrders_passesTheCallerReadyAndQueryToTheService() {
-      when(queryService.getMyRefineryOrders(eq(CALLER_ID), any(), eq(true), eq("ARC"), any()))
+      RefineryOrderFilter filter = new RefineryOrderFilter(null, true, "ARC", PLACE_ID);
+      when(queryService.getMyRefineryOrders(eq(CALLER_ID), eq(filter), any()))
           .thenReturn(new PageImpl<>(List.of()));
 
-      controller.getMyRefineryOrders(jwt, null, true, "ARC", 0, 50, "endsAt,asc");
+      controller.getMyRefineryOrders(jwt, null, true, "ARC", PLACE_ID, 0, 50, "endsAt,asc");
 
-      verify(queryService).getMyRefineryOrders(eq(CALLER_ID), isNull(), eq(true), eq("ARC"), any());
+      verify(queryService).getMyRefineryOrders(eq(CALLER_ID), eq(filter), any());
     }
 
     @Test
     void getMyRefineryOrders_unknownSortKey_isRejected() {
       assertThrows(
           IllegalArgumentException.class,
-          () -> controller.getMyRefineryOrders(jwt, null, null, null, 0, 50, "owner,asc"));
-      verify(queryService, never()).getMyRefineryOrders(any(), any(), anyBoolean(), any(), any());
+          () -> controller.getMyRefineryOrders(jwt, null, null, null, null, 0, 50, "owner,asc"));
+      verify(queryService, never()).getMyRefineryOrders(any(), any(), any());
     }
   }
 

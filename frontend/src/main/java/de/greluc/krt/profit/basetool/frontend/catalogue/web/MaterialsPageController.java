@@ -482,7 +482,8 @@ public class MaterialsPageController {
    *
    * @param id material id
    * @param model Thymeleaf model populated with {@code material}, {@code prices}, {@code
-   *     terminalRows}, {@code priceSummary} and {@code uexAge}
+   *     terminalRows}, {@code priceSummary}, {@code sellTerminals}, {@code buyTerminals} and {@code
+   *     uexAge}
    * @return the {@code material-detail} view name
    */
   @NotNull
@@ -493,8 +494,7 @@ public class MaterialsPageController {
       model.addAttribute("error", "error.material.details.load");
       model.addAttribute("material", null);
       model.addAttribute("prices", new ArrayList<>());
-      model.addAttribute("terminalRows", List.of());
-      model.addAttribute("priceSummary", MaterialTerminalPrices.summarize(List.of()));
+      addTerminalRows(model, List.of());
     }
     return "catalogue/material-detail";
   }
@@ -536,8 +536,25 @@ public class MaterialsPageController {
     model.addAttribute("prices", priceList);
     List<MaterialTerminalPrices.Row> rows =
         MaterialTerminalPrices.rows(priceList, matrixItemsOf(id), Instant.now());
+    addTerminalRows(model, rows);
+  }
+
+  /**
+   * Adds the price table, its figures and the terminals of each side of the trade.
+   *
+   * @param model the detail page model
+   * @param rows the terminal rows
+   */
+  private static void addTerminalRows(
+      @NotNull Model model, @NotNull List<MaterialTerminalPrices.Row> rows) {
     model.addAttribute("terminalRows", rows);
     model.addAttribute("priceSummary", MaterialTerminalPrices.summarize(rows));
+    model.addAttribute(
+        "sellTerminals",
+        MaterialTerminalPrices.terminalsWith(rows, MaterialTerminalPrices.Row::priceSell));
+    model.addAttribute(
+        "buyTerminals",
+        MaterialTerminalPrices.terminalsWith(rows, MaterialTerminalPrices.Row::priceBuy));
   }
 
   /**

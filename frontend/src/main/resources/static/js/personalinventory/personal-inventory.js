@@ -6,6 +6,8 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { registerDraftAdapter, setDraftKey } from '/js/kernel/krt-drafts.js';
+import { bindListFilter } from '/js/kernel/krt-list-filter.js';
+import { bindLocationFilter } from '/js/kernel/krt-location-filter.js';
 
 const SEARCH_LIMIT = 2000;
 
@@ -17,6 +19,9 @@ const LOCATION_SEARCH_SELECTOR = '#krt-pi-location-search';
 
 /** The hidden field holding the location picked in the type-ahead. */
 const LOCATION_ID_SELECTOR = '#krt-pi-location-id';
+
+/** The browser's store of the remembered list filters (REQ-UI-017). */
+const FILTER_PREF_KEY = 'personal_inventory_filter';
 
 /**
  * The entry dialog's draft part (REQ-FE-041): the typed location and the picked one. Both are
@@ -272,52 +277,19 @@ function submitDeleteForm() {
 }
 
 function wireFilterSwap() {
-    if (!document.getElementById('pi-results')) {
+    const results = $('pi-results');
+    const filterForm = /** @type {HTMLFormElement | null} */ ($('pi-filter-form'));
+    if (!results || !filterForm) {
         return;
     }
     krtFetch.bindSwap({ container: '#pi-results', history: true });
-    /** @type {number | null} */
-    let timer = null;
-    /**
-     * Re-swaps the results from a filter form's current values.
-     *
-     * @param {HTMLFormElement | null} formEl the filter form
-     */
-    function swapFromForm(formEl) {
-        if (!formEl) {
-            return;
-        }
-        const params = new URLSearchParams(
-            /** @type {Record<string, string>} */ (/** @type {unknown} */ (new FormData(formEl))),
-        ).toString();
-        const url = formEl.getAttribute('action') + (params ? `?${params}` : '');
-        krtFetch.swap({ url, container: '#pi-results', history: true });
-    }
-    document.addEventListener('submit', (e) => {
-        const target = /** @type {HTMLFormElement} */ (e.target);
-        if (!target.classList || !target.classList.contains('krt-pi-filter')) {
-            return;
-        }
-        e.preventDefault();
-        if (timer) {
-            clearTimeout(timer);
-            timer = null;
-        }
-        swapFromForm(target);
-    });
-    document.addEventListener('input', (e) => {
-        const t = /** @type {HTMLInputElement} */ (e.target);
-        if (!t.matches || !t.matches('form.krt-pi-filter input[type="search"]')) {
-            return;
-        }
-        const formEl = t.form;
-        if (timer) {
-            clearTimeout(timer);
-        }
-        timer = setTimeout(() => {
-            timer = null;
-            swapFromForm(formEl);
-        }, 300);
+    bindLocationFilter(filterForm, results);
+    bindListFilter({
+        form: filterForm,
+        results,
+        searchId: 'krt-pi-q',
+        listPath: filterForm.getAttribute('action') || window.location.pathname,
+        remember: { key: FILTER_PREF_KEY, names: ['locationId'] },
     });
     document.addEventListener('krt:swapped', (e) => {
         const c = e.detail && e.detail.container;

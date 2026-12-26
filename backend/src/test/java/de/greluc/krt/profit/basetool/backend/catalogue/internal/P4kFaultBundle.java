@@ -29,6 +29,7 @@ import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -36,8 +37,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Faults one import tries at once: they change different parts, may do the same and were not taken
- * for one another before. Those that must not remove a row leave the same parts of the catalogue
- * incomplete, because the import removes nothing of such a part.
+ * for one another before. Unless they may change any row, they leave the same parts of the
+ * catalogue incomplete, because the import writes little of such a part and nobody sees what
+ * another fault does there.
  */
 final class P4kFaultBundle {
 
@@ -49,6 +51,9 @@ final class P4kFaultBundle {
 
   /** The characters a path goes on with into a part of what it leads to. */
   private static final String STEPS = "./[=";
+
+  /** The number of a record, by which the rows of other datasets name it. */
+  private static final Pattern RECORD_NUMBER = Pattern.compile(".*[rR]ecordIndex(\\W.*)?");
 
   /** Which faults must not be tried together. */
   private final P4kFaultDoubts doubts;
@@ -145,18 +150,20 @@ final class P4kFaultBundle {
     Candidate first = members.getFirst();
     Case one = candidate.fault();
     return one.effect() != first.fault().effect() && !(one.keeps() && first.fault().keeps())
-        || mayLoseUnseen(one) && !candidate.narrowed().equals(first.narrowed())
+        || one.effect() != Effect.MAY_RENAME && !candidate.narrowed().equals(first.narrowed())
         || !Collections.disjoint(one.owners(), one.hidesRecord() ? owners : hidden)
+        || P4kFaultVerdict.standsAlone(one)
+        || P4kFaultVerdict.standsAlone(first.fault())
         || candidate.paths().stream().anyMatch(this::overlaps)
-        || members.stream().anyMatch(member -> doubts.isBetween(member.fault(), one));
+        || members.stream()
+            .map(Candidate::fault)
+            .anyMatch(member -> doubts.isBetween(member, one) || linksRows(member, one));
   }
 
-  /**
-   * Whether a fault must not remove a row, which nobody sees when another one leaves the row's part
-   * of the catalogue incomplete.
-   */
-  private static boolean mayLoseUnseen(@NotNull Case one) {
-    return one.keeps() || one.effect() == Effect.MAY_BE_UNKNOWN;
+  /** Whether two faults give two rows the same record number, so that one names the other. */
+  private static boolean linksRows(@NotNull Case one, @NotNull Case other) {
+    return Stream.of(one, other).allMatch(it -> RECORD_NUMBER.matcher(it.place()).matches())
+        && !Collections.disjoint(one.fault().states(), other.fault().states());
   }
 
   /** Whether a path is one of the bundle's, leads into one or has one lead into it. */

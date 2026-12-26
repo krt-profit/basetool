@@ -208,6 +208,7 @@ public class HangarUnitOverviewService {
                     ship ->
                         new SquadronShipDetailDto(
                             ship.getOwner().getEffectiveName(),
+                            ship.getLocation() != null ? ship.getLocation().getId() : null,
                             ship.getLocation() != null ? ship.getLocation().getName() : null,
                             ship.isFitted(),
                             relocationPending.contains(ship.getId()),

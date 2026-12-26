@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -35,6 +37,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShopTerminalLinkRe
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShopTerminalOptionDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.List;
 import java.util.Locale;
@@ -219,6 +222,7 @@ class AdminShopsControllerMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.manual").value(true))
         .andExpect(jsonPath("$.terminalName").value("Cubby Blast - Area 18"));
+    verify(backendApiClient).evict(CacheDomain.STARMAP);
     mockMvc
         .perform(
             post("/admin/shops/" + SHOP + "/terminal-link")
@@ -229,5 +233,6 @@ class AdminShopsControllerMvcTest {
                         + TERMINAL
                         + "\",\"expectedManual\":true}"))
         .andExpect(status().isConflict());
+    verify(backendApiClient).evict(any(CacheDomain[].class));
   }
 }

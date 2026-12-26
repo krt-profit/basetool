@@ -24,6 +24,16 @@ const capabilities = {
     pageFocus: /data-focus-id|krt-focus-target/,
 };
 
+// A page asks for these with <capability>=true; they are absent by default.
+const optInCapabilities = {
+    pageStarmap: /#krt-map-|class="[^"]*\bmap-(?:page|symbol|body|marker)\b/,
+};
+
+/** Tells whether a page uses an opt-in capability exactly when it asks for it. */
+function asksForWhatItUses(source, contents, capability) {
+    return source.includes(`${capability}=true`) === optInCapabilities[capability].test(contents);
+}
+
 // A module can load controller-rendered fragments absent from its page markup.
 const fetchedFragments = new Map([
     [
@@ -123,6 +133,11 @@ assert.ok(
     ),
 );
 
+const mapUse = '<use href="#krt-map-station"/>';
+assert.ok(asksForWhatItUses('page(pageStarmap=true)', mapUse, 'pageStarmap'));
+assert.ok(!asksForWhatItUses('page()', mapUse, 'pageStarmap'));
+assert.ok(!asksForWhatItUses('page(pageStarmap=true)', '<p></p>', 'pageStarmap'));
+
 let checked = 0;
 for (const filename of filesBelow(templates).filter((file) => file.endsWith('.html'))) {
     const source = readFileSync(filename, 'utf8');
@@ -137,6 +152,12 @@ for (const filename of filesBelow(templates).filter((file) => file.endsWith('.ht
                 `${view} disables ${capability} used by its fragments or modules`,
             );
         }
+    }
+    for (const capability of Object.keys(optInCapabilities)) {
+        assert.ok(
+            asksForWhatItUses(source, contents, capability),
+            `${view} must set ${capability}=true exactly when it uses it`,
+        );
     }
     checked += 1;
 }

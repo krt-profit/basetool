@@ -127,6 +127,8 @@ an IDE sync, which `--write-verification-metadata` does not perform.
 
 ## Amendment 2 (2026-12-24) — CI enforces the signature of the JDK it downloads
 
+> Replaced by Amendment 3.
+
 Decision 2 leaves out PGP signatures for what Gradle resolves. The JDK is not among it:
 `actions/setup-java` downloads it before Gradle starts, takes the newest release of the major
 version and compares it with a checksum from the same Adoptium API that names the download. No
@@ -139,8 +141,25 @@ the runner's tool cache would be installed unchecked. `check_setup_java_signatur
 inputs in place (REQ-OPS-034). The key is the one the pinned action bundles, which avoids the
 keyserver that decision 2 rejects. The cost is accepted: every job downloads the JDK, and a change of
 Adoptium's key stops every job that sets up Java until the pin or the key has moved
-([`dependency-pins.md`](../dependency-pins.md#when-adoptium-changes-its-signing-key)).
+([`dependency-pins.md`](../dependency-pins.md#moving-the-jdk-of-ci)).
 
 Two limits remain. The signature protects only as long as Adoptium's private key does. And it proves
 that Adoptium's key signed the file, not which release the file is: an altered API answer could
 still offer an older, genuinely signed JDK.
+
+## Amendment 3 (2026-12-26) — CI installs one JDK archive, pinned by SHA-256
+
+This replaces Amendment 2. Bot accounts of Adoptium's build and release automation were taken over
+on 2026-12-24, and Adoptium has not said whether the key that signs the archives was read. That is
+the first limit Amendment 2 names: a signature proves nothing once the key may be out. CI would also
+have taken any newer release the API named, without a commit. The provider JAR of a release is
+compiled with this JDK, so the exposure is not limited to test runs.
+
+CI therefore treats the JDK like every other tool outside Gradle: `setup-jdk` names one release and
+the SHA-256 of its archive, downloads it from the GitHub release and hands the checked file to
+`actions/setup-java`. It is the only place that uses that action (REQ-OPS-034,
+`check_setup_java_pin.py`). The committed hash covers what the signature did and an exchanged file
+as well; the signature is checked once, by hand, when the pin moves.
+
+The cost: Dependabot does not see the pin, so an update of the JDK is a commit by hand, together
+with the `eclipse-temurin` images ([`dependency-pins.md`](../dependency-pins.md#moving-the-jdk-of-ci)).

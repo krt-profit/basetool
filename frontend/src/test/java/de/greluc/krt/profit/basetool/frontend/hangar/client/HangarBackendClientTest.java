@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipTypeOptionDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -53,6 +54,8 @@ import org.springframework.core.io.Resource;
  * and body the hangar controllers sent before the client existed.
  */
 class HangarBackendClientTest {
+
+  private static final UUID PLACE = UUID.fromString("5a1c1f5e-0d3a-4a34-9d6e-3f1f0a4d2b11");
 
   private static final UUID SHIP = UUID.fromString("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
   private static final UUID SHIP_TYPE = UUID.fromString("1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e");
@@ -86,8 +89,23 @@ class HangarBackendClientTest {
     backend.close();
   }
 
+  /** The places of the location filter are read under the same hide marks as the list. */
+  @Test
+  void myShipLocations_readsThePlacesUnderTheListsVisibility() {
+    backend.answerJson("[{\"id\":\"" + PLACE + "\",\"name\":\"Orison\"}]");
+    backend.answerJson("[]");
+
+    assertThat(client.myShipLocations(null))
+        .containsExactly(new LocationReferenceDto(PLACE, "Orison"));
+    assertThat(client.myShipLocations(LoanerVisibility.ALL)).isEmpty();
+
+    backend.expect("GET", "/api/v1/hangar/my-ships/locations");
+    backend.expect("GET", "/api/v1/hangar/my-ships/locations?visibility=ALL");
+  }
+
   @Test
   void pageReadsCarryPagingFittedAndAnEncodedSearch() {
+    backend.answerJson(EMPTY_PAGE);
     backend.answerJson(EMPTY_PAGE);
     backend.answerJson(EMPTY_PAGE);
     backend.answerJson(EMPTY_PAGE);
@@ -103,6 +121,7 @@ class HangarBackendClientTest {
             .withKind(HangarEntryKind.LOANER)
             .withSearch("Cutlass & Co"));
     client.myShips(0, 1, ShipListQuery.ALL.withSearch(" "));
+    client.myShips(0, 1, ShipListQuery.ALL.withLocationId(PLACE));
     client.squadronOverview(1, 10, "Cutlass & Co");
     client.squadronOverview(0, 1, null);
     assertThat(client.homeLocations()).isEmpty();
@@ -112,6 +131,7 @@ class HangarBackendClientTest {
         "GET",
         "/api/v1/hangar/my-ships?page=2&size=50&fitted=false&kind=LOANER&search=Cutlass%20%26%20Co");
     backend.expect("GET", "/api/v1/hangar/my-ships?page=0&size=1");
+    backend.expect("GET", "/api/v1/hangar/my-ships?page=0&size=1&locationId=" + PLACE);
     backend.expect(
         "GET", "/api/v1/hangar/squadron-overview?page=1&size=10&search=Cutlass%20%26%20Co");
     backend.expect("GET", "/api/v1/hangar/squadron-overview?page=0&size=1");

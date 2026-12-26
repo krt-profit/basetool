@@ -49,7 +49,10 @@ public enum QuickAccessSearchKind {
   SHIP("ship", "swap"),
 
   /** Job orders by their number, opening the order. */
-  JOB_ORDER("job_order", "clipboard-check", 1);
+  JOB_ORDER("job_order", "clipboard-check", 1),
+
+  /** Places of the starmap, opening the map at the place. */
+  PLACE("place", "starmap");
 
   private static final int DEFAULT_MIN_TERM_LENGTH = 2;
 

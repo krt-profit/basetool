@@ -1,0 +1,216 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .starmap-main,
+    body:has(.mobile-tabbar) .starmap-main {
+        max-width: none;
+        padding: 0 0 calc(var(--krt-footer-height, 0px) + var(--krt-tabbar-height));
+    }
+    .map-top__row:has(> .map-filter) {
+        position: relative;
+        align-self: stretch;
+    }
+    .map-filter {
+        position: static;
+    }
+    .map-filter > .map-menu__panel {
+        width: min(34rem, 100%);
+    }
+    .map-filter__good {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+    }
+    .map-filter__good > .form-group {
+        flex: 1 1 14rem;
+        margin: 0;
+    }
+    .map-filter__foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2);
+        margin-top: var(--space-4);
+    }
+    .map-page__panel > .tab-nav {
+        padding-inline: var(--space-1);
+    }
+    .map-page__panel > .tab-nav .tab {
+        padding-inline: var(--space-2);
+    }
+    .measure {
+        flex: none;
+        max-height: 60%;
+        overflow-y: auto;
+        border-bottom: var(--border-hairline);
+    }
+    .measure__fields {
+        display: grid;
+        gap: var(--space-2);
+        padding: var(--space-1) var(--space-3);
+    }
+    .measure__fields .form-group {
+        margin: 0;
+    }
+    .measure__fields .form-group > label {
+        display: block;
+    }
+    .measure__fields .form-group > select {
+        box-sizing: border-box;
+        width: 100%;
+        text-overflow: ellipsis;
+    }
+    .measure .route-stop {
+        padding-inline: var(--space-3);
+    }
+    .measure .route-leg {
+        margin-left: calc(var(--space-3) + 12px);
+    }
+    .measure__fields .measure__note {
+        padding: 0;
+    }
+    .measure__note,
+    .measure__total {
+        margin: 0;
+        padding: var(--space-1) var(--space-3);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .measure__total {
+        color: var(--color-text-strong);
+        font-weight: var(--fw-bold);
+        font-variant-numeric: tabular-nums;
+    }
+    .measure__remove {
+        grid-column: 2;
+        justify-self: start;
+        margin-top: var(--space-1);
+    }
+    .measure__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        padding: var(--space-2) var(--space-3) var(--space-3);
+    }
+    .measure__actions:has(+ .measure__actions) {
+        padding-bottom: 0;
+    }
+    .place-head__top > .place-head__measure {
+        display: none;
+    }
+    @container map-page (width >= 768px) {
+        .measure {
+            --fade-start: 0px;
+            --fade-end: 0px;
+
+            scroll-padding-block: var(--space-8);
+        }
+        .measure.is-clipped-start {
+            --fade-start: var(--space-8);
+        }
+        .measure.is-clipped-end {
+            --fade-end: var(--space-8);
+        }
+        .measure:is(.is-clipped-start, .is-clipped-end):not(:has([aria-expanded='true'])) {
+            mask-image: linear-gradient(
+                to bottom,
+                transparent,
+                var(--color-white) var(--fade-start),
+                var(--color-white) calc(100% - var(--fade-end)),
+                transparent
+            );
+        }
+    }
+    @container map-page (width < 768px) {
+        .place-head__top > .place-head__measure {
+            display: inline-flex;
+        }
+        .place-head__actions {
+            display: none;
+        }
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) {
+            --first-way-height: 13rem;
+
+            max-height: max(
+                100% - 2 * var(--touch-target),
+                min(100% - var(--touch-target), var(--first-way-height))
+            );
+            scroll-padding-bottom: calc(
+                2 * var(--touch-target) + 2 * var(--space-2) + var(--space-3)
+            );
+        }
+        .map-page__panel[data-sheet='half'][data-searching='true'] > .measure {
+            display: none;
+        }
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) > .place-list__title {
+            display: none;
+        }
+        .map-page__panel[data-sheet='half'] .measure__actions--chain {
+            position: sticky;
+            bottom: 0;
+            background-color: var(--surface-panel);
+        }
+        .map-page__panel[data-sheet='half']:not([data-searching='true'])
+            > .measure:has(.route-list)
+            ~ .map-page__head {
+            display: none;
+        }
+    }
+    .place-note:not(:empty) {
+        padding: var(--space-2) var(--space-3);
+    }
+    .place-facts {
+        margin: 0;
+        padding: var(--space-1) var(--space-3) var(--space-3);
+    }
+    .place-list__fact,
+    .place-list__fact:hover {
+        background: transparent;
+        cursor: default;
+    }
+    .place-facts.stock-title {
+        padding-block: var(--space-1) 0;
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .stock-title a {
+        display: inline-block;
+        padding-block: var(--space-2);
+    }
+    .shop-head {
+        display: grid;
+        gap: var(--space-2);
+        justify-items: start;
+        padding-top: var(--space-3);
+    }
+    .shop-head__title,
+    .shop-head__meta {
+        margin: 0;
+        font-size: var(--fs-sm);
+        overflow-wrap: anywhere;
+    }
+    .shop-head__meta {
+        color: var(--color-gray-2-text);
+    }
+    .shop-head > .toolbar__search {
+        width: 100%;
+    }
+    .place-list__price {
+        display: block;
+    }
+    .place-facts__text {
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+    .place-facts__origins > summary {
+        padding-block: calc((var(--touch-target) - 1lh) / 2);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+        cursor: pointer;
+    }
+    .place-facts__origins > summary:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+}

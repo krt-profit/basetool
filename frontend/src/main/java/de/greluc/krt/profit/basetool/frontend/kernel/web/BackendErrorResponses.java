@@ -25,11 +25,12 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationReq
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.SessionGateRefusalException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -103,10 +104,10 @@ public final class BackendErrorResponses {
   /**
    * Runs a backend call from a proxy whose callers read the HTTP status (a {@code fetch} that tests
    * {@code response.ok}, a download link): a {@link BackendServiceException} is rethrown as a
-   * {@link ResponseStatusException} with the backend's status, so the global handler answers with
-   * that status for JSON and HTML callers alike. A session gate's refusal outside a gate's own
-   * page, a {@link ReauthenticationRequiredException} and every other exception propagate
-   * unchanged.
+   * {@link ResponseStatusException} with the backend's status and {@code Retry-After}, so the
+   * global handler answers with that status for JSON and HTML callers alike. A session gate's
+   * refusal outside a gate's own page, a {@link ReauthenticationRequiredException} and every other
+   * exception propagate unchanged.
    *
    * @param call the backend call, normally through {@code BackendApiClient#execute}
    * @param <T> the call's result type
@@ -120,8 +121,7 @@ public final class BackendErrorResponses {
       return call.get();
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
-      throw new ResponseStatusException(
-          HttpStatusCode.valueOf(e.getStatusCode()), "The backend request failed.", e);
+      throw new RelayedStatusException(e);
     }
   }
 
@@ -171,6 +171,8 @@ public final class BackendErrorResponses {
       body.putAll(problemProperties(e, properties));
     }
     return ResponseEntity.status(e.getStatusCode())
+        .headers(
+            headers -> retryAfter(e).ifPresent(wait -> headers.set(HttpHeaders.RETRY_AFTER, wait)))
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(body);
   }
@@ -187,6 +189,19 @@ public final class BackendErrorResponses {
   public static ResponseEntity<Object> propagateBackendError(
       @NotNull WebClientResponseException e) {
     return propagateBackendError(BackendErrorMapper.parseProblem(e));
+  }
+
+  /**
+   * Reads after what time the backend takes the next request.
+   *
+   * @param e the backend failure
+   * @return the value of its {@code Retry-After}, empty when the backend named none
+   */
+  @NotNull
+  private static Optional<String> retryAfter(@NotNull BackendServiceException e) {
+    return e.getCause() instanceof WebClientResponseException response
+        ? Optional.ofNullable(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER))
+        : Optional.empty();
   }
 
   /**

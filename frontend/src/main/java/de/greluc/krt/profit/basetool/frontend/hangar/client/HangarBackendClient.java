@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewD
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import java.util.ArrayList;
@@ -98,6 +99,9 @@ public class HangarBackendClient {
   private static final ParameterizedTypeReference<List<LocationDto>> LOCATION_LIST =
       new ParameterizedTypeReference<List<LocationDto>>() {};
 
+  private static final ParameterizedTypeReference<List<LocationReferenceDto>>
+      LOCATION_REFERENCE_LIST = new ParameterizedTypeReference<List<LocationReferenceDto>>() {};
+
   private static final ParameterizedTypeReference<List<OrgUnitMembershipOptionDto>>
       MEMBERSHIP_OPTION_LIST =
           new ParameterizedTypeReference<List<OrgUnitMembershipOptionDto>>() {};
@@ -107,8 +111,8 @@ public class HangarBackendClient {
 
   /**
    * Reads one page of the caller's ships and loaners under the query's fitted state, origin, kind
-   * of entry, hide marks and search term (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042,
-   * REQ-HANGAR-044).
+   * of entry, hide marks, storage place and search term (REQ-HANGAR-002, REQ-HANGAR-017,
+   * REQ-HANGAR-042, REQ-HANGAR-044, REQ-HANGAR-045).
    *
    * @param page zero-based page index
    * @param size page size
@@ -128,7 +132,26 @@ public class HangarBackendClient {
       uri.queryParam("origin", query.origin().name());
     }
     addKindAndVisibility(uri, query.kind(), query.visibility());
+    if (query.locationId() != null) {
+      uri.queryParam("locationId", query.locationId());
+    }
     return withSearch(uri, query.search(), SHIP_PAGE);
+  }
+
+  /**
+   * Reads the storage places the caller's ships and loaners lie at (REQ-HANGAR-045).
+   *
+   * @param visibility which entries the hide marks let through, or {@code null} for the own ships
+   *     and the shown loaners
+   * @return each place once, by name
+   */
+  @NotNull
+  public List<LocationReferenceDto> myShipLocations(@Nullable LoanerVisibility visibility) {
+    UriComponentsBuilder uri = UriComponentsBuilder.fromPath("/api/v1/hangar/my-ships/locations");
+    addKindAndVisibility(uri, null, visibility);
+    List<LocationReferenceDto> places =
+        backendApiClient.get(uri.toUriString(), LOCATION_REFERENCE_LIST);
+    return places != null ? places : List.of();
   }
 
   /**

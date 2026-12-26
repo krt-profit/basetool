@@ -54,14 +54,30 @@ final class CssRules {
   record Rule(@NotNull String selector, @NotNull String body) {
 
     /**
-     * Splits the selector list into its comma-separated selectors.
+     * Splits the selector list into its comma-separated selectors. A comma inside parentheses, as
+     * in {@code :is(a, b)}, separates nothing.
      *
      * @return the selectors in source order, with single spaces
      */
     @NotNull
     @Unmodifiable
     List<String> entries() {
-      return List.of(selector.split("\\s*,\\s*"));
+      List<String> entries = new ArrayList<>();
+      int depth = 0;
+      int start = 0;
+      for (int at = 0; at < selector.length(); at++) {
+        char sign = selector.charAt(at);
+        if (sign == '(') {
+          depth++;
+        } else if (sign == ')') {
+          depth--;
+        } else if (sign == ',' && depth == 0) {
+          entries.add(selector.substring(start, at).strip());
+          start = at + 1;
+        }
+      }
+      entries.add(selector.substring(start).strip());
+      return List.copyOf(entries);
     }
 
     /**

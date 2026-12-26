@@ -282,6 +282,7 @@ public class LocationService {
           locationDto.name(),
           null,
           changed.toDetails());
+      adminLiveSync.starmapChanged();
     }
     location.setName(locationDto.name());
     location.setDescription(locationDto.description());

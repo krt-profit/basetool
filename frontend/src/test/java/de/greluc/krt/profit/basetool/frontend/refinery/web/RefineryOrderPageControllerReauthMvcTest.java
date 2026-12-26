@@ -68,8 +68,7 @@ class RefineryOrderPageControllerReauthMvcTest {
 
   @Test
   void anExpiredSessionOnTheOrderListRedirectsToLogin() throws Exception {
-    when(client.orderPage(anyBoolean(), any(), anyBoolean(), any(), any(), anyInt(), anyInt()))
-        .thenThrow(expiredSession());
+    when(client.orderPage(anyBoolean(), any(), anyInt(), anyInt())).thenThrow(expiredSession());
 
     mockMvc.perform(get("/refinery-orders")).andExpect(redirectsToLogin());
   }

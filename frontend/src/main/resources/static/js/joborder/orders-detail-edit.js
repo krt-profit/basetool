@@ -37,7 +37,6 @@ import {
 import { krtScuInput } from '/js/kernel/scu-decimal-input.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtEnhanceComboboxes } from '/js/kernel/krt-searchable-select.js';
 import { krtFocusNewRow } from '/js/kernel/krt-row-focus.js';
 import { joborderHooks } from '/js/joborder/joborder-hooks.js';
@@ -133,7 +132,6 @@ function initHandoverForms() {
                     _swapOrderSection(orderId, 'item-handover-lines', 'item-handover-lines');
                     _swapOrderSection(orderId, 'order-header-results', 'header');
                     _swapOrderSection(orderId, 'order-kpi-results', 'kpi');
-                    krtPageSections.publish('inventory', ['stock']);
                     if (order && (order.status === 'COMPLETED' || order.status === 'REJECTED')) {
                         joborderHooks.refreshOrderSection?.([
                             'participations',

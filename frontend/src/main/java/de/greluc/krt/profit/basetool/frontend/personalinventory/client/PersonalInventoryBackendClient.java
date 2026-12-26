@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.personalinventory.client;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemDto;
@@ -55,6 +56,9 @@ public class PersonalInventoryBackendClient {
   private static final ParameterizedTypeReference<List<PersonalInventoryLocationOption>>
       LOCATION_LIST = new ParameterizedTypeReference<>() {};
 
+  private static final ParameterizedTypeReference<List<LocationReferenceDto>> ITEM_LOCATIONS =
+      new ParameterizedTypeReference<>() {};
+
   private static final ParameterizedTypeReference<PageResponse<PersonalInventoryItemDto>>
       ITEM_PAGE = new ParameterizedTypeReference<>() {};
 
@@ -76,6 +80,18 @@ public class PersonalInventoryBackendClient {
       @Nullable Integer page, int size, @Nullable String sort, @Nullable String q) {}
 
   /**
+   * Reads the storage places the caller's items name (REQ-INV-076).
+   *
+   * @return each place once, by name
+   */
+  @NotNull
+  public List<LocationReferenceDto> itemLocations() {
+    List<LocationReferenceDto> places =
+        backendApiClient.get("/api/v1/personal-inventory/item-locations", ITEM_LOCATIONS);
+    return places != null ? places : List.of();
+  }
+
+  /**
    * Reads a one-element page of the caller's owned blueprints, whose total feeds the „Blueprints"
    * tab count.
    *
@@ -90,10 +106,13 @@ public class PersonalInventoryBackendClient {
    * Reads one page of the caller's items.
    *
    * @param query the page, sort and filter
+   * @param locationId the storage place the items lie at, or {@code null} for every place
+   *     (REQ-INV-076)
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
-  public PageResponse<PersonalInventoryItemDto> itemPage(@NotNull ItemQuery query) {
+  public PageResponse<PersonalInventoryItemDto> itemPage(
+      @NotNull ItemQuery query, @Nullable UUID locationId) {
     StringBuilder uri = new StringBuilder("/api/v1/personal-inventory?");
     List<Object> variables = new ArrayList<>();
     if (query.page() != null) {
@@ -110,6 +129,10 @@ public class PersonalInventoryBackendClient {
     if (q != null && !q.isBlank()) {
       uri.append("&q={q}");
       variables.add(q);
+    }
+    if (locationId != null) {
+      uri.append("&locationId={locationId}");
+      variables.add(locationId);
     }
     return backendApiClient.get(uri.toString(), ITEM_PAGE, variables.toArray());
   }

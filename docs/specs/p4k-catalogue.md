@@ -202,7 +202,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   as it is, and the report names the first such field once. A facility that does not tell its kind may be
   the cargo grid of its owner and keeps the stored one. A port that lacks a field does the same;
   only `mountFlags` and `visibility` may be missing (REQ-P4K-040). The fuel capacities worked out from
-  such a loadout stay as well.
+  such a loadout stay as well. The one stored value that does not stay is the name of an object's
+  jurisdiction once the object has another (REQ-P4K-034).
 - **The RSI store data follow the same rule.** A slug, a store name or a production status nobody can
   read keeps the stored one and is reported, an `rsiId` is a whole number above zero, and an entry
   without one binds no ship and creates none. A store slug whose `retired` cannot be read counts as
@@ -3585,8 +3586,8 @@ nobody's).
 The `starmapObjects` kind is imported into `starmap_object`: unique P4K GUID, `type`, a parent
 foreign key (`parentGuid`), `position` (metres, in the star system's frame), `system`,
 `hideInStarmap`, `name` and `name_de`, and for the starmap (REQ-MAP-010, REQ-MAP-016) its `navIcon`,
-`amenities`, `affiliation`, `jurisdiction` and description in both languages, the last a game text
-(REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
+`amenities`, `affiliation`, `jurisdiction` with its name, and description, both texts in both
+languages and the description a game text (REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
 POIs without UEX). A P4K-only object never becomes a trade or storage place by itself. A vanished
 object follows the sweep (REQ-P4K-011) unless its storage place moves to a new GUID (REQ-P4K-116); a
 UEX row linked to it stays usable.
@@ -3595,8 +3596,12 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
-- [ ] An APPLY stores the `navIcon` of an object and the name of its jurisdiction, and a changed one
-  is a `CHANGED` row. *The reduced catalogue of p4kx 0.5.6 holds neither.*
+- [x] An APPLY stores the `navIcon` of an object, and a changed one is a `CHANGED` row, in a PREVIEW
+  as in the APPLY.
+- [x] An APPLY stores the name of an object's jurisdiction in English and German, and a changed one is
+  a `CHANGED` row. A name the catalogue does not give keeps the stored one while the object keeps its
+  jurisdiction, and clears it once the object has another. One it cannot read is reported in both
+  cases.
 - [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
   jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
   row.
@@ -3614,14 +3619,19 @@ For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radi
 (`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
 (REQ-P4K-085), a value of the type the stricter one of the value and the link.
 
-For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
+For the starmap (REQ-MAP-003, REQ-MAP-010, REQ-MAP-016) an object stores:
 
+- `nav_icon`, the game's navigation icon as the archive writes it (`navIcon`, e.g. `LandingZone`);
 - `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
   repeats included. An object without any holds an empty list; when a link leads to no name, the
   stored list stays without its attestation;
 - `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
   `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
   the faction's name from UEX (REQ-MAP-016);
+- `jurisdiction_name` and `jurisdiction_name_de`, the public name of the linked jurisdiction in
+  `definitions.jurisdictions`. It is an id of `texts.publicNames`, so no game text (REQ-P4K-033). A
+  jurisdiction without a German name leaves the German column empty. A link to a jurisdiction the
+  catalogue lists no row for, such as one of a derived type, states no name;
 - `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
 - `description` and `description_de`, game texts like the name.
 
@@ -3640,9 +3650,15 @@ for all these facts, the position, the parent and the storage registration (REQ-
 
 - a fact the source leaves out (`absent`, `null`) clears the column;
 - a fact the catalogue cannot read (REQ-P4K-003), a position with an unreadable coordinate included,
-  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row;
+  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row. Each column reports for
+  itself: a jurisdiction's name that cannot be read is one row in English and one in German, while a link
+  to a jurisdiction that cannot be read is one row, for the link;
 - a fact the catalogue does not tell about, such as the type of an object that names one the export
   does not list, keeps the stored value without its attestation.
+
+The name of a jurisdiction is the exception: once the object has another jurisdiction, a name the
+catalogue does not give is cleared, because the stored one belongs to the old record. One it cannot read
+is reported all the same.
 
 The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
 leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
@@ -3653,8 +3669,8 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
 **Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
  `GameTextClassificationTest` ·
 **Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
-`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kSourced`, `P4kGap`, `JumpTunnelSize`,
-`StarmapObject` (V352, V546, V550, V551, V553) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kReducedJurisdictions`, `P4kSourced`,
+`P4kGap`, `JumpTunnelSize`, `StarmapObject` (V352, V546, V550, V551, V553, V572, V573) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 
@@ -4369,15 +4385,23 @@ the space station that link to B; one that stays with A is without a storage pla
 `starmap_object.surface_type` holds how the starmap draws a planet or moon shown large
 (REQ-MAP-029): rock, ice, desert, gas, city, temperate or volcanic. A body without one is drawn as
 rock; an object that is no planet or moon has none. An admin sets it on `/admin/starmap` with the
-object's version. The import never writes it, so it survives every APPLY. A change is an audit event
-(REQ-P4K-046) and announces the rooms `catalogue-admin` and `catalogue`. A migration sets the first
-values of the planets and moons from a list the owner approves.
+object's version, or clears it. The import never writes it, so it survives every APPLY; only an object
+the game turns into something else than a planet or moon loses it. A change is an audit event
+(REQ-P4K-046) and announces the rooms `catalogue-admin` and `catalogue`. A migration (`V571`) sets the
+first values of the 29 planets and moons the owner approved, keyed by their P4K GUIDs.
+
+The change goes to `PUT /api/v1/catalog/admin/starmap/objects/{id}/surface-type`; any other object
+answers `400`. When a storage place moves to another object (REQ-P4K-116, REQ-P4K-117), the type goes
+with the object of the game.
 
 **Acceptance**
 
-- [ ] A set type survives the next APPLY; a stale version answers `409`.
-- [ ] A type on a station is refused by the database.
-- [ ] Every planet and moon of the approved list has its type after the migration.
+- [x] A set type survives the next APPLY; a stale version answers `409`.
+- [x] A type on a station is refused by the database.
+- [x] Every planet and moon of the approved list has its type after the migration.
+
+**Enforced by:** `StarmapSurfaceTypeTest`, `V571StarmapSurfaceTypeMigrationTest`,
+`AdminStarmapControllerMvcTest`, `frontend/scripts/catalogue-admin.test.mjs`
 
 **Issues:** #4357
 
@@ -4426,8 +4450,8 @@ survives re-imports and is an audit event (REQ-P4K-046).
 - [x] An object in a linked live system with a position and `hideInStarmap` `false` is visible; the
   same object with `hideInStarmap` `null` or `true`, or without a position, is hidden.
 - [x] An admin override to visible survives the next APPLY.
-- [ ] An override, a link and a storage-place change announce the room `catalogue` beside
-  `catalogue-admin` (REQ-MAP-014).
+- [x] An override, a link and a storage-place change announce the room `catalogue` beside
+  `catalogue-admin` (REQ-MAP-014). *`CatalogueAdminLiveSyncTest`, `LocationServiceTest`.*
 
 The object's `system` is the folder of its star system (`stanton`); it is linked to the UEX star
 system whose normalised name equals it. An object the sweep stamped or an admin hid through a review
@@ -4438,7 +4462,9 @@ The admin page `/admin/starmap` lists the objects with their visibility and the 
 links. It names each P4K fact of an object, on a phone also the visibility, the setting, the system and the
 linked object, which carry their column's label there, and every action and setting of a row is reachable on
 every device class without scrolling the list sideways. A peer admin's link, visibility or storage-place change and an APPLY reload both lists in
-place through the `catalogue-admin` room's `starmap` section (REQ-FE-010). Every list read of the admin
+place through the `catalogue-admin` room's `starmap` section (REQ-FE-010), and each announces the
+`catalogue` room's `starmap` section for the open starmaps, as a UEX sync does. A dismissed
+storage-place proposal stays with the admins. Every list read of the admin
 starmap, shops and P4K import pages names its render target (`catalogue-link-admin.js`,
 `readJson`): a later read of the target aborts the earlier one through the `krtFetch` supersede
 key, and an answer that still arrives after it is dropped (REQ-FE-013). A link change refused as
@@ -4764,11 +4790,12 @@ The rows are `shop_item` (V354); `shop.inventory` is `null` exactly while the li
 replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; a list the
 source leaves out leaves none, and one that cannot be read keeps the rows and `inventory` without
 their origins (REQ-P4K-003). Removing more rows than the mass guard allows needs the admin's box
-(REQ-P4K-012), and the rows of a shop the catalogue does not list lose their origins (REQ-P4K-085). `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
-neither stamped nor hidden and whose list names the item, each with its linked terminal's name,
-its registry and entity name, its star system and its place's names, one per name and place. The
-item page names a shop by its terminal, else its registry name, and shows an empty list as
-unknown, never as "not available". An item merge moves the rows onto the survivor.
+(REQ-P4K-012), and the rows of a shop the catalogue does not list lose their origins (REQ-P4K-085).
+`GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are neither stamped nor
+hidden and whose list names the item, each with the name members read (REQ-MAP-018), its star system
+and its place's names, one per name and place, by star system and then by that name. The item page
+shows an empty list as unknown, never as "not available". An item merge moves the rows onto the
+survivor.
 
 **Enforced by:** `P4kShopImportTest`, `InventoryPageControllerMvcTest` · **Code:**
 `ItemCatalogueDetailsService`, `catalogue/fragments/item-catalogue.html` · **ADR:**
@@ -4963,8 +4990,9 @@ The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEAR
 and the row's own as `storagePlaceId`, the other rows these places took as `leftStoragePlaceTakenBy`
 and `storagePlaceTakenBy`, and the rows a place gave up for a live one as `replacedRowIds`, each when
 there is one),
-`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
-`CATALOGUE_STORAGE_PLACE_CREATED` (subject the place, details `starmapObjectId`, `hidden`) and
+`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` and `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED` (subject
+the starmap object), `CATALOGUE_STORAGE_PLACE_CREATED` (subject the place, details
+`starmapObjectId`, `hidden`) and
 `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
 `CATALOGUE_STORAGE_PLACE_RELINKED` (subject the place, details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
@@ -6001,7 +6029,7 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
 - **Values.** An absent size, type list, flag or tag text states none: no limit, an empty list. A
   type entry without a type is skipped.
 - **Unreadable.** A port container or a port whose ordinal, name, display name, size, type, flag or
-  tag cell the import cannot read, or two ports on one place, make the item's reading unknown: every run reports
+  tag cell the import cannot read, a display name id the text tables lack, or two ports on one place, make the item's reading unknown: every run reports
   it as an `UNKNOWN_VALUE` row of the item with the field `itemPorts` and the unreadable value, and
   an APPLY keeps the item's stored ports. No unknown reading is ever stored as empty. A port keeps
   its index for a correction (REQ-P4K-092) while its place and name can be read; without one of them
@@ -6009,7 +6037,7 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
   (REQ-P4K-092).
 - **Origins.** A port's origin is the strictest of every cell read for it, its container's and the
   port list's included; a resolved display name joins its text's origin, as REQ-P4K-101 does
-  (REQ-P4K-085). A display name id without a text stores no name and keeps the port's origin.
+  (REQ-P4K-085).
 - **Writes.** An APPLY writes only while the catalogue lists every item's port containers
   (completeness key `itemPorts`, the dataset with selection `all`): it replaces the ports of a
   listed item whose ports or origins changed, removes those of a listed item without a container,

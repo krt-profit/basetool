@@ -54,7 +54,7 @@ class PersonalInventoryPageControllerReauthMvcTest {
 
   @Test
   void anExpiredSessionOnTheItemsRedirectsToLogin() throws Exception {
-    when(client.itemPage(any())).thenThrow(expiredSession());
+    when(client.itemPage(any(), any())).thenThrow(expiredSession());
 
     mockMvc.perform(get("/personal-inventory")).andExpect(redirectsToLogin());
   }

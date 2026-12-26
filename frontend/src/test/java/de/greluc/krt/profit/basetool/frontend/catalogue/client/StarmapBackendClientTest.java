@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapSurfaceTypeRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
@@ -105,6 +106,20 @@ class StarmapBackendClientTest {
             .getBody()
             .readString(StandardCharsets.UTF_8);
     assertThat(body).contains("\"override\":\"HIDDEN\"").contains("\"version\":3");
+  }
+
+  @Test
+  void theSurfaceType_putsTheTypeAndTheVersion() {
+    backend.answerJson("{}");
+
+    client.changeSurfaceType(OBJECT, new StarmapSurfaceTypeRequest("ICE", 3L));
+
+    String body =
+        backend
+            .expect("PUT", BASE + "/objects/" + OBJECT + "/surface-type")
+            .getBody()
+            .readString(StandardCharsets.UTF_8);
+    assertThat(body).contains("\"surfaceType\":\"ICE\"").contains("\"version\":3");
   }
 
   @Test

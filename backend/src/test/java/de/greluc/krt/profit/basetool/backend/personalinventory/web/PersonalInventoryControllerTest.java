@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.personalinventory.internal.PersonalInventoryItemCreateRequest;
 import de.greluc.krt.profit.basetool.backend.personalinventory.internal.PersonalInventoryItemResponse;
@@ -57,14 +58,25 @@ class PersonalInventoryControllerTest {
   void listShouldDeriveOwnerUserIdFromJwtAndReturnPageResponse() {
     Page<PersonalInventoryItemResponse> page =
         new PageImpl<>(List.of(sampleResponse()), PageRequest.of(0, 10), 1);
-    when(service.listOwn(eq(SUB), any(), any())).thenReturn(page);
+    UUID place = UUID.randomUUID();
+    when(service.listOwn(eq(SUB), any(), eq(place), any())).thenReturn(page);
 
-    PageResponse<PersonalInventoryItemResponse> result = controller.list(0, 10, null, null, SUB);
+    PageResponse<PersonalInventoryItemResponse> result =
+        controller.list(0, 10, null, null, place, SUB);
 
     assertNotNull(result);
     assertEquals(1, result.totalElements());
     assertEquals(1, result.content().size());
-    verify(service).listOwn(eq(SUB), any(), any());
+    verify(service).listOwn(eq(SUB), any(), eq(place), any());
+  }
+
+  @Test
+  void listItemLocationsShouldReadTheCallersPlaces() {
+    List<LocationReferenceDto> places =
+        List.of(new LocationReferenceDto(UUID.randomUUID(), "Orison"));
+    when(service.listItemLocations(SUB)).thenReturn(places);
+
+    assertSame(places, controller.listItemLocations(SUB));
   }
 
   @Test

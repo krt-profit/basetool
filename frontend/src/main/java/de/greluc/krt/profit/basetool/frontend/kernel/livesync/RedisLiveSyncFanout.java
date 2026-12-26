@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,6 +53,9 @@ public class RedisLiveSyncFanout implements LiveSyncFanout, MessageListener {
 
   /** Current payload schema version, so a future format change can be detected on consume. */
   private static final int PAYLOAD_VERSION = 1;
+
+  /** The sections of the catalogue room that announce changed source data (REQ-MAP-014). */
+  private static final Set<String> SOURCE_DATA_SECTIONS = Set.of("catalogue", "starmap");
 
   private final StringRedisTemplate redisTemplate;
   private final ObjectProvider<LiveSyncWebSocketHandler> handlerProvider;
@@ -217,7 +221,8 @@ public class RedisLiveSyncFanout implements LiveSyncFanout, MessageListener {
       if (sections.isEmpty()) {
         return;
       }
-      if (LiveSyncTopicClass.CATALOGUE.prefix().equals(topic) && sections.contains("catalogue")) {
+      if (LiveSyncTopicClass.CATALOGUE.prefix().equals(topic)
+          && sections.stream().anyMatch(SOURCE_DATA_SECTIONS::contains)) {
         catalogueCacheEviction.evictSourceCatalogues();
       }
       handlerProvider.getObject().deliverFromFanout(topic, sections);

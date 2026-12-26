@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -59,6 +60,20 @@ public interface RefineryYieldRepository extends JpaRepository<RefineryYield, UU
   List<RefineryYield> findAllForLocation(
       @Param("cityName") @Nullable String cityName,
       @Param("spaceStationName") @Nullable String spaceStationName);
+
+  /**
+   * Reads the yields at a set of terminals with their materials.
+   *
+   * @param terminalIds the terminals; never empty
+   * @return the yields, by terminal and material
+   */
+  @Query(
+      """
+      SELECT y FROM RefineryYield y JOIN FETCH y.material
+      WHERE y.terminal.id IN :terminalIds
+      ORDER BY y.terminal.id, y.material.name
+      """)
+  List<RefineryYield> findAllAtTerminals(@Param("terminalIds") Collection<UUID> terminalIds);
 
   /**
    * The (material, terminal) key and id of every refinery yield row. One query for the whole

@@ -117,6 +117,28 @@ class BackendErrorResponsesTest {
   }
 
   @Test
+  void propagate_relaysAfterWhatTimeTheBackendTakesTheNextRequest() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "7");
+    WebClientResponseException limited =
+        new WebClientResponseException(
+            429, "Too Many Requests", headers, new byte[0], StandardCharsets.UTF_8);
+
+    ResponseEntity<Object> response =
+        BackendErrorResponses.propagateBackendError(
+            new BackendServiceException(
+                "limited", limited, 429, "RATE_LIMIT_EXCEEDED", null, List.of(), null));
+
+    assertThat(response.getStatusCode().value()).isEqualTo(429);
+    assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("7");
+    assertThat(
+            BackendErrorResponses.propagateBackendError(refusalWithBody("{}"))
+                .getHeaders()
+                .containsHeader(HttpHeaders.RETRY_AFTER))
+        .isFalse();
+  }
+
+  @Test
   void propagate_relaysNoPropertyWithoutABackendResponse() {
     BackendServiceException e =
         new BackendServiceException("down", null, 503, "UNKNOWN", null, List.of(), null);
@@ -250,6 +272,23 @@ class BackendErrorResponsesTest {
             ResponseStatusException.class,
             e -> assertThat(e.getStatusCode().value()).isEqualTo(409))
         .hasCause(refusal);
+  }
+
+  /** A refusal over a budget tells the caller how long to wait. */
+  @Test
+  void withBackendStatus_keepsTheWaitOfARefusal() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "42");
+    WebClientResponseException answer =
+        WebClientResponseException.create(429, "Too Many Requests", headers, new byte[0], null);
+
+    assertThatThrownBy(() ->
+            BackendErrorResponses.withBackendStatus(() -> {
+              throw new BackendServiceException("refused", answer, 429);
+            }))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> assertThat(e.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("42"));
   }
 
   /**

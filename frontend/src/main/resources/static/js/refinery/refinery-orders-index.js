@@ -20,6 +20,7 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtFilterChips } from '/js/kernel/krt-filter-chips.js';
+import { bindLocationFilter } from '/js/kernel/krt-location-filter.js';
 
 function initRefineryOrdersIndex() {
     const FILTER_PREF_KEY = 'refinery_orders_filter';
@@ -38,6 +39,12 @@ function initRefineryOrdersIndex() {
     let debounceTimer;
 
     /**
+     * The remembered place while the list of the remembered scope is on its way: the rendered offer
+     * is that of another scope, so the control cannot show the place yet.
+     */
+    let awaitedPlace = '';
+
+    /**
      * The filter form's state as a query string, without empty values.
      *
      * @returns {string} the encoded query, possibly empty
@@ -48,6 +55,7 @@ function initRefineryOrdersIndex() {
         for (const [key, value] of new FormData(form).entries()) {
             if (value !== '') params.append(key, String(value));
         }
+        if (awaitedPlace) params.set('locationId', awaitedPlace);
         return params.toString();
     }
 
@@ -201,6 +209,11 @@ function initRefineryOrdersIndex() {
     });
 
     if (!form) return;
+    bindLocationFilter(form, results);
+    document.addEventListener('krt:swapped', (event) => {
+        const detail = /** @type {CustomEvent} */ (event).detail;
+        if (detail && detail.container === results) settleAwaitedPlace();
+    });
 
     /**
      * The view radios of the segment.
@@ -248,6 +261,17 @@ function initRefineryOrdersIndex() {
     }
 
     /**
+     * The location filter's control.
+     *
+     * @returns {HTMLSelectElement | null} the select, if rendered
+     */
+    function locationSelect() {
+        return /** @type {HTMLSelectElement | null} */ (
+            form ? form.querySelector('select[name="locationId"]') : null
+        );
+    }
+
+    /**
      * Reads the stored filter.
      *
      * @returns {any} the parsed preference, or null when absent or unreadable
@@ -261,15 +285,68 @@ function initRefineryOrdersIndex() {
         }
     }
 
-    /** Stores the segment and the own-orders switch (REQ-UI-017). */
-    function persist() {
+    /**
+     * Stores the segment, the own-orders switch and the place (REQ-UI-017).
+     *
+     * @param {boolean} placeDecided whether the place shown was just decided; otherwise the stored
+     *     one stays, which the list may not offer
+     */
+    function persist(placeDecided) {
         const mine = onlyMineBox();
+        const place = locationSelect();
+        const locationId = placeDecided && place ? place.value : storedPlace(readPref());
         try {
             localStorage.setItem(
                 FILTER_PREF_KEY,
-                JSON.stringify({ view: currentView(), onlyMine: !!(mine && mine.checked) }),
+                JSON.stringify({
+                    view: currentView(),
+                    onlyMine: !!(mine && mine.checked),
+                    locationId,
+                }),
             );
         } catch (_e) {}
+    }
+
+    /**
+     * The place a stored preference names.
+     *
+     * @param {any} saved the stored preference
+     * @returns {string} the place's id, empty when the preference names none
+     */
+    function storedPlace(saved) {
+        return saved && typeof saved.locationId === 'string' ? saved.locationId : '';
+    }
+
+    /**
+     * Chooses a place in the control.
+     *
+     * @param {string} id the place's id
+     * @returns {boolean} whether the list offers the place
+     */
+    function choosePlace(id) {
+        const place = locationSelect();
+        const offered = place
+            ? Array.from(place.options).some(
+                  (option) => option.value === id && !option.hasAttribute('data-location-unlisted'),
+              )
+            : false;
+        if (place && offered) place.value = id;
+        return offered;
+    }
+
+    /**
+     * Shows the awaited place once the swapped list has brought the offer of its scope; a place that
+     * offer does not hold gives way to every place.
+     */
+    function settleAwaitedPlace() {
+        if (!awaitedPlace) return;
+        const offered = choosePlace(awaitedPlace);
+        awaitedPlace = '';
+        if (offered) {
+            krtFilterChips.refresh(form || undefined);
+        } else {
+            load(true);
+        }
     }
 
     /**
@@ -298,10 +375,12 @@ function initRefineryOrdersIndex() {
 
     /** Applies the stored filter unless the URL names one, and reloads when it differs. */
     function restore() {
-        if (/[?&](view|status|onlyMine)=/.test(window.location.search)) {
-            persist();
+        const address = new URLSearchParams(window.location.search);
+        if (['view', 'status', 'onlyMine', 'locationId'].some((name) => address.has(name))) {
+            persist(address.has('locationId'));
             return;
         }
+        if (address.has('q')) return;
         const saved = readPref();
         const view = storedView(saved);
         let differs = false;
@@ -310,16 +389,22 @@ function initRefineryOrdersIndex() {
             differs = true;
         }
         const mine = onlyMineBox();
-        if (
-            mine &&
-            saved &&
+        const rescoped =
+            !!mine &&
+            !!saved &&
             typeof saved.onlyMine === 'boolean' &&
-            mine.checked !== saved.onlyMine
-        ) {
+            mine.checked !== saved.onlyMine;
+        if (mine && rescoped) {
             mine.checked = saved.onlyMine;
             differs = true;
         }
-        if (view && (differs || typeof saved.view !== 'string')) persist();
+        const place = storedPlace(saved);
+        if (place && choosePlace(place)) {
+            differs = true;
+        } else if (rescoped) {
+            awaitedPlace = place;
+        }
+        if (view && typeof saved.view !== 'string') persist(false);
         if (differs) {
             krtFilterChips.refresh(form || undefined);
             load(true);
@@ -344,7 +429,9 @@ function initRefineryOrdersIndex() {
     form.addEventListener('change', (event) => {
         const target = /** @type {HTMLInputElement | null} */ (event.target);
         if (!target || target.type === 'search') return;
-        persist();
+        const placeDecided = target.name === 'locationId';
+        if (placeDecided) awaitedPlace = '';
+        persist(placeDecided);
         clearTimeout(debounceTimer);
         load(true);
     });

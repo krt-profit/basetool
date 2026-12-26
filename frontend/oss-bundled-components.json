@@ -1,5 +1,5 @@
 {
-  "_comment": "Third-party components the Basetool ships that are NOT Maven artifacts, so no Licensee report can see them (REQ-UI-021, ADR-0197, ADR-0422). :frontend:generateOssLicenses merges this list into the Open-Source-Lizenzen page. Add an entry whenever a font, an image layer or any other non-Gradle third-party file starts shipping in an artefact the project publishes, the public sandbox images included; the licence must be GPL-3.0-compatible or kept separate from the program (a font or a base-image layer is aggregated, not linked). Every module name needs a licenses.module.<name> label in both bundles. OssBundledComponentsTest pins that every bundled font file is listed here and has its licence text beside it, and that every image reference named in a version is still a FROM of the Dockerfile that builds the image.",
+  "_comment": "Third-party components the Basetool ships that are NOT Maven artifacts, so no Licensee report can see them (REQ-UI-021, ADR-0197, ADR-0422). :frontend:generateOssLicenses merges this list into the Open-Source-Lizenzen page. Add an entry whenever a font, an image layer or any other non-Gradle third-party file starts shipping in an artefact the project publishes, the public sandbox images included; the licence must be GPL-3.0-compatible or kept separate from the program (a font or a base-image layer is aggregated, not linked). Every module name needs a licenses.module.<name> label in both bundles. OssBundledComponentsTest pins that every bundled font file is listed here and has its licence text beside it, that the vendored three.js is listed in the version package-lock.json installs, and that every image reference named in a version is still a FROM of the Dockerfile that builds the image.",
   "components": [
     {
       "name": "Lato",
@@ -17,6 +17,22 @@
           "spdxId": "OFL-1.1",
           "name": "SIL Open Font License 1.1",
           "url": "https://openfontlicense.org/open-font-license-official-text/"
+        }
+      ]
+    },
+    {
+      "name": "three.js",
+      "version": "0.188.0",
+      "title": "WebGL library of the starmap's 3D view, minified by the project",
+      "url": "https://github.com/mrdoob/three.js",
+      "modules": [
+        "frontend"
+      ],
+      "licenses": [
+        {
+          "spdxId": "MIT",
+          "name": "MIT License",
+          "url": "https://opensource.org/license/mit/"
         }
       ]
     },

@@ -100,6 +100,8 @@ const words = [
     ['blueprint: neu', 'blueprint'],
     ['schiff: neu', 'ship'],
     ['ship: neu', 'ship'],
+    ['ort: neu', 'place'],
+    ['place:neu', 'place'],
     ['MISSION: neu', 'mission'],
     ['Schiff:neu', 'ship'],
 ];
@@ -118,7 +120,17 @@ assert.deepEqual(plain(parse('mission control')), {
 const prefixes = vm.runInContext('KRT_SEARCH_PREFIXES', context);
 assert.deepEqual(
     Array.from(prefixes, (p) => p.kind),
-    ['action', 'page', 'job_order', 'mission', 'operation', 'material', 'blueprint', 'ship'],
+    [
+        'action',
+        'page',
+        'job_order',
+        'mission',
+        'operation',
+        'material',
+        'blueprint',
+        'ship',
+        'place',
+    ],
 );
 for (const p of prefixes) {
     const prefix = p.symbol || `${p.words[0]}:`;

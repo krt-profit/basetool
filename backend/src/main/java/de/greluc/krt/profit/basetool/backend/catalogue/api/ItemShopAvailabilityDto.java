@@ -28,18 +28,14 @@ import org.jetbrains.annotations.Nullable;
  * place names are game texts of the starmap and stay with members (REQ-P4K-033).
  *
  * @param shopId the shop
- * @param terminalName the name of the linked UEX terminal, or {@code null} while unlinked
- * @param registryName the registry's shop name, or {@code null}
- * @param entityName the name of the shop entity, or {@code null}
+ * @param name the name members read (REQ-MAP-018)
  * @param starSystem the star system, e.g. {@code stanton}, or {@code null}
  * @param placeName the English name of the shop's starmap object, or {@code null}
  * @param placeNameDe the German name of the shop's starmap object, or {@code null}
  */
 public record ItemShopAvailabilityDto(
     @NotNull UUID shopId,
-    @Nullable String terminalName,
-    @Nullable String registryName,
-    @Nullable String entityName,
+    @NotNull String name,
     @Nullable String starSystem,
     @Nullable String placeName,
     @Nullable String placeNameDe) {}

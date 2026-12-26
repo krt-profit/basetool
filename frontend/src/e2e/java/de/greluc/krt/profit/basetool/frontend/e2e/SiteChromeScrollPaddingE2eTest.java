@@ -38,9 +38,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Verifies that what an ordinary page brings into view lands clear of the site header, of the fixed
- * footer or the phone's tab bar and of a sticky save bar (REQ-UI-041): a control scrolled into view
- * or focused, and the section an in-page link jumps to.
+ * Verifies that what an ordinary page brings into view lands clear of the site header, of the
+ * pinned footer or the phone's tab bar and of a sticky save bar (REQ-UI-041): a control scrolled
+ * into view or focused, and the section an in-page link jumps to.
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -112,7 +112,7 @@ class SiteChromeScrollPaddingE2eTest {
    * @param touch whether the context reports a touch screen
    */
   @ParameterizedTest(name = "{0}x{1}")
-  @CsvSource({"1280, 720, false", "375, 812, true"})
+  @CsvSource({"1280, 720, false", "375, 812, true", "844, 390, true"})
   void aControlBroughtIntoViewIsClearOfTheSiteChrome(int width, int height, boolean touch) {
     try (BrowserContext context = newContext(width, height, touch)) {
       Page page = context.newPage();
@@ -138,7 +138,7 @@ class SiteChromeScrollPaddingE2eTest {
    * @param touch whether the context reports a touch screen
    */
   @ParameterizedTest(name = "{0}x{1}")
-  @CsvSource({"1280, 720, false", "375, 812, true"})
+  @CsvSource({"1280, 720, false", "375, 812, true", "844, 390, true"})
   void aControlBroughtIntoViewIsClearOfTheStickySaveBar(int width, int height, boolean touch) {
     try (BrowserContext context = newContext(width, height, touch)) {
       Page page = context.newPage();

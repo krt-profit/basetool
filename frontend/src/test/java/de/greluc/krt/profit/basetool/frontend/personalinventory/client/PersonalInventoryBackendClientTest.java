@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.personalinventory.client;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.client.PersonalInventoryBackendClient.ItemQuery;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemUpdateRequest;
@@ -71,20 +72,35 @@ class PersonalInventoryBackendClientTest {
     backend.answerJson("[]");
 
     assertThat(client.blueprintCountPage()).isNotNull();
-    assertThat(client.itemPage(new ItemQuery(2, 50, "name,asc", "Med Pen"))).isNotNull();
-    assertThat(client.itemPage(new ItemQuery(null, 50, null, " "))).isNotNull();
+    assertThat(client.itemPage(new ItemQuery(2, 50, "name,asc", "Med Pen"), ID)).isNotNull();
+    assertThat(client.itemPage(new ItemQuery(null, 50, null, " "), null)).isNotNull();
     client.create(create());
     client.update(ID, update());
     client.delete(ID);
     assertThat(client.searchLocations("Lor ville", null)).isEmpty();
 
     backend.expect("GET", "/api/v1/personal-blueprints?size=1");
-    backend.expect("GET", "/api/v1/personal-inventory?page=2&size=50&sort=name%2Casc&q=Med%20Pen");
+    backend.expect(
+        "GET",
+        "/api/v1/personal-inventory?page=2&size=50&sort=name%2Casc&q=Med%20Pen&locationId=" + ID);
     backend.expect("GET", "/api/v1/personal-inventory?size=50");
     backend.expect("POST", "/api/v1/personal-inventory", CREATE_BODY);
     backend.expect("PUT", "/api/v1/personal-inventory/" + ID, UPDATE_BODY);
     backend.expect("DELETE", "/api/v1/personal-inventory/" + ID, null);
     backend.expect("GET", "/api/v1/personal-inventory/locations?q=Lor%20ville&limit=25");
+  }
+
+  /** The location filter offers the places the caller's items name, none without a body. */
+  @Test
+  void itemLocations_readsThePlacesOfTheCallersItems() {
+    backend.answerJson("[{\"id\":\"" + ID + "\",\"name\":\"Orison\"}]");
+    backend.answerEmpty();
+
+    assertThat(client.itemLocations()).containsExactly(new LocationReferenceDto(ID, "Orison"));
+    assertThat(client.itemLocations()).isEmpty();
+
+    backend.expect("GET", "/api/v1/personal-inventory/item-locations");
+    backend.expect("GET", "/api/v1/personal-inventory/item-locations");
   }
 
   @Test

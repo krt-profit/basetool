@@ -368,7 +368,6 @@ function toggleEditing(toggle) {
     const editing = !element.classList.contains('is-editing');
     element.classList.toggle('is-editing', editing);
     document.querySelector('[data-dashboard-toolbar]')?.classList.toggle('is-hidden', !editing);
-    toggle.setAttribute('aria-pressed', String(editing));
     toggle.textContent =
         (editing ? toggle.dataset.labelDone : toggle.dataset.labelCustomise) ?? toggle.textContent;
 }

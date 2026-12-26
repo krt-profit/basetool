@@ -86,9 +86,12 @@ class ModularityTest {
           "refinery",
           "reputation",
           "scope",
-          "supply");
+          "starmap",
+          "supply",
+          "traderoute",
+          "travel");
 
-  private static final int DECLARED_MODULE_FLOOR = 30;
+  private static final int DECLARED_MODULE_FLOOR = 33;
 
   /**
    * Modules without an {@code api} package: their types lie in the base package, which is their

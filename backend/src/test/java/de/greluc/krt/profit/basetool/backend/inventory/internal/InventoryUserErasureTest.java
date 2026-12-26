@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class InventoryUserErasureTest {
 
   @Mock private InventoryItemRepository inventoryItemRepository;
+  @Mock private LagerLiveSync liveSync;
 
   @InjectMocks private InventoryUserErasure participant;
 
@@ -58,5 +60,13 @@ class InventoryUserErasureTest {
     assertThat(participant.erase(userId, adminId)).isEqualTo(Map.of(Erased.INVENTORY_ROWS, 3));
     verify(inventoryItemRepository).deleteByUserId(userId);
     verifyNoMoreInteractions(inventoryItemRepository);
+    verify(liveSync).stockChanged();
+  }
+
+  @Test
+  void aMemberWithoutLagerRowsAnnouncesNothing() {
+    participant.erase(userId, adminId);
+
+    verifyNoInteractions(liveSync);
   }
 }
