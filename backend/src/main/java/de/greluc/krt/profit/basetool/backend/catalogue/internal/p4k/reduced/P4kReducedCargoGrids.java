@@ -61,6 +61,9 @@ final class P4kReducedCargoGrids {
   /** The facility kind of a cargo grid. */
   private static final String CARGO_GRID = "cargoGrid";
 
+  /** The field of a facility and of a mount's configuration naming what it is. */
+  private static final String KIND = "kind";
+
   /** The configuration kind of a mount that addresses {@link #FACILITIES}. */
   private static final String FACILITY = "facility";
 
@@ -89,6 +92,19 @@ final class P4kReducedCargoGrids {
           Set.of(),
           P4kValueOrigin.UNENCRYPTED);
 
+  /** A facility the catalogue does not say the kind of, so it may be a cargo grid. */
+  private static final Facility UNNAMED =
+      new Facility(
+          true,
+          new P4kComponentValue<>(null, P4kValueOrigin.ENCRYPTED, Set.of(KIND)),
+          null,
+          false,
+          null,
+          null,
+          P4kSourced.absent(),
+          Set.of(KIND),
+          P4kValueOrigin.ENCRYPTED);
+
   /** The facilities by their physical owner and component; the first row of a key counts. */
   private final Map<Key, Facility> facilities = new HashMap<>();
 
@@ -98,7 +114,7 @@ final class P4kReducedCargoGrids {
   /** The facility mounts of each ship, by ship GUID. */
   private final Map<String, List<Mount>> mounts = new HashMap<>();
 
-  /** The ships with a facility mount whose owner the catalogue cannot name. */
+  /** The ships with a mount the catalogue does not say the facility of. */
   private final Set<String> unresolved = new HashSet<>();
 
   /**
@@ -112,7 +128,7 @@ final class P4kReducedCargoGrids {
   /**
    * One facility configuration.
    *
-   * @param cargoGrid whether it is a cargo grid
+   * @param cargoGrid whether it is or may be a cargo grid
    * @param capacity the grid's capacity in SCU, or {@code null} for any other facility
    * @param minimum the smallest item size a grid permits, or {@code null} for none or unreadable
    * @param minimumUnreadable whether the grid states a smallest item size the catalogue cannot read
@@ -201,8 +217,16 @@ final class P4kReducedCargoGrids {
     if (ship == null) {
       return;
     }
-    for (JsonNode configuration : P4kReducedCells.list(row.get("configurations"))) {
-      if (!FACILITY.equals(P4kReducedCells.text(configuration.get("kind")))) {
+    JsonNode configurations = row.get("configurations");
+    if (P4kReducedCells.isNoList(configurations)) {
+      unresolved.add(ship);
+    }
+    for (JsonNode configuration : P4kReducedCells.list(configurations)) {
+      P4kSourced<String> kind = P4kReducedCells.sourcedText(configuration.get(KIND));
+      if (kind.keepsStored()) {
+        unresolved.add(ship);
+      }
+      if (!FACILITY.equals(kind.value())) {
         continue;
       }
       JsonNode owner = configuration.get("owner");
@@ -377,11 +401,16 @@ final class P4kReducedCargoGrids {
    *
    * @param row the {@code configurations.facilities} row
    * @return the facility; a grid's origin covers its limits, interior and mining flag, and a grid
-   *     without a smallest permitted item size has no lower limit
+   *     without a smallest permitted item size has no lower limit; {@link #UNNAMED} for a kind that
+   *     cannot be read or that the row lacks
    */
   @NotNull
   private static Facility facility(@NotNull JsonNode row) {
-    if (!CARGO_GRID.equals(P4kReducedCells.text(row.get("kind")))) {
+    P4kSourced<String> kind = P4kReducedCells.sourcedText(row.get(KIND));
+    if (kind.keepsStored()) {
+      return UNNAMED;
+    }
+    if (!CARGO_GRID.equals(kind.value())) {
       return OTHER;
     }
     JsonNode minimum = row.get(MINIMUM);

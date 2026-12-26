@@ -31,6 +31,8 @@ import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -239,6 +241,50 @@ class P4kReducedCargoGridsTest {
     assertThat(grid.unreadable()).containsExactly("capacity.scu");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", ""})
+  void aFacilityThatDoesNotSayItsKind_mayBeACargoGrid(@NotNull String kind) {
+    JsonNode row =
+        withCapacity(
+            grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "false"),
+            cell(number(12), false));
+    setKind((ObjectNode) row, kind);
+    grids.accept(P4kReducedCargoGrids.FACILITIES, row);
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+
+    P4kComponentValue<CargoGridValues> grid = grids.grid(OWNER, SHAPES);
+
+    assertThat(grid.value()).isNull();
+    assertThat(grid.unreadable()).containsExactly("kind");
+    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", ""})
+  void aMountThatDoesNotSayItsKind_leavesTheSizesUnknown(@NotNull String kind) {
+    JsonNode row = mounts();
+    setKind((ObjectNode) row.get("configurations").get(0), kind);
+    grids.accept(P4kReducedCargoGrids.MOUNTS, row);
+
+    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aListOfMountsThatCannotBeRead_leavesTheSizesUnknown() {
+    grids.accept(P4kReducedCargoGrids.MOUNTS, ((ObjectNode) mounts()).put("configurations", 5));
+
+    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+  }
+
+  /** Puts a kind into a row, or takes it away for an empty text. */
+  private static void setKind(@NotNull ObjectNode row, @NotNull String kind) {
+    if (kind.isEmpty()) {
+      row.remove("kind");
+    } else {
+      row.set("kind", json(kind));
+    }
+  }
+
   /**
    * Adds a capacity to a grid row.
    *
@@ -323,11 +369,8 @@ class P4kReducedCargoGridsTest {
   private static JsonNode mounts(int... ordinals) {
     StringBuilder configurations = new StringBuilder();
     for (int ordinal : ordinals) {
-      if (!configurations.isEmpty()) {
-        configurations.append(',');
-      }
       configurations
-          .append("{'kind':'facility','owner':{'ownerGuid':")
+          .append(",{'kind':'facility','owner':{'ownerGuid':")
           .append(cell("'" + OWNER + "'", false))
           .append(",'componentOrdinal':")
           .append(cell(String.valueOf(ordinal), false))
@@ -336,7 +379,7 @@ class P4kReducedCargoGridsTest {
     return json(
         "{'shipGuid':"
             + cell("'" + SHIP + "'", false)
-            + ",'configurations':[{'kind':'inventory'},"
+            + ",'configurations':[{'kind':'inventory'}"
             + configurations
             + "]}");
   }
