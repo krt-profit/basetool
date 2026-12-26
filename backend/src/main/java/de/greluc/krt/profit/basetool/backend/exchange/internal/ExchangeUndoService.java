@@ -174,7 +174,8 @@ public class ExchangeUndoService {
 
   /**
    * Restores every entry in scope, brings the member's loaners in line once after the ships and
-   * their loadouts, and refreshes the member's pages for what changed.
+   * their loadouts, and refreshes the member's pages for what changed. Undos of one member run one
+   * after the other, so an entry an undo sets back is closed when the next one reads the journal.
    *
    * @param member the member
    * @param clientId the client
@@ -193,6 +194,7 @@ public class ExchangeUndoService {
       @Nullable String installationKey,
       @Nullable ExchangeResource resource,
       @Nullable Set<UUID> pools) {
+    journalRepository.lockUndo(member);
     Instant floor = clock.instant().minus(retention.maxAge());
     Instant from = since.isBefore(floor) ? floor : since;
     Map<String, List<ExchangeJournalEntry>> groups = new TreeMap<>();

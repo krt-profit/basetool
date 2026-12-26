@@ -33,6 +33,24 @@ import org.springframework.data.repository.query.Param;
 /** Reads and purges the exchange write journal (REQ-XCH-021, REQ-XCH-022). */
 public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournalEntry, UUID> {
 
+  /** The first key of the two-key advisory locks on a member's undos, {@code XUND}; theirs alone. */
+  int UNDO_LOCK_SPACE = 0x58554E44;
+
+  /**
+   * Waits for a running undo of the member's entries and holds the next one off until the
+   * transaction ends.
+   *
+   * @param userId the member
+   * @return {@code 1}
+   */
+  @Query(
+      value =
+          "SELECT 1 FROM pg_advisory_xact_lock("
+              + UNDO_LOCK_SPACE
+              + ", hashtext(CAST(:userId AS text)))",
+      nativeQuery = true)
+  int lockUndo(@Param("userId") UUID userId);
+
   /**
    * Counts a client's removals of a member's entries of one resource since a point in time, leaving
    * out the ones the member undid.

@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRep
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LostLoadouts;
@@ -49,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockQuantityProvenan
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -60,6 +62,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -487,6 +490,28 @@ class ExchangeUndoControllerTest {
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM exchange_ship_link WHERE user_id = ?", Integer.class, member))
         .isZero();
+  }
+
+  @Test
+  void twoUndosOfTheSameSpanAtOnce_bringARemovedShipBackOnce() throws Exception {
+    UUID removed = ship("Retired", shipType("Cutlass Black"));
+    write(
+            "ships",
+            "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}".formatted(removed))
+        .andExpect(jsonPath("$.applied").value(1));
+    Instant since = Instant.now().minus(1, ChronoUnit.HOURS);
+
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<ExchangeUndoResultDto> first =
+          race.hold(null, () -> undoService.undo(member, client, since));
+      Future<ExchangeUndoResultDto> second =
+          race.startWaiting(null, () -> undoService.undo(member, client, since));
+
+      assertThat(first.commit().restored()).isEqualTo(1);
+      assertThat(LockRace.finish(second).restored()).isZero();
+    }
+
+    assertThat(names()).containsExactly("Retired");
   }
 
   @Test

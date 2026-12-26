@@ -1900,7 +1900,9 @@ wrong job-order write is repaired in the web, found through the audit viewer's c
 Both undo pages say so: the member's names bank requests and job orders as not undone, and the
 admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). Loadout writes
 are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
-ends the shares the client made (specified, not implemented).
+ends the shares the client made (specified, not implemented). **Undos of one member run one after the
+other**, the member's own and an administrator's: the second one finds what the first set back closed, so
+a removed entry comes back once.
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -1926,6 +1928,8 @@ action and preserves the existing public skip reasons.
   holds it and nothing changed it since; one changed afterwards is `CHANGED_AFTERWARDS`, one no
   longer held `GONE`; the admin's bulk undo limited to `LOANER` shows a hidden loaner again.
   *`ExchangeLoanerWriteControllerTest`, `ExchangeBulkUndoControllerTest`.*
+- [x] Of two undos of the same span at once the second finds nothing left, and a removed ship comes back
+  once. *`ExchangeUndoControllerTest`.*
 - [x] Several writes of one change set to one entry are taken back to the state before the first.
   *`ExchangeLoadoutUndoTest`.*
 - [x] An entry without a change-log entry is skipped, the reach follows the configured retention, a
