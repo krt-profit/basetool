@@ -2599,19 +2599,26 @@ in both message bundles. Phone means up to 768 px.
   the route tool. The message stands in a line of the dialog or, without a dialog, of the page, which
   the maintenance mode does not mute (REQ-FE-040).
 - After a lost answer the page reads whether what was sent holds: the route, the share or the report is
-  gone; the name, the note, the content, the order, the stop times or the switch is the sent one; the
-  report of today has the sent value; the stopped search ended. A content counts only with a new
-  version, and a mission's plan only when the sent units fly it. Then the write ends like an answered
-  one. A `404` or `409` is read after in the same way, because an earlier request without an answer may
-  have done the work. The reset of ratings has nothing to compare; the page draws the ratings of today.
+  gone; the name, the note, the order, the stop times or the switch is the sent one; the report of
+  today has the sent value; the stopped search ended. Then the write ends like an answered one. The
+  reset of ratings has nothing to compare; the page draws the ratings of today.
+- The new content of a stored route counts only with a newer version, however much the old one looks
+  like it. For a saved route the stop sequence and the figures must be the sent ones. For a mission
+  route the stops with their jobs, the ship types and, for each ship, the unit, the starting capital,
+  the reserve and the drive must be as well, and so must the stop times. Several members may change a
+  unit route and its list does not tell who did, so its update stays open and the page keeps the
+  version it knows.
+- A `404` or `409` is a refusal and is told as one. It is read after only when an earlier request for
+  the same change got no answer, and only for a stale version or a missing object, because then the
+  earlier request may have done the work.
 - A dialog that adds a route to a mission, a unit or the saved routes, or shares one, reads that list
   after a lost answer, also when it is closed by then. A new route is the member's when its name, its
-  note and its content are the sent ones. The content is the stop sequence and the figures a list shows,
-  in a mission also the stops with their jobs and the ship types when the page computed the route; a
-  peer's mission route that equals it in all of that counts as well. Any other new route is named, and the dialog keeps its texts. On a list
-  the page could not read before, and for a route added by its share code, a new route is only named.
-  Before a list without an order version takes the route again, the dialog reads it and names what is
-  new.
+  note and its content are the sent ones. The content is the stop sequence and the figures a list
+  shows, in a mission also the stops with their jobs and the ship types when the page computed the
+  route; a peer's mission route that equals it in all of that counts as well. Any other new route is
+  named, and the dialog keeps its texts. On a list the page could not read before, and for a route
+  added by its share code, a new route is only named. Before a list without an order version takes the
+  route again, the dialog reads it and names what is new.
 - An answer that comes after its dialog was closed or opened anew changes nothing in the dialog. It
   makes the stored copy the source of the shown route, or closes the mission's search, only while the
   route it was made from still shows.
@@ -2628,6 +2635,8 @@ in both message bundles. Phone means up to 768 px.
 - [x] The maintenance mode mutes no message about a lost answer.
 - [x] A write whose answer is lost counts as done once a read shows what was sent, and only then.
 - [x] A route that differs from the sent one in its content is named and never taken for it.
+- [x] An update that was not stored is never told as stored because the route looked like it before.
+- [x] A refusal is told as one unless an earlier request for the same change got no answer.
 - [x] A late answer changes no other opening of its dialog and no other route or search.
 
 **Enforced by:** `:frontend:testRoutePlannerJs`, `:frontend:testRouteListPagesJs`,

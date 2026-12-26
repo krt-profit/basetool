@@ -161,9 +161,11 @@ test('a request that stores nothing leaves every answer to its caller', async ()
     assert.deepEqual([heard, pageLine(), messages()], [[504], null, []]);
 });
 
+const STALE = { code: 'OPTIMISTIC_LOCK' };
+
 test('a write that holds ends like an answered one', async () => {
     const heard = [];
-    for (const answer of [SILENT['no connection'], SILENT['a 504'], () => problem(409)]) {
+    for (const answer of [SILENT['no connection'], SILENT['a 504'], () => problem(500)]) {
         const { document, send, pageLine, messages } = kernel(answer);
         const result = await send({
             successMessage: 'stored',
@@ -177,21 +179,126 @@ test('a write that holds ends like an answered one', async () => {
     assert.deepEqual(heard, [{ id: 'r1' }, { id: 'r1' }, { id: 'r1' }]);
 });
 
-test('a write that does not hold stays unknown or refused', async () => {
+test('a write that does not hold stays unknown', async () => {
     for (const reread of [async () => null, () => Promise.reject(new Error('read'))]) {
         const lost = kernel(SILENT['a 504']);
         assert.equal((await lost.send({ reread })).ok, false);
         assert.equal(lost.pageLine(), LOST);
-
-        const refused = kernel(() => problem(409));
-        await refused.send({ reread });
-        assert.deepEqual([refused.pageLine(), refused.messages()], [null, ['try again']]);
     }
 });
 
-test('a refusal that no earlier request explains is not read after', async () => {
+/** Sends writes one after the other and counts the reads of the last one. */
+async function inTurn(steps, reread = async () => ({ id: 'r1' })) {
+    let answer;
     let reads = 0;
-    const { send, messages } = kernel(() => problem(400));
-    await send({ reread: async () => (reads += 1) });
-    assert.deepEqual([reads, messages()], [0, ['try again']]);
+    let refused = 0;
+    let result;
+    const page = kernel(() => answer());
+    for (const { is, isRead = false, ...options } of steps) {
+        answer = is;
+        result = await page.send({
+            ...options,
+            onError: () => {
+                refused += 1;
+                return true;
+            },
+            reread: async () => {
+                reads += 1;
+                return isRead ? reread() : null;
+            },
+        });
+        if (!isRead) reads = 0;
+    }
+    return { ...page, reads, refused, result };
+}
+
+const CHANGE = { method: 'PUT', url: `${WRITE}/r1/content`, payload: { version: 1 } };
+const NONE = { is: SILENT['a 504'], ...CHANGE };
+
+test('a refusal is read after only when the same change got no answer before', async () => {
+    const refused = { is: () => problem(409, STALE), isRead: true, ...CHANGE };
+    for (const [what, steps, reads] of [
+        ['a first try', [refused], 0],
+        ['after a lost one', [NONE, refused], 1],
+        [
+            'after a missing object',
+            [NONE, { ...refused, is: () => problem(404, { code: 'NOT_FOUND' }) }],
+            1,
+        ],
+        [
+            'another version of the address',
+            [
+                { ...NONE, url: `${CHANGE.url}?v=1` },
+                { ...refused, url: `${CHANGE.url}?v=2` },
+            ],
+            1,
+        ],
+        ['another object', [NONE, { ...refused, url: `${WRITE}/r2/content` }], 0],
+        ['another way', [NONE, { ...refused, method: 'DELETE' }], 0],
+        [
+            'another thing posted',
+            [
+                { ...NONE, method: 'POST' },
+                { ...refused, method: 'POST', payload: { version: 2 } },
+            ],
+            0,
+        ],
+        [
+            'an answered one between',
+            [
+                NONE,
+                {
+                    ...CHANGE,
+                    is: () =>
+                        new Response('{}', {
+                            status: 200,
+                            headers: { 'Content-Type': 'application/json' },
+                        }),
+                },
+                refused,
+            ],
+            0,
+        ],
+        ['a refusal between', [NONE, { ...refused, isRead: false }, refused], 1],
+    ]) {
+        const { result, refused, ...page } = await inTurn(steps);
+        assert.equal(page.reads, reads, what);
+        assert.equal(result.ok, reads > 0, what);
+        assert.equal(
+            refused,
+            steps.filter(({ is }) => is !== NONE.is).length -
+                Number(reads > 0) -
+                Number(what === 'an answered one between'),
+            what,
+        );
+    }
+});
+
+test('a refusal for another reason is never read after', async () => {
+    for (const [status, code] of [
+        [409, 'TRADE_ROUTE_FLEET_CHANGED'],
+        [409, 'TRADE_ROUTE_SAVED_LIMIT_REACHED'],
+        [409, 'PESSIMISTIC_LOCK'],
+        [409, 'CONFLICT'],
+        [404, 'TRADE_ROUTE_JOB_EXPIRED'],
+        [400, 'VALIDATION_FAILED'],
+        [409, undefined],
+    ]) {
+        const { reads, result, refused } = await inTurn([
+            NONE,
+            { is: () => problem(status, { code }), isRead: true, ...CHANGE },
+        ]);
+        assert.deepEqual([reads, result.ok, refused], [0, false, 1], code);
+    }
+});
+
+test('a refusal whose read shows nothing, or fails, stays a refusal', async () => {
+    for (const reread of [async () => null, () => Promise.reject(new Error('read'))]) {
+        const { reads, result, refused, pageLine } = await inTurn(
+            [NONE, { is: () => problem(409, STALE), isRead: true, ...CHANGE }],
+            reread,
+        );
+        assert.deepEqual([reads, result.ok], [1, false]);
+        assert.deepEqual([pageLine(), refused], [null, 1]);
+    }
 });

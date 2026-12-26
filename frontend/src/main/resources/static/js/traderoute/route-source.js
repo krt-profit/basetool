@@ -25,6 +25,7 @@
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
+import { unitsOf } from '/js/traderoute/mission-plan.js';
 import { replacedRoute } from '/js/traderoute/route-outcomes.js';
 import { searchObstacle } from '/js/traderoute/route-edit-controls.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -268,7 +269,8 @@ export function sharedSource({ name, code }, computed) {
  * @param {ComputedRoute | null} computed the route it holds, null before it is computed
  * @returns {RouteSource} the source
  */
-export function missionSource(missionId, { id, name = '', note, contentVersion }, computed) {
+export function missionSource(missionId, route, computed) {
+    const { id, name = '', note, contentVersion } = route;
     return {
         kind: 'mission',
         id: id ?? null,
@@ -278,9 +280,9 @@ export function missionSource(missionId, { id, name = '', note, contentVersion }
         contentVersion: contentVersion ?? null,
         stored: computed && keyOf(computed),
         missionId,
+        units: unitsOf(route),
     };
 }
-
 /** Makes a stored route the source, by the kind of route an address names. */
 export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitSource });
 

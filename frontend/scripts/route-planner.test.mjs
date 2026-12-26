@@ -1225,39 +1225,117 @@ test('a stop that fails says so and leaves the search running', async () => {
     assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
 });
 
-lostAnswers('an update of a saved route', {
-    open: (answers) =>
-        planner({
-            around: '<h2 id="route-conflict-modal-title"></h2>',
-            work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
-            answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }), ...answers },
+/** Opens the planner on a found route that shows a stored one, changed since. */
+const changedOf = (source, answers) =>
+    planner({
+        around: '<h2 id="route-conflict-modal-title"></h2>',
+        work: kept({ source: { ...SAVED, stored: 'before', ...source } }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }), ...answers },
+    });
+
+/** The kinds of route the planner updates, whose list line has the figures of the sent route. */
+const UPDATED = {
+    saved: {
+        source: { kind: 'saved' },
+        content: 'PUT /api/proxy/trade-routes/saved/r1/content',
+        list: 'GET /api/proxy/trade-routes/saved',
+        listed: (contentVersion) => [line('r1', { contentVersion })],
+    },
+    unit: {
+        source: { kind: 'unit', unitId: 'alpha', manageable: true },
+        content: 'PUT /api/proxy/trade-routes/unit/r1/content',
+        list: 'GET /api/proxy/trade-routes/unit?orgUnitId=alpha',
+        listed: (contentVersion) => [line('r1', { contentVersion })],
+    },
+    mission: {
+        source: { kind: 'mission', missionId: 'm1', units: ['u1'] },
+        content: `PUT ${IN_THE_MISSION}/r1/content`,
+        list: `GET ${IN_THE_MISSION}`,
+        listed: (contentVersion) => ({
+            ...PLACES,
+            routes: [{ ...MISSION_ROUTE, ...FLOWN, contentVersion }],
         }),
-    send: (page) => page.press('[data-route-action="update"]'),
-    call: 'PUT /api/proxy/trade-routes/saved/r1/content',
-    read: 'GET /api/proxy/trade-routes/saved',
-    before: [line('r1', { profit: 1 })],
-    after: [line('r1', { contentVersion: 2 })],
-    done: 'update.done<{0}|{1}>',
-    unknown: 'store.unknown',
+    },
+};
+
+for (const kind of ['saved', 'mission']) {
+    const { source, content, list, listed } = UPDATED[kind];
+
+    lostAnswers(`an update of a ${kind} route`, {
+        open: (answers) =>
+            changedOf(source, {
+                [`GET ${IN_THE_MISSION}/r1`]: () => ({ body: { plan: SHOWN } }),
+                ...answers,
+            }),
+        send: (page) => page.press('[data-route-action="update"]'),
+        call: content,
+        read: list,
+        before: listed(1),
+        after: listed(2),
+        alike: listed(1),
+        isAlikeDone: false,
+        done: 'update.done<{0}|{1}>',
+        unknown: 'store.unknown',
+    });
+}
+
+test('a refused update opens the conflict and keeps the version, whatever the list shows', async () => {
+    for (const { source, content, list, listed } of Object.values(UPDATED)) {
+        const page = await changedOf(source, {
+            [content]: () => ({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } }),
+            [list]: () => ({ body: listed(2) }),
+            [`GET ${IN_THE_MISSION}/r1`]: () => ({ body: { plan: SHOWN } }),
+        });
+        await page.press('[data-route-action="update"]');
+
+        assert.deepEqual(page.did.successes, [], source.kind);
+        assert.ok(page.did.opened.includes('route-conflict-modal'), source.kind);
+        assert.equal(page.kept().source.contentVersion, 1, source.kind);
+    }
 });
 
-test('an update without an answer is not done while the route has its old version', async () => {
-    const page = await planner({
-        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
-        answers: {
-            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
-            'GET /api/proxy/trade-routes/saved': () => ({
-                body: [line('r1', { contentVersion: 1 })],
-            }),
-            'PUT /api/proxy/trade-routes/saved/r1/content': () => ({ status: 504 }),
-        },
+test('an update whose computed route is gone is no success, whatever the list shows', async () => {
+    for (const { source, content, list, listed } of Object.values(UPDATED)) {
+        const page = await changedOf(source, {
+            [content]: () => EXPIRED,
+            [list]: () => ({ body: listed(1) }),
+        });
+        await page.press('[data-route-action="update"]');
+
+        assert.deepEqual(page.did.successes, [], source.kind);
+        assert.equal(page.kept().source.contentVersion, 1, source.kind);
+    }
+});
+
+test('a lost update stays open when the new version of the route holds something else', async () => {
+    const { source, content, list } = UPDATED.saved;
+    const page = await changedOf(source, {
+        [content]: () => ({ status: 504 }),
+        [list]: () => ({ body: [line('r1', { contentVersion: 2, profit: 1 })] }),
     });
     await page.press('[data-route-action="update"]');
 
     assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
-    assert.deepEqual(page.did.successes, []);
+    assert.deepEqual([page.did.successes, page.kept().source.contentVersion], [[], 1]);
 });
 
+test('a lost update of a unit route stays open, as its list does not tell who changed it', async () => {
+    const { source, content, list, listed } = UPDATED.unit;
+    let status = 504;
+    const page = await changedOf(source, {
+        [content]: () => ({ status, body: { code: 'OPTIMISTIC_LOCK' } }),
+        [list]: () => ({ body: listed(2) }),
+    });
+    await page.press('[data-route-action="update"]');
+    assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
+    assert.deepEqual([page.did.successes, page.did.errors], [[], []]);
+    assert.equal(page.kept().source.contentVersion, 1);
+
+    status = 409;
+    await page.press('[data-route-action="update"]');
+    assert.deepEqual(page.did.successes, []);
+    assert.ok(page.did.opened.includes('route-conflict-modal'));
+});
 lostAnswers('a stopped search', {
     open: (answers) =>
         planner({

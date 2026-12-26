@@ -41,6 +41,7 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @property {string} [unitId] the unit that keeps it, only of a unit route
  * @property {boolean} [manageable] whether the member may update it, only of a unit route
  * @property {string} [missionId] the mission that holds it, only of a mission route
+ * @property {string[]} [units] the units that fly the stored plan, only of a mission route
  */
 
 /**

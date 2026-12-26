@@ -19,6 +19,9 @@
 
 /** Compares what a stored route holds with what was sent (REQ-TRADE-111). */
 
+import { flightOf } from '/js/traderoute/mission-plan.js';
+
+/** @import { RouteFlight } from '/js/traderoute/mission-plan.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
@@ -29,6 +32,7 @@
  * @property {string} figures the stop sequence and the figures a list shows
  * @property {string | null} cargo the stops with their jobs and the ship types, null when the page
  *     knows the route from a list only
+ * @property {RouteFlight | null} flight how it is flown, null under the same condition
  */
 
 /**
@@ -90,7 +94,8 @@ export function cargoOf(stops = [], ships = []) {
  * @param {number} index the position of the route
  * @returns {SentContent | null} the content, null without such a route
  */
-export function contentOf({ ships = [], result }, index) {
+export function contentOf(job, index) {
+    const { ships = [], result } = job;
     const route = result?.routes?.[index];
     if (!route) return null;
     const { roundTrip, stops = [] } = route;
@@ -101,6 +106,7 @@ export function contentOf({ ships = [], result }, index) {
             ships,
         }),
         cargo: cargoOf(stops, ships),
+        flight: flightOf(job),
     };
 }
 
@@ -108,8 +114,8 @@ export function contentOf({ ships = [], result }, index) {
  * Reads what a list tells of the content of a stored route.
  *
  * @param {ListedContent} line the route
- * @returns {SentContent} the content without its cargo
+ * @returns {SentContent} the content without its cargo and its flight
  */
 export function listedContent(line) {
-    return { figures: figuresOf(line), cargo: null };
+    return { figures: figuresOf(line), cargo: null, flight: null };
 }

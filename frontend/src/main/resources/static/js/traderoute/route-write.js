@@ -27,9 +27,11 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { OwnDialog } from '/js/traderoute/own-dialog.js' */
 
-/** The refusals of a change that an earlier request without an answer may have made already. */
-const OVERTAKEN = [404, 409];
+/** The codes of a refusal that an earlier request for the same change may have caused. */
+const OVERTAKEN = ['OPTIMISTIC_LOCK', 'NOT_FOUND'];
 
+/** The changes whose last answer is lost, each named by `changeOf`. */
+const unanswered = new Set();
 /**
  * What a write says besides the options of the transport.
  *
@@ -76,10 +78,23 @@ const OVERTAKEN = [404, 409];
  * @property {KrtFetchApi['getJson']} getJson reads
  */
 
+/**
+ * Names what a request changes. A PUT or DELETE names it in its address, whose query only carries a
+ * version; a POST names it in its body.
+ *
+ * @param {KrtWriteOpts} options the request
+ * @returns {string} the name
+ */
+function changeOf({ method, url, payload }) {
+    const [address] = String(url).split('?');
+    return `${method} ${address} ${method === 'POST' ? JSON.stringify(payload) : ''}`;
+}
+
 /** @type {RouteFetch['write']} */
 async function write({ stores = true, dialog, lostMessage, reread, onLost, ...options }) {
     if (!stores) return krtFetch.write(options);
     const say = dialog?.say ?? sayOnPage;
+    const change = changeOf(options);
     /** @type {unknown} */
     let found = null;
     const holds = async () => {
@@ -91,6 +106,7 @@ async function write({ stores = true, dialog, lostMessage, reread, onLost, ...op
         return true;
     };
     const tell = async () => {
+        unanswered.add(change);
         if (onLost) await onLost();
         else {
             say(lostMessage ?? routeText('lost'));
@@ -104,11 +120,14 @@ async function write({ stores = true, dialog, lostMessage, reread, onLost, ...op
         onNetworkError: tell,
         onError: async (status, body, response) => {
             if (isLost(status)) return tell();
-            if (OVERTAKEN.includes(status) && (await holds())) return true;
+            const isOvertaken = unanswered.has(change) && OVERTAKEN.includes(body?.code);
+            if (isOvertaken && (await holds())) return true;
             return options.onError?.(status, body, response);
         },
     });
-    return found === null ? answer : { ...answer, ok: true, body: found };
+    const result = found === null ? answer : { ...answer, ok: true, body: found };
+    if (result.ok) unanswered.delete(change);
+    return result;
 }
 
 /** @type {RouteFetch} */

@@ -21,6 +21,7 @@
 
 import { objectKey } from '/js/traderoute/rating-objects.js';
 import { missionList } from '/js/traderoute/mission-list.js';
+import { isFlownAs } from '/js/traderoute/mission-plan.js';
 import { figuresOf } from '/js/traderoute/route-content.js';
 import {
     readMissionRoutes,
@@ -94,24 +95,35 @@ export async function renamedRoute(kind, route, { name, note }) {
 }
 
 /**
+ * The route a write of its content replaces.
+ *
+ * @typedef {StoredAt & { contentVersion?: number | null, units?: (string | undefined)[] | null }} Replaced
+ *     with the version the write names and, for a mission route, the units it is sent for, null when
+ *     the page does not know them
+ */
+
+/**
  * Reads whether a stored route got a content since a version. Every write of a content makes a new
- * version, so a route of the old one was not written, whatever it holds.
+ * version, so a route of the old one was not written, whatever it holds. Several members may change a
+ * unit route, and its list tells neither who did nor what is traded, so it never counts as written.
  *
  * @param {LabelledKind} kind the kind of route
- * @param {StoredAt & { contentVersion?: number | null }} route the route with the version the write names
+ * @param {Replaced} route the route
  * @param {SentContent | null} content the content, null when the page does not know it
  * @returns {Promise<ListedRoute | { summary: ListedRoute } | null>} what replacing its content answers
  *     with, once it holds the content
  */
 export async function replacedRoute(kind, route, content) {
-    const line = content && (await listed(kind, route));
-    if (!line || line.contentVersion === route.contentVersion) return null;
-    if (kind !== 'mission') return figuresOf(line) === content.figures ? line : null;
-    const { holds } = missionList(route.missionId ?? '', {});
-    const isHeld = await holds(/** @type {MissionRoute} */ (line), content);
+    const { contentVersion, units } = route;
+    if (!content || kind === 'unit' || typeof contentVersion !== 'number') return null;
+    const line = await listed(kind, route);
+    if (!line || (line.contentVersion ?? 0) <= contentVersion) return null;
+    if (kind === 'saved') return figuresOf(line) === content.figures ? line : null;
+    const stored = /** @type {MissionRoute} */ (line);
+    if (!units || !content.flight || !isFlownAs(stored, content.flight, units)) return null;
+    const isHeld = await missionList(route.missionId ?? '', {}).holds(stored, content);
     return isHeld ? { summary: line } : null;
 }
-
 /**
  * Reads whether a report of the member counts today. A second report on the same UTC day replaces the
  * first one (REQ-TRADE-117), so one with the same value is as good as the sent one.

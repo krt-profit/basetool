@@ -637,6 +637,24 @@ test('a route of the picked name that holds something else, or came by a code, i
     }
 });
 
+test('a list that cannot be read after a refusal leaves the lost request open', async () => {
+    const { page, answers, add, part, send, notice } = await addingTab();
+    await page.press('#mission-routes-add');
+    part('name').value = 'Convoy';
+    answers[`POST ${ROUTES}`] = () => {
+        add({ routesVersion: 1, name: 'Of a peer' });
+        return { status: 504 };
+    };
+    await send();
+    assert.equal(notice(), 'list.added<Of a peer|{1}>');
+
+    answers[`POST ${ROUTES}`] = () => ({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } });
+    answers[`GET ${ROUTES}`] = () => ({ status: 500 });
+    await send();
+    assert.equal(notice(), 'store.unknown<{0}|{1}>');
+    assert.equal(part('name').value, 'Convoy');
+});
+
 test('a route of a unit is offered and added by its id', async () => {
     const { page, answers, send } = await addingTab();
     answers['GET /api/proxy/trade-routes/unit'] = () => ({
@@ -796,57 +814,224 @@ lostAnswers('another order of the mission routes', {
     done: null,
 });
 
+/** The minutes at each kind of place. */
+const minutes = (city) => ({ spaceStation: 1, outpost: 2, city, other: 4 });
+const TIMES = { stopOverheads: minutes(3), convoySurcharges: minutes(1) };
+
+/** A ship as the list of the mission tells of it. */
+const flown = (extra = {}) => ({
+    ...summary(1).ships[0],
+    shipTypeId: 'cutlass',
+    startingCapital: 5000,
+    quantumDriveId: null,
+    drive: { itemId: 'bolon' },
+    ...extra,
+});
+
 /** The stored route once it holds the plan the job found. */
-const planned = (contentVersion) => ({
+const planned = (contentVersion, { ship = {}, stopTimes = TIMES } = {}) => ({
     ...summary(contentVersion),
     title: PLAN.title,
     stops: 2,
     profit: PLAN.profit,
     seconds: PLAN.seconds,
-    ships: [{ ...summary(1).ships[0], shipTypeId: 'cutlass' }],
+    stopTimes,
+    ships: [flown(ship)],
+});
+
+/** The job that plans the route for one ship. */
+const planJob = ({ stopTimes = TIMES, driveId = 'bolon', ...entry } = {}) =>
+    job([PLAN], {
+        request: {
+            objective: 'PROFIT_PER_HOUR',
+            maxStops: 3,
+            ships: [{ shipTypeId: 'cutlass', startingCapital: 5000, reservedScu: 0, ...entry }],
+            stopTimes,
+        },
+        ships: [{ shipTypeId: 'cutlass', plannedScu: 46, values: { drive: { itemId: driveId } } }],
+    });
+
+/** The answers around a plan that a job finds. */
+const planning = (found) => ({
+    [`POST ${ONE}/open`]: () => ({ body: found }),
+    [`POST ${ONE}/plan`]: () => ({ body: found }),
+    [`GET ${JOB}`]: () => ({ body: found }),
 });
 
 lostAnswers('a new plan of a mission route', {
     open: async (answers) => {
-        const page = await openedPlan(answers);
+        const page = await openedPlan({ ...planning(planJob()), ...answers });
         await page.press('[data-mission-tab="today"]');
         return page;
     },
     send: (page) => page.press('[data-route-action="adopt"]'),
     call: `PUT ${ONE}/content`,
     read: `GET ${ROUTES}`,
-    before: listOf([summary(3)]),
-    after: listOf([planned(4)], 1),
+    before: listOf([planned(3)]),
+    after: listOf([planned(4)]),
+    alike: listOf([planned(3)]),
+    isAlikeDone: false,
     done: 'mission.stored<{0}|{1}>',
 });
 
-/** The stored route as another member planned it alike, for another unit. */
-const plannedForBeta = (contentVersion) => {
-    const plan = planned(contentVersion);
-    return { ...plan, ships: [{ ...plan.ships[0], unitId: 'beta' }] };
-};
-
-test('a new fleet whose answer is lost is done only once the route flies with it', async () => {
-    for (const [stored, message, successes] of [
-        [plannedForBeta(4), 'lost<{0}|{1}>', []],
-        [planned(4), null, ['mission.stored<{0}|{1}>']],
-    ]) {
-        let today = listOf([planned(3)]);
-        const { page, submitFleet } = await tab({
-            answers: {
-                [`GET ${ROUTES}`]: () => ({ body: today }),
-                [`PUT ${ONE}/content`]: () => {
-                    today = listOf([stored]);
-                    return { status: 504 };
-                },
+/** Applies a fleet to a plan that looks the same with it, and leaves the list as the test says. */
+async function applying({ change, found, answer, stored }) {
+    let today = listOf([planned(3)]);
+    today.units = [unit('alpha'), unit('beta')];
+    const opened = await tab({
+        answers: {
+            ...planning(found),
+            [`GET ${ROUTES}`]: () => ({ body: today }),
+            [`PUT ${ONE}/content`]: () => {
+                today = { ...today, routes: [stored] };
+                return answer;
             },
-        });
-        await page.press('[data-mission-open]');
-        await submitFleet();
+        },
+    });
+    await opened.page.press('[data-mission-open]');
+    change(opened);
+    await opened.submitFleet();
+    assert.equal(opened.page.asked(`PUT ${ONE}/content`).length, 1);
+    return opened;
+}
 
-        const [{ payload }] = page.asked(`PUT ${ONE}/content`);
-        assert.deepEqual(payload.fleet, ['alpha']);
-        assert.equal(page.notice(), message);
-        assert.deepEqual([page.did.successes, page.did.errors], [successes, []]);
+/** Lets another unit fly in place of the first one. */
+const swapUnits = ({ page }) => {
+    for (const id of ['alpha', 'beta']) {
+        const flies = page.document.querySelector(`[data-fleet-unit="${id}"] [data-fleet-flies]`);
+        flies.checked = id === 'beta';
+        flies.fire('change');
     }
+};
+const reserve = ({ type }) => type('reservedScu', '20');
+
+test('a fleet that leaves the figures alone is not called stored because the plan looked so', async () => {
+    for (const status of [500, 503, 504]) {
+        for (const [change, found] of [
+            [reserve, planJob({ reservedScu: 20 })],
+            [swapUnits, planJob()],
+        ]) {
+            const { page } = await applying({
+                change,
+                found,
+                answer: { status, body: { detail: 'try again' } },
+                stored: planned(3),
+            });
+
+            assert.equal(page.notice(), 'lost<{0}|{1}>');
+            assert.deepEqual([page.did.successes, page.did.errors], [[], []]);
+        }
+    }
+});
+
+test('a refused fleet is told as refused and stays typed, whatever the plan looks like', async () => {
+    for (const [status, code] of [
+        [409, 'OPTIMISTIC_LOCK'],
+        [409, 'TRADE_ROUTE_FLEET_CHANGED'],
+        [404, 'TRADE_ROUTE_JOB_EXPIRED'],
+    ]) {
+        const { page, field } = await applying({
+            change: reserve,
+            found: planJob({ reservedScu: 20 }),
+            answer: { status, body: { code, detail: 'refused' } },
+            stored: planned(3),
+        });
+
+        assert.deepEqual(page.did.successes, [], code);
+        assert.equal(page.did.errors.length, 1, code);
+        assert.equal(page.notice(), null, code);
+        assert.equal(field('reservedScu').value, '20', code);
+    }
+});
+
+test('a fleet a peer stored meanwhile is never taken for the refused one', async () => {
+    const { page, field, hinted } = await applying({
+        change: reserve,
+        found: planJob({ reservedScu: 20 }),
+        answer: { status: 409, body: { code: 'OPTIMISTIC_LOCK', detail: 'refused' } },
+        stored: planned(4, { ship: { reservedScu: 5 } }),
+    });
+
+    assert.deepEqual([page.did.successes, page.did.errors.length], [[], 1]);
+    assert.equal(field('reservedScu').value, '20');
+    assert.equal(hinted(), true);
+});
+
+test('a lost plan counts as stored only when everything it says holds', async () => {
+    const sent = { reservedScu: 20 };
+    for (const [what, stored, isStored] of [
+        ['the same', planned(4, { ship: sent }), true],
+        ['another unit', planned(4, { ship: { ...sent, unitId: 'beta' } }), false],
+        ['another reserve', planned(4, { ship: { reservedScu: 5 } }), false],
+        ['another capital', planned(4, { ship: { ...sent, startingCapital: 1 } }), false],
+        ['no capital', planned(4, { ship: { ...sent, startingCapital: null } }), false],
+        ['a chosen drive', planned(4, { ship: { ...sent, quantumDriveId: 'bolon' } }), false],
+        ['another drive', planned(4, { ship: { ...sent, drive: { itemId: 'xl-1' } } }), false],
+        ['another ship type', planned(4, { ship: { ...sent, shipTypeId: 'hull' } }), false],
+        [
+            'other stop times',
+            planned(4, { ship: sent, stopTimes: { ...TIMES, stopOverheads: minutes(9) } }),
+            false,
+        ],
+        ['no new version', planned(3, { ship: sent }), false],
+    ]) {
+        const { page } = await applying({
+            change: reserve,
+            found: planJob({ reservedScu: 20 }),
+            answer: { status: 504 },
+            stored,
+        });
+
+        assert.equal(page.notice(), isStored ? null : 'lost<{0}|{1}>', what);
+        assert.equal(page.did.successes.length, isStored ? 1 : 0, what);
+    }
+});
+
+test('a lost plan for the stored fleet is not compared with the fleet of a newer plan', async () => {
+    let today = listOf([planned(3)]);
+    let isRead = false;
+    const newer = listOf([planned(4, { ship: { unitId: 'beta' } })]);
+    const opened = await tab({
+        answers: {
+            ...planning(planJob()),
+            [`GET ${ROUTES}`]: () => ({ body: today }),
+            [`GET ${JOB}`]: () => {
+                if (!isRead) {
+                    isRead = true;
+                    today = newer;
+                    opened.page.did.topics['traderoutes-data'].onChanged();
+                }
+                return { body: planJob() };
+            },
+            [`PUT ${ONE}/content`]: () => ({ status: 504 }),
+        },
+    });
+    const { page } = opened;
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    await page.press('[data-route-action="adopt"]');
+
+    assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 3);
+    assert.equal(page.notice(), 'lost<{0}|{1}>');
+    assert.deepEqual(page.did.successes, []);
+});
+
+test('a plan without a fleet of its own is compared without a starting capital', async () => {
+    const bare = (version) => ({
+        ...planned(version, { ship: { unitId: null, unitName: null, startingCapital: null } }),
+        fleetSelected: false,
+    });
+    let today = listOf([bare(3)]);
+    const page = await openedPlan({
+        ...planning(planJob()),
+        [`GET ${ROUTES}`]: () => ({ body: today }),
+        [`PUT ${ONE}/content`]: () => {
+            today = listOf([bare(4)]);
+            return { status: 504 };
+        },
+    });
+    await page.press('[data-mission-tab="today"]');
+    await page.press('[data-route-action="adopt"]');
+
+    assert.deepEqual([page.notice(), page.did.successes.length], [null, 1]);
 });

@@ -36,6 +36,9 @@ export const NOW = Date.parse('2026-05-10T08:00:00Z');
  * @param {string} write.read the call that tells whether it holds
  * @param {unknown} write.before what the read tells before the write
  * @param {unknown} write.after what it tells once the write holds
+ * @param {unknown} [write.alike] what the read tells when everything the member sees looked like the
+ *     sent state before the write, `after` when left out
+ * @param {boolean} [write.isAlikeDone] whether that state is what the member asked for, whoever made it
  * @param {string | null} write.done the message after a write that holds, null for none
  * @param {string} [write.unknown] the message while nobody knows
  * @param {(page: any) => string | null} [write.line] reads the line that says so
@@ -49,57 +52,79 @@ export function lostAnswers(
         read,
         before,
         after,
+        alike = after,
+        isAlikeDone = true,
         done,
         unknown = 'lost',
         line = (page) => page.notice(),
     },
 ) {
-    /** Sends the write, whose answer leaves the read with `stored`. */
-    const sent = async (t, { answer, stored }) => {
+    /** Opens the page and sends the write once per answer, after which the read tells `stored`. */
+    const sent = async (t, steps, { first = before } = {}) => {
         t.mock.timers.enable({ apis: ['Date'], now: NOW });
         let today = { body: before };
+        const left = [...steps];
         const page = await open({
             [read]: () => today,
             [call]: () => {
+                const { answer, stored } = left.shift();
                 today = stored;
                 return answer;
             },
         });
-        await send(page);
-        assert.equal(page.asked(call).length, 1);
+        today = { body: first };
+        for (const [index] of steps.entries()) {
+            await send(page);
+            assert.equal(page.asked(call).length, index + 1);
+        }
         return page;
     };
     const LOST = { status: 504, body: { detail: 'try again' } };
-    const OVERTAKEN = { status: 409, body: { code: 'OPTIMISTIC_LOCK', detail: 'changed' } };
+    const STALE = { status: 409, body: { code: 'OPTIMISTIC_LOCK', detail: 'changed' } };
+    const isDone = (page) => {
+        assert.deepEqual(page.did.successes, done === null ? [] : [done]);
+        assert.deepEqual([line(page), page.notice()], [null, null]);
+        assert.deepEqual([page.did.errors, page.did.muted, page.did.reloads], [[], [], 0]);
+    };
+    const isUnknown = (page) => {
+        assert.equal(line(page), `${unknown}<{0}|{1}>`);
+        assert.deepEqual([page.did.successes, page.did.errors, page.did.muted], [[], [], []]);
+    };
 
-    for (const [way, answer] of [
-        ['without an answer', LOST],
-        ['overtaken by an earlier one', OVERTAKEN],
-    ]) {
-        test(`${name}, ${way}, is done once the read shows it`, async (t) => {
-            const page = await sent(t, { answer, stored: { body: after } });
+    test(`${name}, without an answer, is done once the read shows it`, async (t) => {
+        isDone(await sent(t, [{ answer: LOST, stored: { body: after } }]));
+    });
 
-            assert.deepEqual(page.did.successes, done === null ? [] : [done]);
-            assert.deepEqual([line(page), page.notice()], [null, null]);
-            assert.deepEqual([page.did.errors, page.did.muted, page.did.reloads], [[], [], 0]);
-        });
-    }
+    test(`${name}, refused because the lost one arrived late, is done`, async (t) => {
+        isDone(
+            await sent(t, [
+                { answer: LOST, stored: { body: before } },
+                { answer: STALE, stored: { body: after } },
+            ]),
+        );
+    });
+
+    test(`${name}, refused on the first try, is no success whatever the read shows`, async (t) => {
+        for (const stored of [before, after]) {
+            const page = await sent(t, [{ answer: STALE, stored: { body: stored } }]);
+
+            assert.deepEqual([page.did.successes, line(page)], [[], null]);
+            t.mock.timers.reset();
+        }
+    });
 
     for (const [what, stored] of [
         ['does not show it', { body: before }],
         ['fails', { status: 502 }],
     ]) {
         test(`${name}, without an answer, stays unknown when the read ${what}`, async (t) => {
-            const page = await sent(t, { answer: LOST, stored });
-
-            assert.equal(line(page), `${unknown}<{0}|{1}>`);
-            assert.deepEqual([page.did.successes, page.did.errors, page.did.muted], [[], [], []]);
+            isUnknown(await sent(t, [{ answer: LOST, stored }]));
         });
     }
 
-    test(`${name}, refused, is no success`, async (t) => {
-        const page = await sent(t, { answer: OVERTAKEN, stored: { body: before } });
-
-        assert.deepEqual([page.did.successes, line(page)], [[], null]);
+    test(`${name}, without an answer, is ${isAlikeDone ? 'done' : 'unknown'} when it looked like that before`, async (t) => {
+        const page = await sent(t, [{ answer: LOST, stored: { body: alike } }], { first: alike });
+        if (isAlikeDone) isDone(page);
+        else isUnknown(page);
     });
 }
