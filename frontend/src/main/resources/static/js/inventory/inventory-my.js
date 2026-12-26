@@ -30,6 +30,7 @@ import {
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { krtScuInput } from '/js/kernel/scu-decimal-input.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtModal } from '/js/kernel/krt-modal.js';
 import { ownerPickerError, refreshOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -79,17 +80,6 @@ function myFieldValue(id) {
 function setMyFieldValue(id, value) {
     const el = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
     if (el) el.value = value == null ? '' : String(value);
-}
-
-/**
- * Sets an element's inline display (a modal's `flex` / `none`), when the page renders it.
- *
- * @param {string} id the element id
- * @param {string} display the CSS display value
- */
-function setMyDisplay(id, display) {
-    const el = document.getElementById(id);
-    if (el) el.style.display = display;
 }
 
 /**
@@ -411,11 +401,11 @@ function openBulkCheckoutModal() {
     const msg = bulkI18n.modalMessage.replace('{0}', String(ids.length));
     const msgEl = document.getElementById('bulkCheckoutModalMessage');
     if (msgEl) msgEl.textContent = msg;
-    setMyDisplay('bulkCheckoutModal', 'flex');
+    krtModal.open('bulkCheckoutModal');
 }
 
 function closeBulkCheckoutModal() {
-    setMyDisplay('bulkCheckoutModal', 'none');
+    krtModal.close('bulkCheckoutModal');
 }
 
 async function executeBulkCheckout() {
@@ -555,11 +545,11 @@ function openBulkRebookModal() {
     if (tu && me) tu.value = me;
 
     toggleBulkRebookMode();
-    setMyDisplay('bulkRebookModal', 'flex');
+    krtModal.open('bulkRebookModal');
 }
 
 function closeBulkRebookModal() {
-    setMyDisplay('bulkRebookModal', 'none');
+    krtModal.close('bulkRebookModal');
 }
 
 /**
@@ -1340,7 +1330,7 @@ function openUmbuchenModal(
     );
     if (locationMode) locationMode.checked = true;
     toggleUmbuchenMode();
-    setMyDisplay('umbuchenModal', 'flex');
+    krtModal.open('umbuchenModal');
     krtHerkunft.populate('umbuchen', id);
 }
 
@@ -1519,7 +1509,7 @@ function openOrgUnitChangeModal(el) {
     }
     resetOrgUnitChangeMerge();
     fillOrgUnitChangePicker(el.getAttribute('data-owning-org-unit-id') || null);
-    setMyDisplay('orgUnitChangeModal', 'flex');
+    krtModal.open('orgUnitChangeModal');
 }
 
 /** Opens the org-unit change dialog for the marked rows. */
@@ -1536,7 +1526,7 @@ function openBulkOrgUnitChangeModal() {
     if (mergeRow) mergeRow.hidden = false;
     resetOrgUnitChangeMerge();
     fillOrgUnitChangePicker(null);
-    setMyDisplay('orgUnitChangeModal', 'flex');
+    krtModal.open('orgUnitChangeModal');
 }
 
 /** Unticks the merge option of the org-unit change dialog. */
@@ -1549,7 +1539,7 @@ function resetOrgUnitChangeMerge() {
 
 /** Closes the org-unit change dialog. */
 function closeOrgUnitChangeModal() {
-    setMyDisplay('orgUnitChangeModal', 'none');
+    krtModal.close('orgUnitChangeModal');
 }
 
 /**

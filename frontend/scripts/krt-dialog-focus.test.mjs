@@ -190,15 +190,21 @@ test('a dialog that asks names its cancel button', () => {
 /** The cancel button of a foot, when the template gives it the first focus. */
 const SAFE = /<button\b[^>]*btn-ghost" autofocus/;
 
-/** Numbers a dialog opens on and may send unchanged, because the server then changes nothing. */
-const STORED = ['freq-value', 'purchasing-limit-value', 'umbuchenTargetAmount'];
+/** Numbers a dialog may open on, because sending them unchanged changes nothing. */
+const STORED = [
+    'edit-finance-amount',
+    'freq-value',
+    'purchasing-limit-value',
+    'umbuchenTargetAmount',
+];
 
 /** Whether the page or a script fills a field in before its dialog opens. */
 function isPreset(tag, id, scripts) {
     if (/\s(th:field|th:value)=|\svalue="[^"]/.test(tag)) return true;
     const name = `'${RegExp.escape(id)}'`;
-    const direct = new RegExp(`${name}\\)\\)?\\.value = (?!'')`);
-    const named = new RegExp(`(\\w+) = [^;]*${name}[^;]*;[^]*?\\b\\1\\.value = (?!'')`);
+    const filled = "\\.value\\s*=\\s*(?!\\s|=|'')";
+    const direct = new RegExp(`${name}\\)\\)?${filled}`);
+    const named = new RegExp(`(\\w+)\\s*=[^;]*${name}[^;]*;[^]*?\\b\\1${filled}`);
     return scripts.some(([, text]) => direct.test(text) || named.test(text));
 }
 
@@ -250,6 +256,28 @@ test('a template gives the first focus only to a button that keeps everything as
             .map(([button]) => /\s(?:id|data-modal-id)="([^"]*)"/.exec(button)?.[1]),
     );
     assert.deepEqual(others.sort(), ['org-unit-changed-modal', 'unsaved-stay-btn']);
+});
+
+test('no script shows or hides a dialog past krtModal', () => {
+    const ids = TEMPLATES.flatMap(([, text]) =>
+        [...text.matchAll(/\bmodalId='([\w-]+)'/g)].map(([, id]) => id),
+    );
+    const names = [...new Set(ids)].join('|');
+    assert.ok(ids.length > 140, `only ${ids.length} dialogs found`);
+    const changes =
+        "\\.(?:style\\b|hidden\\s*=|classList\\.(?:add|remove|toggle|replace)\\(\\s*'is-(?:open|hidden)')";
+    const pattern = new RegExp(
+        [
+            `'(?:${names})',\\s*'(?:flex|block|grid|none)?'`,
+            `'(?:${names})'\\)\\)?\\??${changes}`,
+            `\\b(\\w+)\\s*=[^;=]*'(?:${names})'[^;]*;(?:(?!\\bfunction\\b)[^])*?\\b\\1\\??${changes}`,
+        ].join('|'),
+        'g',
+    );
+    const found = filesOf('static/js', '**/*.js').flatMap(([file, text]) =>
+        [...text.matchAll(pattern)].map(([match]) => `${file}: ${match}`),
+    );
+    assert.deepEqual(found, []);
 });
 
 test('no script gives the focus to a button that confirms', () => {

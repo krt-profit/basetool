@@ -222,6 +222,10 @@ page behind it.
   preset amount from a stored value that is edited. Tests hold every template and script to it.
   Rejected: the cancel button in every dialog with a red action, because a reason that must be given
   is typed first.
+- **No second way to open one.** The observer of FE-SIMP-04b no longer turns a dialog shown by its
+  style into a modal one: such a dialog had neither the first focus nor the guard against a held key,
+  and four dialogs of „Mein Lager" opened that way unnoticed. The observer still closes a dialog that
+  is hidden without the contract.
 - **One key listener stays, and it decides nothing.** Pages close their dialogs on Escape by
   listeners on the document. While a question is topmost, a capturing listener keeps its Escape from
   them; the browser still cancels the question. Changing every page's listener would leave the same

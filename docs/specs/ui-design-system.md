@@ -428,10 +428,11 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > and background lock that before existed only on two pages. The class
 > stays on the element (live sync's "is a dialog open?" probe, the layout guard and the E2E suite key
 > on it), `styles.css` undoes the user-agent dialog box so it is the same full-viewport scrim, and a
-> dialog shown by its class alone (a server-rendered open dialog, the layout guard revealing every
-> dialog) is still shown — and upgraded to a modal one by the contract's observer, which also closes
-> the modal state of any dialog hidden without the contract, so no code path can leave an invisible
-> dialog holding the page inert. Because the page behind an open dialog is inert, a toast and a
+> dialog shown by its class alone (the layout guard revealing every dialog) is still shown, but it is
+> no modal one: a dialog the server renders open is opened through `krtModal.open` on load, and a
+> test fails on a script that shows or hides a dialog past the contract. The contract's observer
+> closes the modal state of any dialog hidden without the contract, so no code path can leave an
+> invisible dialog holding the page inert. Because the page behind an open dialog is inert, a toast and a
 > programmatic download link are appended to `krtModal.layerRoot()` — the open dialog. A toast and
 > the maintenance banner move with the topmost dialog: into one that opens above them, and on to the
 > dialog under it, else to the body, when it closes. The topmost dialog is the one opened last,

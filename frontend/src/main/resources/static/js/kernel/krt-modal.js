@@ -340,27 +340,23 @@ document.addEventListener('click', (event) => {
 });
 
 /**
- * Brings a dialog's modal state in line with whether it is displayed, so a hidden dialog never
- * stays in the top layer and leaves the page inert.
+ * Closes a dialog that was hidden without `close`, so it never stays in the top layer unseen and
+ * leaves the page inert.
  *
  * @param {HTMLDialogElement} dialog the overlay dialog
  */
-function sync(dialog) {
-    const shown = isOpen(dialog);
-    if (shown && !dialog.open && dialog.isConnected) {
-        showOnTop(dialog);
-    } else if (!shown && dialog.open) {
-        announceClosing(dialog);
-        dialog.close();
-        liftLayered(dialog);
-    }
+function closeHidden(dialog) {
+    if (isOpen(dialog) || !dialog.open) return;
+    announceClosing(dialog);
+    dialog.close();
+    liftLayered(dialog);
 }
 
 new MutationObserver((records) => {
     records.forEach((record) => {
         const target = record.target;
         if (target instanceof HTMLDialogElement && target.classList.contains('krt-modal-overlay')) {
-            sync(target);
+            closeHidden(target);
         }
     });
 }).observe(document.documentElement, {
