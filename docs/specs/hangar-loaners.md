@@ -170,8 +170,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
   `409 HANGAR_LOANERS_BUSY`: nothing is written, the page shows „Der Katalog wird gerade
   aktualisiert …" after an in-place write and, as `error.hangar.loanersBusy`, in the form
   fallbacks of „Meine Schiffe" (`HangarFailureToasts`), and an Exchange client gets the same code;
-  it waits for another write of the same member without a bound. The daily repair run waits for
-  the grants lock as long as a trigger runs.
+  it waits for another write of the same member, and the daily repair run for the grants lock, up to
+  the general lock timeout (REQ-DATA-009). A member the run could not repair fails the run, and the
+  next one tries again.
   An edit of a loaner's location, fitted mark or unit takes neither. A catalogue trigger takes no
   member lock and holds the grants lock exclusively for its own transaction: a revision, a mapping
   edit, a pair or concept-ship override, a ship-type merge and a P4K review attaching a GUID from
@@ -232,7 +233,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
   brings them back.
 - [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock, at most
   1.5 s: past it the write is refused with `HANGAR_LOANERS_BUSY`, keeps its own `lock_timeout`
-  otherwise, and every wait is timed; the repair run waits past the bound.
+  otherwise, and every wait is timed; the repair run waits past that bound.
 - [x] A busy refusal shows its own message after an in-place write and in the form fallbacks of
   „Meine Schiffe" for add, edit and delete.
 - [x] A member-side write runs beside a running P4K import; a concept-ship override during it waits

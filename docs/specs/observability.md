@@ -635,6 +635,21 @@ Keycloak SPI's `Brokered` record prints presence flags only, because the Keycloa
 `password` / `secret` / `token` / `apiKey`-named `String` or byte field must be on a reviewed list, and a listed class
 must declare its own, non-Lombok `toString()`.
 
+**A refused SQL statement keeps its values out of the log.** Hibernate logs what the driver says about
+a failed statement, and pgjdbc would add the statement with its bound values and PostgreSQL's
+`Detail:`, `Hint:` and `Where:` lines, whichever way the statement failed: a constraint, a deadlock,
+a lock timeout. The driver property `logServerErrorDetail: false`
+(`spring.datasource.hikari.data-source-properties`) switches all of them off for the serving pool, for
+Flyway inside the backend and for the one-shot migration step; the message still names the constraint
+and the error.
+
+**A failed migration still logs its hint** (`DatabaseMigrations.migrate`), and only the hint, because
+that is where a migration tells the operator what to do. PostgreSQL's own hints name settings, schema
+objects, types and JSON keys, never a row's value; a migration's hint is a text of this repository and
+names no row value either: the ids of the rows it refuses belong in its message.
+**Enforced by:** `DatabaseErrorLogTest`, `DatabaseLockTimeoutConfigTest`,
+`DatabaseMigrationModeTest`, `V562StoragePlaceIdMigrationTest`.
+
 **A domain refusal explains itself with an allow-list, never with a payload.** The WARN line of a
 `DomainProblem` says which check refused and with which figures through `AppException.logExtra()`:
 a reason enum name and entity ids and numbers, named per exception, never free text, never the request
@@ -2150,7 +2165,9 @@ reports.
   asserts no `http_server_requests_active_seconds_bucket` while `http_server_requests_seconds_bucket`
   is still exported.
 - `basetool_http_error_total{code}` counter at the `GlobalExceptionHandler` 409/401/403 methods
-  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK`,
+  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK` = a lock wait
+  that ran into its bound (REQ-DATA-009) or a deadlock, a series that exists at zero from the start,
+  so that `BackendLockWaitsEnded` (`warning`) fires on each one within 15 minutes,
   `UNAUTHENTICATED`, `ACCESS_DENIED`) plus two filter-level codes that bypass the advice and are
   incremented directly at their servlet-filter reject site: `SERVICE_UNAVAILABLE`
   (`IdentityProviderUnavailableFilter`, an unreachable Keycloak JWKS re-mapped to a retryable 503,
@@ -4948,7 +4965,7 @@ alerts never carry `source="P4K"`.
   (`LoanerLocks`, names in `HangarMetricNames`) times every member-side write's wait for the shared
   loaner-grants lock, a histogram from 1 ms to 2 s; `outcome="acquired"` when it got the lock,
   `outcome="refused"` when the 1.5 s bound ran out and the write answered `409 HANGAR_LOANERS_BUSY`;
-  both series are registered at zero at start, and the repair run's unbounded waits are not timed.
+  both series are registered at zero at start, and the repair run's waits are not timed.
   `LoanerWritesRefused` (`warning`) fires on more than 5 refusals within 15 minutes, a catalogue
   trigger holding the lock that long; panels 23 and 26 show the refusals and the p95 and maximum
   wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
