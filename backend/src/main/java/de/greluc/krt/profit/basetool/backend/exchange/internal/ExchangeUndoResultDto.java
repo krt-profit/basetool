@@ -54,7 +54,8 @@ public record ExchangeUndoResultDto(
    * @param resource the entry's {@link ExchangeResource}, such as {@code SHIP} or {@code LOANER}
    * @param label the entry's name — a blueprint, a material or item, a ship's or a loaner's type, a
    *     refinery order's location — or {@code null} when it is no longer known
-   * @param reason {@code CHANGED_AFTERWARDS} when it was changed after the client's last write,
+   * @param reason {@code CHANGED_AFTERWARDS} when it was changed after the client's last write, or
+   *     when a restored loadout is not active again because the active one was changed since,
    *     {@code GONE} when it no longer belongs to the member or what it names is gone, {@code
    *     ACTIVE_LOADOUT_GONE} when the loadout that was active before could not be made active again
    *     and none is active now, {@code HOLDS_OWN_LOADOUTS} when a ship the client created holds a

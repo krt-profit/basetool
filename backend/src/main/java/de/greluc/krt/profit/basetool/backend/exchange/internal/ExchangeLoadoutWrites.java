@@ -121,6 +121,22 @@ record ExchangeLoadoutWrites(
     }
 
     /**
+     * Finds the last active loadout the client deleted, unless the journal holds the client's mark
+     * on its own.
+     *
+     * @return the writes to it, or {@code null} for none
+     */
+    @Nullable
+    Changed lastReleased() {
+      return marks.isEmpty()
+          ? loadoutsNewestFirst().stream()
+              .filter(loadout -> releaseBy(loadout).findAny().isPresent())
+              .findFirst()
+              .orElse(null)
+          : null;
+    }
+
+    /**
      * Lists the journaled writes to the ship's mark.
      *
      * @return the writes, at most one element

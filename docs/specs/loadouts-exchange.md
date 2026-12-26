@@ -272,7 +272,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   raises the loadout's counter. A second undo that reaches back to the loadout's creation leaves it alone,
   and with it the ship the client created for it.
 - **The active mark is the exception:** where an undo put it is nobody else's change. Undone run by run, the
-  mark goes back as far as in one undo, whichever client's writes the undo before took back. A mark the
+  newest run first, the mark goes back as far as in one undo, whichever client's writes the undo before took
+  back. **When an older run is undone first,** the mark a newer run of another client set stays. A loadout the
+  older run deleted while it was active then returns inactive, and the answer names it as
+  `CHANGED_AFTERWARDS` beside the count that includes it. The same holds when the member moved the mark
+  since. The undo of the newer run puts the mark back to where that run found it, so after such a delete no
+  loadout is active. A mark the
   member moved between two runs stays theirs when the runs are undone separately, and one the member moved
   between two undos always does; one undo over both runs sets the mark back to where it was before the first.
   One the member moved between two writes that an undo takes back goes with them, for a later undo as well.
@@ -313,6 +318,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeLoadoutUndoShipsTest`, `ExchangeLoadoutUndoMarkTest`*
 - [x] Undos in a row take the mark back run by run, also when the later run created or deleted the active
   loadout; one the member moved in between stays theirs. *`ExchangeLoadoutUndoMarkTest`*
+- [x] When the older of two clients' runs is undone first, the loadout it deleted returns inactive and is
+  named; the undo of the newer run then leaves none active. *`ExchangeLoadoutUndoMarkTest`*
 - [x] Random writes of a member and two clients, retypes included, and random undos of the member and an
   administrator end as a model of these rules says. *`ExchangeLoadoutUndoRandomTest`*
 - [x] Without a write of the member after the first run, a loadout the undo brings back and a second retype,

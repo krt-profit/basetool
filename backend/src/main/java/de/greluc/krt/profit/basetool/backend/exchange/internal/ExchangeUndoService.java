@@ -253,6 +253,12 @@ public class ExchangeUndoService {
       } else {
         restored++;
         counter(clientId, entryResource, RESTORED).increment();
+        if (concernsLoadouts(group) && loadoutResult.inactive().contains(newest.getEntityKey())) {
+          skippedEntries.add(newest);
+          skipped.add(
+              new Skipped(
+                  newest.getId(), entryResource, ExchangeUndoSkipReason.CHANGED_AFTERWARDS));
+        }
       }
       if (reason == null || reason.changedTheEntry()) {
         closed.add(group);
@@ -386,7 +392,8 @@ public class ExchangeUndoService {
    *
    * @param restored how many entries were restored
    * @param changed how many entries the undo changed: the restored ones and the marks it cleared
-   * @param skipped the entries left alone, in the order they were met
+   * @param skipped the entries left alone, in the order they were met, and the restored loadouts
+   *     that are not active again because someone else moved the mark
    * @param skippedEntries the newest journal entry of each skipped entry, in the same order
    * @param leftOut the items the restored loadouts lost, by loadout
    * @param lostLoadouts the loadouts that went with a loaner the undo ended, by loaner type

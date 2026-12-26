@@ -229,6 +229,23 @@ class ExchangeLoadoutUndoMarkTest {
   }
 
   @Test
+  void theOlderRunUndoneFirst_bringsItsLoadoutBackInactive_andNamesTheMark() throws Exception {
+    ExchangeLoadoutStage other = new ExchangeLoadoutStage(context, committed);
+    final Instant start = scene.now();
+    scene.clientDeletes(cargo);
+    scene.clientMarks(other, racing);
+
+    ExchangeUndoResultDto older = scene.undo(start);
+    assertThat(older.restored()).isEqualTo(1);
+    assertReasons(older, CHANGED);
+    assertThat(scene.active()).isEqualTo(racing);
+    assertReasons(scene.undo(other, start));
+
+    assertThat(scene.loadouts()).containsOnlyKeys("Cargo", "Escort", "Racing");
+    assertThat(scene.active()).isNull();
+  }
+
+  @Test
   void aMarkTheMemberSetBetweenTheUndos_staysTheirs() throws Exception {
     final Instant first = scene.now();
     scene.clientMarks(escort);

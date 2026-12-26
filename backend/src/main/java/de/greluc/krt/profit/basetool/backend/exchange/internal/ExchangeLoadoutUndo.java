@@ -46,9 +46,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -219,11 +221,14 @@ class ExchangeLoadoutUndo {
    * @param leftOut the items the loadouts that came back lost, by loadout
    * @param marksFrom by ship the counter the first write found whose move of the mark was taken
    *     back
+   * @param inactive the journal keys of the loadouts that were active when the client deleted them
+   *     and came back inactive, because someone else moved the mark since
    */
   record Result(
       @NotNull Map<String, ExchangeUndoSkipReason> reasons,
       @NotNull @Unmodifiable List<LeftOutPart> leftOut,
-      @NotNull Map<UUID, Long> marksFrom) {}
+      @NotNull Map<UUID, Long> marksFrom,
+      @NotNull Set<String> inactive) {}
 
   /** The loadouts of one undo while they are set back. */
   @RequiredArgsConstructor
@@ -236,6 +241,7 @@ class ExchangeLoadoutUndo {
 
     private final Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
     private final Map<UUID, Long> marksFrom = new HashMap<>();
+    private final Set<String> inactive = new HashSet<>();
 
     /** What each loadout that came back lost, by its id now. */
     private final Map<UUID, List<LeftOutPart>> leftOut = new HashMap<>();
@@ -252,7 +258,8 @@ class ExchangeLoadoutUndo {
       return new Result(
           reasons,
           leftOut.values().stream().flatMap(List::stream).sorted(LISTED).toList(),
-          marksFrom);
+          marksFrom,
+          inactive);
     }
 
     private void restoreShip(@NotNull UUID shipId, @NotNull ShipWrites writes) {
@@ -346,7 +353,29 @@ class ExchangeLoadoutUndo {
               }
             }
           });
+      Changed released = writes.lastReleased();
+      if (released != null
+          && released.before() != null
+          && now.containsKey(released.before().id())
+          && markIsTheirs(target, writes, Objects.requireNonNull(released.deleted()))) {
+        inactive.add(key(released));
+      }
       restoreMark(target, writes, now);
+    }
+
+    /**
+     * Tells whether a loadout the client deleted while it was active stays inactive because someone
+     * else moved the mark since.
+     *
+     * @param target the ship
+     * @param writes the client's writes
+     * @param deleted the loadout as the client deleted it
+     * @return whether the mark is somebody else's
+     */
+    private boolean markIsTheirs(
+        @NotNull Target target, @NotNull ShipWrites writes, @NotNull LoadoutState deleted) {
+      return (writes.formerMark(target.setBack()) == null || target.movedSince(writes))
+          && !target.isAsLeftBy(deleted);
     }
 
     /**
