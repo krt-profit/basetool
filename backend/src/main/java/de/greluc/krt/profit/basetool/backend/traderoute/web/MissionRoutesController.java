@@ -229,8 +229,9 @@ public class MissionRoutesController {
     @ApiResponse(
         responseCode = "409",
         description =
-            "The contentVersion is stale, TRADE_ROUTE_FLEET_CHANGED or "
-                + "TRADE_ROUTE_BASE_NOT_USABLE."),
+            "The contentVersion is stale, TRADE_ROUTE_FLEET_CHANGED, "
+                + "TRADE_ROUTE_FLIGHT_NOT_PLANNABLE or TRADE_ROUTE_BASE_NOT_USABLE."),
+    @ApiResponse(responseCode = "429", description = "TRADE_ROUTE_BUDGET_EXCEEDED."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public MissionRouteDetail replaceMissionRouteContent(

@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -34,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStepRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEditStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -152,8 +152,7 @@ final class FlightWorld {
   MemberFlight flying(@NotNull RouteJob job) {
     return starting.start(
         writer,
-        new FlightStartRequest(
-            job.id(), 0, FlightSourceKind.COMPUTED, null, null, null, null));
+        new FlightStartRequest(job.id(), 0, FlightSourceKind.COMPUTED, null, null, null, null));
   }
 
   /** Cuts the plan of a job to other stops, outside any flight. */
@@ -177,11 +176,13 @@ final class FlightWorld {
     return ended(new RouteEdit(baseOf(seen), null, stops(terminals), null, null), null, device);
   }
 
-  /** Edits the flight's stops in some cargo mode. */
+  /** Edits the flight's stops and cuts its plan to them. */
   @NotNull
-  RouteJob edited(
-      @NotNull MemberFlight seen, @NotNull RouteCargoMode mode, @NotNull UUID... terminals) {
-    return ended(new RouteEdit(baseOf(seen), null, stops(terminals), null, null), mode, null);
+  RouteJob cut(@NotNull MemberFlight seen, @NotNull UUID... terminals) {
+    return ended(
+        new RouteEdit(baseOf(seen), null, stops(terminals), null, null),
+        RouteCargoMode.KEEP,
+        null);
   }
 
   @NotNull
@@ -248,8 +249,9 @@ final class FlightWorld {
   }
 
   /** Gives the flight up. */
-  void abandon(@NotNull MemberFlight flight) {
-    ending.abandon(owner, flight.id(), flight.routeCounter());
+  @NotNull
+  UUID abandon(@NotNull MemberFlight flight) {
+    return ending.abandon(owner, flight.id(), flight.routeCounter());
   }
 
   /** Lists the terminals of the flight's route. */

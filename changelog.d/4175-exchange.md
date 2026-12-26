@@ -1,8 +1,10 @@
 ### Added
 - **Trade routes: flights.** The server holds the route a member flies: position, traded quantities and
   prices, marks and edit steps are the same on every device, a deviating quantity re-plans the rest,
-  and ended flights stay in the member's history for 90 days. The flown route can replace the saved or
-  unit route it came from, and the flight names the device of its last change. New settings `traderoute.flight.*`.
+  and ended flights stay in the member's history for 90 days. The flight names the device of its last
+  change. New settings `traderoute.flight.*`.
+- **Trade routes: storing a flown route.** The flown route can replace the saved or unit route it came
+  from or become a new one. What is stored is a plan at today's prices, never what was really bought.
 - **Trade routes: mission flights.** The crews of a mission route's fleet fly it as one flight, every
   reader of the mission can watch it, and the mission's managers can end it or write it back. It ends
   with the mission.

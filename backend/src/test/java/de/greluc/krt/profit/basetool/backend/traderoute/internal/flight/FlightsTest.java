@@ -373,12 +373,11 @@ class FlightsTest {
     UUID entry = ending.abandon(world.owner, flight.id(), flight.routeCounter());
 
     RouteJob again = history.planAgain(world.owner, entry);
-    SavedRouteSummary kept =
-        history.save(world.member(), entry, new SavedRouteLabel("Ore run", null));
+    SavedRouteSummary kept = history.save(world.owner, entry, new SavedRouteLabel("Ore run", null));
 
     assertThat(again.ships()).hasSize(1);
     assertThat(kept.title()).isEqualTo(flight.route().title());
-    assertThat(kept.seconds()).isNull();
+    assertThat(kept.profit()).isEqualByComparingTo("7000");
     refuses(TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT, () -> changes.show(world.member()));
     history.delete(world.member(), entry);
     assertThatThrownBy(() -> history.show(world.member(), entry))

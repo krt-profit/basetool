@@ -16716,7 +16716,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "SHARED" ]
           },
           "stopReached" : {
             "type" : "integer",
@@ -19549,7 +19549,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "SHARED" ]
           },
           "startedAt" : {
             "type" : "string",

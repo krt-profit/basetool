@@ -28,7 +28,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.time.Clock;
 import java.util.Collection;
@@ -117,31 +116,27 @@ public class FleetFlights {
   }
 
   /**
-   * Reads the route of a mission flight for its write-back and keeps the flight as it is until the
+   * Reads who flies a mission route for its write-back and keeps the flight as it is until the
    * transaction ends.
    *
    * @param routeId the mission route it has to belong to
    * @param source the flight and the counter the caller sees
    * @param owner who asks
-   * @return the route and the units that fly it
+   * @return the units, in the order of its ships
    * @throws TradeRouteProblemException when the mission route has no such flight
    */
   @NotNull
   @Transactional(propagation = Propagation.MANDATORY)
-  public Flown contentOf(
+  @Unmodifiable
+  public List<FlownUnit> lockFleet(
       @NotNull UUID routeId, @NotNull RouteBase source, @NotNull JobOwner owner) {
-    LoadedFlight loaded = flights.lock(Objects.requireNonNull(source.flightId()), owner);
-    Flight flight = loaded.flight();
+    Flight flight = flights.lock(Objects.requireNonNull(source.flightId()), owner).flight();
     if (!routeId.equals(flight.getMissionRouteId())) {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.edit.base");
     }
     flights.requireCurrent(flight, Objects.requireNonNull(source.routeCounter()));
-    FlightState state = loaded.state();
-    return new Flown(
-        new RouteContent(
-            state.request(), state.ships(), state.route(), flight.getPlan().getDataVersion()),
-        flight.getFleet());
+    return List.copyOf(flight.getFleet());
   }
 
   /**
@@ -181,19 +176,5 @@ public class FleetFlights {
   public FlightHistoryDetail ended(@NotNull UUID routeId, @NotNull UUID entryId) {
     return FlightHistory.detailOf(
         Entities.require(history.findByIdAndMissionRouteId(entryId, routeId), "Flight not found"));
-  }
-
-  /**
-   * The route of a mission flight.
-   *
-   * @param content the route
-   * @param fleet the units that fly it, in the order of its ships
-   */
-  public record Flown(@NotNull RouteContent content, @NotNull @Unmodifiable List<FlownUnit> fleet) {
-
-    /** Copies the list. */
-    public Flown {
-      fleet = List.copyOf(fleet);
-    }
   }
 }

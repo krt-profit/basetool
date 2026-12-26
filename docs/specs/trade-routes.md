@@ -2181,8 +2181,10 @@ Recorded in
 - A **unit route** holds the request, the stops and a snapshot as a saved route does, with a
   required name and an optional note under the rules of REQ-TRADE-081, and the two counters of
   REQ-TRADE-082.
-- Its source is a computed result or a saved, shared or mission route ("Für Einheit"). Changing or
-  deleting the source, or the contributor leaving the unit, leaves it as it is.
+- Its source is a computed result, a saved, shared or mission route ("Für Einheit"), or the route
+  the member flies. Changing or deleting the source, or the contributor leaving the unit, leaves it
+  as it is.
+- It holds a plan, never what a pilot really bought or paid (REQ-TRADE-148).
 - Its ship list holds types with their effective values and no starting capital, as a share does
   (REQ-TRADE-087); "Mit meinem Schiff berechnen" sits beside it. A mission route keeps the starting
   capital, because the mission's manager sets it there.
@@ -3324,7 +3326,33 @@ job result: "Gespeicherte Route aktualisieren" and "Als neue gespeicherte Route 
 route under its rights; a shared route only "Als meine Route speichern"; a mission route only with
 `canManageMission`, followed by the notice of REQ-TRADE-100. The flight goes on unchanged.
 
+A stored route holds a **plan**, never what a pilot really bought or paid; one rule for saved, unit
+and mission routes:
+
+- As soon as anything of the flight is done, the write-back plans the cargo of all its current stops
+  anew, as if nothing had been loaded: with the ships as the flight counts with them and its starting
+  capital, without its marks and ticks. Before that, the route is stored as it stands.
+- The figures are those of the moment of storing: today's prices and stock, not those of the start.
+- The starting capital only limits the quantities. A unit route does not store the amount
+  (REQ-TRADE-093).
+- When today's data cannot plan the stops, or the plan has no cargo at all, nothing is stored:
+  `409 TRADE_ROUTE_FLIGHT_NOT_PLANNABLE`. The stored route and the flight stay as they are, and a
+  later try can succeed.
+- Planning counts as a job start of the member (REQ-TRADE-042) and has 5 seconds. Neither the stored
+  route nor the flight is locked meanwhile; when one of them changed, the write is refused with
+  `409` and stores nothing.
+
 **Acceptance**
+
+- [ ] After a tick with another quantity and price, a saved, a unit and a mission route take the
+  planned quantities and today's prices; a unit route holds neither the hangar ship nor the starting
+  capital.
+  *`FlightWriteBackTest`, `MissionFlightsTest`.*
+- [ ] Stops without any cargo, or a stop that is gone, replace no stored route and leave the flight;
+  the same write works once the data allows it.
+  *`FlightWriteBackTest`.*
+- [ ] A flight or a stored route that changes while the plan is made refuses the write.
+  *`FlightWriteBackTest`, `MissionFlightsTest`.*
 
 - [x] A unit route takes the content of the caller's flight under its own rights; another member's
   flight and a stale route counter change nothing.
@@ -3376,11 +3404,13 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 - **"Nochmal fliegen"** re-plans the cargo on the entry's stops with its request and ships on
   current data and opens the result in the planner as a working state; the flight starts there with
   "Losfliegen".
-- **"Als Route speichern"** saves the entry's final route as a saved route, under the limit of
-  REQ-TRADE-081.
+- **"Als Route speichern"** saves the stops of the entry's final route as a saved route, under the
+  limit of REQ-TRADE-081. Its cargo is planned anew, and refused, as in REQ-TRADE-148.
 
 **Acceptance**
 
+- [ ] A saved history entry holds a plan and not what was bought.
+  *`FlightWriteBackTest`.*
 - [ ] "Nochmal fliegen" starts no flight by itself.
 
 #### REQ-TRADE-152 — An ended mission flight stays with its mission route

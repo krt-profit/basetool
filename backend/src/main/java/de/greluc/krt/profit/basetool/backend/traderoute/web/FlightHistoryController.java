@@ -156,19 +156,22 @@ public class FlightHistoryController {
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(
       summary = "Save the final route of an ended flight.",
-      description = "It has no times until it is opened.")
+      description = "Its cargo is planned anew on today's data, not taken from what was traded.")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "The saved route."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller is no member."),
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such entry."),
-    @ApiResponse(responseCode = "409", description = "TRADE_ROUTE_SAVED_LIMIT_REACHED.")
+    @ApiResponse(
+        responseCode = "409",
+        description = "TRADE_ROUTE_SAVED_LIMIT_REACHED or TRADE_ROUTE_FLIGHT_NOT_PLANNABLE."),
+    @ApiResponse(responseCode = "429", description = "TRADE_ROUTE_BUDGET_EXCEEDED.")
   })
   public SavedRouteSummary saveEndedFlight(
       @PathVariable UUID entryId,
       @Valid @RequestBody SavedRouteLabel label,
       @CurrentUserId UUID memberId) {
-    return history.save(memberId, entryId, label);
+    return history.save(new JobOwner(memberId, RouteJobChannel.WEB), entryId, label);
   }
 }

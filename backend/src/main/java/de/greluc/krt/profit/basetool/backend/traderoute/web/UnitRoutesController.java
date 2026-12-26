@@ -135,7 +135,10 @@ public class UnitRoutesController {
         description = "The tool is off, the source is gone or the unit is not active."),
     @ApiResponse(
         responseCode = "409",
-        description = "TRADE_ROUTE_BASE_NOT_USABLE or TRADE_ROUTE_UNIT_LIMIT_REACHED."),
+        description =
+            "TRADE_ROUTE_BASE_NOT_USABLE, TRADE_ROUTE_FLIGHT_NOT_PLANNABLE or"
+                + " TRADE_ROUTE_UNIT_LIMIT_REACHED."),
+    @ApiResponse(responseCode = "429", description = "TRADE_ROUTE_BUDGET_EXCEEDED."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public UnitRouteSummary addUnitRoute(
@@ -192,7 +195,10 @@ public class UnitRoutesController {
         description = "The tool is off, there is no such route or the job has expired."),
     @ApiResponse(
         responseCode = "409",
-        description = "The contentVersion is stale, or TRADE_ROUTE_BASE_NOT_USABLE."),
+        description =
+            "The contentVersion is stale, TRADE_ROUTE_BASE_NOT_USABLE or"
+                + " TRADE_ROUTE_FLIGHT_NOT_PLANNABLE."),
+    @ApiResponse(responseCode = "429", description = "TRADE_ROUTE_BUDGET_EXCEEDED."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public UnitRouteSummary replaceUnitRouteContent(

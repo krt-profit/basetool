@@ -99653,15 +99653,6 @@
       "post" : {
         "description" : "The server takes the route from the job; a body with more is a 400.",
         "operationId" : "startFlight",
-        "parameters" : [ {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -100412,15 +100403,8 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/FlightEnded"
-                }
-              }
-            },
-            "description" : "The flight's entry in the history."
+          "204" : {
+            "description" : "The flight is in the history."
           },
           "400" : {
             "content" : {
@@ -100538,15 +100522,8 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/FlightEnded"
-                }
-              }
-            },
-            "description" : "The flight's entry in the history."
+          "204" : {
+            "description" : "The flight is in the history."
           },
           "400" : {
             "content" : {
@@ -100660,14 +100637,6 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
-          }
-        }, {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -100796,14 +100765,6 @@
             "type" : "string",
             "format" : "uuid"
           }
-        }, {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
         } ],
         "requestBody" : {
           "content" : {
@@ -100931,14 +100892,6 @@
             "type" : "string",
             "format" : "uuid"
           }
-        }, {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
         } ],
         "requestBody" : {
           "content" : {
@@ -101064,14 +101017,6 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
-          }
-        }, {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -101199,14 +101144,6 @@
             "type" : "string",
             "format" : "uuid"
           }
-        }, {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
         } ],
         "requestBody" : {
           "content" : {
@@ -101332,14 +101269,6 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
-          }
-        }, {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -101713,15 +101642,6 @@
     "/api/v1/trade-routes/jobs/optimise" : {
       "post" : {
         "operationId" : "startRouteOptimisation",
-        "parameters" : [ {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -101849,15 +101769,6 @@
     "/api/v1/trade-routes/jobs/replan" : {
       "post" : {
         "operationId" : "startRouteReplan",
-        "parameters" : [ {
-          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
-          "in" : "header",
-          "name" : "X-Flight-Device",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -115461,15 +115372,6 @@
           }
         }
       },
-      "FlightEnded" : {
-        "type" : "object",
-        "properties" : {
-          "historyEntryId" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }
-      },
       "FlightHistoryDetail" : {
         "type" : "object",
         "properties" : {
@@ -115526,7 +115428,7 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED", "MISSION" ]
+            "enum" : [ "COMPUTED", "SAVED", "SHARED", "MISSION" ]
           },
           "stopReached" : {
             "type" : "integer",
@@ -115651,11 +115553,7 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED", "MISSION" ]
-          },
-          "unitRouteId" : {
-            "type" : "string",
-            "format" : "uuid"
+            "enum" : [ "COMPUTED", "SAVED", "SHARED", "MISSION" ]
           }
         },
         "required" : [ "jobId", "routeIndex" ]
@@ -122892,10 +122790,6 @@
           "lastClient" : {
             "type" : "string"
           },
-          "lastDevice" : {
-            "type" : "string",
-            "enum" : [ "PHONE", "DESKTOP" ]
-          },
           "lastWriteAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -122947,10 +122841,7 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED", "MISSION" ]
-          },
-          "sourceName" : {
-            "type" : "string"
+            "enum" : [ "COMPUTED", "SAVED", "SHARED", "MISSION" ]
           },
           "startedAt" : {
             "type" : "string",
@@ -122963,10 +122854,6 @@
           "undoSteps" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "unitRouteId" : {
-            "type" : "string",
-            "format" : "uuid"
           }
         }
       },

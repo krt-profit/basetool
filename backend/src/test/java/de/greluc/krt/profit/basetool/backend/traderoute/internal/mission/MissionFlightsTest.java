@@ -48,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.WhilePlanned;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightChanges;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightHistory;
@@ -135,8 +136,7 @@ class MissionFlightsTest {
         .returns(List.of(world.unitId), part -> part.unitIds())
         .returns(true, part -> part.flies())
         .returns(false, part -> part.manages());
-    MemberFlight watched =
-        as(world.reader, () -> flights.show(world.missionId, world.routeId));
+    MemberFlight watched = as(world.reader, () -> flights.show(world.missionId, world.routeId));
     assertThat(watched.sourceName()).isEqualTo("Long haul");
     assertThat(watched.mission()).returns(false, part -> part.flies());
   }
@@ -442,6 +442,64 @@ class MissionFlightsTest {
                 String.class,
                 world.routeId))
         .contains(world.market.b.toString());
+  }
+
+  @Test
+  void theMissionRouteTakesThePlanAndNotWhatWasBought() {
+    MemberFlight flight = start(world.pilot);
+    FlightLoadingJob bought = flight.loadingJobs().getFirst();
+    MemberFlight deviating =
+        as(
+            world.pilot,
+            () ->
+                progress.tick(
+                    on(world.pilot),
+                    flight.id(),
+                    bought.id(),
+                    new FlightTickRequest(true, 60, null, bought.version())));
+    assertThat(deviating.route().lots().getFirst().scu()).isEqualTo(60);
+
+    writeBack(world.manager, contentOf(deviating));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT (route #>> '{lots,0,scuPerShip,0}')::int FROM trade_route_mission"
+                    + " WHERE id = ?",
+                Integer.class,
+                world.routeId))
+        .isEqualTo(100);
+  }
+
+  @Test
+  void aFlightThatChangesWhileItsRouteIsPlannedReplacesNoMissionRoute() {
+    MemberFlight flight = start(world.pilot);
+    MissionRouteService slow =
+        WhilePlanned.service(
+            context,
+            MissionRouteService.class,
+            () -> as(world.manager, () -> world.ended(world.manager, edit(flight))));
+
+    assertThatThrownBy(() ->
+            as(
+                world.manager,
+                () -> {
+                  slow.replaceContent(
+                      world.manager, world.missionId, world.routeId, contentOf(flight));
+                  return true;
+                }))
+        .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT content_version FROM trade_route_mission WHERE id = ?",
+                Long.class,
+                world.routeId))
+        .isZero();
+  }
+
+  private static MissionRouteContentRequest contentOf(MemberFlight flight) {
+    return new MissionRouteContentRequest(
+        new RouteBase(null, null, flight.id(), flight.routeCounter()), 0L, null, null);
   }
 
   private MemberFlight start(JobOwner member) {

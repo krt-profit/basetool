@@ -26,28 +26,35 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRou
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Hands out what a stored route is made from: a route of a job or the one the member flies. */
+/**
+ * Hands out what a stored route is made from: a route of a job or the one the member flies. A
+ * flight's route may have to be planned anew, so it is read before the transaction that stores it,
+ * which then asks {@link #requireUnchanged}.
+ */
 @Component
 @RequiredArgsConstructor
 public class SourceRoutes {
 
   private final JobRoutes computed;
   private final FlightRoutes flights;
+  private final RouteWriteBack writeBack;
 
   /**
-   * Reads a route as a member's or a unit's stored route keeps it, which is without stop times. A
-   * flight stays locked until the caller's transaction ends, so the caller locks its own rows
-   * first.
+   * Reads a route as a member's or a unit's stored route keeps it, which is without the stop times
+   * of a flight.
    *
    * @param source names the route
    * @param owner who asks
    * @return the request and the snapshot
    * @throws de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException when
-   *     the owner has no such computed route
+   *     the owner has no such computed route, or no cargo can be planned for the flight's stops
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the owner flies no
    *     such flight
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the flight changed
@@ -55,12 +62,54 @@ public class SourceRoutes {
    */
   @NotNull
   public RouteContent contentOf(@NotNull RouteBase source, @NotNull JobOwner owner) {
-    if (!source.isFlight()) {
-      return computed.contentOf(source, owner);
+    return source.isFlight()
+        ? planOf(source, owner, flown -> flown.withStopTimes(null))
+        : computed.contentOf(source, owner);
+  }
+
+  /**
+   * Reads the route of a mission's flight with its stop times.
+   *
+   * @param source names the flight
+   * @param owner who asks
+   * @return the request and the snapshot
+   * @throws de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException when no
+   *     cargo can be planned for its stops
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the flight changed
+   *     since the caller saw it
+   */
+  @NotNull
+  public RouteContent flownContentOf(@NotNull RouteBase source, @NotNull JobOwner owner) {
+    return planOf(source, owner, UnaryOperator.identity());
+  }
+
+  /**
+   * Makes sure that a flight's route is still the one that was read and locks the flight until the
+   * caller's transaction ends, so the caller locks its own rows first. A computed route never
+   * changes.
+   *
+   * @param source names the route
+   * @param owner who asks
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the flight changed
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void requireUnchanged(@NotNull RouteBase source, @NotNull JobOwner owner) {
+    if (source.isFlight()) {
+      flights.read(source, owner);
     }
+  }
+
+  /** Takes the route as it stands before anything is done, and a new plan of its stops after. */
+  @NotNull
+  private RouteContent planOf(
+      @NotNull RouteBase source,
+      @NotNull JobOwner owner,
+      @NotNull UnaryOperator<RouteContent> kept) {
     FlightBase flight = flights.read(source, owner);
     FlightState state = flight.state();
-    return new RouteContent(
-        state.request().withStopTimes(null), state.ships(), state.route(), flight.dataVersion());
+    RouteContent flown =
+        kept.apply(
+            new RouteContent(state.request(), state.ships(), state.route(), flight.dataVersion()));
+    return state.isUnderway() ? writeBack.planOf(flown, owner) : writeBack.withCargo(flown);
   }
 }
