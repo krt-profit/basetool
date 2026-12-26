@@ -174,8 +174,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
 
   A write that locks ships without a loaner lock waits at most 1.5 s for each of them, not
   for all together, and is refused with the same code and message (`ShipLockWait`): the assignment
-  of a ship to a mission unit, every write of a loadout, the bulk changes of a hangar, the home
-  location of all ships and the reset of the fitted marks.
+  of a ship to a mission unit, every write of a loadout, the bulk changes of a hangar, a ship's
+  change of unit, the edit of a loaner, the home location of all ships, the home-location choice
+  after a patch change (REQ-PATCH-025) and the reset of the fitted marks.
 
   The account erasure, the account merge, a patch change and the administrator's bulk undo have
   this bound for the grants lock alone and wait for another write of the member up to 30 s
@@ -216,8 +217,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
   within an hour. `basetool_loaner_repairs_total{change}` counts what the repair run repaired, and
   `LoanerDriftRepaired` fires on any repair; the run joins `ScheduledJobStale` (REQ-OBS-011).
   `basetool_loaner_grants_wait_seconds{outcome}` times every bounded wait for the loaner locks,
-  `acquired` or `refused`, and `LoanerWritesRefused` fires on more than 5 refusals within 15
-  minutes; `basetool_p4k_loaner_settlements_total{source,outcome}` counts the P4K import's
+  `acquired` or `refused`, `basetool_ship_lock_refusals_total` counts the writes refused behind a
+  ship without a loaner lock, and `LoanerWritesRefused` fires on more than 5 refusals of both
+  together within 15 minutes; `basetool_p4k_loaner_settlements_total{source,outcome}` counts the P4K import's
   settlements, and `P4kLoanerSettlementMissed` fires on a failed one or one the repair run had to
   make up for (REQ-OBS-022).
 - **Live update.** Every member whose loaners changed, a rewrite of a kept loaner's granting types
@@ -246,9 +248,10 @@ and applies the difference to their loaner rows, synchronously in the transactio
   run waits past the bound for the trigger, a patch change and a bulk undo for the member's write.
 - [x] A ship added while a patch change holds its owner's lock is refused and does not exist
   afterwards.
-- [x] A unit with a ship, a shared loadout taken over, the home location, a bulk change and the reset
-  of the fitted marks are refused with the same code while another write holds the ship, and nothing
-  of them is stored later.
+- [x] A unit with a ship, a shared loadout taken over, a loadout shared or its share ended, the home
+  location, the home-location choice after a patch change, a ship's change of unit, the edit of a
+  loaner, a bulk change and the reset of the fitted marks are refused with the same code while
+  another write holds the ship, counted, and nothing of them is stored later.
 - [x] A busy refusal shows its own message after an in-place write and in the form fallbacks of
   „Meine Schiffe" for add, edit and delete.
 - [x] A member-side write runs beside a running P4K import; a concept-ship override during it waits

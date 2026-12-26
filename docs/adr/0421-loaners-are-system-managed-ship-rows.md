@@ -200,9 +200,12 @@ of the general query timeout (REQ-DATA-009): refusing them for one member's shor
 an administrator repeat the whole action.
 
 A write that locks ships without a loaner lock has the same bound for each ship it waits for, not
-for all together, and the same refusal (`ShipLockWait`): a unit's ship assignment, the writes of a loadout, the bulk
-changes, the home location and the reset of the fitted marks. Two of them would otherwise be stored
-twice by a retry, a unit with a ship and a shared loadout taken over.
+for all together, and the same refusal (`ShipLockWait`): a unit's ship assignment, the writes of a
+loadout, the bulk changes, a ship's change of unit, the edit of a loaner, the home location, the
+home-location choice after a patch change and the reset of the fitted marks. Two of them would
+otherwise be stored twice by a retry, a unit with a ship and a shared loadout taken over. Their
+refusals have a counter of their own, `basetool_ship_lock_refusals_total`, so the wait timer keeps
+describing the loaner locks alone; `LoanerWritesRefused` adds the two.
 
 **Consequences.** Two writes of one member at the same moment still queue, since each lasts far
 less than the bound. The message names no catalogue update any more, because the cause can be a

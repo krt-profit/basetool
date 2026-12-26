@@ -806,15 +806,18 @@ and ships already at the target stay and are not counted (#3253 with its live-ti
 - The member's loaners (REQ-HANGAR-042) move with the ships under the same rule and are counted
   apart: `PATCH_CHANGE_RELOCATED` carries `ships` for the own ships and `loaners` beside it
   (`hangar.api.ShipRelocationMoved`).
+- The relocation waits at most 1.5 s for a ship another write holds. Past that the choice is refused
+  with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), nothing moved, and the member can choose again.
 
 **Acceptance**
 
 - [x] Rows and ships from before the live time move to the target with a new version; later ones
   and those already there stay; the feed entries carry the `patch` source.
 - [x] The member's loaners move with the ships and are counted apart.
+- [x] A relocation that meets a ship another write holds is refused and moves nothing later.
 
-**Enforced by:** `HomeLocationRelocationIntegrationTest`, `HangarLoanerEntriesIntegrationTest` ·
-**Code:**
+**Enforced by:** `HomeLocationRelocationIntegrationTest`, `HangarLoanerEntriesIntegrationTest`,
+`BusyShipRefusalTest` · **Code:**
 `inventory.api.StockRelocation`, `InventoryStockRelocation`, `hangar.api.ShipRelocation`,
 `HangarShipRelocation`
 
@@ -1320,10 +1323,11 @@ request (REQ-PATCH-025, REQ-PATCH-026), recorded as chosen by `CLIENT`, and the 
 `PATCH_CHANGE_RELOCATED` names the client in `client` (REQ-PATCH-027). A second choice answers
 `409 HOME_LOCATION_ALREADY_CHOSEN`, a choice without an open phase asking the member
 `409 HOME_LOCATION_NOT_ASKED`, a choice for another phase than the open one
-`409 HOME_LOCATION_PHASE_CHANGED`, a location not on offer `400 HOME_LOCATION_NOT_OFFERED`; nothing
-moves then. The request needs an `Idempotency-Key` and counts one write against the daily quota
-(REQ-XCH-020); the answer names the chosen location and the moved row and ship counts. The
-gateway passes the four codes on with fixed details (`ExchangeRelay.DETAILS`).
+`409 HOME_LOCATION_PHASE_CHANGED`, a location not on offer `400 HOME_LOCATION_NOT_OFFERED`, a ship
+another write holds past the bound `409 HANGAR_LOANERS_BUSY`, which the gateway never caches for the
+key (REQ-XCH-020); nothing moves then. The request needs an `Idempotency-Key` and counts one write
+against the daily quota (REQ-XCH-020); the answer names the chosen location and the moved row and ship counts. The
+gateway passes the five codes on with fixed details (`ExchangeRelay.DETAILS`).
 
 **Acceptance**
 
@@ -1542,9 +1546,9 @@ whose ships the wipe removes or whose active loadouts the reset clears, together
 order. A hangar write of one of these members that can change loaners waits for the trigger at most
 1.5 s and is then refused with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), so it does not commit
 behind the trigger after the member saw an error. A write that needs only a ship the trigger holds,
-such as a unit's ship assignment or a loadout's, is refused after the same time. The wipe then locks
-all ships of the owners it wipes and the mission units of the ships and loaners that go, each in
-ascending id order. A member who joins them later, because an undo brought an old mark back for
+such as a unit's ship assignment, a loadout's or a member's home-location choice, is refused after
+the same time. The wipe then locks all ships of the owners it wipes and the mission units of the
+ships and loaners that go, each in ascending id order. A member who joins them later, because an undo brought an old mark back for
 example, is locked without waiting; while a hangar write of that member runs, the trigger is refused
 with `409 PESSIMISTIC_LOCK` and rolls back whole.
 

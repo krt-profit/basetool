@@ -51,8 +51,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>A single change is guarded by the ship's unit counter alone (ADR-0258) and checks the
  * relocation lock; a bulk change locks the ships in ascending id order and raises each moved ship's
- * counter. Neither takes a loaner lock (REQ-HANGAR-036); each records one {@code HANGAR} audit
- * event when a unit changed and announces every unit it touched (REQ-HANGAR-013).
+ * counter. Neither takes a loaner lock, and both bound the wait for a ship (REQ-HANGAR-036); each
+ * records one {@code HANGAR} audit event when a unit changed and announces every unit it touched
+ * (REQ-HANGAR-013).
  */
 @Service
 @RequiredArgsConstructor
@@ -145,6 +146,7 @@ public class HangarShipOrgUnitService {
         orgUnitStampingService.resolveOwnerMembershipTarget(ship.getOwner(), orgUnitId);
     String from = orgUnitRef(current);
     String shipTypeName = ship.getShipType().getName();
+    shipLockWait.bounded(() -> shipRepository.lockIds(List.of(shipId)));
     if (shipRepository.changeOwningOrgUnitIfVersionMatches(shipId, target, owningOrgUnitVersion)
         == 0) {
       throw new ObjectOptimisticLockingFailureException(Ship.class, shipId);
