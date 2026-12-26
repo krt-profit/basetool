@@ -62,6 +62,12 @@ as `base`.
 Every write takes an `Idempotency-Key` and one unit of the daily write quota
 ([idempotency keys](../sync-guide.md#idempotency-keys)).
 
+**After a `502` or no answer a write may have been applied.** Its answer is lost, so the retry runs
+again: a second `POST …/saved-routes` then stores the route **twice**, and a label or content write
+comes back as `VERSION_CONFLICT` on your own write. Pull the saved routes first, and send the write
+again only if it is missing there. A route that was stored twice stands in the list twice; the
+member can delete one.
+
 | Route | Body | Answer |
 | --- | --- | --- |
 | `POST …/saved-routes` | `jobId`, `routeIndex`, `name`, optional `note` | `201` with id and counters |
