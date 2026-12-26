@@ -145,6 +145,21 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void theStartAndTheEndOfAMissionsFlightReachTheListOfItsRoutesAsWell() {
+    UUID mission = UUID.randomUUID();
+    LiveSyncFanout fanout = mock(LiveSyncFanout.class);
+    when(tool.isEnabled()).thenReturn(true);
+
+    new TradeRouteLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()), tool)
+        .missionFlightStartedOrEnded(mission);
+
+    verify(fanout)
+        .publish(
+            LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("routes", "flight"));
+    verifyNoMoreInteractions(fanout);
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
@@ -156,6 +171,7 @@ class TradeRouteLiveSyncTest {
     liveSync.unitRoutesChanged(MEMBER);
     liveSync.missionRoutesChanged(MEMBER, MEMBER);
     liveSync.missionFlightChanged(MEMBER);
+    liveSync.missionFlightStartedOrEnded(MEMBER);
 
     verifyNoInteractions(publisher);
   }

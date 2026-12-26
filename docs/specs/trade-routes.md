@@ -3353,8 +3353,9 @@ Einkaufswert" beside it.
 #### REQ-TRADE-144 — A flight's change reaches every viewing device in place
 
 - A personal flight publishes to the live-sync room `traderoutes:{userId}`, sections `flight` and
-  `flight-history`; a mission flight to `mission:{id}`, section `flight`. A page replaces the changed
-  part in place (REQ-FE-001…010) and shows a toast for another device's change.
+  `flight-history`; a mission flight to `mission:{id}`, section `flight`, and for its start and its end
+  the section `routes` as well (REQ-TRADE-185). A page replaces the changed part in place
+  (REQ-FE-001…010) and shows a toast for another device's change.
 - A page that holds a flight reads it again when the member returns to the tab and once the browser has a
   connection again, a mission flight like a personal one.
 - Exchange clients poll the flight.
@@ -4402,6 +4403,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - `routes`: a mission's routes, their order and fleets (REQ-TRADE-112); `flight`: its mission
   flights (REQ-TRADE-144). Authorized as the room is.
+- The start and the end of a mission flight announce both sections to the mission's room, as the list of the
+  routes shows whether a route is flown. Every other change of a flight announces `flight` alone.
 - A change of `routes` also reaches `operation:{id}` with its section `missions` when the mission
   belongs to an operation, so the operation's list follows (REQ-TRADE-104).
 
@@ -4409,7 +4412,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [x] A reorder by one manager reorders the open "Routen" tab of every viewer in place.
 
-**Enforced by:** `TradeRouteLiveSyncTest`, `:frontend:testMissionRoutesPageJs`
+**Enforced by:** `TradeRouteLiveSyncTest`, `MissionFlightAuditTest`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-186 — `traderoutes-data` announces a new data version
 
