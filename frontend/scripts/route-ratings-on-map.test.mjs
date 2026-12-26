@@ -60,6 +60,7 @@ const ANSWER = {
     own: [{ object: BUGS, value: 4, reportedAt: new Date().toISOString() }],
     reportable: [GOLD, { ...GOLD, commodityId: 'untraded' }],
     rules: [],
+    places: ['market', 'bazaar'],
 };
 
 /** Refuses a read. */
@@ -303,7 +304,7 @@ test('a failed read of the terminals says so and leaves the ratings to the next 
     assert.match(page.element(BODY).markup, /data-map-report="tdd"/);
 });
 
-test('a celestial body is no rated place', async () => {
+test('an object that only stands in for a place is no rated one', async () => {
     const [sun, ...others] = SYSTEM.objects;
     const page = await openMarket({
         readSystem: () =>
@@ -314,6 +315,20 @@ test('a celestial body is no rated place', async () => {
     });
     assert.doesNotMatch(page.element(HEAD).markup, /rating\.|ratings/);
     assert.match(page.element(BODY).markup, /rating\.bugs/);
+    await page.click(BODY, { mapReport: 'tdd' });
+    const [[, asks]] = page.window.reports;
+    assert.equal(asks.map(({ objects }) => objects[0].scale).join(), 'BUGS,AVAILABILITY');
+});
+
+test('a jump point with a terminal of an unlinked gateway shows no danger', async () => {
+    const gate = object('gate', 'GATEWAY', [0, 7_000_000, 0], { tradeCount: 1 });
+    const page = await openMarket({
+        ...trading(gate),
+        readPlace: (what) => Promise.resolve(what === 'gate/trade' ? seller('tdd') : {}),
+        readRoute: () => Promise.resolve(ANSWER),
+        address: '?object=gate&tab=trade',
+    });
+    assert.doesNotMatch(page.element(HEAD).markup, /rating\.|ratings/);
     await page.click(BODY, { mapReport: 'tdd' });
     const [[, asks]] = page.window.reports;
     assert.equal(asks.map(({ objects }) => objects[0].scale).join(), 'BUGS,AVAILABILITY');

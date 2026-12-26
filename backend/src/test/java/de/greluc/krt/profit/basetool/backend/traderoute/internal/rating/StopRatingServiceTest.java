@@ -335,6 +335,8 @@ class StopRatingServiceTest {
         .extracting(rating -> rating.object().scale())
         .containsExactly(RatingScale.BUGS, RatingScale.AVAILABILITY);
     assertThat(service.show(member, Set.of()).dataVersion()).isEqualTo("rated");
+    assertThat(service.show(member, Set.of()).places())
+        .containsExactly(data.catalogue().terminals().get(terminal).placeId());
   }
 
   @Test

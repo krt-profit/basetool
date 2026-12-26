@@ -94,7 +94,7 @@ export function objectKey({ scale, placeId, terminalId, commodityId, side }) {
 /** The aggregates of one data version beside the member's own newest reports. */
 export class StopRatings {
     /** @param {ApiDto<'StopRatings'>} ratings what the backend shows */
-    constructor({ ratings = [], own = [], reportable = [], rules = [] }) {
+    constructor({ ratings = [], own = [], reportable = [], places = [], rules = [] }) {
         this.aggregates = ratings;
         this.byKey = new Map(ratings.map((rating) => [objectKey(rating.object ?? {}), rating]));
         this.ownByKey = /** @type {Map<string, OwnReport>} */ (new Map());
@@ -103,6 +103,7 @@ export class StopRatings {
             if (!this.ownByKey.has(key)) this.ownByKey.set(key, report);
         }
         this.reportable = reportable;
+        this.places = new Set(places);
         this.rules = rules;
     }
 
@@ -124,6 +125,16 @@ export class StopRatings {
      */
     ownOf(object) {
         return this.ownByKey.get(objectKey(object)) ?? null;
+    }
+
+    /**
+     * Whether members can rate the danger of an object of the starmap (REQ-TRADE-116).
+     *
+     * @param {string} id the object
+     * @returns {boolean} true for the place of a terminal
+     */
+    isPlace(id) {
+        return this.places.has(id);
     }
 
     /**

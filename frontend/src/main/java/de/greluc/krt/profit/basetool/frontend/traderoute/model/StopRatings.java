@@ -21,12 +21,14 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Frontend mirror of the backend {@code StopRatings}: the aggregates of one data version.
  *
  * @param dataVersion the version they belong to
  * @param own the member's newest counting report on each shown object, the newest first
+ * @param places the starmap objects whose danger can be reported, in a fixed order
  * @param ratings the aggregates in a fixed order; an object without one has no counting report
  * @param reportable the commodity sides the asked terminals trade, whose availability can be
  *     reported
@@ -36,6 +38,7 @@ import java.util.List;
 public record StopRatings(
     String dataVersion,
     List<OwnLatestRating> own,
+    List<UUID> places,
     List<RatingAggregate> ratings,
     List<RatingObject> reportable,
     List<RatingRule> rules) {}

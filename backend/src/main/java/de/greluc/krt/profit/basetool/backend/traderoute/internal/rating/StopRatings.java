@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -31,6 +32,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param dataVersion the version they belong to
  * @param own the caller's newest counting report on each shown object, the newest first, also
  *     before an aggregate counts it
+ * @param places the starmap objects whose danger can be reported, in a fixed order
  * @param ratings the aggregates in a fixed order; an object without one has no counting report
  * @param reportable the commodity sides the asked terminals trade, whose availability can be
  *     reported
@@ -39,6 +41,7 @@ import org.jetbrains.annotations.Unmodifiable;
 public record StopRatings(
     @NotNull String dataVersion,
     @NotNull @Unmodifiable List<@NotNull OwnLatestRating> own,
+    @NotNull @Unmodifiable List<@NotNull UUID> places,
     @NotNull @Unmodifiable List<@NotNull RatingAggregate> ratings,
     @NotNull @Unmodifiable List<@NotNull RatingObject> reportable,
     @NotNull @Unmodifiable List<@NotNull RatingRule> rules) {}

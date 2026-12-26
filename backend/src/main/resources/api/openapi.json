@@ -133734,6 +133734,13 @@
               "$ref" : "#/components/schemas/OwnLatestRating"
             }
           },
+          "places" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
           "ratings" : {
             "type" : "array",
             "items" : {
