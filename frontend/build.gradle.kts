@@ -1398,6 +1398,21 @@ val testTabStripsJs =
     )
   }
 
+val testInventoryNoteModalJs =
+  registerNodeScriptTest(
+    "testInventoryNoteModalJs",
+    "Regression tests for the message after a refused note of an inventory entry.",
+    "scripts/inventory-note-modal.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/inventory/inventory-note-modal.js",
+      ),
+    )
+  }
+
 val dialogPressSources =
   files(
     "src/main/resources/static/js/kernel/last-wish.js",
@@ -2504,6 +2519,7 @@ tasks.named("check").configure {
     testTabStripsJs,
     testShipLoadoutsJs,
     testDialogPressesJs,
+    testInventoryNoteModalJs,
     testShipLoadoutDraftJs,
     testShipLoadoutRacesJs,
     testShipLoadoutNotesJs,
