@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -36,6 +37,6 @@ import org.jetbrains.annotations.Unmodifiable;
 @DtoMirror
 public record BlueprintRecipePosition(
     @NotNull Integer tierIndex,
-    @NotNull String root,
+    @BackendEnumAsString @NotNull String root,
     @Nullable Integer rootIndex,
     @NotNull @Unmodifiable List<Integer> optionPath) {}

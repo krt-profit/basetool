@@ -148,11 +148,12 @@ public class LoadoutExportSections implements PersonalDataExportSection {
                     + " computed from.",
                 """
                 SELECT ship_type_name AS ship_type, value_kind, build_version, formula_version,
-                       calculated, shown, setup, report_text, reported_at
+                       calculated, shown, setup, report_text, reported_at, closed_at, outcome
                 FROM loadout_value_report
                 WHERE reporter_id = :userId ORDER BY reported_at, id
                 """)
-            .processedAs(Activity.OPERATIONS, Retention.LOADOUT_REPORT, Source.MEMBER)
+            .processedAs(
+                Activity.OPERATIONS, Retention.LOADOUT_REPORT, Source.MEMBER, Source.OTHER_MEMBERS)
             .scrubbing("report_text")
             .keeping("ship_type", "ship_type.name: a hull from the synced catalogue.")
             .keeping("build_version", "The game build of a P4K import, no personal text.")

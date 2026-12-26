@@ -38,12 +38,6 @@ public record LoadoutLine(
     boolean stale,
     @NotNull @Unmodifiable List<ValueLine> values) {
 
-  private static final List<LoadoutValueKind> IN_BRIEF =
-      List.of(
-          LoadoutValueKind.NOMINAL_DPS,
-          LoadoutValueKind.BEAM_DPS,
-          LoadoutValueKind.SHIELD_CAPACITY);
-
   /**
    * Copies the values.
    *
@@ -62,6 +56,6 @@ public record LoadoutLine(
    * @return those the ship has
    */
   public @NotNull @Unmodifiable List<ValueLine> inBrief() {
-    return values.stream().filter(line -> IN_BRIEF.contains(line.kind())).toList();
+    return values.stream().filter(ValueLine::brief).toList();
   }
 }

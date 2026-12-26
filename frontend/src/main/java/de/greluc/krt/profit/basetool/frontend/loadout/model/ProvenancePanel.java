@@ -34,7 +34,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *     known
  * @param blueprints the blueprints to choose from, none unless the part has several
  * @param blueprintMissing whether one of them has to be chosen before the loadout can be saved
- * @param madeFrom the P4K GUID of the blueprint the qualities belong to, or {@code null} without one
+ * @param madeFrom the P4K GUID of the blueprint the qualities belong to, or {@code null} without
+ *     one
  * @param qualities the qualities of a crafted part
  * @param outdated whether a stored quality or its blueprint left the game, so it does not count
  */

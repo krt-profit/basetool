@@ -203,7 +203,7 @@ class LoadoutDraftMvcTest {
 
     assertThat(render("/draft", "{\"draft\":%s,\"edit\":null}".formatted(DRAFT)))
         .contains("Erhalten durch")
-        .containsPattern("<option value=\"CRAFTED\" selected=\"selected\">Hergestellt")
+        .containsPattern("<option value=\"CRAFTED\"\\s+selected=\"selected\">Hergestellt")
         .contains("Du besitzt den Blueprint für dieses Teil.")
         .contains("Emitter</label>")
         .contains("Frame (2)</label>")
@@ -402,7 +402,7 @@ class LoadoutDraftMvcTest {
             render(
                 "/draft", "{\"draft\":%s,\"edit\":null,\"basis\":\"%s\"}".formatted(DRAFT, other)))
         .contains("Eskorte (gespeicherter Stand)")
-        .containsPattern("<option value=\"" + other + "\" selected=\"selected\">Jagd \\(Bea\\)")
+        .containsPattern("<option value=\"" + other + "\"\\s+selected=\"selected\">Jagd \\(Bea\\)")
         .contains("data-testid=\"loadout-basis-assignment\"")
         .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
     verify(backendApiClient).post(OF_SHIP + "/comparison", compared, LoadoutValuesDto.class, SHIP);

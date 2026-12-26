@@ -105,6 +105,7 @@
       "hangar/loaner-visibility.js",
       "hangar/member-hangar.js",
       "hangar/ship-concept.js",
+      "hangar/ship-loadout-loss.js",
       "hangar/ship-origin.js",
       "hangar/ship-type-picker.js",
       "hangar/ship-unit-change.js"
@@ -268,11 +269,21 @@
     ],
     "loadout": [
       "loadout/admin-loadout-reports.js",
+      "loadout/loadout-lines.js",
       "loadout/loadout-moderation.js",
+      "loadout/loadout-places.js",
+      "loadout/loadout-reading.js",
+      "loadout/loadout-values-bar.js",
+      "loadout/loadout-window.js",
+      "loadout/member-loadouts.js",
+      "loadout/mission-loadouts.js",
       "loadout/shared-loadout.js",
       "loadout/ship-loadout-draft.js",
+      "loadout/ship-loadout-move.js",
+      "loadout/ship-loadout-notes.js",
       "loadout/ship-loadout-parts.js",
       "loadout/ship-loadout-share.js",
+      "loadout/ship-loadout-value-report.js",
       "loadout/ship-loadouts.js"
     ],
     "materialexchange": [

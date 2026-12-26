@@ -382,7 +382,9 @@ export function slotsOf(control) {
  * @returns {Set<string>} their ids
  */
 function openDisclosures(workspace) {
-    return new Set(Array.from(workspace.querySelectorAll('details[open]'), (details) => details.id));
+    return new Set(
+        Array.from(workspace.querySelectorAll('details[open]'), (details) => details.id),
+    );
 }
 
 /**

@@ -112,16 +112,16 @@ class NavigationRegistryTest {
     assertThat(registry.iconOf(registry.entry("admin.members").orElseThrow())).isEqualTo("users");
   }
 
-  /** Admin mode has the hub and exactly 14 menu links in three groups that start collapsed. */
+  /** Admin mode has the hub and exactly 15 menu links in three groups that start collapsed. */
   @Test
-  void adminModeHasFourteenLinksInThreeCollapsedGroups() {
+  void adminModeHasFifteenLinksInThreeCollapsedGroups() {
     assertThat(registry.admin())
         .extracting(NavigationGroup::key)
         .containsExactly("admin-members", "admin-masterdata", "admin-operations");
     assertThat(registry.admin()).allSatisfy(group -> assertThat(group.collapsed()).isTrue());
     assertThat(registry.admin().stream().flatMap(group -> group.entries().stream()))
         .filteredOn(entry -> !entry.paletteOnly())
-        .hasSize(14);
+        .hasSize(15);
     assertThat(registry.adminTop().entries())
         .extracting(NavigationEntry::href)
         .containsExactly("/admin");

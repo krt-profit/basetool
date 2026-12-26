@@ -117,7 +117,7 @@ class MissionLoadoutsMvcTest {
     ships(ship(ALPHA, "Falke", line(), own(CHOSEN)));
 
     assertThat(render(get(PAGE)))
-        .containsPattern("<option value=\"" + CHOSEN + "\" selected=\"selected\">Bergung<");
+        .containsPattern("<option value=\"" + CHOSEN + "\"\\s+selected=\"selected\">Bergung<");
   }
 
   @Test

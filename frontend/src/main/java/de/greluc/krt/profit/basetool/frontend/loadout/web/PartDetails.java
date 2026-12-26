@@ -167,7 +167,8 @@ class PartDetails {
     return pools == null
         ? List.of()
         : pools.pools().stream()
-            .map(pool -> new PartValueLine(poolName(pool, locale), poolSize(pool, locale), List.of()))
+            .map(pool ->
+                new PartValueLine(poolName(pool, locale), poolSize(pool, locale), List.of()))
             .toList();
   }
 
@@ -185,9 +186,7 @@ class PartDetails {
     }
 
     private void assumed(
-        @NotNull String label,
-        @Nullable String text,
-        @NotNull List<ValueAssumption> assumptions) {
+        @NotNull String label, @Nullable String text, @NotNull List<ValueAssumption> assumptions) {
       if (text != null && !text.isEmpty()) {
         lines.add(new PartValueLine(message(LABEL + label, locale), text, assumptions));
       }

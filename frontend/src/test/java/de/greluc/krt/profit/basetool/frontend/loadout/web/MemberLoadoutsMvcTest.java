@@ -150,8 +150,8 @@ class MemberLoadoutsMvcTest {
   void aRow_opensToTheQualitiesAndValuesOfItsPart_andStandsOnce() throws Exception {
     assertThat(window(get(WINDOW)))
         .containsPattern("(?s)id=\"loadout-slot-" + NOSE + "\".*Qualität: Emitter.*>640<")
-        .containsOnlyOnce("data-testid=\"loadout-row\" data-slot=\"" + NOSE + "\"")
-        .containsOnlyOnce("data-testid=\"loadout-row\" data-slot=\"rack\"")
+        .containsOnlyOnce(" data-slot=\"" + NOSE + "\"")
+        .containsOnlyOnce(" data-slot=\"rack\"")
         .doesNotContain("data-testid=\"loadout-part-values\"");
   }
 
@@ -232,7 +232,7 @@ class MemberLoadoutsMvcTest {
 
   private void ship() {
     when(backendApiClient.get(
-            startsWith("/api/v1/hangar/users/{userId}"),
+            startsWith("/api/v1/hangar/admin/users/{userId}/ships"),
             ArgumentMatchers.<ParameterizedTypeReference<PageResponse<ShipDto>>>any(),
             eq(MEMBER)))
         .thenReturn(

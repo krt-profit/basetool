@@ -27,6 +27,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -115,7 +116,7 @@ class UnitLoadoutsMvcTest {
 
     assertThat(render(get(PAGE + "/" + SHIP)))
         .containsPattern("(?s)id=\"loadout-slot-" + NOSE + "\".*Qualität: Emitter.*>640<")
-        .containsOnlyOnce("data-testid=\"loadout-row\" data-slot=\"" + NOSE + "\"")
+        .containsOnlyOnce(" data-slot=\"" + NOSE + "\"")
         .contains("Constellation Andromeda")
         .contains("id=\"loadout-only-deviations\"")
         .doesNotContain("Hergestellt", "erkul", "Notiz", "data-testid=\"loadout-window-standard\"")
@@ -134,8 +135,9 @@ class UnitLoadoutsMvcTest {
   @Test
   void aLoadoutOutOfReach_leavesOnlyTheNotice() throws Exception {
     for (int refused : List.of(403, 404)) {
-      when(backendApiClient.get(READ + "/{shipId}", CircleLoadoutDto.class, SHIP))
-          .thenThrow(new BackendServiceException("refused", null, refused));
+      doThrow(new BackendServiceException("refused", null, refused))
+          .when(backendApiClient)
+          .get(READ + "/{shipId}", CircleLoadoutDto.class, SHIP);
       assertThat(render(get(PAGE + "/" + SHIP)))
           .contains("data-loadout-gone")
           .doesNotContain("data-testid=\"loadout-row\"");

@@ -55,7 +55,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class PartDetailsTest {
 
   private static final List<ValueAssumption> RATE =
-      List.of(ValueAssumption.SHIP_WEAPON_FIRE_RATE, ValueAssumption.SEQUENCE_STEP_RATE);
+      List.of(ValueAssumption.SHIP_WEAPON_FIRE_RATE, ValueAssumption.SEQUENCE_TIMING);
 
   private final Quantities quantities = new Quantities(messages());
   private final PartDetails details =
@@ -88,8 +88,7 @@ class PartDetailsTest {
             new LoadoutDefenceDto(
                 null,
                 List.of(
-                    new LoadoutShieldDto(
-                        new SlotPartDto("left", RACK), null, List.of(delay(8.0))),
+                    new LoadoutShieldDto(new SlotPartDto("left", RACK), null, List.of(delay(8.0))),
                     new LoadoutShieldDto(
                         new SlotPartDto("right", RACK), null, List.of(delay(6.0)))),
                 List.of(),

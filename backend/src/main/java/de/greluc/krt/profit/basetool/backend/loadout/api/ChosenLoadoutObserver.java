@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.ObserverSpi;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * Answers for the missions loadouts were chosen for and hears when a chosen one is deleted
  * (REQ-MISSION-040). The module that stores the choices implements it.
  */
+@ObserverSpi
 public interface ChosenLoadoutObserver {
 
   /** The most missions one read names. */

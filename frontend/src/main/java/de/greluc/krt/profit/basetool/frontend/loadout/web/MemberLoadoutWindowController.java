@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.FragmentController;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.MemberLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.InspectedLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.MemberShipLoadoutsDto;
@@ -78,6 +79,7 @@ public class MemberLoadoutWindowController {
         readings.fill(model, inspected, locale);
       }
     } catch (BackendServiceException refused) {
+      SectionFallback.rethrowHandOff(refused);
       if (refused.getStatusCode() != HttpStatus.NOT_FOUND.value()) {
         throw refused;
       }

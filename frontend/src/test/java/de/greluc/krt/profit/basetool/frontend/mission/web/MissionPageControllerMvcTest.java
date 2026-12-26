@@ -3181,18 +3181,20 @@ class MissionPageControllerMvcTest {
         .thenReturn(missionWithUnitsAndParticipants(missionId, java.util.Set.of(), List.of(unit)));
     when(backendApiClient.getCached(any(CachedCatalog.class), anyTypeRef()))
         .thenReturn(Collections.emptyList());
-    when(backendApiClient.get("/api/v1/loadouts/missions/{id}/access", Void.class, missionId))
+    when(backendApiClient.get(
+            "/api/v1/loadouts/missions/{missionId}/access", Void.class, missionId))
         .thenReturn(null, (Void) null)
         .thenThrow(new BackendServiceException("refused", null, 404));
     String place = "data-loadout-place=\"" + unitId + "\"";
-    String tab = "data-tab=\"loadouts\" hidden=\"hidden\"";
+    String tab = "data-tab=\"loadouts\"\\s+hidden=\"hidden\"";
 
     assertThat(detail(missionId, null))
         .contains(place, "data-readable=\"true\"")
-        .doesNotContain(tab);
+        .doesNotContainPattern(tab);
     assertThat(detail(missionId, "crew-board")).contains(place, "data-loadouts-readable=\"true\"");
     assertThat(detail(missionId, null))
-        .contains(tab, "data-readable=\"false\"")
+        .containsPattern(tab)
+        .contains("data-readable=\"false\"")
         .doesNotContain(place);
     for (String section : List.of("crew-board", "overview")) {
       assertThat(detail(missionId, section))

@@ -34,8 +34,7 @@ import org.junit.jupiter.api.Test;
 /** Covers which qualities of a crafted part count (REQ-LOADOUT-017). */
 class CraftedPartTest {
 
-  private static final BlueprintRecipePosition POSITION =
-      RecipeFixtures.quality(0, 900).position();
+  private static final BlueprintRecipePosition POSITION = RecipeFixtures.position(0);
 
   @Test
   void withoutANamedBlueprint_theOnlyRecipeCounts() {

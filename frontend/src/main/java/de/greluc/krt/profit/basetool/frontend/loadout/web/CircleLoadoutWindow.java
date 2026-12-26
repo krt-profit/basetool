@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.CircleLoadoutDto;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -57,6 +58,7 @@ class CircleLoadoutWindow {
         readings.fill(model, shown, locale);
       }
     } catch (BackendServiceException refused) {
+      SectionFallback.rethrowHandOff(refused);
       if (!withheld(refused.getStatusCode())) {
         throw refused;
       }

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.loadout.client;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.CircleLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.MissionShipLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.MissionUnitLoadoutDto;
@@ -32,10 +33,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** Reads the loadouts of a mission's ships and writes the owner's choice (REQ-LOADOUT-033). */
-@Component
+@Service
 @RequiredArgsConstructor
 public class MissionLoadoutBackendClient {
 
@@ -57,6 +58,7 @@ public class MissionLoadoutBackendClient {
       backendApiClient.get(MISSION + "/access", Void.class, missionId);
       return true;
     } catch (BackendServiceException refused) {
+      SectionFallback.rethrowHandOff(refused);
       if (refused.getStatusCode() == HttpStatus.NOT_FOUND.value()) {
         return false;
       }

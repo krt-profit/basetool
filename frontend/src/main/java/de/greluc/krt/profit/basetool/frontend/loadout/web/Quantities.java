@@ -41,7 +41,9 @@ class Quantities {
   /** The digits of an amount below 1, such as the damage a shot loses per metre. */
   private static final MathContext FRACTION_DIGITS = new MathContext(3);
 
-  /** The decimals of an amount below 1; what is left of a difference of equal sums is below them. */
+  /**
+   * The decimals of an amount below 1; what is left of a difference of equal sums is below them.
+   */
   private static final int FRACTION_DECIMALS = 6;
 
   /** What a speed in metres per second is divided by for {@link #KILOMETER_PER_SECOND}. */

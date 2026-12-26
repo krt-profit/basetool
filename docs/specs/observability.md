@@ -181,7 +181,8 @@ with a **bare 400** (`setStatus`, never `sendError` — the error dispatch is th
 parses parameters, counted as `basetool_bot_blocked_total{rule="query_string"}` and logged at `DEBUG`
 like its sibling rules; and `GlobalExceptionHandler.handleInvalidParameter` maps whatever still gets
 through — a percent-escape that fails to decode (`?q=100%`, reachable by a real user pasting a
-truncated link), a `maxParameterCount` breach, a malformed `POST` body — onto a clean `400` at
+truncated link), a `maxParameterCount` breach, a malformed `POST` body, a JSON body no reader
+accepts — onto a clean `400` at
 `DEBUG`. The exception message is never logged at any level: it quotes the offending chunk verbatim,
 i.e. raw attacker-controlled bytes that may contain line breaks (CWE-117, REQ-OBS-004).
 

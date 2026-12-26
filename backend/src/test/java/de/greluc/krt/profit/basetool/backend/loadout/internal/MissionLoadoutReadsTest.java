@@ -211,7 +211,7 @@ class MissionLoadoutReadsTest {
         .isEqualTo(refusal(owner, get(ACCESS, UUID.randomUUID())));
     as(comrade, get(LINES, missionId))
         .andExpect(jsonPath("$.length()").value(3))
-        .andExpect(jsonPath("$[?(@.line)]").isEmpty());
+        .andExpect(jsonPath("$[?(@.line != null)]").isEmpty());
     as(comrade, get(LOADOUT, missionId, alpha)).andExpect(status().isNotFound());
   }
 
@@ -230,7 +230,7 @@ class MissionLoadoutReadsTest {
         .andExpect(jsonPath("$.qualities.length()").value(1));
     as(comrade, get(LINES, missionId))
         .andExpect(
-            jsonPath("$[?(@.line)].unitId")
+            jsonPath("$[?(@.line != null)].unitId")
                 .value(containsInAnyOrder(alpha.toString(), bravo.toString())));
   }
 
@@ -249,18 +249,17 @@ class MissionLoadoutReadsTest {
         .andExpect(jsonPath("$[1].own.loadoutId").value(nullValue()))
         .andExpect(jsonPath("$[1].own.choiceVersion").value(0))
         .andExpect(jsonPath("$[2].own").doesNotExist());
-    as(manager, get(LINES, missionId)).andExpect(jsonPath("$[?(@.own)]").isEmpty());
+    as(manager, get(LINES, missionId)).andExpect(jsonPath("$[?(@.own != null)]").isEmpty());
   }
 
   @Test
   void theNumberOfQueries_doesNotGrowWithTheShips() throws Exception {
     fly(ship, 900);
     long few = queries(3);
-    Mission mission = missions.findById(missionId).orElseThrow();
     for (String name : List.of("Delta", "Echo", "Foxtrot")) {
       Ship more = hangar.ship(owner, parts.type);
       fly(more, 900);
-      mission.addAssignedUnit(unit(name, more));
+      missions.findById(missionId).orElseThrow().addAssignedUnit(unit(name, more));
     }
 
     assertThat(queries(6)).isEqualTo(few);
@@ -280,7 +279,7 @@ class MissionLoadoutReadsTest {
         loadouts.create(owner.getId(), ship.getId(), new LoadoutCreateRequest("Other", null)).id();
     clearInvocations(publisher);
 
-    notes.create(owner.getId(), other, new LoadoutNoteCreateRequest(null, NOTE));
+    notes.create(owner.getId(), other, new LoadoutNoteCreateRequest(SHIELD, NOTE));
     verify(publisher, never())
         .publishAfterCommit(
             argThat(topic -> topic.topicClass() == LiveSyncTopicClass.MISSION_LOADOUTS), any());
