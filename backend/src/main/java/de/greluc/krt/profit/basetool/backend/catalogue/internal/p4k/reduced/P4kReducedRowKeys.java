@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKeys;
 import java.util.HashMap;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -42,6 +44,9 @@ final class P4kReducedRowKeys {
   /** The field of a record's row holding its GUID. */
   private static final String GUID = "guid";
 
+  /** The field of a record's row holding its Record name. */
+  private static final String CLASS_NAME = "className";
+
   /** The field of a component's row holding its owner's GUID. */
   private static final String OWNER_GUID = "ownerGuid";
 
@@ -53,6 +58,21 @@ final class P4kReducedRowKeys {
 
   /** The field of a record's row holding its record index. */
   private static final String RECORD_INDEX = "recordIndex";
+
+  /** RSI's ship id. */
+  private static final Key RSI_ID = new Key(P4kReducedPledges.RSI_ID, P4kReducedPledges::rsiId);
+
+  /** The GUID a record is named by. */
+  private static final Key GUID_KEY = Key.guid(GUID);
+
+  /** The Record name a record is named by. */
+  private static final Key CLASS_KEY = Key.text(CLASS_NAME);
+
+  /** The Record name of a record that is named by its GUID, which is stored and shown. */
+  private static final Key SHOWN_CLASS_KEY = optional(CLASS_KEY);
+
+  /** The GUID a component names its owner by. */
+  private static final Key OWNER_KEY = Key.guid(OWNER_GUID);
 
   /** The keys of each watched dataset. */
   private static final Map<String, Keys> WATCHED = watched();
@@ -102,6 +122,46 @@ final class P4kReducedRowKeys {
   }
 
   /**
+   * A key a row may leave out or lack, but not state in a form nobody can read.
+   *
+   * @param key the key
+   * @return the key, read as something else than {@code null} when the row states none
+   */
+  @NotNull
+  private static Key optional(@NotNull Key key) {
+    return new Key(
+        key.field(),
+        row ->
+            P4kReducedCells.gap(row.get(key.field())) == P4kGap.UNREADABLE
+                ? key.reader().apply(row)
+                : key);
+  }
+
+  /**
+   * The objects the entries of a list of an inventory row belong to.
+   *
+   * @param list the list
+   * @return the key, {@code null} when an entry does not tell
+   */
+  @NotNull
+  private static Key storageObjects(@NotNull String list) {
+    return new Key(list, row -> P4kReducedStorage.namesEveryObject(row, list) ? row : null);
+  }
+
+  /**
+   * The marker of a key of a plain row.
+   *
+   * @param field the key's field
+   * @return the key, {@code null} for a marker that cannot be read
+   */
+  @NotNull
+  private static Key marker(@NotNull String field) {
+    return new Key(
+        P4kReducedCells.FIELD_ORIGINS,
+        row -> P4kReducedCells.isFieldOriginUnreadable(row, "/" + field) ? null : row);
+  }
+
+  /**
    * The keys every row of some datasets needs.
    *
    * @param kind the kind the datasets belong to
@@ -128,8 +188,9 @@ final class P4kReducedRowKeys {
     if (watched == null) {
       return;
     }
+    boolean noRow = P4kReducedCells.isNoObject(row);
     for (Key key : watched.keys()) {
-      if (key.reader().apply(row) == null) {
+      if (noRow || key.reader().apply(row) == null) {
         unread.add(watched.kind(), path, key.field());
       }
     }
@@ -157,92 +218,199 @@ final class P4kReducedRowKeys {
    */
   @NotNull
   private static Map<String, Keys> watched() {
-    Key guid = Key.guid(GUID);
-    Key owner = Key.guid(OWNER_GUID);
     Map<String, Keys> byPath = new HashMap<>();
-    List.of(
-            Keys.of(P4kKind.MANUFACTURER, Set.of(P4kReducedListings.MANUFACTURERS), guid),
-            Keys.of(P4kKind.ITEM, Set.of(P4kReducedItems.ITEMS), guid, Key.whole(RECORD_INDEX)),
-            Keys.of(P4kKind.ITEM, Set.of(P4kReducedItems.DEFINITIONS), guid),
-            Keys.of(P4kKind.ITEM, P4kReducedItemStats.OWNED, owner),
-            Keys.of(P4kKind.ITEM, P4kReducedLoadoutValues.PATHS, owner),
-            Keys.of(
-                P4kKind.ITEM,
-                Set.of(P4kReducedFuelTanks.CONTAINERS, P4kReducedMiningLasers.LASERS),
-                owner),
-            Keys.of(
-                P4kKind.ITEM,
-                Set.of(P4kReducedItemStats.Paths.AMMO_DEFINITIONS),
-                Key.whole(RECORD_INDEX)),
-            Keys.of(
-                P4kKind.ITEM,
-                Set.of(P4kReducedItemStats.Paths.RESISTANCE_MACROS),
-                new Key("source.guid", P4kReducedItemStats::macroGuid)),
-            Keys.of(
-                P4kKind.ITEM,
-                Set.of(P4kReducedItemPorts.PORTS),
-                owner,
-                Key.whole(OWNER_RECORD_INDEX)),
-            Keys.of(
-                P4kKind.ITEM,
-                Set.of(P4kReducedCargoGrids.FACILITIES),
-                owner,
-                Key.whole(COMPONENT_ORDINAL)),
-            Keys.of(P4kKind.SHIP, Set.of(P4kReducedShips.SHIPS), guid),
-            Keys.of(
-                P4kKind.SHIP,
-                Set.of(P4kReducedShips.BASE_FACTS, P4kReducedCargoGrids.MOUNTS),
-                Key.guid("shipGuid")),
-            Keys.of(P4kKind.SHIP, Set.of(P4kReducedPowerPools.NETWORKS), owner),
-            Keys.of(P4kKind.COMMODITY, Set.of(P4kReducedResources.COMMODITIES), guid),
-            Keys.of(
-                P4kKind.COMMODITY,
-                Set.of(P4kReducedResources.PRESENTATION),
-                Key.guid("commodityGuid")),
-            Keys.of(
-                P4kKind.RESOURCE_GROUP,
-                Set.of(P4kReducedResources.GROUPS, P4kReducedResources.PARENTS),
-                guid),
-            Keys.of(
-                P4kKind.STARMAP_OBJECT,
-                Set.of(
-                    P4kReducedStarmap.OBJECTS,
-                    P4kReducedStarmap.TYPES,
-                    P4kReducedStarmapAmenities.AMENITIES,
-                    P4kReducedJurisdictions.JURISDICTIONS),
-                guid),
-            Keys.of(
-                P4kKind.STARMAP_OBJECT,
-                Set.of(P4kReducedStarmap.PLACEMENTS),
-                Key.guid("objectGuid")),
-            Keys.of(
-                P4kKind.STARMAP_OBJECT,
-                Set.of(P4kReducedJumpPoints.ENDPOINTS),
-                Key.guid("starmapRecordGuid")),
-            Keys.of(
-                P4kKind.STARMAP_OBJECT,
-                Set.of(P4kReducedJumpPoints.CONFIGURATIONS),
-                owner,
-                Key.whole(OWNER_RECORD_INDEX),
-                Key.whole(COMPONENT_ORDINAL)),
-            Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.BLUEPRINTS), guid),
-            Keys.of(P4kKind.BLUEPRINT_CATEGORY, Set.of(P4kReducedBlueprints.CATEGORIES), guid),
-            Keys.of(P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, guid),
-            Keys.of(P4kKind.BLUEPRINT_POOL, Set.of(P4kReducedBlueprintPools.POOLS), guid),
-            Keys.of(
-                P4kKind.CONTRACT,
-                Set.of(P4kReducedContracts.CONTRACTS),
-                new Key(GUID, P4kReducedContracts::rowGuid)),
-            Keys.of(P4kKind.CONTRACT_SCENARIO, P4kReducedContractScenarios.PATHS, guid),
-            Keys.of(P4kKind.GAME_FACTION, Set.of(P4kReducedGameFactions.FACTIONS), guid),
-            Keys.of(P4kKind.REPUTATION_STANDING, Set.of(P4kReducedReputation.STANDINGS), guid),
-            Keys.of(P4kKind.REPUTATION_SCOPE, Set.of(P4kReducedReputation.SCOPES), guid),
-            Keys.of(P4kKind.REPUTATION_CONTEXT, Set.of(P4kReducedReputation.CONTEXTS), guid),
-            Keys.of(P4kKind.FACTION_REPUTATION, Set.of(P4kReducedReputation.FACTIONS), guid),
-            Keys.of(P4kKind.REPUTATION_PERK_LIST, Set.of(P4kReducedPerkLists.PERK_LISTS), guid),
-            Keys.of(P4kKind.RESOURCE_TYPE, Set.of(P4kReducedResources.TYPES), guid),
-            Keys.of(P4kKind.SHOP, Set.of(P4kReducedListings.SHOPS), Key.text("key")))
+    Stream.of(equipment(), materials(), places(), rewards(), pledges())
+        .flatMap(List::stream)
         .forEach(keys -> keys.paths().forEach(path -> byPath.put(path, keys)));
     return Map.copyOf(byPath);
+  }
+
+  /** The keys of the datasets of the manufacturers, items and ships. */
+  @NotNull
+  private static List<Keys> equipment() {
+    return List.of(
+        Keys.of(
+            P4kKind.MANUFACTURER,
+            Set.of(P4kReducedListings.MANUFACTURERS),
+            GUID_KEY,
+            SHOWN_CLASS_KEY),
+        Keys.of(
+            P4kKind.ITEM,
+            Set.of(P4kReducedItems.ITEMS),
+            GUID_KEY,
+            Key.whole(RECORD_INDEX),
+            SHOWN_CLASS_KEY),
+        Keys.of(P4kKind.ITEM, Set.of(P4kReducedItems.DEFINITIONS), GUID_KEY),
+        Keys.of(P4kKind.ITEM, P4kReducedItemStats.OWNED, OWNER_KEY),
+        Keys.of(P4kKind.ITEM, P4kReducedLoadoutValues.PATHS, OWNER_KEY),
+        Keys.of(
+            P4kKind.ITEM,
+            Set.of(P4kReducedFuelTanks.CONTAINERS, P4kReducedMiningLasers.LASERS),
+            OWNER_KEY),
+        Keys.of(
+            P4kKind.ITEM,
+            Set.of(P4kReducedItemStats.Paths.AMMO_DEFINITIONS),
+            Key.whole(RECORD_INDEX)),
+        Keys.of(
+            P4kKind.ITEM,
+            Set.of(P4kReducedItemStats.Paths.RESISTANCE_MACROS),
+            new Key("source.guid", P4kReducedItemStats::macroGuid)),
+        Keys.of(
+            P4kKind.ITEM,
+            Set.of(P4kReducedItemPorts.PORTS),
+            OWNER_KEY,
+            Key.whole(OWNER_RECORD_INDEX)),
+        Keys.of(
+            P4kKind.ITEM,
+            Set.of(P4kReducedCargoGrids.FACILITIES),
+            OWNER_KEY,
+            Key.whole(COMPONENT_ORDINAL)),
+        Keys.of(P4kKind.SHIP, Set.of(P4kReducedShips.SHIPS), GUID_KEY, SHOWN_CLASS_KEY),
+        Keys.of(
+            P4kKind.SHIP,
+            Set.of(P4kReducedShips.BASE_FACTS, P4kReducedCargoGrids.MOUNTS),
+            Key.guid("shipGuid")),
+        Keys.of(P4kKind.SHIP, Set.of(P4kReducedPowerPools.NETWORKS), OWNER_KEY),
+        Keys.of(
+            P4kKind.ITEM,
+            Set.of(P4kReducedListings.PAINTS),
+            Key.guid(P4kReducedListings.PAINT_ITEM),
+            marker(P4kReducedListings.PAINT_ITEM)));
+  }
+
+  /** The keys of the datasets of the materials, the blueprints and the cargo loading. */
+  @NotNull
+  private static List<Keys> materials() {
+    return List.of(
+        Keys.of(
+            P4kKind.COMMODITY, Set.of(P4kReducedResources.COMMODITIES), GUID_KEY, SHOWN_CLASS_KEY),
+        Keys.of(
+            P4kKind.COMMODITY, Set.of(P4kReducedResources.PRESENTATION), Key.guid("commodityGuid")),
+        Keys.of(
+            P4kKind.RESOURCE_GROUP,
+            Set.of(P4kReducedResources.GROUPS, P4kReducedResources.PARENTS),
+            GUID_KEY,
+            SHOWN_CLASS_KEY),
+        Keys.of(
+            P4kKind.BLUEPRINT,
+            Set.of(P4kReducedBlueprints.BLUEPRINTS),
+            GUID_KEY,
+            Key.whole(RECORD_INDEX),
+            SHOWN_CLASS_KEY),
+        Keys.of(
+            P4kKind.BLUEPRINT,
+            Set.of(P4kReducedBlueprints.TIERS, P4kReducedBlueprints.PRESENTATION),
+            new Key("blueprint.recordIndex", P4kReducedBlueprints::blueprintIndex)),
+        Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.PROPERTIES), GUID_KEY, CLASS_KEY),
+        Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.PROCESSES), GUID_KEY),
+        Keys.of(
+            P4kKind.BLUEPRINT_CATEGORY,
+            Set.of(P4kReducedBlueprints.CATEGORIES),
+            GUID_KEY,
+            SHOWN_CLASS_KEY),
+        Keys.of(
+            P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, GUID_KEY, SHOWN_CLASS_KEY),
+        Keys.of(P4kKind.RESOURCE_TYPE, Set.of(P4kReducedResources.TYPES), GUID_KEY, CLASS_KEY));
+  }
+
+  /** The keys of the datasets of the starmap and the shops. */
+  @NotNull
+  private static List<Keys> places() {
+    return List.of(
+        Keys.of(
+            P4kKind.STARMAP_OBJECT,
+            Set.of(P4kReducedStarmap.OBJECTS),
+            GUID_KEY,
+            SHOWN_CLASS_KEY,
+            optional(Key.text("recordPath"))),
+        Keys.of(
+            P4kKind.STARMAP_OBJECT,
+            Set.of(
+                P4kReducedStarmap.TYPES,
+                P4kReducedStarmapAmenities.AMENITIES,
+                P4kReducedJurisdictions.JURISDICTIONS),
+            GUID_KEY),
+        Keys.of(
+            P4kKind.STARMAP_OBJECT, Set.of(P4kReducedStarmap.PLACEMENTS), Key.guid("objectGuid")),
+        Keys.of(
+            P4kKind.STARMAP_OBJECT,
+            Set.of(P4kReducedJumpPoints.ENDPOINTS),
+            Key.guid("starmapRecordGuid")),
+        Keys.of(
+            P4kKind.STARMAP_OBJECT,
+            Set.of(P4kReducedStorage.INVENTORIES),
+            storageObjects(P4kReducedStorage.LOCATIONS),
+            storageObjects(P4kReducedStorage.REDIRECTS)),
+        Keys.of(
+            P4kKind.STARMAP_OBJECT,
+            Set.of(P4kReducedJumpPoints.CONFIGURATIONS),
+            OWNER_KEY,
+            Key.whole(OWNER_RECORD_INDEX),
+            Key.whole(COMPONENT_ORDINAL)),
+        Keys.of(P4kKind.SHOP, Set.of(P4kReducedListings.SHOPS), Key.text("key")));
+  }
+
+  /** The keys of the datasets of the contracts, the blueprint pools and the reputation. */
+  @NotNull
+  private static List<Keys> rewards() {
+    return List.of(
+        Keys.of(
+            P4kKind.BLUEPRINT_POOL, Set.of(P4kReducedBlueprintPools.POOLS), GUID_KEY, CLASS_KEY),
+        Keys.of(
+            P4kKind.BLUEPRINT_POOL,
+            Set.of(P4kReducedBlueprintPools.WEIGHTS, P4kReducedBlueprintPools.SOURCES),
+            new Key("pool.guid", P4kReducedBlueprintPools::poolGuid)),
+        Keys.of(
+            P4kKind.CONTRACT,
+            Set.of(P4kReducedContracts.CONTRACTS),
+            new Key(GUID, P4kReducedContracts::rowGuid),
+            Key.text("debugName"),
+            marker("debugName")),
+        Keys.of(
+            P4kKind.CONTRACT,
+            Set.of(P4kReducedContracts.MISSION_TITLES),
+            new Key("contract", row -> P4kReducedContracts.sourceKey(row.get("contract")).value())),
+        Keys.of(P4kKind.CONTRACT_SCENARIO, P4kReducedContractScenarios.PATHS, GUID_KEY, CLASS_KEY),
+        Keys.of(P4kKind.GAME_FACTION, Set.of(P4kReducedGameFactions.FACTIONS), GUID_KEY, CLASS_KEY),
+        Keys.of(
+            P4kKind.REPUTATION_STANDING,
+            Set.of(P4kReducedReputation.STANDINGS),
+            GUID_KEY,
+            CLASS_KEY),
+        Keys.of(P4kKind.REPUTATION_SCOPE, Set.of(P4kReducedReputation.SCOPES), GUID_KEY, CLASS_KEY),
+        Keys.of(
+            P4kKind.REPUTATION_CONTEXT, Set.of(P4kReducedReputation.CONTEXTS), GUID_KEY, CLASS_KEY),
+        Keys.of(
+            P4kKind.FACTION_REPUTATION, Set.of(P4kReducedReputation.FACTIONS), GUID_KEY, CLASS_KEY),
+        Keys.of(
+            P4kKind.REPUTATION_PERK_LIST,
+            Set.of(P4kReducedPerkLists.PERK_LISTS),
+            GUID_KEY,
+            CLASS_KEY));
+  }
+
+  /** The keys of the datasets of the RSI store. */
+  @NotNull
+  private static List<Keys> pledges() {
+    return List.of(
+        Keys.of(P4kKind.SHIP_PLEDGE, Set.of(P4kReducedPledges.ROWS), RSI_ID),
+        Keys.of(
+            P4kKind.SHIP_PLEDGE,
+            Set.of(P4kReducedPledges.SNAPSHOT),
+            optional(Key.text("source")),
+            optional(Key.text("sourceRevision")),
+            optional(Key.text("captureDate")),
+            optional(Key.text("reviewedDate")),
+            optional(Key.whole("revision")),
+            optional(Key.text("scope"))),
+        Keys.of(
+            P4kKind.SHIP_PLEDGE,
+            Set.of(P4kReducedListings.STORE_SLUGS),
+            optional(RSI_ID),
+            optional(Key.guid(P4kReducedListings.SHIP_GUID)),
+            optional(
+                new Key(
+                    P4kReducedListings.RETIRED,
+                    row -> P4kReducedCells.bool(row.get(P4kReducedListings.RETIRED))))));
   }
 }

@@ -128,13 +128,14 @@ final class P4kReducedResources {
       }
       case TYPES -> {
         Identity identity = Identity.of(row);
-        JsonNode groupsNode = row.get("groupGuids");
-        List<String> groupGuids = P4kReducedCells.links(groupsNode);
-        P4kValueOrigin groupsOrigin = P4kReducedCells.strictest(groupsNode);
+        P4kSourced<List<String>> groupGuids = P4kReducedLists.links(row.get("groupGuids"));
         P4kSourced<Boolean> validateDefaultCargoBox =
             P4kReducedCells.sourcedBool(row.get("validateDefaultCargoBox"));
-        List<P4kResourceTypeCargoContainer> containers =
-            cargoContainers(row.get("defaultCargoContainers"));
+        P4kSourced<List<P4kResourceTypeCargoContainer>> containers =
+            P4kReducedEntry.readList(
+                row.get("defaultCargoContainers"),
+                Map.of("entityClass", "entityClassGuid"),
+                P4kReducedResources::cargoContainer);
         types.add(texts ->
             new P4kResourceTypeDto(
                 identity.guid(),
@@ -143,7 +144,6 @@ final class P4kReducedResources {
                 identity.origin(),
                 texts.resolve(identity.nameId()),
                 groupGuids,
-                groupsOrigin,
                 validateDefaultCargoBox,
                 containers));
       }
@@ -213,26 +213,17 @@ final class P4kReducedResources {
   }
 
   /**
-   * Reads the default cargo containers of a resource type, keeping a slot without an entity class
-   * and the GUID of an entity class the catalogue lacks.
+   * Reads a default cargo container of a resource type, keeping a slot without an entity class and
+   * the GUID of an entity class the catalogue lacks.
    *
-   * @param node the type's container list, or {@code null}
-   * @return the containers in the catalogue's order; {@code null} when the catalogue states no list
+   * @param entry the container
+   * @return the container
    */
-  @Nullable
-  private static List<P4kResourceTypeCargoContainer> cargoContainers(@Nullable JsonNode node) {
-    if (!P4kReducedCells.value(node).isArray()) {
-      return null;
-    }
-    List<P4kResourceTypeCargoContainer> containers = new ArrayList<>();
-    for (JsonNode cell : P4kReducedCells.elements(node)) {
-      JsonNode entry = P4kReducedCells.value(cell);
-      containers.add(
-          new P4kResourceTypeCargoContainer(
-              P4kReducedCells.sourcedText(entry.get("slot")),
-              P4kReducedCells.sourcedText(P4kReducedCells.child(entry.get("entityClass"), GUID)),
-              P4kReducedCells.strictest(cell)));
-    }
-    return containers;
+  @NotNull
+  private static P4kResourceTypeCargoContainer cargoContainer(@NotNull P4kReducedEntry entry) {
+    return new P4kResourceTypeCargoContainer(
+        entry.sourced("slot", P4kReducedCells::sourcedText),
+        entry.in("entityClass").sourced(GUID, P4kReducedCells::sourcedText),
+        entry.strictest());
   }
 }

@@ -80,7 +80,7 @@ class P4kDefaultMountReconciler
     if (mounts == null) {
       return;
     }
-    if (mounts.unreadable()) {
+    if (!isUsable(mounts)) {
       context.getReport().unreadable(P4kKind.ITEM, item, P4kDefaultMounts.FIELD);
     }
     mounts.unknownStates().stream()
@@ -96,7 +96,18 @@ class P4kDefaultMountReconciler
     if (mounts == null) {
       return List.of();
     }
-    return mounts.unreadable() ? null : byVehicle(mounts.vehicles(), mounts.origin());
+    return isUsable(mounts) ? byVehicle(mounts.vehicles(), mounts.origin()) : null;
+  }
+
+  /**
+   * Whether the mounts can be stored: all of them could be read and a row holds the sum of each
+   * vehicle.
+   *
+   * @param mounts the mounts
+   * @return {@code false} when the stored rows stay
+   */
+  private boolean isUsable(@NotNull P4kDefaultMounts mounts) {
+    return !mounts.unreadable() && conflicts(mounts.vehicles()) == 0;
   }
 
   @Override

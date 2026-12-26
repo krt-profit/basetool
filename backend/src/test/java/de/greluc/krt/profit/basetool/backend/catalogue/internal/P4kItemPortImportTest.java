@@ -201,6 +201,31 @@ class P4kItemPortImportTest {
   }
 
   @Test
+  void aDisplayNameWhoseTextTheTablesLack_isReportedOnTheItem_andKeepsTheStoredName()
+      throws IOException {
+    runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
+    ObjectNode unlisted = withPorts();
+    P4kReducedRecords.rows(unlisted, P4kReducedRecords.PUBLIC_NAMES)
+        .removeIf(text -> DISPLAY_NAME_ID.equals(P4kReducedRecords.text(text, "id")));
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(unlisted), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> P4kItemPorts.FIELD.equals(change.getFieldName()))
+        .extracting(
+            P4kImportChange::getChangeType,
+            P4kImportChange::getClassName,
+            P4kImportChange::getNewValue)
+        .containsExactly(tuple(P4kChangeType.UNKNOWN_VALUE, "VNCL_LaserCannon_S1", "displayName"));
+    assertThat(stored(LASER))
+        .extracting(
+            GameItemPort::getDisplayNameEn,
+            GameItemPort::getDisplayNameDe,
+            GameItemPort::getP4kValueOrigin)
+        .containsExactly(tuple("Weapon", "Waffe", null), tuple(null, null, null));
+  }
+
+  @Test
   void aCorrectionOfAPort_isStored_besideAnUnreadableSize() throws IOException {
     runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
     ObjectNode broken = withPortsTable();

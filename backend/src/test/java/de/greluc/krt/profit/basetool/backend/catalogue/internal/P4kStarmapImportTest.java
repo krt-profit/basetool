@@ -134,8 +134,6 @@ class P4kStarmapImportTest {
   private static final List<String> JURISDICTION_NAMES =
       List.of("jurisdiction_name", "jurisdiction_name_de");
 
-  private static final String JURISDICTIONS = "definitions.jurisdictions";
-
   /** The jurisdiction the catalogue names. */
   private static final String KRT_LAW = "jurisdictions/krt/krtlaw";
 
@@ -497,9 +495,7 @@ class P4kStarmapImportTest {
     ObjectNode moved = profiled();
     jurisdiction(moved, unnamed);
     ObjectNode root = withAmenities(moved);
-    P4kReducedRecords.rows(root, JURISDICTIONS)
-        .addObject()
-        .put("guid", guidOf(unnamed))
+    P4kStarmapFixtures.addJurisdiction(root, guidOf(unnamed))
         .set("name", P4kCells.withState("unreadable"));
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
@@ -524,7 +520,7 @@ class P4kStarmapImportTest {
   void aJurisdictionWithoutAGermanName_storesTheEnglishOneAlone() {
     runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled())), false);
     ObjectNode root = withAmenities(profiled());
-    P4kReducedRecords.row(root, JURISDICTIONS, "guid", guidOf(KRT_LAW))
+    P4kReducedRecords.row(root, P4kStarmapFixtures.JURISDICTIONS, "guid", guidOf(KRT_LAW))
         .put("name", P4kReducedRecords.text(root, "@krt_law_en", "Krt Law", null));
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
@@ -626,12 +622,7 @@ class P4kStarmapImportTest {
     for (String name : List.of("Krt Clinic", "Krt Garage")) {
       types.addObject().put("guid", guidOf(name)).put("name", name);
     }
-    ((ObjectNode) P4kReducedRecords.catalog(root).get("definitions"))
-        .putObject("jurisdictions")
-        .put("availability", "available")
-        .putArray("rows")
-        .addObject()
-        .put("guid", guidOf(KRT_LAW))
+    P4kStarmapFixtures.addJurisdiction(root, guidOf(KRT_LAW))
         .put("name", P4kReducedRecords.text(root, "@krt_law", "Krt Law", "Krt Recht"));
     return root;
   }

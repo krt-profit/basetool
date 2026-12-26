@@ -21,8 +21,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -93,7 +96,7 @@ public final class P4kImportReport {
   /** The mutable counts per kind. */
   private final Map<P4kKind, Tally> tallies = new EnumMap<>(P4kKind.class);
 
-  /** What the run did with the tables of item values, in run order. */
+  /** What the run did with the guarded tables, in run order. */
   private final List<P4kImportResultDto.Sweep> tableSweeps = new ArrayList<>();
 
   /** The holds of earlier runs this one leaves standing. */
@@ -302,15 +305,17 @@ public final class P4kImportReport {
   }
 
   /**
-   * Records what the run did with the rows of a table of item values whose item no longer states
-   * one, and a report row when it kept them (REQ-P4K-119).
+   * Records what the run did with the rows of a kind's table the catalogue no longer supports, and
+   * a report row when it kept them (REQ-P4K-012).
    *
-   * @param dataset the completeness key of the table
+   * @param kind the kind the table belongs to
+   * @param dataset the table's name in the report
    * @param outcome whether the rows were removed or why they were kept
    * @param base the table's rows the share is taken of
    * @param toRemove the rows the run removes, or would have removed
    */
   void sweepTable(
+      @NotNull P4kKind kind,
       @NotNull String dataset,
       @NotNull P4kSweepOutcome outcome,
       P4kMassGuard.@NotNull Base base,
@@ -318,8 +323,8 @@ public final class P4kImportReport {
     int removed = outcome == P4kSweepOutcome.SWEPT ? toRemove : 0;
     tableSweeps.add(
         new P4kImportResultDto.Sweep(
-            P4kKind.ITEM, dataset, outcome, base.rows(), toRemove, removed, 0, stored(base)));
-    addSkippedSweep(P4kKind.ITEM, dataset, outcome, base, toRemove);
+            kind, dataset, outcome, base.rows(), toRemove, removed, 0, stored(base)));
+    addSkippedSweep(kind, dataset, outcome, base, toRemove);
   }
 
   /**
@@ -358,7 +363,7 @@ public final class P4kImportReport {
    * Adds the report row of a skipped sweep; it names a base that counts fewer rows than are stored.
    *
    * @param kind the kind
-   * @param dataset the completeness key of a table, {@code null} for the kind itself
+   * @param dataset the name of a table, {@code null} for the kind itself
    * @param outcome the outcome; a sweep that ran has no row
    * @param base the rows the share is taken of
    * @param toRemove the rows it would have stamped or removed
@@ -396,7 +401,7 @@ public final class P4kImportReport {
   }
 
   /**
-   * Returns what the run did with the tables of item values.
+   * Returns what the run did with the guarded tables.
    *
    * @return the sweep results in run order
    */
@@ -456,6 +461,42 @@ public final class P4kImportReport {
    */
   public void unreadable(@NotNull P4kKind kind, @NotNull P4kRecord record, @NotNull String field) {
     unknownValue(kind, record, field, UNREADABLE);
+  }
+
+  /**
+   * Records a value when the catalogue states it but cannot read it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param value the value
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @NotNull P4kSourced<?> value) {
+    if (value.gap() == P4kGap.UNREADABLE) {
+      unreadable(kind, record, field);
+    }
+  }
+
+  /**
+   * Records a text when the record names it but the catalogue cannot give it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param text the text, or {@code null}
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @Nullable P4kLocalisedText text) {
+    if (P4kLocalisedText.isUnreadable(text)) {
+      unreadable(kind, record, field);
+    }
   }
 
   /**

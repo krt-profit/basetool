@@ -110,15 +110,11 @@ class P4kLoadoutReconciler {
     ships.finish();
     itemTrees.finish();
     unread.counted().forEach(context.getReport()::unreadableKey);
+    P4kCatalogueHead head = catalogue.head();
+    ships.sweep(head, P4kCatalogue.LOADOUTS, unread.isEmpty());
+    itemTrees.sweep(head, P4kCatalogue.ITEM_LOADOUTS, unread.isEmpty());
     if (!context.isApply()) {
       return;
-    }
-    P4kCatalogueHead head = catalogue.head();
-    if (unread.isEmpty() && head.isComplete(P4kCatalogue.LOADOUTS)) {
-      ships.sweep();
-    }
-    if (unread.isEmpty() && head.isComplete(P4kCatalogue.ITEM_LOADOUTS)) {
-      itemTrees.sweep();
     }
     log.info(
         "P4K loadouts stored: {} ship port trees rewritten, {} unchanged; {} item port trees"
@@ -131,7 +127,8 @@ class P4kLoadoutReconciler {
 
   /**
    * Counts a loadout that does not tell whose it is, which keeps the run from removing the trees of
-   * owners it finds no loadout of (REQ-P4K-003).
+   * owners it finds no loadout of (REQ-P4K-003); a kind the Basetool does not know tells it as
+   * little as none.
    *
    * @param loadout the loadout
    * @param unread receives the key it lacks
@@ -141,7 +138,7 @@ class P4kLoadoutReconciler {
     if (loadout.entityGuid() == null) {
       unread.add(kind, P4kCatalogue.LOADOUTS, "entityGuid");
     }
-    if (loadout.entityKind() == null) {
+    if (!loadout.isShip() && !loadout.isItem()) {
       unread.add(kind, P4kCatalogue.LOADOUTS, "entityKind");
     }
   }

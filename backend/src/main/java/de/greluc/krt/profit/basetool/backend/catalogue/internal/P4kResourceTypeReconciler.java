@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kMirroredFacts.Fact;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeCargoContainer;
@@ -32,9 +33,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Imports the catalogue's resource types (REQ-P4K-113): each type is matched by its P4K GUID or
- * added, and its default cargo containers replace the stored ones whenever the catalogue states
- * them. A container keeps the GUID of its entity class, so an entity the Basetool lacks does not
- * drop the container.
+ * added, and its columns mirror the catalogue; what it cannot read or does not tell about keeps the
+ * stored value without an attestation. A container keeps the GUID of its entity class, so an entity
+ * the Basetool lacks does not drop the container.
  */
 @Component
 @RequiredArgsConstructor
@@ -46,69 +47,59 @@ public class P4kResourceTypeReconciler {
   /** The report column of the default cargo containers. */
   static final String CARGO_CONTAINERS = "cargo_containers";
 
+  /** The report field of the resource groups that list a type. */
+  private static final String GROUPS = "group_guids";
+
+  /** The mirrored columns. */
+  private static final P4kMirroredFacts<P4kResourceTypeDto, ResourceType> FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              Fact.className(ResourceType::getClassName, ResourceType::setClassName),
+              new Fact<>(
+                  VALIDATE_DEFAULT_CARGO_BOX,
+                  ResourceType::getValidateDefaultCargoBox,
+                  ResourceType::setValidateDefaultCargoBox,
+                  P4kResourceTypeDto::validateDefaultCargoBox),
+              Fact.entries(
+                  CARGO_CONTAINERS,
+                  ResourceType::getCargoContainers,
+                  ResourceType::setCargoContainers,
+                  record -> record.cargoContainers().map(P4kResourceTypeReconciler::containers),
+                  container -> container.withP4kValueOrigin(null))));
+
   private final ResourceTypeRepository resourceTypeRepository;
 
   /**
-   * Reconciles every resource type.
+   * Reconciles every resource type and reports a name and groups nobody can read, which the
+   * commodities take from their type.
    *
    * @param records the catalogue's resource types
    * @param context the run
    */
   void reconcile(@NotNull List<P4kResourceTypeDto> records, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    for (P4kResourceTypeDto type : records) {
+      report.ifUnreadable(P4kKind.RESOURCE_TYPE, type, P4kReportColumns.NAME, type.name());
+      report.ifUnreadable(P4kKind.RESOURCE_TYPE, type, GROUPS, type.groupGuids());
+    }
     new P4kGuidRows<>(P4kKind.RESOURCE_TYPE, resourceTypeRepository)
         .reconcile(
-            records,
-            ResourceType::new,
-            (record, row, writer) -> {
-              writer.mirror(
-                  P4kReportColumns.CLASS_NAME,
-                  row.getClassName(),
-                  record.className(),
-                  row::setClassName);
-              writer.mirror(
-                  VALIDATE_DEFAULT_CARGO_BOX,
-                  row.getValidateDefaultCargoBox(),
-                  record.validateDefaultCargoBox().value(),
-                  row::setValidateDefaultCargoBox);
-            },
-            P4kResourceTypeReconciler::linkContainers,
-            context);
+            records, ResourceType::new, FACTS::mirror, pending -> pending.attest(FACTS), context);
   }
 
   /**
-   * Sets a type's default cargo containers and, in an APPLY, attests the origins of its columns.
+   * Turns the catalogue's containers into their stored form, leaving out one without a slot.
    *
-   * @param pending the resource type of the run
+   * @param containers the catalogue's containers
+   * @return the stored containers in the catalogue's order
    */
-  private static void linkContainers(
-      @NotNull P4kGuidRows.Pending<P4kResourceTypeDto, ResourceType> pending) {
-    ResourceType row = pending.row();
-    P4kResourceTypeDto record = pending.record();
-    List<P4kResourceTypeCargoContainer> containers = record.cargoContainers();
-    pending.links(
-        CARGO_CONTAINERS,
-        row.getCargoContainers(),
-        containers == null
-            ? null
-            : containers.stream()
-                .map(P4kResourceTypeReconciler::container)
-                .filter(Objects::nonNull)
-                .toList(),
-        row::setCargoContainers);
-    if (pending.context().isApply()) {
-      row.setP4kValueOrigins(
-          row.getP4kValueOrigins()
-              .confirm(
-                  P4kReportColumns.CLASS_NAME,
-                  row.getClassName(),
-                  record.className(),
-                  record.identityOrigin())
-              .confirm(
-                  VALIDATE_DEFAULT_CARGO_BOX,
-                  row.getValidateDefaultCargoBox(),
-                  record.validateDefaultCargoBox().value(),
-                  record.validateDefaultCargoBox().origin()));
-    }
+  @NotNull
+  private static List<ResourceTypeCargoContainer> containers(
+      @NotNull List<P4kResourceTypeCargoContainer> containers) {
+    return containers.stream()
+        .map(P4kResourceTypeReconciler::container)
+        .filter(Objects::nonNull)
+        .toList();
   }
 
   /**

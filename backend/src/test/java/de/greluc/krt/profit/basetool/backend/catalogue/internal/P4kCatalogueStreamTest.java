@@ -87,7 +87,7 @@ class P4kCatalogueStreamTest {
         .satisfies(parsed -> {
           assertThat(parsed.className()).isEqualTo("Slam");
           assertThat(parsed.nameEn()).isEqualTo("SLAM");
-          assertThat(parsed.groupGuids()).containsExactly(group.toString());
+          assertThat(parsed.groupGuids().value()).containsExactly(group.toString());
         });
     P4kReducedRecords.rows(root, P4kReducedRecords.RESOURCE_TYPES).removeAll();
     assertThat(read(P4kTestCatalogues.bytes(root), Long.MAX_VALUE).resourceTypes()).isEmpty();

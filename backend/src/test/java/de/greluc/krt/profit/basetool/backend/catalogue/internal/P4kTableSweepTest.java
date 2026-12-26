@@ -139,6 +139,7 @@ class P4kTableSweepTest {
   private static P4kTableSweep sweep(
       @NotNull String completeness, @NotNull P4kImportContext context) {
     return new P4kTableSweep(
+        P4kKind.ITEM,
         new P4kCatalogueHead(
             null, null, Map.of(FIELD, new P4kKindCompleteness(completeness, null)), true),
         context);

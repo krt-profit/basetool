@@ -80,8 +80,8 @@ class P4kReconcilers {
    * REQ-P4K-041), the starmap tree and its UEX links when the catalogue lists starmap objects
    * (REQ-P4K-034, REQ-P4K-035), then the storage places, which follow their station to a new GUID
    * (REQ-P4K-116) or go up for review (REQ-P4K-088), the shops with their item lists and terminal
-   * links when it lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089,
-   * REQ-P4K-090), then the contracts and contract scenarios (REQ-P4K-109).
+   * links (REQ-P4K-042…044), and the reputation records (REQ-P4K-089, REQ-P4K-090), then the
+   * contracts and contract scenarios (REQ-P4K-109).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -114,8 +114,7 @@ class P4kReconcilers {
     blueprintCategoryReconciler.reconcile(catalogue.blueprintCategories(), context);
     final int ingredientsResolved = blueprintReconciler.reconcile(catalogue, types, context);
     blueprintPoolReconciler.reconcile(catalogue.blueprintPools(), context);
-    paintReconciler.reconcile(
-        catalogue.paints(), catalogue.head().isComplete(P4kCatalogue.PAINTS), context);
+    paintReconciler.reconcile(catalogue, context);
     loadoutReconciler.reconcile(loadouts, catalogue, context);
     if (context.isApply()) {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));
@@ -131,12 +130,10 @@ class P4kReconcilers {
       storagePlaceFollower.follow(places, tree, context);
       storagePlaceReview.review(tree, catalogue, absence, places, context);
     }
-    if (!catalogue.shops().isEmpty()) {
-      shopLinker.link(
-          shopReconciler.reconcile(catalogue.shops(), context),
-          catalogue.starmapObjects(),
-          context);
-    }
+    shopLinker.link(
+        shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),
+        catalogue.starmapObjects(),
+        context);
     reputationReconciler.reconcile(
         catalogue.reputation(), catalogue.head().isComplete(P4kCatalogue.EARNED_SCOPES), context);
     contractReconciler.reconcile(catalogue.contracts().contracts(), context);
@@ -152,7 +149,8 @@ class P4kReconcilers {
    * @param context the run
    */
   void reviewMaterials(@NotNull Outcome outcome, @NotNull P4kImportContext context) {
-    sourcelessMaterials.review(outcome.commodities().known(), context);
+    sourcelessMaterials.review(
+        outcome.commodities().known(), outcome.commodities().whole(), context);
     context.setAdminCategoriesRetired(materialGroupReview.review(outcome.commodities(), context));
   }
 

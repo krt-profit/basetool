@@ -26,6 +26,7 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -49,5 +50,5 @@ public record BlueprintPoolRewardSource(
     @Column(name = "title", columnDefinition = "TEXT") @Nullable @GameText String title,
     @Column(name = "title_de", columnDefinition = "TEXT") @Nullable @GameText String titleDe,
     @Column(name = "chance") @Nullable Double chance,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

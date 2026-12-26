@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -60,13 +61,20 @@ class P4kReducedVehicleTagsTest {
   }
 
   @Test
-  void anUnreadableCell_andACatalogueWithoutTheField_stateNothing() {
+  void anUnreadableCell_anUnreadableTag_andACatalogueWithoutTheField_tellWhyTheyStateNothing() {
     JsonNode unreadable =
         json(
             "{'state':'unreadable','value':null,'containsEncryptedSource':null,"
                 + "'missingSource':{'kind':'vehicleImplementation','paths':['a.xml']}}");
 
-    assertThat(P4kReducedShips.vehicleTags(unreadable)).isEqualTo(P4kSourced.absent());
-    assertThat(P4kReducedShips.vehicleTags(null)).isEqualTo(P4kSourced.absent());
+    JsonNode unreadableTag =
+        json(
+            "{'state':'present','containsEncryptedSource':false,'value':["
+                + "{'state':'present','value':'Family_A','containsEncryptedSource':false},"
+                + "{'state':'unreadable','value':null,'containsEncryptedSource':null}]}");
+
+    assertThat(P4kReducedShips.vehicleTags(unreadable).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedShips.vehicleTags(unreadableTag).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedShips.vehicleTags(null).gap()).isEqualTo(P4kGap.UNKNOWN);
   }
 }

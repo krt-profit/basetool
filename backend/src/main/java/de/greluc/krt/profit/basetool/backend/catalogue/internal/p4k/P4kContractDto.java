@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param guid the row's own GUID, the sub-contract GUID when the row has one
  * @param contractGuid the GUID of the contract, shared by a contract and its sub contracts
- * @param subContractGuid the sub-contract GUID, or {@code null} for a contract
+ * @param subContractGuid the sub-contract GUID; the absent value for a contract
  * @param debugName the debug name, an identifier shared by a contract and its sub contracts
  * @param identityOrigin the origin of the GUIDs and the debug name
  * @param handler the handler's name; the absent value when the catalogue states none
@@ -63,8 +64,8 @@ import org.jetbrains.annotations.Nullable;
  */
 public record P4kContractDto(
     @Nullable String guid,
-    @Nullable String contractGuid,
-    @Nullable String subContractGuid,
+    @NotNull P4kSourced<String> contractGuid,
+    @NotNull P4kSourced<String> subContractGuid,
     @Nullable String debugName,
     @NotNull P4kValueOrigin identityOrigin,
     @NotNull P4kSourced<String> handler,
@@ -86,59 +87,14 @@ public record P4kContractDto(
     @NotNull P4kSourced<Long> buyInAmount,
     @NotNull Rules rules,
     @NotNull Offer offer,
-    @NotNull List<Place> pickupPlaces,
-    @NotNull List<BlueprintReward> blueprintRewards,
-    @NotNull List<ReputationGain> reputationGains,
-    @NotNull List<StandingRequirement> standingRequirements,
-    @NotNull List<FixedReward> fixedRewards,
-    @NotNull List<LocationQuery> locationQueries,
-    @NotNull List<LocationPrerequisite> locationPrerequisites)
+    @NotNull P4kSourced<List<Place>> pickupPlaces,
+    @NotNull P4kSourced<List<BlueprintReward>> blueprintRewards,
+    @NotNull P4kSourced<List<ReputationGain>> reputationGains,
+    @NotNull P4kSourced<List<StandingRequirement>> standingRequirements,
+    @NotNull P4kSourced<List<FixedReward>> fixedRewards,
+    @NotNull P4kSourced<List<LocationQuery>> locationQueries,
+    @NotNull P4kSourced<List<LocationPrerequisite>> locationPrerequisites)
     implements P4kRecord {
-
-  /**
-   * Copies the lists.
-   *
-   * @param guid the row's own GUID
-   * @param contractGuid the contract GUID
-   * @param subContractGuid the sub-contract GUID, or {@code null}
-   * @param debugName the debug name
-   * @param identityOrigin the identity's origin
-   * @param handler the handler's name
-   * @param generatorGuid the generator's GUID
-   * @param generatorRecordPath the generator's record path
-   * @param templateGuid the template's GUID
-   * @param brokerEntryGuid the broker entry's GUID
-   * @param missionTypeGuid the mission type's GUID
-   * @param title the title
-   * @param description the description
-   * @param missionType the mission type's name
-   * @param contractor the contractor's name
-   * @param factions the factions
-   * @param minStandingGuid the lowest standing
-   * @param maxStandingGuid the highest standing
-   * @param release the release flags
-   * @param cooldowns the cooldowns
-   * @param timeToComplete the time to complete
-   * @param buyInAmount the buy-in
-   * @param rules the layered rules
-   * @param offer the offer
-   * @param pickupPlaces the pickup places
-   * @param blueprintRewards the blueprint rewards
-   * @param reputationGains the reputation gains
-   * @param standingRequirements the standing requirements
-   * @param fixedRewards the fixed rewards
-   * @param locationQueries the location queries
-   * @param locationPrerequisites the location prerequisites
-   */
-  public P4kContractDto {
-    pickupPlaces = List.copyOf(pickupPlaces);
-    blueprintRewards = List.copyOf(blueprintRewards);
-    reputationGains = List.copyOf(reputationGains);
-    standingRequirements = List.copyOf(standingRequirements);
-    fixedRewards = List.copyOf(fixedRewards);
-    locationQueries = List.copyOf(locationQueries);
-    locationPrerequisites = List.copyOf(locationPrerequisites);
-  }
 
   /**
    * Returns the debug name, which stands in for a class name: a contract has no record of its own.
@@ -258,22 +214,9 @@ public record P4kContractDto(
    * @param brokerFallback whether the mission broker offers it where nothing else does
    */
   public record Offer(
-      @NotNull List<String> localityGuids,
-      @NotNull List<Place> places,
-      @NotNull P4kSourced<Boolean> brokerFallback) {
-
-    /**
-     * Copies the lists.
-     *
-     * @param localityGuids the locality GUIDs
-     * @param places the places
-     * @param brokerFallback the broker fallback
-     */
-    public Offer {
-      localityGuids = List.copyOf(localityGuids);
-      places = List.copyOf(places);
-    }
-  }
+      @NotNull P4kSourced<List<String>> localityGuids,
+      @NotNull P4kSourced<List<Place>> places,
+      @NotNull P4kSourced<Boolean> brokerFallback) {}
 
   /**
    * A starmap object a contract names.
@@ -371,7 +314,7 @@ public record P4kContractDto(
       @Nullable String placeholder,
       @Nullable String level,
       @Nullable String queryGuid,
-      @Nullable P4kValueOrigin origin) {}
+      @With @Nullable P4kValueOrigin origin) {}
 
   /**
    * A location prerequisite of a contract, an opaque link into the omitted mission flows.
@@ -389,5 +332,5 @@ public record P4kContractDto(
       @Nullable String placeholder,
       @Nullable String level,
       @Nullable String locationLevelType,
-      @Nullable P4kValueOrigin origin) {}
+      @With @Nullable P4kValueOrigin origin) {}
 }

@@ -64,12 +64,13 @@ public class P4kSourcelessMaterials {
 
   /**
    * Marks the materials that qualify and lifts the mark of those that no longer do; a preview only
-   * reports it.
+   * reports it. While the catalogue leaves a name open, no further material is marked.
    *
    * @param known the materials the game files know, those the run matched included
+   * @param whole whether the catalogue tells every name the game files know a material by
    * @param context the run
    */
-  public void review(@NotNull Set<UUID> known, @NotNull P4kImportContext context) {
+  public void review(@NotNull Set<UUID> known, boolean whole, @NotNull P4kImportContext context) {
     List<Material> rows =
         entityManager
             .createQuery(CANDIDATES, Material.class)
@@ -87,7 +88,7 @@ public class P4kSourcelessMaterials {
       UUID id = Objects.requireNonNull(row.getId());
       boolean hide = sourceless.contains(id) && !referenced.contains(id);
       Instant marked = row.getSourcelessHiddenAt();
-      if (hide && marked == null) {
+      if (hide && marked == null && whole) {
         change(row, null, context.getNow(), context);
       } else if (!hide && marked != null) {
         change(row, marked, null, context);

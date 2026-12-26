@@ -22,9 +22,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.Map;
+import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,7 +53,7 @@ class P4kReducedCargoShapesTest {
   void aCargoItemsOccupancy_isReadAsItsShape() {
     items.accept(P4kReducedItems.DEFINITIONS, definition("a", standard("32", false), LONG_BOX));
 
-    assertThat(items.containerShapes())
+    assertThat(shapes())
         .containsExactly(
             Map.entry(
                 new P4kCargoShape(32, new P4kCargoBox(2.5, 2.5, 10)), P4kValueOrigin.UNENCRYPTED));
@@ -63,9 +68,7 @@ class P4kReducedCargoShapesTest {
             cell("{'kind':'centiCargoUnit','centiSCU':" + cell("3200", false) + "}", false),
             LONG_BOX));
 
-    assertThat(items.containerShapes().keySet())
-        .extracting(P4kCargoShape::scu)
-        .containsExactly(32.0);
+    assertThat(shapes().keySet()).extracting(P4kCargoShape::scu).containsExactly(32.0);
   }
 
   @Test
@@ -73,9 +76,17 @@ class P4kReducedCargoShapesTest {
     items.accept(P4kReducedItems.DEFINITIONS, definition("a", standard("32", true), LONG_BOX));
     items.accept(P4kReducedItems.DEFINITIONS, definition("b", standard("32", false), LONG_BOX));
 
-    assertThat(items.containerShapes())
-        .containsOnlyKeys(new P4kCargoShape(32, new P4kCargoBox(2.5, 2.5, 10)));
-    assertThat(items.containerShapes()).containsValue(P4kValueOrigin.UNENCRYPTED);
+    assertThat(shapes()).containsOnlyKeys(new P4kCargoShape(32, new P4kCargoBox(2.5, 2.5, 10)));
+    assertThat(shapes()).containsValue(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", "{'kind':'krt'}"})
+  void aSpaceOneItemStatesInAnotherForm_leavesEveryShapeUnread(@NotNull String wrong) {
+    items.accept(P4kReducedItems.DEFINITIONS, definition("a", standard("2", false), DOUBLE_CUBE));
+    items.accept(P4kReducedItems.DEFINITIONS, definition("b", wrong, CUBE));
+
+    assertThat(items.containerShapes()).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
   @Test
@@ -88,7 +99,7 @@ class P4kReducedCargoShapesTest {
         P4kReducedItems.DEFINITIONS,
         json("{'guid':" + cell("'d'", false) + ",'components':" + cell("[]", false) + "}"));
 
-    assertThat(items.containerShapes()).isEmpty();
+    assertThat(shapes()).isEmpty();
   }
 
   @Test
@@ -106,7 +117,7 @@ class P4kReducedCargoShapesTest {
             cell("{'kind':'microCargoUnit','microSCU':" + cell("1", false) + "}", false),
             vector("0.15", "0.15", "0.15")));
 
-    assertThat(items.containerShapes()).isEmpty();
+    assertThat(shapes()).isEmpty();
   }
 
   @Test
@@ -116,7 +127,7 @@ class P4kReducedCargoShapesTest {
     items.accept(P4kReducedItems.DEFINITIONS, definition("c", standard("2", false), CUBE));
     items.accept(P4kReducedItems.DEFINITIONS, definition("d", standard("1", false), CUBE));
 
-    assertThat(items.containerShapes())
+    assertThat(shapes())
         .containsOnlyKeys(
             new P4kCargoShape(1, new P4kCargoBox(1.25, 1.25, 1.25)),
             new P4kCargoShape(2, new P4kCargoBox(1.25, 1.25, 2.5)));
@@ -131,8 +142,15 @@ class P4kReducedCargoShapesTest {
         P4kReducedItems.DEFINITIONS,
         definition("b", standard("4", false), vector("0.65", "2", "2.5")));
 
-    assertThat(items.containerShapes())
-        .containsOnlyKeys(new P4kCargoShape(4, new P4kCargoBox(0.65, 2, 2.5)));
+    assertThat(shapes()).containsOnlyKeys(new P4kCargoShape(4, new P4kCargoBox(0.65, 2, 2.5)));
+  }
+
+  /** The shapes the items make, none for the absent value. */
+  @NotNull
+  private Map<P4kCargoShape, P4kValueOrigin> shapes() {
+    P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> shapes = items.containerShapes();
+    assertThat(shapes.keepsStored()).isFalse();
+    return Objects.requireNonNullElse(shapes.value(), Map.of());
   }
 
   /**

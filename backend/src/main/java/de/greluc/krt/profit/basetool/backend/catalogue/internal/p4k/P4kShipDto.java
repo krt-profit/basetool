@@ -47,8 +47,8 @@ import org.jetbrains.annotations.Nullable;
  *   <dt>{@code manufacturerGuid}
  *   <dd>the GUID of the manufacturer
  *   <dt>{@code playability}
- *   <dd>{@code player}, {@code ai}, {@code mission}, {@code special}, another value or {@code
- *       null}; read through {@link P4kClosedSet#parse} as a {@link P4kShipPlayability}
+ *   <dd>{@code player}, {@code ai}, {@code mission}, {@code special}, another value, or none with
+ *       the reason; read through {@link P4kClosedSet#parse} as a {@link P4kShipPlayability}
  *   <dt>{@code variantOf}
  *   <dd>the GUID of the base of the ship's variant group, absent for a base and an ungrouped ship
  *   <dt>{@code role}
@@ -85,7 +85,7 @@ import org.jetbrains.annotations.Nullable;
  *   <dt>{@code powerPools}
  *   <dd>the ship's power pools, or {@code null} when the catalogue lists none (REQ-P4K-119)
  *   <dt>{@code insurance}
- *   <dd>the insurance facts, or {@code null}
+ *   <dd>the insurance facts
  *   <dt>{@code fuel}
  *   <dd>the fuel capacity the import derives from the default loadout, {@link P4kShipFuel#UNSTATED}
  *       until it does
@@ -99,7 +99,7 @@ public record P4kShipDto(
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText description,
     @NotNull P4kSourced<String> manufacturerGuid,
-    @Nullable String playability,
+    @NotNull P4kSourced<String> playability,
     @NotNull P4kSourced<String> variantOf,
     @Nullable P4kLocalisedText role,
     @Nullable P4kLocalisedText career,
@@ -115,7 +115,7 @@ public record P4kShipDto(
     @NotNull P4kShipFreight freight,
     @NotNull P4kSourced<List<Double>> cargoContainerScu,
     @Nullable P4kComponentValue<ShipPowerPools> powerPools,
-    @Nullable P4kShipInsurance insurance,
+    @NotNull P4kShipInsurance insurance,
     @With @NotNull P4kShipFuel fuel)
     implements P4kRecord {
 

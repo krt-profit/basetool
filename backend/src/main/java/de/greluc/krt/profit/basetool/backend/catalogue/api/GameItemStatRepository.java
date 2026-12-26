@@ -60,12 +60,15 @@ public interface GameItemStatRepository extends JpaRepository<GameItemStat, UUID
   List<UUID> findBlueprintOutputUuidsWithoutStats();
 
   /**
-   * Counts the stored base values of a source.
+   * Counts the stored base values of a source, those of an item the P4K sweep stamped left out.
    *
    * @param source the source of the values
    * @return the number of {@code game_item_stat} rows of that source
    */
-  long countBySource(GameItemStatSource source);
+  @Query(
+      "SELECT COUNT(s) FROM GameItemStat s"
+          + " WHERE s.source = :source AND s.gameItem.p4kDeletedAt IS NULL")
+  long countLiveBySource(@Param("source") GameItemStatSource source);
 
   /**
    * Counts the game items that carry at least one stored base value of a source.

@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemTags;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
 import java.util.Set;
 import java.util.UUID;
@@ -63,18 +65,20 @@ class P4kItemTagReconciler extends P4kItemRowReconciler<GameItemTags, P4kItemTag
   }
 
   /**
-   * Reads an item's tags; an item without stated tags is unknown and reports nothing.
+   * Reads an item's tags; an item without stated tags is unknown.
    *
    * @param item the catalogue's item
-   * @return the tags, or an unknown value with no field to report
+   * @return the tags, or an unknown value that reports them when the catalogue cannot read them
    */
   @Override
   @NotNull
   P4kItemReading<P4kItemTags> read(@NotNull P4kItemDto item) {
-    P4kItemTags tags = item.tags();
-    return tags == null
-        ? new P4kItemReading.Unknown<>(Set.of())
-        : new P4kItemReading.Stated<>(tags);
+    P4kSourced<P4kItemTags> tags = item.tags();
+    if (tags.value() != null) {
+      return new P4kItemReading.Stated<>(tags.value());
+    }
+    return new P4kItemReading.Unknown<>(
+        tags.gap() == P4kGap.UNREADABLE ? Set.of("tags") : Set.of());
   }
 
   @Override

@@ -34,7 +34,6 @@ import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -70,7 +69,7 @@ final class P4kReducedItems {
    * @param recordPath the record path
    * @param identityOrigin the origin of the GUID, the record name and the record path
    * @param itemClass the item class
-   * @param playability the playability, or {@code null}
+   * @param playability the playability
    * @param defaultMounts the default mounts per vehicle, or {@code null}
    */
   private record Item(
@@ -80,7 +79,7 @@ final class P4kReducedItems {
       @Nullable String recordPath,
       @NotNull P4kValueOrigin identityOrigin,
       @NotNull P4kSourced<String> itemClass,
-      @Nullable String playability,
+      @NotNull P4kSourced<String> playability,
       @Nullable P4kDefaultMounts defaultMounts) {}
 
   /**
@@ -94,7 +93,7 @@ final class P4kReducedItems {
    * @param nameId the text id of the name
    * @param descriptionId the text id of the description
    * @param mass the physics mass
-   * @param tags the attachment's tags, or {@code null} when it does not state them
+   * @param tags the attachment's tags
    * @param occupancy the space a cargo item takes in a cargo grid, absent for any other item
    */
   private record Definition(
@@ -106,7 +105,7 @@ final class P4kReducedItems {
       @NotNull P4kSourced<String> nameId,
       @NotNull P4kSourced<String> descriptionId,
       @NotNull P4kSourced<Double> mass,
-      @Nullable P4kItemTags tags,
+      @NotNull P4kSourced<P4kItemTags> tags,
       @NotNull P4kSourced<P4kCargoShape> occupancy) {
 
     /**
@@ -126,7 +125,7 @@ final class P4kReducedItems {
           P4kSourced.missing(gap),
           P4kSourced.missing(gap),
           P4kSourced.missing(gap),
-          null,
+          P4kSourced.missing(gap == P4kGap.UNREADABLE ? gap : P4kGap.UNKNOWN),
           P4kSourced.missing(gap));
     }
   }
@@ -147,7 +146,7 @@ final class P4kReducedItems {
               P4kReducedCells.text(row.get("recordPath")),
               P4kReducedCells.identityOrigin(row),
               P4kReducedCells.sourcedText(row.get("itemClass")),
-              P4kReducedCells.text(row.get("playability")),
+              P4kReducedCells.sourcedText(row.get("playability")),
               P4kReducedDefaultMounts.read(row.get(P4kDefaultMounts.FIELD))));
       return;
     }
@@ -199,7 +198,7 @@ final class P4kReducedItems {
               definition.mass(),
               definition.manufacturerGuid(),
               item.playability(),
-              item.guid() == null ? null : stats.build(item.guid(), definition.type().value()),
+              item.guid() == null ? null : stats.build(item.guid(), definition.type()),
               item.defaultMounts(),
               item.guid() == null ? null : fuelTanks.capacity(item.guid()),
               definition.tags(),
@@ -221,40 +220,70 @@ final class P4kReducedItems {
   private static Definition definition(@NotNull JsonNode row) {
     JsonNode attachment = null;
     JsonNode physics = null;
-    for (JsonNode component : P4kReducedCells.list(row.get("components"))) {
+    JsonNode components = row.get("components");
+    boolean untold = P4kReducedCells.isNoList(components);
+    for (JsonNode component : P4kReducedCells.list(components)) {
       String kind = P4kReducedCells.text(component.get("kind"));
       if (attachment == null && "attachment".equals(kind)) {
         attachment = component.get("value");
       } else if (physics == null && "physics".equals(kind)) {
         physics = component.get("value");
       }
+      untold = untold || kind == null;
     }
-    JsonNode localization = P4kReducedCells.field(attachment, "localization");
+    if (attachment == null && untold) {
+      return Definition.missing(P4kGap.UNREADABLE);
+    }
+    JsonNode localization = P4kReducedCells.child(attachment, "localization");
     return new Definition(
-        P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "itemType")),
-        P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "itemSubtype")),
-        P4kReducedCells.sourcedInteger(P4kReducedCells.child(attachment, "size")),
-        P4kReducedCells.sourcedInteger(P4kReducedCells.child(attachment, "grade")),
-        P4kReducedCells.sourcedLink(P4kReducedCells.child(attachment, "manufacturer")),
-        P4kReducedCells.sourcedText(localization.get("name")),
-        P4kReducedCells.sourcedText(localization.get("description")),
-        P4kReducedCells.sourcedNumber(P4kReducedCells.child(physics, "mass")),
+        P4kReducedCells.sourcedIn(attachment, "itemType", P4kReducedCells::sourcedText),
+        P4kReducedCells.sourcedIn(attachment, "itemSubtype", P4kReducedCells::sourcedText),
+        P4kReducedCells.sourcedIn(attachment, "size", P4kReducedCells::sourcedInteger),
+        P4kReducedCells.sourcedIn(attachment, "grade", P4kReducedCells::sourcedInteger),
+        P4kReducedCells.sourcedIn(attachment, "manufacturer", P4kReducedCells::sourcedLink),
+        text(attachment, localization, "name"),
+        text(attachment, localization, "description"),
+        physics == null && untold
+            ? P4kSourced.missing(P4kGap.UNREADABLE)
+            : P4kReducedCells.sourcedIn(physics, "mass", P4kReducedCells::sourcedNumber),
         tags(
-            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "tags")),
-            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "requiredTags"))),
+            P4kReducedCells.sourcedIn(attachment, "tags", P4kReducedCells::sourcedText),
+            P4kReducedCells.sourcedIn(attachment, "requiredTags", P4kReducedCells::sourcedText)),
         occupancy(attachment));
+  }
+
+  /**
+   * Reads the id of a text an attachment names.
+   *
+   * @param attachment the attachment's cell, or {@code null}
+   * @param localization the cell of its texts
+   * @param name the text's field
+   * @return the id; without one, the gap of the first cell on the way that holds none
+   */
+  @NotNull
+  private static P4kSourced<String> text(
+      @Nullable JsonNode attachment, @NotNull JsonNode localization, @NotNull String name) {
+    return P4kReducedCells.value(attachment).isObject()
+        ? P4kReducedCells.sourcedIn(localization, name, P4kReducedCells::sourcedText)
+        : P4kSourced.missing(P4kReducedCells.gap(attachment));
   }
 
   /**
    * Picks the freight containers from the space the cargo items take in a cargo grid (REQ-P4K-104).
    *
    * @return one shape per container size with its origin, as {@link P4kCargoContainers#of} picks
-   *     them
+   *     them; {@link P4kGap#UNREADABLE} when the space of one item cannot be read, the absent value
+   *     when no item is a container
    */
   @NotNull
-  @Unmodifiable
-  Map<P4kCargoShape, P4kValueOrigin> containerShapes() {
-    return P4kCargoContainers.of(definitions.values().stream().map(Definition::occupancy).toList());
+  P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containerShapes() {
+    List<P4kSourced<P4kCargoShape>> occupancies =
+        definitions.values().stream().map(Definition::occupancy).toList();
+    if (occupancies.stream().anyMatch(P4kSourced::keepsStored)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
+    Map<P4kCargoShape, P4kValueOrigin> shapes = P4kCargoContainers.of(occupancies);
+    return P4kSourced.of(shapes.isEmpty() ? null : shapes, P4kValueOrigin.UNENCRYPTED);
   }
 
   /**
@@ -262,13 +291,18 @@ final class P4kReducedItems {
    *
    * @param attachment the attachment component's cell, or {@code null}
    * @return the shape with the stricter origin of the volume and dimension cells; the absent value
-   *     when the attachment states no positive volume with readable dimensions
+   *     when the attachment states no positive volume or no dimensions, {@link P4kGap#UNREADABLE}
+   *     when it states one of them in another form
    */
   @NotNull
   private static P4kSourced<P4kCargoShape> occupancy(@Nullable JsonNode attachment) {
     JsonNode volume = P4kReducedCells.child(attachment, "inventoryOccupancyVolume");
     JsonNode dimensions = P4kReducedCells.child(attachment, "inventoryOccupancyDimensions");
     Double scu = P4kReducedCargoUnits.scu(volume);
+    if ((scu == null && P4kReducedCargoUnits.gap(volume) == P4kGap.UNREADABLE)
+        || P4kReducedCells.isUnusable(dimensions, P4kCargoBox::read)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
     P4kCargoBox box = P4kCargoBox.read(dimensions);
     if (scu == null || scu <= 0 || box == null) {
       return P4kSourced.absent();
@@ -283,20 +317,22 @@ final class P4kReducedItems {
    *
    * @param tags the text of the tags the item carries
    * @param requiredTags the text of the tags the item requires
-   * @return the tags with the stricter origin of the two texts, or {@code null} when either text is
-   *     absent
+   * @return the tags with the stricter origin of the two texts; without either text {@link
+   *     P4kGap#UNREADABLE} when one cannot be read, else {@link P4kGap#UNKNOWN}
    */
-  @Nullable
-  private static P4kItemTags tags(
+  @NotNull
+  private static P4kSourced<P4kItemTags> tags(
       @NotNull P4kSourced<String> tags, @NotNull P4kSourced<String> requiredTags) {
     String carried = tags.value();
     String required = requiredTags.value();
     if (carried == null || required == null) {
-      return null;
+      boolean unreadable =
+          tags.gap() == P4kGap.UNREADABLE || requiredTags.gap() == P4kGap.UNREADABLE;
+      return P4kSourced.missing(unreadable ? P4kGap.UNREADABLE : P4kGap.UNKNOWN);
     }
-    return new P4kItemTags(
-        P4kReducedCells.tags(carried),
-        P4kReducedCells.tags(required),
-        tags.origin().and(requiredTags.origin()));
+    P4kValueOrigin origin = tags.origin().and(requiredTags.origin());
+    return new P4kSourced<>(
+        new P4kItemTags(P4kReducedCells.tags(carried), P4kReducedCells.tags(required), origin),
+        origin);
   }
 }

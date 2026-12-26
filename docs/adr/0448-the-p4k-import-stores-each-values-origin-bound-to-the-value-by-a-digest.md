@@ -157,3 +157,34 @@ correction changes has none.
 **Consequences.** Such a value leaves the public exchange until an export confirms it, and stays for
 members. An export with an incomplete dataset hides that dataset's values until a complete one is
 applied.
+
+## Amendment 8 (2026-12-23) — the rows of a kind and the loadout trees follow the same rule
+
+**Context.** Amendment 7 covers the tables of item values. An item, a ship or a row of another kind
+that the export does not list kept the attestations of its columns while the sweep left it alone, and
+so did the ports of a loadout tree a run kept without its loadout.
+
+**Decision.** When the sweep of a kind is held back, an APPLY withdraws every attestation of the rows
+the catalogue does not list, those of their list entries included. A row whose listed record has a GUID
+but no readable class name is treated alike in the kinds the GUID alone identifies: blueprint pools,
+cargo loading rules, contracts, contract scenarios, factions, faction reputations, reputation
+standings, scopes, contexts and perk lists, and resource types. A loadout tree loses the origins of its ports
+together with its digest, since the digest covers the origins; the next APPLY that lists the loadout
+writes the tree again (ADR-0336 Amendment 4). The sweep decides this for every kind in one place.
+
+A stamped row keeps the attestations of its columns and list entries, whether the sweep stamps it now
+or did so earlier and whatever the run lists: it is out of the game and shown as such. The rows another
+table holds for an item or a shop — stats, fire modes, facts, mounts, ports, value tables, shop items —
+have none while the catalogue does not list their owner, stamped or not. When the catalogue lists a
+stamped item again but holds its record for review, only the fire modes are written and attested; stats
+and facts need a matched item and stay without an attestation.
+
+A recipe whose tier the export does not give whole is stored only with a correction that supplies the
+rest. It counts as `ENCRYPTED`, whatever the markers of its other cells say, so a value an admin
+entered never reaches the public exchange as one the export confirms. The same holds for a value a
+correction puts where a readable tier states none and for a line or tier it replaces as a whole. The
+origin comes from the export alone: a part a correction replaces keeps the origin of the one it
+replaces, and an origin in the corrected value counts for nothing.
+
+**Consequences.** An export of a selection, or one whose sweep the mass guard holds, hides the values
+of the rows it does not list from the public exchange until an APPLY lists them again.

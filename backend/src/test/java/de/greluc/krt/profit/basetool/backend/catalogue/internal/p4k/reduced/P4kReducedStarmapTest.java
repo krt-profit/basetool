@@ -281,7 +281,7 @@ class P4kReducedStarmapTest {
             P4kGap.UNREADABLE,
             P4kGap.UNREADABLE,
             P4kGap.UNREADABLE,
-            P4kGap.UNKNOWN);
+            P4kGap.UNREADABLE);
   }
 
   /**

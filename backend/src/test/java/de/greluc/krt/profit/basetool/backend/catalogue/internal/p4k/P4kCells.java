@@ -38,22 +38,24 @@ public final class P4kCells {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+  private static final String UNREADABLE_STATE = "unreadable";
+  private static final String ENCRYPTED_MARKER = "containsEncryptedSource";
+
   /** Non-instantiable holder of static helpers. */
   private P4kCells() {}
 
   /**
-   * Builds a cell without a value.
+   * Builds a cell without a value; an unreadable one has no marker, as in the export.
    *
    * @param state the cell's state, e.g. {@code unreadable}
    * @return the cell
    */
   @NotNull
   public static ObjectNode withState(@NotNull String state) {
-    return MAPPER
-        .createObjectNode()
-        .put("state", state)
-        .putNull("value")
-        .put("containsEncryptedSource", false);
+    ObjectNode cell = MAPPER.createObjectNode().put("state", state).putNull("value");
+    return UNREADABLE_STATE.equals(state)
+        ? cell.putNull(ENCRYPTED_MARKER)
+        : cell.put(ENCRYPTED_MARKER, false);
   }
 
   /**

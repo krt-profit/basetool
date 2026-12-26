@@ -143,19 +143,19 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   private String classificationLabel;
 
   /** Wiki type field (free-form taxonomy element). R4. */
-  @Column(name = "wiki_type")
+  @Column(name = "wiki_type", length = 128)
   private String wikiType;
 
   /** Wiki type display label. R4. */
-  @Column(name = "wiki_type_label")
+  @Column(name = "wiki_type_label", length = 128)
   private String wikiTypeLabel;
 
   /** Wiki sub-type. R4. */
-  @Column(name = "wiki_sub_type")
+  @Column(name = "wiki_sub_type", length = 128)
   private String wikiSubType;
 
   /** Wiki sub-type display label. R4. */
-  @Column(name = "wiki_sub_type_label")
+  @Column(name = "wiki_sub_type_label", length = 128)
   private String wikiSubTypeLabel;
 
   /** Component / weapon size tier. R4. */
@@ -164,7 +164,7 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Integer sizeClass;
 
   /** Item grade marker (often a single character or short tier label). R4. */
-  @Column(name = "grade")
+  @Column(name = "grade", length = 32)
   private String grade;
 
   /** In-game component class from the SC Wiki, or {@code null} when absent or unknown. */
@@ -174,7 +174,7 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   private ShipComponentClass itemClass;
 
   /** Item rarity tier. R4. */
-  @Column(name = "rarity")
+  @Column(name = "rarity", length = 32)
   private String rarity;
 
   /** Mass in kg. R4. */
@@ -226,7 +226,7 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Instant scwikiDeletedAt;
 
   /** Game version in which the Wiki sync last observed this row. R4. */
-  @Column(name = "scwiki_game_version_seen")
+  @Column(name = "scwiki_game_version_seen", length = 64)
   private String scwikiGameVersionSeen;
 
   /** UEX integer item id. Unique across the table; the fastest re-resolution key. */
@@ -262,11 +262,11 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   private ShipType linkedShipType;
 
   /** Primary colour of the variant. */
-  @Column(name = "uex_color")
+  @Column(name = "uex_color", length = 64)
   private String uexColor;
 
   /** Secondary colour of the variant. */
-  @Column(name = "uex_color2")
+  @Column(name = "uex_color2", length = 64)
   private String uexColor2;
 
   /** Quality tier (0..n). */
@@ -274,11 +274,11 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Integer uexQuality;
 
   /** RSI pledge store URL. */
-  @Column(name = "uex_url_store")
+  @Column(name = "uex_url_store", length = 512)
   private String uexUrlStore;
 
   /** Screenshot URL. */
-  @Column(name = "uex_screenshot")
+  @Column(name = "uex_screenshot", length = 512)
   private String uexScreenshot;
 
   /** UEX flag (0/1) for pledge-store exclusivity, normalised to Boolean. */
@@ -320,7 +320,7 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Instant uexDeletedAt;
 
   /** Game version in which UEX last observed this row. */
-  @Column(name = "uex_game_version_seen")
+  @Column(name = "uex_game_version_seen", length = 64)
   private String uexGameVersionSeen;
 
   /**
@@ -408,7 +408,7 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
    * The P4K's item {@code type} (REQ-P4K-017), or {@code null}; while non-null it is {@link
    * #wikiType} and the SC Wiki does not write the type.
    */
-  @Column(name = "p4k_type")
+  @Column(name = "p4k_type", length = 128)
   @Nullable
   private String p4kType;
 
@@ -416,7 +416,7 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
    * The P4K's item {@code subType} (REQ-P4K-017), or {@code null}; while non-null it is {@link
    * #wikiSubType} and the SC Wiki does not write the sub-type.
    */
-  @Column(name = "p4k_sub_type")
+  @Column(name = "p4k_sub_type", length = 128)
   @Nullable
   private String p4kSubType;
 

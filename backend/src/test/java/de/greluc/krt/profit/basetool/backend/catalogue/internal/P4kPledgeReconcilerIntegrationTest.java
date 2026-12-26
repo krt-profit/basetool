@@ -904,7 +904,7 @@ class P4kPledgeReconcilerIntegrationTest {
   @NotNull
   private static P4kShipStoreSlug binding(int rsiId, @NotNull UUID guid, boolean retired) {
     return new P4kShipStoreSlug(
-        rsiId, "slug-" + rsiId, "Store " + rsiId, "CLASS_" + rsiId, guid.toString(), retired);
+        rsiId, "slug-" + rsiId, "Store " + rsiId, guid.toString(), retired, Map.of());
   }
 
   @NotNull

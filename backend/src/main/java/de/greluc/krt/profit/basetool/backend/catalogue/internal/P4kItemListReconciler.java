@@ -49,10 +49,9 @@ import org.jetbrains.annotations.Nullable;
  * stays, but for the value a correction gives the one stored entry it identifies ({@link
  * P4kRecordLists}). Removing more rows than the mass guard allows needs the admin's override
  * (REQ-P4K-012); without it those rows stay beside the written ones. A row kept without the
- * catalogue's confirmation loses its origin (REQ-P4K-085).
- *
- * @param <E> the entry as the catalogue's record holds it
- * @param <R> the values of a row with their origin, compared by all of them
+ * catalogue's confirmation loses its origin (REQ-P4K-085). {@code E} is the entry as the
+ * catalogue's record holds it; {@code R} is the values of a row with their origin, compared by all
+ * of them.
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
@@ -71,7 +70,8 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param completeness the completeness key of the lists
    * @param place the place of the list in the catalogue's item, its components joined by {@code .}
    * @param entry the entries' class
-   * @param outlivesItem whether the rows of an item a complete catalogue does not list stay
+   * @param outlivesItem whether the rows of an item a complete catalogue does not list stay; those
+   *     of a stamped one then do not count for the mass guard
    * @param <E> the entry type
    */
   record Table<E extends Record>(
@@ -88,7 +88,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param stored the stored rows
    * @param wanted the rows the item should hold
    * @param vanished the stored rows the catalogue no longer lists
-   * @param judged whether the catalogue tells about the stored rows
+   * @param standing how the stored rows count for the mass guard
    * @param <R> the row type
    */
   private record Change<R>(
@@ -96,7 +96,20 @@ abstract class P4kItemListReconciler<E extends Record, R> {
       @NotNull List<R> stored,
       @NotNull List<R> wanted,
       @NotNull List<R> vanished,
-      boolean judged) {}
+      @NotNull Standing standing) {}
+
+  /** How the stored rows of an item count for the mass guard. */
+  private enum Standing {
+
+    /** The catalogue tells which of the rows are gone. */
+    JUDGED,
+
+    /** The catalogue does not tell about the rows. */
+    UNJUDGED,
+
+    /** The rows outlive a stamped item the catalogue does not list, so they do not count. */
+    RETIRED
+  }
 
   /**
    * Reconciles the lists of a run; items must be reconciled first.
@@ -106,21 +119,19 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    */
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     catalogue.items().forEach(item -> report(item, context));
+    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     Map<UUID, List<R>> stored = storedRows();
-    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     P4kSweepOutcome unlistedKept =
         sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
     List<Change<R>> changes =
-        changes(catalogue, stored, unlistedKept == null && !table.outlivesItem(), context);
+        changes(catalogue, stored, items, unlistedKept == null && !table.outlivesItem(), context);
     boolean complete = isComplete(catalogue.head());
-    int known = stored.values().stream().mapToInt(List::size).sum();
     int vanished = changes.stream().mapToInt(change -> change.vanished().size()).sum();
-    int unjudged =
-        changes.stream()
-            .filter(change -> !change.judged())
-            .mapToInt(change -> change.stored().size())
-            .sum();
-    P4kTableSweep.Rows rows = new P4kTableSweep.Rows(known, vanished, unjudged);
+    int unjudged = countStored(changes, Standing.UNJUDGED);
+    P4kTableSweep.Rows rows =
+        new P4kTableSweep.Rows(
+            countStored(changes, Standing.JUDGED) + unjudged, vanished, unjudged);
     boolean removes =
         complete
             ? sweep.removesListed(table.name(), unlistedKept, rows)
@@ -130,11 +141,19 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     }
   }
 
+  private int countStored(@NotNull List<Change<R>> changes, @NotNull Standing standing) {
+    return changes.stream()
+        .filter(change -> change.standing() == standing)
+        .mapToInt(change -> change.stored().size())
+        .sum();
+  }
+
   /**
    * Compares the stored lists with the catalogue's.
    *
    * @param catalogue the catalogue
    * @param stored the stored rows by item
+   * @param items the items by GUID
    * @param unlistedGo whether the rows of an item the catalogue does not list are gone
    * @param context the run
    * @return one change per listed item and per item with rows the catalogue does not list
@@ -143,28 +162,30 @@ abstract class P4kItemListReconciler<E extends Record, R> {
   private List<Change<R>> changes(
       @NotNull P4kCatalogue catalogue,
       @NotNull Map<UUID, List<R>> stored,
+      @NotNull P4kRowIds items,
       boolean unlistedGo,
       @NotNull P4kImportContext context) {
-    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     List<Change<R>> changes = new ArrayList<>();
     Set<UUID> listed = new HashSet<>();
     for (P4kItemDto item : catalogue.items()) {
       UUID itemId = items.id(item.guid());
       if (itemId != null && listed.add(itemId)) {
-        changes.add(
-            change(
-                itemId,
-                item,
-                stored.getOrDefault(itemId, List.of()),
-                context.corrections(P4kKind.ITEM, item.guid())));
+        changes.add(change(itemId, item, stored.getOrDefault(itemId, List.of()), context));
       }
     }
     stored.forEach((itemId, current) -> {
       if (!listed.contains(itemId)) {
         changes.add(
             unlistedGo
-                ? new Change<>(itemId, current, List.of(), current, true)
-                : new Change<>(itemId, current, withoutOrigins(current), List.of(), false));
+                ? new Change<>(itemId, current, List.of(), current, Standing.JUDGED)
+                : new Change<>(
+                    itemId,
+                    current,
+                    withoutOrigins(current),
+                    List.of(),
+                    table.outlivesItem() && items.isStillStamped(itemId)
+                        ? Standing.RETIRED
+                        : Standing.UNJUDGED));
       }
     });
     return changes;
@@ -176,7 +197,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param itemId the item
    * @param item the corrected catalogue item
    * @param stored the stored rows
-   * @param corrections the corrections the run laid over the item
+   * @param context the run
    * @return the change
    */
   @NotNull
@@ -184,16 +205,37 @@ abstract class P4kItemListReconciler<E extends Record, R> {
       @NotNull UUID itemId,
       @NotNull P4kItemDto item,
       @NotNull List<R> stored,
-      @NotNull P4kRecordCorrections corrections) {
+      @NotNull P4kImportContext context) {
+    P4kRecordCorrections corrections = context.corrections(P4kKind.ITEM, item.guid());
     List<R> uncorrected = corrections.raw() instanceof P4kItemDto raw ? rows(raw) : rows(item);
-    List<R> read = rows(item);
+    List<R> read = storable(itemId, item, context);
     if (uncorrected == null || read == null) {
       List<E> kept = corrections.kept(table.place(), table.entry(), itemId);
       List<R> rows = kept == null ? withoutOrigins(stored) : unattestedRows(kept);
-      return new Change<>(itemId, stored, rows, List.of(), false);
+      return new Change<>(itemId, stored, rows, List.of(), Standing.UNJUDGED);
     }
     return new Change<>(
-        itemId, stored, read, vanished(stored, read, removed(uncorrected, read)), true);
+        itemId, stored, read, vanished(stored, read, removed(uncorrected, read)), Standing.JUDGED);
+  }
+
+  /**
+   * Reads the list of an item unless the table cannot hold one of its rows, which is reported.
+   *
+   * @param itemId the item
+   * @param item the corrected catalogue item
+   * @param context the run
+   * @return the rows, or {@code null} for a list the stored one outlives
+   */
+  @Nullable
+  private List<R> storable(
+      @NotNull UUID itemId, @NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+    List<R> read = rows(item);
+    if (read == null
+        || read.stream().allMatch(row -> P4kColumnLimits.isStorable(entity(itemId, 0, row)))) {
+      return read;
+    }
+    context.getReport().unreadable(P4kKind.ITEM, item, table.place());
+    return null;
   }
 
   /**
