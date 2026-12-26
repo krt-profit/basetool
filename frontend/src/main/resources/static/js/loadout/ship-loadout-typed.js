@@ -95,6 +95,7 @@ export function followTypedQualities({ editor, hands, loadoutId, offer, changed,
         if (typed.get(field.id)?.state === 'typed') offer(field);
     });
     hands.onReplaced(show);
+    document.addEventListener('krt:reachable', show);
 
     return {
         texts: () => Array.from(typed.values(), ({ value }) => value),

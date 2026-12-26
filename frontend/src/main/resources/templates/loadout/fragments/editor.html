@@ -94,7 +94,7 @@
              data-testid="loadout-without-slot">
         <h2 class="card-title" th:text="#{loadout.withoutSlot.title}">Eintr&auml;ge ohne Slot</h2>
         <p class="form-hint" th:text="${resolved.dormant()} ? #{loadout.withoutSlot.dormant} : #{loadout.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Eintr&auml;ge z&auml;hlen nicht mit.</p>
-        <ul>
+        <ul id="loadout-loose-entries">
             <li th:each="gone : ${resolved.withoutSlot()}" data-orphan-entry
                 th:with="partName=${gone.part() == null ? #messages.msg('loadout.part.empty') : gone.part().displayName(#locale)}"
                 th:attr="data-slot=${gone.slot()},data-part=${partName}">
@@ -114,7 +114,7 @@
              data-testid="loadout-notes-without-slot">
         <h2 class="card-title" th:text="#{loadout.note.withoutSlot.title}">Notizen ohne Slot</h2>
         <p class="form-hint" th:text="${resolved.dormant()} ? #{loadout.note.withoutSlot.dormant} : #{loadout.note.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Notizen bleiben, bis du sie l&ouml;schst oder &uuml;bertr&auml;gst.</p>
-        <ul>
+        <ul id="loadout-loose-notes">
             <li th:each="gone : ${noteBoard.withoutSlot()}" th:attr="data-slot=${gone.slot()}">
                 <span class="lo-text" th:text="${gone.text()}">Vor dem Einsatz tauschen</span>
                 <code class="lo-path" th:text="${gone.slot()}">hardpoint_weapon_nose</code>
@@ -315,7 +315,7 @@
     </ul>
     <p class="form-hint" th:text="#{loadout.conflict.hint}">Wo beide denselben Slot ge&auml;ndert haben, gilt deine &Auml;nderung.</p>
     <div class="lo-actions">
-        <button type="button" class="btn btn-outline" data-trigger="loadout-draft-rebase" data-testid="loadout-draft-rebase"
+        <button type="button" class="btn btn-outline" data-trigger="loadout-draft-rebase" data-next="loadout-draft-save" data-testid="loadout-draft-rebase"
                 th:text="#{loadout.conflict.apply}">Meine &Auml;nderungen auf den neuen Stand anwenden</button>
         <button type="button" class="btn btn-ghost" data-trigger="loadout-draft-drop" data-testid="loadout-conflict-drop"
                 th:text="#{loadout.conflict.drop}">Meine &Auml;nderungen verwerfen</button>

@@ -27,6 +27,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { focused, named, openLoadoutPage } from './loadout-page.mjs';
 
+/** The longest time until an unreachable tool is asked whether it answers again. */
+const PROBE_MS = 8000;
+
 /** Answers slowly to what matches and at once to the rest. */
 const slow = (method, end, delay = 1000) => {
     return (request) => ({
@@ -839,6 +842,192 @@ test('a conflict told twice leaves the focus on the button of its notice', async
     focused(it, it.action('draft-rebase'));
 });
 
+test('a dialog that waits for a save keeps its loadout on view while a copy arrives', async () => {
+    const it = openLoadoutPage({ net: slow('PUT', '/equipment') });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.menu('copy');
+    await it.type(it.find('#loadout-name'), 'Kopie');
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.page.clock.pass(100);
+    await it.menu('label');
+    await it.idle();
+    sound(it);
+    assert.equal(it.shown(), 'l1');
+    assert.ok(it.tab('l3'), 'the copy has a tab');
+    assert.equal(it.find('#loadout-name').value, 'Name l1');
+    await it.page.escape();
+    focused(it, it.find('#loadout-more-toggle'));
+});
+
+for (const action of ['copy', 'share']) {
+    test(`the name above the editor is right when „${action}" closes while a loadout loads`, async () => {
+        const it = openLoadoutPage({
+            net: ({ method }) => ({ delay: ['DELETE', 'GET'].includes(method) ? 1000 : 20 }),
+        });
+        await it.menu('delete');
+        await it.page.click(it.submit('loadout-delete-form'));
+        await it.page.escape();
+        await it.menu(action);
+        await it.page.clock.pass(1200);
+        assert.ok(it.find('#loadout-editor').inert, 'the default loadout loads');
+        await it.page.escape();
+        await it.idle();
+        assert.equal(it.shown(), '');
+        focused(it, it.find('#loadout-shown'));
+        assert.equal(it.page.active.textContent, 'Standard');
+    });
+}
+
+test('the changes put onto a new state lead the focus to Save', async () => {
+    const it = openLoadoutPage();
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    it.server.change('l1', (holds) => (holds.paint = 'red'));
+    await it.page.click(it.save());
+    await it.idle();
+    await it.page.click(it.action('draft-rebase'));
+    await it.idle();
+    focused(it, it.save());
+    await it.page.enter();
+    await it.idle();
+    const { holds } = it.server.loadouts.get('l1');
+    assert.deepEqual([holds.entries[0].itemId, holds.paint], [null, 'red']);
+});
+
+test('a quality whose request and field are gone is told once the tool answers again', async () => {
+    const it = openLoadoutPage({
+        net: ({ url, at }) => ({ delay: 100, lost: url.endsWith('/draft') && at > 50 }),
+    });
+    await it.page.click(it.empty('nose'));
+    await it.type(it.quality('nose'), '153');
+    await it.page.tabTo(it.partOpen('wing'));
+    await it.idle();
+    assert.equal(it.quality('nose'), null);
+    assert.deepEqual(it.errors(), [], 'no error shows while the tool is unreachable');
+    assert.ok(it.asksToLeave());
+    await it.page.clock.pass(PROBE_MS);
+    assert.deepEqual(it.errors(), ['input-dropped 153']);
+});
+
+for (const [what, list, action] of [
+    ['note', 'loadout-loose-notes', 'note-delete'],
+    ['entry', 'loadout-loose-entries', 'slot-reset'],
+]) {
+    test(`removing one ${what} without a slot after the other keeps the focus in the list`, async () => {
+        const it = openLoadoutPage({
+            stored: (server) =>
+                ['a', 'b', 'c'].forEach((slot) =>
+                    what === 'note'
+                        ? server.setNote('l1', slot, `l1${slot}`)
+                        : server.setLooseEntry('l1', slot),
+                ),
+        });
+        const button = (slot) =>
+            it.find(`#${list} [data-slot="${slot}"] [data-trigger="loadout-${action}"]`);
+        const remove = async (slot) => {
+            await it.page.tabTo(button(slot));
+            await it.page.enter();
+            if (what === 'note') await it.page.enter();
+            await it.idle();
+        };
+        await remove('b');
+        focused(it, button('c'));
+        await remove('c');
+        focused(it, button('a'));
+        await remove('a');
+        focused(it, it.find('#loadout-shown'));
+    });
+}
+
+test('discarding takes back a press on another tab that still waits', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/notes') });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.type(it.note('wing'), 'l1n');
+    await it.page.click(it.noteSave('wing'));
+    await it.page.click(it.tab('l2'));
+    await it.page.click(it.action('draft-drop'));
+    await it.idle();
+    assert.equal(it.shown(), 'l1');
+    assert.equal(it.server.note('l1', 'wing'), 'l1n');
+});
+
+test('a dialog that waited for a save shows what is stored by then', async () => {
+    const it = openLoadoutPage({ net: slow('PUT', '/equipment') });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.menu('label');
+    Object.assign(it.server.loadouts.get('l1'), { name: 'Anderswo', labelVersion: 2 });
+    await it.idle();
+    assert.equal(it.find('#loadout-name').value, 'Anderswo');
+    await it.type(it.find('#loadout-name'), '!');
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.idle();
+    assert.equal(it.server.loadouts.get('l1').name, '!Anderswo');
+    assert.deepEqual(it.errors(), []);
+});
+
+test('a move that waited for a save does not take another note', async () => {
+    const it = openLoadoutPage({
+        net: slow('PUT', '/equipment'),
+        stored: (server) => server.setNote('l1', 'gone', 'l1a'),
+    });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.page.click(it.action('note-move'));
+    it.server.loadouts.get('l1').notes.delete('gone');
+    it.server.setNote('l1', 'gone', 'l1b');
+    await it.idle();
+    assert.equal(it.dialogs().length, 0);
+});
+
+test('of two dialogs that wait for a save, the one pressed last opens', async () => {
+    const it = openLoadoutPage({ net: slow('PUT', '/equipment') });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.menu('label');
+    await it.page.click(it.moveOpen('wing'));
+    await it.idle();
+    assert.deepEqual(
+        it.dialogs().map(({ id }) => id),
+        ['loadout-move-modal'],
+    );
+});
+
+test('a dialog that waited for a save does not open while another loadout loads', async () => {
+    const delays = { DELETE: 500, PUT: 1500, GET: 2000 };
+    const it = openLoadoutPage({ net: ({ method }) => ({ delay: delays[method] ?? 20 }) });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.menu('delete');
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.page.escape();
+    await it.page.click(it.save());
+    await it.menu('label');
+    await it.page.clock.pass(1800);
+    assert.ok(it.find('#loadout-editor').inert, 'the default loadout loads');
+    assert.equal(it.dialogs().length, 0);
+    await it.idle();
+    assert.equal(it.shown(), '');
+    assert.equal(it.dialogs().length, 0);
+});
+
+test('a deletion that got lost leaves the focus on the button of its dialog', async () => {
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: 20, lost: method === 'DELETE' }),
+    });
+    await it.menu('delete');
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.idle();
+    assert.equal(it.dialogs()[0]?.id, 'loadout-delete-modal');
+    focused(it, it.submit('loadout-delete-form'));
+});
+
 /** A repeatable source of numbers from 0 up to, not including, a bound. */
 function randomOf(seed) {
     let state = seed;
@@ -858,12 +1047,23 @@ const digitOf = (id) => Number(id.slice(1)) % 10;
 const GONE_WHEN_DONE = [
     '#loadout-draft-save',
     '[data-trigger="loadout-draft-drop"]',
-    '[data-trigger="loadout-draft-rebase"]',
     '[data-trigger="loadout-activate"]',
     '[data-trigger="loadout-share-end"]',
-    'li[data-slot] [data-trigger="loadout-note-move"]',
-    'li[data-slot] [data-trigger="loadout-note-delete"]',
     'a[data-loadout-tab]',
+];
+
+/**
+ * The controls whose place another one takes: a button of a line in a list the same one of the next
+ * line, the one that reapplies unsaved changes the save.
+ */
+const FOLLOWED = [
+    ['[data-trigger="loadout-draft-rebase"]', '#loadout-draft-save'],
+    ...['loadout-loose-notes', 'loadout-loose-entries'].flatMap((list) =>
+        ['note-move', 'note-delete', 'entry-move', 'slot-reset'].map((name) => {
+            const button = `#${list} [data-trigger="loadout-${name}"]`;
+            return [button, button];
+        }),
+    ),
 ];
 
 /**
@@ -878,16 +1078,15 @@ function followFocus(it) {
     const wrong = [];
     let last = null;
     let control = null;
+    const shownOf = (selector) =>
+        document.querySelectorAll(selector).filter((one) => one.getClientRects().length > 0);
     const isGone = ({ element, loadoutId }) => {
         if (it.shown() !== loadoutId) return true;
+        const [followed, next] = FOLLOWED.find(([selector]) => element.matches(selector)) ?? [];
+        if (followed) return shownOf(followed).length + shownOf(next).length === 0;
         const kind = GONE_WHEN_DONE.find((selector) => element.matches(selector));
-        const isSame = (one) =>
-            one.dataset.noteId === element.dataset.noteId &&
-            one.getAttribute('href') === element.getAttribute('href');
-        const shown = document
-            .querySelectorAll(kind ?? '*')
-            .filter((one) => one.getClientRects().length > 0);
-        return !!kind && !shown.some(isSame);
+        const isSame = (one) => one.getAttribute('href') === element.getAttribute('href');
+        return !!kind && !shownOf(kind).some(isSame);
     };
     document.addEventListener(
         'focusin',
@@ -922,7 +1121,11 @@ async function randomRun(seed, lossRate) {
     const it = openLoadoutPage({
         reportsRemoval: seed % 2 === 0,
         isPhone: seed % 4 > 1,
-        stored: (stored) => seed % 5 === 0 && stored.setNote('l1', 'gone', 'l1gone'),
+        stored(stored) {
+            if (seed % 5 === 0)
+                ['gone', 'lost'].forEach((at) => stored.setNote('l1', at, 'l1gone'));
+            if (seed % 7 < 2) ['gone', 'lost'].forEach((at) => stored.setLooseEntry('l1', at));
+        },
         net: () => {
             const roll = random(100);
             const lost = roll < lossRate / 2 ? true : roll < lossRate && 'answer';
@@ -961,6 +1164,9 @@ async function randomRun(seed, lossRate) {
         });
         return remove.call(server.loadouts, id);
     };
+    /** Whether another loadout is on view, or loads in place of a deleted one. */
+    const isLeft = (id) =>
+        it.shown() !== id || (it.find('#loadout-editor').inert && !server.loadouts.has(id));
     const quality = async () => {
         const slot = ['nose', 'wing'][random(2)];
         const id = it.shown();
@@ -976,7 +1182,7 @@ async function randomRun(seed, lossRate) {
             await page.key(char);
             await page.clock.pass([0, 60, 120][random(3)]);
         }
-        if (!it.quality(slot) || it.shown() !== id) return;
+        if (!it.quality(slot) || isLeft(id)) return;
         assert.equal(it.quality(slot).value, text, `${run}: ${text} was typed`);
         keep('quality', slot, Number(text));
     };
@@ -1016,7 +1222,7 @@ async function randomRun(seed, lossRate) {
                 await page.clock.pass([0, 60][random(2)]);
             }
         }
-        if (!it.note(slot) || it.shown() !== id) return;
+        if (!it.note(slot) || isLeft(id)) return;
         assert.equal(it.note(slot).value, text, `${run}: ${text} was typed`);
         keep('note', slot, text);
     };
@@ -1076,6 +1282,13 @@ async function randomRun(seed, lossRate) {
         const note = `${it.shown()} note ${slot}`;
         if (await press(button)) asked = note;
     };
+    /** Presses a button that discards what is not saved. */
+    const drop = async (button) => {
+        const id = it.shown();
+        if (!(await press(button))) return;
+        typed.forEach((one, key) => one.id === id && one.kind === 'quality' && typed.delete(key));
+    };
+    const looseEntry = (name) => it.find(`#loadout-loose-entries [data-trigger="loadout-${name}"]`);
     const acts = [
         answer,
         answer,
@@ -1096,12 +1309,17 @@ async function randomRun(seed, lossRate) {
             const id = it.shown();
             if (await press(it.empty(slot))) typed.delete(`${id} quality ${slot}`);
         },
+        () => random(3) === 0 && drop(it.action('draft-drop')),
+        () =>
+            random(2) === 0 &&
+            drop(it.find('#loadout-conflict [data-trigger="loadout-draft-drop"]')),
+        () => press(looseEntry('slot-reset')),
         async () => {
+            if (!(await press(looseEntry('entry-move')))) return;
+            const slot = someSlot();
             const id = it.shown();
-            if (random(3) > 0 || !(await press(it.action('draft-drop')))) return;
-            typed.forEach(
-                (one, key) => one.id === id && one.kind === 'quality' && typed.delete(key),
-            );
+            await page.choose(it.find('#loadout-move-target'), slot);
+            if (await press(it.submit('loadout-move-form'))) typed.delete(`${id} quality ${slot}`);
         },
         quality,
         quality,
@@ -1199,6 +1417,7 @@ async function randomRun(seed, lossRate) {
     checkFocus(`${run}, without a dialog`);
     await page.tabTo(it.tab(''));
     await it.idle();
+    await page.clock.pass(PROBE_MS);
     assert.deepEqual(page.failures, [], run);
     assert.equal(it.find('#loadout-editor').inert, false, `${run}: the editor stays closed`);
     assert.ok(!it.requests.some(({ url }) => url.startsWith('//')), `${run}: a request names none`);

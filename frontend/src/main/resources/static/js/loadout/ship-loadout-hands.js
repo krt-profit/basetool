@@ -39,7 +39,7 @@ import { isCovered } from '/js/kernel/own-dialog.js';
  * @property {(restore: (container: Element) => void) => void} onReplaced takes what puts something
  *     back into a new rendering, in the order of the calls
  * @property {() => boolean} busy whether the member is in a field of the editor or in a dialog, which
- *     nothing that waited may take the focus from
+ *     nothing that waited may take the focus from, or another loadout is being loaded
  */
 
 /**
@@ -72,7 +72,8 @@ export function keepHands({ editor, loadoutId, focusShown }) {
         held = null;
     });
     document.addEventListener('krt:focus-lost', ({ detail: { control } }) => {
-        if (!takeAgain({ element: control })) focusShown();
+        // While another loadout loads, the editor takes no focus; the one who loads it sets it then.
+        if (!editor.inert && !takeAgain({ element: control })) focusShown();
     });
 
     return {
@@ -80,6 +81,7 @@ export function keepHands({ editor, loadoutId, focusShown }) {
         onReplaced: (restore) => void restores.push(restore),
         busy: () =>
             isCovered() ||
+            editor.inert ||
             (editor.contains(document.activeElement) &&
                 !!document.activeElement?.matches('input, select, textarea')),
     };
@@ -105,8 +107,9 @@ function holdIn(container, loadoutId) {
 }
 
 /**
- * Focuses the control again, or what opens the disclosure or menu it stood in when the control is
- * gone, hidden or disabled.
+ * Focuses the control again. When it is gone, hidden or disabled, that is the control it names as the
+ * next one, the same button of the next line of its list, or what opens the disclosure or menu it
+ * stood in.
  *
  * @param {Pick<Hold, 'element' | 'selection'>} hold the control
  * @returns {boolean} whether one of them has the focus
@@ -117,11 +120,40 @@ function takeAgain({ element, selection }) {
         if (selection && isText(same)) same.setSelectionRange(...selection);
         return true;
     }
+    return [
+        document.getElementById(element.dataset.next || ''),
+        nextInList(element),
+        openerOf(element),
+    ].some((other) => other instanceof HTMLElement && focuses(other));
+}
+
+/**
+ * Finds the button that does for the next line of a list what a gone one did for its line.
+ *
+ * @param {HTMLElement} element the gone button
+ * @returns {Element | null | undefined} the button of the line that took the place, else of the last
+ *     line; none outside of a list with an id
+ */
+function nextInList(element) {
+    const list = element.closest('ul[id]');
+    if (!list) return null;
+    const kind = `[data-trigger="${CSS.escape(element.dataset.trigger ?? '')}"]`;
+    const at = Array.from(list.querySelectorAll(kind)).indexOf(element);
+    const present = document.getElementById(list.id)?.querySelectorAll(kind) ?? [];
+    return present[at] ?? Array.from(present).at(-1);
+}
+
+/**
+ * Finds what opens the disclosure or menu a control stands in.
+ *
+ * @param {HTMLElement} element the control
+ * @returns {Element | null} the line of the disclosure or the button of the menu
+ */
+function openerOf(element) {
     const around = element.closest('details, .overflow-menu__panel');
-    if (!around?.id) return false;
+    if (!around?.id) return null;
     const id = CSS.escape(around.id);
-    const opener = document.querySelector(`#${id} > summary, button[aria-controls="${id}"]`);
-    return opener instanceof HTMLElement && focuses(opener);
+    return document.querySelector(`#${id} > summary, button[aria-controls="${id}"]`);
 }
 
 /**

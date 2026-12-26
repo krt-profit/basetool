@@ -75,6 +75,13 @@ const html = (markup) => answer(200, markup, 'text/html');
 const stale = () => answer(409, { code: 'OPTIMISTIC_LOCK', detail: 'stale' });
 const refused = (status, detail) => answer(status, { code: 'REFUSED', detail });
 
+/** The slots whose entry differs between what is stored and what is not saved. */
+function changedSlots({ saved, current }) {
+    const entry = (holds, slot) => holds.entries.find((it) => it.slot === slot);
+    const slots = [...saved.entries, ...current.entries].map(({ slot }) => slot);
+    return new Set(slots.filter((slot) => !same(entry(saved, slot), entry(current, slot))));
+}
+
 /** The stored loadouts of the ship and the answers of the page's endpoints. */
 export class LoadoutServer {
     /** The slots of the ship. */
@@ -127,6 +134,16 @@ export class LoadoutServer {
         const { notes } = this.loadouts.get(id);
         const { id: noteId = `n${(this.#ids += 1)}`, version = 0 } = notes.get(slot) || {};
         notes.set(slot, { id: noteId, text, version: version + 1 });
+    }
+
+    /** Stores a part for a slot the ship does not have. */
+    setLooseEntry(id, slot) {
+        this.loadouts.get(id).holds.entries.push({
+            slot,
+            itemId: 'part-a',
+            acquisition: 'UNKNOWN',
+            quality: null,
+        });
     }
 
     #store(id, name, holds) {
@@ -191,11 +208,21 @@ export class LoadoutServer {
     }
 
     workspace(loadout, draft, basis = PRESET_BASIS) {
-        const changes = [...this.slots.keys()].filter(
-            (at) => !same(draft.saved.entries[at], draft.current.entries[at]),
-        ).length;
-        const count = changes + (draft.saved.paint === draft.current.paint ? 0 : 1);
-        const slots = draft.current.entries.map((entry) => this.#slot(loadout, entry)).join('');
+        const count =
+            changedSlots(draft).size + (draft.saved.paint === draft.current.paint ? 0 : 1);
+        const isLoose = ({ slot }) => !this.slots.includes(slot);
+        const slots = draft.current.entries
+            .filter((entry) => !isLoose(entry))
+            .map((entry) => this.#slot(loadout, entry))
+            .join('');
+        const loose = draft.current.entries
+            .filter(isLoose)
+            .map(
+                ({ slot, itemId }) =>
+                    `<li data-orphan-entry data-slot="${slot}" data-part="${itemId}"><button type="button" data-trigger="loadout-entry-move">Übertragen</button>
+                    <button type="button" data-trigger="loadout-slot-reset">Entfernen</button></li>`,
+            )
+            .join('');
         const rows = this.isRun
             ? `<li><details data-preserve-open id="loadout-run-${this.slots[0]}"><summary>Reihe</summary>
                 <button type="button" data-trigger="loadout-slot-reset">Zurücksetzen</button>
@@ -218,12 +245,14 @@ export class LoadoutServer {
             (paint) =>
                 `<option value="${paint}"${paint === draft.current.paint ? ' selected' : ''}>${paint}</option>`,
         ).join('');
-        const targets = draft.current.entries.map(
-            ({ slot, itemId }) =>
-                `<option value="${slot}"${itemId ? ` data-part="${itemId}"` : ''}${loadout.notes.has(slot) ? ' data-noted="true"' : ''}>${slot}</option>`,
-        );
+        const targets = draft.current.entries
+            .filter((entry) => !isLoose(entry))
+            .map(
+                ({ slot, itemId }) =>
+                    `<option value="${slot}"${itemId ? ` data-part="${itemId}"` : ''}${loadout.notes.has(slot) ? ' data-noted="true"' : ''}>${slot}</option>`,
+            );
         return `<template id="loadout-move-targets">${targets.join('')}</template>
-            <ul>${rows}</ul><ul>${orphans}</ul>
+            <ul id="loadout-loose-entries">${loose}</ul><ul id="loadout-loose-notes">${orphans}</ul><ul>${rows}</ul>
             <select id="loadout-paint-select">${paints}</select>
             <div id="loadout-conflict"></div>
             <aside><button type="button" data-trigger="loadout-values-toggle" aria-expanded="false">Werte</button>
@@ -267,6 +296,11 @@ export class LoadoutServer {
 
     #edited(current, edit) {
         const next = copyOf(current);
+        if (edit.kind === 'RESET') {
+            next.entries = next.entries.filter(
+                ({ slot }) => this.slots.includes(slot) || !edit.slots.includes(slot),
+            );
+        }
         if (edit.kind === 'PAINT') next.paint = edit.itemId ?? '';
         next.entries
             .filter((entry) => edit.slots?.includes(entry.slot))
@@ -284,11 +318,18 @@ export class LoadoutServer {
 
     /** Puts the changes of a draft onto what is stored now. */
     #rebased({ saved, current }, now) {
-        const entries = now.entries.map((entry, at) =>
-            same(saved.entries[at], current.entries[at]) ? entry : current.entries[at],
-        );
+        const own = changedSlots({ saved, current });
+        const kept = now.entries.filter(({ slot }) => !own.has(slot));
+        const entries = [...kept, ...current.entries.filter(({ slot }) => own.has(slot))];
+        entries.sort((a, b) => this.#order(a) - this.#order(b));
         const paint = saved.paint === current.paint ? now.paint : current.paint;
         return { ...now, entries, paint };
+    }
+
+    /** Where an entry stands: in the order of the ship's slots, those without one at the end. */
+    #order({ slot }) {
+        const at = this.slots.indexOf(slot);
+        return at < 0 ? this.slots.length : at;
     }
 
     handle(method, url, body) {
@@ -337,7 +378,7 @@ export class LoadoutServer {
                 );
             case 'POST /draft/conflict':
                 return html(
-                    '<p>woanders geändert</p><button type="button" data-trigger="loadout-draft-rebase">Anwenden</button>',
+                    '<p>woanders geändert</p><button type="button" data-trigger="loadout-draft-rebase" data-next="loadout-draft-save">Anwenden</button><button type="button" data-trigger="loadout-draft-drop">Verwerfen</button>',
                 );
             case 'PUT /equipment': {
                 const { equipmentVersion, ...holds } = body;
@@ -373,7 +414,13 @@ export class LoadoutServer {
                 const at = (slot) => loadout.holds.entries.find((it) => it.slot === slot);
                 const { itemId, quality } = at(body.from);
                 Object.assign(at(body.to), { itemId, quality });
-                Object.assign(at(body.from), { itemId: null, quality: null });
+                if (this.slots.includes(body.from)) {
+                    Object.assign(at(body.from), { itemId: null, quality: null });
+                } else {
+                    loadout.holds.entries = loadout.holds.entries.filter(
+                        ({ slot }) => slot !== body.from,
+                    );
+                }
                 loadout.version += 1;
                 return answer(200, { stayed: this.stayed });
             }

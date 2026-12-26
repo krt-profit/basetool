@@ -75,6 +75,16 @@ export async function askLast(wish, read) {
 }
 
 /**
+ * Tells whether a wish still waits.
+ *
+ * @param {Wish} wish the wish
+ * @returns {boolean} false once it is answered or the page took another press
+ */
+export function isAwaited(wish) {
+    return waiting === wish;
+}
+
+/**
  * Takes the waiting wish back.
  *
  * @param {(of: string | undefined) => boolean} [isMeant] whether that is the one, by what it belongs

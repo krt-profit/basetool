@@ -86,8 +86,8 @@ export const HTTP_NOT_FOUND = 404;
  * @property {(load: () => Promise<boolean>) => Promise<boolean>} replace loads another loadout into
  *     the editor, which takes no input meanwhile; for a caller that asked about unsaved changes
  * @property {(load: () => Promise<boolean>) => Promise<boolean>} follow does what `replace` does once
- *     every edit is answered, or renders the editor anew when something is not saved then or a
- *     dialog is open
+ *     every edit is answered, or renders the editor anew when something is not saved then, or a
+ *     dialog is open or about to open
  * @property {() => Promise<Work>} work what is typed now and what the edits made so far come to
  * @property {(loadoutId: string, given: Work, load: () => Promise<boolean>) => Promise<boolean>} leave
  *     does what `replace` does when a deleted loadout is on view, and renders the editor anew
@@ -406,14 +406,14 @@ export function createLoadoutDraft(page) {
 
     /**
      * Loads another loadout once every edit before is answered, or renders the editor anew when
-     * something is not saved then or a dialog is open, which belongs to the loadout on view.
+     * something is not saved then, or a dialog of the loadout on view is open or about to open.
      *
      * @param {() => Promise<boolean>} load loads it
      * @returns {Promise<boolean>} whether the editor was rendered
      */
     function follow(load) {
         return krtFetch.serialize(QUEUE, () =>
-            holdsInput() || isCovered() ? refreshNow() : closed(load),
+            holdsInput() || isCovered() || writes.isAsked() ? refreshNow() : closed(load),
         );
     }
 

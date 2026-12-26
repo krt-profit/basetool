@@ -822,14 +822,19 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
   back to what is stored. Text whose slot, field or loadout is gone after an answer is shown in a message,
   so it can be copied. Only what the member gives up is not: the changes they discard, and what they typed
   before confirming the deletion of its loadout. While the tool is being updated, the page shows no error
-  messages, these included ([REQ-FE-040](frontend-ajax-mutations.md)).
+  messages, these included ([REQ-FE-040](frontend-ajax-mutations.md)). A quality whose request got lost
+  after its field was gone is told when the tool answers again, and leaving asks until then.
 - **The focus is never lost.** It stays on the control in use, also after its write, its dialog or its
   question. When that control is gone or cannot be used any more, the focus goes to the line of its slot
-  or to the button of its menu. It goes to the loadout's name above the editor only
+  or to the button of its menu. From an entry or a note without a slot it goes to the same button of the
+  next one, and from the button that reapplies unsaved changes to „Speichern". It goes to the loadout's
+  name above the editor only
   - when another loadout is on view, and
-  - from the controls that go with what they did: the buttons that save, discard or reapply unsaved
-    changes, „Als aktiv markieren", „Freigabe beenden", the buttons of an entry or a note without a slot,
-    and the tab of a loadout that is gone.
+  - from the controls that go with what they did: the buttons that save or discard unsaved changes,
+    „Als aktiv markieren", „Freigabe beenden", the buttons of the last entry or note without a slot, and
+    the tab of a loadout that is gone.
+- **A dialog belongs to the loadout on view.** A press on „Name" or „Auf anderen Slot übertragen" that
+  waits for a save keeps its loadout on view, so a copy made meanwhile only gets its tab.
 - **What a lost answer left stored counts as saved.** When the server refuses the next press because it
   already holds the same slots, note, or name and link, the page says so instead of naming a change made
   elsewhere.

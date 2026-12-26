@@ -23,7 +23,7 @@
  */
 
 import { giveFocusBack } from '/js/kernel/focus-return.js';
-import { askLast } from '/js/kernel/last-wish.js';
+import { askLast, isAwaited } from '/js/kernel/last-wish.js';
 import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
 
 /**
@@ -48,6 +48,7 @@ import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
  * @property {(button: HTMLElement, open: (button: HTMLElement) => void) => Promise<void>} afterStored
  *     opens what a button opens once the loadout stores every change before, unless the member went on
  *     to something else
+ * @property {() => boolean} isAsked whether a press waits in `afterStored`
  */
 
 /**
@@ -66,6 +67,12 @@ export function trackWrites(hands, changed) {
      * @type {import('/js/kernel/own-dialog.js').OwnDialog | null}
      */
     let unsent = null;
+    /**
+     * The last press that had to wait for the loadout to be stored.
+     *
+     * @type {import('/js/kernel/last-wish.js').Wish | null}
+     */
+    let asked = null;
 
     /**
      * Lists the running requests.
@@ -125,16 +132,15 @@ export function trackWrites(hands, changed) {
                 open(button);
                 return;
             }
-            const isLast = await askLast(
-                { what: button.dataset.trigger || '', of: placeOf(button) },
-                async () => {
-                    await settled('stored');
-                    return true;
-                },
-            );
-            if (!isLast || hands.busy()) return;
-            const present = twinOf(button);
-            if (present) open(present);
+            const wish = { what: button.dataset.trigger || '', of: placeOf(button) };
+            await askLast(wish, async () => {
+                asked = wish;
+                await settled('stored');
+                if (!isAwaited(wish) || hands.busy()) return;
+                const present = twinOf(button);
+                if (present) open(present);
+            });
         },
+        isAsked: () => !!asked && isAwaited(asked),
     };
 }
