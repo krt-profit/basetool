@@ -38,18 +38,20 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-/** What a reader who may not see a loadout learns about its ship (REQ-TRADE-104). */
+/**
+ * What a reader who may not see a loadout learns about its ship, which travels as its type with
+ * explicit values beside what its loadout means (REQ-TRADE-104).
+ */
 class RouteEchoTest {
 
   private static final UUID SHIP_TYPE = UUID.randomUUID();
-  private static final UUID HANGAR_SHIP = UUID.randomUUID();
   private static final UUID CHOSEN_DRIVE = UUID.randomUUID();
   private static final RouteEcho CONCEALING = new RouteEcho(RouteJobKind.CHECK, Set.of(0));
 
   private static final RouteJobShip SHIP =
       new RouteJobShip(
           SHIP_TYPE,
-          HANGAR_SHIP,
+          null,
           90,
           new RouteShipValues(
               100, List.of(8), false, RouteShipDrive.of(TestDrives.known(TestDrives.TS_2))),
@@ -91,6 +93,8 @@ class RouteEchoTest {
 
   private static RouteRequest request(@Nullable UUID quantumDriveId) {
     return RouteRequest.fresh(
-        List.of(new RouteShipEntry(null, null, HANGAR_SHIP, quantumDriveId, 0, null, null, null)));
+        List.of(
+            new RouteShipEntry(
+                SHIP_TYPE, null, null, quantumDriveId, 10, null, null, SHIP.values())));
   }
 }
