@@ -234,7 +234,7 @@ public class MissionRouteViews {
       return Set.of(FleetChange.SHIP_REMOVED);
     }
     if (!planned.shipTypeId().equals(today.unit().shipTypeId())
-        || !Objects.equals(member.hangarShipId(), today.hangarShipId())) {
+        || !member.flown().flies(today.hangarShipId())) {
       return Set.of(FleetChange.SHIP_SWAPPED);
     }
     Set<FleetChange> changes = EnumSet.noneOf(FleetChange.class);

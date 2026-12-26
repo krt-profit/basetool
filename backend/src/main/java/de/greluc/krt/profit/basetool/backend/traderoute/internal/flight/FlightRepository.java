@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -113,6 +114,30 @@ interface FlightRepository extends JpaRepository<Flight, UUID> {
       FROM Flight f WHERE f.missionRouteId IN :missionRouteIds
       """)
   List<FlownFleet> findFlown(@Param("missionRouteIds") Collection<UUID> missionRouteIds);
+
+  /**
+   * Reads who flies, for every mission flight.
+   *
+   * @return one entry for each mission route with a running flight
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownFleet(
+        f.missionRouteId, f.fleet)
+      FROM Flight f WHERE f.missionRouteId IS NOT NULL
+      """)
+  List<FlownFleet> findAllFlown();
+
+  /**
+   * Replaces the units of a flight the caller has locked and moves none of its counters.
+   *
+   * @param id the flight
+   * @param fleet the units
+   * @return one, or none when the flight is gone
+   */
+  @Modifying
+  @Query("UPDATE Flight f SET f.fleet = :fleet WHERE f.id = :id")
+  int replaceFleet(@Param("id") UUID id, @Param("fleet") List<FlownUnit> fleet);
 
   /**
    * Finds the mission flights some members ticked a loading job of and locks them, in the order of

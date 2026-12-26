@@ -67,7 +67,7 @@ class LoadoutDrives {
     return request.withShips(
         IntStream.range(0, entries.size())
             .mapToObj(position ->
-                position < fleet.size() && bringsDrive(fleet.get(position))
+                position < fleet.size() && fleet.get(position).withLoadout()
                     ? entries.get(position).withoutOwnDrive()
                     : entries.get(position))
             .toList());
@@ -83,13 +83,9 @@ class LoadoutDrives {
   @Unmodifiable
   static Set<Integer> positionsIn(@NotNull List<FlownUnit> fleet) {
     return IntStream.range(0, fleet.size())
-        .filter(position -> bringsDrive(fleet.get(position)))
+        .filter(position -> fleet.get(position).withLoadout())
         .boxed()
         .collect(Collectors.toUnmodifiableSet());
-  }
-
-  private static boolean bringsDrive(@NotNull FlownUnit unit) {
-    return unit.hangarShipId() != null;
   }
 
   private static boolean isOfLoadout(int position, @NotNull List<FlownUnit> fleet) {

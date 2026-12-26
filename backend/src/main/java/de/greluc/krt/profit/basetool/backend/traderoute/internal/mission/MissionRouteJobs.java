@@ -249,8 +249,7 @@ public class MissionRouteJobs {
     if (flown.isEmpty()) {
       return new Fleet(
           route.getContent().getRequest().ships(),
-          positions(
-              route.getFleet().stream().map(member -> member.hangarShipId() != null).toList()));
+          positions(route.getFleet().stream().map(FleetMember::withLoadout).toList()));
     }
     return new Fleet(
         flown.stream()

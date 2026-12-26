@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,6 +60,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -251,6 +253,24 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
         member,
         client,
         capabilities);
+  }
+
+  /** Looks a share code up as the member does in the web. */
+  @NotNull
+  MockHttpServletResponse lookUpInTheWeb(@NotNull String code) throws Exception {
+    return mockMvc
+        .perform(
+            post("/api/v1/share-codes/lookup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + code + "\"}")
+                .with(csrf())
+                .with(
+                    jwt()
+                        .jwt(token -> token.subject(member.toString()))
+                        .authorities(
+                            new SimpleGrantedAuthority(Roles.authority(Roles.KRT_MEMBER)))))
+        .andReturn()
+        .getResponse();
   }
 
   @NotNull

@@ -40,12 +40,12 @@ class LoadoutDrivesTest {
       new RouteShipValues(
           64, List.of(1), false, RouteShipDrive.of(TestDrives.known(TestDrives.TS_2)));
 
-  /** A ship on the drive of its loadout, one on a chosen drive instead, and a ship type. */
+  /** A ship on its loadout's drive, a forgotten one on a chosen drive, and a ship type. */
   private static final List<FlownUnit> FLEET =
       List.of(
-          new FlownUnit(UUID.randomUUID(), UUID.randomUUID(), true),
-          new FlownUnit(UUID.randomUUID(), UUID.randomUUID(), false),
-          new FlownUnit(UUID.randomUUID(), null, false));
+          new FlownUnit(UUID.randomUUID(), UUID.randomUUID(), true, true),
+          new FlownUnit(UUID.randomUUID(), null, true, false),
+          new FlownUnit(UUID.randomUUID(), null, false, false));
 
   @Test
   void everyShipThatBringsADriveIsConcealed() {

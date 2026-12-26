@@ -32,7 +32,10 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Ends the flights nobody wrote to and deletes old history entries (REQ-TRADE-154). */
+/**
+ * Ends the flights nobody wrote to, deletes old history entries and forgets the ships that left the
+ * hangar (REQ-TRADE-154).
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -42,16 +45,18 @@ class FlightCleanup {
   private final EndedFlightRepository history;
   private final RunningFlights flights;
   private final FlightEnding ending;
+  private final GoneShips goneShips;
   private final TradeRouteProperties properties;
   private final TransactionTemplate transaction;
   private final Clock clock;
 
   /**
-   * Ends every expired flight in a transaction of its own, then deletes the old entries. A flight
-   * that cannot be ended holds up neither the others nor the entries.
+   * Ends every expired flight in a transaction of its own, deletes the old entries and then forgets
+   * the gone ships. A flight or a mission route that cannot be written holds up nothing else.
    *
-   * @return how many flights ended and entries went
-   * @throws IllegalStateException when a flight could not be ended, with the reasons
+   * @return how many flights ended, entries went and mission routes forgot a ship
+   * @throws IllegalStateException when a flight or a mission route could not be written, with the
+   *     reasons
    */
   int run() {
     Instant now = clock.instant();
@@ -62,14 +67,15 @@ class FlightCleanup {
     Integer deleted =
         transaction.execute(
             _ -> history.deleteEndedBefore(now.minus(properties.flight().historyRetention())));
+    int forgotten = goneShips.forget(failures::add);
     if (!failures.isEmpty()) {
       IllegalStateException failed =
           new IllegalStateException(
-              "%d of %d flights could not be ended".formatted(failures.size(), flightIds.size()));
+              "%d flights or mission routes could not be cleaned up".formatted(failures.size()));
       failures.forEach(failed::addSuppressed);
       throw failed;
     }
-    return (int) expired + Objects.requireNonNullElse(deleted, 0);
+    return (int) expired + Objects.requireNonNullElse(deleted, 0) + forgotten;
   }
 
   private boolean expire(

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -45,6 +46,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -64,6 +66,7 @@ class RouteJobsControllerTest {
   @Autowired private UserRepository users;
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private SystemSettings settings;
+  @Autowired private JdbcTemplate jdbc;
 
   private MockMvc mockMvc;
   private UUID member;
@@ -84,7 +87,7 @@ class RouteJobsControllerTest {
   }
 
   @Test
-  void aSearchIsAcceptedAsAJobItsMemberCanFollow() throws Exception {
+  void aSearchIsAcceptedAsAJobItsMemberCanFollow_andIsNotAudited() throws Exception {
     String id =
         JsonPath.read(
             search(member, "{\"ships\":[{\"shipTypeId\":\"%s\"}]}".formatted(shipType))
@@ -115,6 +118,10 @@ class RouteJobsControllerTest {
         .perform(get(PATH + "/" + id).with(as(member(), "ROLE_KRT_MEMBER")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_JOB_EXPIRED"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM audit_event WHERE actor_user_id = ?", Long.class, member))
+        .isZero();
   }
 
   @Test

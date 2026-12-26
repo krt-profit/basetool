@@ -47,6 +47,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,9 +80,10 @@ class MissionRouteViewsTest {
 
   private final FleetShip stored = ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.TS_2);
 
+  private final MissionRoute route = new MissionRoute();
+
   @BeforeEach
   void setUp() {
-    MissionRoute route = new MissionRoute();
     route.setId(UUID.randomUUID());
     route.setMissionId(MISSION);
     route.store(
@@ -123,6 +125,31 @@ class MissionRouteViewsTest {
 
     today(stored);
     assertThat(shipFor(false).changes()).isEmpty();
+  }
+
+  @Test
+  void aShipThatLeftTheHangarReadsTheSameOnceItIsForgotten() {
+    List<FleetMember> named = route.getFleet();
+    List<FleetMember> forgotten =
+        named.stream().map(member -> member.without(Set.of(HANGAR_SHIP))).toList();
+    assertThat(forgotten).extracting(FleetMember::hangarShipId).containsOnlyNulls();
+    for (FleetShip ship :
+        List.of(
+            ship(SHIP_TYPE, null, 74, TestDrives.TS_2),
+            ship(SHIP_TYPE, UUID.randomUUID(), 74, TestDrives.TS_2),
+            ship(UUID.randomUUID(), null, 74, TestDrives.TS_2),
+            ship(null, null, 0, TestDrives.TS_2))) {
+      today(ship);
+      for (boolean seesEquipment : List.of(true, false)) {
+        route.setFleet(named);
+        MissionRouteShip before = shipFor(seesEquipment);
+        route.setFleet(forgotten);
+
+        assertThat(shipFor(seesEquipment)).isEqualTo(before);
+        assertThat(before.changes()).hasSize(1);
+        assertThat(before.drive() == null).isNotEqualTo(seesEquipment);
+      }
+    }
   }
 
   private void today(FleetShip ship) {

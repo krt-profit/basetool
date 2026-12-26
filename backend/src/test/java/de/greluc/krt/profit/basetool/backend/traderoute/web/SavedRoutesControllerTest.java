@@ -145,6 +145,22 @@ class SavedRoutesControllerTest {
   }
 
   @Test
+  void aSavedRouteIsThereAgainOnceTheToolIsBackOn() throws Exception {
+    save(",\"name\":\"Ore run\"").andExpect(status().isCreated());
+    String before = perform(get(PATH), "").andReturn().getResponse().getContentAsString();
+
+    settings.putSettingValue("traderoutes.enabled", "false");
+    perform(get(PATH), "")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTES_DISABLED"));
+    settings.putSettingValue("traderoutes.enabled", "true");
+
+    assertThat(perform(get(PATH), "").andReturn().getResponse().getContentAsString())
+        .isEqualTo(before)
+        .contains("Ore run");
+  }
+
+  @Test
   void whatTheRulesRefuseIsNotStored() throws Exception {
     save("").andExpect(status().isBadRequest());
     save(",\"name\":\" \"").andExpect(status().isBadRequest());

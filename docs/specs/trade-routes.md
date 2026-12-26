@@ -3109,7 +3109,8 @@ and channel shows the same state. The decision is recorded in
   ship. **Loading jobs per ship.** **Marks for all**: a terminal's remaining quantity is the
   convoy's total.
 - The flight counts with the fleet it started with. A unit that later flies another hangar ship is
-  marked, as a deleted hangar ship is (REQ-TRADE-133).
+  marked, as a deleted hangar ship is (REQ-TRADE-133), also once the flight has forgotten that ship
+  (REQ-TRADE-154).
 - While a mission flight runs, "Aus dem Einsatz entfernen" on its mission route answers `409` with
   the hint to finish or abandon the flight first. A fleet or stop-time change of the mission route
   changes the stored plan, not the running flight.
@@ -3556,11 +3557,22 @@ names no drive that came from a loadout, since every reader sees it (REQ-TRADE-1
 - [x] With the switch off, a running flight answers `404` and is there again once it is on.
   *`FlightsControllerTest`.*
 
-#### REQ-TRADE-154 — A daily job ends expired flights and deletes old history entries
+#### REQ-TRADE-154 — A daily job ends expired flights, deletes old entries and forgets gone ships
 
 The scheduled job `traderoute_flight_cleanup` runs daily, whatever the switch: it ends the flights
-past their expiry and deletes the history entries past their retention. A flight that cannot be ended
-holds up nothing else; the run then counts as failed. Its monitoring is REQ-TRADE-177.
+past their expiry and deletes the history entries past their retention. Then it forgets the hangar
+ships that left the hangar: a mission route's fleet and its running flight name another member's
+ship by its id, and the run deletes the id of a ship that no longer exists, whatever removed it.
+
+- The fleet keeps that the plan counts with a loadout, noted when the plan is stored. So the drive
+  stays hidden (REQ-TRADE-104) and the marks for another or a deleted ship read as before
+  (REQ-TRADE-100, REQ-TRADE-133).
+- It moves no counter, does not count as a write to the flight and tells nobody.
+- The hangar is asked once for all ships. Each route is written in a transaction of its own, the
+  route first and its flight after it.
+
+A flight or a mission route that cannot be written holds up nothing else; the run then counts as
+failed. Its monitoring is REQ-TRADE-177.
 
 **Acceptance**
 
@@ -3568,6 +3580,11 @@ holds up nothing else; the run then counts as failed. Its monitoring is REQ-TRAD
   *`FlightsTest`.*
 - [x] A flight that cannot be ended holds up neither the others nor the entries, and the run fails.
   *`FlightCleanupTest`.*
+- [ ] A ship that left the hangar is gone from the mission route and its flight after the run; every
+  reader sees the same as before, and no counter has moved.
+  *`MissionGoneShipsTest`, `MissionRouteViewsTest`.*
+- [ ] A mission route that cannot be written holds up no other, and the run fails.
+  *`GoneMissionShipsTest`, `FlightCleanupTest`.*
 
 ### Flight surfaces
 
@@ -4032,7 +4049,7 @@ REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id
 | `uex_distance_sync` | daily | orbit distances stored |
 | `uex_jump_point_sync` | daily | jump edges stored |
 | `stop_rating_cleanup` | daily | reports deleted |
-| `traderoute_flight_cleanup` | daily | flights ended plus history entries deleted |
+| `traderoute_flight_cleanup` | daily | flights ended, history entries deleted and mission routes that forgot a ship |
 
 Each reports executions, duration, last success, items, step failures and `enabled` through
 `TaskMetrics`. The price step leaves `uex_sync`.
