@@ -234,7 +234,9 @@ account back, and a daily job re-applies a deletion that something undid (`REQ-D
 ADR-0416). A master-data cache shares one instance
 between every reader, so no mutator may edit an instance a cache handed out; the catalogue's
 caches hold read models (the wire records), and the identity and org-unit caches that still return
-an entity are a list that may only shrink (`REQ-DATA-022`).
+an entity are a list that may only shrink (`REQ-DATA-022`). An eviction also keeps out what was read
+before it, and a write evicts before it announces its change (`REQ-DATA-007`, `REQ-DATA-011`, ADR-0074
+Amendment 1).
 
 ## 8.4 Concurrency — the landmine field
 

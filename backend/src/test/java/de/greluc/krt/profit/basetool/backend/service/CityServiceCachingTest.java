@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CityService;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -47,7 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class CityServiceCachingTest {
+class CityServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private CityService cityService;
   @Autowired private CityRepository cityRepository;
@@ -57,7 +59,7 @@ class CityServiceCachingTest {
   private City beta;
 
   @BeforeEach
-  void seedAndClearCache() {
+  void seed() {
     alpha = new City();
     alpha.setName("Alpha City");
     cityRepository.save(alpha);
@@ -65,8 +67,6 @@ class CityServiceCachingTest {
     beta = new City();
     beta.setName("Beta City");
     cityRepository.save(beta);
-
-    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   private Cache cache() {
@@ -153,17 +153,23 @@ class CityServiceCachingTest {
   }
 
   @Test
-  void cacheRepopulatesAfterEviction() {
+  void cacheRepopulatesOnceTheEvictingTransactionHasEnded() {
     cityService.getCity(alpha.getId());
+    assertNotNull(cache().get(alpha.getId()));
     cityService.setLoadingDockOverride(alpha.getId(), true);
-    assertNull(cache().get(alpha.getId()));
+    cityService.getCity(alpha.getId());
+    assertNull(
+        cache().get(alpha.getId()), "what the writer reads before its commit must not be shared");
 
+    TestTransaction.end();
+    TestTransaction.start();
+    seed();
     cityService.getCity(alpha.getId());
 
     assertNotNull(
         cache().get(alpha.getId()),
-        "cache must repopulate on the next read after an eviction so the next mutator cycle "
-            + "exercises the eviction path again");
+        "cache must repopulate on the next read after the evicting transaction so the next "
+            + "mutator cycle exercises the eviction path again");
   }
 
   @Test

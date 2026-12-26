@@ -47,7 +47,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -83,7 +82,7 @@ public class LocationService {
   private final StarmapVisibility starmapVisibility;
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final StarmapStorageProposals storageProposals;
-  private final CatalogueAdminLiveSync adminLiveSync;
+  private final CatalogueChange catalogueChange;
 
   /**
    * Returns cached page of locations.
@@ -202,7 +201,6 @@ public class LocationService {
    *     or it already carries a storage place
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public Location createLocation(@NotNull StoragePlaceCreateRequest request) {
     if (locationRepository.existsByNameIgnoreCase(request.name())) {
       throw new DuplicateEntityException(NAME_TAKEN);
@@ -219,7 +217,7 @@ public class LocationService {
         saved.getName(),
         null,
         AuditDetails.of("starmapObjectId", objectId).with("hidden", saved.getHidden()));
-    adminLiveSync.starmapChanged();
+    catalogueChange.starmapChanged();
     return saved;
   }
 
@@ -260,7 +258,6 @@ public class LocationService {
    * @throws ObjectOptimisticLockingFailureException when the supplied version is stale
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public Location updateLocation(@NotNull UUID id, @NotNull LocationDto locationDto) {
     if (locationRepository.existsByNameIgnoreCaseAndIdNot(locationDto.name(), id)) {
       throw new DuplicateEntityException(NAME_TAKEN);
@@ -282,7 +279,7 @@ public class LocationService {
           locationDto.name(),
           null,
           changed.toDetails());
-      adminLiveSync.starmapChanged();
+      catalogueChange.starmapChanged();
     }
     location.setName(locationDto.name());
     location.setDescription(locationDto.description());
@@ -321,7 +318,6 @@ public class LocationService {
    * @return whether it hid a place; {@code false} when none is offered there
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public boolean hideStoragePlace(@NotNull UUID id) {
     Location place = locationRepository.findById(id).orElse(null);
     if (place == null || Boolean.TRUE.equals(place.getHidden())) {
@@ -334,7 +330,7 @@ public class LocationService {
         null,
         AuditChangedFields.create().compare("hidden", place.getHidden(), true).toDetails());
     place.setHidden(true);
-    adminLiveSync.starmapChanged();
+    catalogueChange.starmapChanged();
     return true;
   }
 
@@ -347,7 +343,6 @@ public class LocationService {
    *     one by position names it
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public void deleteLocation(@NotNull UUID id) {
     List<LocationUsage> inAskingOrder =
         locationUsages.stream().sorted(Comparator.comparingInt(LocationUsage::position)).toList();
@@ -362,7 +357,7 @@ public class LocationService {
     locationRepository.delete(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);
-    adminLiveSync.starmapChanged();
+    catalogueChange.starmapChanged();
   }
 
   /**

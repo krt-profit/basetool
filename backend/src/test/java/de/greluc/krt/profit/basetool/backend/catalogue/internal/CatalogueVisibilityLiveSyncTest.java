@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -73,13 +75,16 @@ class CatalogueVisibilityLiveSyncTest {
 
   @BeforeEach
   void setUp() {
-    CatalogueLiveSync liveSync =
-        new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()));
+    CatalogueChange catalogueChange =
+        new CatalogueChange(
+            new ConcurrentMapCacheManager(),
+            new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry())),
+            mock());
     shipTypeService =
-        new ShipTypeService(shipTypeRepository, shipTypeMapper, auditRecorder, liveSync);
+        new ShipTypeService(shipTypeRepository, shipTypeMapper, auditRecorder, catalogueChange);
     manufacturerService =
         new ManufacturerService(
-            manufacturerRepository, manufacturerMapper, auditRecorder, liveSync);
+            manufacturerRepository, manufacturerMapper, auditRecorder, catalogueChange);
     TransactionSynchronizationManager.initSynchronization();
   }
 
