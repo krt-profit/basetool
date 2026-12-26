@@ -366,8 +366,9 @@ const ABOUT_FLIGHT = {
 const REASONS = ['denied', 'off', 'over', 'flight.not.changed'];
 
 /**
- * Checks that every toast is true and that nothing is told twice, first those that say that a write counts. A
- * start that another flight overtook may still start one of its own, which is told as well.
+ * Checks that every toast is true and that nothing is told twice, first those that say that a write counts. They
+ * mean an edit that others may have made only where no other write counts. A start that another flight overtook
+ * may still start one of its own, which is told as well.
  */
 function checkToasts(at, toasts) {
     const { server, held, said, faults } = at;
@@ -380,7 +381,8 @@ function checkToasts(at, toasts) {
             const meant = held.lostWrites.filter(
                 (write) => !write[mark] && ABOUT_WRITES[text](server, write),
             );
-            for (const write of meant) write[mark] = true;
+            const sure = meant.filter(({ isVague }) => !isVague);
+            for (const write of sure.length > 0 ? sure : meant) write[mark] = true;
             isTrue = meant.length > 0;
         } else if (text in ABOUT_FLIGHT) isTrue = ABOUT_FLIGHT[text](at);
         else if (REASONS.includes(text)) {
