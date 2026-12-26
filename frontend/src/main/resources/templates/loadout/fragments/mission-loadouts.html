@@ -27,7 +27,7 @@
                     <td th:each="column : ${columns}" class="num" th:data-label="#{__${column.headingKey()}__}"
                         th:with="values=${row.line() == null ? {} : column.of(row.line())}">
                         <th:block th:if="${#lists.isEmpty(values)}">&mdash;</th:block>
-                        <span th:each="value : ${values}" class="lo-cell-value">
+                        <span th:each="value : ${values}" th:classappend="${#lists.size(values) > 1} ? 'lo-cell-value'">
                             <span th:if="${#lists.size(values) > 1}" th:text="#{__${value.labelKey()}__}">DPS</span>
                             <span th:text="${value.text() == null} ? #{loadout.value.unknown} : ${value.text()}">1.234</span>
                             <span th:if="${value.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
