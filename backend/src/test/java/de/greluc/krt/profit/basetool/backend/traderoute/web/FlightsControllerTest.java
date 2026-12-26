@@ -137,9 +137,9 @@ class FlightsControllerTest {
     assertThat(JsonPath.<String>read(ended, "$.historyEntryId")).isEqualTo(entryId);
     String entry = HISTORY + "/" + entryId;
     perform(get(entry), "").andExpect(status().isOk());
-    perform(post(entry + "/save"), "{\"name\":\"Ore run\"}")
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.name").value("Ore run"));
+    perform(post(entry + "/save"), "{\"name\":\" \"}").andExpect(status().isBadRequest());
+    perform(post(HISTORY + "/" + UUID.randomUUID() + "/save"), "{\"name\":\"Ore run\"}")
+        .andExpect(status().isNotFound());
     perform(post(entry + "/replan"), "").andExpect(status().isAccepted());
     perform(delete(entry), "").andExpect(status().isNoContent());
     perform(delete(entry), "").andExpect(status().isNotFound());

@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
-import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import static de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionFlightWorld.as;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,9 +27,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -63,7 +67,10 @@ class MissionFlightDrivesTest {
   private MissionFlightWorld world;
   private MemberFlight flight;
 
-  /** Makes the reader responsible for the unit, whose ship flies the drive of its loadout. */
+  /**
+   * Makes the reader responsible for the unit, whose ship flies the drive of its loadout; its type
+   * has none of its own.
+   */
   @BeforeEach
   void setUp() {
     world = new MissionFlightWorld(context, committed);
@@ -74,11 +81,16 @@ class MissionFlightDrivesTest {
     flight = as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
     jdbc.update(
         "UPDATE trade_route_flight SET fleet = jsonb_set(fleet, '{0,loadoutDrive}', 'true'),"
-            + " ships = jsonb_set(jsonb_set(ships, '{0,values,drive,itemId}', to_jsonb(?::text)),"
-            + " '{0,values,drive,estimates}', to_jsonb(ARRAY[?::text]))"
+            + " ships = jsonb_set(ships, '{0,values,drive}', ?::jsonb)"
             + " WHERE id = ?",
-        LOADOUT_DRIVE.toString(),
-        REASON,
+        json.writeValueAsString(
+            new RouteShipDrive(
+                LOADOUT_DRIVE,
+                DriveSource.LOADOUT,
+                false,
+                Set.of(DriveEstimate.STALE_LOADOUT_ENTRY),
+                TestDrives.BEACON,
+                null)),
         flight.id());
     jdbc.update(
         "UPDATE trade_route_flight"
@@ -116,9 +128,7 @@ class MissionFlightDrivesTest {
   }
 
   private String shownTo(@NotNull JobOwner member) {
-    return as(
-        member,
-        () -> json.writeValueAsString(flights.show(world.missionId, world.routeId)));
+    return as(member, () -> json.writeValueAsString(flights.show(world.missionId, world.routeId)));
   }
 
   @Test
@@ -129,7 +139,7 @@ class MissionFlightDrivesTest {
     assertThat(stored("request::text || ships::text", "trade_route_saved", outside))
         .doesNotContain(LOADOUT_DRIVE.toString(), REASON);
     assertThat(stored("ships #>> '{0,values,drive,itemId}'", "trade_route_saved", outside))
-        .isNotNull();
+        .isNull();
     assertThat(stored("ships #>> '{0,values,drive,itemId}'", "trade_route_saved", within))
         .isEqualTo(LOADOUT_DRIVE.toString());
   }

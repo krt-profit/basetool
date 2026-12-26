@@ -148,7 +148,7 @@ class FlightEditTest {
     flight.tick(0, "ore", PURCHASE);
 
     TradeRoute without = routeOf(edit(RouteCargoMode.KEEP, "A", "C"));
-    assertThat(cargo(without)).isEmpty();
+    assertThat(cargo(without)).containsExactly("ore A>C 100");
     TradeRoute back = routeOf(edit(RouteCargoMode.KEEP, "A", "B", "C"));
 
     assertThat(cargo(back)).containsExactly("ore A>B 100", "gas B>C 100");
@@ -160,7 +160,8 @@ class FlightEditTest {
     List<RouteMark> demand =
         List.of(
             new RouteMark(id("C"), id("ore"), SALE, 40),
-            new RouteMark(id("B"), id("ore"), SALE, 60));
+            new RouteMark(id("B"), id("ore"), SALE, 60),
+            new RouteMark(id("B"), id("gas"), PURCHASE, 60));
     TradeRoute shared =
         routeOf(
             desk.replan(

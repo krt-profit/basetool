@@ -304,7 +304,7 @@ public class UnitRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   Read read(@NotNull UUID memberId, @NotNull UUID routeId) {
     UnitRouteLine line = line(routeId);
-    UnitRoute route = requireReadable(routes.findById(routeId).orElse(null));
+    UnitRoute route = Entities.require(routes.findById(routeId).filter(access::canRead), NOT_FOUND);
     return new Read(
         summary(line, access.rightsOf(memberId)),
         new StoredRoute(routeId, route.getContentVersion(), route.getContent()));
@@ -319,7 +319,10 @@ public class UnitRouteService implements MemberRoutes {
   @NotNull
   @Transactional(readOnly = true)
   public Optional<String> nameOf(@NotNull UUID routeId) {
-    return readable(routes.findById(routeId).orElse(null)).map(UnitRoute::getName);
+    return routes
+        .findLine(routeId)
+        .filter(line -> access.canRead(line.unit().getId()))
+        .map(UnitRouteLine::name);
   }
 
   /**
@@ -356,24 +359,13 @@ public class UnitRouteService implements MemberRoutes {
 
   @NotNull
   private UnitRoute lockChangeable(@NotNull UUID memberId, @NotNull UUID routeId) {
-    UnitRoute route = requireReadable(routes.lock(routeId).orElse(null));
+    UnitRoute route = Entities.require(routes.lock(routeId).filter(access::canRead), NOT_FOUND);
     if (!access
         .rightsOf(memberId)
         .mayChange(route.getOwningOrgUnit().getId(), route.getContributorId())) {
       throw new AccessDeniedException("Only the contributor and the unit's managers change it");
     }
     return route;
-  }
-
-  @NotNull
-  private UnitRoute requireReadable(@Nullable UnitRoute route) {
-    return Entities.require(readable(route), NOT_FOUND);
-  }
-
-  @NotNull
-  private Optional<UnitRoute> readable(@Nullable UnitRoute route) {
-    return Optional.ofNullable(route)
-        .filter(found -> access.canRead(found.getOwningOrgUnit().getId()));
   }
 
   private void store(@NotNull UnitRoute route, @NotNull RouteContent content) {

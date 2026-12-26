@@ -26,9 +26,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
-import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
@@ -74,12 +74,7 @@ class TradeRouteDurationTest {
   private static RouteJobShip ship(boolean scuEstimated, @NotNull Set<DriveEstimate> estimates) {
     RouteShipDrive drive =
         new RouteShipDrive(
-            new UUID(1, 2),
-            DriveSource.FACTORY,
-            false,
-            estimates,
-            new QuantumDrive(1e8, 1e8, 1e6, 1e6, 10, 5),
-            null);
+            new UUID(1, 2), DriveSource.FACTORY, false, estimates, TestDrives.BEACON, null);
     return new RouteJobShip(
         new UUID(1, 1), null, 64, new RouteShipValues(64, List.of(), scuEstimated, drive), null);
   }

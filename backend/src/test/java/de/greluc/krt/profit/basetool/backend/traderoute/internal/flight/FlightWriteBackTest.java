@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
+import de.greluc.krt.profit.basetool.backend.traderoute.web.FlightHistoryController;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -73,7 +74,7 @@ class FlightWriteBackTest {
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private FlightChanges changes;
-  @Autowired private FlightHistory history;
+  @Autowired private FlightHistoryController history;
   @Autowired private SavedRouteService saved;
   @Autowired private UnitRouteService units;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
@@ -101,7 +102,9 @@ class FlightWriteBackTest {
     world.tick(
         flight, FlightWorld.job(flight, 0, world.market.ore, TradeSide.PURCHASE), 60, "97.25");
     deviating = changes.show(world.member());
-    assertThat(deviating.route().lots()).singleElement().returns(60, TradeRouteLot::scu);
+    assertThat(deviating.route().lots())
+        .extracting(TradeRouteLot::scu)
+        .containsExactlyInAnyOrder(60, 40);
   }
 
   @Test
@@ -176,7 +179,11 @@ class FlightWriteBackTest {
   void anEndedFlightIsSavedWithAPlanOfItsStops() {
     UUID entry = world.abandon(deviating);
 
-    UUID route = history.save(world.owner, entry, new SavedRouteLabel("Ore run", null)).id();
+    UUID route =
+        signedIn(() ->
+                history.saveEndedFlight(
+                    entry, new SavedRouteLabel("Ore run", null), world.member()))
+            .id();
 
     planned(saved.content(world.member(), route).content().getRoute());
   }
@@ -185,7 +192,7 @@ class FlightWriteBackTest {
   void stopsWithoutAnyCargoReplaceNoRouteAndLeaveTheFlight() {
     UUID route = stored();
     RouteContent before = saved.content(world.member(), route).content();
-    pay("1");
+    pay("1", "1");
     MemberFlight flight = changes.show(world.member());
 
     notPlannable(() -> replace(saved, route, flight));
@@ -196,7 +203,7 @@ class FlightWriteBackTest {
         .returns(0L, found -> found.summary().contentVersion())
         .returns(before.getRoute(), found -> found.content().getRoute());
     assertThat(changes.show(world.member())).isEqualTo(flight);
-    pay("170");
+    pay("170", "80");
     replace(saved, route, flight);
     planned(saved.content(world.member(), route).content().getRoute());
   }
@@ -322,9 +329,9 @@ class FlightWriteBackTest {
     return MissionFlightWorld.as(world.owner, call);
   }
 
-  private void pay(@NotNull String price) {
-    world.market.sellAt(world.market.c, world.market.ore, price);
-    world.market.sellAt(world.market.c, world.market.gas, price);
+  private void pay(@NotNull String ore, @NotNull String gas) {
+    world.market.sellAt(world.market.c, world.market.ore, ore);
+    world.market.sellAt(world.market.c, world.market.gas, gas);
   }
 
   private long count(@NotNull String table) {

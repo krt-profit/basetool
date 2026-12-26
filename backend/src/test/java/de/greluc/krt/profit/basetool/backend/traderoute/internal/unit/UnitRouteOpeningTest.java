@@ -73,6 +73,7 @@ class UnitRouteOpeningTest {
   void setUp() {
     unit.setId(UUID.randomUUID());
     when(access.canRead(unit.getId())).thenReturn(true);
+    when(access.canRead(any(UnitRoute.class))).thenCallRealMethod();
     when(access.rightsOf(READER.memberId())).thenReturn(mock(UnitRouteAccess.Rights.class));
     when(routes.findLine(ROUTE)).thenAnswer(_ -> Optional.of(line()));
     when(routes.findById(ROUTE)).thenAnswer(_ -> Optional.of(stored()));

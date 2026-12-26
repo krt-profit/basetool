@@ -52,7 +52,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -143,7 +145,7 @@ public final class MissionFlightWorld {
     return as(member, call, Roles.KRT_MEMBER);
   }
 
-  /** Runs a call signed in as a member with some roles. */
+  /** Runs a call signed in as a member with some roles, and restores who was signed in before. */
   public static <T> T as(
       @NotNull JobOwner member, @NotNull Supplier<T> call, @NotNull String... roles) {
     Instant now = Instant.now();
@@ -154,17 +156,18 @@ public final class MissionFlightWorld {
             now.plusSeconds(60),
             Map.of("alg", "none"),
             Map.of("sub", member.memberId().toString()));
-    SecurityContextHolder.getContext()
-        .setAuthentication(
+    SecurityContext before = SecurityContextHolder.getContext();
+    SecurityContextHolder.setContext(
+        new SecurityContextImpl(
             new JwtAuthenticationToken(
                 token,
                 Arrays.stream(roles)
                     .map(role -> new SimpleGrantedAuthority(Roles.authority(role)))
-                    .toList()));
+                    .toList())));
     try {
       return call.get();
     } finally {
-      SecurityContextHolder.clearContext();
+      SecurityContextHolder.setContext(before);
     }
   }
 

@@ -116,7 +116,7 @@ class DtoMirrorConsistencyTest {
           entry("MaterialCreateAjaxRequest", Set.of("isManualEntry")),
           entry("MissionRouteContentRequest", Set.of("unknown")),
           entry("MissionRouteCreateRequest", Set.of("unknown")),
-          entry("RouteJob", Set.of("holdings")),
+          entry("RouteJob", Set.of("holdings", "ofFlight")),
           entry("UnitRouteCreateRequest", Set.of("unknown")),
           entry("SavedRouteContentRequest", Set.of("unknown")),
           entry("SavedRouteCreateRequest", Set.of("unknown")),
