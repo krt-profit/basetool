@@ -1119,9 +1119,14 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 
 **Acceptance**
 
-- [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
-- [ ] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
+- [x] Each write of the table records exactly one event of its type, in the transaction of the write. The
+  end of a share by an undo has the box below.
+- [ ] A share an undo ends is recorded as `LOADOUT_SHARE_ENDED` with the undo as its cause; the exchange
+  (#2821) brings the undo.
+- [x] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
 - [x] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
+
+**Tests:** `LoadoutAuditRollbackTest`, `LoadoutAuditContentTest`, `AuditServiceTest`
 
 #### REQ-LOADOUT-046 — Notes, reports and reads leave no audit row
 
