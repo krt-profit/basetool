@@ -225,6 +225,22 @@ class LoadoutAcquisitionTest {
   }
 
   @Test
+  void aPreview_countsAQualityWithoutANamedBlueprint_whenThePartHasOnlyOne() {
+    recipes.recipe(parts.otherShield, 1, null);
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(previewed(crafted(null, quality(0, 900))).qualities())
+        .containsExactly(new ResolvedQualityDto(quality(0, 900).position(), 900, false));
+
+    recipes.recipe(parts.otherShield, 1, null);
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(previewed(crafted(null, quality(0, 900))).qualities())
+        .containsExactly(new ResolvedQualityDto(quality(0, 900).position(), 900, true));
+  }
+
+  @Test
   void aRecipeWithAChoice_takesCrafted_butNoQuality() {
     Blueprint recipe = recipes.recipe(parts.otherShield, 3, 2);
 
@@ -371,7 +387,21 @@ class LoadoutAcquisitionTest {
   }
 
   private ResolvedEntryDto shield() {
-    return views.view(member.getId(), loadout.id()).slots().stream()
+    return shieldOf(views.view(member.getId(), loadout.id()).slots());
+  }
+
+  private ResolvedEntryDto previewed(SlotEntryRequest entry) {
+    return shieldOf(
+        views
+            .preview(
+                member.getId(),
+                ship.getId(),
+                new LoadoutPreviewRequest(List.of(entry), null, List.of()))
+            .slots());
+  }
+
+  private static ResolvedEntryDto shieldOf(List<ResolvedSlotDto> slots) {
+    return slots.stream()
         .filter(slot -> slot.path().equals(SHIELD))
         .findFirst()
         .orElseThrow()
