@@ -92,6 +92,7 @@ class MissionLoadoutChoiceMvcTest {
   private MockMvc mockMvc;
   private User owner;
   private User manager;
+  private User wingman;
   private Ship ship;
   private Ship otherShip;
   private UUID escort;
@@ -113,6 +114,7 @@ class MissionLoadoutChoiceMvcTest {
         type.getId());
     owner = hangar.user("owner");
     manager = hangar.user("manager");
+    wingman = hangar.user("wingman");
     ship = hangar.ship(owner, type);
     otherShip = hangar.ship(owner, type);
     escort = loadout(ship, "Escort");
@@ -131,7 +133,8 @@ class MissionLoadoutChoiceMvcTest {
     Mission stored = missions.saveAndFlush(mission);
     missionId = stored.getId();
     unitId = stored.getAssignedUnits().iterator().next().getId();
-    join();
+    join(wingman);
+    ownerRow = join(owner);
   }
 
   @Test
@@ -180,6 +183,18 @@ class MissionLoadoutChoiceMvcTest {
   }
 
   @Test
+  void anotherMemberOfTheRoster_isAnsweredAsForAnUnknownUnit_andTakesNoChoiceBack()
+      throws Exception {
+    choose(escort, 0).andExpect(status().isOk());
+
+    assertThat(refused(get(CHOICE, missionId, unitId), wingman, MEMBER))
+        .isEqualTo(refused(get(CHOICE, missionId, UUID.randomUUID()), wingman, MEMBER));
+    assertThat(refused(choice(unitId, null, 1), wingman, MEMBER))
+        .isEqualTo(refused(choice(UUID.randomUUID(), null, 1), wingman, MEMBER));
+    assertThat(flown()).isEqualTo(new LoadoutChoice.Stored(escort));
+  }
+
+  @Test
   void aMissionTheCallerCannotSee_isAnsweredAsAnUnknownOne() throws Exception {
     jdbc.update("UPDATE mission SET is_internal = true WHERE id = ?", missionId);
     renew();
@@ -213,7 +228,7 @@ class MissionLoadoutChoiceMvcTest {
     choose(racing, 1).andExpect(status().isNotFound());
     assertThat(shownMissions()).isEmpty();
 
-    join();
+    join(owner);
     assertThat(flown()).isEqualTo(new LoadoutChoice.Stored(escort));
   }
 
@@ -301,15 +316,15 @@ class MissionLoadoutChoiceMvcTest {
     assertThat(read.statements()).isEqualTo(1);
   }
 
-  private void join() {
+  private UUID join(User member) {
     asAdmin(
-        () -> participants.addParticipant(missionId, owner.getId(), null, null, null, null, null));
+        () -> participants.addParticipant(missionId, member.getId(), null, null, null, null, null));
     renew();
-    ownerRow =
-        missions.findById(missionId).orElseThrow().getParticipants().stream()
-            .map(MissionParticipant::getId)
-            .findFirst()
-            .orElseThrow();
+    return missions.findById(missionId).orElseThrow().getParticipants().stream()
+        .filter(row -> member.getId().equals(Objects.requireNonNull(row.getUser()).getId()))
+        .map(MissionParticipant::getId)
+        .findFirst()
+        .orElseThrow();
   }
 
   private void asAdmin(Runnable work) {

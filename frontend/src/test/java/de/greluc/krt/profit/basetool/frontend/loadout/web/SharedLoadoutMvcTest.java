@@ -247,6 +247,19 @@ class SharedLoadoutMvcTest {
   }
 
   @Test
+  void aFullShip_blocksTakingOver_onlyWithoutAnotherOne() throws Exception {
+    TakeOverShipDto full = new TakeOverShipDto(UUID.randomUUID(), "Bea", 10, true);
+    String blocked = "(?s)<button[^>]*data-testid=\"loadout-take-over-open\"[^>]*disabled";
+    ships(full);
+    assertThat(render(get(PAGE))).containsPattern(blocked);
+
+    ships(full, new TakeOverShipDto(SHIP, "Ada", 2, false));
+    assertThat(render(get(PAGE)))
+        .contains("data-testid=\"loadout-take-over-open\"")
+        .doesNotContainPattern(blocked);
+  }
+
+  @Test
   void everyRendering_bringsTheShipsTheLoadoutCanGoTo() throws Exception {
     ships(
         new TakeOverShipDto(SHIP, null, 2, false),

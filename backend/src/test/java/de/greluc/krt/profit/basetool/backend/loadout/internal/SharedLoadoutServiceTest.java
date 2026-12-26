@@ -171,13 +171,16 @@ class SharedLoadoutServiceTest {
 
   @Test
   void theValues_areThoseOfAnUncraftedLoadout() {
+    new PartValueFixtures(entityManager)
+        .stat(parts.otherShield, BlueprintStatProperty.SHIELD_MAX_HEALTH, 5000.0);
+    entityManager.flush();
     save(
         0,
         new SlotEntryRequest(
             SHIELD,
             parts.otherShield,
             Acquisition.CRAFTED,
-            null,
+            shieldBlueprint,
             List.of(RecipeFixtures.quality(0, 900))));
 
     LoadoutCalculationDto plain =

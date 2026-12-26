@@ -110,6 +110,18 @@ class LoadoutShareReportServiceTest {
   }
 
   @Test
+  void aRepeatedReport_spendsNoReport() {
+    share.report(reporter, null);
+
+    for (int i = 0; i < properties.reportsPerHour(); i++) {
+      assertThatThrownBy(() -> share.report(reporter, null))
+          .isInstanceOf(LoadoutReportRefusedException.class);
+    }
+
+    ReportableShare.of(context).report(reporter, null);
+  }
+
+  @Test
   void onlyTheFirstOpenReport_tellsTheAdministrators_withoutNamesOrText() {
     share.report(reporter, "Geheimer Satz");
     share.report(share.member("second"), null);
