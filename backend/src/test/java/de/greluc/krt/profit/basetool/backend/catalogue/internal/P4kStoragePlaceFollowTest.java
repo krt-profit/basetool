@@ -508,6 +508,8 @@ class P4kStoragePlaceFollowTest {
     assertThat(closed.getReason()).isEqualTo(P4kReviewReason.STARMAP_LINK_PROTECTED);
     closed.setStatus(P4kReviewStatus.REVIEWED);
     closed.setResolution(resolution);
+    closed.setResolvedBy(P4kImportRuns.ADMIN);
+    closed.setResolvedAt(Instant.now());
     caseRepository.saveAndFlush(closed);
 
     runs.apply(tree(lorville(TWIN)), false);
