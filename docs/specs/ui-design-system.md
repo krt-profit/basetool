@@ -3331,8 +3331,9 @@ of an in-page link and a click that has to scroll first.
   the footer or the tab bar, so its height adds to theirs. A container that sticks one together with
   another bar carries `data-sticky-actions` and counts as a whole. `krt-sticky-actions.js` publishes the
   height of the tallest one the page renders as `--krt-form-actions-height`, 0 without one, and
-  follows bars that appear, hide, resize or are swapped in. The live-sync pill rises by the same
-  height (REQ-FE-010).
+  follows bars that appear, hide, resize or are swapped in. At the end of the page such a bar rests
+  above `--krt-page-end-gap`, the space the page keeps below its content. The live-sync pill rises by
+  the height and, on a page with such a bar, by that gap (REQ-FE-010).
 - **Mechanism.** The root's `scroll-padding-block`, in the `components` layer of `styles.css`
   (REQ-UI-024), beside the rail's `scroll-padding-inline-start` (REQ-UI-026). A height no script has
   published yet counts as 0.

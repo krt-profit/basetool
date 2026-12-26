@@ -975,7 +975,8 @@ A re-render the page starts by itself drops the changes of that section known wh
 pill offers what is already on screen; a change that arrives while it runs stays, and so does every
 change when it fails.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
-`--krt-form-actions-height` (REQ-UI-041), so it never covers a form's save button.
+`--krt-form-actions-height` and the page's end gap (REQ-UI-041), so it never covers a form's save
+button, also where the bar rests at the end of the page.
 On the starmap the same pill holds back changed map objects for reading, without an open form, so the
 map never moves under the reader (REQ-MAP-014).
 Bursts are coalesced (a debounce window jittered like the reconnect backoff — `COALESCE_MS +
