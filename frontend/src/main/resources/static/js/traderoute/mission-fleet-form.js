@@ -25,6 +25,7 @@ import { decimal, money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'MissionFleetUnit'>} FleetUnit */
+
 /**
  * One ship of a fleet as the manager asks for it.
  *

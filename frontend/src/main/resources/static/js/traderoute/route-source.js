@@ -283,6 +283,7 @@ export function missionSource(missionId, route, computed) {
         units: unitsOf(route),
     };
 }
+
 /** Makes a stored route the source, by the kind of route an address names. */
 export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitSource });
 

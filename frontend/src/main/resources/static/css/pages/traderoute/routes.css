@@ -692,6 +692,10 @@
     }
 
     @media (width <= 768px) {
+        .route-times td:not(:first-child) {
+            flex: 1 1 100%;
+        }
+
         .route-figures {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }

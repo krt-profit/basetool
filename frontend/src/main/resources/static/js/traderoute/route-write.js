@@ -32,6 +32,7 @@ const OVERTAKEN = ['OPTIMISTIC_LOCK', 'NOT_FOUND'];
 
 /** The changes whose last answer is lost, each named by `changeOf`. */
 const unanswered = new Set();
+
 /**
  * What a write says besides the options of the transport.
  *
@@ -70,6 +71,7 @@ const unanswered = new Set();
  */
 
 /** @typedef {KrtWriteOpts & LostAnswer & (OutcomeReader | OutcomeTeller | NothingStored)} RouteWriteOpts */
+
 /**
  * The requests of the route tool.
  *

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -36,6 +37,7 @@ import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
@@ -71,6 +73,19 @@ class TradeRoutesE2eTest {
 
   /** The read of a job, whose id is a UUID, and none of the addresses that start one. */
   private static final Pattern JOB = Pattern.compile("/api/proxy/trade-routes/jobs/[0-9a-f-]{36}$");
+
+  /** The list of the member's saved routes, which also takes a new one. */
+  private static final Pattern SAVED = Pattern.compile("/api/proxy/trade-routes/saved$");
+
+  /** The widest window in which a table stacks its cells. */
+  private static final int STACKED_UP_TO = 768;
+
+  /** Counts the different widths among the fields of the dialog with the stop times. */
+  private static final String STOP_TIME_FIELD_WIDTHS =
+      """
+      () => new Set([...document.querySelectorAll('#route-times-modal input[data-route-time]')]
+          .map(field => Math.round(field.getBoundingClientRect().width))).size
+      """;
 
   private static final int MOST_STOPS = 10;
 
@@ -125,6 +140,9 @@ class TradeRoutesE2eTest {
         page.locator("[data-testid='route-times']").click();
         assertThat(page.locator("#route-times-modal")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        page.setViewportSize(STACKED_UP_TO, WINDOW_HEIGHT);
+        assertEquals(1, ((Number) page.evaluate(STOP_TIME_FIELD_WIDTHS)).intValue());
+        page.setViewportSize(WINDOW_WIDTHS[WINDOW_WIDTHS.length - 1], WINDOW_HEIGHT);
         page.keyboard().press("Escape");
 
         save(page, name);
@@ -302,6 +320,50 @@ class TradeRoutesE2eTest {
         assertThat(page.locator("[data-testid='saved-route-row']").filter(named(name))).hasCount(1);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-expired");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Loses the answer to a save whose dialog is closed by then, at the end of a phone's page: the
+   * line of the page tells of it, and once the tool answers again neither the header nor the
+   * maintenance banner covers it (REQ-TRADE-111).
+   */
+  @Test
+  void aLostAnswerShowsOnThePageClearOfTheBanner() {
+    try (BrowserContext context =
+        signedIn(new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        AtomicReference<Route> saving = new AtomicReference<>();
+        page.route(
+            SAVED,
+            route -> {
+              if ("POST".equals(route.request().method())) {
+                saving.set(route);
+              } else {
+                route.resume();
+              }
+            });
+        page.locator("[data-route-action='save']").click();
+        page.locator("#route-save-name").fill("E2E Lost " + UUID.randomUUID());
+        page.locator("[data-testid='route-save-modal-submit']").click();
+        page.waitForCondition(() -> saving.get() != null);
+        page.keyboard().press("Escape");
+        assertThat(page.locator("#route-save-modal")).isHidden();
+        page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)");
+        saving.get().abort();
+
+        Locator line = page.locator("[data-testid='route-page-notice']");
+        assertThat(line).isVisible();
+        assertThat(page.locator("#krt-maintenance-banner[data-state='back']")).isVisible();
+        ScrollClearance.awaitRendering(page);
+        assertEquals("", ScrollClearance.coveredEdges(line));
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-lost-answer");
         throw failure;
       }
     }

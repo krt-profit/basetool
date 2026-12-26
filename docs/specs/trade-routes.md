@@ -2597,7 +2597,8 @@ in both message bundles. Phone means up to 768 px.
 - No connection, a timeout and every 5xx, a 503 included, are a **lost answer**: the message says that
   nobody knows whether the write worked, and never that nothing changed. This holds for every write of
   the route tool. The message stands in a line of the dialog or, without a dialog, of the page, which
-  the maintenance mode does not mute (REQ-FE-040).
+  the maintenance mode does not mute (REQ-FE-040). The line of the page comes to the middle of the
+  window as far as the page scrolls, clear of the banner of that mode.
 - After a lost answer the page reads whether what was sent holds: the route, the share or the report is
   gone; the name, the note, the order, the stop times or the switch is the sent one; the report of
   today has the sent value; the stopped search ended. Then the write ends like an answered one. The
@@ -2641,7 +2642,7 @@ in both message bundles. Phone means up to 768 px.
 
 **Enforced by:** `:frontend:testRoutePlannerJs`, `:frontend:testRouteListPagesJs`,
 `:frontend:testMissionRoutesPageJs`, `:frontend:testRouteStoredPageJs`,
-`:frontend:testRouteWriteJs`
+`:frontend:testRouteWriteJs`, `TradeRoutesE2eTest`
 
 #### REQ-TRADE-112 — A mission tab "Routen" holds the mission's routes in order
 

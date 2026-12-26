@@ -38,7 +38,8 @@ final class RouteTool {
 
   /**
    * Switches the tool on and waits until its pages open: the frontend keeps the last answer about
-   * the switch for half a minute and answers 404 until then.
+   * the switch for half a minute and answers 404 until then. The tool stays on for the rest of the
+   * run.
    *
    * @param browser the browser that looks at the page
    * @param baseUrl the address of the frontend

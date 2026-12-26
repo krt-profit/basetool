@@ -28,6 +28,7 @@ const MILLIS_PER_MINUTE = 60_000;
 export const MILLIS_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR * MILLIS_PER_MINUTE;
 const METRES_PER_KILOMETRE = 1_000;
 const METRES_PER_GIGAMETRE = 1_000_000_000;
+
 /** From this distance on a way is written in Gm. */
 const LEAST_GIGAMETRES = 0.01;
 

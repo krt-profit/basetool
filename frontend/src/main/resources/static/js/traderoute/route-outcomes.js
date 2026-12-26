@@ -124,6 +124,7 @@ export async function replacedRoute(kind, route, content) {
     const isHeld = await missionList(route.missionId ?? '', {}).holds(stored, content);
     return isHeld ? { summary: line } : null;
 }
+
 /**
  * Reads whether a report of the member counts today. A second report on the same UTC day replaces the
  * first one (REQ-TRADE-117), so one with the same value is as good as the sent one.

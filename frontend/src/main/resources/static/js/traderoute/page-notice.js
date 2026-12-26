@@ -24,18 +24,21 @@
  *
  * @param {HTMLElement} line the line
  * @param {string} message the message, an empty one hides the line
+ * @param {ScrollLogicalPosition} [block] where in the window the line comes to stand
  */
-export function fillNotice(line, message) {
+export function fillNotice(line, message, block = 'nearest') {
     line.textContent = message;
     line.hidden = message === '';
-    if (message) line.scrollIntoView({ block: 'nearest' });
+    if (message) line.scrollIntoView({ block });
 }
 
 /**
- * Writes a message into the line of the page.
+ * Writes a message into the line of the page and brings it to the middle of the window, clear of the
+ * banner of the maintenance mode below the header.
  *
  * @param {string} message the message, an empty one hides the line
  */
 export function sayOnPage(message) {
-    fillNotice(/** @type {HTMLElement} */ (document.querySelector('[data-page-notice]')), message);
+    const line = /** @type {HTMLElement} */ (document.querySelector('[data-page-notice]'));
+    fillNotice(line, message, 'center');
 }

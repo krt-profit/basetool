@@ -416,6 +416,7 @@ test('one module of the route tool sends its writes', () => {
     }
     assert.equal(sendsItself(`import { krtFetch } ${kernel}\nkrtFetch.getJson('/');`), false);
 });
+
 test('every page that sends something has one line for what became of it', () => {
     const templates = new URL('../src/main/resources/templates/traderoute/', import.meta.url);
     for (const name of [

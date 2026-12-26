@@ -27,6 +27,7 @@ import { EDGE, later, openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const SHOWN = route([stop('a', []), stop('b', [])]);
+
 /** A route that visits two terminals with a purchase each. */
 const TWO_BUYS = route([
     stop('a', [trade('PURCHASE')]),
@@ -1336,6 +1337,7 @@ test('a lost update of a unit route stays open, as its list does not tell who ch
     assert.deepEqual(page.did.successes, []);
     assert.ok(page.did.opened.includes('route-conflict-modal'));
 });
+
 lostAnswers('a stopped search', {
     open: (answers) =>
         planner({
