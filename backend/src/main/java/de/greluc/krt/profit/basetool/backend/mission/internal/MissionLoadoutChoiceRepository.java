@@ -94,6 +94,42 @@ public interface MissionLoadoutChoiceRepository extends JpaRepository<MissionLoa
       @Param("missionId") UUID missionId, @Param("finished") Collection<String> finished);
 
   /**
+   * Lists the ships of a mission for its circle.
+   *
+   * @param missionId the mission
+   * @return one row per unit with a ship, by the unit's name
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.mission.internal.CircleShip(
+        u.id, u.name, s.id, t.name, s.owner.id,
+        CASE WHEN EXISTS (
+          SELECT p.id FROM MissionParticipant p WHERE p.mission = u.mission AND p.user = s.owner)
+          THEN true ELSE false END,
+        CASE WHEN c.shipId = s.id THEN c.loadoutId ELSE NULL END, c.choiceVersion)
+      FROM MissionUnit u JOIN u.ship s JOIN s.shipType t
+        LEFT JOIN MissionLoadoutChoice c ON c.id = u.id
+      WHERE u.mission.id = :missionId ORDER BY u.name, u.id
+      """)
+  List<CircleShip> findCircleShipsOf(@Param("missionId") UUID missionId);
+
+  /**
+   * Lists the unfinished missions that show a ship of a member.
+   *
+   * @param ownerId the member
+   * @param finished the statuses of a finished mission
+   * @return each mission once
+   */
+  @Query(
+      """
+      SELECT DISTINCT m.id FROM MissionUnit u JOIN u.mission m JOIN u.ship s
+      WHERE s.owner.id = :ownerId AND
+      """
+          + OPEN_WITH_OWNER)
+  List<UUID> findOpenMissionsOfOwner(
+      @Param("ownerId") UUID ownerId, @Param("finished") Collection<String> finished);
+
+  /**
    * Names the unfinished missions some loadouts are chosen for.
    *
    * @param loadoutIds the loadouts

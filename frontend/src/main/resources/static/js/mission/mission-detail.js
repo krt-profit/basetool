@@ -47,6 +47,20 @@ function crossPublishToParentOperation(keys) {
     }
 }
 
+/** Tells the page's loadouts whether the reader belongs to the circle, as a fresh section says. */
+document.addEventListener('krt:swapped', (ev) => {
+    const container = ev && ev.detail && ev.detail.container;
+    const meta = container && container.querySelector('[data-loadouts-readable]');
+    if (!meta) {
+        return;
+    }
+    document.dispatchEvent(
+        new CustomEvent('krt:mission-loadouts', {
+            detail: { readable: meta.getAttribute('data-loadouts-readable') === 'true' },
+        }),
+    );
+});
+
 const missionSeam = krtPageSections.create({
     dictName: 'MISSION_SUBRES_I18N',
     dict() {

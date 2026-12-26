@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.UnitOverviewLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import de.greluc.krt.profit.basetool.backend.loadout.api.MissionCircleLiveSync;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ class LoadoutLiveSync {
 
   private final LiveSyncPublisher publisher;
   private final UnitOverviewLiveSync overviews;
+  private final MissionCircleLiveSync missions;
 
   /**
    * Announces that the loadouts of a member read differently, to the member's pages and to the
@@ -59,15 +61,16 @@ class LoadoutLiveSync {
   }
 
   /**
-   * Announces to the hangar room, which administrators may hear, and to the overviews of the units
-   * the member's ships belong to that a loadout of the member changed. A write of a note alone
-   * never calls it.
+   * Announces to the hangar room, which administrators may hear, to the overviews of the units the
+   * member's ships belong to and to the circles of the open missions that carry one that a loadout
+   * of the member changed. A write of a note alone never calls it.
    *
    * @param member the member's {@code app_user.id}
    */
   void hangarChanged(@NotNull UUID member) {
     publisher.publishAfterCommit(LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), LOADOUTS);
     overviews.shownShipsChanged(member);
+    missions.loadoutChanged(member);
   }
 
   /**

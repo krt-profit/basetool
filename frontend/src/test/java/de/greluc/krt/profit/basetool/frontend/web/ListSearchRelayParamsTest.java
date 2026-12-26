@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelper
 import de.greluc.krt.profit.basetool.frontend.kernel.security.SessionGates;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.MarkdownRenderer;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.MissionLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.client.MissionBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.web.MissionPageController;
 import de.greluc.krt.profit.basetool.frontend.operation.client.OperationBackendClient;
@@ -218,7 +219,8 @@ class ListSearchRelayParamsTest {
         new MissionPageController(
             new MissionBackendClient(backend),
             mock(FrontendAuthHelperService.class),
-            mock(ParallelPageLoader.class)));
+            mock(ParallelPageLoader.class),
+            mock(MissionLoadoutBackendClient.class)));
   }
 
   private MockMvc operationsMvc(BackendApiClient backend) {

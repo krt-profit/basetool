@@ -3,6 +3,7 @@
 <head>
     <title th:text="#{missions.title} + ' - ' + ${appTitle}">Mission Details - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
+    <link rel="stylesheet" th:href="@{/css/pages/loadout/ship-loadouts.css}">
     <link rel="stylesheet" th:href="@{/css/pages/mission/mission-detail.css}">
     </th:block>
 </head>
@@ -74,6 +75,7 @@
             <div class="tab-nav" role="tablist" th:aria-label="#{mission.details}">
                 <button class="tab" id="tab-ueb" type="button" role="tab" aria-selected="false" aria-controls="pane-ueb" data-tab="ueb" th:text="#{mission.tab.overview}">&Uuml;bersicht</button>
                 <button class="tab" id="tab-crew" type="button" role="tab" aria-selected="false" aria-controls="pane-crew" data-tab="crew"><span class="tab-label-long" th:text="#{mission.tab.crew}">Teilnehmer &amp; Einheiten</span><span class="tab-label-short" th:text="#{mission.tab.crew.short}">Teilnehmer</span> <span class="tab-count" th:text="|${mission.checkedInParticipants}/${mission.registeredParticipants}|" th:title="#{mission.participants.count.tooltip}">0/0</span></button>
+                <button class="tab" id="tab-loadouts" type="button" role="tab" aria-selected="false" aria-controls="pane-loadouts" data-tab="loadouts" th:hidden="${!loadoutsReadable}" th:text="#{mission.tab.loadouts}">Loadouts</button>
                 <button class="tab" id="tab-fin" type="button" role="tab" aria-selected="false" aria-controls="pane-fin" data-tab="fin"><span class="tab-label-long" th:text="#{mission.tab.finance}">Finanzen &amp; Auszahlung</span><span class="tab-label-short" th:text="#{mission.tab.finance.short}">Finanzen</span> <span id="finance-tab-count" class="tab-count" th:if="${financeSum != null}" th:text="${financeIncomeCount + financeExpenseCount}">0</span></button>
             </div>
         </div>
@@ -90,6 +92,7 @@
             <div id="overview-results"><th:block th:fragment="overviewSection">
             <span id="overview-head-meta" hidden
                   th:attr="data-title=${mission.name},
+                           data-loadouts-readable=${loadoutsReadable},
                            data-status=${#strings.toLowerCase(mission.status)},
                            data-status-label=${#messages.msgOrNull('mission.status.' + #strings.toLowerCase(mission.status)) ?: mission.status},
                            data-planned-start-utc=${mission.plannedStartTime != null ? mission.plannedStartTime.toEpochMilli() : 'null'},
@@ -275,7 +278,7 @@
         </template>
         <section th:unless="${isNew}" id="pane-crew" class="tab-pane" role="tabpanel" aria-labelledby="tab-crew">
             <div id="crew-board-results"><th:block th:fragment="crewBoard">
-            <span id="crew-count-meta" hidden th:attr="data-registered=${mission.registeredParticipants},data-checked-in=${mission.checkedInParticipants}"></span>
+            <span id="crew-count-meta" hidden th:attr="data-registered=${mission.registeredParticipants},data-checked-in=${mission.checkedInParticipants},data-loadouts-readable=${loadoutsReadable}"></span>
             <div class="sec-h">
                 <h2><span th:text="#{mission.crew.planning}">Crew-Planung</span> &middot; <span class="warn" th:text="|${unassignedParticipants.size()} ${#messages.msg('mission.overview.without_unit')}|">0 ohne Einheit</span></h2>
                 <span class="legend" th:if="${mission.canEdit}" th:text="#{mission.crew.legend}">Ziehen oder ausw&auml;hlen und Ziel anklicken</span>
@@ -352,6 +355,7 @@
                                         th:title="#{info.delete}" th:aria-label="#{info.delete}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-trash"/></svg></button>
                             </span>
                         </div>
+                        <div th:if="${loadoutsReadable and unit.ship != null}" class="unit-loadout" th:data-loadout-place="${unit.id}"></div>
                         <div class="drop-zone" data-zone="unit" th:attr="data-unit-id=${unit.id}, tabindex=${mission.canEdit ? '0' : null}, role=${mission.canEdit ? 'button' : null}, aria-label=${mission.canEdit ? unit.name + ' — ' + #messages.msg('mission.crew.unit.drophint') : null}">
                             <th:block th:each="c : ${unit.crew}" th:with="cp=${participantsById[c.participantId]}">
                                 <th:block th:if="${cp != null}">
@@ -370,6 +374,12 @@
                 </div>
             </div>
             </th:block></div>
+        </section>
+        <section th:unless="${isNew}" id="pane-loadouts" class="tab-pane" role="tabpanel" aria-labelledby="tab-loadouts"
+                 th:attr="data-url=@{/missions/{id}/loadouts(id=${mission.id})},data-topic=|mission-loadouts:${mission.id}|,data-readable=${loadoutsReadable},data-load-error=#{loadout.line.error},data-chosen=#{loadout.mission.chosen}">
+            <div class="sec-h"><h2 th:text="#{mission.tab.loadouts}">Loadouts</h2></div>
+            <p class="form-hint" th:text="#{loadout.mission.hint}">Die Loadouts der zugeteilten Schiffe. Sichtbar f&uuml;r Leitung und Teilnehmer, bis der Einsatz endet.</p>
+            <div data-loadout-place="table" data-testid="mission-loadouts"><p class="desc" role="status" th:text="#{loadout.mission.loading}">Die Loadouts werden geladen.</p></div>
         </section>
         <section th:unless="${isNew}" id="pane-fin" class="tab-pane" role="tabpanel" aria-labelledby="tab-fin">
             <div id="finance-results"><th:block th:fragment="financeSection">
@@ -1691,6 +1701,7 @@
             </div>
         </th:block>
     </th:block>
+<th:block th:unless="${isNew}"><th:block th:replace="~{loadout/fragments/reading :: dialog}"></th:block></th:block>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     const MSG_ERROR_PAYOUT_UPDATE = /*[[#{error.mission.payout.update}]]*/ 'Error updating payout preference';
     const MSG_ERROR_PERMISSION_DENIED = /*[[#{error.permission.denied}]]*/ 'Permission denied';
@@ -1789,6 +1800,7 @@
 <script type="module" th:src="@{/js/mission/mission-detail-actions.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/mission/mission-detail-tabs.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/mission/mission-detail-head.js}" th:attr="nonce=${cspNonce}"></script>
+<script type="module" th:unless="${isNew}" th:src="@{/js/loadout/mission-loadouts.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/mission/mission-presence.js}" th:attr="nonce=${cspNonce}"></script>
 <script th:if="${!isNew and authUserId != null}" th:attr="nonce=${cspNonce}" th:inline="javascript">
     window.MISSION_PRESENCE_I18N = {

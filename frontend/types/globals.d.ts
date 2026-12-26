@@ -872,6 +872,10 @@ interface DocumentEventMap {
     'krt:loadouts-changed': CustomEvent<null>;
     /** Fired when a page opened rows that take the lines about the loadouts of their ships. */
     'krt:loadout-lines': CustomEvent<{ group: HTMLElement }>;
+    /** Fired when a fresh section of the mission page says who reads the loadouts of its ships. */
+    'krt:mission-loadouts': CustomEvent<{ readable: boolean }>;
+    /** Fired when the server no longer gives out the loadouts of the page's mission. */
+    'krt:loadouts-withheld': CustomEvent<null>;
     /** Fired after a loadout script of the page wrote, so the page re-renders its own list. */
     'krt:loadouts-written': CustomEvent<null>;
 }

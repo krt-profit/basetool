@@ -308,6 +308,18 @@
         color: var(--color-text-strong);
         text-decoration: underline;
     }
+    .lo-choice {
+        display: grid;
+        gap: var(--space-1);
+        margin-top: var(--space-2);
+    }
+    .lo-choice > select {
+        width: 100%;
+        max-width: 24rem;
+    }
+    .lo-cell-value {
+        display: block;
+    }
     .lo-values__group {
         margin: var(--space-2) 0 0;
         color: var(--color-text-strong);

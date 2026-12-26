@@ -301,6 +301,19 @@ public enum LiveSyncTopicClass {
       null,
       Set.of(Roles.authority(Roles.ADMIN))),
 
+  /**
+   * The loadouts of a mission's ships with the section {@code loadouts}, authorized by a read that
+   * answers the mission's managers and registered participants until it ends (REQ-LOADOUT-048).
+   */
+  MISSION_LOADOUTS(
+      "mission-loadouts",
+      true,
+      Set.of("loadouts"),
+      false,
+      "mission_loadouts",
+      "/api/v1/loadouts/missions/{id}/access",
+      null),
+
   /** Unit-scoped mission template list, authorized by reading that unit's templates. */
   MISSION_TEMPLATES(
       "mission-templates",

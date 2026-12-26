@@ -1445,10 +1445,9 @@ mission whose earmarked Lager rows it removed (MissionEarmarkLossRefresh, REQ-PA
 mission's stock list drops them. No browser made either change, so no page sends it; the room's
 subscribe authorization stays the frontend's.
 
-> [!note] Specified, not implemented
-> The loadouts of hangar ships add the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
-> `loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`
-> (REQ-LOADOUT-048).
+The loadouts of hangar ships have the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
+`loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`. The backend
+writes into them (REQ-LOADOUT-048).
 
 The two personal rooms carry a member's own pages, `/hangar` and „Meine Blueprints": the page
 names its room from the model (`hangarLiveSyncTopic`, `blueprintsLiveSyncTopic`), sends `changed` on

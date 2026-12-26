@@ -78,7 +78,8 @@ function open(answer) {
     const context = vm.createContext({
         __page: page,
         CSS: { escape: (text) => text },
-        document: { addEventListener: (type, fn) => (listeners[type] = fn) },
+        HTMLElement: class {},
+        document: { addEventListener: (type, fn) => (listeners[type] = fn), activeElement: null },
     });
     vm.runInContext(flattenModule('loadout/loadout-lines.js', STUBS), context);
     const show = async () => {

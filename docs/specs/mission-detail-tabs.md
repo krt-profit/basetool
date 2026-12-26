@@ -377,27 +377,34 @@ Two crew-board writes that REQ-MISSION-007 assumed already lock-safe were not, a
 
 ### REQ-MISSION-039 — The tab „Loadouts" lists the assigned ships' loadouts
 
-**Specified, not implemented** (map #4316). Managers and registered participants get a tab „Loadouts"
-(`?tab=loadouts`) until the mission is `COMPLETED` or `CANCELLED`; for everyone else it does not exist.
+Managers and registered participants get a tab „Loadouts" (`?tab=loadouts`) until the mission is
+`COMPLETED` or `CANCELLED`; for everyone else it is hidden and holds nothing. The page asks the backend
+with each fresh crew board and overview, so the tab comes and goes without a reload.
 
 - One row per assigned ship: DPS, shield, missile damage, quantum speed and cargo of the loadout that
   counts (REQ-LOADOUT-033). A row opens the window of REQ-LOADOUT-035.
 - The crew board shows a line with DPS and shield on each assigned ship, with the same window behind it.
 - A ship whose owner is no registered participant stays in the list without a loadout.
-- The loadouts are read by a request of their own, one per mission, and never with the mission.
+- The loadouts are read by a request of their own, one per mission, and never with the mission:
+  `GET /api/v1/loadouts/missions/{missionId}`, the window by `…/units/{unitId}`, and the question who
+  belongs to the circle by `…/access`. Outside the circle each answers `404` like an unknown mission.
+- The page follows the room `mission-loadouts:{missionId}` (REQ-LOADOUT-048). A refused read empties the
+  units, closes the window and leaves the room.
 
 **Acceptance**
 
 - [ ] A reader outside the circle gets no tab, no line on the crew board and a refusal from the
   backend; an old `?tab=loadouts` link opens the overview.
-- [ ] The number of queries does not grow with the number of assigned ships.
-- [ ] A loadout that changes shows anew without a reload.
+- [x] The number of queries does not grow with the number of assigned ships.
+- [x] A loadout that changes shows anew without a reload.
+
+**Tests:** `MissionLoadoutReadsTest`, `MissionLoadoutsMvcTest`, `MissionPageControllerMvcTest`,
+`mission-loadouts.test.mjs`
 
 ### REQ-MISSION-040 — The owner chooses the loadout of their ship for a mission
 
-**In progress:** the choice and its rules are built; its control comes with the units' loadout view
-(REQ-LOADOUT-033). On the unit their own ship is assigned to, the owner finds
-„Mein Loadout für diesen Einsatz", preset to the active loadout, with a hint who sees it.
+On the unit their own ship is assigned to, the owner finds „Mein Loadout für diesen Einsatz", preset to
+the active loadout, with a hint who sees it. Without a loadout of the ship there is no control.
 
 - Only the owner of the ship chooses, neither a manager nor an admin, and only among the loadouts of
   that ship.
@@ -430,7 +437,8 @@ Two crew-board writes that REQ-MISSION-007 assumed already lock-safe were not, a
   shows none.
 - [x] A choice and the deletion of its loadout at the same time leave the active one.
 
-**Tests:** `MissionLoadoutChoiceMvcTest`, `MissionLoadoutChoiceRaceTest`
+**Tests:** `MissionLoadoutChoiceMvcTest`, `MissionLoadoutChoiceRaceTest`, `MissionLoadoutReadsTest`,
+`MissionLoadoutsMvcTest`, `mission-loadouts.test.mjs`
 
 ### REQ-MISSION-032 — Check in and check out every participant at once
 

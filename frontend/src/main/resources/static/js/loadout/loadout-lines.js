@@ -26,24 +26,8 @@
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { placeLoadoutLines } from '/js/loadout/loadout-places.js';
 import { initLoadoutWindow } from '/js/loadout/loadout-window.js';
-
-/**
- * Puts each fetched line into the place of its ship.
- *
- * @param {HTMLElement} group the rows with the places
- * @param {string} html the fetched lines
- */
-function place(group, html) {
-    krtFetch
-        .parseTrustedDocument(html)
-        .querySelectorAll('[data-loadout-line]')
-        .forEach((line) => {
-            const ship = line.getAttribute('data-loadout-line') || '';
-            const target = group.querySelector(`[data-loadout-place="${CSS.escape(ship)}"]`);
-            target?.replaceChildren(...line.childNodes);
-        });
-}
 
 /**
  * Fills a part of the rows, which names its address in `data-loadouts-url`.
@@ -55,7 +39,7 @@ async function show(group) {
     const url = group.dataset.loadoutsUrl;
     if (!url) return;
     const response = await krtFetch.get(url).catch(() => null);
-    if (response?.ok) place(group, await response.text());
+    if (response?.ok) placeLoadoutLines(group, await response.text());
     else showFrontendErrorToast(group.dataset.loadoutsError || '');
 }
 

@@ -19,9 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ChosenLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMissionDto;
 import java.util.Collection;
@@ -42,11 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MissionChosenLoadouts implements ChosenLoadoutObserver {
 
-  /** The mission page's section that shows the units and their ships. */
-  private static final List<String> CREW = List.of("crew");
-
   private final MissionLoadoutChoiceRepository choices;
-  private final LiveSyncPublisher liveSync;
+  private final MissionCircleRooms rooms;
 
   @Override
   @Transactional(readOnly = true)
@@ -67,7 +61,7 @@ public class MissionChosenLoadouts implements ChosenLoadoutObserver {
     choices.saveAllAndFlush(chosen);
     choices
         .findMissionsOfUnits(chosen.stream().map(MissionLoadoutChoice::getId).toList())
-        .forEach(this::changed);
+        .forEach(rooms::changed);
     return chosen.size();
   }
 
@@ -85,14 +79,5 @@ public class MissionChosenLoadouts implements ChosenLoadoutObserver {
           choice.clear();
           choices.save(choice);
         });
-  }
-
-  /**
-   * Refreshes a mission's units on open pages after the commit.
-   *
-   * @param missionId the mission
-   */
-  void changed(@NotNull UUID missionId) {
-    liveSync.publishAfterCommit(LiveSyncTopic.of(LiveSyncTopicClass.MISSION, missionId), CREW);
   }
 }

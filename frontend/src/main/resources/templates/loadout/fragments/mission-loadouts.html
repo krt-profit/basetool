@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The loadouts of a mission's ships; the script puts each part into the place of the same name. */-->
+<div th:fragment="ships">
+    <div data-loadout-line="table">
+        <p th:if="${#lists.isEmpty(rows)}" class="desc" data-testid="mission-loadouts-empty" th:text="#{loadout.mission.empty}">Keine Schiffe zugeteilt.</p>
+        <div th:unless="${#lists.isEmpty(rows)}" class="card card--flush"><div class="table-responsive">
+            <table class="data-table data-table--stack">
+                <thead><tr>
+                    <th scope="col" th:text="#{loadout.mission.unit}">Einheit</th>
+                    <th th:each="column : ${columns}" scope="col" class="num" th:text="#{__${column.headingKey()}__}">DPS</th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="row : ${rows}" data-testid="mission-loadout-row" th:data-unit="${row.unitId()}">
+                    <td th:data-label="#{loadout.mission.unit}">
+                        <button th:if="${row.line() != null}" type="button" class="lo-line" data-trigger="loadout-window-open"
+                                th:data-url="@{/missions/{mission}/loadouts/units/{unit}(mission=${missionId},unit=${row.unitId()})}"><span class="lo-line__name" th:text="${row.unitName()}">Falke</span></button>
+                        <span th:if="${row.line() == null}" th:text="${row.unitName()}">Falke</span>
+                        <span class="cell-sub" th:text="${row.shipTypeName()}">Constellation Andromeda</span>
+                        <span th:if="${row.line() == null}" class="chip chip--muted" data-testid="mission-loadout-none" th:text="#{loadout.mission.none}">Kein Loadout sichtbar</span>
+                        <th:block th:if="${row.line() != null}">
+                            <span th:if="${row.line().standard()}" class="chip chip--muted" th:text="#{loadout.line.none}">Kein aktives Loadout</span>
+                            <span th:if="${row.line().stale()}" class="chip chip--warning" th:text="#{loadout.line.stale}">Teile veraltet</span>
+                        </th:block>
+                    </td>
+                    <td th:each="column : ${columns}" class="num" th:data-label="#{__${column.headingKey()}__}"
+                        th:with="values=${row.line() == null ? {} : column.of(row.line())}">
+                        <th:block th:if="${#lists.isEmpty(values)}">&mdash;</th:block>
+                        <span th:each="value : ${values}" class="lo-cell-value">
+                            <span th:if="${#lists.size(values) > 1}" th:text="#{__${value.labelKey()}__}">DPS</span>
+                            <span th:text="${value.text() == null} ? #{loadout.value.unknown} : ${value.text()}">1.234</span>
+                            <span th:if="${value.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
+                            <span th:if="${!#lists.isEmpty(value.missing())}" class="chip chip--warning" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span>
+                        </span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div>
+    </div>
+    <th:block th:each="row : ${rows}">
+        <div th:if="${row.line() != null}" th:data-loadout-line="${row.unitId()}">
+            <button th:replace="~{loadout/fragments/lines :: line(${row.line()}, @{/missions/{mission}/loadouts/units/{unit}(mission=${missionId},unit=${row.unitId()})})}"></button>
+            <div th:if="${row.choosable()}" class="lo-choice" th:with="field=|mission-loadout-${row.unitId()}|">
+                <label th:for="${field}" th:text="#{loadout.mission.choice}">Mein Loadout f&uuml;r diesen Einsatz</label>
+                <select th:id="${field}" data-trigger="mission-loadout-choose" data-testid="mission-loadout-choice"
+                        th:data-url="@{/missions/{mission}/units/{unit}/loadout(mission=${missionId},unit=${row.unitId()})}"
+                        th:data-version="${row.own().choiceVersion()}" th:aria-describedby="|${field}-hint|">
+                    <option value="" th:text="${row.own().activeName() == null} ? #{loadout.mission.choice.default} : #{loadout.mission.choice.active(${row.own().activeName()})}">Das aktive</option>
+                    <option th:each="loadout : ${row.own().loadouts()}" th:value="${loadout.loadoutId()}"
+                            th:selected="${loadout.loadoutId() == row.own().loadoutId()}" th:text="${loadout.name()}">Eskorte</option>
+                </select>
+                <span class="form-hint" th:id="|${field}-hint|" th:text="#{loadout.mission.choice.hint}">Leitung und Teilnehmer sehen Teile, Qualit&auml;ten und Werte. Name, Notizen und Herkunft sehen sie nicht.</span>
+            </div>
+        </div>
+    </th:block>
+</div>
+</body>
+</html>

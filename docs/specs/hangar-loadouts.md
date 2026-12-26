@@ -832,13 +832,11 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] Each circle reads what the table says, and every other caller is refused by the backend.
-- [ ] After the owner leaves the roster, and after the mission is completed, the read is refused.
+- [x] Each circle reads what the table says, and every other caller is refused by the backend.
+- [x] After the owner leaves the roster, and after the mission is completed, the read is refused.
 - [x] A ship without an org unit gives the OL its count and no loadout.
 
-**Tests:** `UnitLoadoutReadsTest`, `HangarUnitOverviewServiceTest`
-
-> Built: the read for officers of the ship's unit. Open: the read for the circle of a mission.
+**Tests:** `UnitLoadoutReadsTest`, `MissionLoadoutReadsTest`, `HangarUnitOverviewServiceTest`
 
 #### REQ-LOADOUT-034 — The two circles never see what is private
 
@@ -857,9 +855,11 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] The answer for either circle has no field for a note, a name, an acquisition or a link.
+- [x] The answer for either circle has no field for a note, a name, an acquisition or a link. The list of
+  a mission's ships names the loadouts of an own ship to its owner alone, for the choice of
+  REQ-MISSION-040.
 
-**Tests:** `UnitLoadoutReadsTest`, `UnitLoadoutsMvcTest`
+**Tests:** `UnitLoadoutReadsTest`, `MissionLoadoutReadsTest`, `UnitLoadoutsMvcTest`
 
 #### REQ-LOADOUT-035 — Another member's loadout opens in a window
 
@@ -878,12 +878,13 @@ the bottom, and compares with the default loadout only.
 - [ ] A loadout that changes while the window is open is shown anew; one the reader may no longer see
   closes with a notice.
 
-**Tests:** `MemberLoadoutsMvcTest`, `UnitLoadoutsMvcTest`, `SharedLoadoutServiceTest`,
-`loadout-window.test.mjs`, `loadout-lines.test.mjs`
+**Tests:** `MemberLoadoutsMvcTest`, `UnitLoadoutsMvcTest`, `MissionLoadoutsMvcTest`,
+`SharedLoadoutServiceTest`, `loadout-window.test.mjs`, `loadout-lines.test.mjs`,
+`mission-loadouts.test.mjs`
 
-> Built: the window, its table with both switches, its use in the member hangar, and lines and window
-> for the unit overview; the page behind a share code shows the same table. Open: the lines on the page
-> of the unit overview and the mission pages.
+> Built: the window, its table with both switches, its use in the member hangar and on the mission
+> page, and lines and window for the unit overview; the page behind a share code shows the same table.
+> Open: the lines on the page of the unit overview.
 
 #### REQ-LOADOUT-036 — An admin reads a member's loadouts and can delete one
 

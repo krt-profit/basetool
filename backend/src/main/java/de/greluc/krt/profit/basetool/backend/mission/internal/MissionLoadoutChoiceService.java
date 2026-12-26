@@ -60,7 +60,7 @@ public class MissionLoadoutChoiceService {
   private final MissionRepository missions;
   private final MissionLoadoutChoiceRepository choices;
   private final MissionEditor missionEditor;
-  private final MissionChosenLoadouts chosenLoadouts;
+  private final MissionCircleRooms rooms;
   private final LoadoutChoiceGuard guard;
   private final LiveSyncPublisher liveSync;
 
@@ -136,7 +136,7 @@ public class MissionLoadoutChoiceService {
       choice.choose(shipId, wanted);
     }
     choices.saveAndFlush(choice);
-    chosenLoadouts.changed(mission.getId());
+    rooms.changed(mission.getId());
     liveSync.publishAfterCommit(
         LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, userId), LOADOUTS);
     return MissionEdit.audited(

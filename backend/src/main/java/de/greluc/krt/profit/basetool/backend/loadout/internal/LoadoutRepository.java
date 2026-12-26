@@ -195,6 +195,21 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<FlownShip> findFlownShips(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Lists the loadouts of some ships as their owner chooses among them.
+   *
+   * @param shipIds the ships
+   * @return the loadouts, those of each ship oldest first
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.ChoosableLoadoutDto(
+        l.shipId, l.id, l.name, CASE WHEN a.loadoutId = l.id THEN true ELSE false END)
+      FROM Loadout l LEFT JOIN ActiveLoadout a ON a.id = l.shipId
+      WHERE l.shipId IN :shipIds ORDER BY l.createdAt, l.id
+      """)
+  List<ChoosableLoadoutDto> findChoosableOf(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
    * Lists a ship's loadouts.
    *
    * @param shipId the ship

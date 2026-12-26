@@ -125,6 +125,12 @@ public enum LiveSyncTopicClass {
    */
   MISSION("mission", true, "mission"),
 
+  /**
+   * The loadouts of a mission's ships, keyed by the mission's id; only its managers, registered
+   * participants and administrators may listen, until it ends (REQ-LOADOUT-048).
+   */
+  MISSION_LOADOUTS("mission-loadouts", true, "mission_loadouts"),
+
   /** Global Materialbörse room; the backend pokes {@code board} when a book-out changed offers. */
   MATERIALBOARD("materialboard", false, "materialboard"),
 
@@ -172,7 +178,7 @@ public enum LiveSyncTopicClass {
   private static final Set<String> SHIPS_SECTIONS = Set.of("ships");
   private static final Set<String> HANGAR_OWN_SECTIONS = Set.of("ships", "loadouts");
   private static final Set<String> BLUEPRINTS_OWN_SECTIONS = Set.of("list");
-  private static final Set<String> LOADOUTS_OWN_SECTIONS = Set.of("loadouts");
+  private static final Set<String> LOADOUTS_SECTIONS = Set.of("loadouts");
   private static final Set<String> MATERIALBOARD_SECTIONS = Set.of("board");
   private static final Set<String> CATALOGUE_ADMIN_SECTIONS =
       Set.of(
@@ -255,7 +261,7 @@ public enum LiveSyncTopicClass {
       case HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
-      case LOADOUTS_OWN -> LOADOUTS_OWN_SECTIONS;
+      case LOADOUTS_OWN, MISSION_LOADOUTS -> LOADOUTS_SECTIONS;
       case LOADOUT_SHARE -> Set.of("share");
       case LOADOUT_ADMIN -> Set.of("bans", "reports");
       case MISSION_TEMPLATES -> Set.of("list");
