@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
@@ -237,6 +238,25 @@ class P4kLoadoutValueImportTest {
     apply(first);
 
     assertThat(cargoGrid(CANNON).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void aFacilityWithAnUnreadableKind_isReported_andKeepsTheStoredGrid() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    apply(first);
+    ObjectNode second = P4kTestCatalogues.reducedTree();
+    grid(second, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kReducedRecords.row(second, "configurations.facilities", "ownerGuid", CANNON.toString())
+        .put("kind", 5);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> CANNON.equals(change.getGuid()))
+        .extracting(P4kImportChange::getFieldName, P4kImportChange::getNewValue)
+        .contains(tuple("cargoGrids.kind", "unreadable"));
+    assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
   }
 
   @Test

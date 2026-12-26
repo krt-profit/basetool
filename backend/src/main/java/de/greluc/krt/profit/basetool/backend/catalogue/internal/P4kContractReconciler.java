@@ -344,7 +344,7 @@ public class P4kContractReconciler {
    * @param context the run
    */
   void reconcile(@NotNull List<P4kContractDto> records, @NotNull P4kImportContext context) {
-    new P4kGuidRows<>(P4kKind.CONTRACT, contractRepository)
+    new P4kGuidRows<>(P4kKind.CONTRACT, DEBUG_NAME, contractRepository)
         .reconcile(
             records,
             GameContract::new,

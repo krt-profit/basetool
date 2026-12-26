@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
@@ -136,16 +137,46 @@ class P4kUnreadableKeyImportTest {
 
     assertReported(root, P4kKind.ITEM, P4kReducedRecords.ITEM_DEFINITIONS, GUID);
 
-    P4kItemValues after = P4kItemValues.of(shield);
-    assertThat(after)
-        .extracting(
-            P4kItemValues::type,
-            P4kItemValues::subType,
-            P4kItemValues::size,
-            P4kItemValues::gradeRaw,
-            P4kItemValues::mass)
-        .containsExactly(
-            before.type(), before.subType(), before.size(), before.gradeRaw(), before.mass());
+    assertThat(before.name()).isNotNull();
+    assertThat(P4kItemValues.of(shield)).isEqualTo(before);
+  }
+
+  @Test
+  void anItemsP4kAttributesStay_whenItsDefinitionDoesNotTellItsComponents() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final P4kItemValues before = P4kItemValues.of(shield);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.row(
+            root, P4kReducedRecords.ITEM_DEFINITIONS, GUID, P4kTestCatalogues.SHIELD.toString())
+        .remove("components");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(before.name()).isNotNull();
+    assertThat(P4kItemValues.of(shield)).isEqualTo(before);
+  }
+
+  @Test
+  void theRolesOfAWeaponsAmmunitionStay_whenASelectionDoesNotTellItsAction() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final List<WeaponAmmunitionRole> before = ammunitionRoles(smg);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.row(root, "projections.weaponProjectileAmmoSelections", OWNER, SMG.toString())
+        .remove("actionSourceValueOrdinal");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(before).isNotEmpty().doesNotContainNull();
+    assertThat(ammunitionRoles(smg)).isEqualTo(before);
+  }
+
+  @NotNull
+  private List<WeaponAmmunitionRole> ammunitionRoles(@NotNull GameItem item) {
+    return modeRepository.findByGameItemIdOrderByPosition(item.getId()).stream()
+        .map(GameItemWeaponMode::getAmmunitionRole)
+        .toList();
   }
 
   @Test

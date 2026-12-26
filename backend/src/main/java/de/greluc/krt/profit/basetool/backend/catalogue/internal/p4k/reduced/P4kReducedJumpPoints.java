@@ -63,18 +63,16 @@ final class P4kReducedJumpPoints {
       @Nullable String ownerGuid, @Nullable Integer ownerRecordIndex, @Nullable Integer ordinal) {
 
     /**
-     * Reads the component a row names.
+     * Reads the component an entry names.
      *
      * @param ownerGuid the GUID of its owner
-     * @param row the row
+     * @param entry the entry
      * @return the component
      */
     @NotNull
-    private static Component of(@Nullable String ownerGuid, @NotNull JsonNode row) {
+    private static Component of(@Nullable String ownerGuid, @NotNull P4kReducedEntry entry) {
       return new Component(
-          ownerGuid,
-          P4kReducedCells.integer(row.get("ownerRecordIndex")),
-          P4kReducedCells.integer(row.get("componentOrdinal")));
+          ownerGuid, entry.integer("ownerRecordIndex"), entry.integer("componentOrdinal"));
     }
   }
 
@@ -97,7 +95,7 @@ final class P4kReducedJumpPoints {
   void accept(@NotNull String path, @NotNull JsonNode row) {
     if (CONFIGURATIONS.equals(path)) {
       sizes.putIfAbsent(
-          Component.of(P4kReducedCells.text(row.get(OWNER_GUID)), row),
+          Component.of(P4kReducedCells.text(row.get(OWNER_GUID)), P4kReducedEntry.of(row)),
           P4kReducedCells.sourcedText(row.get("largestShipSizeCode")));
       return;
     }
@@ -105,24 +103,32 @@ final class P4kReducedJumpPoints {
     if (object == null) {
       return;
     }
-    JsonNode gate = row.get("gate");
-    List<Component> configurations = new ArrayList<>();
-    for (JsonNode entity : P4kReducedCells.list(P4kReducedCells.child(gate, "entities"))) {
-      String owner =
-          P4kReducedCells.text(
-              P4kReducedCells.child(P4kReducedCells.child(entity, "operatingEntity"), OWNER_GUID));
-      P4kReducedCells.list(P4kReducedCells.child(entity, "operatingConfigurations")).stream()
-          .map(configuration -> Component.of(owner, configuration))
-          .forEach(configurations::add);
-    }
+    P4kReducedEntry gate = P4kReducedEntry.of(row).in("gate");
+    List<Component> configurations =
+        gate.list("entities", P4kReducedJumpPoints::operated).stream()
+            .flatMap(List::stream)
+            .toList();
     gates
         .computeIfAbsent(object, _ -> new ArrayList<>())
         .add(
             new Gate(
                 configurations,
-                P4kReducedCells.unreadable(gate, "gate").isEmpty(),
-                P4kReducedCells.strictest(gate)
-                    .and(P4kReducedCells.origin(row.get("starmapRecordGuid")))));
+                gate.gap() != P4kGap.UNREADABLE
+                    && P4kReducedCells.unreadable(gate.cell(), "gate").isEmpty(),
+                gate.strictest().and(P4kReducedCells.origin(row.get("starmapRecordGuid")))));
+  }
+
+  /**
+   * Reads the configurations a gate entity operates.
+   *
+   * @param entity the entity
+   * @return their components
+   */
+  @NotNull
+  private static List<Component> operated(@NotNull P4kReducedEntry entity) {
+    String owner = entity.in("operatingEntity").text(OWNER_GUID);
+    return entity.list(
+        "operatingConfigurations", configuration -> Component.of(owner, configuration));
   }
 
   /**

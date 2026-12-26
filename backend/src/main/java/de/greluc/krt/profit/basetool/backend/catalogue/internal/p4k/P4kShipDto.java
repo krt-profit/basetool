@@ -85,7 +85,7 @@ import org.jetbrains.annotations.Nullable;
  *   <dt>{@code powerPools}
  *   <dd>the ship's power pools, or {@code null} when the catalogue lists none (REQ-P4K-119)
  *   <dt>{@code insurance}
- *   <dd>the insurance facts, or {@code null}
+ *   <dd>the insurance facts
  *   <dt>{@code fuel}
  *   <dd>the fuel capacity the import derives from the default loadout, {@link P4kShipFuel#UNSTATED}
  *       until it does
@@ -115,7 +115,7 @@ public record P4kShipDto(
     @NotNull P4kShipFreight freight,
     @NotNull P4kSourced<List<Double>> cargoContainerScu,
     @Nullable P4kComponentValue<ShipPowerPools> powerPools,
-    @Nullable P4kShipInsurance insurance,
+    @NotNull P4kShipInsurance insurance,
     @With @NotNull P4kShipFuel fuel)
     implements P4kRecord {
 

@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalised
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFreight;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -78,7 +79,7 @@ final class P4kTestShips {
         P4kShipFreight.UNSTATED,
         P4kSourced.absent(),
         null,
-        null,
+        P4kShipInsurance.NONE,
         P4kShipFuel.UNSTATED);
   }
 }

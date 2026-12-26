@@ -30,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
@@ -285,11 +284,10 @@ public class P4kItemReconciler {
             Map.entry("size", item.size()),
             Map.entry(ITEM_CLASS, item.itemClass()),
             Map.entry("mass", item.mass()))
-        .filter(cell -> cell.getValue().gap() == P4kGap.UNREADABLE)
-        .forEach(cell -> context.getReport().unreadable(P4kKind.ITEM, item, cell.getKey()));
-    if (P4kLocalisedText.isUnreadable(item.name())) {
-      context.getReport().unreadable(P4kKind.ITEM, item, P4kReportColumns.NAME);
-    }
+        .forEach(cell ->
+            context.getReport().ifUnreadable(P4kKind.ITEM, item, cell.getKey(), cell.getValue()));
+    context.getReport().ifUnreadable(P4kKind.ITEM, item, P4kReportColumns.NAME, item.name());
+    context.getReport().ifUnreadable(P4kKind.ITEM, item, "description_en", item.description());
   }
 
   /**
@@ -444,8 +442,9 @@ public class P4kItemReconciler {
 
   /**
    * Creates an unmatched item when the run's checkbox and the seeding rule allow it, else reports
-   * it unmatched; an item without a usable name is only counted. A preview keeps the unsaved row
-   * for the rest of its run, so it covers the later copies of the item as the saved one does.
+   * it unmatched; an item without a usable name is only counted, one whose name the catalogue
+   * cannot give reported as well. A preview keeps the unsaved row for the rest of its run, so it
+   * covers the later copies of the item as the saved one does.
    *
    * @param item the record
    * @param guid the record's GUID, or {@code null}
@@ -457,17 +456,28 @@ public class P4kItemReconciler {
       @Nullable UUID guid,
       @NotNull P4kSeeding seeding,
       @NotNull P4kImportContext context) {
-    if (P4kItemValues.usableName(item.nameEn()) == null) {
-      P4kSeeding.COUNT_ONLY.notCreated(P4kKind.ITEM, item, guid, context);
+    boolean named = P4kItemValues.usableName(item.nameEn()) != null;
+    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
+      (named ? seeding : P4kSeeding.COUNT_ONLY).notCreated(P4kKind.ITEM, item, guid, context);
       return;
     }
-    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
-      seeding.notCreated(P4kKind.ITEM, item, guid, context);
+    if (!named) {
+      context.getReport().ifUnreadable(P4kKind.ITEM, item, P4kReportColumns.NAME, item.name());
+      context.getReport().unmatched(P4kKind.ITEM, item);
+      return;
+    }
+    P4kItemValues values = values(item, context);
+    GameItem row = newRow(item, values);
+    if (!P4kNewRows.admit(P4kKind.ITEM, item, row, context)) {
+      context.getReport().unmatched(P4kKind.ITEM, item);
       return;
     }
     manufacturerReconciler.seed(item.manufacturerGuid().value(), context);
-    P4kItemValues values = values(item, context);
-    GameItem row = newRow(item, values);
+    P4kItemValues resolved =
+        values.withManufacturer(context.manufacturer(item.manufacturerGuid().value()));
+    row.setManufacturer(resolved.manufacturer());
+    row.setP4kManufacturer(resolved.manufacturer());
+    attest(row, item, resolved);
     context.stamp(P4kKind.ITEM, item, row, guid);
     context.itemRows().add(context.isApply() ? gameItemRepository.save(row) : row);
     context.getReport().added(P4kKind.ITEM, item);
@@ -477,8 +487,8 @@ public class P4kItemReconciler {
    * Builds the row of an item the run creates.
    *
    * @param item the record
-   * @param values the P4K's values of the led attributes
-   * @return the row, neither stamped nor saved
+   * @param values the P4K's values
+   * @return the row without its manufacturer, neither stamped nor saved
    */
   @NotNull
   private static GameItem newRow(@NotNull P4kItemDto item, @NotNull P4kItemValues values) {
@@ -494,7 +504,6 @@ public class P4kItemReconciler {
     row.setKind(GameItemKind.GENERIC);
     row.setSourceSystems(GameItemSourceSystem.P4K);
     row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
-    attest(row, item, values);
     return row;
   }
 }

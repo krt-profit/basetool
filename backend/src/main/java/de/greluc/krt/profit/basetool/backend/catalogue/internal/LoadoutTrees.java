@@ -247,7 +247,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * Reports what the import does not know about the ports of one loadout, whoever owns it, then
    * builds and, on an APPLY, queues its tree when it belongs to an owner the run knows; a repeated
    * owner keeps its first tree, and one that is not whole keeps the stored one and is reported
-   * once, with the first field that cannot be read.
+   * once, with the first field that cannot be used.
    *
    * @param loadout the loadout
    */
@@ -259,12 +259,12 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       return;
     }
     if (!loadout.isWhole()) {
-      keep(ownerId, loadout, loadout.unreadable().stream().findFirst().orElse(null));
+      keep(ownerId, loadout, loadout.unusable().getFirst());
       return;
     }
     Tree tree = new Tree(ownerId);
     tree.add(listOf(loadout.ports()), null);
-    if (tree.ports.stream().anyMatch(port -> !isStorable(port))) {
+    if (!tree.ports.stream().allMatch(P4kColumnLimits::isStorable)) {
       keep(ownerId, loadout, PORT_NAME);
       return;
     }
@@ -279,21 +279,13 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    *
    * @param ownerId the owner
    * @param loadout the loadout that is not stored
-   * @param field the field to report, {@code null} for ports that only lack one
+   * @param field the field to report
    */
-  private void keep(@NotNull UUID ownerId, @NotNull P4kLoadoutDto loadout, @Nullable String field) {
-    if (field != null) {
-      context.getReport().unreadable(kind, record(loadout.entityGuid()), field);
-    }
+  private void keep(@NotNull UUID ownerId, @NotNull P4kLoadoutDto loadout, @NotNull String field) {
+    context.getReport().unreadable(kind, record(loadout.entityGuid()), field);
     if (knownOwners.contains(ownerId)) {
       unread.add(ownerId);
     }
-  }
-
-  private static boolean isStorable(@NotNull LoadoutPortColumns port) {
-    P4kColumnLimits limits = P4kColumnLimits.of(port.getClass());
-    return limits.holds("name", port.getName())
-        && limits.holds("display_name_key", port.getDisplayNameKey());
   }
 
   /**

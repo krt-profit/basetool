@@ -20,15 +20,18 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDraft;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -50,7 +53,8 @@ final class P4kReducedTexts {
   private final Map<String, P4kLocalisedText> byId = new HashMap<>();
 
   /**
-   * Adds one row of a text table; a repeated id keeps its first row.
+   * Adds one row of a text table; a repeated id keeps its first row. A row with a part nobody can
+   * read holds a text the catalogue cannot give.
    *
    * @param row the row
    */
@@ -59,14 +63,15 @@ final class P4kReducedTexts {
     if (id == null) {
       return;
     }
-    JsonNode translations = P4kReducedCells.value(row.get("translations"));
-    byId.putIfAbsent(
-        id,
+    P4kReducedEntry entry = P4kReducedEntry.of(row);
+    P4kReducedEntry translations = entry.in("translations");
+    P4kLocalisedText text =
         new P4kLocalisedText(
-            P4kReducedCells.text(row.get("key")),
+            entry.text("key"),
             display(translations, EN),
             display(translations, DE),
-            P4kReducedCells.strictest(row)));
+            entry.strictest());
+    byId.putIfAbsent(id, entry.gap() == P4kGap.UNREADABLE ? P4kLocalisedText.unreadable() : text);
   }
 
   /**
@@ -97,18 +102,35 @@ final class P4kReducedTexts {
    * Gives up a list with an entry that names a text the catalogue cannot give.
    *
    * @param list the list, its texts resolved
-   * @param textsOf lists the texts of an entry, {@code null} for one it does not name
+   * @param texts reads each text of an entry, by its record component
    * @param <T> the entry type
-   * @return the list; {@link P4kGap#UNREADABLE} when {@link #resolve} could not give a text
+   * @return the list; a draft of it with the gap {@link P4kGap#UNREADABLE} when {@link #resolve}
+   *     could not give a text
    */
   @NotNull
   static <T> P4kSourced<List<T>> whole(
       @NotNull P4kSourced<List<T>> list,
-      @NotNull Function<T, Stream<@Nullable P4kLocalisedText>> textsOf) {
-    return list.map(entries ->
-        entries.stream().flatMap(textsOf).anyMatch(P4kLocalisedText::isUnreadable)
-            ? null
-            : entries);
+      @NotNull Map<String, Function<T, @Nullable P4kLocalisedText>> texts) {
+    List<T> entries = Objects.requireNonNullElse(list.readable(), List.of());
+    Set<String> holes = new HashSet<>();
+    for (int index = 0; index < entries.size(); index++) {
+      T entry = entries.get(index);
+      String place = "[" + index + "].";
+      texts.forEach((component, text) -> {
+        if (entry != null && P4kLocalisedText.isUnreadable(text.apply(entry))) {
+          holes.add(place + component);
+        }
+      });
+    }
+    if (holes.isEmpty()) {
+      return list;
+    }
+    P4kDraft<List<T>> draft = list.draft();
+    if (draft != null) {
+      holes.addAll(draft.holes());
+    }
+    P4kValueOrigin origin = draft == null ? list.origin() : draft.origin();
+    return P4kSourced.partly(new P4kDraft<>(entries, origin, holes), P4kGap.UNREADABLE);
   }
 
   /**
@@ -129,9 +151,8 @@ final class P4kReducedTexts {
    * @return the display text, or {@code null} when absent or empty
    */
   @Nullable
-  private static String display(@NotNull JsonNode translations, @NotNull String language) {
-    String text =
-        P4kReducedCells.text(P4kReducedCells.field(translations, language).get("displayText"));
+  private static String display(@NotNull P4kReducedEntry translations, @NotNull String language) {
+    String text = translations.in(language).text("displayText");
     return text == null || text.isEmpty() ? null : text;
   }
 }

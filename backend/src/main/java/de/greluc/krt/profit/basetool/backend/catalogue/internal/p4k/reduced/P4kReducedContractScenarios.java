@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractS
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractScenarioDto.Tier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -86,7 +87,9 @@ final class P4kReducedContractScenarios {
         P4kReducedCells.text(row.get("recordPath")),
         P4kReducedCells.identityOrigin(row),
         P4kReducedEntry.readList(
-            row.get("factionRewardTiers"), P4kReducedContractScenarios::factionTiers));
+            row.get("factionRewardTiers"),
+            Map.of("faction", "factionGuid", "factionReputation", "factionReputationGuid"),
+            P4kReducedContractScenarios::factionTiers));
   }
 
   /**

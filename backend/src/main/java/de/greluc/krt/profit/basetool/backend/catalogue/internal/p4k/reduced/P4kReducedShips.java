@@ -20,15 +20,18 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFreight;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
@@ -93,13 +96,7 @@ final class P4kReducedShips {
     if (BASE_FACTS.equals(path)) {
       String guid = P4kReducedCells.text(row.get("shipGuid"));
       if (guid != null && !cargo.containsKey(guid)) {
-        JsonNode facts = P4kReducedCells.field(row, "cargo");
-        cargo.put(
-            guid,
-            new Cargo(
-                P4kReducedCells.sourcedNumber(facts.get("scu")),
-                P4kReducedCells.bool(facts.get("scuComplete")),
-                freight(facts.path("freight"))));
+        cargo.put(guid, cargo(row.get("cargo")));
       }
       return;
     }
@@ -156,17 +153,55 @@ final class P4kReducedShips {
   }
 
   /**
-   * Reads the freight capacity, plain values that share one marker.
+   * Reads the cargo facts of a ship.
    *
-   * @param freight the {@code freight} object, a missing node when the row has none
-   * @return the capacity, unstated while its total is incomplete
+   * @param cargo the {@code cargo} object, or {@code null}
+   * @return the facts; the capacity is as unreadable as whether it is complete
    */
   @NotNull
-  private static P4kShipFreight freight(@NotNull JsonNode freight) {
-    P4kValueOrigin origin = P4kReducedCells.markedOrigin(freight);
-    Boolean complete = P4kReducedCells.bool(freight.get("complete"));
-    Double scu = Boolean.TRUE.equals(complete) ? P4kReducedCells.number(freight.get("scu")) : null;
-    return new P4kShipFreight(P4kSourced.of(scu, origin), P4kSourced.of(complete, origin));
+  private static Cargo cargo(@Nullable JsonNode cargo) {
+    P4kSourced<Boolean> complete =
+        P4kReducedCells.sourcedIn(cargo, "scuComplete", P4kReducedCells::sourcedBool);
+    return new Cargo(
+        complete.gap() == P4kGap.UNREADABLE
+            ? P4kSourced.missing(P4kGap.UNREADABLE)
+            : P4kReducedCells.sourcedIn(cargo, "scu", P4kReducedCells::sourcedNumber),
+        complete.value(),
+        freight(cargo));
+  }
+
+  /**
+   * Reads the freight capacity, plain values that share one marker.
+   *
+   * @param cargo the {@code cargo} object, or {@code null}
+   * @return the capacity, unstated while its total is incomplete and as missing as the statement
+   *     whether it is
+   */
+  @NotNull
+  private static P4kShipFreight freight(@Nullable JsonNode cargo) {
+    P4kSourced<Boolean> complete = freightValue(cargo, "complete", P4kReducedCells::sourcedBool);
+    P4kSourced<Double> scu = P4kSourced.absent();
+    if (complete.value() == null) {
+      scu = P4kSourced.missing(Objects.requireNonNullElse(complete.gap(), P4kGap.UNSTATED));
+    } else if (complete.value()) {
+      scu = freightValue(cargo, "scu", P4kReducedCells::sourcedNumber);
+    }
+    return new P4kShipFreight(scu, complete);
+  }
+
+  @NotNull
+  private static <T> P4kSourced<T> freightValue(
+      @Nullable JsonNode cargo,
+      @NotNull String name,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return P4kReducedCells.sourcedIn(
+        cargo,
+        "freight",
+        freight ->
+            P4kReducedCells.sourcedIn(
+                freight,
+                name,
+                value -> P4kReducedCells.withOriginOf(reader.apply(value), freight)));
   }
 
   /**
@@ -208,23 +243,31 @@ final class P4kReducedShips {
    * Reads the insurance cell of a ship.
    *
    * @param node the cell, or {@code null}
-   * @return the insurance with the strictest origin of its cells, or {@code null} when the ship
-   *     states none
+   * @return the facts, each with the strictest origin of the insurance's cells; the gap of a
+   *     container that holds no object is that of its facts
    */
-  @Nullable
+  @NotNull
   private static P4kShipInsurance insurance(@Nullable JsonNode node) {
-    JsonNode insurance = P4kReducedCells.value(node);
-    if (!insurance.isObject()) {
-      return null;
-    }
-    JsonNode params = P4kReducedCells.field(insurance, "shipInsuranceParams");
-    String entityClassName = P4kReducedCells.text(params.get("shipEntityClassName"));
+    P4kValueOrigin origin = P4kReducedCells.strictest(node);
     return new P4kShipInsurance(
-        P4kReducedCells.bool(insurance.get("restoreOnClaim")),
-        entityClassName == null || entityClassName.isEmpty() ? null : entityClassName,
-        P4kReducedCells.number(params.get("baseWaitTimeMinutes")),
-        P4kReducedCells.number(params.get("mandatoryWaitTimeMinutes")),
-        P4kReducedCells.whole(params.get("expediteFee")),
-        P4kReducedCells.strictest(node));
+        P4kReducedCells.sourcedIn(node, "restoreOnClaim", P4kReducedCells::sourcedBool).and(origin),
+        insuranceParameter(node, "shipEntityClassName", P4kReducedCells::sourcedText)
+            .resolve(StringNormalization::blankToNull)
+            .and(origin),
+        insuranceParameter(node, "baseWaitTimeMinutes", P4kReducedCells::sourcedNumber).and(origin),
+        insuranceParameter(node, "mandatoryWaitTimeMinutes", P4kReducedCells::sourcedNumber)
+            .and(origin),
+        insuranceParameter(node, "expediteFee", P4kReducedCells::sourcedWhole).and(origin));
+  }
+
+  @NotNull
+  private static <T> P4kSourced<T> insuranceParameter(
+      @Nullable JsonNode insurance,
+      @NotNull String name,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return P4kReducedCells.sourcedIn(
+        insurance,
+        "shipInsuranceParams",
+        params -> P4kReducedCells.sourcedIn(params, name, reader));
   }
 }

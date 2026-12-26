@@ -359,12 +359,21 @@ final class P4kReducedBlueprints {
    */
   @NotNull
   private static P4kDismantleProcessDto process(@NotNull JsonNode row) {
-    JsonNode data =
-        P4kReducedCells.field(P4kReducedCells.value(row.get(BLUEPRINT)), "processSpecificData");
     return new P4kDismantleProcessDto(
         P4kReducedCells.text(row.get(GUID)),
-        P4kReducedCells.sourcedNumber(data.get("efficiency")),
-        P4kReducedCells.sourcedInteger(data.get("timeSeconds")));
+        processValue(row, "efficiency", P4kReducedCells::sourcedNumber),
+        processValue(row, "timeSeconds", P4kReducedCells::sourcedInteger));
+  }
+
+  @NotNull
+  private static <T> P4kSourced<T> processValue(
+      @NotNull JsonNode row,
+      @NotNull String name,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return P4kReducedCells.sourcedIn(
+        row.get(BLUEPRINT),
+        "processSpecificData",
+        data -> P4kReducedCells.sourcedIn(data, name, reader));
   }
 
   /**

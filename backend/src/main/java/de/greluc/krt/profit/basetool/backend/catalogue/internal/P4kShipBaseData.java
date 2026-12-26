@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipPowerPools;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -77,10 +76,6 @@ class P4kShipBaseData {
   /** The {@code external_sync_report} aggregate of a ship disagreement. */
   private static final String AGGREGATE = "ship_type";
 
-  /** The insurance of a record that states none: no fact, so every stored fact is kept. */
-  private static final P4kShipInsurance NO_INSURANCE =
-      new P4kShipInsurance(null, null, null, null, null, P4kValueOrigin.ENCRYPTED);
-
   private final SyncReportService syncReportService;
 
   /** Takes one led column; a method reference to a generic method implements it. */
@@ -107,7 +102,8 @@ class P4kShipBaseData {
 
   /**
    * Writes the led columns of a matched ship, logging each change, lowers a minimum crew above the
-   * crew size to it, and reports a cargo value it keeps and a name it cannot take.
+   * crew size to it, and reports a cargo value it keeps, a name it cannot take and what the
+   * catalogue cannot read.
    *
    * @param row the matched ship
    * @param ship the record
@@ -139,11 +135,8 @@ class P4kShipBaseData {
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();
     }
-    P4kSourced<BigDecimal> stated = cargo(ship);
-    if (stated.gap() == P4kGap.UNREADABLE) {
-      context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
-    }
-    BigDecimal cargo = stated.value();
+    reportOutsideFacts(ship, context);
+    BigDecimal cargo = cargo(ship).value();
     if (cargo == null) {
       return;
     }
@@ -178,9 +171,22 @@ class P4kShipBaseData {
    */
   void reportUnreadable(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     facts(new ShipType(), ship, new Unreadable(ship, context));
-    if (cargo(ship).gap() == P4kGap.UNREADABLE) {
-      context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
-    }
+    reportOutsideFacts(ship, context);
+  }
+
+  /**
+   * Reports the texts and the cargo total of a ship, which are no led facts, when the catalogue
+   * cannot read them.
+   *
+   * @param ship the record
+   * @param context the run
+   */
+  private static void reportOutsideFacts(
+      @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    report.ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
+    report.ifUnreadable(P4kKind.SHIP, ship, "description_en", ship.description());
+    report.ifUnreadable(P4kKind.SHIP, ship, SCU, cargo(ship));
   }
 
   /**
@@ -463,8 +469,7 @@ class P4kShipBaseData {
         fuel.quantumScu(),
         row::setFuelQuantum,
         String::valueOf);
-    P4kShipInsurance insurance = ship.insurance();
-    insuranceFacts(row, insurance == null ? NO_INSURANCE : insurance, sink);
+    insuranceFacts(row, ship.insurance(), sink);
   }
 
   /**
@@ -511,40 +516,39 @@ class P4kShipBaseData {
    * Hands the insurance fact columns to a sink.
    *
    * @param row the ship
-   * @param insurance the record's insurance, {@link #NO_INSURANCE} when it states none
+   * @param insurance the record's insurance
    * @param sink takes one column
    */
   private static void insuranceFacts(
       @NotNull ShipType row, @NotNull P4kShipInsurance insurance, @NotNull Sink sink) {
-    P4kValueOrigin origin = insurance.origin();
     sink.put(
         "insurance_restore_on_claim",
         row.getInsuranceRestoreOnClaim(),
-        P4kSourced.of(insurance.restoreOnClaim(), origin),
+        insurance.restoreOnClaim(),
         row::setInsuranceRestoreOnClaim,
         String::valueOf);
     sink.put(
         "insurance_ship_class_name",
         row.getInsuranceShipClassName(),
-        P4kSourced.of(StringNormalization.blankToNull(insurance.shipEntityClassName()), origin),
+        insurance.shipEntityClassName(),
         row::setInsuranceShipClassName,
         Function.identity());
     sink.put(
         "insurance_claim_minutes",
         row.getInsuranceClaimMinutes(),
-        P4kSourced.of(insurance.baseWaitTimeMinutes(), origin),
+        insurance.baseWaitTimeMinutes(),
         row::setInsuranceClaimMinutes,
         String::valueOf);
     sink.put(
         "insurance_mandatory_claim_minutes",
         row.getInsuranceMandatoryClaimMinutes(),
-        P4kSourced.of(insurance.mandatoryWaitTimeMinutes(), origin),
+        insurance.mandatoryWaitTimeMinutes(),
         row::setInsuranceMandatoryClaimMinutes,
         String::valueOf);
     sink.put(
         "insurance_expedite_fee",
         row.getInsuranceExpediteFee(),
-        P4kSourced.of(insurance.expediteFee(), origin),
+        insurance.expediteFee(),
         row::setInsuranceExpediteFee,
         String::valueOf);
   }

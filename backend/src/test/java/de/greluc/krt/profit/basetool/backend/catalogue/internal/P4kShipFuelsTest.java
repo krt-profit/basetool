@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -184,6 +185,32 @@ class P4kShipFuelsTest {
   }
 
   @Test
+  void aPortWithoutATypeName_admitsNoTank_andEndsNothing() {
+    P4kLoadoutPortDto port = port(UNLISTED, "WeaponGun");
+    P4kLoadoutPortDto untyped =
+        new P4kLoadoutPortDto(
+            port.name(),
+            null,
+            null,
+            null,
+            Arrays.asList(null, new P4kPortTypeDto(null, null)),
+            null,
+            null,
+            P4kSourced.absent(),
+            null,
+            null,
+            null,
+            port.itemGuid(),
+            null,
+            List.of(),
+            P4kValueOrigin.UNENCRYPTED);
+
+    P4kShipFuel fuel = fuelOf(complete(), port(HYDROGEN, "FuelTank"), untyped);
+
+    assertThat(fuel.hydrogenScu().value()).isEqualTo(0.8);
+  }
+
+  @Test
   void aTankWhoseCapacityIsUnreadable_leavesTheShipsFuelUnstated() {
     assertThat(fuelOf(complete(), port(HYDROGEN, "FuelTank"), port(SEALED, "QuantumFuelTank")))
         .isEqualTo(P4kShipFuel.UNSTATED);
@@ -209,7 +236,6 @@ class P4kShipFuelsTest {
             P4kLoadoutDto.SHIP,
             null,
             List.of(port(HYDROGEN, "FuelTank")),
-            P4kGap.UNREADABLE,
             List.of("ports.types"));
 
     P4kCatalogue fuelled =
@@ -283,7 +309,6 @@ class P4kShipFuelsTest {
                         "item",
                         null,
                         List.of(port(HYDROGEN, "FuelTank")),
-                        null,
                         List.of())));
 
     assertThat(fuelled.ships().getFirst().fuel()).isEqualTo(P4kShipFuel.UNSTATED);
@@ -315,7 +340,7 @@ class P4kShipFuelsTest {
     return action ->
         action.accept(
             new P4kLoadoutDto(
-                SHIP.toString(), P4kLoadoutDto.SHIP, null, List.of(ports), null, List.of()));
+                SHIP.toString(), P4kLoadoutDto.SHIP, null, List.of(ports), List.of()));
   }
 
   /**
@@ -416,7 +441,7 @@ class P4kShipFuelsTest {
         null,
         null,
         capacity,
-        null,
+        P4kSourced.missing(P4kGap.UNKNOWN),
         null,
         null,
         null,

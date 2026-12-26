@@ -42,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
  */
 @Embeddable
 public record GameContractStandingRequirement(
-    @Column(name = "level") @Nullable String level,
+    @Column(name = "level", length = 32) @Nullable String level,
     @Column(name = "exclude") @Nullable Boolean exclude,
     @Column(name = "include_prerequisite_when_sharing") @Nullable
         Boolean includePrerequisiteWhenSharing,
