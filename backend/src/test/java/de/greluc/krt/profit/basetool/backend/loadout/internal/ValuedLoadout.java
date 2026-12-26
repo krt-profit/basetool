@@ -48,6 +48,9 @@ public record ValuedLoadout(
   /** The Build the values are read from. */
   public static final String BUILD = "4.4.0-live.1";
 
+  /** The formula version the values are calculated with. */
+  public static final int FORMULA_VERSION = LoadoutCalculator.FORMULA_VERSION;
+
   /** The alpha damage of the default parts. */
   public static final double ALPHA = 24.0;
 
@@ -111,8 +114,7 @@ public record ValuedLoadout(
    */
   @NotNull
   ReportedValue alpha() {
-    return new ReportedValue(
-        parts.type.getId(), LoadoutValueKind.ALPHA, BUILD, LoadoutCalculator.FORMULA_VERSION);
+    return new ReportedValue(parts.type.getId(), LoadoutValueKind.ALPHA, BUILD, FORMULA_VERSION);
   }
 
   /**

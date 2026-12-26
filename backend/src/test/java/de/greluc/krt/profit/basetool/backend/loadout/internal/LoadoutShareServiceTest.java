@@ -63,6 +63,7 @@ class LoadoutShareServiceTest {
   @Autowired private LoadoutService loadouts;
   @Autowired private ShipLoadoutEffects effects;
   @Autowired private LoadoutUserErasure erasure;
+  @Autowired private SharedLoadoutOwner sharedLoadouts;
   @Autowired private ShareLookup lookup;
   @Autowired private ShareCodes shareCodes;
   @Autowired private SharingBans bans;
@@ -256,6 +257,22 @@ class LoadoutShareServiceTest {
     entityManager.flush();
     entityManager.clear();
     assertThat(entityManager.find(Ship.class, ship.getId()).getName()).isEqualTo("Written later");
+  }
+
+  @Test
+  void endingAnOwnersShares_keepsTheChangeOfARowTheCallerReadBefore() {
+    LoadoutShareDto share = service.share(member.getId(), escort.id());
+    entityManager.flush();
+    entityManager.clear();
+    User account = entityManager.find(User.class, member.getId());
+
+    assertThat(sharedLoadouts.endSharesOf(member.getId())).isEqualTo(1);
+    account.setRank(7);
+
+    entityManager.flush();
+    entityManager.clear();
+    assertUnknown(share);
+    assertThat(entityManager.find(User.class, member.getId()).getRank()).isEqualTo(7);
   }
 
   private LoadoutDto create(String name) {

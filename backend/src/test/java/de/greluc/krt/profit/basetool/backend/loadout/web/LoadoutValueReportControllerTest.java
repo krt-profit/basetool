@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ValuedLoadout;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +57,7 @@ class LoadoutValueReportControllerTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private EntityManager entityManager;
 
   private MockMvc mockMvc;
   private ValuedLoadout loadouts;
@@ -88,6 +90,7 @@ class LoadoutValueReportControllerTest {
     asAdmin(json(post(REPORTED + "/close"), closing(1))).andExpect(status().isNoContent());
     asAdmin(json(post(REPORTED + "/close"), closing(1))).andExpect(status().isNotFound());
 
+    entityManager.flush();
     assertThat(
             jdbc.queryForList(
                 "SELECT * FROM audit_event WHERE event_type = 'LOADOUT_REPORTS_CLOSED'"
@@ -129,15 +132,19 @@ class LoadoutValueReportControllerTest {
         .param("shipTypeId", loadouts.type().getId().toString())
         .param("value", "ALPHA")
         .param("buildVersion", ValuedLoadout.BUILD)
-        .param("formulaVersion", "2");
+        .param("formulaVersion", Integer.toString(ValuedLoadout.FORMULA_VERSION));
   }
 
   private String closing(int openReports) {
     return """
     {"reported": {"shipTypeId": "%s", "value": "ALPHA", "buildVersion": "%s",
-     "formulaVersion": 2}, "outcome": "REJECTED", "openReports": %d}
+     "formulaVersion": %d}, "outcome": "REJECTED", "openReports": %d}
     """
-        .formatted(loadouts.type().getId(), ValuedLoadout.BUILD, openReports);
+        .formatted(
+            loadouts.type().getId(),
+            ValuedLoadout.BUILD,
+            ValuedLoadout.FORMULA_VERSION,
+            openReports);
   }
 
   private ResultActions report(String extra) throws Exception {

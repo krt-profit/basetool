@@ -137,12 +137,13 @@ final class LoadoutLimitChecks {
    * Refuses the text of a report out of its bounds.
    *
    * @param text the stripped text, or {@code null} for none
-   * @throws LoadoutReportRefusedException when it is too long or holds a control character but line
-   *     breaks and tabs
+   * @throws LoadoutReportRefusedException when it is too long, or holds a control character but
+   *     line breaks and tabs or one that reorders the text around it
    */
   static void requireReportText(@Nullable String text) {
     if (text != null
-        && !isText(text, LoadoutShareReportRequest.MAX_TEXT, LoadoutLimitChecks::isLayout)) {
+        && (!isText(text, LoadoutShareReportRequest.MAX_TEXT, LoadoutLimitChecks::isLayout)
+            || REORDERING.matcher(text).find())) {
       throw new LoadoutReportRefusedException(
           LoadoutReportProblemCode.LOADOUT_REPORT_TEXT_NOT_ALLOWED);
     }

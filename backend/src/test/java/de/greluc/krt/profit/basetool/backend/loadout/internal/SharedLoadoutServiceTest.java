@@ -90,6 +90,9 @@ class SharedLoadoutServiceTest {
           "shipName",
           "owner");
 
+  private static final List<SlotAssignmentDto> OWN_GROUP =
+      List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP));
+
   @Autowired private SharedLoadoutService service;
   @Autowired private LoadoutShareService sharing;
   @Autowired private LoadoutService loadouts;
@@ -110,6 +113,7 @@ class SharedLoadoutServiceTest {
   private UUID ship;
   private UUID loadout;
   private String code;
+  private UUID shieldBlueprint;
 
   @BeforeEach
   void seed() {
@@ -125,7 +129,14 @@ class SharedLoadoutServiceTest {
                 new LoadoutCreateRequest("Escort", "https://www.erkul.games/loadout/geheim"))
             .id();
     code = sharing.share(member.getId(), loadout).code();
-    new RecipeFixtures(context).recipe(parts.otherShield, 1, null);
+    shieldBlueprint =
+        new RecipeFixtures(context)
+            .recipe(
+                parts.otherShield,
+                1,
+                null,
+                BlueprintStatProperty.SHIELD_MAX_HEALTH.getPropertyKey())
+            .getP4kUuid();
   }
 
   @Test
@@ -212,9 +223,6 @@ class SharedLoadoutServiceTest {
   void anOwnLoadoutOfTheType_isTheBasis_withoutItsQuality_atTheAssignmentOnView() {
     new PartValueFixtures(entityManager)
         .stat(parts.otherShield, BlueprintStatProperty.SHIELD_MAX_HEALTH, 5000.0);
-    new RecipeFixtures(context)
-        .recipe(
-            parts.otherShield, 1, null, BlueprintStatProperty.SHIELD_MAX_HEALTH.getPropertyKey());
     entityManager.flush();
     save(0, entry(SHIELD, null));
     User other = hangar.user("reader");
@@ -226,8 +234,9 @@ class SharedLoadoutServiceTest {
                 SHIELD,
                 parts.otherShield,
                 Acquisition.CRAFTED,
-                null,
-                List.of(RecipeFixtures.quality(0, 1000))));
+                shieldBlueprint,
+                List.of(RecipeFixtures.quality(0, 1000))),
+            OWN_GROUP);
     entityManager.clear();
 
     SharedLoadoutDto shared = service.read(code, other.getId(), false, own);
@@ -247,12 +256,13 @@ class SharedLoadoutServiceTest {
   @Test
   void aLoadoutOfAnotherMemberOrType_isNoBasis_likeAnUnknownOne() {
     User other = hangar.user("reader");
-    UUID foreign = stored(hangar.user("stranger"), parts.type, entry(SHIELD, null));
+    UUID foreign = stored(hangar.user("stranger"), parts.type, entry(SHIELD, null), OWN_GROUP);
     UUID otherType =
         stored(
             other,
             LoadoutFixtures.of(context).withPorts(hangar.shipType("Other type", true)),
-            entry(SHIELD, null));
+            entry("hardpoint_shield", null),
+            List.of());
 
     for (UUID none : List.of(foreign, otherType, loadout, UUID.randomUUID())) {
       SharedLoadoutDto shared = service.read(code, other.getId(), false, none);
@@ -386,7 +396,10 @@ class SharedLoadoutServiceTest {
   }
 
   private @NotNull UUID stored(
-      @NotNull User owner, @NotNull ShipType type, @NotNull SlotEntryRequest entry) {
+      @NotNull User owner,
+      @NotNull ShipType type,
+      @NotNull SlotEntryRequest entry,
+      @NotNull List<SlotAssignmentDto> assignments) {
     UUID stored =
         loadouts
             .create(
@@ -395,13 +408,7 @@ class SharedLoadoutServiceTest {
                 new LoadoutCreateRequest("Own", null))
             .id();
     equipment.save(
-        owner.getId(),
-        stored,
-        new LoadoutEquipmentRequest(
-            0L,
-            List.of(entry),
-            null,
-            List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP))));
+        owner.getId(), stored, new LoadoutEquipmentRequest(0L, List.of(entry), null, assignments));
     return stored;
   }
 

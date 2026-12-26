@@ -1018,6 +1018,8 @@ is never used again.
 
 „Melden" stands on the share page, with an optional sentence of at most 500 characters.
 
+- The sentence has no control character but line breaks and tabs, and none that turns the reading
+  direction.
 - A report stores the name as it was at that moment, the ship type, the owner and the reporter. A
   member has at most one open report per share. The number per hour is limited, together with the
   reports of REQ-LCALC-009.

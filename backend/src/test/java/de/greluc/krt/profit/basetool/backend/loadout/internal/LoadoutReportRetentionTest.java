@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -46,7 +47,9 @@ class LoadoutReportRetentionTest {
 
   @Autowired private LoadoutReportRetentionService service;
   @Autowired private LoadoutShareReportRepository reports;
+  @Autowired private LoadoutValueReportRepository values;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private EntityManager entityManager;
   @Autowired private ApplicationContext context;
 
   @Test
@@ -54,6 +57,8 @@ class LoadoutReportRetentionTest {
     ReportableShare share = ReportableShare.of(context);
     UUID old = closed(share, 91);
     UUID young = closed(share, 89);
+    UUID oldValue = closedValue(share, 91);
+    UUID youngValue = closedValue(share, 89);
     share.report(share.member("open"), null);
     jdbc.update(
         "UPDATE loadout_share_report SET reported_at = ? WHERE closed_at IS NULL",
@@ -69,8 +74,10 @@ class LoadoutReportRetentionTest {
 
     assertThat(exists(old)).isFalse();
     assertThat(exists(young)).isTrue();
+    assertThat(values.existsById(oldValue)).isFalse();
+    assertThat(values.existsById(youngValue)).isTrue();
     assertThat(reports.countByLoadoutIdAndClosedAtIsNull(share.loadout())).isEqualTo(1);
-    assertThat(cleanups()).containsExactly("reports=1");
+    assertThat(cleanups()).containsExactly("reports=2");
 
     assertThat(service.deleteClosedBefore(NOW.minus(MAX_AGE))).isZero();
     assertThat(cleanups()).hasSize(1);
@@ -92,6 +99,24 @@ class LoadoutReportRetentionTest {
     return id;
   }
 
+  private UUID closedValue(ReportableShare share, int daysAgo) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO loadout_value_report
+            (id, ship_type_id, ship_type_name, value_kind, build_version, formula_version,
+             calculated, shown, setup, reporter_id, reported_at, closed_at, outcome)
+        VALUES (?, ?, 'Gladius', 'ALPHA', '4.4.0-live.1', 1, 24, 30,
+                '{"parts": [], "assignments": {}}', ?, ?, ?, 'REJECTED')
+        """,
+        id,
+        UUID.randomUUID(),
+        share.owner().getId(),
+        NOW.minus(Duration.ofDays(daysAgo + 1L)).atOffset(ZoneOffset.UTC),
+        NOW.minus(Duration.ofDays(daysAgo)).atOffset(ZoneOffset.UTC));
+    return id;
+  }
+
   private boolean exists(UUID id) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
@@ -99,6 +124,7 @@ class LoadoutReportRetentionTest {
   }
 
   private List<String> cleanups() {
+    entityManager.flush();
     return jdbc.queryForList(
         "SELECT details FROM audit_event WHERE event_type = 'LOADOUT_REPORT_CLEANUP_FINISHED'",
         String.class);

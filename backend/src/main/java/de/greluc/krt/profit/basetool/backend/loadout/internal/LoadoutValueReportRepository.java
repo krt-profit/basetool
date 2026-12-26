@@ -141,13 +141,15 @@ public interface LoadoutValueReportRepository extends JpaRepository<LoadoutValue
   int deleteClosedBefore(@Param("cutoff") Instant cutoff);
 
   /**
-   * Deletes the reports a member made.
+   * Deletes the reports a member made. The persistence context stays, so reports it holds are
+   * stale.
    *
    * @param reporterId the member
+   * @return the reports deleted
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Modifying(flushAutomatically = true)
   @Query("DELETE FROM LoadoutValueReport r WHERE r.reporterId = :reporterId")
-  void deleteBy(@Param("reporterId") UUID reporterId);
+  int deleteBy(@Param("reporterId") UUID reporterId);
 
   /**
    * Counts the open reports.

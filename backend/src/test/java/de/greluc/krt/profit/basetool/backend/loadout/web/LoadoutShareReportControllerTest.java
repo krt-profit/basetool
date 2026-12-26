@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -73,6 +74,7 @@ class LoadoutShareReportControllerTest {
   @Autowired private WebApplicationContext context;
   @Autowired private ShareCodes shareCodes;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
 
   private MockMvc mockMvc;
@@ -214,6 +216,7 @@ class LoadoutShareReportControllerTest {
   }
 
   private List<Map<String, Object>> audits(String type) {
+    entityManager.flush();
     return jdbc.queryForList(
         "SELECT * FROM audit_event WHERE event_type = ? AND subject_id = ?", type, loadout.id());
   }

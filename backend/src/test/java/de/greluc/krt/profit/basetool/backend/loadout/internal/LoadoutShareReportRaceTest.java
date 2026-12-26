@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
@@ -48,7 +49,7 @@ class LoadoutShareReportRaceTest {
   private static final int TIMEOUT_SECONDS = 30;
 
   @Autowired private LoadoutShareReportService service;
-  @Autowired private LoadoutService loadouts;
+  @Autowired private LoadoutCommands loadouts;
   @Autowired private LoadoutShareService sharing;
   @Autowired private PlatformTransactionManager transactions;
   @Autowired private ApplicationContext context;

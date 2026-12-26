@@ -169,30 +169,34 @@ public interface LoadoutShareReportRepository extends Repository<LoadoutShareRep
   int deleteClosedBefore(@Param("cutoff") Instant cutoff);
 
   /**
-   * Deletes the reports about a member's loadouts and the closed ones the member made.
+   * Deletes the reports about a member's loadouts and the closed ones the member made. The
+   * persistence context stays, so reports it holds are stale.
    *
    * @param userId the member
+   * @return the reports deleted
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Modifying(flushAutomatically = true)
   @Query(
       """
       DELETE FROM LoadoutShareReport r
       WHERE r.ownerId = :userId OR (r.reporterId = :userId AND r.closedAt IS NOT NULL)
       """)
-  void deleteAboutAndClosedBy(@Param("userId") UUID userId);
+  int deleteAboutAndClosedBy(@Param("userId") UUID userId);
 
   /**
-   * Takes the reporter and the text from the reports a member made.
+   * Takes the reporter and the text from the reports a member made. The persistence context stays,
+   * so reports it holds are stale.
    *
    * @param userId the member
+   * @return the reports changed
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Modifying(flushAutomatically = true)
   @Query(
       """
       UPDATE LoadoutShareReport r SET r.reporterId = NULL, r.text = NULL
       WHERE r.reporterId = :userId
       """)
-  void anonymizeBy(@Param("userId") UUID userId);
+  int anonymizeBy(@Param("userId") UUID userId);
 
   /**
    * Counts the open reports.
