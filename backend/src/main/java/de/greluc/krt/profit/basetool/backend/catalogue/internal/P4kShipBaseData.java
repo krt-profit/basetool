@@ -102,7 +102,8 @@ class P4kShipBaseData {
 
   /**
    * Writes the led columns of a matched ship, logging each change, lowers a minimum crew above the
-   * crew size to it, and reports a cargo value it keeps and a name it cannot take.
+   * crew size to it, and reports a cargo value it keeps, a name it cannot take and what the
+   * catalogue cannot read.
    *
    * @param row the matched ship
    * @param ship the record
@@ -132,11 +133,8 @@ class P4kShipBaseData {
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();
     }
-    P4kSourced<BigDecimal> stated = cargo(ship);
-    if (stated.gap() == P4kGap.UNREADABLE) {
-      context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
-    }
-    BigDecimal cargo = stated.value();
+    reportOutsideFacts(ship, context);
+    BigDecimal cargo = cargo(ship).value();
     if (cargo == null) {
       return;
     }
@@ -171,9 +169,22 @@ class P4kShipBaseData {
    */
   void reportUnreadable(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     facts(new ShipType(), ship, new Unreadable(ship, context));
-    if (cargo(ship).gap() == P4kGap.UNREADABLE) {
-      context.getReport().unreadable(P4kKind.SHIP, ship, SCU);
-    }
+    reportOutsideFacts(ship, context);
+  }
+
+  /**
+   * Reports the texts and the cargo total of a ship, which are no led facts, when the catalogue
+   * cannot read them.
+   *
+   * @param ship the record
+   * @param context the run
+   */
+  private static void reportOutsideFacts(
+      @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    report.ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
+    report.ifUnreadable(P4kKind.SHIP, ship, "description_en", ship.description());
+    report.ifUnreadable(P4kKind.SHIP, ship, SCU, cargo(ship));
   }
 
   /**

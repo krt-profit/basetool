@@ -56,7 +56,7 @@ final class P4kReducedCells {
   private static final String ENCRYPTED = "containsEncryptedSource";
 
   /** The map of a plain row that states each field's marker by JSON Pointer. */
-  private static final String FIELD_ORIGINS = "fieldOrigins";
+  static final String FIELD_ORIGINS = "fieldOrigins";
 
   /** The field holding a typed float's value, {@code null} for a non-finite one. */
   private static final String FINITE = "finite";
@@ -186,10 +186,64 @@ final class P4kReducedCells {
       @NotNull JsonNode row,
       @NotNull String field,
       @NotNull Function<JsonNode, P4kSourced<T>> reader) {
-    P4kSourced<T> read = reader.apply(row.path(field));
-    return read.value() == null
-        ? read
-        : new P4kSourced<>(read.value(), fieldOrigin(row, "/" + field));
+    return withFieldOrigin(reader.apply(row.path(field)), row, "/" + field);
+  }
+
+  /**
+   * Gives a value the origin a plain row's {@code fieldOrigins} map states for it.
+   *
+   * @param read the value
+   * @param row the row
+   * @param pointer the JSON Pointer of the value's field
+   * @param <T> the value type
+   * @return the value with its origin, {@link P4kGap#UNREADABLE} when its marker cannot be read; a
+   *     missing value unchanged
+   */
+  @NotNull
+  static <T> P4kSourced<T> withFieldOrigin(
+      @NotNull P4kSourced<T> read, @NotNull JsonNode row, @NotNull String pointer) {
+    if (read.value() == null) {
+      return read;
+    }
+    return isFieldOriginUnreadable(row, pointer)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : new P4kSourced<>(read.value(), fieldOrigin(row, pointer));
+  }
+
+  /**
+   * Whether a plain row states the marker of one of its fields in a form nobody can read.
+   *
+   * @param row the row
+   * @param pointer the JSON Pointer of the field
+   * @return {@code false} for a readable marker and for a field without one
+   */
+  static boolean isFieldOriginUnreadable(@NotNull JsonNode row, @NotNull String pointer) {
+    JsonNode origins = row.get(FIELD_ORIGINS);
+    JsonNode marker = child(origins, pointer);
+    return isNoObject(origins) || isNoObject(marker) || isMarkerUnreadable(marker);
+  }
+
+  /**
+   * Gives a value the origin the plain object around it states.
+   *
+   * @param read the value
+   * @param object the object
+   * @param <T> the value type
+   * @return the value with its origin, {@link P4kGap#UNREADABLE} when the marker cannot be read; a
+   *     missing value unchanged
+   */
+  @NotNull
+  static <T> P4kSourced<T> withOriginOf(@NotNull P4kSourced<T> read, @NotNull JsonNode object) {
+    if (read.value() == null) {
+      return read;
+    }
+    return isMarkerUnreadable(object)
+        ? P4kSourced.missing(P4kGap.UNREADABLE)
+        : new P4kSourced<>(read.value(), P4kValueOrigin.ofMarker(marker(object)));
+  }
+
+  private static boolean isMarkerUnreadable(@NotNull JsonNode object) {
+    return isUnusable(object.path(ENCRYPTED), P4kReducedCells::bool);
   }
 
   /**
@@ -398,18 +452,6 @@ final class P4kReducedCells {
       innermost = innermost.path(VALUE);
     }
     return P4kValueOrigin.ofMarker(marker(innermost));
-  }
-
-  /**
-   * Returns the origin a plain object states for its own values.
-   *
-   * @param node the object
-   * @return {@link P4kValueOrigin#UNENCRYPTED} when it states {@code containsEncryptedSource:
-   *     false}, else {@link P4kValueOrigin#ENCRYPTED}
-   */
-  @NotNull
-  static P4kValueOrigin markedOrigin(@NotNull JsonNode node) {
-    return P4kValueOrigin.ofMarker(marker(node));
   }
 
   /**

@@ -96,6 +96,7 @@ public class P4kBlueprintCategoryReconciler {
       context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
       context.indexBlueprintCategory(guid, row);
       context.getReport().matched(P4kKind.BLUEPRINT_CATEGORY, writer.isChanged());
+      writer.reportUnreadable(P4kReportColumns.NAME, category.name());
     }
   }
 
@@ -130,6 +131,9 @@ public class P4kBlueprintCategoryReconciler {
     }
     context.indexBlueprintCategory(guid, row);
     context.getReport().added(P4kKind.BLUEPRINT_CATEGORY, category);
+    context
+        .getReport()
+        .ifUnreadable(P4kKind.BLUEPRINT_CATEGORY, category, P4kReportColumns.NAME, category.name());
     return context.isApply() ? Optional.of(row) : Optional.empty();
   }
 

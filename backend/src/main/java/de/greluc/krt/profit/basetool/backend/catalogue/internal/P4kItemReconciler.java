@@ -30,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
@@ -281,11 +280,10 @@ public class P4kItemReconciler {
             Map.entry("size", item.size()),
             Map.entry(ITEM_CLASS, item.itemClass()),
             Map.entry("mass", item.mass()))
-        .filter(cell -> cell.getValue().gap() == P4kGap.UNREADABLE)
-        .forEach(cell -> context.getReport().unreadable(P4kKind.ITEM, item, cell.getKey()));
-    if (P4kLocalisedText.isUnreadable(item.name())) {
-      context.getReport().unreadable(P4kKind.ITEM, item, P4kReportColumns.NAME);
-    }
+        .forEach(cell ->
+            context.getReport().ifUnreadable(P4kKind.ITEM, item, cell.getKey(), cell.getValue()));
+    context.getReport().ifUnreadable(P4kKind.ITEM, item, P4kReportColumns.NAME, item.name());
+    context.getReport().ifUnreadable(P4kKind.ITEM, item, "description_en", item.description());
   }
 
   /**

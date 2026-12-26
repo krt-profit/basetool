@@ -458,7 +458,7 @@ public class P4kCommodityReconciler {
       @NotNull P4kCommodityDto commodity,
       @NotNull UUID guid,
       @NotNull P4kImportContext context) {
-    String name = commodity.displayName();
+    String name = P4kLocalisedText.isUnreadable(commodity.name()) ? null : commodity.displayName();
     if (name != null
         && !name.equals(context.key(P4kKind.COMMODITY, row, P4kRowKey.NAME, Material::getName))) {
       if (nameHeldElsewhere(name, row, context)) {
@@ -497,6 +497,24 @@ public class P4kCommodityReconciler {
         P4kLocalisedText.enOf(commodity.description()),
         row::setDescription);
     writer.nameKey(row.getNameKey(), P4kLocalisedText.keyOf(commodity.name()), row::setNameKey);
+    reportUnreadable(commodity, context);
+  }
+
+  private static void reportUnreadable(
+      @NotNull P4kCommodityDto commodity, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, P4kReportColumns.NAME, commodity.name());
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, DESCRIPTION, commodity.description());
+    report.ifUnreadable(
+        P4kKind.COMMODITY, commodity, P4kReportColumns.RESOURCE_GROUP, commodity.typeGuid());
+    report.ifUnreadable(
+        P4kKind.COMMODITY, commodity, DENSITY, commodity.densityGramsPerCubicCentimetre());
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, SUBTYPE, commodity.subtypeGuid());
+    report.ifUnreadable(
+        P4kKind.COMMODITY,
+        commodity,
+        P4kReportColumns.REFINED_MATERIAL,
+        commodity.refinedSubtypeGuid());
   }
 
   /**
@@ -552,6 +570,7 @@ public class P4kCommodityReconciler {
       context.commodityRows().add(materialRepository.save(row));
     }
     context.getReport().added(P4kKind.COMMODITY, commodity);
+    reportUnreadable(commodity, context);
     return row;
   }
 

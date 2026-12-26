@@ -21,8 +21,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -458,6 +461,42 @@ public final class P4kImportReport {
    */
   public void unreadable(@NotNull P4kKind kind, @NotNull P4kRecord record, @NotNull String field) {
     unknownValue(kind, record, field, UNREADABLE);
+  }
+
+  /**
+   * Records a value when the catalogue states it but cannot read it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param value the value
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @NotNull P4kSourced<?> value) {
+    if (value.gap() == P4kGap.UNREADABLE) {
+      unreadable(kind, record, field);
+    }
+  }
+
+  /**
+   * Records a text when the record names it but the catalogue cannot give it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param text the text, or {@code null}
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @Nullable P4kLocalisedText text) {
+    if (P4kLocalisedText.isUnreadable(text)) {
+      unreadable(kind, record, field);
+    }
   }
 
   /**

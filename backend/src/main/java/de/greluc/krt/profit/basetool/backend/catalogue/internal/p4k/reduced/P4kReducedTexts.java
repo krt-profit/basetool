@@ -53,7 +53,8 @@ final class P4kReducedTexts {
   private final Map<String, P4kLocalisedText> byId = new HashMap<>();
 
   /**
-   * Adds one row of a text table; a repeated id keeps its first row.
+   * Adds one row of a text table; a repeated id keeps its first row. A row with a part nobody can
+   * read holds a text the catalogue cannot give.
    *
    * @param row the row
    */
@@ -62,14 +63,15 @@ final class P4kReducedTexts {
     if (id == null) {
       return;
     }
-    JsonNode translations = P4kReducedCells.value(row.get("translations"));
-    byId.putIfAbsent(
-        id,
+    P4kReducedEntry entry = P4kReducedEntry.of(row);
+    P4kReducedEntry translations = entry.in("translations");
+    P4kLocalisedText text =
         new P4kLocalisedText(
-            P4kReducedCells.text(row.get("key")),
+            entry.text("key"),
             display(translations, EN),
             display(translations, DE),
-            P4kReducedCells.strictest(row)));
+            entry.strictest());
+    byId.putIfAbsent(id, entry.gap() == P4kGap.UNREADABLE ? P4kLocalisedText.unreadable() : text);
   }
 
   /**
@@ -149,9 +151,8 @@ final class P4kReducedTexts {
    * @return the display text, or {@code null} when absent or empty
    */
   @Nullable
-  private static String display(@NotNull JsonNode translations, @NotNull String language) {
-    String text =
-        P4kReducedCells.text(P4kReducedCells.field(translations, language).get("displayText"));
+  private static String display(@NotNull P4kReducedEntry translations, @NotNull String language) {
+    String text = translations.in(language).text("displayText");
     return text == null || text.isEmpty() ? null : text;
   }
 }

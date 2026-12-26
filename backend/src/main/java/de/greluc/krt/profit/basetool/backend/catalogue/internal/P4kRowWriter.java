@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
@@ -249,9 +248,7 @@ final class P4kRowWriter {
    * @param text the record's text, or {@code null}
    */
   void reportUnreadable(@NotNull String column, @Nullable P4kLocalisedText text) {
-    if (P4kLocalisedText.isUnreadable(text)) {
-      context.getReport().unreadable(kind, record, column);
-    }
+    context.getReport().ifUnreadable(kind, record, column, text);
   }
 
   /**
@@ -329,9 +326,7 @@ final class P4kRowWriter {
       @NotNull Consumer<V> setter,
       @NotNull Function<V, String> label) {
     lead(column, current, incoming.value(), setter, label);
-    if (incoming.gap() == P4kGap.UNREADABLE) {
-      context.getReport().unreadable(kind, record, column);
-    }
+    context.getReport().ifUnreadable(kind, record, column, incoming);
   }
 
   /**
@@ -426,9 +421,8 @@ final class P4kRowWriter {
       @NotNull Function<V, String> label) {
     if (!incoming.keepsStored()) {
       mirror(column, current, incoming.value(), setter, label);
-    } else if (incoming.gap() == P4kGap.UNREADABLE) {
-      context.getReport().unreadable(kind, record, column);
     }
+    context.getReport().ifUnreadable(kind, record, column, incoming);
   }
 
   /**
