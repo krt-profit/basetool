@@ -478,6 +478,6 @@ final class P4kCellFaults {
   }
 
   private static boolean isCell(@NotNull JsonNode node) {
-    return node.isObject() && node.path("state").isString() && node.has("containsEncryptedSource");
+    return node.isObject() && node.path("state").isString() && node.has(MARKER);
   }
 }
