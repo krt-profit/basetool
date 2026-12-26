@@ -30,6 +30,7 @@ const context = vm.createContext({});
 vm.runInContext(flattenModule('kernel/krt-localised-name.js'), context);
 
 const localisedName = vm.runInContext('localisedName', context);
+const localisedLang = vm.runInContext('localisedLang', context);
 const shown = vm.runInContext('GAME_TEXT_LANGUAGE', context);
 
 assert.equal(shown, 'en', 'every page shows the English game text');
@@ -41,5 +42,10 @@ assert.equal(localisedName('Aslarite', 'Aslarit', 'de-DE', 'page'), 'Aslarit');
 assert.equal(localisedName('Aslarite', 'Aslarit', 'en', 'page'), 'Aslarite');
 assert.equal(localisedName('Aslarite', ' ', 'de', 'page'), 'Aslarite');
 assert.equal(localisedName('Aslarite', null, 'de', 'page'), 'Aslarite');
+
+assert.equal(localisedLang('Aslarit', 'de'), 'en', 'the language is that of the text shown');
+assert.equal(localisedLang('Aslarit', 'de', 'page'), 'de');
+assert.equal(localisedLang(' ', 'de', 'page'), 'en');
+assert.equal(localisedLang('Aslarit', 'en', 'page'), 'en');
 
 console.log('krt-localised-name: all assertions passed');

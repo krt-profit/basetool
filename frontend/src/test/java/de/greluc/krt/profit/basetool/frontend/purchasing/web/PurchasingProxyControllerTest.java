@@ -25,10 +25,12 @@ import static de.greluc.krt.profit.basetool.frontend.purchasing.PurchasingFixtur
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncLocalBus;
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient.PartnerAction;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.AcceptDeliveryRequest;
@@ -79,12 +81,13 @@ class PurchasingProxyControllerTest {
   private static final UUID OTHER = UUID.fromString("3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b");
 
   @Mock private PurchasingBackendClient purchasingClient;
+  @Mock private LiveSyncLocalBus liveSyncLocalBus;
 
   private PurchasingProxyController controller;
 
   @BeforeEach
   void setUp() {
-    controller = new PurchasingProxyController(purchasingClient);
+    controller = new PurchasingProxyController(purchasingClient, liveSyncLocalBus);
   }
 
   private static void assertStatus(Throwable thrown, HttpStatus expected) {
@@ -141,6 +144,7 @@ class PurchasingProxyControllerTest {
     when(purchasingClient.acceptDelivery(ID, OTHER, request)).thenReturn(decided);
 
     assertThat(controller.acceptDelivery(ID, OTHER, request)).isSameAs(decided);
+    verify(liveSyncLocalBus).publishStockChanged();
   }
 
   @Test

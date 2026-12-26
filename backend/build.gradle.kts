@@ -179,6 +179,11 @@ suiteTasks.configureEach {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
+    .file(layout.settingsDirectory.file("docker/app/Dockerfile"))
+    .withPropertyName("applicationImage")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
     .files(
       fileTree(layout.settingsDirectory.dir("frontend/src/e2e/resources")) { include("*.sql") },
     )

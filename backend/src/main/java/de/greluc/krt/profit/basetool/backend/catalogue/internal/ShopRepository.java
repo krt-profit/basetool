@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_SHOP;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import java.util.List;
 import java.util.UUID;
@@ -89,12 +88,13 @@ public interface ShopRepository extends JpaRepository<Shop, UUID> {
    * linked terminal's name and its place's names (REQ-P4K-044).
    *
    * @param gameItemId the item
-   * @return one row per shop, ordered by star system and name
+   * @return one row per shop, ordered by star system and the name in the game
    */
   @Query(
       """
-      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto(
-        s.id, t.name, s.registryName, s.entityName, s.starSystem, o.name, o.nameDe)
+      SELECT s.id AS id, COALESCE(s.registryName, s.entityName, s.shopKey) AS gameName,
+        t.name AS terminalName, s.starSystem AS starSystem, o.name AS placeName,
+        o.nameDe AS placeNameDe
       FROM ShopItem si
       JOIN Shop s ON s.id = si.shopId
       LEFT JOIN Terminal t ON t.id = s.terminalId
@@ -102,8 +102,58 @@ public interface ShopRepository extends JpaRepository<Shop, UUID> {
       WHERE si.gameItemId = :gameItemId AND
       """
           + LISTED_SHOP
-          + "ORDER BY s.starSystem, s.registryName, s.entityName")
-  List<ItemShopAvailabilityDto> findAvailability(@Param("gameItemId") UUID gameItemId);
+          + "ORDER BY s.starSystem, s.registryName, s.entityName, s.id")
+  List<AvailabilityRow> findAvailability(@Param("gameItemId") UUID gameItemId);
+
+  /** A shop whose known item list names an item. */
+  interface AvailabilityRow {
+
+    /**
+     * Returns the shop.
+     *
+     * @return its id
+     */
+    UUID getId();
+
+    /**
+     * Returns the shop's name in the game.
+     *
+     * @return the registry's name, else that of its entity, else its key
+     */
+    String getGameName();
+
+    /**
+     * Returns the name of the linked UEX terminal.
+     *
+     * @return the name, or {@code null} while unlinked
+     */
+    @Nullable
+    String getTerminalName();
+
+    /**
+     * Returns the star system.
+     *
+     * @return the star system, e.g. {@code stanton}, or {@code null}
+     */
+    @Nullable
+    String getStarSystem();
+
+    /**
+     * Returns the English name of the shop's starmap object.
+     *
+     * @return the name, or {@code null}
+     */
+    @Nullable
+    String getPlaceName();
+
+    /**
+     * Returns the German name of the shop's starmap object.
+     *
+     * @return the name, or {@code null}
+     */
+    @Nullable
+    String getPlaceNameDe();
+  }
 
   /**
    * Pages the shops for the admin list, filtered by star system, a fragment of either name and the

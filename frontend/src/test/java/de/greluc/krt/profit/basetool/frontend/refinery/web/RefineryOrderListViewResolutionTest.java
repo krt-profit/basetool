@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.frontend.refinery.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.frontend.refinery.client.RefineryBackendClient.OrderQuery;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,6 +31,8 @@ import org.junit.jupiter.api.Test;
  * onto a segment and an exact filter, and how its pagination links keep them.
  */
 class RefineryOrderListViewResolutionTest {
+
+  private static final UUID PLACE = UUID.fromString("5a1c1f5e-0d3a-4a34-9d6e-3f1f0a4d2b11");
 
   /** A valid view wins, case-insensitively; an unknown one falls back to the status mapping. */
   @Test
@@ -67,30 +71,31 @@ class RefineryOrderListViewResolutionTest {
    */
   @Test
   void segmentsMapOntoOneServerSidePage() {
-    assertThat(RefineryOrderPageController.segmentQuery("RUNNING", null))
+    assertThat(RefineryOrderPageController.segmentQuery("RUNNING", null, null))
+        .isEqualTo(new OrderQuery(List.of("OPEN", "IN_PROGRESS"), false, null, null, "endsAt,asc"));
+    assertThat(RefineryOrderPageController.segmentQuery("READY", "Gold", PLACE))
         .isEqualTo(
-            new RefineryOrderPageController.ListQuery(
-                List.of("OPEN", "IN_PROGRESS"), false, null, "endsAt,asc"));
-    assertThat(RefineryOrderPageController.segmentQuery("READY", "Gold"))
-        .isEqualTo(
-            new RefineryOrderPageController.ListQuery(
-                List.of("OPEN", "IN_PROGRESS"), true, "Gold", "endsAt,asc"));
-    assertThat(RefineryOrderPageController.segmentQuery("COMPLETED", null))
-        .isEqualTo(
-            new RefineryOrderPageController.ListQuery(
-                List.of("COMPLETED"), false, null, "startedAt,desc"));
-    assertThat(RefineryOrderPageController.segmentQuery("ALL", "x").statuses())
+            new OrderQuery(List.of("OPEN", "IN_PROGRESS"), true, "Gold", PLACE, "endsAt,asc"));
+    assertThat(RefineryOrderPageController.segmentQuery("COMPLETED", null, PLACE))
+        .isEqualTo(new OrderQuery(List.of("COMPLETED"), false, null, PLACE, "startedAt,desc"));
+    assertThat(RefineryOrderPageController.segmentQuery("ALL", "x", null).statuses())
         .containsExactly("OPEN", "IN_PROGRESS", "COMPLETED", "CANCELED");
   }
 
-  /** The pagination base keeps the segment or exact filter, the switch and the encoded search. */
+  /**
+   * The pagination base keeps the segment or exact filter, the switch, the search and the place.
+   */
   @Test
   void paginationBaseKeepsTheFilter() {
-    assertThat(RefineryOrderPageController.buildPaginationBaseUrl("READY", null, true, "Gold Erz"))
-        .isEqualTo("/refinery-orders?view=READY&onlyMine=true&q=Gold%20Erz");
     assertThat(
             RefineryOrderPageController.buildPaginationBaseUrl(
-                "ALL", List.of("CANCELED"), false, null))
+                "READY", null, true, "Gold Erz", PLACE))
+        .isEqualTo("/refinery-orders?view=READY&onlyMine=true&q=Gold%20Erz&locationId=" + PLACE);
+    assertThat(
+            RefineryOrderPageController.buildPaginationBaseUrl(
+                "ALL", List.of("CANCELED"), false, null, null))
         .isEqualTo("/refinery-orders?status=CANCELED");
+    assertThat(RefineryOrderPageController.buildPaginationBaseUrl("ALL", null, false, "A+B", null))
+        .isEqualTo("/refinery-orders?view=ALL&q=A%2BB");
   }
 }

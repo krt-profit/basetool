@@ -1,0 +1,86 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - an import left a quarter of the places, and clears once the day before is as small
+    interval: 5m
+    input_series:
+      - series: 'basetool_starmap_objects{job="basetool-backend", instance="a", kind="STATION"}'
+        values: "100x300 40x400"
+      - series: 'basetool_starmap_objects{job="basetool-backend", instance="a", kind="OUTPOST"}'
+        values: "100x300 100x400"
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: StarmapObjectsMissing
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: StarmapObjectsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Starmap has lost its map objects"
+              description: "The starmap shows no map objects, or over 20 % fewer than the day before, for 15 minutes (REQ-MAP-036). Members see an empty map or miss places. Runbook: max by (kind) (basetool_starmap_objects) names the kinds that fell; compare them with the last P4K import and its report on /admin/p4k-import, and with the hidden objects on /admin/starmap."
+      - eval_time: 51h
+        alertname: StarmapObjectsMissing
+        exp_alerts: []
+
+  - name: fires - no map object is left, although the day before is unknown
+    interval: 5m
+    input_series:
+      - series: 'basetool_starmap_objects{job="basetool-backend", instance="a", kind="STATION"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: StarmapObjectsMissing
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: StarmapObjectsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Starmap has lost its map objects"
+              description: "The starmap shows no map objects, or over 20 % fewer than the day before, for 15 minutes (REQ-MAP-036). Members see an empty map or miss places. Runbook: max by (kind) (basetool_starmap_objects) names the kinds that fell; compare them with the last P4K import and its report on /admin/p4k-import, and with the hidden objects on /admin/starmap."
+
+  - name: fires - the running backend counts no map objects at all
+    interval: 5m
+    input_series:
+      - series: 'up{job="basetool-backend", instance="a"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: StarmapObjectsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Starmap has lost its map objects"
+              description: "The starmap shows no map objects, or over 20 % fewer than the day before, for 15 minutes (REQ-MAP-036). Members see an empty map or miss places. Runbook: max by (kind) (basetool_starmap_objects) names the kinds that fell; compare them with the last P4K import and its report on /admin/p4k-import, and with the hidden objects on /admin/starmap."
+
+  - name: silent - a fifth of the places went, and a second replica counts the same ones
+    interval: 5m
+    input_series:
+      - series: 'basetool_starmap_objects{job="basetool-backend", instance="a", kind="STATION"}'
+        values: "100x300 80x100"
+      - series: 'basetool_starmap_objects{job="basetool-backend", instance="b", kind="STATION"}'
+        values: "100x300 80x100"
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: StarmapObjectsMissing
+        exp_alerts: []
+
+  - name: silent - a restarted backend shows zero until its first count
+    interval: 5m
+    input_series:
+      - series: 'basetool_starmap_objects{job="basetool-backend", instance="a", kind="STATION"}'
+        values: "100x300 0x1 100x20"
+    alert_rule_test:
+      - eval_time: 25h5m
+        alertname: StarmapObjectsMissing
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: StarmapObjectsMissing
+        exp_alerts: []

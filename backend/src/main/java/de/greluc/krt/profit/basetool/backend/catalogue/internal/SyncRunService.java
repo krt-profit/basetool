@@ -206,6 +206,24 @@ public class SyncRunService {
     });
   }
 
+  /**
+   * Tells the open pages what a run that changed something wrote: a source sweep its catalogues, a
+   * UEX sweep the map objects too, and the jump-point run the connections of the starmap.
+   *
+   * @param key the run's source and aggregate
+   */
+  private void announce(RunKey key) {
+    if (key.aggregate() == SyncAggregate.JUMP_POINT) {
+      catalogueLiveSync.starmapChanged();
+    } else if (key.aggregate() == SyncAggregate.CATALOGUE) {
+      if (key.source() == SyncSourceSystem.UEX) {
+        catalogueLiveSync.announceWithStarmapAfterCommit();
+      } else {
+        catalogueLiveSync.announceAfterCommit();
+      }
+    }
+  }
+
   private void finish(
       UUID id, RunKey key, SyncRunProgress.Snapshot snapshot, SyncRunStatus status) {
     Instant finishedAt = Instant.now();
@@ -223,8 +241,8 @@ public class SyncRunService {
       repository.save(run);
       recordSummary(run);
       liveSync.syncStatusChanged();
-      if (key.aggregate() == SyncAggregate.CATALOGUE && snapshot.getApplied() > 0) {
-        catalogueLiveSync.announceAfterCommit();
+      if (snapshot.getApplied() > 0) {
+        announce(key);
       }
     });
     registry
@@ -340,6 +358,19 @@ public class SyncRunService {
      */
     public boolean complete() {
       return status == SyncRunStatus.SUCCESS || status == SyncRunStatus.UNCHANGED;
+    }
+
+    /**
+     * Fails the calling job when the attempt applied its slice only in part.
+     *
+     * @param aggregate the slice named in the failure
+     * @throws IllegalStateException when the attempt is not {@link #complete()}
+     */
+    public void requireComplete(@NotNull SyncAggregate aggregate) {
+      if (!complete()) {
+        throw new IllegalStateException(
+            "The sync did not completely apply a catalogue slice: " + aggregate + "=" + status);
+      }
     }
   }
 

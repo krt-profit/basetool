@@ -400,12 +400,12 @@ public enum LiveSyncTopicClass {
   /**
    * Shared source-catalogue changes, restricted to the catalogue read roles: {@code catalogue}
    * after a committed source write, {@code loaners} after a change of what grants what
-   * (REQ-ADMIN-001).
+   * (REQ-ADMIN-001), {@code starmap} after a write that can change map objects (REQ-MAP-014).
    */
   CATALOGUE(
       "catalogue",
       false,
-      Set.of("catalogue", "loaners"),
+      Set.of("catalogue", "loaners", "starmap"),
       false,
       "catalogue",
       null,

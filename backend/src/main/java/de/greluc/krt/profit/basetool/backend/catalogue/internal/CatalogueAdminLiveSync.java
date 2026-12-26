@@ -31,7 +31,8 @@ import org.springframework.stereotype.Component;
  * Tells the open admin starmap, shops, factions, items, P4K import, P4K corrections and loaner
  * matrix pages that what they list changed (REQ-FE-010, REQ-FE-015): after the commit, one frame to
  * the global {@link LiveSyncTopicClass#CATALOGUE_ADMIN} room naming the page's section, never for a
- * rolled-back write.
+ * rolled-back write. An admin's change of a map object goes to the members' room beside it ({@link
+ * CatalogueLiveSync#starmapChanged()}, REQ-MAP-014).
  */
 @Component
 @RequiredArgsConstructor
@@ -85,6 +86,9 @@ public class CatalogueAdminLiveSync {
 
   private final LiveSyncPublisher publisher;
 
+  /** The members' catalogue room, which the open starmaps hear. */
+  private final CatalogueLiveSync catalogueLiveSync;
+
   /**
    * Announces that the loaner matrix changed: a read of the RSI loaner article ended, whatever it
    * came to, a text's mapping, a pair override or the revision in force changed. Every tab reads
@@ -96,21 +100,35 @@ public class CatalogueAdminLiveSync {
   }
 
   /**
-   * Announces that a starmap link, an object's visibility, a storage place on a node or a
-   * storage-place proposal changed.
+   * Announces that an object's visibility or surface type or a storage place changed, to the admin
+   * page and to the open starmaps.
    */
   public void starmapChanged() {
     announce(List.of(STARMAP));
+    catalogueLiveSync.starmapChanged();
   }
 
-  /** Announces that a place link and its dependent review proposals changed. */
+  /**
+   * Announces that a place link and its dependent review proposals changed, to the admin pages and
+   * to the open starmaps.
+   */
   public void starmapLinksChanged() {
     announce(List.of(STARMAP, REVIEW));
+    catalogueLiveSync.starmapChanged();
   }
 
-  /** Announces that a shop's terminal link and review proposals changed. */
+  /** Announces that a storage-place proposal was dismissed, which no map shows. */
+  public void storageProposalsChanged() {
+    announce(List.of(STARMAP));
+  }
+
+  /**
+   * Announces that a shop's terminal link, which places the shop on the map, and its review
+   * proposals changed, to the admin pages and to the open starmaps.
+   */
   public void shopsChanged() {
     announce(List.of(SHOPS, REVIEW));
+    catalogueLiveSync.starmapChanged();
   }
 
   /** Announces that a faction reputation's UEX faction link and review proposals changed. */

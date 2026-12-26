@@ -28,16 +28,16 @@
                     <th:block th:ref="hangar-more-items">
                         <button type="button" id="set-home-location-btn" class="overflow-menu__item" role="menuitem"
                                 data-trigger="hangar-open-home" data-testid="hangar-home-location"
-                                th:data-ship-count="${totalShipCount}"
+                                th:data-ship-count="${mineTabCount}"
                                 th:data-empty-title="#{hangar.empty}"
-                                th:disabled="${totalShipCount == 0}"
-                                th:title="${totalShipCount == 0} ? #{hangar.empty} : null"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-bookout"/></svg> <span th:text="#{hangar.home_location.menu}">Home-Location f&uuml;r alle setzen</span></button>
+                                th:disabled="${mineTabCount == 0}"
+                                th:title="${mineTabCount == 0} ? #{hangar.empty} : null"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-bookout"/></svg> <span th:text="#{hangar.home_location.menu}">Home-Location f&uuml;r alle setzen</span></button>
                         <div class="overflow-menu__sep" role="separator"></div>
                         <button type="button" id="delete-all-ships-btn" class="overflow-menu__item overflow-menu__item--danger" role="menuitem"
                                 data-testid="hangar-delete-all"
                                 th:data-empty-title="#{hangar.empty}"
-                                th:disabled="${totalShipCount == 0}"
-                                th:title="${totalShipCount == 0} ? #{hangar.empty} : null"
+                                th:disabled="${mineTabCount == 0}"
+                                th:title="${mineTabCount == 0} ? #{hangar.empty} : null"
                                 th:data-error-failed="#{hangar.delete_all.error.failed}"
                                 th:data-success="#{hangar.delete_all.success}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-trash"/></svg> <span th:text="#{hangar.delete_all.menu}">Hangar leeren &hellip;</span></button>
                     </th:block>
@@ -73,6 +73,7 @@
                     options=${ {{value: '', labelKey: 'filter.all'}, {value: 'true', labelKey: 'hangar.fit.ready'}, {value: 'false', labelKey: 'hangar.fit.notReady'}} })}"></th:block>
                 <th:block th:replace="~{kernel/fragments/components :: segmented(name='kind', labelKey='hangar.kind.label', selected=${kind},
                     options=${ {{value: '', labelKey: 'filter.all'}, {value: 'SHIP', labelKey: 'hangar.kind.ships', count: shipKindCount}, {value: 'LOANER', labelKey: 'hangar.kind.loaners', count: loanerKindCount}} })}"></th:block>
+                <th:block th:replace="~{kernel/fragments/components :: locationFilter('hangar-location-filter', ${locationFilter})}"></th:block>
                 <label class="krt-switch" for="hangar-origin-unknown" data-filter-chip-ignore>
                     <input type="checkbox" role="switch" id="hangar-origin-unknown" name="origin" value="UNKNOWN"
                            data-testid="hangar-origin-unknown-filter" th:checked="${origin == 'UNKNOWN'}">
@@ -95,11 +96,12 @@
         <div id="hangar-results" class="card card--flush" th:data-live-sync-topic="${hangarLiveSyncTopic}">
         <th:block th:fragment="hangarResults">
             <div hidden id="hangar-stats" data-testid="hangar-stats"
-                 th:data-total="${totalShipCount}" th:data-fitted="${fittedShipCount}"
+                 th:data-total="${mineTabCount}" th:data-fitted="${fittedShipCount}"
                  th:data-readiness-total="${readinessShipCount}"
                  th:data-unknown-origin="${unknownOriginCount}"
                  th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"
                  th:data-hidden-loaners="${hiddenLoanerCount}"></div>
+            <th:block th:replace="~{kernel/fragments/components :: locationFilterOffer(${locationFilter})}"></th:block>
             <div class="table-responsive" th:if="${!#lists.isEmpty(myShips)}">
                 <table class="data-table data-table--stack data-table--wrap-actions hangar-table">
                     <thead>
@@ -126,6 +128,7 @@
                                      hull=${#strings.trim(makerName + ' ' + typeName)},
                                      named=${ship.name != null and !#strings.isEmpty(#strings.trim(ship.name))},
                                      ins=${ship.insurance},
+                                     locId=${ship.location != null ? ship.location.id : null},
                                      locName=${ship.location != null ? ship.location.name : null},
                                      loaner=${ship.loaner()},
                                      grants=${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
@@ -148,13 +151,13 @@
                                         <th:block th:replace="~{catalogue/fragments/type-status :: chips(${ship.shipType})}"></th:block>
                                         <th:block th:if="${loaner}"><span th:replace="~{hangar/fragments/loaner :: tag(${ship})}"></span></th:block>
                                         <span th:unless="${loaner}" class="cell-sub"><span th:text="${named ? hull : #messages.msg('hangar.ship.unnamed')}">Drake Cutlass Black</span><span
-                                              class="hangar-row__loc" th:if="${locName != null}" th:text="' · ' + ${locName}"> · Area18</span></span>
+                                              class="hangar-row__loc" th:if="${locName != null}"> · <span th:replace="~{starmap/fragments/place-map :: name(${locId}, ${locName}, 'stock')}">Area18</span></span></span>
                                         <th:block th:replace="~{hangar/fragments/ship-meta :: shipMeta(${ship})}"></th:block>
                                         <span th:replace="~{hangar/fragments/loaner :: grants(${ship})}"></span>
                                     </span>
                                 </div>
                             </td>
-                            <td class="hangar-cell-loc" th:text="${locName != null ? locName : '–'}">Area18</td>
+                            <td class="hangar-cell-loc"><span th:replace="~{starmap/fragments/place-map :: name(${locId}, ${locName ?: '–'}, 'stock')}">Area18</span></td>
                             <td class="hangar-cell-ins">
                                 <span th:if="${ins == 'LTI'}" class="chip chip--primary" th:text="#{hangar.ship.insurance.lti}">LTI</span>
                                 <span th:if="${ins == '0'}" class="chip chip--muted" th:text="#{hangar.ship.insurance.none}">Keine</span>
@@ -302,7 +305,7 @@
                                         <span class="hangar-fit" th:classappend="${detail.fitted} ? 'hangar-fit--ready'"
                                               ><span class="status-dot" th:classappend="${detail.fitted} ? 'status-dot--on'" aria-hidden="true"></span><span
                                               class="hangar-fit__label" th:text="${detail.fitted} ? #{hangar.status.ready} : #{hangar.status.notReady}">Bereit</span></span>
-                                        <span class="hangar-tree__owner-loc" th:text="${detail.locationName != null ? detail.locationName : '–'}">Area18</span>
+                                        <span class="hangar-tree__owner-loc"><span th:replace="~{starmap/fragments/place-map :: name(${detail.locationId}, ${detail.locationName ?: '–'}, 'stock')}">Area18</span></span>
                                     </div>
                                 </td>
                             </tr>
@@ -368,7 +371,7 @@
                                     <td>
                                         <div class="hangar-tree__owner-meta">
                                             <span class="hangar-concepts__no-status" th:text="#{hangar.squadron.concepts.noStatus}">kein Einsatzstatus</span>
-                                            <span class="hangar-tree__owner-loc" th:text="${detail.locationName != null ? detail.locationName : '–'}">Area18</span>
+                                            <span class="hangar-tree__owner-loc"><span th:replace="~{starmap/fragments/place-map :: name(${detail.locationId}, ${detail.locationName ?: '–'}, 'stock')}">Area18</span></span>
                                         </div>
                                     </td>
                                 </tr>
@@ -586,7 +589,7 @@
                             <option th:each="loc : ${homeLocations}" th:value="${loc.id}" th:text="${loc.name}"></option>
                         </select>
                     </div>
-                    <p id="home-location-body" class="m-0" th:text="#{hangar.home_location.modal.body(${totalShipCount})}">Setzt den Ort aller Schiffe auf die gewählte Home-Location.</p>
+                    <p id="home-location-body" class="m-0" th:text="${mineTabCount != null} ? #{hangar.home_location.modal.body(${mineTabCount})} : #{hangar.home_location.modal.body.all}">Setzt den Ort aller Schiffe auf die gewählte Home-Location.</p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost close-home-cancel" th:text="#{general.cancel}">Abbrechen</button>
@@ -680,6 +683,7 @@
         bulkOriginNone:           /*[[#{hangar.origin.bulk.none}]]*/ 'Keine Aenderung.',
         bulkOriginError:          /*[[#{error.hangar.ship.bulk_origin_change}]]*/ 'Aendern fehlgeschlagen.',
         originHintTemplate: /*[[#{hangar.origin.hint}]]*/ '{0} Schiffe haben noch keine Herkunft.',
+        homeBodyAll: /*[[#{hangar.home_location.modal.body.all}]]*/ 'Setzt den Ort aller deiner Schiffe auf die gewaehlte Home-Location.',
         homeBodyTemplate: /*[[#{hangar.home_location.modal.body}]]*/ 'Setzt den Ort von {0} Schiff(en) auf die gewaehlte Home-Location.',
         fitSummaryTemplate: /*[[#{hangar.fitSummary}]]*/ '{0} von {1} einsatzbereit'
     };

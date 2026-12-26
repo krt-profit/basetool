@@ -279,22 +279,7 @@ public class InventoryAggregationService {
     if (filter.contradictory()) {
       return List.of();
     }
-    List<InventoryStackAggregate> stacks =
-        inventoryItemRepository.findUserStacks(
-            user.getId(),
-            filter.hasMaterials(),
-            filter.materialIdsOrNull(),
-            filter.hasLocations(),
-            filter.locationIdsOrNull(),
-            filter.minQuality(),
-            filter.hasJobOrders(),
-            filter.jobOrderIdsOrNull(),
-            filter.hasMissions(),
-            filter.missionIdsOrNull(),
-            filter.personalOnly(),
-            filter.nonPersonalOnly(),
-            filter.stolenOnly(),
-            filter.nonStolenOnly());
+    List<InventoryStackAggregate> stacks = userStacks(user.getId(), filter);
 
     return saleValuation.valued(buildGroupedFromStacks(stacks, Set.of()), user.getId());
   }
@@ -325,23 +310,7 @@ public class InventoryAggregationService {
     if (filter.stolenContradiction()) {
       return List.of();
     }
-    ScopePredicate scope = requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
-    List<InventoryStackAggregate> stacks =
-        inventoryItemRepository.findGlobalStacks(
-            filter.hasMaterials(),
-            filter.materialIdsOrNull(),
-            filter.hasLocations(),
-            filter.locationIdsOrNull(),
-            filter.minQuality(),
-            filter.hasJobOrders(),
-            filter.jobOrderIdsOrNull(),
-            filter.hasMissions(),
-            filter.missionIdsOrNull(),
-            scope.adminAllScope(),
-            scope.activeOrgUnitId(),
-            scope.memberOrgUnitIds(),
-            filter.stolenOnly(),
-            filter.nonStolenOnly());
+    List<InventoryStackAggregate> stacks = unitStacks(filter);
 
     LowStockSubjects low = stockLevelService.lowSubjects();
     Set<UUID> pending = relocationMarks.pendingHoldersOf(stacks, InventoryStackAggregate::user);
@@ -368,30 +337,7 @@ public class InventoryAggregationService {
     if (filter.contradictory()) {
       return List.of();
     }
-    ItemAttributeFilter attributes = filter.attributes();
-    List<InventoryItemStackAggregate> stacks =
-        inventoryItemViewRepository.findUserItemStacks(
-            user.getId(),
-            filter.hasGameItems(),
-            canonicalGameItemIds(filter),
-            filter.hasLocations(),
-            filter.locationIdsOrNull(),
-            filter.hasJobOrders(),
-            filter.jobOrderIdsOrNull(),
-            filter.personalOnly(),
-            filter.nonPersonalOnly(),
-            filter.stolenOnly(),
-            filter.nonStolenOnly(),
-            attributes.hasKinds(),
-            attributes.kindsOrNull(),
-            attributes.hasWikiTypes(),
-            attributes.wikiTypesOrNull(),
-            attributes.hasSizes(),
-            attributes.sizesOrNull(),
-            attributes.hasGrades(),
-            attributes.gradesOrNull(),
-            attributes.hasItemClasses(),
-            attributes.itemClassesOrNull());
+    List<InventoryItemStackAggregate> stacks = userItemStacks(user.getId(), filter);
     return buildGroupedFromItemStacks(stacks, Set.of());
   }
 
@@ -478,31 +424,7 @@ public class InventoryAggregationService {
     if (filter.stolenContradiction()) {
       return List.of();
     }
-    ItemAttributeFilter attributes = filter.attributes();
-    ScopePredicate scope = requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
-    List<InventoryItemStackAggregate> stacks =
-        inventoryItemViewRepository.findGlobalItemStacks(
-            filter.hasGameItems(),
-            canonicalGameItemIds(filter),
-            filter.hasLocations(),
-            filter.locationIdsOrNull(),
-            filter.hasJobOrders(),
-            filter.jobOrderIdsOrNull(),
-            scope.adminAllScope(),
-            scope.activeOrgUnitId(),
-            scope.memberOrgUnitIds(),
-            filter.stolenOnly(),
-            filter.nonStolenOnly(),
-            attributes.hasKinds(),
-            attributes.kindsOrNull(),
-            attributes.hasWikiTypes(),
-            attributes.wikiTypesOrNull(),
-            attributes.hasSizes(),
-            attributes.sizesOrNull(),
-            attributes.hasGrades(),
-            attributes.gradesOrNull(),
-            attributes.hasItemClasses(),
-            attributes.itemClassesOrNull());
+    List<InventoryItemStackAggregate> stacks = unitItemStacks(filter);
     LowStockSubjects low = stockLevelService.lowSubjects();
     Set<UUID> pending = relocationMarks.pendingHoldersOf(stacks, InventoryItemStackAggregate::user);
     return buildGroupedFromItemStacks(stacks, pending).stream()
@@ -510,6 +432,128 @@ public class InventoryAggregationService {
             group.withLowStock(
                 low.lowGameItem(group.gameItem() == null ? null : group.gameItem().id())))
         .toList();
+  }
+
+  /**
+   * Reads the user's material stacks the „Mein Lager" page groups.
+   *
+   * @param userId owner id
+   * @param filter the Lager filters, without a contradictory flag pair
+   * @return one aggregate per stack, unsorted
+   */
+  @NotNull
+  public List<InventoryStackAggregate> userStacks(
+      @NotNull UUID userId, @NotNull LagerFilter filter) {
+    return inventoryItemRepository.findUserStacks(
+        userId,
+        filter.hasMaterials(),
+        filter.materialIdsOrNull(),
+        filter.hasLocations(),
+        filter.locationIdsOrNull(),
+        filter.minQuality(),
+        filter.hasJobOrders(),
+        filter.jobOrderIdsOrNull(),
+        filter.hasMissions(),
+        filter.missionIdsOrNull(),
+        filter.personalOnly(),
+        filter.nonPersonalOnly(),
+        filter.stolenOnly(),
+        filter.nonStolenOnly());
+  }
+
+  /**
+   * Game-item sibling of {@link #userStacks}.
+   *
+   * @param userId owner id
+   * @param filter the Lager filters, without a contradictory flag pair
+   * @return one aggregate per stack, unsorted
+   */
+  @NotNull
+  public List<InventoryItemStackAggregate> userItemStacks(
+      @NotNull UUID userId, @NotNull LagerFilter filter) {
+    ItemAttributeFilter attributes = filter.attributes();
+    return inventoryItemViewRepository.findUserItemStacks(
+        userId,
+        filter.hasGameItems(),
+        canonicalGameItemIds(filter),
+        filter.hasLocations(),
+        filter.locationIdsOrNull(),
+        filter.hasJobOrders(),
+        filter.jobOrderIdsOrNull(),
+        filter.personalOnly(),
+        filter.nonPersonalOnly(),
+        filter.stolenOnly(),
+        filter.nonStolenOnly(),
+        attributes.hasKinds(),
+        attributes.kindsOrNull(),
+        attributes.hasWikiTypes(),
+        attributes.wikiTypesOrNull(),
+        attributes.hasSizes(),
+        attributes.sizesOrNull(),
+        attributes.hasGrades(),
+        attributes.gradesOrNull(),
+        attributes.hasItemClasses(),
+        attributes.itemClassesOrNull());
+  }
+
+  /**
+   * Reads the shared material stacks in the caller's scope, which the unit's Lager page groups.
+   *
+   * @param filter the Lager filters, without a contradictory stolen pair
+   * @return one aggregate per stack, unsorted
+   */
+  @NotNull
+  public List<InventoryStackAggregate> unitStacks(@NotNull LagerFilter filter) {
+    ScopePredicate scope = requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
+    return inventoryItemRepository.findGlobalStacks(
+        filter.hasMaterials(),
+        filter.materialIdsOrNull(),
+        filter.hasLocations(),
+        filter.locationIdsOrNull(),
+        filter.minQuality(),
+        filter.hasJobOrders(),
+        filter.jobOrderIdsOrNull(),
+        filter.hasMissions(),
+        filter.missionIdsOrNull(),
+        scope.adminAllScope(),
+        scope.activeOrgUnitId(),
+        scope.memberOrgUnitIds(),
+        filter.stolenOnly(),
+        filter.nonStolenOnly());
+  }
+
+  /**
+   * Game-item sibling of {@link #unitStacks}.
+   *
+   * @param filter the Lager filters, without a contradictory stolen pair
+   * @return one aggregate per stack, unsorted
+   */
+  @NotNull
+  public List<InventoryItemStackAggregate> unitItemStacks(@NotNull LagerFilter filter) {
+    ItemAttributeFilter attributes = filter.attributes();
+    ScopePredicate scope = requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN);
+    return inventoryItemViewRepository.findGlobalItemStacks(
+        filter.hasGameItems(),
+        canonicalGameItemIds(filter),
+        filter.hasLocations(),
+        filter.locationIdsOrNull(),
+        filter.hasJobOrders(),
+        filter.jobOrderIdsOrNull(),
+        scope.adminAllScope(),
+        scope.activeOrgUnitId(),
+        scope.memberOrgUnitIds(),
+        filter.stolenOnly(),
+        filter.nonStolenOnly(),
+        attributes.hasKinds(),
+        attributes.kindsOrNull(),
+        attributes.hasWikiTypes(),
+        attributes.wikiTypesOrNull(),
+        attributes.hasSizes(),
+        attributes.sizesOrNull(),
+        attributes.hasGrades(),
+        attributes.gradesOrNull(),
+        attributes.hasItemClasses(),
+        attributes.itemClassesOrNull());
   }
 
   /**

@@ -106,6 +106,21 @@ class P4kReviewItemsLiveSyncTest {
   }
 
   @Test
+  void aHideOfAnItem_tellsTheMembersCatalogueRoomOnCommit() {
+    P4kReviewCase review = openCase(P4kKind.ITEM, item().getId());
+    clearInvocations(publisher);
+
+    resolve(review, P4kReviewResolution.HIDE);
+    TransactionSynchronizationManager.getSynchronizations()
+        .forEach(TransactionSynchronization::afterCommit);
+
+    verify(publisher, atLeast(1))
+        .publish(
+            LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE),
+            List.of(CatalogueLiveSync.CATALOGUE, CatalogueLiveSync.STARMAP));
+  }
+
+  @Test
   void aKeepOfAnItem_announcesNoItemsSection() {
     GameItem item = item();
     P4kReviewCase review = openCase(P4kKind.ITEM, item.getId());

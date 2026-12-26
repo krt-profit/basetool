@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdmin
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapSurfaceTypeRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
@@ -103,6 +104,20 @@ public class StarmapBackendClient {
       @NotNull UUID id, @NotNull StarmapVisibilityRequest request) {
     return backendApiClient.put(
         BASE + "/objects/{id}/visibility", request, StarmapObjectAdminDto.class, id);
+  }
+
+  /**
+   * Sets or clears how the starmap draws a planet or moon (REQ-P4K-118).
+   *
+   * @param id the planet or moon
+   * @param request the surface type and the version the admin saw
+   * @return the object after the change, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapObjectAdminDto changeSurfaceType(
+      @NotNull UUID id, @NotNull StarmapSurfaceTypeRequest request) {
+    return backendApiClient.put(
+        BASE + "/objects/{id}/surface-type", request, StarmapObjectAdminDto.class, id);
   }
 
   /**

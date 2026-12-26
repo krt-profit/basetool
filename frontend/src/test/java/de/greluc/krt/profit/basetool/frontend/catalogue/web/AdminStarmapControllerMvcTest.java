@@ -41,11 +41,13 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDt
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapSurfaceTypeRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.List;
 import java.util.Locale;
@@ -124,6 +126,8 @@ class AdminStarmapControllerMvcTest {
         false,
         true,
         override,
+        null,
+        true,
         !"HIDDEN".equals(override),
         false,
         storagePlaceId,
@@ -255,6 +259,42 @@ class AdminStarmapControllerMvcTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"override\":\"HIDDEN\",\"version\":2}"))
         .andExpect(status().isConflict());
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aSurfaceType_returnsTheObject_andAStaleOneIsAConflict() throws Exception {
+    String surfaceType = BASE + "/objects/{id}/surface-type";
+    when(backendApiClient.put(
+            surfaceType,
+            new StarmapSurfaceTypeRequest("DESERT", 3L),
+            StarmapObjectAdminDto.class,
+            OBJECT))
+        .thenReturn(daymar(null, 4L, null));
+    when(backendApiClient.put(
+            surfaceType,
+            new StarmapSurfaceTypeRequest(null, 2L),
+            StarmapObjectAdminDto.class,
+            OBJECT))
+        .thenThrow(new BackendServiceException("stale", null, 409));
+
+    mockMvc
+        .perform(
+            post("/admin/starmap/objects/" + OBJECT + "/surface-type")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"surfaceType\":\"DESERT\",\"version\":3}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(4));
+    mockMvc
+        .perform(
+            post("/admin/starmap/objects/" + OBJECT + "/surface-type")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"surfaceType\":null,\"version\":2}"))
+        .andExpect(status().isConflict());
+    verify(backendApiClient).evict(CacheDomain.STARMAP);
   }
 
   @Test
@@ -296,6 +336,7 @@ class AdminStarmapControllerMvcTest {
                         + GUID
                         + "\"}"))
         .andExpect(status().isConflict());
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
   }
 
   @Test
@@ -437,6 +478,7 @@ class AdminStarmapControllerMvcTest {
                         + OBJECT
                         + "\",\"expectedManual\":true}"))
         .andExpect(status().isConflict());
+    verify(backendApiClient).evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
   }
 
   @Test

@@ -74,9 +74,10 @@ function importsOf(source) {
 }
 
 /**
- * Flattens a module and its imports into one classic script.
+ * Flattens a module, or several that share dependencies, and their imports into one classic script.
  *
- * @param {string} entry the entry module, relative to `static/js`, such as `kernel/krt-fetch.js`
+ * @param {string | string[]} entry the entry module, relative to `static/js`, such as
+ *     `kernel/krt-fetch.js`
  * @param {Record<string, string>} [stubs] source text to use instead of a module, keyed by its path
  * @returns {string} the script text, dependencies first
  */
@@ -102,6 +103,6 @@ export function flattenModule(entry, stubs = {}) {
                 .replace(EXPORT_DECLARATION, '$1'),
         );
     };
-    visit(`/js/${entry}`);
+    [entry].flat().forEach((path) => visit(`/js/${path}`));
     return parts.join('\n');
 }
