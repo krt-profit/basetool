@@ -23,7 +23,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellFaults.Ef
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellFaults.Fault;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellFaults.Place;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedTrees;
@@ -33,6 +38,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -41,16 +48,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.core.JsonPointer;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The faults of {@link P4kCellFaults} the reader makes something of, each reading once. */
@@ -62,70 +71,40 @@ final class P4kFaultPlan {
   /** The path of the head in a reading. */
   private static final String HEAD = ".catalogue.head";
 
+  /** What the place of a dataset's rows ends with. */
+  private static final String ROWS = ".rows";
+
+  /** The parts of a reading that tell which record a row is. */
+  private static final Pattern IDENTITY =
+      Pattern.compile("(\\.head\\.unreadKeys|]\\.(guid|className|entityGuid|entityKind))$");
+
+  /** The index of a row in a reading. */
+  private static final Pattern ROW = Pattern.compile("\\[\\d+]");
+
   /** How far apart the tried values are, so that they lie in different records. */
   private static final int STRIDE = 7;
 
-  /** How many items have every value an item can have, so that an import tries many faults. */
-  private static final int SPECIMENS = 8;
+  /** The row a pointer leads into. */
+  private static final Pattern ROW_POINTER = Pattern.compile("^[^\\d]+/\\d+(?=/|$)");
 
-  /** An RSI id no pledge of the fixture has. */
-  private static final int STORE_ID = 999_999;
+  /** Keeps a hash positive and small enough to count on from it. */
+  private static final int MASK = 0xFFFF;
 
   /** The longest part of a message a failure shows. */
   private static final int SHOWN = 160;
 
   /** The valid catalogue. */
-  private final ObjectNode root = P4kTestCatalogues.tree();
+  private final ObjectNode root = new P4kFaultCatalogue().tree();
 
   private final Reading valid;
 
-  /** Reads the valid catalogue: the fixture with a row in every dataset the reader maps. */
+  /** Reads the valid catalogue. */
   P4kFaultPlan() {
-    addSpecimens();
-    completeStarmap();
-    P4kReducedRecords.rows(root, P4kReducedRecords.STORE_SLUGS)
-        .addObject()
-        .put("rsiId", STORE_ID)
-        .put("slug", "krt-slug")
-        .put("storeName", "Krt Store Name")
-        .put("className", "KRT_Class")
-        .put("shipGuid", P4kTestCatalogues.PLAYER_SHIP.toString())
-        .put("retired", false);
     Reading export = Reading.ofExport(root);
     valid = export.ofTree(root);
     if (!valid.equals(export)) {
       throw new IllegalStateException("The tree of the catalogue is not read like its export");
     }
-  }
-
-  /** Adds the copies of the specimen, each with a loadout of its own. */
-  private void addSpecimens() {
-    P4kCellSpecimen specimen = new P4kCellSpecimen();
-    ArrayNode loadouts = P4kReducedRecords.rows(root, P4kCatalogue.LOADOUTS);
-    ObjectNode loadout = (ObjectNode) loadouts.get(0).deepCopy();
-    for (int copy = 0; copy < SPECIMENS; copy++) {
-      UUID item = UUID.randomUUID();
-      specimen.addTo(
-          root,
-          item,
-          P4kCellSpecimen.FIRST_RECORD + (long) copy * P4kCellSpecimen.RECORDS,
-          List.of());
-      P4kReducedRecords.itemName(root, item, "Krt Specimen " + copy);
-      loadouts.add(loadout.deepCopy().put("entityKind", "item").put("entityGuid", item.toString()));
-    }
-  }
-
-  /** Gives the first starmap object an amenity and a jump gate. */
-  private void completeStarmap() {
-    String amenity = UUID.randomUUID().toString();
-    P4kReducedRecords.rows(root, "definitions.starmapAmenities")
-        .addObject()
-        .put("guid", amenity)
-        .put("name", "Krt Clinic");
-    ObjectNode object =
-        (ObjectNode) P4kReducedRecords.rows(root, P4kReducedRecords.STARMAP_OBJECTS).get(0);
-    object.putArray("amenities").addObject().put("guid", amenity).put("recordPath", "records/krt");
-    P4kStarmapFixtures.addGate(root, P4kReducedRecords.text(object, "guid"), "M");
   }
 
   /**
@@ -173,13 +152,15 @@ final class P4kFaultPlan {
    * @param effect what the change may do
    * @param touched the parts of the model the reader reads differently; what the head says of a
    *     dataset may come from several faults
+   * @param owners the GUIDs of the records these parts belong to, as far as they belong to one
    */
   record Case(
       @NotNull String place,
       @NotNull JsonPointer pointer,
       @NotNull Fault fault,
       @NotNull Effect effect,
-      @NotNull Set<String> touched) {
+      @NotNull Set<String> touched,
+      @NotNull Set<UUID> owners) {
 
     @Override
     @NotNull
@@ -187,13 +168,48 @@ final class P4kFaultPlan {
       return place + " (" + fault.name() + ")";
     }
 
+    /**
+     * Returns the dataset the value is in.
+     *
+     * @return the path of the dataset
+     */
+    @NotNull
+    String dataset() {
+      return P4kFaultPlan.dataset(place);
+    }
+
+    /** Whether nothing stored may change. */
+    boolean keeps() {
+      return switch (effect) {
+        case KEEPS, KEEPS_UNTOLD -> true;
+        case MAY_REPLACE, MAY_BE_UNKNOWN, MAY_RENAME -> false;
+      };
+    }
+
+    /** Whether the reader may no longer know which record the value belongs to. */
+    private boolean hidesRecord() {
+      return touched.stream().anyMatch(part -> IDENTITY.matcher(part).find());
+    }
+
     private boolean collidesWith(@NotNull Case other) {
-      return effect != other.effect
+      return effect != other.effect && !(keeps() && other.keeps())
+          || (hidesRecord() || other.hidesRecord()) && !Collections.disjoint(owners, other.owners)
           || overlap(pointer.toString(), other.pointer.toString())
           || touched.stream()
               .filter(part -> !part.startsWith(HEAD))
               .anyMatch(part -> other.touched.stream().anyMatch(also -> overlap(part, also)));
     }
+  }
+
+  /** The dataset of a place, or the object that holds it where the catalogue has no rows. */
+  @NotNull
+  private static String dataset(@NotNull String place) {
+    int rows = place.indexOf('[');
+    if (rows < 0) {
+      return P4kPledgeSnapshot.DATASET;
+    }
+    String path = place.substring(0, rows);
+    return path.endsWith(ROWS) ? path.substring(0, path.length() - ROWS.length()) : path;
   }
 
   private static boolean overlap(@NotNull String one, @NotNull String other) {
@@ -212,33 +228,57 @@ final class P4kFaultPlan {
    * @param fault the changed value
    * @param read the parts read differently, each with a fingerprint of its new value
    */
-  private record Read(@NotNull Case fault, @NotNull Map<String, Object> read) {}
+  private record Read(@NotNull Case fault, @NotNull Map<String, Object> read) {
+
+    /** The same fault in a record that is not stored, of which the report tells only that. */
+    @NotNull
+    private Read untold() {
+      return fault.effect() == Effect.KEEPS
+          ? new Read(
+              new Case(
+                  fault.place(),
+                  fault.pointer(),
+                  fault.fault(),
+                  Effect.KEEPS_UNTOLD,
+                  fault.touched(),
+                  fault.owners()),
+              read)
+          : this;
+    }
+
+    /** What the reader makes of the fault, in whichever row it is. */
+    @NotNull
+    private Object anywhere() {
+      return read.entrySet().stream()
+          .map(part -> Map.entry(ROW.matcher(part.getKey()).replaceAll("[]"), part.getValue()))
+          .collect(Collectors.toSet());
+    }
+  }
 
   /**
    * Lists the faults the reader makes something of, each reading once.
    *
+   * @param unstored the records the valid catalogue stores nothing of
    * @param failures receives the faults that end the reading
    * @return the faults
    */
   @NotNull
-  List<Case> cases(@NotNull List<String> failures) {
+  List<Case> cases(@NotNull Set<UUID> unstored, @NotNull List<String> failures) {
     List<Case> cases = new ArrayList<>();
     Set<List<Object>> seen = new HashSet<>();
     Map<String, List<Place>> datasets =
         P4kCellFaults.places(root).stream()
             .collect(
                 Collectors.groupingBy(
-                    place -> place.path().substring(0, place.path().indexOf('[')),
-                    LinkedHashMap::new,
-                    Collectors.toList()));
+                    place -> dataset(place.path()), LinkedHashMap::new, Collectors.toList()));
     List<Trial> trials =
         datasets.values().parallelStream()
-            .map(places -> new Trial(valid, root.deepCopy()).run(places))
+            .map(places -> new Trial(valid, root.deepCopy(), unstored).run(places))
             .toList();
     for (Trial trial : trials) {
       failures.addAll(trial.failures);
       for (Read one : trial.reads) {
-        if (seen.add(List.of(one.read(), one.fault().effect() == Effect.KEEPS))) {
+        if (seen.add(List.of(one.anywhere(), one.fault().effect() == Effect.KEEPS))) {
           cases.add(one.fault());
         }
       }
@@ -253,11 +293,17 @@ final class P4kFaultPlan {
     private final Reading valid;
     private final ObjectNode root;
 
+    /** The records the valid catalogue stores nothing of. */
+    private final Set<UUID> unstored;
+
     /** The faults the reader reads differently. */
     private final List<Read> reads = new ArrayList<>();
 
     /** The faults that end the reading. */
     private final Set<String> failures = new LinkedHashSet<>();
+
+    /** The row to change next by effect, so that the faults of one effect spread over the rows. */
+    private final Map<Effect, Integer> next = new EnumMap<>(Effect.class);
 
     /**
      * Tries the faults of the places the reader reads.
@@ -291,38 +337,85 @@ final class P4kFaultPlan {
                         place.pointers(),
                         pointer ->
                             chosen.apply(P4kCellFaults.faults(place.path(), root.at(pointer))),
-                        (path, value) -> read.put(path, value))
+                        (path, _, value) -> read.put(path, value))
                     != null;
             return !ended && read.isEmpty();
           });
     }
 
-    /** Tries every fault of a place, each at another value, until the reader reads it. */
+    /**
+     * Tries every fault of a place, each in another row, until the reader reads it in a record that
+     * is stored.
+     */
     private void tryAt(@NotNull Place place) {
-      List<JsonPointer> pointers = place.pointers();
-      int faults = P4kCellFaults.faults(place.path(), root.at(pointers.getFirst())).size();
-      for (int fault = 0; fault < faults; fault++) {
-        boolean read = false;
-        for (int tried = 0; !read && tried < Math.min(TRIED, pointers.size()); tried++) {
-          int shift = place.path().hashCode() + fault + tried * STRIDE;
-          JsonPointer pointer = pointers.get(Math.floorMod(shift, pointers.size()));
+      List<JsonPointer> first = onePerRow(place.pointers());
+      List<JsonPointer> others =
+          place.pointers().stream().filter(pointer -> !first.contains(pointer)).toList();
+      List<Fault> faults = P4kCellFaults.faults(place.path(), root.at(first.getFirst()));
+      for (int fault = 0; fault < faults.size(); fault++) {
+        Effect effect = faults.get(fault).effect();
+        int start = next.getOrDefault(effect, place.path().hashCode() & MASK);
+        int ended = failures.size();
+        Read found = null;
+        for (JsonPointer pointer :
+            Stream.concat(spread(first, start), spread(others, start)).toList()) {
           List<Fault> there = P4kCellFaults.faults(place.path(), root.at(pointer));
-          read = fault >= there.size() || isRead(place, pointer, there.get(fault));
+          Read read = fault < there.size() ? read(place, pointer, there.get(fault)) : null;
+          if (read != null && (found == null || !isUnstored(read.fault()))) {
+            found = read;
+          }
+          if (found != null && !isUnstored(found.fault())) {
+            break;
+          }
+        }
+        if (found != null) {
+          reads.add(isUnstored(found.fault()) ? found.untold() : found);
+        }
+        if (found != null || failures.size() > ended) {
+          next.merge(effect, 1, Integer::sum);
         }
       }
     }
 
-    /** Tries a fault and remembers what the reader makes of it. */
-    private boolean isRead(
-        @NotNull Place place, @NotNull JsonPointer pointer, @NotNull Fault fault) {
+    /** The first value of each row, so that a row with many values gets no more faults. */
+    @NotNull
+    private static List<JsonPointer> onePerRow(@NotNull List<JsonPointer> pointers) {
+      Map<String, JsonPointer> rows = new LinkedHashMap<>();
+      for (JsonPointer pointer : pointers) {
+        Matcher row = ROW_POINTER.matcher(pointer.toString());
+        rows.putIfAbsent(row.find() ? row.group() : "", pointer);
+      }
+      return List.copyOf(rows.values());
+    }
+
+    /** Some of the values, far apart. */
+    @NotNull
+    private static Stream<JsonPointer> spread(@NotNull List<JsonPointer> pointers, int start) {
+      return IntStream.range(0, Math.min(TRIED, pointers.size()))
+          .map(tried -> (start + tried * STRIDE) % pointers.size())
+          .distinct()
+          .mapToObj(pointers::get);
+    }
+
+    private boolean isUnstored(@NotNull Case fault) {
+      return !fault.owners().isEmpty() && unstored.containsAll(fault.owners());
+    }
+
+    /** Tries a fault and tells what the reader makes of it, {@code null} for nothing. */
+    @Nullable
+    private Read read(@NotNull Place place, @NotNull JsonPointer pointer, @NotNull Fault fault) {
       Map<String, Object> read = new LinkedHashMap<>();
+      Set<UUID> owners = new HashSet<>();
       Set<String> texts = new HashSet<>();
       RuntimeException failure =
           read(
               List.of(pointer),
               _ -> fault,
-              (path, value) -> {
+              (path, owner, value) -> {
                 String text = String.valueOf(value);
+                if (owner != null) {
+                  owners.add(owner);
+                }
                 read.put(path, List.of(text.length(), text.hashCode(), Objects.hashCode(value)));
                 if (fault.isReadIn(text)) {
                   texts.add(path);
@@ -332,11 +425,13 @@ final class P4kFaultPlan {
         failures.add(
             "%s (%s): the reading ends with %s"
                 .formatted(place.path(), fault.name(), cause(failure)));
-      } else if (!read.isEmpty()) {
-        Effect effect = texts.isEmpty() ? fault.effect() : Effect.MAY_REPLACE;
-        reads.add(new Read(new Case(place.path(), pointer, fault, effect, read.keySet()), read));
+        return null;
       }
-      return failure != null || !read.isEmpty();
+      if (read.isEmpty()) {
+        return null;
+      }
+      Effect effect = texts.isEmpty() ? fault.effect() : Effect.MAY_REPLACE;
+      return new Read(new Case(place.path(), pointer, fault, effect, read.keySet(), owners), read);
     }
 
     /**
@@ -351,13 +446,13 @@ final class P4kFaultPlan {
     private RuntimeException read(
         @NotNull List<JsonPointer> pointers,
         @NotNull Function<JsonPointer, Fault> faults,
-        @NotNull BiConsumer<String, Object> changed) {
+        @NotNull Changes changed) {
       List<JsonNode> before =
           pointers.stream()
               .map(at -> P4kCellFaults.change(root, at, faults.apply(at).change()))
               .toList();
       try {
-        compare("", valid, valid.ofTree(root), false, changed);
+        compare(new Part("", null, false), valid, valid.ofTree(root), changed);
         return null;
       } catch (RuntimeException e) {
         return e;
@@ -370,22 +465,67 @@ final class P4kFaultPlan {
     }
   }
 
+  /** Receives the values of the model that are read differently. */
+  @FunctionalInterface
+  private interface Changes {
+
+    /**
+     * Takes a value.
+     *
+     * @param path the path of the value
+     * @param owner the GUID of the record it belongs to, or {@code null}
+     * @param value the new value
+     */
+    void accept(@NotNull String path, @Nullable UUID owner, @Nullable Object value);
+  }
+
+  /**
+   * A part of the model.
+   *
+   * @param path its path
+   * @param owner the GUID of the record it belongs to, or {@code null}
+   * @param inList whether it belongs to an entry of a list
+   */
+  private record Part(@NotNull String path, @Nullable UUID owner, boolean inList) {
+
+    @NotNull
+    private Part field(@NotNull String name) {
+      return new Part(path + "." + name, owner, inList);
+    }
+
+    @NotNull
+    private Part entry(@Nullable Object key) {
+      return new Part(path + "[" + key + "]", owner, true);
+    }
+
+    /** The same part, owned by the value if that is a record of the catalogue. */
+    @NotNull
+    private Part ownedBy(@NotNull Object value) {
+      UUID guid =
+          switch (value) {
+            case P4kRecord one -> one.parsedGuid();
+            case P4kLoadoutDto one -> P4kGuids.parse(one.entityGuid());
+            case P4kShipStoreSlug one -> one.identity().parsedGuid();
+            default -> null;
+          };
+      return guid == null ? this : new Part(path, guid, inList);
+    }
+  }
+
   /**
    * Collects what the reader reads differently, down to the values of a record and the entries of
    * the catalogue's lists; a list a record holds is one value.
    *
-   * @param path the path of the compared values
+   * @param part the compared part
    * @param before the value of the valid catalogue
    * @param after the value of the changed one
-   * @param inList whether the values belong to an entry of a list
-   * @param changed receives the new values by path
+   * @param changed receives the new values
    */
   private static void compare(
-      @NotNull String path,
+      @NotNull Part part,
       @Nullable Object before,
       @Nullable Object after,
-      boolean inList,
-      @NotNull BiConsumer<String, Object> changed) {
+      @NotNull Changes changed) {
     if (Objects.equals(before, after)) {
       return;
     }
@@ -393,30 +533,51 @@ final class P4kFaultPlan {
         && !(one instanceof P4kSourced<?>)
         && after != null
         && one.getClass() == after.getClass()) {
+      Part owned = part.ownedBy(one);
       for (RecordComponent component : one.getClass().getRecordComponents()) {
         Method accessor = component.getAccessor();
         compare(
-            path + "." + component.getName(),
+            owned.field(component.getName()),
             value(accessor, one),
             value(accessor, after),
-            inList,
             changed);
       }
+    } else if (before instanceof P4kGameTexts && after instanceof P4kGameTexts) {
+      compare(part, texts(before), texts(after), changed);
     } else if (before instanceof Map<?, ?> one && after instanceof Map<?, ?> other) {
       Set<Object> keys = new HashSet<>(one.keySet());
       keys.addAll(other.keySet());
-      keys.forEach(
-          key -> compare(path + "[" + key + "]", one.get(key), other.get(key), true, changed));
-    } else if (!inList
+      keys.forEach(key -> compare(part.entry(key), one.get(key), other.get(key), changed));
+    } else if (before instanceof Set<?> one && after instanceof Set<?> other) {
+      Stream.concat(one.stream(), other.stream())
+          .distinct()
+          .filter(entry -> one.contains(entry) != other.contains(entry))
+          .forEach(entry ->
+              changed.accept(part.entry(entry).path(), part.owner(), other.contains(entry)));
+    } else if (!part.inList()
         && before instanceof List<?> one
         && after instanceof List<?> other
         && one.size() == other.size()) {
       for (int index = 0; index < one.size(); index++) {
-        compare(path + "[" + index + "]", one.get(index), other.get(index), true, changed);
+        compare(part.entry(index), one.get(index), other.get(index), changed);
       }
     } else {
-      changed.accept(path, after);
+      changed.accept(part.path(), part.owner(), usable(after));
     }
+  }
+
+  /** The texts by key. */
+  @Nullable
+  private static Object texts(@NotNull Object texts) {
+    return ReflectionTestUtils.getField(texts, "byKey");
+  }
+
+  /** A value without its draft, whose holes tell a correction more than an import. */
+  @Nullable
+  private static Object usable(@Nullable Object value) {
+    return value instanceof P4kSourced<?> sourced && sourced.draft() != null
+        ? P4kSourced.missing(Objects.requireNonNull(sourced.gap()))
+        : value;
   }
 
   @Nullable

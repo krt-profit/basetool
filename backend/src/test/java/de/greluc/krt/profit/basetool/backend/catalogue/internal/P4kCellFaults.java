@@ -43,17 +43,33 @@ final class P4kCellFaults {
   /** The word no closed value set of the catalogue holds. */
   static final String UNKNOWN_WORD = "krtUnknownWord";
 
+  /** The id no text of the catalogue has. */
+  private static final String UNKNOWN_TEXT = "krtUnknownText";
+
+  /** The name of the fault that marks a value as encrypted. */
+  private static final String ENCRYPTED = "encrypted";
+
+  /** The name of the fault that adds nothing to a list. */
+  private static final String EMPTY_ENTRY = "bad entry: null";
+
   /** A number no value of the catalogue contains. */
   private static final String NUMBER = "424243";
 
   /** A text the source writes a number as. */
   private static final Pattern NUMERAL = Pattern.compile("-?\\d+(\\.\\d+)?");
 
+  /** The name of a field that is a key, such as the size of a box. */
+  private static final Pattern KEY = Pattern.compile("\\d+");
+
   /** The length of the text no bounded column holds. */
   private static final int LONG_TEXT = 5_000;
 
+  /** The part of the catalogue that holds values of the run itself and no rows. */
+  private static final String STAMP = "shipStorePledges.snapshot";
+
   /** The place of a row and of a field of it, as opposed to what is in such a field. */
-  private static final Pattern IN_ROW = Pattern.compile("[^\\[]+\\[](\\.\\w+)?");
+  private static final Pattern IN_ROW =
+      Pattern.compile("([^\\[]+\\[]|" + Pattern.quote(STAMP) + ")(\\.\\w+)?");
 
   /**
    * The rows other records link: an unreadable one leaves its links without a target, which counts
@@ -62,6 +78,28 @@ final class P4kCellFaults {
   private static final Pattern LINKED =
       Pattern.compile("definitions\\.(manufacturers|commodities)\\.rows\\[](\\.guid)?");
 
+  /** The keys of the records that have no GUID, and of the texts by their id. */
+  private static final Pattern NAMING =
+      Pattern.compile(
+          "shops\\[]\\.key|shipStoreSlugs\\[]\\.(slug|rsiId)"
+              + "|shipStorePledges\\.rows\\[]\\.(slug|rsiId|storeName)");
+
+  /** The ids of the texts. */
+  private static final Pattern TEXT_ID = Pattern.compile("texts\\.\\w+\\[]\\.id");
+
+  /** The words that name another entry of the same row, whose values then count instead. */
+  private static final Pattern ENTRY_NAME =
+      Pattern.compile(".*\\.actionSourceValueOrdinal|.*\\.states=?\\[]=?\\.name");
+
+  /** The numbers the import only calculates with. */
+  private static final Pattern FACTOR =
+      Pattern.compile(
+          ".*\\.(launcherDamageMultiplier=|perProjectile\\.\\w+=|damageResistance=\\.\\w+=\\.multiplier=)"
+              + "\\.finite");
+
+  /** The key of a port's name, which is not stored when it is encrypted. */
+  private static final Pattern PORT_NAME = Pattern.compile("loadouts\\[].*\\.displayNameKey");
+
   /** The parts of the catalogue that hold no value of a record. */
   private static final Set<String> HEAD = Set.of("source", "exportHealth", "completeness");
 
@@ -69,14 +107,23 @@ final class P4kCellFaults {
 
   /** What a changed value may do to what is stored. */
   enum Effect {
-    /** The value cannot be used, so everything stored stays. */
+    /** The value cannot be used, so everything stored stays and the report names the value. */
     KEEPS,
+
+    /**
+     * The export does not tell the value or tells where it comes from in another way, so everything
+     * stored stays, and the report need not name it.
+     */
+    KEEPS_UNTOLD,
 
     /** The value is another usable one or says that there is none, so it may replace the stored. */
     MAY_REPLACE,
 
     /** The value is a word the import may not know, so a closed value may become unknown. */
-    MAY_BE_UNKNOWN
+    MAY_BE_UNKNOWN,
+
+    /** The value is a usable key of another record, so any record may come, go or change. */
+    MAY_RENAME
   }
 
   /**
@@ -85,14 +132,14 @@ final class P4kCellFaults {
    * @param name the name for a failure
    * @param effect what the change may do
    * @param change makes the changed node of a copy of the node, {@code null} to remove it
-   * @param number the number the changed value states where the source may write one that way, as
-   *     Java and JSON print it, else empty; a value read as exactly this number may be replaced
+   * @param states what may be stored instead, as Java, JSON and the database print it, empty for
+   *     nothing; a value read as exactly this number may be replaced
    */
   record Fault(
       @NotNull String name,
       @NotNull Effect effect,
       @NotNull UnaryOperator<@Nullable JsonNode> change,
-      @NotNull Set<String> number) {
+      @NotNull Set<String> states) {
 
     private Fault(
         @NotNull String name,
@@ -104,7 +151,32 @@ final class P4kCellFaults {
     /** The same fault where another value may follow from it. */
     @NotNull
     private Fault replacing() {
-      return new Fault(name, Effect.MAY_REPLACE, change, number);
+      return new Fault(name, Effect.MAY_REPLACE, change, states);
+    }
+
+    /** The same fault in a key: a value that can be used names another record. */
+    @NotNull
+    private Fault renaming() {
+      return switch (effect) {
+        case KEEPS, KEEPS_UNTOLD -> this;
+        case MAY_REPLACE, MAY_BE_UNKNOWN, MAY_RENAME ->
+            new Fault(name, Effect.MAY_RENAME, change, states);
+      };
+    }
+
+    /** The same fault in the id of a text, whose word must not be the id a record names. */
+    @NotNull
+    private Fault ofText() {
+      return effect == Effect.MAY_BE_UNKNOWN ? word(name, UNKNOWN_TEXT) : this;
+    }
+
+    /**
+     * Whether this fault adds an entry that holds nothing to a list.
+     *
+     * @return {@code true} for a {@code null} entry
+     */
+    boolean isEmptyEntry() {
+      return EMPTY_ENTRY.equals(name);
     }
 
     /**
@@ -114,14 +186,14 @@ final class P4kCellFaults {
      * @return {@code true} when the number stands in it
      */
     boolean isReadIn(@NotNull String read) {
-      return number.stream().anyMatch(read::contains);
+      return effect == Effect.KEEPS && states.stream().anyMatch(read::contains);
     }
   }
 
   /**
    * A place in the rows of a dataset.
    *
-   * @param path the place without list indexes
+   * @param path the place without list indexes and keys
    * @param pointers where the catalogue has a value there
    */
   record Place(@NotNull String path, @NotNull List<JsonPointer> pointers) {}
@@ -157,7 +229,7 @@ final class P4kCellFaults {
       @NotNull JsonPointer pointer,
       @NotNull String path,
       @NotNull Map<String, List<JsonPointer>> places) {
-    if (path.indexOf('[') >= 0) {
+    if (path.indexOf('[') >= 0 || path.startsWith(STAMP)) {
       places.computeIfAbsent(path, _ -> new ArrayList<>()).add(pointer);
     }
     if (isCell(node)) {
@@ -175,7 +247,7 @@ final class P4kCellFaults {
               collect(
                   field.getValue(),
                   pointer.appendProperty(field.getKey()),
-                  path + "." + field.getKey(),
+                  path + (KEY.matcher(field.getKey()).matches() ? "[]" : "." + field.getKey()),
                   places));
     }
   }
@@ -192,10 +264,27 @@ final class P4kCellFaults {
   static List<Fault> faults(@NotNull String path, @NotNull JsonNode node) {
     List<Fault> faults = new ArrayList<>();
     if (IN_ROW.matcher(path).matches()) {
-      faults.add(new Fault("missing", Effect.KEEPS, _ -> null));
+      faults.add(new Fault("missing", Effect.KEEPS_UNTOLD, _ -> null));
     }
     faults.addAll(ofNode(node));
-    return LINKED.matcher(path).matches() ? faults.stream().map(Fault::replacing).toList() : faults;
+    return faults.stream().map(fault -> at(path, fault)).toList();
+  }
+
+  /** What a fault does at a place where it does more than its value tells. */
+  @NotNull
+  private static Fault at(@NotNull String path, @NotNull Fault fault) {
+    if (NAMING.matcher(path).matches()) {
+      return fault.renaming();
+    }
+    if (TEXT_ID.matcher(path).matches()) {
+      return fault.ofText();
+    }
+    boolean replaces =
+        LINKED.matcher(path).matches()
+            || ENTRY_NAME.matcher(path).matches() && fault.effect() == Effect.MAY_BE_UNKNOWN
+            || FACTOR.matcher(path).matches() && !fault.states().isEmpty()
+            || PORT_NAME.matcher(path).matches() && ENCRYPTED.equals(fault.name());
+    return replaces ? fault.replacing() : fault;
   }
 
   @NotNull
@@ -206,8 +295,8 @@ final class P4kCellFaults {
       faults.add(state("absent", Effect.MAY_REPLACE));
       faults.add(
           new Fault(
-              "encrypted",
-              Effect.KEEPS,
+              ENCRYPTED,
+              Effect.KEEPS_UNTOLD,
               cell -> ((ObjectNode) cell).put("containsEncryptedSource", true)));
       for (Fault fault : ofValue(node.get("value"))) {
         faults.add(
@@ -218,7 +307,7 @@ final class P4kCellFaults {
                   JsonNode changed = fault.change().apply(cell.get("value").deepCopy());
                   return ((ObjectNode) cell).set("value", changed);
                 },
-                fault.number()));
+                fault.states()));
       }
     } else {
       faults.addAll(ofValue(node));
@@ -242,27 +331,30 @@ final class P4kCellFaults {
     faults.add(json("JSON null", Effect.MAY_REPLACE, "null"));
     if (value.isNumber()) {
       faults.add(json("word for a number", Effect.KEEPS, "\"NaN\""));
-      faults.add(number("fraction", "1.53125"));
+      faults.add(number("fraction", "1.53125", "1.531"));
       faults.add(number("1e30", "1e30", "1.0E30", "1E+30"));
       faults.add(number("beyond long", "9223372036854775808", "9.223372036854776E18"));
-      faults.add(json("negative", Effect.MAY_REPLACE, "-3"));
+      faults.add(stating("negative", Effect.MAY_REPLACE, "-3", "-3"));
     } else if (value.isString()) {
       faults.add(
           NUMERAL.matcher(value.asString()).matches()
               ? number("number for a numeral", NUMBER)
               : json("number for a text", Effect.KEEPS, NUMBER));
       faults.add(json("object for a text", Effect.KEEPS, "{\"unexpected\":true}"));
-      faults.add(json("unknown word", Effect.MAY_BE_UNKNOWN, '"' + UNKNOWN_WORD + '"'));
-      faults.add(json("long text", Effect.MAY_BE_UNKNOWN, '"' + "krt".repeat(LONG_TEXT / 3) + '"'));
+      faults.add(word("unknown word", UNKNOWN_WORD));
+      faults.add(word("long text", "krt".repeat(LONG_TEXT / 3)));
     } else if (value.isBoolean()) {
       faults.add(json("number for a boolean", Effect.KEEPS, "5"));
     } else if (value.isArray()) {
       faults.add(json("number for a list", Effect.KEEPS, "5"));
-      faults.add(entry("number", "5"));
-      faults.add(entry("null", "null"));
+      faults.add(
+          value.path(0).isNumber()
+              ? entry("bad entry: word", '"' + UNKNOWN_WORD + '"')
+              : entry("bad entry: number", "5"));
+      faults.add(entry(EMPTY_ENTRY, "null"));
       faults.add(
           entry(
-              "unreadable cell",
+              "bad entry: unreadable cell",
               "{\"state\":\"unreadable\",\"value\":null,\"containsEncryptedSource\":false}"));
     } else if (value.path("type").isString() && (value.has("finite") || value.has("value"))) {
       faults.add(json("word for a typed number", Effect.KEEPS, '"' + UNKNOWN_WORD + '"'));
@@ -275,7 +367,22 @@ final class P4kCellFaults {
   /** A number that replaces the stored value only where it is read as it stands. */
   @NotNull
   private static Fault number(@NotNull String name, @NotNull String... printed) {
-    return new Fault(name, Effect.KEEPS, _ -> MAPPER.readTree(printed[0]), Set.of(printed));
+    return stating(name, Effect.KEEPS, printed[0], printed);
+  }
+
+  /** A text that may replace the stored one, or be a word of a closed set the import lacks. */
+  @NotNull
+  private static Fault word(@NotNull String name, @NotNull String word) {
+    return stating(name, Effect.MAY_BE_UNKNOWN, '"' + word + '"', word);
+  }
+
+  @NotNull
+  private static Fault stating(
+      @NotNull String name,
+      @NotNull Effect effect,
+      @NotNull String value,
+      @NotNull String... states) {
+    return new Fault(name, effect, _ -> MAPPER.readTree(value), Set.of(states));
   }
 
   @NotNull
@@ -285,8 +392,7 @@ final class P4kCellFaults {
 
   @NotNull
   private static Fault entry(@NotNull String name, @NotNull String value) {
-    return new Fault(
-        "bad entry: " + name, Effect.KEEPS, list -> ((ArrayNode) list).add(MAPPER.readTree(value)));
+    return new Fault(name, Effect.KEEPS, list -> ((ArrayNode) list).add(MAPPER.readTree(value)));
   }
 
   /**
