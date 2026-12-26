@@ -158,6 +158,22 @@ test('a late answer writes nothing into a place that names another object by the
     assert.equal(place.leadsTo(), 'b', 'the last read decides');
 });
 
+test('a place that names another object while the map is read loses its symbol', async () => {
+    /** @type {((ids: string[]) => void)[]} */
+    const pending = [];
+    const page = load(() => new Promise((resolve) => pending.push(resolve)));
+    const place = new Place('a');
+    const first = page.show([place]);
+    pending[0](['a']);
+    await first;
+
+    const second = page.show([place]);
+    place.redraw('b');
+    pending[1](['a', 'b']);
+    await second;
+    assert.equal(place.leadsTo(), null, 'the link to the former object is gone');
+});
+
 test('more objects than one read takes are asked for in parts that fail on their own', async () => {
     const page = load((ids) =>
         ids.includes('p-150') ? Promise.reject(new Error('down')) : Promise.resolve(ids),

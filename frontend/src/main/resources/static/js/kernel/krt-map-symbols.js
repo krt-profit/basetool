@@ -149,7 +149,7 @@ function writeSymbol(place, symbol) {
 /**
  * Asks the map which of the rendered objects it shows and gives those their symbol. A place whose
  * symbol leads to another object loses it at once, and one the map does not show or does not answer
- * for stands without.
+ * for stands without. Call it again after every redraw.
  *
  * @param {Element | null} root the list or row
  * @param {MapSymbol} symbol where the symbols lead and what they are called
@@ -170,8 +170,8 @@ export async function showMapSymbols(root, symbol) {
     }
     const shown = await readShown([...new Set(asked.values())]);
     for (const [place, objectId] of asked) {
-        if (lastCalls.get(place) !== call || objectOf(place) !== objectId) continue;
-        if (shown.has(objectId)) writeSymbol(place, symbol);
+        if (lastCalls.get(place) !== call) continue;
+        if (objectOf(place) === objectId && shown.has(objectId)) writeSymbol(place, symbol);
         else removeSymbol(place);
     }
 }
