@@ -34,7 +34,7 @@ const PANES_SELECTOR = '.tab-panes';
 
 /**
  * @typedef {object} MissionHeadParts
- * @property {HTMLElement} sticky the head wrapper that carries `--mission-head-top`
+ * @property {HTMLElement} sticky the head wrapper that pins below the site header
  * @property {HTMLElement} dock the tab dock that pins on the phone class
  * @property {HTMLElement} title the page's `h1` with the mission name
  * @property {HTMLElement} status the head's status badge
@@ -60,18 +60,6 @@ function findParts() {
         return null;
     }
     return { sticky, dock, title, status, miniTitle, miniStatus, miniCta };
-}
-
-/**
- * Publishes the site header's height as the offset the head and the dock pin below.
- *
- * @param {MissionHeadParts} parts the head elements
- */
-function syncOffset(parts) {
-    const pageHeader = /** @type {HTMLElement | null} */ (document.querySelector('body > header'));
-    if (pageHeader) {
-        parts.sticky.style.setProperty('--mission-head-top', `${pageHeader.offsetHeight}px`);
-    }
 }
 
 /**
@@ -139,9 +127,9 @@ function syncMini(parts) {
 }
 
 /**
- * Pins the mission head below the site header, publishes it for the page's scroll padding and keeps
- * focused controls clear of the pinned areas (REQ-MISSION-038) and, on the phone class, shows the
- * condensed mini bar (title, status, sign-up) once the tab dock has stuck (REQ-MISSION-033).
+ * Publishes the heights of the pinned mission head for the page's scroll padding, keeps focused
+ * controls clear of the pinned areas (REQ-MISSION-038) and, on the phone class, shows the condensed
+ * mini bar (title, status, sign-up) once the tab dock has stuck (REQ-MISSION-033).
  */
 function initMissionDetailHead() {
     const found = findParts();
@@ -191,15 +179,11 @@ function initMissionDetailHead() {
 
     document.addEventListener('focusin', keepFocusClear);
     window.addEventListener('scroll', scheduleCondensed, { passive: true });
-    window.addEventListener('resize', () => {
-        syncOffset(parts);
-        scheduleCondensed();
-    });
+    window.addEventListener('resize', scheduleCondensed);
     phone.addEventListener('change', scheduleCondensed);
     const resized = new ResizeObserver(() => publishHeights(pinned));
     pinned.forEach(([element]) => resized.observe(element, { box: 'border-box' }));
 
-    syncOffset(parts);
     syncMini(parts);
     publishHeights(pinned);
     scheduleCondensed();

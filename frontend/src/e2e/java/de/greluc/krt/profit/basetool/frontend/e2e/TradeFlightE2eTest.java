@@ -54,9 +54,24 @@ class TradeFlightE2eTest {
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
   private static final int WINDOW_HEIGHT = 800;
+  private static final int DESKTOP_WIDTH = 1024;
+
+  /** Scroll distance that carries the head of a mission past its pinned tabs, in CSS pixels. */
+  private static final int SCROLL_PAST_HEAD_PX = 900;
+
+  /** Makes the page long enough for a distance and scrolls it. */
+  private static final String SCROLL_PAST_THE_HEAD =
+      """
+      (distance) => {
+        const room = document.createElement('div');
+        room.style.height = `${distance + window.innerHeight}px`;
+        document.querySelector('.tab-panes').append(room);
+        window.scrollTo(0, distance);
+      }
+      """;
 
   /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
-  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, 1024, 1600};
+  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, DESKTOP_WIDTH, 1600};
 
   private static final String LAYER = "[data-testid='flight-layer']";
   private static final String TICK = LAYER + " [data-flight-tick]";
@@ -200,6 +215,55 @@ class TradeFlightE2eTest {
         throw failure;
       }
     }
+  }
+
+  /** Pins the head of a mission right below the page header that holds the bar of a flight. */
+  @Test
+  void theHeadOfAMissionPinsBelowTheBarOfAFlight() {
+    String name = "E2E Flight " + UUID.randomUUID();
+    String operation = new BackendSeeder().createOperation(USERNAME, PASSWORD, name);
+    String tab = planner.createMission(name, operation);
+    try (BrowserContext context =
+        planner.signedIn(
+            new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = context.newPage();
+      try {
+        takeOff(page);
+        E2eSupport.navigate(page, tab);
+        assertThat(page.locator(BAR)).isVisible();
+        page.evaluate(SCROLL_PAST_THE_HEAD, SCROLL_PAST_HEAD_PX);
+        assertThat(page.locator("#mission-head-mini")).isVisible();
+        assertPinnedBelowTheHeader(page, "#mission-head-mini");
+        page.setViewportSize(DESKTOP_WIDTH, WINDOW_HEIGHT);
+        assertThat(page.locator("#mission-head-mini")).isHidden();
+        assertPinnedBelowTheHeader(page, "#mission-head-sticky");
+
+        page.locator("[data-testid='flight-bar-open']").click();
+        assertThat(page.locator(TICK)).hasCount(1);
+        abandon(page);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "mission-head-below-flight-bar");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Fails when an element does not come to rest at the lower edge of the page header.
+   *
+   * @param page the scrolled page
+   * @param pinned the selector of the element
+   */
+  private static void assertPinnedBelowTheHeader(Page page, String pinned) {
+    page.waitForFunction(
+        """
+        (selector) => {
+          const header = document.querySelector('body > header').getBoundingClientRect();
+          const { top } = document.querySelector(selector).getBoundingClientRect();
+          return Math.abs(top - header.bottom) <= 1.5;
+        }
+        """,
+        pinned);
   }
 
   /**
