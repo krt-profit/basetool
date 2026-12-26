@@ -125,7 +125,7 @@ export class MissionRoutePanel {
         this.wasFrozen = this.isFrozen();
         /** Whether the plan is being read to compute it on today's data next. */
         this.isOpening = false;
-        /** Whether the route on today's data was asked for since the plan was frozen last. */
+        /** Whether a route or a search was asked for since the plan was frozen last. */
         this.isAsked = false;
         this.alone = oneAtATime();
         this.box = document.createElement('div');
@@ -502,6 +502,7 @@ export class MissionRoutePanel {
             units: fleet.map(({ unitId }) => /** @type {string} */ (unitId)),
             held: { fleet: chosen, pins },
         };
+        this.isAsked = true;
         this.based = this.route().contentVersion;
         this.show('today');
         await showComputed(this.view, `${missionRoutesUrl(this.ports.missionId)}/search`, {

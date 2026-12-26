@@ -718,6 +718,27 @@ test('a reopened mission shows its tabs at once and computes with the next signa
     assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
 });
 
+test('a search started before the reopened mission is read outlives the next signal', async () => {
+    const { page, answers, told } = await tab({
+        state: { frozen: true },
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('[data-mission-open]');
+    const read = answers[`GET ${ONE}`];
+    answers[`GET ${ONE}`] = () => ({ status: 503 });
+    await told({ frozen: false });
+    await page.press('[data-mission-action="optimise"]');
+    assert.equal(page.asked(`POST ${ROUTES}/search`).length, 1);
+
+    answers[`GET ${ONE}`] = read;
+    await told({});
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 0);
+    assert.match(
+        page.document.querySelector('[data-mission-tab="today"]').textContent,
+        /mission\.tab\.search/,
+    );
+});
+
 test('a mission that ends and reopens during the first reading computes its route once', async () => {
     const slow = {};
     const { page, mission, told } = await tab({ slow });
