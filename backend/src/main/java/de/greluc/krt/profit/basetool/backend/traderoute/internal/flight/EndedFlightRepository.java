@@ -75,6 +75,15 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   boolean existsByUserIdAndStartId(UUID userId, UUID startId);
 
   /**
+   * Finds out whether a flight of a mission route with some start id has ended.
+   *
+   * @param missionRouteId the mission route
+   * @param startId the id of the start
+   * @return whether the route holds that ended flight
+   */
+  boolean existsByMissionRouteIdAndStartId(UUID missionRouteId, UUID startId);
+
+  /**
    * Clears the start ids in the histories of two accounts that the other account used as well, so
    * that the two become one.
    *

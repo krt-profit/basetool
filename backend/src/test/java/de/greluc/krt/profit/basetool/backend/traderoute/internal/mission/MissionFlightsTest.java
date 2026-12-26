@@ -123,6 +123,34 @@ class MissionFlightsTest {
   }
 
   @Test
+  void aRepeatedStartShowsItsFlightAndTellsNobody() {
+    UUID startId = UUID.randomUUID();
+    MemberFlight flight = start(world.pilot, startId);
+    MemberFlight moved = step(world.pilot, flight);
+
+    assertThat(start(world.pilot, startId)).isEqualTo(moved);
+    assertThat(start(world.manager).startId()).isEqualTo(startId);
+    assertThat(world.audited())
+        .extracting("type")
+        .containsExactly("MISSION_FLIGHT_STARTED", "MISSION_FLIGHT_POSITION_STEPPED");
+  }
+
+  @Test
+  void aStartThatLandsAfterItsFlightEndedStartsNothingForTheCrew() {
+    UUID startId = UUID.randomUUID();
+    abandon(world.manager, start(world.pilot, startId));
+
+    answers(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_START_USED, () -> start(world.pilot, startId));
+
+    assertThat(running()).isZero();
+    assertThat(world.audited())
+        .extracting("type")
+        .containsExactly("MISSION_FLIGHT_STARTED", "MISSION_FLIGHT_ENDED");
+    MemberFlight next = start(world.manager);
+    assertThat(start(world.pilot, startId).id()).isEqualTo(next.id());
+  }
+
+  @Test
   void theFleetFliesTheStoredPlan() {
     final MemberFlight flight = start(world.pilot);
     jdbc.update("UPDATE trade_route_mission SET name = 'Long haul' WHERE id = ?", world.routeId);
@@ -236,7 +264,7 @@ class MissionFlightsTest {
 
     assertThat(own.mission()).isNull();
     assertThat(own.startId()).isNotNull();
-    assertThat(flight.startId()).isNull();
+    assertThat(flight.startId()).isNotNull();
     assertThat(flight.startedFrom()).isNull();
     assertThat(own.id()).isNotEqualTo(flight.id());
     assertThat(as(world.pilot, () -> flights.show(world.missionId, world.routeId)).id())
@@ -522,7 +550,11 @@ class MissionFlightsTest {
   }
 
   private MemberFlight start(JobOwner member) {
-    return as(member, () -> flights.start(member, world.missionId, world.routeId));
+    return start(member, UUID.randomUUID());
+  }
+
+  private MemberFlight start(JobOwner member, UUID startId) {
+    return as(member, () -> flights.start(member, world.missionId, world.routeId, startId));
   }
 
   private Callable<UUID> startOf(JobOwner member) {

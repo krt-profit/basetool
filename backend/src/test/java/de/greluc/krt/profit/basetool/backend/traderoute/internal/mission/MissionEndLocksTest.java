@@ -365,7 +365,8 @@ class MissionEndLocksTest {
 
   @NotNull
   private MemberFlight started(@NotNull UUID routeId) {
-    return as(world.pilot, () -> flights.start(world.pilot, world.missionId, routeId));
+    return as(
+        world.pilot, () -> flights.start(world.pilot, world.missionId, routeId, UUID.randomUUID()));
   }
 
   private void tick(@NotNull MemberFlight flight) {

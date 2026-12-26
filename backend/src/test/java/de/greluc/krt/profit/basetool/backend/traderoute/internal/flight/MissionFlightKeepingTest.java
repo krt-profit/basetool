@@ -62,7 +62,10 @@ class MissionFlightKeepingTest {
   @BeforeEach
   void setUp() {
     world = new MissionFlightWorld(context, committed);
-    flight = as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
+    flight =
+        as(
+            world.pilot,
+            () -> flights.start(world.pilot, world.missionId, world.routeId, UUID.randomUUID()));
   }
 
   @AfterEach

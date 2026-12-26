@@ -97,7 +97,10 @@ class MissionFlightChosenDriveTest {
         hangarShipWith(drives),
         world.unitId);
     storePlanWithChosenDrive();
-    flight = as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
+    flight =
+        as(
+            world.pilot,
+            () -> flights.start(world.pilot, world.missionId, world.routeId, UUID.randomUUID()));
     assertThat(
             jdbc.queryForObject(
                 "SELECT request #>> '{ships,0,values,drive,itemId}' FROM trade_route_flight"

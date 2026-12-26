@@ -3091,6 +3091,14 @@ and channel shows the same state. The decision is recorded in
 - The first "Losfliegen (mein Teil)" of a fleet crew or a mission manager starts the **mission
   flight**; a start while one runs opens the running flight instead. Every ship of the route fleet
   flies in it.
+- **Its start lands once too.** The request carries a `startId` as a personal one does
+  (REQ-TRADE-135), checked per mission route. While a flight runs, the answer is that flight, whoever
+  started it, and `startId` in it tells the page whether it was this request. Once the flight with
+  that id has ended and none runs, the answer is `409 TRADE_ROUTE_FLIGHT_START_USED`: nothing starts
+  for the crew and nothing is announced.
+- Accepted limit: a request that was answered with somebody else's flight leaves no trace, so a
+  duplicate of it that lands after that flight ended starts one. An id goes with its ended flight,
+  when the mission route is removed.
 - It can start while the mission is neither `COMPLETED` nor `CANCELLED`. When the mission becomes
   either, a running mission flight ends as abandoned.
 - **One convoy position** for the whole fleet: one stop sequence, each leg as long as the slowest
@@ -3105,6 +3113,8 @@ and channel shows the same state. The decision is recorded in
 **Acceptance**
 
 - [x] Two concurrent starts of one mission route end with one running mission flight.
+- [x] A repeated start shows its flight without a second announcement; one that lands after that
+  flight ended answers `409`, starts nothing and announces nothing.
 - [x] Cancelling the mission ends its running mission flight as abandoned.
 - [x] Removing a mission route with a running mission flight answers `409` and removes nothing.
 

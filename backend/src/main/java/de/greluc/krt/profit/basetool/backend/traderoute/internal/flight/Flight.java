@@ -79,7 +79,7 @@ class Flight extends AbstractEntity<UUID> {
   @Column(nullable = false, updatable = false)
   private List<FlownUnit> fleet = List.of();
 
-  /** The id of the request that started it, or {@code null} for a mission flight. */
+  /** The id of the request that started it, or {@code null} when it carried none. */
   @Column(name = "start_id", updatable = false)
   @Nullable
   private UUID startId;

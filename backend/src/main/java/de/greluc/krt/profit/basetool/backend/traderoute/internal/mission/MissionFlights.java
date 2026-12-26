@@ -64,24 +64,32 @@ public class MissionFlights implements MissionEndObserver {
    * @param owner who starts it
    * @param missionId the mission
    * @param routeId the route
+   * @param startId the id of the request
    * @return the flight
    * @throws org.springframework.security.access.AccessDeniedException when the caller neither
    *     belongs to the fleet's crews nor manages the mission
-   * @throws TradeRouteProblemException when the mission is over or the plan has a single stop
+   * @throws TradeRouteProblemException when the mission is over, the flight with that start id has
+   *     ended or the plan has a single stop
    */
   @NotNull
   @Transactional
   public MemberFlight start(
-      @NotNull JobOwner owner, @NotNull UUID missionId, @NotNull UUID routeId) {
+      @NotNull JobOwner owner,
+      @NotNull UUID missionId,
+      @NotNull UUID routeId,
+      @NotNull UUID startId) {
     Optional<MissionRoute> locked = routes.lock(routeId, missionId);
     RouteMission mission = missions.readable(missionId);
     MissionRoute route = Entities.require(locked, NOT_FOUND);
-    return flights.running(routeId).orElseGet(() -> started(owner, mission, route));
+    return flights.running(routeId).orElseGet(() -> started(owner, mission, route, startId));
   }
 
   @NotNull
   private MemberFlight started(
-      @NotNull JobOwner owner, @NotNull RouteMission mission, @NotNull MissionRoute route) {
+      @NotNull JobOwner owner,
+      @NotNull RouteMission mission,
+      @NotNull MissionRoute route,
+      @NotNull UUID startId) {
     UUID routeId = route.getId();
     List<FlownUnit> fleet = route.flyingUnits();
     desk.requireFlyer(routeId, fleet, owner.memberId());
@@ -89,7 +97,7 @@ public class MissionFlights implements MissionEndObserver {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.mission.over");
     }
-    return flights.start(owner, routeId, route.getContent(), fleet);
+    return flights.start(owner, routeId, startId, route.getContent(), fleet);
   }
 
   /**

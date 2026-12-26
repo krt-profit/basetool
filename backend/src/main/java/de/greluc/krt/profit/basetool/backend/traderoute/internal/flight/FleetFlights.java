@@ -78,18 +78,24 @@ public class FleetFlights {
    *
    * @param owner who starts it
    * @param routeId the mission route
+   * @param startId the id of the request
    * @param plan its stored plan
    * @param fleet the units that fly, in the order of the plan's ships
    * @return the flight
-   * @throws TradeRouteProblemException when the plan has a single stop
+   * @throws TradeRouteProblemException when the flight with that start id has ended or the plan has
+   *     a single stop
    */
   @NotNull
   @Transactional(propagation = Propagation.MANDATORY)
   public MemberFlight start(
       @NotNull JobOwner owner,
       @NotNull UUID routeId,
+      @NotNull UUID startId,
       @NotNull RouteContent plan,
       @NotNull List<FlownUnit> fleet) {
+    if (history.existsByMissionRouteIdAndStartId(routeId, startId)) {
+      throw RunningFlights.startUsed();
+    }
     Flight flight =
         Flight.of(
             plan.getRequest(),
@@ -98,6 +104,7 @@ public class FleetFlights {
             plan.getDataVersion(),
             clock.instant());
     flight.setMissionRouteId(routeId);
+    flight.setStartId(startId);
     flight.setFleet(List.copyOf(fleet));
     flight.setSourceKind(FlightSourceKind.MISSION);
     return views.of(flights.start(flight, FlightWriter.of(owner)), null);

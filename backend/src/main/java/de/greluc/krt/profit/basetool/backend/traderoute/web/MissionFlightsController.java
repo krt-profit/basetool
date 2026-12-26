@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MissionFlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionFlights;
@@ -31,6 +32,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -60,6 +63,7 @@ public class MissionFlightsController {
    *
    * @param missionId the mission
    * @param routeId the route
+   * @param request the id of this start
    * @param memberId the caller
    * @return the flight
    */
@@ -71,6 +75,7 @@ public class MissionFlightsController {
               + "flight and starts none.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The running flight."),
+    @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(
         responseCode = "403",
@@ -78,11 +83,17 @@ public class MissionFlightsController {
             "The caller may not see the mission, or neither belongs to the fleet's crews nor "
                 + "manages the mission."),
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
-    @ApiResponse(responseCode = "409", description = "The mission is over.")
+    @ApiResponse(
+        responseCode = "409",
+        description = "The mission is over, or TRADE_ROUTE_FLIGHT_START_USED.")
   })
   public MemberFlight startMissionFlight(
-      @PathVariable UUID missionId, @PathVariable UUID routeId, @CurrentUserId UUID memberId) {
-    return flights.start(new JobOwner(memberId, RouteJobChannel.WEB), missionId, routeId);
+      @PathVariable UUID missionId,
+      @PathVariable UUID routeId,
+      @Valid @RequestBody MissionFlightStartRequest request,
+      @CurrentUserId UUID memberId) {
+    return flights.start(
+        new JobOwner(memberId, RouteJobChannel.WEB), missionId, routeId, request.startId());
   }
 
   /**

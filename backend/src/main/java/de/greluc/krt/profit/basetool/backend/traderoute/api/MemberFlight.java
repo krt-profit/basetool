@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * The route a member or the fleet of a mission flies (REQ-TRADE-133). Amounts are aUEC.
  *
  * @param id the flight
- * @param startId the id its start carried, or {@code null} for a mission flight
+ * @param startId the id its start carried, or {@code null} when it carried none
  * @param startedFrom the computed route its start named, or {@code null} for a mission flight
  * @param sourceKind what it was started from
  * @param savedRouteId the saved route it was started from, or {@code null} for any other source

@@ -81,7 +81,10 @@ class MissionFlightAccountLocksTest {
   @BeforeEach
   void setUp() {
     world = new MissionFlightWorld(context, committed);
-    flight = as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
+    flight =
+        as(
+            world.pilot,
+            () -> flights.start(world.pilot, world.missionId, world.routeId, UUID.randomUUID()));
     HangarFixtures accounts =
         HangarFixtures.of(context).withTag("Ends" + UUID.randomUUID()).withCommitted(committed);
     surviving = accounts.user("surviving", HangarFixtures.RANKED_OUTSIDE_KEYCLOAK).getId();

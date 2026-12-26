@@ -133,7 +133,9 @@ class MissionFlyersTest {
   @Test
   void theUnitsAFlightStartedWithFlyItAfterTheFleetChanged() {
     MemberFlight flight =
-        as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
+        as(
+            world.pilot,
+            () -> flights.start(world.pilot, world.missionId, world.routeId, UUID.randomUUID()));
 
     giveTheRouteTo(otherUnit);
 

@@ -71,7 +71,7 @@ class EndedFlight {
   @Nullable
   private UUID missionRouteId;
 
-  /** The id of the request that started it, or {@code null} for a mission flight. */
+  /** The id of the request that started it, or {@code null} when it carried none. */
   @Column(name = "start_id")
   @Nullable
   private UUID startId;

@@ -53286,6 +53286,16 @@
             "format" : "uuid"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MissionFlightStartRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -124284,6 +124294,16 @@
             }
           }
         }
+      },
+      "MissionFlightStartRequest" : {
+        "type" : "object",
+        "properties" : {
+          "startId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "startId" ]
       },
       "MissionFrequencyDto" : {
         "type" : "object",

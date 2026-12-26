@@ -177,6 +177,20 @@ class MissionRoutesControllerTest {
   }
 
   @Test
+  void aFlightStartsOnlyWithItsStartId() throws Exception {
+    String id = added();
+    fly(id, 0, unit("Alpha")).andExpect(status().isOk());
+    UUID startId = UUID.randomUUID();
+    String flight = path("/" + id + "/flight");
+
+    perform(manager, post(flight), "{}").andExpect(status().isBadRequest());
+    perform(manager, get(flight), "").andExpect(status().isNotFound());
+    perform(manager, post(flight), "{\"startId\":\"" + startId + "\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startId").value(startId.toString()));
+  }
+
+  @Test
   void aCopyHoldsNoHangarShipAndKeepsTheStartingCapitalAndTheStopTimes() throws Exception {
     RouteBase source =
         JobsForSaving.ended(

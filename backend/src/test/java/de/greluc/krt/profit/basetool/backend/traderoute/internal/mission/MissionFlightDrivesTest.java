@@ -78,7 +78,10 @@ class MissionFlightDrivesTest {
         "UPDATE mission_unit SET responsible_user_id = ? WHERE id = ?",
         world.reader.memberId(),
         world.unitId);
-    flight = as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
+    flight =
+        as(
+            world.pilot,
+            () -> flights.start(world.pilot, world.missionId, world.routeId, UUID.randomUUID()));
     jdbc.update(
         "UPDATE trade_route_flight SET fleet = jsonb_set(jsonb_set(fleet,"
             + " '{0,hangarShipId}', to_jsonb(gen_random_uuid())), '{0,loadoutDrive}', 'true'),"
