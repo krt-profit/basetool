@@ -458,7 +458,9 @@ class MissionFlightsTest {
                     flight.id(),
                     bought.id(),
                     new FlightTickRequest(true, 60, new BigDecimal("97.25"), bought.version())));
-    assertThat(deviating.route().lots().getFirst())
+    assertThat(deviating.route().lots())
+        .filteredOn(lot -> world.market.ore.equals(lot.commodityId()))
+        .singleElement()
         .satisfies(lot -> assertThat(lot.scu()).isEqualTo(60))
         .satisfies(lot -> assertThat(lot.purchasePrice()).isEqualByComparingTo("97.25"));
 
