@@ -46,7 +46,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** Takes the flight out of the address, so a reload does not open it again. */
 function forgetFlight() {
-    const { pathname, search } = window.location;
+    const { hash, pathname, search } = window.location;
+    if (hash !== FLIGHT_HASH) return;
     window.history.replaceState(window.history.state, '', pathname + search);
 }
 
@@ -66,22 +67,19 @@ async function toolsOf(prepare) {
 
 /**
  * Opens the flight the member flies, unless the page takes another press until it is read. The address
- * then no longer names the flight, so that "Fortsetzen" changes it again. Asking again while it is under
- * way does nothing.
+ * then no longer names the flight at once, so that "Fortsetzen" changes it again. Asking again while it is
+ * under way does nothing.
  *
  * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
  * @returns {Promise<void>} settles when the flight is open or the member heard why it is not
  */
 export async function continueFlight(prepare) {
-    const answer = await askLast({ what: 'flight' }, async () => {
+    const answer = await askLast({ what: 'flight', onDropped: forgetFlight }, async () => {
         const tools = await toolsOf(prepare);
         if (tools === null) throw new ReadFailure(routeText('flight.lost'));
         return { tools, read: await memberFlight.read() };
     });
-    if (!answer) {
-        if (window.location.hash === FLIGHT_HASH) forgetFlight();
-        return;
-    }
+    if (!answer) return;
     const { tools, read } = answer;
     const { choices, buildOn, onMap } = tools;
     if (!read || !memberFlight.flight) {

@@ -3860,7 +3860,8 @@ label is in both message bundles. Phone means up to 768 px.
   sent runs, but its view stays closed then.
 - When the plan of a mission route and a crew card ask for the same flight, or for the same own copy, the
   button pressed last counts: its unit's share shows and it says why nothing opens.
-- An opening another press took back leaves the address without the flight, so "Fortsetzen" works again.
+- An opening another press took back leaves the address without the flight at once, so "Fortsetzen" works
+  again.
 - An ended flight, the units a route can go to and the actions of a mission route's plan wait ten seconds
   for each answer. Then the page says that nothing could be read, and the button works again. A
   computation may run longer, as long as the server tells its state.
