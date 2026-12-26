@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
+import de.greluc.krt.profit.basetool.backend.privacy.api.UserDeletionService;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.HeldRows;
@@ -38,9 +39,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEn
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightProgress;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,11 +52,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * The end of a mission whose routes are flown beside the end of an account that ticked in them:
- * neither waits for the other in a circle (REQ-TRADE-137, REQ-SEC-046).
+ * The end of a mission whose routes are flown, beside the end of an account that ticked in them or
+ * another write to its routes: neither waits for the other in a circle (REQ-TRADE-137,
+ * REQ-SEC-046).
  */
 @SpringBootTest
 class MissionEndLocksTest {
@@ -68,6 +73,7 @@ class MissionEndLocksTest {
   @Autowired private FlightProgress progress;
   @Autowired private FlightEnding ending;
   @Autowired private UserAccountMergeService merges;
+  @Autowired private UserDeletionService deletions;
   @Autowired private RoleRepository roles;
   @Autowired private JdbcTemplate jdbc;
   @MockitoBean private KeycloakService keycloakService;
@@ -115,6 +121,55 @@ class MissionEndLocksTest {
     assertThat(running()).isZero();
   }
 
+  @Test
+  void aMissionEndsBesideTheMergeOfItsOwner() {
+    MemberFlight flight = tickedByTheOwner();
+
+    assertThat(together(flight.id(), merging(), completing())).containsExactly(DONE, DONE);
+    assertThat(running()).isZero();
+    assertThat(owner()).isEqualTo(surviving);
+  }
+
+  @Test
+  void aMissionEndsBesideTheMergeOfItsPartyLead() {
+    MemberFlight flight = started(world.routeId);
+    tick(flight);
+    jdbc.update(
+        "UPDATE mission SET party_lead_user_id = ? WHERE id = ?",
+        world.pilot.memberId(),
+        world.missionId);
+
+    assertThat(together(flight.id(), merging(), completing())).containsExactly(DONE, DONE);
+    assertThat(running()).isZero();
+  }
+
+  @Test
+  void aMissionEndsBesideTheDeletionOfItsOwner() {
+    MemberFlight flight = tickedByTheOwner();
+    jdbc.update("UPDATE app_user SET in_keycloak = false WHERE id = ?", world.pilot.memberId());
+
+    assertThat(together(flight.id(), deletingTheAccount(), completing()))
+        .containsExactly(DONE, DONE);
+    assertThat(running()).isZero();
+    assertThat(owner()).isNotNull().isNotEqualTo(world.pilot.memberId());
+  }
+
+  @Test
+  void aMissionIsDeletedBesideTheMergeOfItsOwner() {
+    MemberFlight flight = tickedByTheOwner();
+
+    assertThat(together(flight.id(), deletingTheMission(), merging())).containsExactly(DONE, DONE);
+    assertThat(owner()).isNull();
+  }
+
+  @Test
+  void aMissionIsDeletedBesideANewOrderOfItsRoutes() {
+    MemberFlight flight = started(world.routeId);
+
+    assertThat(together(flight.id(), deletingTheMission(), reordering()))
+        .containsExactly(DONE, ObjectOptimisticLockingFailureException.class.getSimpleName());
+  }
+
   /** Lets the first call wait for the flight before the second one starts. */
   @NotNull
   private List<String> together(
@@ -140,6 +195,61 @@ class MissionEndLocksTest {
                   world.missionId, "Flight", null, null, "COMPLETED", null, null, 0L);
               return DONE;
             });
+  }
+
+  @NotNull
+  private Callable<String> deletingTheAccount() {
+    return () -> {
+      deletions.deleteUser(world.pilot.memberId());
+      return DONE;
+    };
+  }
+
+  @NotNull
+  private Callable<String> deletingTheMission() {
+    return () ->
+        as(
+            world.manager,
+            () -> {
+              missions.deleteMission(world.missionId);
+              return DONE;
+            });
+  }
+
+  @NotNull
+  private Callable<String> reordering() {
+    return () ->
+        as(
+            world.manager,
+            () -> {
+              try {
+                routes.reorder(
+                    world.missionId, new MissionRouteOrderRequest(1L, List.of(world.routeId)));
+                return DONE;
+              } catch (ObjectOptimisticLockingFailureException refusal) {
+                return refusal.getClass().getSimpleName();
+              }
+            });
+  }
+
+  @NotNull
+  private MemberFlight tickedByTheOwner() {
+    MemberFlight flight = started(world.routeId);
+    tick(flight);
+    jdbc.update(
+        "UPDATE mission SET owner_id = ? WHERE id = ?", world.pilot.memberId(), world.missionId);
+    return flight;
+  }
+
+  /** Reads the mission's owner; {@code null} without one or without the mission. */
+  @Nullable
+  private UUID owner() {
+    return jdbc
+        .queryForList("SELECT owner_id FROM mission WHERE id = ?", UUID.class, world.missionId)
+        .stream()
+        .filter(Objects::nonNull)
+        .findFirst()
+        .orElse(null);
   }
 
   @NotNull

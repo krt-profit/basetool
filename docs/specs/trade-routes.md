@@ -3175,6 +3175,9 @@ and channel shows the same state. The decision is recorded in
 - [x] A first tick beside a merge of its member's account names the surviving account or is refused;
   beside a deletion it is refused.
 - [x] A new plan of the mission route changes nothing in the running flight.
+- [ ] The end of a mission never deadlocks beside the merge or deletion of an account that ticked in
+  its flights, also when that member owns or leads the mission, nor beside a new order of its routes.
+  *`MissionEndLocksTest`.*
 
 **Enforced by:** `MissionFlightsTest`
 

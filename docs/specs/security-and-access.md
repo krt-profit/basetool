@@ -3894,6 +3894,12 @@ the flight first and reference the account afterwards. They lock the accounts' r
 flights, in the order of a write that stores a flight's route in a saved or unit route: the stored
 route first, the flight after it, and never the other way round (`FlightAccountLocksTest`).
 
+**The order of locks is mission, routes, flights, accounts**, each kind by its ids. A write to a
+mission holds the mission's row and ends or changes its routes and flights afterwards. So the merge
+(`MissionUserReassignment`) and the account deletion (`MissionUserErasureLock`, first of the `DELETE`
+phase) lock the missions the member owns or leads before the routes, and the deletion of a mission
+locks it with its sub-missions first (`MissionEndLocksTest`).
+
 #### Amendment (ADR-0298)
 
 > **Status: shipped** (ADR-0298, ADR-0299, map #2800). The root row, the favourites, the hidden

@@ -40,9 +40,9 @@ import org.springframework.transaction.annotation.Transactional;
  * the running application registers, in the order {@link UserDeletionService#inRunOrder()} runs
  * them, and that no two of a phase share a position.
  *
- * <p>The order is the one the deletion has always issued its statements in: the Materialbörse
- * audits the offers before the Lager rows they stand on go, the purges follow, then the
- * reassignments, then the unlinks.
+ * <p>The missions are locked first, before their routes and flights. The Materialbörse audits the
+ * offers before the Lager rows they stand on go, the purges follow, then the reassignments, then
+ * the unlinks.
  */
 @SpringBootTest
 @Transactional
@@ -51,6 +51,7 @@ class UserErasureOrderTest {
   /** The participants of today's modules, earliest first, as {@code Phase:Class}. */
   private static final List<String> EXPECTED_ORDER =
       List.of(
+          "DELETE:MissionUserErasureLock",
           "DELETE:MaterialExchangeOfferErasure",
           "DELETE:InventoryUserErasure",
           "DELETE:LoadoutUserErasure",
