@@ -369,10 +369,10 @@ materialexchange/materialboerse.html head-own <title>Materialbörse - Profit Bas
 materialexchange/materialboerse.html body <body data-nav-mode="drawer">
 materialexchange/materialboerse.html parts chrome:fff189ede5670cee x-content toast:a1359ecc4bd4b21d x-tail
 mission/mission-detail.html html <html lang="de">
-mission/mission-detail.html head-fixed 1cb44b46dd455882
+mission/mission-detail.html head-fixed bfcb45a54df172e8
 mission/mission-detail.html head-own <title>Einsatzverwaltung - Profit Basetool</title><link rel="stylesheet" href="/css/pages/mission/mission-detail.css">
 mission/mission-detail.html body <body data-nav-mode="drawer">
-mission/mission-detail.html parts chrome:fff189ede5670cee x-content
+mission/mission-detail.html parts chrome:95e74bcf3f90e6ba x-content
 mission/mission-templates.html html <html lang="de">
 mission/mission-templates.html head-fixed bd36d42ce44df1f8
 mission/mission-templates.html head-own <title>Missionsvorlagen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/mission/mission-templates.css">
@@ -569,10 +569,10 @@ traderoute/admin/trade-route-settings.html head-own <title>Handelsrouten - Profi
 traderoute/admin/trade-route-settings.html body <body data-nav-mode="drawer">
 traderoute/admin/trade-route-settings.html parts chrome:fff189ede5670cee x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/planner.html html <html lang="de">
-traderoute/planner.html head-fixed 1cb44b46dd455882
+traderoute/planner.html head-fixed bfcb45a54df172e8
 traderoute/planner.html head-own <title>Routenplaner - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
 traderoute/planner.html body <body data-nav-mode="drawer">
-traderoute/planner.html parts chrome:fff189ede5670cee x-content toast:a1359ecc4bd4b21d x-tail
+traderoute/planner.html parts chrome:95e74bcf3f90e6ba x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/rating-place.html html <html lang="de">
 traderoute/rating-place.html head-fixed 1cb44b46dd455882
 traderoute/rating-place.html head-own <title>Stoppbewertungen - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
@@ -589,7 +589,7 @@ traderoute/routes.html head-own <title>Routen - Profit Basetool</title><link rel
 traderoute/routes.html body <body data-nav-mode="drawer">
 traderoute/routes.html parts chrome:fff189ede5670cee x-content toast:a1359ecc4bd4b21d x-tail
 traderoute/stored-route.html html <html lang="de">
-traderoute/stored-route.html head-fixed 1cb44b46dd455882
+traderoute/stored-route.html head-fixed bfcb45a54df172e8
 traderoute/stored-route.html head-own <title>Geteilte Route - Profit Basetool</title><link rel="stylesheet" href="/css/pages/traderoute/routes.css">
 traderoute/stored-route.html body <body data-nav-mode="drawer">
-traderoute/stored-route.html parts chrome:fff189ede5670cee x-content toast:a1359ecc4bd4b21d x-tail
+traderoute/stored-route.html parts chrome:95e74bcf3f90e6ba x-content toast:a1359ecc4bd4b21d x-tail
