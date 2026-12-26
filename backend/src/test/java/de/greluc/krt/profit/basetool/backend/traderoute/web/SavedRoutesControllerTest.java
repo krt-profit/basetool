@@ -145,6 +145,37 @@ class SavedRoutesControllerTest {
   }
 
   @Test
+  void aStoredRouteIsReadAsItIsWithoutAJobOrAWrite() throws Exception {
+    String saved = save(",\"name\":\"Ore run\"").andReturn().getResponse().getContentAsString();
+    String id = JsonPath.read(saved, "$.id");
+
+    perform(get(PATH + "/" + id), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.summary.name").value("Ore run"))
+        .andExpect(jsonPath("$.summary.snapshotAt").isNotEmpty())
+        .andExpect(jsonPath("$.plan.title").value(JsonPath.<String>read(saved, "$.title")))
+        .andExpect(jsonPath("$.plan.stops.length()").value(10))
+        .andExpect(jsonPath("$.job").doesNotExist());
+
+    assertThat(perform(get(PATH), "").andReturn().getResponse().getContentAsString())
+        .isEqualTo("[" + saved + "]");
+  }
+
+  @Test
+  void aForeignAndAMissingRouteAnswerAlike() throws Exception {
+    String saved = save(",\"name\":\"Ore run\"").andReturn().getResponse().getContentAsString();
+    member =
+        HangarFixtures.of(context).withTag("Stranger" + UUID.randomUUID()).member("two").getId();
+
+    for (Object id : new Object[] {JsonPath.<String>read(saved, "$.id"), UUID.randomUUID()}) {
+      perform(get(PATH + "/" + id), "")
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+          .andExpect(jsonPath("$.detail").value("Saved route not found"));
+    }
+  }
+
+  @Test
   void whatTheRulesRefuseIsNotStored() throws Exception {
     save("").andExpect(status().isBadRequest());
     save(",\"name\":\" \"").andExpect(status().isBadRequest());

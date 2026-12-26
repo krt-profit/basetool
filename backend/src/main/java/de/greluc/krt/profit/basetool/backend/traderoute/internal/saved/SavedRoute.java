@@ -86,6 +86,10 @@ public class SavedRoute extends AbstractEntity<UUID> {
   @Column(name = "last_open", nullable = false)
   private ReopenedRoute.State lastOpen = ReopenedRoute.State.COMPUTABLE;
 
+  /** When the snapshot in {@link #content} was stored. */
+  @Column(name = "snapshot_at", nullable = false)
+  private Instant snapshotAt;
+
   /** The request and the snapshot. */
   @Embedded private RouteContent content;
 }

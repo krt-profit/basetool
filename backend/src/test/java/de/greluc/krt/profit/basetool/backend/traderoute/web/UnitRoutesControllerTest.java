@@ -204,7 +204,18 @@ class UnitRoutesControllerTest {
         .andExpect(jsonPath("$[*].id").value(contains(id)))
         .andExpect(jsonPath("$[0].manageable").value(true));
     perform(leader, post(PATH + "/" + id + "/open"), "").andExpect(status().isAccepted());
+    perform(leader, get(PATH + "/" + id), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.summary.id").value(id))
+        .andExpect(jsonPath("$.summary.manageable").value(true))
+        .andExpect(jsonPath("$.summary.snapshotAt").isNotEmpty())
+        .andExpect(jsonPath("$.plan.stops.length()").value(10));
 
+    for (Object unreadable : new Object[] {id, UUID.randomUUID()}) {
+      perform(stranger, get(PATH + "/" + unreadable), "")
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.detail").value("Unit route not found"));
+    }
     perform(stranger, get(PATH), "").andExpect(jsonPath("$").isEmpty());
     perform(stranger, get(PATH + "?orgUnitId=" + unit.getId()), "")
         .andExpect(status().isForbidden());

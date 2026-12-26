@@ -350,6 +350,7 @@
 /api/proxy/trade-routes/saved GET -> StoredRouteProxyController#saved gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved POST -> StoredRouteProxyController#save gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId} DELETE -> StoredRouteProxyController#delete gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/saved/{routeId} GET -> StoredRouteProxyController#read gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId}/content PUT -> StoredRouteProxyController#replaceContent gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId}/label PUT -> StoredRouteProxyController#relabel gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId}/open POST -> StoredRouteProxyController#open gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
@@ -361,6 +362,7 @@
 /api/proxy/trade-routes/unit POST -> UnitRouteProxyController#add gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit/targets GET -> UnitRouteProxyController#targets gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit/{routeId} DELETE -> UnitRouteProxyController#delete gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/unit/{routeId} GET -> UnitRouteProxyController#read gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit/{routeId}/content PUT -> UnitRouteProxyController#replaceContent gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit/{routeId}/label PUT -> UnitRouteProxyController#relabel gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit/{routeId}/open POST -> UnitRouteProxyController#open gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no

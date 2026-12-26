@@ -380,7 +380,8 @@ class TradeRoutePageRenderTest {
         4,
         OPENED,
         OPENED,
-        lastOpen);
+        lastOpen,
+        OPENED);
   }
 
   private static @NotNull SharedRouteSummary shared() {

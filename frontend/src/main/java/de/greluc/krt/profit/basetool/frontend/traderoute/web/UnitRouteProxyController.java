@@ -68,6 +68,21 @@ public class UnitRouteProxyController {
   }
 
   /**
+   * Reads a unit route as it is stored; no job starts.
+   *
+   * @param routeId the route
+   * @return the route with its snapshot, or the backend's failure
+   */
+  @GetMapping("/{routeId}")
+  @NotNull
+  public ResponseEntity<Object> read(@PathVariable @NotNull UUID routeId) {
+    return relay(
+        log,
+        "Reading a unit route",
+        () -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(routes.read(routeId)));
+  }
+
+  /**
    * Adds a copy of a route to a unit's list.
    *
    * @param request the unit, the route and its label

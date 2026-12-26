@@ -39,11 +39,13 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteSearc
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RatingObject;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteBase;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteContentRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteDetail;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteOpenRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingResetResult;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteDetail;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -107,6 +109,28 @@ class RouteProxyControllerTest {
     assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(answer.getHeaders().getCacheControl()).isEqualTo("no-store");
     assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/jobs/" + ID);
+  }
+
+  @Test
+  void aStoredRouteIsReadWithoutOpeningIt() throws Exception {
+    server.enqueue(json(200, "{\"plan\":{\"title\":\"A to B\"}}"));
+    server.enqueue(json(200, "{\"plan\":{\"title\":\"B to C\"}}"));
+    server.enqueue(problem(404, "NOT_FOUND"));
+
+    ResponseEntity<Object> saved = stored.read(ID);
+    ResponseEntity<Object> unit = units.read(OTHER);
+
+    assertThat(saved.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(saved.getBody())
+        .isInstanceOfSatisfying(
+            SavedRouteDetail.class, route -> assertThat(route.plan().title()).isEqualTo("A to B"));
+    assertThat(unit.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(unit.getBody())
+        .isInstanceOfSatisfying(
+            UnitRouteDetail.class, route -> assertThat(route.plan().title()).isEqualTo("B to C"));
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/saved/" + ID);
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/unit/" + OTHER);
+    assertThat(stored.read(ID).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
   }
 
   @Test

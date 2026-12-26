@@ -288,6 +288,20 @@ public class UnitRouteService implements MemberRoutes {
   }
 
   /**
+   * Shows a unit route as it is stored (REQ-TRADE-193).
+   *
+   * @param memberId the caller
+   * @param routeId the unit route
+   * @return the route with its snapshot
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public UnitRouteDetail show(@NotNull UUID memberId, @NotNull UUID routeId) {
+    Read read = read(memberId, routeId);
+    return new UnitRouteDetail(read.summary(), read.stored().content().getRoute());
+  }
+
+  /**
    * Reads what a unit route consists of, to copy it elsewhere.
    *
    * @param memberId the caller

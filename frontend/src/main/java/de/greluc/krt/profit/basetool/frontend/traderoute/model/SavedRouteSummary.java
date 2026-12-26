@@ -42,6 +42,7 @@ import java.util.UUID;
  * @param createdAt when it was saved
  * @param lastOpenedAt when it was last opened; orders the list
  * @param lastOpen how much of it still stood then (REQ-TRADE-107)
+ * @param snapshotAt when its stops and figures were stored
  */
 @DtoMirror
 public record SavedRouteSummary(
@@ -58,4 +59,5 @@ public record SavedRouteSummary(
     long contentVersion,
     Instant createdAt,
     Instant lastOpenedAt,
-    @BackendEnumAsString String lastOpen) {}
+    @BackendEnumAsString String lastOpen,
+    Instant snapshotAt) {}

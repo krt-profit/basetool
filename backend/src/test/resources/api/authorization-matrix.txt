@@ -889,6 +889,7 @@ POST /api/v1/trade-routes/ratings/reset | StopRatingsController#resetStopRatings
 GET /api/v1/trade-routes/saved | SavedRoutesController#listSavedRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/saved | SavedRoutesController#saveRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 DELETE /api/v1/trade-routes/saved/{routeId} | SavedRoutesController#deleteSavedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/saved/{routeId} | SavedRoutesController#showSavedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/saved/{routeId}/content | SavedRoutesController#replaceSavedRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/saved/{routeId}/label | SavedRoutesController#changeSavedRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/saved/{routeId}/open | SavedRoutesController#openSavedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
@@ -904,6 +905,7 @@ POST /api/v1/trade-routes/unit | UnitRoutesController#addUnitRoute | pre=hasAnyR
 GET /api/v1/trade-routes/unit/reach | UnitRoutesController#readUnitRouteReach | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/unit/targets | UnitRoutesController#listUnitRouteTargets | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 DELETE /api/v1/trade-routes/unit/{routeId} | UnitRoutesController#deleteUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/unit/{routeId} | UnitRoutesController#showUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/unit/{routeId}/content | UnitRoutesController#replaceUnitRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/trade-routes/unit/{routeId}/label | UnitRoutesController#changeUnitRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/unit/{routeId}/open | UnitRoutesController#openUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated

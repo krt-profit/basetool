@@ -1675,7 +1675,8 @@
       "profit_per_hour" : null,
       "created_at" : "<instant>",
       "updated_at" : "<instant>",
-      "last_opened_at" : "<instant>"
+      "last_opened_at" : "<instant>",
+      "snapshot_at" : "<instant>"
     } ],
     "truncated" : false
   }, {

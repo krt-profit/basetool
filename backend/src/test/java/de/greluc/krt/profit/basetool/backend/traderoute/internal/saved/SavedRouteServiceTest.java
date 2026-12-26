@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -197,6 +198,38 @@ class SavedRouteServiceTest {
     assertThat(marked.lastOpen()).isEqualTo(ReopenedRoute.State.SHIP_AS_TYPE);
     assertThat(marked.contentVersion()).isEqualTo(seen.contentVersion());
     assertThat(marked.labelVersion()).isEqualTo(seen.labelVersion());
+  }
+
+  @Test
+  void theSnapshotIsAsOldAsItsLastReplacement() {
+    SavedRouteSummary seen = saved("one");
+    Instant old = ageTheSnapshot();
+
+    service.changeLabel(member, seen.id(), label("renamed", seen));
+    service.markOpened(member, service.read(member, seen.id()), ReopenedRoute.State.NOT_COMPUTABLE);
+    assertThat(snapshotAt()).isEqualTo(old);
+
+    StoredRoute opened = service.read(member, seen.id());
+    service.refresh(member, opened, snapshot(opened, made.route()));
+    assertThat(snapshotAt()).isAfter(old);
+
+    Instant oldAgain = ageTheSnapshot();
+    service.replaceContent(
+        owner,
+        seen.id(),
+        content(JobsForSaving.ended(jobs, owner, made.route()), seen.contentVersion()));
+    assertThat(snapshotAt()).isAfter(oldAgain);
+  }
+
+  private Instant ageTheSnapshot() {
+    entityManager.flush();
+    jdbc.update("UPDATE trade_route_saved SET snapshot_at = snapshot_at - interval '1 day'");
+    entityManager.clear();
+    return snapshotAt();
+  }
+
+  private Instant snapshotAt() {
+    return service.list(member).getFirst().snapshotAt();
   }
 
   @Test

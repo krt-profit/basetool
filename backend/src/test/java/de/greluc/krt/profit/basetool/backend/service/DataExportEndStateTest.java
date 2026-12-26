@@ -359,9 +359,10 @@ class DataExportEndStateTest {
     jdbc.update("INSERT INTO terminal (id, name) VALUES (?, 'Rated Terminal')", ratedTerminal);
     for (UUID keeper : List.of(s, other.getId())) {
       jdbc.update(
-          "INSERT INTO trade_route_saved (id, user_id, name, note, last_opened_at, request, ships,"
-              + " route, data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"
-              + " 'Saved run', 'Saved note', now(), '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500)",
+          "INSERT INTO trade_route_saved (id, user_id, name, note, last_opened_at, snapshot_at,"
+              + " request, ships, route, data_version, title, stop_count, ship_count, profit)"
+              + " VALUES (?, ?, 'Saved run', 'Saved note', now(), now(), '{}', '[]', '{}', 'v1', 'A"
+              + " → B', 2, 1, 1500)",
           UUID.randomUUID(),
           keeper);
       jdbc.update(

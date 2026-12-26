@@ -68,7 +68,7 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 """
                 SELECT r.name, r.note, r.title, r.request::text AS request, r.stop_count,
                        r.ship_count, r.profit, r.seconds, r.profit_per_hour, r.created_at,
-                       r.updated_at, r.last_opened_at
+                       r.updated_at, r.last_opened_at, r.snapshot_at
                 FROM trade_route_saved r
                 WHERE r.user_id = :userId
                 ORDER BY r.created_at, r.id
