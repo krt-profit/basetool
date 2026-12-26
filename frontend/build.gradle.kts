@@ -986,6 +986,20 @@ val testMaintenanceJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/toast.js"))
   }
 
+val testKrtMapSymbolsJs =
+  registerNodeScriptTest(
+    "testKrtMapSymbolsJs",
+    "Tests of the map symbols a script puts behind place names: redraws, long lists, failed and late answers.",
+    "scripts/krt-map-symbols.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-html.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
+  }
+
 val testKrtFetchSwapPressJs =
   registerNodeScriptTest(
     "testKrtFetchSwapPressJs",
@@ -2136,6 +2150,7 @@ tasks.named("check").configure {
     testKrtFetchReadJs,
     testMaintenanceJs,
     testKrtFetchSwapPressJs,
+    testKrtMapSymbolsJs,
     testPageSectionsJs,
     testTrustedTypesJs,
     testClientErrorCspJs,

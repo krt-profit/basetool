@@ -67,7 +67,11 @@ class UnfoldedRow {
         this.markup = String(markup);
         this.places = [
             ...this.markup.matchAll(/data-map-object="([^"]*)" data-map-name="([^"]*)"/g),
-        ].map(([, mapObject, mapName]) => ({ dataset: { mapObject, mapName }, innerHTML: '' }));
+        ].map(([, mapObject, mapName]) => ({
+            dataset: { mapObject, mapName },
+            innerHTML: '',
+            hasChildNodes: () => false,
+        }));
     }
 
     querySelectorAll() {

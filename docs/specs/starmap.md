@@ -602,7 +602,8 @@ accepted this.
   page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection
   fields, a mission's meeting point and other admin pages.
 - A jump from stock opens *Bestand*, one from a terminal *Handel*, any other *Überblick*. A name
-  without a map object has no symbol.
+  without a map object has no symbol. After a redraw no symbol leads to the place that stood there
+  before; while the map does not answer, a name a script renders stands without one.
 - The material page links „Verkaufsorte auf der Karte" and „Kauforte auf der Karte", each only when
   such places exist.
 - **Back:** each section of *Bestand* opens its page filtered to the place by id: the two Lager pages,
@@ -614,6 +615,8 @@ accepted this.
 - [x] Each listed page shows the symbol at a linked place and none at an unlinked one.
 - [x] The stock a job order unfolds below a material shows it at each entry and opens *Bestand*
   (`orders-detail-inventory.test.mjs`).
+- [x] A redrawn list and a late answer leave no symbol of another place, and a list of more than 100
+  places gets its symbols (`krt-map-symbols.test.mjs`).
 - [x] A link from *Bestand* opens a page that lists exactly the section's entries.
 
 #### REQ-MAP-035 — Every signed-in member may open the map

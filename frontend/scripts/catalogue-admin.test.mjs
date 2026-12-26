@@ -144,6 +144,10 @@ class FakeElement {
         return [];
     }
 
+    hasChildNodes() {
+        return this.markup !== null;
+    }
+
     reset() {
         this.value = '';
     }

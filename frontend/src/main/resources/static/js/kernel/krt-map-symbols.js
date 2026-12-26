@@ -28,6 +28,23 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 
 const MAP_URL = '/starmap';
 
+/** The most objects one read may ask for. */
+const IDS_PER_READ = 100;
+
+/**
+ * The symbol each place got.
+ *
+ * @type {WeakMap<HTMLElement, { objectId: string, markup: string }>}
+ */
+const writtenSymbols = new WeakMap();
+
+/**
+ * The last call that asked for each place; only its answer counts.
+ *
+ * @type {WeakMap<HTMLElement, object>}
+ */
+const lastCalls = new WeakMap();
+
 /**
  * How the symbols of a list lead to the map.
  *
@@ -35,6 +52,17 @@ const MAP_URL = '/starmap';
  * @property {'overview' | 'trade' | 'shops' | 'stock'} tab the tab the place opens on
  * @property {string} label what the symbol is called, `{0}` standing for the place
  */
+
+/**
+ * Renders the room for a symbol, without the name.
+ *
+ * @param {string} name the name the symbol is called after
+ * @param {string} objectId the map object
+ * @returns {KrtHtml} the markup
+ */
+export function mapRoom(name, objectId) {
+    return krtHtml`<span data-map-object="${objectId}" data-map-name="${name}"></span>`;
+}
 
 /**
  * Renders a name with room for its symbol.
@@ -45,7 +73,7 @@ const MAP_URL = '/starmap';
  */
 export function mapName(name, objectId) {
     if (!objectId) return krtHtml`${name}`;
-    return krtHtml`<span class="place-name">${name}<span data-map-object="${objectId}" data-map-name="${name}"></span></span>`;
+    return krtHtml`<span class="place-name">${name}${mapRoom(name, objectId)}</span>`;
 }
 
 /**
@@ -63,8 +91,65 @@ function symbolOf(objectId, name, { tab, label: pattern }) {
 }
 
 /**
- * Asks the map which of the rendered objects it shows and gives those their symbol. When the map
- * does not answer, the list stands without symbols.
+ * Asks the map which objects it shows, in as many reads as their number takes.
+ *
+ * @param {string[]} ids the objects
+ * @returns {Promise<Set<string>>} those it shows, without the objects of a read that failed
+ */
+async function readShown(ids) {
+    const parts = [];
+    for (let at = 0; at < ids.length; at += IDS_PER_READ) {
+        parts.push(ids.slice(at, at + IDS_PER_READ));
+    }
+    /** @type {string[][]} */
+    const answers = await Promise.all(
+        parts.map((part) => {
+            const query = new URLSearchParams(part.map((id) => ['id', id]));
+            return krtFetch.getJson(`${MAP_URL}/shown?${query}`).catch(() => []);
+        }),
+    );
+    return new Set(answers.flat());
+}
+
+/**
+ * Returns the object a place stands for.
+ *
+ * @param {HTMLElement} place the room for a symbol
+ * @returns {string} its id
+ */
+function objectOf(place) {
+    return place.dataset.mapObject || '';
+}
+
+/**
+ * Takes the symbol out of a place.
+ *
+ * @param {HTMLElement} place the room for a symbol
+ */
+function removeSymbol(place) {
+    if (place.hasChildNodes()) krtHtml.set(place, '');
+    writtenSymbols.delete(place);
+}
+
+/**
+ * Puts the symbol into a place, unless the same one stands there and may hold the focus.
+ *
+ * @param {HTMLElement} place the room for a symbol
+ * @param {MapSymbol} symbol where it leads and what it is called
+ */
+function writeSymbol(place, symbol) {
+    const objectId = objectOf(place);
+    const link = symbolOf(objectId, place.dataset.mapName || '', symbol);
+    const markup = String(link);
+    if (place.hasChildNodes() && writtenSymbols.get(place)?.markup === markup) return;
+    krtHtml.set(place, link);
+    writtenSymbols.set(place, { objectId, markup });
+}
+
+/**
+ * Asks the map which of the rendered objects it shows and gives those their symbol. A place whose
+ * symbol leads to another object loses it at once, and one the map does not show or does not answer
+ * for stands without.
  *
  * @param {Element | null} root the list or row
  * @param {MapSymbol} symbol where the symbols lead and what they are called
@@ -77,16 +162,16 @@ export async function showMapSymbols(root, symbol) {
           )
         : [];
     if (places.length === 0) return;
-    const ids = new Set(places.map((place) => place.dataset.mapObject || ''));
-    const query = new URLSearchParams([...ids].map((id) => ['id', id]));
-    /** @type {string[]} */
-    const shown = await krtFetch.getJson(`${MAP_URL}/shown?${query}`).catch(() => []);
-    places
-        .filter((place) => shown.includes(place.dataset.mapObject || ''))
-        .forEach((place) =>
-            krtHtml.set(
-                place,
-                symbolOf(place.dataset.mapObject || '', place.dataset.mapName || '', symbol),
-            ),
-        );
+    const call = {};
+    const asked = new Map(places.map((place) => [place, objectOf(place)]));
+    for (const [place, objectId] of asked) {
+        lastCalls.set(place, call);
+        if (writtenSymbols.get(place)?.objectId !== objectId) removeSymbol(place);
+    }
+    const shown = await readShown([...new Set(asked.values())]);
+    for (const [place, objectId] of asked) {
+        if (lastCalls.get(place) !== call || objectOf(place) !== objectId) continue;
+        if (shown.has(objectId)) writeSymbol(place, symbol);
+        else removeSymbol(place);
+    }
 }
