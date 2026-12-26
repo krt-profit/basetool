@@ -543,7 +543,10 @@ export async function open({
         },
     });
     prepare(element);
-    for (const script of scripts) vm.runInContext(script, context);
+    for (const script of scripts) {
+        if (typeof script === 'function') script(globals.window);
+        else vm.runInContext(script, context);
+    }
     vm.runInContext(PAGE_SCRIPT, context);
     /** Runs the timers whose time comes within some milliseconds. */
     const elapse = (within) => {

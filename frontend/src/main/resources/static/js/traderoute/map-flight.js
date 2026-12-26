@@ -1,0 +1,208 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The flight the member flies on the starmap: where it is, its steps and its end (REQ-TRADE-194). */
+
+import { flightHeading } from '/js/traderoute/flight-head.js';
+import { outcomeText } from '/js/traderoute/flight-outcome.js';
+import { FlightPace } from '/js/traderoute/flight-pace.js';
+import { flightSteps, stepsOf } from '/js/traderoute/map-flight-steps.js';
+import { routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
+import { lossOf, RETRY_ROUTE } from '/js/traderoute/map-route-stored.js';
+import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
+/** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { MapRead } from '/js/starmap/starmap-read.js' */
+/** @import { Flight, FlightRights } from '/js/traderoute/flight-state.js' */
+/** @import { FlightPorts, FlightStore } from '/js/traderoute/flight-store.js' */
+/** @import { StepAct } from '/js/traderoute/map-flight-steps.js' */
+/** @import { MapRouteAddress } from '/js/traderoute/map-route-address.js' */
+/** @import { OpenRoute } from '/js/traderoute/map-route.js' */
+/** @import { RouteEvents } from '/js/traderoute/map-route-stored.js' */
+/** @import { Route } from '/js/traderoute/map-route-layer.js' */
+
+/**
+ * What a flight on the map works with.
+ *
+ * @typedef {object} MapFlightPorts
+ * @property {Pick<FlightStore, 'flight' | 'failure' | 'read' | 'listen' | 'move'>} store holds the
+ *     flight and hears its changes
+ * @property {Pick<FlightRights, 'fly'>} rights whether the member may step it
+ * @property {Pick<FlightPorts, 'later' | 'cancel'>} timers runs something after a delay
+ * @property {() => unknown} view opens the flight view over the map
+ */
+
+/**
+ * A flight the map has open.
+ *
+ * @implements {OpenRoute}
+ */
+export class FlightOnMap {
+    /**
+     * @param {MapRouteAddress} place the flight
+     * @param {Pick<MapPort, 'reading'>} map what the map can do
+     * @param {MapFlightPorts} ports what the flight works with
+     * @param {RouteEvents & { onEnded: () => void }} events what hears of it
+     */
+    constructor(place, map, ports, events) {
+        this.place = place;
+        this.ports = ports;
+        this.events = events;
+        /** @type {Flight | null} */
+        this.flight = null;
+        /** Whether it is over; its route stays. */
+        this.ended = false;
+        this.choices = /** @type {string[]} */ ([]);
+        this.chosen = -1;
+        /** @type {MapRead<string | null>} */
+        this.reading = map.reading(
+            async () => {
+                if (await ports.store.read()) return null;
+                const { failure } = ports.store;
+                const lost = failure && lossOf(failure);
+                if (lost === null) throw failure ?? new Error('The flight was not read in time');
+                return lost;
+            },
+            () => {
+                const { state, answer, resting } = this.reading;
+                if (resting) return;
+                if (state === 'ready') {
+                    if (answer === null) this.take(ports.store.flight);
+                    else events.onLost(routeText(answer));
+                }
+                this.events.onState();
+            },
+        );
+        /** @type {FlightPace<StepAct>} */
+        this.pace = new FlightPace(ports.timers, () => this.events.onState());
+        /** Why the last step does not count. */
+        this.notice = /** @type {string | null} */ (null);
+        this.unlisten = ports.store.listen((flight) => {
+            if (this.flight === null) return;
+            this.take(flight);
+            this.events.onState();
+        });
+    }
+
+    /** @returns {Route | null} the route, or null while the flight is not there */
+    get plan() {
+        return this.flight?.route ?? null;
+    }
+
+    /** @returns {number | null} the step of the flight, null once it is over */
+    get step() {
+        return this.flight === null || this.ended ? null : (this.flight.step ?? 0);
+    }
+
+    /** @returns {string} what the route is called */
+    get name() {
+        return this.plan?.title ?? '';
+    }
+
+    /** @returns {string} what is flown since when, or that it is over */
+    get note() {
+        if (this.ended) return routeText('map.flight.ended');
+        return this.flight ? flightHeading(this.flight) : '';
+    }
+
+    /** @returns {string} the page of the flight */
+    get page() {
+        return routePageUrl(this.place);
+    }
+
+    /** @returns {Record<string, string>} the flight in the address */
+    get address() {
+        return writeMapRoute(this.place);
+    }
+
+    /** @returns {ReadNote[]} what the map says while the flight is read */
+    get notes() {
+        const state = this.reading.news;
+        return state === null ? [] : [{ name: routeText('map.flight'), retry: RETRY_ROUTE, state }];
+    }
+
+    /** @returns {KrtHtml | null} the buttons that step the flight, or null for a reader and at its end */
+    get controls() {
+        const { flight, ended } = this;
+        return flight && !ended && this.ports.rights.fly
+            ? flightSteps(flight, this.pace, this.notice)
+            : null;
+    }
+
+    /** Reads the flight, also again after a failure. */
+    load() {
+        this.reading.load();
+    }
+
+    /**
+     * Takes a state of the member's flight over. Another flight, or none, ends the open one.
+     *
+     * @param {Flight | null} flight the state
+     */
+    take(flight) {
+        if (this.ended) return;
+        const before = this.flight;
+        if (flight?.id === this.place.id) {
+            if (before?.step !== flight.step) this.notice = null;
+            this.flight = flight;
+            if (this.ports.rights.fly) this.pace.follow(flight, stepsOf(flight));
+            if (before === null) this.events.onReady();
+        } else if (before === null) {
+            this.events.onLost(routeText('map.notFound'));
+        } else {
+            this.ended = true;
+            this.events.onEnded();
+        }
+    }
+
+    /** Has no other route to show. */
+    choose() {}
+
+    /**
+     * Does what a button of the flight says. It is about the step the button was drawn for, which another
+     * device may have changed since. That nobody knows whether a step counts stands in the bar of the
+     * page.
+     *
+     * @param {string} what the `data-map-flight` value
+     * @param {number} step the `data-map-flight-step` value
+     */
+    async act(what, step) {
+        if (this.pace.locked) return;
+        if (what === 'view') {
+            this.ports.view();
+            return;
+        }
+        const seen = { id: this.place.id, step };
+        const back = what === 'back';
+        const outcome = await this.pace.send(back ? 'back' : 'on', () =>
+            this.ports.store.move(seen, back ? -1 : 1),
+        );
+        const known = outcome !== null && !outcome.ok && outcome.reason !== 'unknown';
+        this.notice = known ? outcomeText(outcome) : null;
+        this.events.onState();
+    }
+
+    /** Stops following the flight. */
+    leave() {
+        this.reading.rest();
+        this.unlisten();
+        this.pace.leave();
+    }
+}

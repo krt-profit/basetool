@@ -1,0 +1,487 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of a running flight on the starmap: where it is, its buttons and its end (REQ-TRADE-194). */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { bundleModule } from './flatten-module.mjs';
+import { flight, later, load as job } from './flight-harness.mjs';
+import { load, stop } from './route-harness.mjs';
+import { open } from './starmap-page-harness.mjs';
+
+const { flightSteps } = load(['map-flight-steps'], ['flightSteps']);
+
+const ID = '00000000-0000-0000-0000-000000000001';
+const ROUTE = 'starmap-route';
+const BODY = 'starmap-route-body';
+
+/** Buttons that take a tap. */
+const FREE = { locked: false, sending: null };
+
+/** Lets everything that is due run, without a timer. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Copies a value into the realm of the page. */
+const copy = (value) => (value === null ? null : JSON.parse(JSON.stringify(value)));
+
+/** Builds a flight over places of the map. */
+function flying(extra = {}) {
+    const built = flight(['a', 'b', 'c'], { id: ID, ...extra });
+    const places = ['lorville', 'twin-a', 'sun'];
+    built.route.stops = places.map((placeId, index) => stop('abc'[index], [], { placeId }));
+    return built;
+}
+
+/** Marks the loading jobs of a flight as done. */
+const ticked = (state) => ({
+    ...state,
+    loadingJobs: state.loadingJobs.map((each) => ({ ...each, actualScu: 10, actualPrice: 5 })),
+});
+
+/** Lists what the buttons of a flight do and say. */
+const buttonsOf = (state) =>
+    [
+        ...String(flightSteps(state, FREE, null)).matchAll(
+            /data-map-flight="(\w+)"[^>]*>([^<&]*)/g,
+        ),
+    ].map(([, what, text]) => `${what} ${text}`);
+
+test('the buttons follow the step', () => {
+    const loading = flying();
+    assert.deepEqual(
+        buttonsOf(loading),
+        ['view map.flight.jobs'],
+        'open jobs are ticked elsewhere',
+    );
+    assert.match(
+        String(flightSteps(loading, FREE, null)),
+        /map\.flight\.jobs&lt;1\|/,
+        'it counts them',
+    );
+    assert.deepEqual(buttonsOf(ticked(loading)), ['on flight.done']);
+    assert.deepEqual(
+        buttonsOf({ ...loading, step: 1 }),
+        ['back flight.back', 'on flight.arrived'],
+        'on the way the jobs of the stop behind do not hold the flight',
+    );
+    assert.deepEqual(
+        buttonsOf(ticked({ ...loading, step: 4 })),
+        ['view map.flight.view'],
+        'a flight ends in its view',
+    );
+});
+
+test('the jobs of the whole convoy count', () => {
+    const convoy = flying({
+        loadingJobs: [job('one', 0, 'PURCHASE'), job('two', 0, 'PURCHASE', { ship: 1 })],
+    });
+    assert.match(String(flightSteps(convoy, FREE, null)), /map\.flight\.jobs&lt;2\|/);
+});
+
+const VIEW = bundleModule('traderoute/starmap-route.js', {
+    '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
+    '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.liveSync;',
+    '/js/kernel/toast.js':
+        'export const showFrontendErrorToast = (text) => window.toasts.push(text);',
+    '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
+    '/js/traderoute/flight-opening.js':
+        'export const continueFlight = async (...asked) => { window.views.push(asked); };',
+    '/js/traderoute/route-reads.js':
+        'export const readRatings = () => window.krtFetch.getJson("/api/proxy/ratings");\nexport const readRouteChoices = () => window.readChoices();',
+    '/js/traderoute/member-flight.js': `
+import { FlightStore } from '/js/traderoute/flight-store.js';
+export const memberFlight = new FlightStore({
+    fetch: window.flightFetch,
+    online: () => window.connected,
+    now: () => Date.now(),
+    later: (run, delay) => window.setTimeout(run, delay),
+    cancel: (handle) => window.clearTimeout(handle),
+});
+window.memberFlight = memberFlight;
+`,
+    '/js/kernel/krt-map-extensions.js':
+        'export const extendMap = (start) => window.mapExtensions.push(start);',
+});
+
+const TEXTS = `
+window.krtRouteI18n = new Proxy({}, { get: (_t, key) => \`\${String(key)}<{0}|{1}>\` });
+window.toasts = [];
+window.connected = true;
+window.views = [];
+window.reads = 0;
+window.readChoices = async () => { window.reads += 1; return { limits: { historySteps: 50 } }; };
+window.flightFetch = {
+    getJson: async () => window.serve('GET'),
+    write: async (request) => window.serve(request.method, request),
+};
+`;
+
+/** A backend that holds the member's flight. */
+class Backend {
+    constructor(state) {
+        this.state = state;
+        this.steps = [];
+        this.fails = false;
+        this.code = null;
+    }
+
+    /** Answers a request. */
+    async serve(method, request) {
+        if (method === 'GET') {
+            if (!this.fails) return copy(this.state);
+            const status = this.code ? 404 : 503;
+            throw Object.assign(new Error('refused'), { status, problem: { code: this.code } });
+        }
+        const { fromStep, toStep } = request.payload;
+        this.steps.push(`${fromStep}>${toStep}`);
+        if (this.state.step !== fromStep && this.state.step !== toStep) {
+            request.onError(409, {});
+            return { ok: false, status: 409, body: null };
+        }
+        if (this.state.step === fromStep) this.state = later(this.state, { step: toStep });
+        return { ok: true, status: 200, body: copy(this.state) };
+    }
+}
+
+/** Opens the starmap on a flight. */
+async function openFlight(state, { backend = new Backend(state), ...options } = {}) {
+    const page = await open({
+        address: `?flight=${ID}`,
+        ...options,
+        scripts: [
+            TEXTS,
+            (window) => {
+                window.serve = (method, request) => backend.serve(method, request);
+            },
+            VIEW,
+        ],
+    });
+    const list = () => page.element(BODY).markup;
+    /** Reads what a drawn button carries. */
+    const drawn = (what) => {
+        const [, mapFlightStep] = list().match(
+            new RegExp(`data-map-flight="${what}" data-map-flight-step="(\\d+)"`),
+        );
+        return { mapFlight: what, mapFlightStep };
+    };
+    return {
+        ...page,
+        backend,
+        list,
+        drawn,
+        press: (what, dataset = drawn(what)) => page.click(BODY, dataset),
+        /** Taps a button without waiting for a timer. */
+        tap: async (what) => {
+            const target = {
+                dataset: drawn(what),
+                closest: (selector) => (selector.includes('button') ? target : null),
+            };
+            page.element(BODY).fire('click', { target });
+            await settle();
+        },
+        /** Reads the flight anew, as the bar of the page does after a signal. */
+        signal: async () => {
+            page.window.memberFlight.read();
+            await page.rest();
+        },
+    };
+}
+
+test('the map shows where the convoy is, and the list says it in words', async () => {
+    const page = await openFlight(ticked(flying({ step: 1 })));
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.element('starmap-route-title').textContent, /Terminal a|a - /);
+    assert.match(page.drawing.markup, /#krt-map-ship"/);
+    assert.match(page.drawing.markup, /map-badge[^>]*is-done/);
+    assert.match(page.list(), /route-leg is-current" aria-current="step"[^]*?map\.flight\.current/);
+    assert.equal(page.list().match(/map\.flight\.current/g).length, 1);
+    assert.match(page.list(), /map\.flight\.done/);
+    assert.match(page.list(), /trade-routes#flight"/);
+    assert.match(page.visited.at(-1), /flight=0/);
+    assert.equal(page.window.reads, 0, 'watching reads no choices of the planner');
+});
+
+test('a step moves the flight in place and keeps level and choice', async () => {
+    const page = await openFlight(ticked(flying()));
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    await page.press('on');
+    assert.deepEqual(page.backend.steps, ['0>1']);
+    assert.match(page.list(), /flight\.arrived/);
+    assert.match(page.element('starmap-list-heading').textContent, /overview/);
+    await page.press('back');
+    assert.deepEqual(page.backend.steps, ['0>1', '1>0']);
+    assert.match(page.list(), /flight\.done/);
+    assert.deepEqual([...page.window.toasts], []);
+});
+
+test('the current step stays in sight, and only a step moves the list', async () => {
+    const page = await openFlight(ticked(flying()));
+    const seen = [];
+    page.element(BODY).parts['[aria-current="step"]'] = {
+        scrollIntoView: (where) => seen.push({ ...where }),
+    };
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    assert.deepEqual(seen, [], 'the member may read elsewhere in the list');
+    await page.press('on');
+    assert.deepEqual(seen, [{ block: 'nearest' }]);
+});
+
+test('the buttons stand beside the ways out', async () => {
+    const page = await openFlight(ticked(flying({ step: 1 })));
+    const [, row] = page.list().split('map-section__actions map-section__actions--flight');
+    assert.match(row, /data-map-flight="back"[^]*data-map-flight="on"[^]*data-map-route-close/);
+});
+
+test('two devices that take the same step move the flight once', async () => {
+    const backend = new Backend(ticked(flying()));
+    const phone = await openFlight(null, { backend });
+    const desk = await openFlight(null, { backend });
+    await phone.press('on');
+    await desk.press('on');
+    assert.equal(backend.state.step, 1);
+    assert.deepEqual([...desk.window.toasts], [], 'the later one hears no refusal');
+    assert.match(desk.list(), /flight\.arrived/);
+});
+
+test('a double tap takes one step', async () => {
+    const page = await openFlight(ticked(flying()));
+    await page.tap('on');
+    assert.match(page.list(), /data-map-flight="on"[^>]*aria-disabled="true"/);
+    await page.tap('on');
+    await page.tap('back');
+    assert.deepEqual(page.backend.steps, ['0>1']);
+    await page.rest();
+    assert.doesNotMatch(page.list(), /aria-disabled/);
+    await page.tap('back');
+    assert.deepEqual(page.backend.steps, ['0>1', '1>0']);
+});
+
+test('the second half of a double tap does not open the flight view', async () => {
+    const page = await openFlight(ticked(flying({ step: 3 })));
+    await page.tap('on');
+    assert.match(page.list(), /data-map-flight="view"/, 'the last stop leads to the view');
+    await page.tap('view');
+    assert.deepEqual([...page.window.views], []);
+    await page.rest();
+    await page.tap('view');
+    assert.equal(page.window.views.length, 1);
+});
+
+test('the buttons rest until a step is answered', async () => {
+    const page = await openFlight(ticked(flying()));
+    const { serve } = page.window;
+    const answer = Promise.withResolvers();
+    page.window.serve = async (...asked) => {
+        await answer.promise;
+        return serve(...asked);
+    };
+    await page.press('on');
+    assert.match(
+        page.list(),
+        /data-map-flight="on" data-map-flight-step="0" aria-disabled="true">flight\.job\.saving/,
+    );
+    await page.press('on');
+    answer.resolve();
+    await page.rest();
+    assert.deepEqual(page.backend.steps, ['0>1']);
+});
+
+test('a button is about the step it was drawn for', async () => {
+    const page = await openFlight(ticked(flying()));
+    const seen = page.drawn('on');
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.signal();
+    await page.press('on', seen);
+    assert.deepEqual(page.backend.steps, ['0>1']);
+    assert.equal(page.backend.state.step, 1);
+    assert.deepEqual([...page.window.toasts], [], 'the convoy is where the member wanted it');
+});
+
+test('an outdated step says so and shows the flight as it is', async () => {
+    const page = await openFlight(ticked(flying()));
+    page.backend.state = later(page.backend.state, { step: 3 }, 9);
+    await page.press('on');
+    assert.match(page.list(), /role="alert">flight\.not\.changed/);
+    assert.doesNotMatch(page.list(), /aria-disabled/);
+    assert.match(page.list(), /flight\.arrived/);
+    assert.equal(page.backend.state.step, 3);
+    await page.press('on');
+    assert.doesNotMatch(page.list(), /role="alert"/, 'the next step takes it away');
+});
+
+test('a step without a connection says so beside the buttons, not in a toast', async () => {
+    const page = await openFlight(ticked(flying()));
+    page.window.connected = false;
+    await page.press('on');
+    assert.match(page.list(), /role="alert">flight\.not\.offline/);
+    assert.deepEqual([...page.window.toasts], []);
+    assert.deepEqual(page.backend.steps, []);
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.signal();
+    assert.doesNotMatch(page.list(), /role="alert"/, 'the step it was about is over');
+});
+
+test('a step whose end nobody knows is left to the bar of the page', async () => {
+    const page = await openFlight(ticked(flying()));
+    page.window.serve = async (method, request) => {
+        if (method === 'GET') throw Object.assign(new Error('gone'), { status: 503 });
+        request.onError(503, null);
+        return { ok: false, status: 503, body: null };
+    };
+    await page.press('on');
+    assert.equal(page.window.memberFlight.word, 'unknown');
+    assert.doesNotMatch(page.list(), /role="alert"/);
+    assert.match(page.list(), /data-map-flight="on" data-map-flight-step="0">flight\.done/);
+});
+
+test('a step of another device shows in place', async () => {
+    const page = await openFlight(ticked(flying()));
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.signal();
+    assert.match(page.list(), /flight\.arrived/);
+});
+
+test('open loading jobs open the flight view over the map', async () => {
+    const page = await openFlight(flying());
+    await page.press('view');
+    assert.equal(page.window.views.length, 1);
+    await page.press('view');
+    assert.equal(page.window.views.length, 2);
+    assert.equal(page.window.reads, 1, 'the choices are read once');
+    assert.deepEqual(page.backend.steps, []);
+});
+
+test('choices that cannot be read leave the map and are read again', async () => {
+    const page = await openFlight(flying());
+    const { readChoices } = page.window;
+    page.window.readChoices = () => Promise.reject(new Error('lost'));
+    await page.press('view');
+    assert.match(page.window.toasts[0], /flight\.lost/);
+    page.window.readChoices = readChoices;
+    await page.press('view');
+    assert.equal(page.window.views.length, 1);
+});
+
+test('the end of a flight leaves its route without buttons', async () => {
+    const page = await openFlight(ticked(flying({ step: 2 })));
+    page.backend.state = null;
+    await page.signal();
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.list(), /map\.flight\.ended/);
+    assert.match(page.list(), /Terminal b/);
+    assert.doesNotMatch(page.list(), /data-map-flight|aria-current/);
+    assert.doesNotMatch(page.drawing.markup, /#krt-map-ship"/);
+    assert.match(page.voice(), /map\.flight\.ended/);
+});
+
+test('a new flight does not take the place of the ended one', async () => {
+    const page = await openFlight(ticked(flying()));
+    page.backend.state = { ...ticked(flying({ step: 2 })), id: 'another' };
+    await page.signal();
+    assert.match(page.list(), /map\.flight\.ended/);
+    assert.doesNotMatch(page.list(), /data-map-flight/);
+    page.backend.state = later(ticked(flying({ step: 2 })), {}, 9);
+    await page.signal();
+    assert.match(page.list(), /map\.flight\.ended/, 'an ended flight does not go on');
+});
+
+test('a flight the member does not fly is not found', async () => {
+    for (const state of [null, { ...flying(), id: 'another' }]) {
+        const page = await openFlight(state);
+        assert.match(page.element('starmap-message').markup, /map\.notFound/);
+        assert.equal(page.element(ROUTE).hidden, true);
+        assert.doesNotMatch(page.visited.at(-1), /flight=/);
+    }
+});
+
+test('a read that fails can be tried again, a switched off tool says so', async () => {
+    const backend = new Backend(flying());
+    backend.fails = true;
+    const page = await openFlight(null, { backend });
+    assert.match(page.element('starmap-alerts').markup, /data-map-retry="route"/);
+    backend.fails = false;
+    await page.click('starmap-alerts', { mapRetry: 'route' });
+    assert.equal(page.element(ROUTE).hidden, false);
+
+    const off = new Backend(flying());
+    Object.assign(off, { fails: true, code: 'TRADE_ROUTES_DISABLED' });
+    const closed = await openFlight(null, { backend: off });
+    assert.match(closed.element('starmap-message').markup, /map\.off/);
+});
+
+test('a closed flight is no longer heard', async () => {
+    const page = await openFlight(ticked(flying()));
+    await page.click(BODY, { mapRouteClose: '' });
+    assert.equal(page.element(ROUTE).hidden, true);
+    page.backend.state = null;
+    await page.signal();
+    assert.doesNotMatch(page.voice(), /map\.flight\.ended/);
+});
+
+test('a late answer about a closed flight changes nothing', async () => {
+    const backend = new Backend(null);
+    const serve = backend.serve.bind(backend);
+    const waiting = [];
+    backend.serve = (...asked) =>
+        new Promise((resolve) => waiting.push(() => resolve(serve(...asked))));
+    const page = await openFlight(null, { backend });
+    page.window.location.search = '';
+    await page.back();
+    const said = page.element('starmap-message').markup;
+    for (const go of waiting) go();
+    await page.rest();
+    assert.equal(page.element('starmap-message').markup, said);
+});
+
+/** Shows a flight without a page and counts how often its end was said. */
+function shown(state, fly) {
+    const { FlightOnMap } = load(['map-flight'], ['FlightOnMap']);
+    const nothing = () => {};
+    const said = [];
+    const watched = new FlightOnMap(
+        { kind: 'flight', id: ID },
+        { reading: () => ({ news: null, rest: nothing, load: nothing }) },
+        {
+            store: { listen: () => nothing },
+            rights: { fly },
+            timers: { later: () => 1, cancel: nothing },
+            view: nothing,
+        },
+        { onState: nothing, onReady: nothing, onLost: nothing, onEnded: () => said.push('ended') },
+    );
+    watched.take(state);
+    return { watched, said };
+}
+
+test('who may not fly sees the step without a button', () => {
+    const state = ticked(flying({ step: 1 }));
+    const { watched } = shown(state, false);
+    assert.equal(watched.controls, null);
+    assert.equal(watched.step, 1);
+    assert.match(String(shown(state, true).watched.controls), /data-map-flight/);
+});
+
+test('the end is said once, whatever the member flies next', () => {
+    const { watched, said } = shown(ticked(flying()), true);
+    watched.take(null);
+    watched.take({ ...flying(), id: 'another' });
+    watched.take(null);
+    assert.deepEqual(said, ['ended']);
+});

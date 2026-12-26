@@ -32,6 +32,9 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/kernel/krt-html.js': `export const krtHtml = (...parts) => window.krtHtml(...parts);
 krtHtml.set = (...parts) => window.krtHtml.set(...parts);`,
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.liveSync;',
+    '/js/kernel/toast.js': 'export const showFrontendErrorToast = () => {};',
+    '/js/traderoute/map-flight-view.js': 'export const openFlightView = () => {};',
+    '/js/traderoute/member-flight.js': 'export const memberFlight = {};',
     '/js/kernel/krt-map-extensions.js':
         'export const extendMap = (start) => window.mapExtensions.push(start);',
     '/js/traderoute/rating-report.js':

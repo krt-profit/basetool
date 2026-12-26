@@ -22,6 +22,7 @@
  * the computed ones of the tab, supplies the shown one to the map as a layer and lists it in the panel.
  */
 
+import { FlightOnMap } from '/js/traderoute/map-flight.js';
 import { readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { hasBegun, markBegun } from '/js/traderoute/map-route-entry.js';
 import { routeLayer, spotsOf } from '/js/traderoute/map-route-layer.js';
@@ -32,6 +33,9 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapExtension, MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { MapFlightPorts } from '/js/traderoute/map-flight.js' */
+/** @import { StoredRouteEvents } from '/js/traderoute/map-route-stored.js' */
+/** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 
 /**
@@ -47,6 +51,10 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string[]} choices the names of the routes that can take its place, itself among them
  * @property {number} chosen its position among them
  * @property {(index: number) => void} choose shows another of them
+ * @property {number | null} [step] the step of a running flight, left out for a route nobody flies
+ * @property {KrtHtml | null} [controls] the buttons that step the flight, null without any
+ * @property {(what: string, step: number) => unknown} [act] does what such a button says about the
+ *     step it was drawn for
  * @property {() => void} load reads it, also again
  * @property {() => void} leave stops following it
  */
@@ -63,12 +71,16 @@ export class MapRoute {
     /**
      * @param {{ section: HTMLElement, title: HTMLElement, body: HTMLElement }} parts the elements
      * @param {MapPort} map what the map can do
+     * @param {MapFlightPorts} flight what a flight works with
      */
-    constructor(parts, map) {
+    constructor(parts, map, flight) {
         this.parts = parts;
         this.map = map;
+        this.flight = flight;
         /** @type {OpenRoute | null} */
         this.opened = null;
+        /** The step the list shows, null for a route nobody flies. */
+        this.step = /** @type {number | null} */ (null);
         /** Whether the map still has to go to the level the route opens on. */
         this.entering = false;
         /** Whether the opening of the route ends the measurement that runs. */
@@ -79,7 +91,8 @@ export class MapRoute {
             order: LAYER.order,
             on: true,
             fixed: true,
-            supply: (model) => (this.plan ? routeLayer(this.plan, model, map.measuring()) : {}),
+            supply: (model) =>
+                this.plan ? routeLayer(this.plan, model, map.measuring(), this.opened?.step) : {},
         });
         parts.body.addEventListener('click', (event) => this.act(event));
     }
@@ -124,8 +137,8 @@ export class MapRoute {
         const fresh = !returning && !hasBegun();
         this.entering = fresh && !placed;
         this.ending = fresh;
-        const { liveSyncTopic } = this.parts.section.dataset;
-        const opened = new StoredOnMap(address, this.map, liveSyncTopic, {
+        /** @type {StoredRouteEvents & { onEnded: () => void }} */
+        const events = {
             onState: () => this.map.render(),
             onReady: () => this.begin(),
             onLost: (text) => {
@@ -135,7 +148,18 @@ export class MapRoute {
                 if (held) this.map.focus();
             },
             onChanged: () => this.map.say(routeText('map.changed')),
-        });
+            onEnded: () => this.map.say(routeText('map.flight.ended')),
+        };
+        const { liveSyncTopic } = this.parts.section.dataset;
+        const opened =
+            address.kind === 'flight'
+                ? new FlightOnMap(address, this.map, this.flight, events)
+                : new StoredOnMap(
+                      /** @type {StoredRouteAddress} */ (address),
+                      this.map,
+                      liveSyncTopic,
+                      events,
+                  );
         this.opened = opened;
         opened.load();
     }
@@ -235,7 +259,7 @@ export class MapRoute {
         section.hidden = !plan || this.map.measuring();
         if (!plan || !opened) return;
         title.textContent = `${routeText('map.title')} · ${opened.name}`;
-        const { choices, chosen, note, page } = opened;
+        const { choices, chosen, note, page, step = null, controls = null } = opened;
         this.map.write(
             body,
             renderMapRoute({
@@ -246,8 +270,15 @@ export class MapRoute {
                 chosen,
                 note,
                 page,
+                step,
+                controls,
             }),
+            () => /** @type {HTMLElement} */ (body.querySelector('[data-map-flight]')),
         );
+        if (step !== null && step !== this.step) {
+            body.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
+        }
+        this.step = step;
         this.enter();
     }
 
@@ -261,6 +292,8 @@ export class MapRoute {
         const { opened, plan } = this;
         if (!control || !opened || !plan) return;
         const { mapRouteStop, mapRouteChoice, mapRouteClose } = control.dataset;
+        const { mapFlight, mapFlightStep } = control.dataset;
+        if (mapFlight !== undefined) opened.act?.(mapFlight, Number(mapFlightStep));
         if (mapRouteClose !== undefined) this.close();
         if (mapRouteChoice !== undefined) opened.choose(Number(mapRouteChoice));
         if (mapRouteStop === undefined) return;

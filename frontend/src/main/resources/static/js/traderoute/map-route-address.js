@@ -19,24 +19,29 @@
 
 /** The addresses that lead from a stored route to the starmap and back (REQ-TRADE-188, REQ-TRADE-193). */
 
-import { missionPageUrl } from '/js/traderoute/route-address.js';
+import { FLIGHT_PAGE, missionPageUrl } from '/js/traderoute/route-address.js';
 
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 
+/** @typedef {LabelledKind | 'flight'} MapRouteKind */
+
 /**
- * A stored route the address of the map names.
+ * A stored route or a flight the address of the map names.
  *
  * @typedef {object} MapRouteAddress
- * @property {LabelledKind} kind the kind of route
+ * @property {MapRouteKind} kind the kind of route
  * @property {string} id the route
  * @property {string} [missionId] the mission that holds it, only of a mission route
  */
+
+/** @typedef {MapRouteAddress & { kind: LabelledKind }} StoredRouteAddress a stored route alone */
 
 /** The names of the routes in an address, by their kind. */
 const PARAMS = /** @type {const} */ ({
     saved: 'savedRoute',
     unit: 'unitRoute',
     mission: 'missionRoute',
+    flight: 'flight',
 });
 
 /** The form of an id. */
@@ -46,10 +51,11 @@ const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MISSION = 'mission';
 
 /** The page of each kind of route. */
-const PAGES = /** @type {Record<LabelledKind, (route: MapRouteAddress) => string>} */ ({
+const PAGES = /** @type {Record<MapRouteKind, (route: MapRouteAddress) => string>} */ ({
     saved: ({ id }) => `/trade-routes?${new URLSearchParams({ saved: id })}`,
     unit: ({ id }) => `/trade-routes/unit/${encodeURIComponent(id)}`,
     mission: ({ missionId = '' }) => missionPageUrl({ missionId }),
+    flight: () => FLIGHT_PAGE,
 });
 
 /**
@@ -62,7 +68,7 @@ export function readMapRoute(params) {
     for (const [kind, name] of Object.entries(PARAMS)) {
         const id = params.get(name);
         if (!id) continue;
-        const route = { kind: /** @type {LabelledKind} */ (kind), id };
+        const route = { kind: /** @type {MapRouteKind} */ (kind), id };
         return kind === 'mission' ? { ...route, missionId: params.get(MISSION) ?? '' } : route;
     }
     return null;

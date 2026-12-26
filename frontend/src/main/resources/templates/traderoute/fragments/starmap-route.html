@@ -8,8 +8,14 @@
 </section>
 </th:block>
 <th:block th:fragment="routeScripts">
+<th:block th:replace="~{traderoute/fragments/route-dialogs :: saveDialog}"></th:block>
+<th:block th:replace="~{traderoute/fragments/route-dialogs :: unitDialog}"></th:block>
+<th:block th:replace="~{traderoute/fragments/route-dialogs :: stopDialog}"></th:block>
+<th:block th:replace="~{traderoute/fragments/route-dialogs :: markDialogs}"></th:block>
+<th:block th:replace="~{traderoute/fragments/flight-layer :: flightLayer}"></th:block>
 <th:block th:replace="~{traderoute/fragments/rating-dialog :: reportDialog}"></th:block>
 <th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<th:block th:replace="~{traderoute/fragments/flight-layer :: flightI18n}"></th:block>
 <script type="module" th:src="@{/js/traderoute/starmap-route.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 </body>

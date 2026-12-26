@@ -29,7 +29,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
 /** @import { MapRead } from '/js/starmap/starmap-read.js' */
-/** @import { MapRouteAddress } from '/js/traderoute/map-route-address.js' */
+/** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 
@@ -54,13 +54,17 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @typedef {{ stored: StoredRoute } | { lost: 'map.notFound' | 'map.off' }} RouteAnswer */
 
 /**
- * What hears of the route.
+ * What hears of a route that is read.
  *
- * @typedef {object} StoredRouteEvents
+ * @typedef {object} RouteEvents
  * @property {() => void} onState hears of every change
  * @property {() => void} onReady hears that it is there for the first time
  * @property {(text: string) => void} onLost hears why there is none
- * @property {() => void} onChanged hears that others changed it
+ */
+
+/**
+ * @typedef {RouteEvents & { onChanged: () => void }} StoredRouteEvents what hears of a stored route,
+ *     also that others changed it
  */
 
 /** The `data-map-retry` value that reads the route again. */
@@ -73,9 +77,22 @@ const SWITCHED_OFF = 'TRADE_ROUTES_DISABLED';
 const LOST = [400, 403, 404];
 
 /**
+ * Tells what a refused read means for the route.
+ *
+ * @param {unknown} error the refusal
+ * @returns {'map.notFound' | 'map.off' | null} the text for a route that is not there, or null for one to try again
+ */
+export function lossOf(error) {
+    const { status, problem } = /** @type {KrtReadError} */ (error);
+    const code = /** @type {{ code?: string } | null} */ (problem)?.code;
+    if (code === SWITCHED_OFF) return 'map.off';
+    return LOST.includes(status) ? 'map.notFound' : null;
+}
+
+/**
  * Reads a stored route.
  *
- * @param {MapRouteAddress} address the route
+ * @param {StoredRouteAddress} address the route
  * @returns {Promise<RouteAnswer>} the route, or why there is none
  */
 async function readRoute(address) {
@@ -83,11 +100,9 @@ async function readRoute(address) {
     try {
         return { stored: await krtFetch.getJson(storedRouteUrl(address.kind, address)) };
     } catch (error) {
-        const { status, problem } = /** @type {KrtReadError} */ (error);
-        const code = /** @type {{ code?: string } | null} */ (problem)?.code;
-        if (code === SWITCHED_OFF) return { lost: 'map.off' };
-        if (LOST.includes(status)) return { lost: 'map.notFound' };
-        throw error;
+        const lost = lossOf(error);
+        if (lost === null) throw error;
+        return { lost };
     }
 }
 
@@ -98,7 +113,7 @@ async function readRoute(address) {
  */
 export class StoredOnMap {
     /**
-     * @param {MapRouteAddress} place the route
+     * @param {StoredRouteAddress} place the route
      * @param {MapPort} map what the map can do
      * @param {string | undefined} ownTopic the member's own room
      * @param {StoredRouteEvents} events what hears of it
@@ -174,7 +189,7 @@ export class StoredOnMap {
     /**
      * Makes the reading of a route. The answer of one that rests is dropped.
      *
-     * @param {MapRouteAddress} place the route
+     * @param {StoredRouteAddress} place the route
      * @returns {MapRead<RouteAnswer>} its reading
      */
     readingOf(place) {
@@ -196,7 +211,7 @@ export class StoredOnMap {
     /**
      * Makes the reading of the routes of a mission; without them the open one stands alone.
      *
-     * @param {MapRouteAddress} place a route of the mission
+     * @param {StoredRouteAddress} place a route of the mission
      * @returns {MapRead<ApiDto<'MissionRoutesResponse'>>} their reading
      */
     readingOfSiblings({ missionId = '' }) {
@@ -284,7 +299,7 @@ export class StoredOnMap {
     /**
      * Lets the chosen route take the place of the open one, which stays when only the other is gone.
      *
-     * @param {MapRouteAddress} place the chosen route
+     * @param {StoredRouteAddress} place the chosen route
      * @param {MapRead<RouteAnswer>} reading its reading
      * @param {RouteAnswer} answer the answer
      */

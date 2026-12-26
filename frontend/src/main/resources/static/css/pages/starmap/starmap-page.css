@@ -102,6 +102,15 @@
         gap: var(--space-2);
         padding: var(--space-2) var(--space-3) var(--space-3);
     }
+    .map-section__actions--flight {
+        position: sticky;
+        bottom: 0;
+        background-color: var(--surface-panel);
+    }
+    .map-section__notice {
+        flex: 1 0 100%;
+        margin: 0;
+    }
     .measure__actions:has(+ .measure__actions) {
         padding-bottom: 0;
     }
@@ -122,7 +131,7 @@
             --fade-end: var(--space-8);
         }
         :is(.measure, .map-section):is(.is-clipped-start, .is-clipped-end):not(
-                :has([aria-expanded='true'])
+                :has([aria-expanded='true'], .map-section__actions--flight)
             ) {
             mask-image: linear-gradient(
                 to bottom,

@@ -25,6 +25,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { stepOfLeg, stepOfStop } from '/js/traderoute/flight-steps.js';
 import { isMarked } from '/js/traderoute/map-route-layer.js';
 import { decimal, distance } from '/js/traderoute/route-format.js';
 import { detourText, legTime } from '/js/traderoute/route-way.js';
@@ -44,6 +45,8 @@ import { isDangerous } from '/js/traderoute/route-warnings.js';
  * @property {number} chosen its position among them
  * @property {string} note which state it is
  * @property {string} page the page of the route
+ * @property {number | null} step the step of a running flight, null for a route nobody flies
+ * @property {KrtHtml | null} controls the buttons that step the flight, null without any
  */
 
 /** How a gateway follows another one on a way. */
@@ -77,6 +80,43 @@ function cargoText({ trades = [] }) {
 }
 
 /**
+ * Names the class of an entry of a flight.
+ *
+ * @param {number} own its step of the route
+ * @param {number | null} step the step of a running flight
+ * @returns {string} the class with a gap before it, empty for what is still to come
+ */
+function flownClass(own, step) {
+    if (step === null || own > step) return '';
+    return own === step ? ' is-current' : ' is-done';
+}
+
+/**
+ * Marks the entry a flight is at for a screen reader.
+ *
+ * @param {number} own its step of the route
+ * @param {number | null} step the step of a running flight
+ * @returns {KrtHtml | string} the attribute, or nothing
+ */
+function currentStep(own, step) {
+    return own === step ? krtHtml` aria-current="step"` : '';
+}
+
+/**
+ * Says in words what is flown and where the flight is.
+ *
+ * @param {number} own its step of the route
+ * @param {number | null} step the step of a running flight
+ * @param {string} look the class of the words
+ * @returns {KrtHtml | string} the words, or nothing for what is still to come
+ */
+function stepNote(own, step, look) {
+    if (step === null || own > step) return '';
+    const text = routeText(own === step ? 'map.flight.current' : 'map.flight.done');
+    return krtHtml`<span class="${look}">${text}</span>`;
+}
+
+/**
  * Renders a stop. One the map can place is a button that leads there.
  *
  * @param {Stop} stop the stop
@@ -84,8 +124,10 @@ function cargoText({ trades = [] }) {
  * @param {MapRouteView} view what the list shows
  * @returns {KrtHtml} the stop
  */
-function stopMarkup(stop, index, { route, spots, complete }) {
+function stopMarkup(stop, index, { route, spots, complete, step }) {
     const spot = spots[index];
+    const own = stepOfStop(index);
+    const look = `${spot?.exact ? '' : ' is-unknown'}${flownClass(own, step)}`;
     const where = spot
         ? spot.exact
             ? null
@@ -102,12 +144,12 @@ function stopMarkup(stop, index, { route, spots, complete }) {
     ];
     const text = krtHtml`<span class="route-badge">${index + 1}</span><span class="route-stop__name">${
         stop.terminalName
-    }</span>${subs.map((sub) => krtHtml`<span class="route-stop__sub">${sub}</span>`)}${warnings.map(
+    }</span>${stepNote(own, step, 'route-stop__sub')}${subs.map((sub) => krtHtml`<span class="route-stop__sub">${sub}</span>`)}${warnings.map(
         warningLine,
     )}`;
     return spot
-        ? krtHtml`<button type="button" class="route-stop${spot.exact ? '' : ' is-unknown'}" data-map-route-stop="${index}">${text}</button>`
-        : krtHtml`<div class="route-stop is-unknown">${text}</div>`;
+        ? krtHtml`<button type="button" class="route-stop${look}" data-map-route-stop="${index}">${text}</button>`
+        : krtHtml`<div class="route-stop${look}">${text}</div>`;
 }
 
 /**
@@ -128,12 +170,14 @@ function gatewaysText({ points = [], sections = [] }) {
  * Renders the way to the next stop.
  *
  * @param {Leg} leg the leg
+ * @param {number} own its step of the route
+ * @param {number | null} step the step of a running flight
  * @returns {KrtHtml} the leg
  */
-function legMarkup(leg) {
+function legMarkup(leg, own, step) {
     const gateways = gatewaysText(leg);
     const detour = detourText(leg);
-    return krtHtml`<div class="route-leg${leg.gap ? ' is-unknown' : ''}">${`${legTime(leg)} · ${distance(
+    return krtHtml`<div class="route-leg${leg.gap ? ' is-unknown' : ''}${flownClass(own, step)}"${currentStep(own, step)}>${stepNote(own, step, 'route-leg__facts')}${`${legTime(leg)} · ${distance(
         leg.metres,
     )}`}${
         gateways
@@ -166,8 +210,12 @@ export function renderMapRoute(view) {
     const { stops = [], legs = [] } = view.route;
     return krtHtml`<p class="map-section__note">${view.note}</p>${choicesMarkup(view)}<ol class="route-list">${stops.map(
         (stop, index) =>
-            krtHtml`<li>${stopMarkup(stop, index, view)}${legs[index] ? legMarkup(legs[index]) : ''}</li>`,
-    )}</ol><div class="map-section__actions"><a class="btn btn-ghost" href="${view.page}">${routeText(
+            krtHtml`<li${currentStep(stepOfStop(index), view.step)}>${stopMarkup(stop, index, view)}${
+                legs[index] ? legMarkup(legs[index], stepOfLeg(index), view.step) : ''
+            }</li>`,
+    )}</ol><div class="map-section__actions${
+        view.controls ? ' map-section__actions--flight' : ''
+    }">${view.controls ?? ''}<a class="btn btn-ghost" href="${view.page}">${routeText(
         'map.page',
     )}</a><button type="button" class="btn btn-ghost" data-map-route-close>${routeText(
         'map.close',

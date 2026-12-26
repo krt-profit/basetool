@@ -174,6 +174,63 @@ const at = (id, placeId, extra = {}) => stop(id, [], { placeId, ...extra });
 }
 
 {
+    const trip = route([at('a', 'base'), at('b', 'mine'), at('c', 'port')], {
+        legs: [over(['base', 'mine']), over(['mine', 'port'])],
+    });
+    const model = mapOf(['base', 'mine', 'port']);
+    const drawnAt = (step, muted = false, plan = trip) => {
+        const { paths, badges, signs } = plain(routeLayer(plan, model, muted, step));
+        return {
+            legs: paths.map(({ state }) => state),
+            stops: badges.map(({ state }) => state),
+            ship: signs.filter(({ sign }) => sign === 'ship').map(({ on }) => on),
+        };
+    };
+    assert.deepEqual(drawnAt(0), {
+        legs: ['planned', 'planned'],
+        stops: ['current', 'planned', 'planned'],
+        ship: ['base'],
+    });
+    assert.deepEqual(
+        drawnAt(1),
+        {
+            legs: ['current', 'planned'],
+            stops: ['done', 'planned', 'planned'],
+            ship: [{ from: 'base', to: 'mine' }],
+        },
+        'on the way the ship stands in the middle of the leg',
+    );
+    assert.deepEqual(drawnAt(4), {
+        legs: ['done', 'done'],
+        stops: ['done', 'done', 'current'],
+        ship: ['port'],
+    });
+    assert.deepEqual(
+        drawnAt(1, true).legs,
+        ['done', 'done'],
+        'a measurement in front mutes the flight as well',
+    );
+    assert.deepEqual(drawnAt(null).ship, [], 'a route nobody flies has no ship');
+
+    const twice = route([at('a', 'base'), at('b', 'base'), at('c', 'lost')], {
+        legs: [over(['base', 'base']), over(['base', null])],
+    });
+    assert.deepEqual(drawnAt(1, false, twice).ship, ['base'], 'a leg within a place has no middle');
+    assert.deepEqual(drawnAt(3, false, twice).ship, [], 'nor has one the map cannot draw a ship');
+    assert.deepEqual(drawnAt(4, false, twice).ship, [], 'nor a stop it cannot place');
+
+    const unsure = route([at('a', 'base'), at('b', 'mine')], {
+        legs: [over([], [], { gap: 'NO_PATH' })],
+    });
+    assert.deepEqual(
+        drawnAt(2, false, unsure).legs,
+        ['done'],
+        'a leg that is flown is muted, whatever is known of it',
+    );
+    assert.deepEqual(drawnAt(1, false, unsure).legs, ['unknown']);
+}
+
+{
     const mission = { kind: 'mission', id: 'r', missionId: 'm' };
     for (const address of [{ kind: 'saved', id: 'r' }, { kind: 'unit', id: 'r' }, mission]) {
         const [, query] = mapUrl(address).split('?');
@@ -193,6 +250,9 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.liveSync;',
     '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
+    '/js/kernel/toast.js': 'export const showFrontendErrorToast = () => {};',
+    '/js/traderoute/map-flight-view.js': 'export const openFlightView = () => {};',
+    '/js/traderoute/member-flight.js': 'export const memberFlight = {};',
     '/js/kernel/krt-map-extensions.js':
         'export const extendMap = (start) => window.mapExtensions.push(start);',
 });

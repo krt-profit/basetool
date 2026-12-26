@@ -21,7 +21,7 @@
 
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
-/** @import { MapRouteAddress } from '/js/traderoute/map-route-address.js' */
+/** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 
 /**
  * The room that announces the changes of a route.
@@ -31,7 +31,7 @@
  * @property {string} section its section with the routes
  */
 
-/** @type {Record<LabelledKind, (route: MapRouteAddress, unitId: string, own?: string) => RouteRoom>} */
+/** @type {Record<LabelledKind, (route: StoredRouteAddress, unitId: string, own?: string) => RouteRoom>} */
 const ROOMS = {
     saved: (_route, _unitId, own) => ({ topic: own, section: 'saved' }),
     unit: (_route, unitId) => ({ topic: `traderoutes-unit:${unitId}`, section: 'list' }),
@@ -42,7 +42,7 @@ const ROOMS = {
  * Hears of the changes of a route.
  *
  * @param {MapPort['join']} join joins a live-sync room
- * @param {MapRouteAddress} route the route
+ * @param {StoredRouteAddress} route the route
  * @param {string} unitId the unit that keeps it, empty without one
  * @param {string | undefined} ownTopic the member's own room
  * @param {() => void} onChange hears that it may have changed
