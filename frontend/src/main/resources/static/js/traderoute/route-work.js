@@ -108,16 +108,32 @@ function read(storage, key) {
     }
 }
 
+/** The fields of a stop, a trade and a suggestion that hold what all members say. */
+const RATED = ['danger', 'bugs', 'availability'];
+
+/**
+ * Leaves the combined ratings out of what a tab stores: fewer members may stand for one by the time
+ * it is read again (REQ-TRADE-125).
+ *
+ * @param {string} name the name of a field
+ * @param {unknown} value its value
+ * @returns {unknown} the value, or undefined for a combined rating
+ */
+function withoutRatings(name, value) {
+    return RATED.includes(name) ? undefined : value;
+}
+
 /**
  * Stores a value. A storage that refuses forgets it.
  *
  * @param {() => Pick<Storage, 'setItem'>} storage opens the storage
  * @param {string} key the key
  * @param {unknown} value the value
+ * @param {(name: string, value: unknown) => unknown} [kept] says what is stored of each field
  */
-function store(storage, key, value) {
+function store(storage, key, value, kept) {
     try {
-        storage().setItem(key, JSON.stringify(value));
+        storage().setItem(key, JSON.stringify(value, kept));
     } catch (_ignored) {
         return;
     }
@@ -250,13 +266,13 @@ export function readWork(storage, steps) {
 }
 
 /**
- * Stores the working state of the tab.
+ * Stores the working state of the tab without the combined ratings of its routes.
  *
  * @param {() => Pick<Storage, 'setItem'>} storage opens the tab's storage
  * @param {RouteWork} work the state
  */
 export function storeWork(storage, work) {
-    store(storage, WORK_KEY, work);
+    store(storage, WORK_KEY, work, withoutRatings);
 }
 
 /**

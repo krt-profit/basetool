@@ -1213,6 +1213,8 @@ of a saved, unit or mission route is in the sections of those routes.
 - The working state lives in the browser tab (`sessionStorage`) with the results and their job ids:
   it survives a reload, not a change of device. The server holds nothing of it until the member
   saves, shares or starts a flight.
+- The tab keeps no combined rating (REQ-TRADE-125). After a reload the stops show the ratings of
+  today, a violated rating limit only beside the rating that says so, and nothing until they are read.
 - A new search, "Route berechnen" or "Neu suchen", discards every edit of every tab after the
   confirmation "Alle Bearbeitungen verwerfen".
 - A newer edit of a tab cancels an older edit job of that tab still running.
@@ -1224,6 +1226,7 @@ of a saved, unit or mission route is in the sections of those routes.
 **Acceptance**
 
 - [x] A reload restores the working state with its history; another browser tab starts without it.
+- [x] A reload shows no rating that too few members stand for by now, and the ratings of today otherwise.
 - [x] A new search with an edited tab asks first and then discards all edits.
 - [x] No request reaches the server for a working state before save, share or flight start.
 
@@ -2927,8 +2930,9 @@ spec).
 #### REQ-TRADE-120 — An admin resets all reports of one object on one scale
 
 - The admin reset deletes every report of one object on one scale (for availability: one commodity
-  on one side at one terminal), e.g. after a hotfix or a rebuild of a place. It names the number of
-  reports removed and never who reported.
+  on one side at one terminal), e.g. after a hotfix or a rebuild of a place. The endpoint answers the
+  number of reports removed and never who reported; the page says that they are deleted without the
+  number.
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
   The aggregate is gone with the next read (REQ-TRADE-125).
 - A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
@@ -3113,9 +3117,11 @@ spec).
   terminal without such a line says "Noch zu wenige Meldungen" above the fold. "Verfügbarkeit melden"
   stands outside the fold and offers every commodity and side. Admins get "Zurücksetzen" per object
   and scale that shows a value (REQ-TRADE-120).
-- **Below the minimum count** (REQ-TRADE-125) every surface shows the one text "Noch zu wenige
-  Meldungen", without a value, a count or a distribution. It is the same without any report, so
-  nobody can read off that somebody reported.
+- **Below the minimum count** (REQ-TRADE-125) the danger and the bugs of a stop, the list of places
+  and the place page show the one text "Noch zu wenige Meldungen", without a value, a count or a
+  distribution. A suggestion shows "?" with that text for a screen reader. A cargo line and the
+  terminal search leave the rating out. All of it is the same without any report, so nobody can read
+  off that somebody reported.
 - **Fold:** an open fold stays open when new data swaps the page in place, and the focus stays at
   its line. A line the member reports moves out of the fold and takes the focus with it.
 - **Meine Meldungen:** the list of REQ-TRADE-119 with "Löschen" per row.

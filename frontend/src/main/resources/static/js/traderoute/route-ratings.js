@@ -25,22 +25,35 @@ import { availabilityOf, bugsOf, dangerOf, placeAddress } from '/js/traderoute/r
 import { asksOfStop } from '/js/traderoute/rating-report.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { StopRatings } from '/js/traderoute/rating-objects.js' */
+/** @import { RatingAggregate, StopRatings } from '/js/traderoute/rating-objects.js' */
 /** @import { RatingAsk } from '/js/traderoute/rating-report.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
+/** @typedef {ApiDto<'TradeRoute'>} Route */
 /** @typedef {ApiDto<'TradeRouteStop'>} Stop */
 
 /**
  * What the ratings of a route work with.
  *
  * @typedef {object} RouteRatingPorts
- * @property {(terminalIds: string[]) => Promise<StopRatings>} read reads the member's own reports
+ * @property {(terminalIds: string[]) => Promise<StopRatings>} read reads the combined ratings of today and
+ *     the member's own reports
  * @property {(title: string, asks: RatingAsk[], onSent: () => void) => void} report asks what the
  *     member observed
  * @property {boolean} [placePages] whether a stop leads to all ratings of its place, which it does
  *     when left out
  */
+
+/**
+ * Renders a combined rating once it is known.
+ *
+ * @param {'danger' | 'bugs'} scale what is rated
+ * @param {RatingAggregate | null | undefined} rating the rating, undefined while nobody read it
+ * @returns {KrtHtml | null} the rating or that too few members reported, null for an unknown one
+ */
+function known(scale, rating) {
+    return rating === undefined ? null : rated(scale, rating);
+}
 
 /** Shows the ratings of the drawn route and lets the member rate its stops. */
 export class RouteRatings {
@@ -56,7 +69,7 @@ export class RouteRatings {
         this.redraw = redraw;
         this.stops = /** @type {Stop[]} */ ([]);
         this.asked = '';
-        this.own = /** @type {StopRatings | null} */ (null);
+        this.read = /** @type {StopRatings | null} */ (null);
         root.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
             const { routeRate } = button?.dataset ?? {};
@@ -65,7 +78,7 @@ export class RouteRatings {
     }
 
     /**
-     * Follows the drawn route and reads the member's reports once per set of stops.
+     * Follows the route that is drawn and reads the ratings once per set of stops.
      *
      * @param {Stop[]} stops its stops
      */
@@ -74,22 +87,62 @@ export class RouteRatings {
         const asked = [...new Set(stops.map(({ terminalId = '' }) => terminalId))].sort().join();
         if (asked === this.asked) return;
         this.asked = asked;
-        this.own = null;
+        this.read = null;
         this.refresh();
     }
 
-    /** Reads the member's own reports anew. Without an answer the route shows none. */
+    /** Reads the ratings anew. Without an answer the route shows no own report. */
     async refresh() {
         const { asked } = this;
         if (asked === '') return;
         try {
-            const own = await this.ports.read(asked.split(','));
+            const read = await this.ports.read(asked.split(','));
             if (asked !== this.asked) return;
-            this.own = own;
+            this.read = read;
         } catch (_ignored) {
             return;
         }
         this.redraw();
+    }
+
+    /**
+     * Completes a route the tab kept without its combined ratings by those of today. A stop violates a
+     * rating limit only beside the rating that says so.
+     *
+     * @param {Route} route the route
+     * @returns {Route} the route; a rating nobody knows yet stays undefined
+     */
+    complete(route) {
+        return { ...route, stops: route.stops?.map((stop) => this.completeStop(stop)) };
+    }
+
+    /**
+     * Completes a stop.
+     *
+     * @param {Stop} stop the stop
+     * @returns {Stop} the stop with the ratings that are known, null where too few members reported as
+     *     the backend sends it
+     */
+    completeStop(stop) {
+        const { terminalId = '', trades, violations } = stop;
+        const placeId = this.choices.terminal(terminalId)?.placeId;
+        const {
+            danger = placeId ? this.read?.of(dangerOf(placeId)) : null,
+            bugs = this.read?.of(bugsOf(terminalId)),
+        } = stop;
+        const unproven = [!danger && 'DANGER', !bugs && 'BUGS'];
+        return /** @type {Stop} */ ({
+            ...stop,
+            danger,
+            bugs,
+            violations: violations?.filter((violation) => !unproven.includes(violation)),
+            trades: trades?.map((trade) => {
+                const { commodityId = '', side = 'PURCHASE' } = trade;
+                const sold = availabilityOf(terminalId, commodityId, side);
+                const { availability = this.read?.of(sold) } = trade;
+                return { ...trade, availability };
+            }),
+        });
     }
 
     /**
@@ -124,12 +177,12 @@ export class RouteRatings {
                 name: commodityName,
                 object: availabilityOf(terminalId, commodityId, side),
             })),
-        ].map(({ name, object }) => ownReport(object && (this.own?.ownOf(object) ?? null), name));
+        ].map(({ name, object }) => ownReport(object && (this.read?.ownOf(object) ?? null), name));
         return krtHtml`<p class="route-ratings">${
             terminal && !place
                 ? krtHtml`<span class="text-muted">${routeText('rating.danger')}: ${routeText('rating.unplaced')}</span>`
-                : rated('danger', danger)
-        }${rated('bugs', bugs)}</p>${own}<div class="route-actions"><button type="button" class="btn btn-ghost btn-xs" data-route-rate="${index}" aria-label="${routeText('rate')}: ${terminalName}">${routeText(
+                : known('danger', danger)
+        }${known('bugs', bugs)}</p>${own}<div class="route-actions"><button type="button" class="btn btn-ghost btn-xs" data-route-rate="${index}" aria-label="${routeText('rate')}: ${terminalName}">${routeText(
             'rate',
         )}</button>${
             terminal && placePages

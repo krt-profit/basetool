@@ -374,6 +374,20 @@ lostAnswers('the deletion of a report', {
     done: 'mine.deleted<{0}|{1}>',
 });
 
+test('a reset says that the reports are deleted, not how many', async () => {
+    const rated = { object: good('SALE'), value: 100, members: 4, shares: [] };
+    const page = await openPlace({
+        data: { admin: 'true' },
+        answers: {
+            [RATED]: () => ({ body: { reportable: [good('SALE')], own: [], ratings: [rated] } }),
+            [`POST ${RATINGS}/reset`]: () => ({ body: { removed: 1 } }),
+        },
+    });
+    await page.press(`[data-rating-reset="${keyOf('SALE')}"]`);
+
+    assert.deepEqual(page.did.successes, ['reset.done<{0}|{1}>']);
+});
+
 test('a reset without an answer draws the place of today beside its message', async () => {
     const rated = { object: good('SALE'), value: 100, members: 4, shares: [] };
     const body = { reportable: [good('SALE')], own: [], ratings: [rated] };

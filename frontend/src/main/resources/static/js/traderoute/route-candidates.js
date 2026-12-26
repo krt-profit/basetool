@@ -188,7 +188,11 @@ function candidateLine(candidate, { now }, view, forced) {
     const onRoute = taken.has(terminalId);
     const rating = (/** @type {'danger' | 'bugs'} */ scale) => {
         const mean = stop[scale]?.value;
-        return `${routeText(`rating.${scale}`)} ${mean === undefined ? '?' : decimal(mean, 1)}`;
+        return krtHtml`${routeText(`rating.${scale}`)} ${
+            mean === undefined
+                ? krtHtml`<span aria-hidden="true">?</span><span class="visually-hidden">${routeText('rating.none')}</span>`
+                : decimal(mean, 1)
+        }`;
     };
     const gains = [
         typeof now?.profit === 'number' &&
@@ -232,7 +236,9 @@ function candidateLine(candidate, { now }, view, forced) {
             unit === 'perHour'
                 ? estimatedRate(value)
                 : `${key === 'withOnwardFlight' ? '≈ ' : ''}${money(value)}`
-        }</strong> <span>${gains.join(' · ')}</span></div>
+        }</strong> <span>${gains.map(
+            (gain, position) => krtHtml`${position > 0 ? ' · ' : ''}${gain}`,
+        )}</span></div>
         <button type="button" class="btn btn-outline" data-route-take="${terminalId}" aria-label="${routeText(onRoute ? 'candidate.taken' : verb)}: ${terminalName}"${
             onRoute ? krtHtml` disabled title="${routeText('candidate.taken')}"` : ''
         }>${routeText(onRoute ? 'candidate.taken' : verb)}</button>

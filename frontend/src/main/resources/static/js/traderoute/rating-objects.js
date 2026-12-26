@@ -197,7 +197,7 @@ export function placeAddress(terminal) {
  * @param {string} column the column
  * @param {StopRatings} ratings the aggregates
  * @returns {string | number | null} the name, the danger or the worst bug rating of its terminals;
- *     null without a counting report
+ *     null where too few members reported, or nobody
  */
 export function sortValue({ name, placeId, terminals }, column, ratings) {
     if (column === 'danger') {

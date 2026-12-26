@@ -28,7 +28,7 @@ import { commoditySide, placeCards, placeFacts } from '/js/traderoute/rating-pag
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { RATINGS, readPlaceChoices, readRatings } from '/js/traderoute/route-reads.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RatedPlace, RatingObject, StopRatings } from '/js/traderoute/rating-objects.js' */
@@ -216,8 +216,8 @@ async function reset(object, name) {
         errorMessage: routeText('reset.failed'),
         toast: false,
         submitter: false,
-        onSuccess: ({ removed = 0 }) => {
-            showFrontendSuccessToast(countText('reset.done', removed));
+        onSuccess: () => {
+            showFrontendSuccessToast(routeText('reset.done'));
             return start();
         },
         reread: async () => {

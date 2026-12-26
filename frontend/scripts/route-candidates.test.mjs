@@ -194,7 +194,10 @@ test('a candidate names the means of its terminal, and a question mark without o
     );
 
     assert.match(line, /rating\.danger&lt;[^&]*&gt; 3,5/);
-    assert.match(line, /rating\.bugs&lt;[^&]*&gt; \?/);
+    assert.match(
+        line,
+        /rating\.bugs&lt;[^&]*&gt; <span aria-hidden="true">\?<\/span><span class="visually-hidden">rating\.none/,
+    );
 });
 
 test('with an end terminal the purchases name what they are for', () => {
