@@ -65,6 +65,8 @@ public record MissionFleetUnit(
         unit.hangarShipId() != null && ship.hangarShipId() == null,
         unit.aboard(),
         ship.scu(),
-        ship.obstacle() == null ? null : ship.obstacle().toldTo(seesEquipment));
+        ship.obstacle() == null
+            ? null
+            : ship.obstacle().toldTo(ship.showsEquipment(seesEquipment)));
   }
 }

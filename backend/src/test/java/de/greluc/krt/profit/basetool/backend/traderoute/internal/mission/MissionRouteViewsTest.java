@@ -111,6 +111,28 @@ class MissionRouteViewsTest {
   }
 
   @Test
+  void theOwnerSeesTheDriveOfTheirOwnShipOutsideTheCircle() {
+    today(FleetShips.owned(ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.BEACON)));
+    assertThat(shipFor(false).drive()).isEqualTo(shipFor(true).drive()).isNotNull();
+    assertThat(shipFor(false).changes()).containsExactly(FleetChange.DRIVE_CHANGED);
+
+    FleetShip leftRoster =
+        new FleetShip(
+            new RouteUnit(UNIT, "Alpha", SHIP_TYPE, HANGAR_SHIP, null, false, true, true),
+            "Hauler",
+            null,
+            null,
+            null,
+            10,
+            null);
+    today(leftRoster);
+    assertThat(shipFor(false).drive()).isNotNull();
+
+    today(FleetShips.owned(ship(SHIP_TYPE, UUID.randomUUID(), 74, TestDrives.TS_2)));
+    assertThat(shipFor(false).drive()).isNull();
+  }
+
+  @Test
   void everyReaderSeesWhatBecameOfAShip() {
     today(ship(SHIP_TYPE, HANGAR_SHIP, 66, TestDrives.TS_2));
     assertThat(shipFor(false).changes()).containsExactly(FleetChange.CAPACITY_CHANGED);
@@ -146,11 +168,16 @@ class MissionRouteViewsTest {
   }
 
   @Test
-  void onlyTheCircleSeesThatALoadoutLeavesNoRoom() {
+  void onlyTheCircleAndTheOwnerSeeThatALoadoutLeavesNoRoom() {
     today(ship(SHIP_TYPE, HANGAR_SHIP, 0, TestDrives.TS_2, FleetObstacle.NO_CARGO_IN_LOADOUT));
 
     assertThat(unitFor(true).obstacle()).isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
     assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_CARGO);
+
+    today(
+        FleetShips.owned(
+            ship(SHIP_TYPE, HANGAR_SHIP, 0, TestDrives.TS_2, FleetObstacle.NO_CARGO_IN_LOADOUT)));
+    assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
 
     today(ship(null, null, 0, TestDrives.TS_2, FleetObstacle.NO_SHIP));
     assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_SHIP);

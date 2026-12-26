@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * @param operationId the operation it belongs to, or {@code null}
  * @param routesVersion the counter of its route order
  * @param manageable whether the caller may manage the mission
- * @param seesEquipment whether the caller may see what the ships are fitted with (REQ-LOADOUT-033):
+ * @param seesEquipment whether the caller may see what every ship is fitted with (REQ-LOADOUT-033):
  *     an admin always, a manager and a registered participant until the mission is finished
  */
 public record RouteMission(

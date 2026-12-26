@@ -153,6 +153,34 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void anOwnerOutsideTheCircleOpensTheRouteWithTheDriveOfTheirOwnShip() {
+    readAs(false);
+    flyWithAnOwnShip();
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, Set.of(0)));
+    assertThat(opened().content().getShips())
+        .extracting(ship -> ship.values().drive())
+        .containsExactly(null, CRAFTED);
+  }
+
+  @Test
+  void aCopyForAnOwnerOutsideTheCircleKeepsTheDriveOfTheirOwnShip() {
+    readAs(false);
+    flyWithAnOwnShip();
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .extracting(RouteShipEntry::values)
+        .containsExactly(hold(RouteShipDrive.of(FACTORY)), hold(CRAFTED));
+    assertThat(opened().content().getShips())
+        .extracting(ship -> ship.values().drive())
+        .containsExactly(null, CRAFTED);
+  }
+
+  @Test
   void aFleetThatLostItsShipsIsComputedWithTheStoredOnes() {
     readAs(false);
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(bravo)));
@@ -264,6 +292,25 @@ class MissionRouteJobsTest {
 
     assertThat(request.isPinnedOnRoute()).isFalse();
     assertThat(searchFor(bravo.unit().id()).isPinnedOnRoute()).isTrue();
+  }
+
+  /** Stores a fleet of another member's ship and one of the caller's. */
+  private void flyWithAnOwnShip() {
+    FleetShip own = FleetShips.owned(ship("Own", UUID.randomUUID(), CRAFTED, null));
+    List<RouteShipEntry> entries = List.of(alpha.entry(null, 0, null), own.entry(null, 0, null));
+    RouteJobShip planned = new RouteJobShip(SHIP_TYPE, null, 74, hold(CRAFTED), null);
+    MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
+    RouteContent plan = route.getContent();
+    route.store(
+        new RouteContent(
+            plan.getRequest().withShips(entries),
+            List.of(planned, planned),
+            plan.getRoute(),
+            "before"),
+        List.of(alpha.member(entries.getFirst()), own.member(entries.getLast())),
+        Instant.EPOCH);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(alpha, own)));
+    when(drives.effectiveOf(any())).thenReturn(List.of(FACTORY, FACTORY));
   }
 
   private TradeRoute storedPlan() {

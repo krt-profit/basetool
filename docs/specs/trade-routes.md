@@ -2450,7 +2450,9 @@ Recorded in
 - **What comes from a loadout** follows who may see it (REQ-LOADOUT-033). Capacity, cargo and times are
   for every reader. The loadout's drive, its "crafted" mark and the reasons of a factory part standing
   in are for the ship's owner, admins, and managers and registered participants until the mission is
-  `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
+  `COMPLETED` or `CANCELLED`. The owner sees those of their own ship, and of no other, also once they
+  left the roster or the mission ended, as long as the unit still carries the ship. A drive the mission
+  manager chose is part of the plan and for everyone.
 - **Everybody else** may learn that a figure is estimated, never a reason that speaks of a loadout. The
   mark "Frachtraum geschätzt" is for every reader: the capacity is public, and an unmarked figure would
   claim too much. The "≈" of a duration stands for them as well, also where the drive is withheld. A
@@ -2468,6 +2470,8 @@ Recorded in
 - [x] A fleet shows the same redaction as the crew board for the same reader.
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, and learns neither
   which loadout counts nor which parts stand in.
+- [x] An owner outside the circle sees the drive of their own ship in the stored plan, in the opened
+  route and in a copy, and of no other ship.
 - [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
 - [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
   without room names a loadout to them.

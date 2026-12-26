@@ -190,7 +190,8 @@ public class MissionRouteViews {
       @Nullable ShipType type,
       boolean seesEquipment) {
     FleetShip today = member == null ? null : board.find(member.unitId()).orElse(null);
-    boolean concealed = member != null && member.fliesLoadoutDrive() && !seesEquipment;
+    boolean shown = member == null || board.showsEquipmentOf(member, seesEquipment);
+    boolean concealed = member != null && member.fliesLoadoutDrive() && !shown;
     return new MissionRouteShip(
         planned.shipTypeId(),
         type == null ? null : type.getName(),
@@ -204,7 +205,7 @@ public class MissionRouteViews {
         planned.values().scuEstimated(),
         entry.quantumDriveId(),
         concealed ? null : planned.values().drive(),
-        member == null ? Set.of() : changes(planned, member, today, seesEquipment));
+        member == null ? Set.of() : changes(planned, member, today, shown));
   }
 
   @NotNull
@@ -212,7 +213,7 @@ public class MissionRouteViews {
       @NotNull RouteJobShip planned,
       @NotNull FleetMember member,
       @Nullable FleetShip today,
-      boolean seesEquipment) {
+      boolean equipmentShown) {
     if (today == null) {
       return Set.of(FleetChange.UNIT_GONE);
     }
@@ -227,7 +228,7 @@ public class MissionRouteViews {
     if (!today.holdsLike(planned.values())) {
       changes.add(FleetChange.CAPACITY_CHANGED);
     }
-    if (seesEquipment && member.fliesLoadoutDrive() && !today.fliesLike(planned.values())) {
+    if (equipmentShown && member.fliesLoadoutDrive() && !today.fliesLike(planned.values())) {
       changes.add(FleetChange.DRIVE_CHANGED);
     }
     return Set.copyOf(changes);

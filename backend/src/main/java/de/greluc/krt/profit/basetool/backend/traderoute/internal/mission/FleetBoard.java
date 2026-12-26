@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -46,6 +47,22 @@ record FleetBoard(@NotNull @Unmodifiable List<FleetShip> ships) {
   @NotNull
   Optional<FleetShip> find(@NotNull UUID unitId) {
     return ships.stream().filter(ship -> ship.unit().id().equals(unitId)).findFirst();
+  }
+
+  /**
+   * Whether the caller may see what a stored member was fitted with (REQ-TRADE-104).
+   *
+   * @param member the member of a stored fleet
+   * @param seesEquipment whether they may see it for every ship of the mission
+   * @return {@code true} for their own ship as well, while the unit still carries it
+   */
+  boolean showsEquipmentOf(@NotNull FleetMember member, boolean seesEquipment) {
+    return seesEquipment
+        || find(member.unitId())
+            .map(FleetShip::unit)
+            .filter(unit ->
+                unit.ownShip() && Objects.equals(unit.hangarShipId(), member.hangarShipId()))
+            .isPresent();
   }
 
   /**
