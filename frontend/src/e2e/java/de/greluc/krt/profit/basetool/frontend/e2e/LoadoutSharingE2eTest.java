@@ -170,11 +170,16 @@ class LoadoutSharingE2eTest {
         assertThat(shared.getByTestId("loadout-basis")).hasValue(own);
         E2eSupport.capture(shared, "loadout-share");
 
+        editor.evaluate("window.__krtNoReload = true;");
         endShareInMemberHangar(reader.newPage(), name);
         assertThat(shared.getByTestId("shared-loadout-lost")).isVisible();
         // The closed dialog gave the focus back to the editor, so the change waits behind a button.
         editor.locator("#krt-livesync-pill").click();
         assertThat(editor.getByTestId("loadout-shared")).hasCount(0);
+        assertEquals(
+            Boolean.TRUE,
+            editor.evaluate("window.__krtNoReload === true"),
+            "the owner's page must not reload");
         assertEquals(
             Boolean.TRUE,
             shared.evaluate("window.__krtNoReload === true"),
