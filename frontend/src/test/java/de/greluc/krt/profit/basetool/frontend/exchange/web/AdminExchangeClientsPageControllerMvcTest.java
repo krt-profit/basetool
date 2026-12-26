@@ -372,7 +372,7 @@ class AdminExchangeClientsPageControllerMvcTest {
         .perform(get("/admin/exchange-clients").param("lang", "de"))
         .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
         .andExpect(content().string(containsString("auch wenn das Mitglied den Loaner wieder")))
-        .andExpect(content().string(containsString("jetzt ist keins aktiv")));
+        .andExpect(content().string(containsString("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")));
   }
 
   @Test
@@ -384,7 +384,7 @@ class AdminExchangeClientsPageControllerMvcTest {
         .perform(get("/admin/exchange-clients").param("lang", "en"))
         .andExpect(content().string(containsString("without its notes and its share")))
         .andExpect(content().string(containsString("even when the member gets the loaner again")))
-        .andExpect(content().string(containsString("none is active now")));
+        .andExpect(content().string(containsString("could not be made active again, none is active now")));
   }
 
   /**

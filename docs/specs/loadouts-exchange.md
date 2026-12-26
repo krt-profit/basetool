@@ -241,7 +241,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   member set since stays. Whether a deleted loadout returns active is taken from its delete, not from the
   client's first write to it, so a mark the member set or cleared in between counts.
 - **When the earlier active loadout does not return, the client's mark goes as well.** No loadout of the ship
-  is active then, and the answer names the mark as `ACTIVE_LOADOUT_GONE`.
+  is active then, and the answer names the mark as `ACTIVE_LOADOUT_GONE`. That is a change like any other: the
+  member's pages refresh, an administrator's undo sends its notice, and a later undo does not find the mark
+  again.
 - **An undo never deletes the member's own work.** A ship the client created stays as `HOLDS_OWN_LOADOUTS`
   while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
   the client created stays as `CHANGED_AFTERWARDS` while it has such a note.
@@ -257,9 +259,16 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   ship's journal state keeps the id and the counters of each loadout. A row without them brings the
   loadouts back as they were when the ship went, and skips each other write to them. The ship has a new id,
   so a second undo that reaches further back does not find it and skips its earlier loadout writes as `GONE`.
+- **A deleted loadout returns under a new id as well.** A second undo that reaches further back does not
+  recognise it: it skips the client's earlier writes to it as `CHANGED_AFTERWARDS`, and a mark that would go
+  back to it is cleared as `ACTIVE_LOADOUT_GONE`, although a loadout of that name is there.
 - **An undo counts as a change by someone else for the next one.** Setting a name, link or slots back
   raises the loadout's counter. A second undo that reaches back to the loadout's creation leaves it alone,
   and with it the ship the client created for it.
+- **The active mark is the exception:** where an undo put it is nobody else's change. Undone run by run, the
+  mark goes back as far as in one undo, whichever client's writes the undo before took back. A mark the
+  member moved between two runs or two undos stays theirs. The journal keeps with each undo how far it moved
+  the mark's counter.
 - An undo is one transaction: when a part of it fails unexpectedly, nothing is taken back.
 - Note writes are journaled as resource `LOADOUT_NOTE` with the note's counter and without its text, since
   the mass-change guard counts from the journal. The undo leaves them alone and does not mention them.
@@ -287,6 +296,15 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   goes with the client's own. *`ExchangeLoadoutUndoShipsTest`*
 - [x] The mark returns to the active loadout the client deleted, also when it then activated another one,
   retyped the ship or removed it. *`ExchangeLoadoutUndoShipsTest`*
+- [x] A recreated loadout is active when it was at its delete and nobody moved the mark since, whatever it was at
+  the client's first write. *`ExchangeLoadoutUndoShipsTest`*
+- [x] The client's mark is cleared and named when the earlier active loadout does not return; the member's
+  pages refresh, an administrator's undo is announced, and a second undo does not find the mark again.
+  *`ExchangeLoadoutUndoShipsTest`, `ExchangeLoadoutUndoMarkTest`*
+- [x] Undos in a row take the mark back run by run, also when the later run created or deleted the active
+  loadout; one the member moved in between stays theirs. *`ExchangeLoadoutUndoMarkTest`*
+- [x] Random writes of a member and a client and random undos end as a model of these rules says.
+  *`ExchangeLoadoutUndoRandomTest`*
 - [ ] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
   only the client shared goes.
 - [x] An undo waits for the lowest ship or loaner before it locks a higher one.

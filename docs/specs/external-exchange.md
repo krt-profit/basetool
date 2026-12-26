@@ -1942,7 +1942,8 @@ action and preserves the existing public skip reasons.
 The journal is `exchange_journal`: one row per written entry with the client, installation, change
 set, resource, key, action, whether it counts as a removal, the entry before and after as JSON, the
 writing transaction's id, the time and a sequence number. An undo walks the entries in the order
-they were written, which the sequence number alone holds. Each resource's state is a typed
+they were written, which the sequence number alone holds. An entry the undo closed also keeps how far
+the undo moved a ship's active mark (REQ-LXCH-008). Each resource's state is a typed
 record that one class per resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
 `ExchangeShipJournal`, `ExchangeOrgStockJournal`, `ExchangeRefineryOrderJournal`,
 `ExchangeLoanerJournal`, `ExchangeLoadoutJournal`; ADR-0285), in the same JSON keys for every version
@@ -3021,7 +3022,7 @@ so every write, the change log (`web`) and the audit name that admin. Each membe
 transaction: `ExchangeUndoService.undoWithinRun` restores the member's entries in scope exactly as
 the member's own undo would, audits `EXCHANGE_CHANGES_UNDONE` for that member with the run id, keeps
 the skipped entries by journal id and reason (no entry name is copied), adds the member's counts to
-the run with one atomic update, and publishes `EXCHANGE_BULK_UNDO_APPLIED` when it restored anything.
+the run with one atomic update, and publishes `EXCHANGE_BULK_UNDO_APPLIED` when it changed anything.
 A member whose undo throws is rolled back alone and recorded as `FAILED`. At the end the run is
 `COMPLETED`, or `FAILED` when a member failed, and `EXCHANGE_BULK_UNDO_FINISHED` records the status
 and the totals. A run left `RUNNING` by a restart is marked `FAILED` (`interrupted=true`) at the next
