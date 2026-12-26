@@ -95,9 +95,7 @@ record FleetShip(
     if (values == null || asked == null) {
       return values == null && asked == null;
     }
-    return holdsLike(asked)
-        && (entry.quantumDriveId() != null
-            || RouteShipDrive.flySame(values.drive(), asked.drive()));
+    return entry.quantumDriveId() == null ? values.performsLike(asked) : holdsLike(asked);
   }
 
   /**
@@ -107,9 +105,7 @@ record FleetShip(
    * @return {@code false} when the size of the hold or the box sizes differ
    */
   boolean holdsLike(@NotNull RouteShipValues planned) {
-    return values == null
-        || (values.scu() == planned.scu()
-            && values.containerSizes().equals(planned.containerSizes()));
+    return values == null || values.withDrive(planned.drive()).performsLike(planned);
   }
 
   /**

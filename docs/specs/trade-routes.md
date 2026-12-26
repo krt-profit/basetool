@@ -1957,7 +1957,10 @@ routes page and route pages below.
   resolve to today's state: a ship type's values, a hangar ship with the loadout its stored choice
   names, the member's current stop overheads and convoy surcharges.
 - When a loadout changed a ship's drive or capacity, the ship shows "Loadout geändert" with the old
-  value beside the new. A picked loadout that is gone counts as the active one, with a hint.
+  value beside the new. What counts is the hold, its box sizes, the drive's item, its "crafted" mark,
+  and the drive's values as long as the same game version states them. Values of another game version,
+  or of one nothing states, are new game data and no change of the member's. A picked loadout that is
+  gone counts as the active one, with a hint.
 - A hangar ship that no longer exists, or no longer belongs to the member, falls back to its type,
   marked "Hangarschiff fehlt · als Typ gerechnet".
 - An avoided connection or system no longer in the system graph is passed over and named in a hint;
@@ -1994,13 +1997,15 @@ routes page and route pages below.
 - [x] Opening starts one fast-lane job on the stored stops and no search.
 - [x] A deleted hangar ship is computed as its type with the marker.
 - [x] A deleted picked loadout falls back to the active one and says so.
+- [x] Other box sizes, a crafted drive of the same item and other values of one game version show
+  "Loadout geändert"; the values of a new game version alone do not.
 - [x] An avoidance gone from the graph yields a hint, and the stored request still holds it.
 - [x] Each case that keeps the route from being computed names its code.
 - [x] A hangar ship's type that only left the pickers still computes; one with an unknown drive or
   hold names that.
 
-**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipResolverTest`,
-`RouteRequestResolverTest`, `SavedRoutesControllerTest`
+**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipValuesTest`,
+`RouteShipResolverTest`, `RouteRequestResolverTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
 

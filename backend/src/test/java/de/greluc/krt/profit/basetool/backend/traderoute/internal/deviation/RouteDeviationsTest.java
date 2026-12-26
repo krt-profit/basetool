@@ -51,6 +51,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRoutePrope
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -338,6 +339,31 @@ class RouteDeviationsTest {
   }
 
   @Test
+  void aLoadoutThatCarriesOrFliesOtherwiseIsNamed() {
+    RouteShipDrive own = drive(false, TestDrives.TS_2, "4.10.0");
+
+    assertThat(
+            List.of(
+                hold(List.of(1), own),
+                hold(List.of(1, 8), drive(true, TestDrives.TS_2, "4.10.0")),
+                hold(List.of(1, 8), drive(true, TestDrives.TS_2, "4.11.0")),
+                hold(List.of(1, 8), drive(false, TestDrives.BEACON, "4.10.0"))))
+        .allSatisfy(now ->
+            assertThat(kindsOf(hold(List.of(1, 8), own), now))
+                .containsExactly(TradeRouteShipDeviation.Kind.LOADOUT_CHANGED));
+  }
+
+  @Test
+  void newGameDataAloneIsNoOtherLoadout() {
+    RouteShipDrive own = drive(false, TestDrives.TS_2, "4.10.0");
+    RouteShipDrive unversioned = drive(false, TestDrives.TS_2, null);
+
+    assertThat(kindsOf(own, drive(false, TestDrives.BEACON, "4.11.0"))).isEmpty();
+    assertThat(kindsOf(own, drive(false, TestDrives.TS_2, "4.11.0"))).isEmpty();
+    assertThat(kindsOf(unversioned, drive(false, TestDrives.BEACON, null))).isEmpty();
+  }
+
+  @Test
   void aHangarShipThatIsGoneCountsAsItsType() {
     RouteJobShip asType = new RouteJobShip(new UUID(1, 1), null, 120, values(120, DRIVE), null);
 
@@ -394,6 +420,23 @@ class RouteDeviationsTest {
     return deviations
         .between(baseline(before), now, market(world()), shipsToday(ship(PLANNED, DRIVE, false)))
         .changedDetours();
+  }
+
+  private List<TradeRouteShipDeviation.Kind> kindsOf(RouteShipDrive before, RouteShipDrive now) {
+    return kindsOf(hold(List.of(1, 8), before), hold(List.of(1, 8), now));
+  }
+
+  private List<TradeRouteShipDeviation.Kind> kindsOf(RouteShipValues before, RouteShipValues now) {
+    return deviations
+        .between(
+            new RouteBaseline(stored, List.of(ship(before))),
+            stored,
+            market(world()),
+            shipsToday(ship(now)))
+        .ships()
+        .stream()
+        .flatMap(ship -> ship.kinds().stream())
+        .toList();
   }
 
   private List<TradeRouteShipDeviation> ofShips(ShipsToday ships) {
@@ -483,6 +526,20 @@ class RouteDeviationsTest {
         scu,
         values(scu, drive),
         new RouteJobLoadout(null, chosenGone, List.of()));
+  }
+
+  private static RouteJobShip ship(RouteShipValues values) {
+    return new RouteJobShip(
+        new UUID(1, 1), HANGAR_SHIP, PLANNED, values, new RouteJobLoadout(null, false, List.of()));
+  }
+
+  private static RouteShipValues hold(List<Integer> sizes, RouteShipDrive drive) {
+    return new RouteShipValues(PLANNED, sizes, false, drive);
+  }
+
+  private static RouteShipDrive drive(
+      boolean crafted, QuantumDrive values, @Nullable String gameVersion) {
+    return new RouteShipDrive(DRIVE, DriveSource.LOADOUT, crafted, Set.of(), values, gameVersion);
   }
 
   private static RouteShipValues values(int scu, UUID drive) {

@@ -53,6 +53,19 @@ public record RouteShipValues(
   }
 
   /**
+   * Whether a ship with other values carries and flies the same (REQ-TRADE-133). Where the drive
+   * comes from, what is estimated and which game version stated it do not count.
+   *
+   * @param other the other values
+   * @return {@code false} when the hold, its box sizes, the drive or the drive's values differ
+   */
+  public boolean performsLike(@NotNull RouteShipValues other) {
+    return scu == other.scu
+        && containerSizes.equals(other.containerSizes)
+        && RouteShipDrive.flySame(drive, other.drive);
+  }
+
+  /**
    * Leaves out what the reasons of an estimated drive say about a loadout (REQ-TRADE-104).
    *
    * @return the same values, whose drive stays marked as an estimate
