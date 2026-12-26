@@ -44,8 +44,6 @@ public record ShareCode(@NotNull String value) {
 
   private static final Pattern FORMAT = Pattern.compile("[" + ALPHABET + "]{" + LENGTH + "}");
   private static final Pattern SEPARATORS = Pattern.compile("[\\s-]+");
-  private static final int FIRST_GROUP_END = 4;
-  private static final int SECOND_GROUP_END = 8;
 
   /**
    * Checks the characters.
@@ -79,19 +77,6 @@ public record ShareCode(@NotNull String value) {
             .replace('L', '1')
             .replace('O', '0');
     return FORMAT.matcher(code).matches() ? Optional.of(new ShareCode(code)) : Optional.empty();
-  }
-
-  /**
-   * Writes the code in its three groups, as pages show it.
-   *
-   * @return the grouped code, for example {@code R7KQ-2M9X-PD}
-   */
-  public @NotNull String grouped() {
-    return value.substring(0, FIRST_GROUP_END)
-        + '-'
-        + value.substring(FIRST_GROUP_END, SECOND_GROUP_END)
-        + '-'
-        + value.substring(SECOND_GROUP_END);
   }
 
   /**

@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalogListLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.MemberLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -56,6 +57,7 @@ class MemberHangarPageControllerReauthMvcTest {
         ReauthPageMvc.standalone(
             new MemberHangarPageController(
                 client,
+                mock(MemberLoadoutBackendClient.class),
                 new ParallelPageLoader(),
                 catalogs,
                 new LoanerGrantsLoader(client, new ParallelPageLoader())));

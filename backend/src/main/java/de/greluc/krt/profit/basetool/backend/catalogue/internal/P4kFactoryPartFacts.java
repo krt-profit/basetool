@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
@@ -36,7 +37,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Turns the catalogue's item into the row of a factory part (REQ-P4K-123), with the values a
- * catalogue item keeps in tables of its own. A value the import cannot read is left out.
+ * catalogue item keeps in tables of its own. A value the import cannot read is left out; only the
+ * statement on who fires a turret then stays as it is stored.
  */
 final class P4kFactoryPartFacts {
 
@@ -57,15 +59,19 @@ final class P4kFactoryPartFacts {
   }
 
   /**
-   * Builds the row of a part the export defines.
+   * Builds the row of a part the export defines. An unreadable statement on who fires the part
+   * keeps the stored one, and the row is unattested then (REQ-P4K-085).
    *
    * @param guid the part's GUID
    * @param item what the catalogue states about it
+   * @param stored the part's stored row, or {@code null}
    * @return the row
    */
-  static @NotNull LoadoutFactoryPartRow of(@NotNull UUID guid, @NotNull P4kItemDto item) {
+  static @NotNull LoadoutFactoryPartRow of(
+      @NotNull UUID guid, @NotNull P4kItemDto item, @Nullable LoadoutFactoryPartRow stored) {
     P4kItemLoadoutValues stated = item.loadoutValues();
     P4kItemFacts facts = item.facts();
+    PilotControlValues kept = keptPilotControl(stated.pilotControl(), stored);
     return new LoadoutFactoryPartRow(
         guid,
         true,
@@ -81,8 +87,24 @@ final class P4kFactoryPartFacts {
             read(stated.resourceOutput()),
             read(stated.signature()),
             read(stated.flight()),
-            read(stated.unstatedDraw())),
-        origin(item));
+            read(stated.unstatedDraw()),
+            kept == null ? read(stated.pilotControl()) : kept),
+        kept == null ? origin(item) : null);
+  }
+
+  /**
+   * Returns the stored statement on who fires a part whose present one cannot be read.
+   *
+   * @param stated what the catalogue states
+   * @param stored the part's stored row, or {@code null}
+   * @return the stored statement, or {@code null} when the present one counts or nothing is stored
+   */
+  private static @Nullable PilotControlValues keptPilotControl(
+      @Nullable P4kComponentValue<PilotControlValues> stated,
+      @Nullable LoadoutFactoryPartRow stored) {
+    return stated == null || stated.unreadable().isEmpty() || stored == null
+        ? null
+        : stored.getPartValues().pilotControl();
   }
 
   private static <V> @Nullable V read(@Nullable P4kComponentValue<V> component) {
@@ -128,7 +150,8 @@ final class P4kFactoryPartFacts {
                 stated.resourceOutput(),
                 stated.signature(),
                 stated.flight(),
-                stated.unstatedDraw())
+                stated.unstatedDraw(),
+                stated.pilotControl())
             .filter(component -> component != null && component.value() != null)
             .map(P4kComponentValue::origin);
     Stream<P4kValueOrigin> own =

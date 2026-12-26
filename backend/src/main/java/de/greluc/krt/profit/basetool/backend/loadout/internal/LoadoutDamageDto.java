@@ -34,24 +34,29 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param beamDps the damage per second of the beam weapons, part of no other sum
  * @param missiles the damage of every mounted missile, torpedo and bomb
  * @param weapons the weapons in game order of their slots
+ * @param groups the same weapons by who fires them: the pilot's first, then each group of its own
+ *     in game order; a group without a weapon is left out
  */
 public record LoadoutDamageDto(
     @Nullable LoadoutSumDto<NominalProjectile.Channels> alpha,
     @Nullable LoadoutSumDto<NominalProjectile.Channels> nominalDps,
     @Nullable LoadoutSumDto<Double> beamDps,
     @Nullable LoadoutSumDto<NominalProjectile.Channels> missiles,
-    @NotNull @Unmodifiable List<LoadoutWeaponDto> weapons) {
+    @NotNull @Unmodifiable List<LoadoutWeaponDto> weapons,
+    @NotNull @Unmodifiable List<LoadoutWeaponGroupDto> groups) {
 
   /**
-   * Copies the weapons.
+   * Copies the lists.
    *
    * @param alpha the damage of one discharge
    * @param nominalDps the damage per second
    * @param beamDps the damage per second of the beams
    * @param missiles the missile damage
    * @param weapons the weapons
+   * @param groups the weapon groups
    */
   public LoadoutDamageDto {
     weapons = List.copyOf(weapons);
+    groups = List.copyOf(groups);
   }
 }

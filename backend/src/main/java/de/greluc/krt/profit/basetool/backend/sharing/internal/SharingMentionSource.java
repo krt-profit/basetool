@@ -37,6 +37,6 @@ public class SharingMentionSource implements PersonMentionSource {
 
   @Override
   public @NotNull @Unmodifiable Set<String> exemptTables() {
-    return Set.of("issued_share_code", "share_code");
+    return Set.of("issued_share_code", "share_code", "sharing_ban");
   }
 }

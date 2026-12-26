@@ -28,6 +28,9 @@ public final class SharingMetricNames {
   /** Counter {@code basetool_share_code_lookups_total{outcome}}: lookups of share codes. */
   public static final String LOOKUPS = "basetool.share.code.lookups";
 
+  /** Gauge {@code basetool_sharing_bans}: the members banned from sharing. */
+  public static final String BANS = "basetool.sharing.bans";
+
   /** Tag key of {@link #LOOKUPS}: a bounded enumeration of outcomes. */
   public static final String TAG_OUTCOME = "outcome";
 

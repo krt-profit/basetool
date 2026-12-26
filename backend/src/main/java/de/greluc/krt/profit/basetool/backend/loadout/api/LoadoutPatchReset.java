@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /** The active loadout marks a patch change clears (REQ-LOADOUT-023). */
 public interface LoadoutPatchReset {
@@ -39,8 +40,21 @@ public interface LoadoutPatchReset {
   LoadoutResetCount countResettable(@NotNull Instant liveAt, @NotNull Set<UUID> endingShips);
 
   /**
+   * Lists the members whose marks {@link #reset} would clear now, without writing.
+   *
+   * @param liveAt the patch's live time
+   * @return the ids of the members
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> membersToReset(@NotNull Instant liveAt);
+
+  /**
    * Clears every active mark set before the live time inside the caller's transaction; the loadouts
    * stay. Records one summary event in the loadout audit trail and tells each affected member once.
+   *
+   * <p>The caller holds the loaner locks of {@link #membersToReset}: a hangar write of one of them
+   * can take several marks in another order than the reset.
    *
    * @param liveAt the patch's live time
    * @param patchChangeId the patch change that cleared the marks

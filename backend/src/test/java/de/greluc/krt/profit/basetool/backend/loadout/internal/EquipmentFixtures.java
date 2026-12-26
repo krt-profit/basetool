@@ -249,6 +249,15 @@ final class EquipmentFixtures {
   }
 
   /**
+   * Offers a retired item again.
+   *
+   * @param item the item
+   */
+  void offerAgain(@NotNull UUID item) {
+    jdbc.update("UPDATE game_item SET p4k_hidden_at = NULL WHERE id = ?", item);
+  }
+
+  /**
    * Adds a port to the ship type.
    *
    * @param parent the port above, or {@code null}
@@ -269,9 +278,9 @@ final class EquipmentFixtures {
     jdbc.update(
         """
         INSERT INTO ship_type_loadout_port (id, ship_type_id, parent_id, position, name, min_size,
-          max_size, types, flags, port_tags, required_tags, game_item_id)
+          max_size, types, flags, port_tags, required_tags, item_guid, game_item_id)
         VALUES (?, ?, ?, (SELECT count(*) FROM ship_type_loadout_port WHERE ship_type_id = ?), ?,
-          ?, ?, ARRAY[?], '{}', '{}', '{}', ?)
+          ?, ?, ARRAY[?], '{}', '{}', '{}', ?, ?)
         """,
         id,
         this.type.getId(),
@@ -281,6 +290,7 @@ final class EquipmentFixtures {
         size,
         size,
         type,
+        part == null ? null : UUID.randomUUID(),
         part);
     return id;
   }
@@ -306,10 +316,11 @@ final class EquipmentFixtures {
    */
   void changePort(@NotNull String name, int size, @NotNull UUID part) {
     jdbc.update(
-        "UPDATE ship_type_loadout_port SET min_size = ?, max_size = ?, game_item_id = ?"
-            + " WHERE ship_type_id = ? AND name = ?",
+        "UPDATE ship_type_loadout_port SET min_size = ?, max_size = ?, item_guid = ?,"
+            + " game_item_id = ? WHERE ship_type_id = ? AND name = ?",
         size,
         size,
+        UUID.randomUUID(),
         part,
         type.getId(),
         name);

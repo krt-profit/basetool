@@ -1,0 +1,69 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - six percent of the calculations fail
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+94x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="refused"}'
+        values: "0x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="failed"}'
+        values: "0+6x90"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LoadoutCalculatorFailures
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: LoadoutCalculatorFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Loadout calculations failing (>5%)"
+              description: "More than 5 % of the loadout calculations of the last 30 minutes broke off with an error (REQ-LOADOUT-054). Requests the calculator refuses do not count as errors. The members see no values for their loadout. Look for the exception of /api/v1/loadouts in the backend log."
+
+  - name: silent - exactly five percent fail
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+95x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="refused"}'
+        values: "0x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="failed"}'
+        values: "0+5x90"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: LoadoutCalculatorFailures
+        exp_alerts: []
+
+  - name: silent - refused requests are no failures
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+50x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="refused"}'
+        values: "0+50x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="failed"}'
+        values: "0x90"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: LoadoutCalculatorFailures
+        exp_alerts: []
+
+  - name: silent - old failures and no calculation since
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "7x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="refused"}'
+        values: "0x90"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="failed"}'
+        values: "3x90"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: LoadoutCalculatorFailures
+        exp_alerts: []

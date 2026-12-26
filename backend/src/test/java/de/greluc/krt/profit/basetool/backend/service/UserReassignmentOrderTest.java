@@ -54,6 +54,7 @@ class UserReassignmentOrderTest {
    */
   private static final List<String> EXPECTED =
       List.of(
+          "1:SharingAccountLocks||",
           "10:InventoryUserReassignment|inventory_item.user_id|member_sale_value_setting.user_id",
           "20:HangarUserReassignment|ship.owner_id,hangar_loaner_hidden.owner_id[ship_type_id]|",
           "30:RefineryUserReassignment|refinery_order.owner_id|",
@@ -125,8 +126,12 @@ class UserReassignmentOrderTest {
           "210:NavigationUserReassignment|navigation_preferences.user_id|",
           "220:PatchChangeUserReassignment||patch_change_relocation.user_id",
           "230:SharingUserReassignment|share_code.owner_id|",
-          "240:TradeRouteUserReassignment|trade_route_saved.user_id,trade_route_shared.user_id,trade_route_unit.contributor_id,trade_route_stop_rating.user_id[rated_object+report_day]|trade_route_stop_overheads.user_id",
-          "260:FlightUserReassignment|trade_route_flight.user_id,trade_route_flight_history.user_id,trade_route_flight_loading.ticked_by|");
+          "232:TradeRouteUserReassignment|trade_route_saved.user_id,trade_route_shared.user_id,trade_route_unit.contributor_id,trade_route_stop_rating.user_id[rated_object+report_day]|trade_route_stop_overheads.user_id",
+          "235:FlightUserReassignment|trade_route_flight.user_id,trade_route_flight_history.user_id,trade_route_flight_loading.ticked_by|",
+          "240:LoadoutUserReassignment|loadout_share_report.owner_id,"
+              + "loadout_share_report.reporter_id[loadout_id+closed_at],"
+              + "loadout_value_report.reporter_id|",
+          "250:SharingBanUserReassignment|sharing_ban.user_id|");
 
   @Autowired private UserAccountMergeService mergeService;
 
@@ -152,7 +157,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(107);
+    assertThat(all).doesNotHaveDuplicates().hasSize(112);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

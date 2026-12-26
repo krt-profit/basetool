@@ -597,9 +597,10 @@ member data owns its participant: `HangarUserErasureLock`, `MissionUserErasureLo
 first, before the locks on routes and flights (REQ-SEC-046); `MaterialExchangeOfferErasure`,
 `InventoryUserErasure`,
 `HangarUserErasure`, `PersonalInventoryErasureService`, `PersonalBlueprintUserErasure`
-and `NotificationUserErasure` purge; `TradeRouteUserErasure` records how many saved and shared routes go with the account and `LoadoutUserErasure`
-how many loadouts go with the
-member's ships (`ship_loadout` cascades with `ship`, REQ-LOADOUT-045);
+and `NotificationUserErasure` purge; `TradeRouteUserErasure` records how many saved and shared routes go with the
+account; `LoadoutUserErasure` records how many loadouts go with the member's ships (`ship_loadout` cascades with
+`ship`, REQ-LOADOUT-045), deletes the reports about them and takes name and text from the member's open reports
+(REQ-LOADOUT-050);
 `MissionOwnerReassignment` and `RefineryOwnerReassignment` hand shared aggregates to the
 fallback admin; `OperationPayoutMemberUnlink`, `MissionMemberUnlink`, `JobOrderMemberUnlink`,
 `MaterialAliasAuthorUnlink` and `SupplyUserErasure` clear back-references.
@@ -794,14 +795,22 @@ migrations use raw JDBC and are unaffected**, and a long migration is never kill
 generous so legitimate load-all reads and batch syncs never trip it; environments with deliberately
 long batch queries raise it via the env override.
 
+A request that can write and meets the timeout rolls back whole and is answered
+`409 PESSIMISTIC_LOCK`, which asks to try again; a read that meets it is answered `500`. The write
+may have waited for a lock or been slow itself, so each one is counted and reported
+(`BackendWriteQueryTimeouts`, REQ-OBS-011).
+
 **Acceptance**
 
 - [x] A query that runs longer than the configured timeout is cancelled and surfaces as a
   `jakarta.persistence.QueryTimeoutException` rather than pinning the connection until it completes.
 - [x] Flyway migrations are not subject to the timeout.
+- [x] A write the timeout ended is answered `409 PESSIMISTIC_LOCK`, counted, logged at WARN and
+  reported by an alert; a read is answered `500`.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
-timeout) · **Code:** `spring.jpa.properties.jakarta.persistence.query.timeout` in
+timeout), `GlobalExceptionHandlerTest`, `PatchChangeQueryTimeoutTest` · **Code:**
+`ConcurrencyProblemHandlers#handleQueryTimeout`, `spring.jpa.properties.jakarta.persistence.query.timeout` in
 `backend/src/main/resources/application.yml`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
 
 ### REQ-DATA-010 — Shared repository abstractions for verbatim-duplicated query shapes (S5, #911)
@@ -1332,10 +1341,10 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `hangar` | 2 | `hangar_loaner_hidden`, `ship` |
 | `blueprint` | 4 | `blueprint_external_alias`, `default_blueprint`, `member_blueprint_sharing`, `personal_blueprint` |
 | `reputation` | 2 | `member_reputation`, `member_reputation_sharing` |
-| `loadout` | 5 | `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
-| `sharing` | 2 | `issued_share_code`, `share_code` |
+| `loadout` | 8 | `loadout_disputed_value`, `loadout_share_report`, `loadout_value_report`, `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
+| `sharing` | 3 | `issued_share_code`, `share_code`, `sharing_ban` |
 | `inventory` | 6 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation`, `inventory_stock_level`, `member_sale_value_setting` |
-| `mission` | 18 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit` |
+| `mission` | 19 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit`, `mission_unit_loadout_choice` |
 | `refinery` | 2 | `refinery_good`, `refinery_order` |
 | `joborder` | 27 | `job_order`, `job_order_assignees`, `job_order_handover`, `job_order_handover_credit`, `job_order_handover_item`, `job_order_item`, `job_order_item_handover`, `job_order_item_handover_entry`, `job_order_item_material`, `job_order_linked_money_attempt`, `job_order_material`, `job_order_money_account_holding`, `job_order_money_commitment`, `job_order_money_commitment_change`, `job_order_money_correction_entry`, `job_order_money_holder`, `job_order_money_holder_change`, `job_order_money_operation`, `job_order_money_recipient`, `job_order_money_refused_attempt`, `job_order_money_target`, `job_order_money_target_change`, `job_order_participation`, `job_order_unit_read_history`, `material_claim`, `material_provision_credit`, `material_provision_fragment` |
 | `materialexchange` | 4 | `material_exchange_interest`, `material_exchange_offer`, `material_exchange_request`, `material_exchange_request_interest` |
@@ -1364,6 +1373,7 @@ The listed crossings:
 | The V296/V297 org-stock trigger functions as V429 replaced them | `exchange_change` (write), `org_unit`, `inventory_item`, `inventory_item_mission_allocation` (read) | A shared row's own write, or the write of its earmarks, names the row in `exchange_change.org_entry_id` (partial index `idx_exchange_change_org_entry`, only the row id, purged with the feed); a lot-level re-announce leaves it `NULL` (REQ-PATCH-057) |
 | `InventoryItemRepository#findExchangeLots`, `#findExchangeLotsByKeys`, `#findExchangeOrgLots`, `#findExchangeOrgLotsByKeys` | `city`, `game_item`, `location`, `material`, `space_station`, `starmap_object` (read) | Catalogue names and the place's starmap GUID joined into the exchange's stock lots |
 | The data export sections `loadouts`, `loadoutSlots`, `loadoutNotes` and `loadoutWeaponAssignments` of `loadout` | `ship`, `ship_type`, `game_item` (read) | A loadout has no member column; its rows and those of its slots, notes and weapon assignments reach the member through the ship's owner (REQ-LOADOUT-050, listed in `PersonalDataExportOwnershipTest`) |
+| The data export section `missionLoadoutChoices` of `mission` | `ship`, `ship_type`, `ship_loadout` (read) | A choice has no member column; it reaches the member through the ship's owner (REQ-LOADOUT-050, listed in `PersonalDataExportOwnershipTest`) |
 | `PersonalBlueprintRepository#grantDefaultBlueprintsToAllUsers` | `app_user` (read) | Grants the default set to every active account in one statement |
 | `OperationPayoutStatusRepository#rekeyDeletedMember` | `mission`, `mission_participant` (read) | Re-keys a deleted member's payout marks to the key of the member's participation (REQ-DATA-008) |
 
@@ -2140,7 +2150,10 @@ units, mission template units and the items the catalogue links to a vehicle. It
 managed rows, so every changed row keeps its optimistic lock, and audits it in its own area:
 `HANGAR_SHIP_CATALOGUE_REASSIGNED`, `MISSION_CATALOGUE_REASSIGNED`. The catalogue records the merge
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
-references. The open hangar and template views hear of the change through live sync.
+references. The open hangar and template views hear of the change through live sync. The participants
+run in the order of their `@Order`, so the ships are locked before the mission units that carry them.
+A P4K APPLY that merges several ship types locks the ships of all of them first, those of
+the surviving types included, in ascending id order (`ShipTypeShipLocks`).
 
 The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
 a text that maps to the merged type maps to the survivor instead, once even when it named both, and
@@ -2176,9 +2189,9 @@ the append-only journal keeps the merged id. A row holding a P4K GUID is merged 
 record left the catalogue (REQ-P4K-053); otherwise it never is (REQ-P4K-007).
 
 **Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest`,
-`ShipTypeMergeLoanersIntegrationTest` · **Code:**
+`ShipTypeMergeLoanersIntegrationTest`, `P4kShipTwinsLockOrderTest` · **Code:**
 `ShipTypeMergeService`, `ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its
-implementations · **ADR:**
+implementations, `ShipTypeShipLocks` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-DATA-043 — a ship UEX lists twice keeps one listing

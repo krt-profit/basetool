@@ -61,6 +61,16 @@ final class P4kReducedFlowFacts {
           STATES + ".deltas.generation",
           STATES + ".deltas.generation.resource");
 
+  /** The paths that tell which resource a state consumes. */
+  private static final Set<String> CONSUMPTION_KEYS =
+      Set.of(
+          STATES,
+          STATES + ".name",
+          STATES + ".deltas",
+          STATES + ".deltas.kind",
+          STATES + ".deltas.consumption",
+          STATES + ".deltas.consumption.resource");
+
   /** The power resource. */
   static final String POWER = "Power";
 
@@ -188,13 +198,17 @@ final class P4kReducedFlowFacts {
   /**
    * Tells whether a component draws a resource without a readable amount while online: its online
    * state consumes it in a form the import does not read, or it has no online state and another
-   * state consumes it.
+   * state consumes it. A component whose states or consumed resources cannot be read counts as
+   * drawing it.
    *
    * @param row the {@code configurations.resourceComponents} row
    * @param resource the resource, e.g. {@code Power}
    * @return {@code false} for a component that states its draw or draws nothing
    */
   static boolean drawsUnstated(@NotNull JsonNode row, @NotNull String resource) {
+    if (!unread(row, CONSUMPTION_KEYS).isEmpty()) {
+      return true;
+    }
     boolean online = false;
     boolean drawnElsewhere = false;
     for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {

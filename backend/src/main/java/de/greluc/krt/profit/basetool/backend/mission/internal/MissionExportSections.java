@@ -144,6 +144,25 @@ public class MissionExportSections implements PersonalDataExportSection {
                 "ship_type.name: a hull from the synced catalogue. Flagged because the statement"
                     + " also reads mission and mission_unit, whose name columns are scrubbed."),
         new Section(
+                275,
+                "missionLoadoutChoices",
+                ART_15_20,
+                "Chosen by the member for an own ship in a mission.",
+                """
+                SELECT m.name AS mission, t.name AS ship_type, l.name AS loadout,
+                       c.created_at, c.updated_at
+                FROM mission_unit_loadout_choice c
+                  JOIN mission_unit u ON u.id = c.mission_unit_id AND u.ship_id = c.ship_id
+                  JOIN mission m ON m.id = u.mission_id
+                  JOIN ship_loadout l ON l.id = c.loadout_id
+                  JOIN ship s ON s.id = c.ship_id
+                  JOIN ship_type t ON t.id = s.ship_type_id
+                WHERE s.owner_id = :userId ORDER BY c.created_at, c.mission_unit_id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .scrubbing("mission", "loadout")
+            .keeping("ship_type", "ship_type.name; see missionUnitResponsibilities.ship_type."),
+        new Section(
                 460,
                 "payoutPreference",
                 ART_15_20,

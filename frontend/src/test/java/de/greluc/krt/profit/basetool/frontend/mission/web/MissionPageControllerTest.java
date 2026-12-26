@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.MissionLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.client.MissionBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionForm;
@@ -66,7 +67,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     String viewName = controller.createMissionForm(model, null, null);
@@ -94,7 +96,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
     OidcUser principal = mock(OidcUser.class);
 
@@ -112,7 +115,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
     OidcUser principal = mock(OidcUser.class);
 
@@ -132,7 +136,8 @@ class MissionPageControllerTest {
             new MissionPageController(
                 new MissionBackendClient(backendApiClient),
                 mock(FrontendAuthHelperService.class),
-                PARALLEL));
+                PARALLEL,
+                mock(MissionLoadoutBackendClient.class)));
 
     when(backendApiClient.post(anyString(), any(), eq(Void.class), any(Object[].class)))
         .thenReturn(null);
@@ -161,7 +166,8 @@ class MissionPageControllerTest {
             new MissionPageController(
                 new MissionBackendClient(backendApiClient),
                 mock(FrontendAuthHelperService.class),
-                PARALLEL));
+                PARALLEL,
+                mock(MissionLoadoutBackendClient.class)));
     RedirectAttributes redirectAttributes = mock(RedirectAttributes.class);
 
     when(backendApiClient.post(anyString(), any(), eq(Void.class), any(Object[].class)))
@@ -197,7 +203,8 @@ class MissionPageControllerTest {
             new MissionPageController(
                 new MissionBackendClient(backendApiClient),
                 mock(FrontendAuthHelperService.class),
-                PARALLEL));
+                PARALLEL,
+                mock(MissionLoadoutBackendClient.class)));
     OidcUser user = mock(OidcUser.class);
 
     when(backendApiClient.post(anyString(), any(), eq(Void.class), any(Object[].class)))
@@ -269,7 +276,8 @@ class MissionPageControllerTest {
             new MissionPageController(
                 new MissionBackendClient(backendApiClient),
                 mock(FrontendAuthHelperService.class),
-                PARALLEL));
+                PARALLEL,
+                mock(MissionLoadoutBackendClient.class)));
 
     when(backendApiClient.delete(anyString(), eq(Void.class), any(Object[].class)))
         .thenReturn(null);
@@ -296,7 +304,8 @@ class MissionPageControllerTest {
             new MissionPageController(
                 new MissionBackendClient(backendApiClient),
                 mock(FrontendAuthHelperService.class),
-                PARALLEL));
+                PARALLEL,
+                mock(MissionLoadoutBackendClient.class)));
     OidcUser user = mock(OidcUser.class);
 
     when(backendApiClient.put(anyString(), any(), eq(Void.class), any(Object[].class)))
@@ -334,7 +343,8 @@ class MissionPageControllerTest {
             new MissionPageController(
                 new MissionBackendClient(backendApiClient),
                 mock(FrontendAuthHelperService.class),
-                PARALLEL));
+                PARALLEL,
+                mock(MissionLoadoutBackendClient.class)));
 
     when(backendApiClient.put(anyString(), any(), eq(Void.class), any(Object[].class)))
         .thenReturn(null);
@@ -367,7 +377,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     ArgumentCaptor<String> uriCaptor = ArgumentCaptor.forClass(String.class);
@@ -396,7 +407,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     ArgumentCaptor<String> uriCaptor = ArgumentCaptor.forClass(String.class);
@@ -421,7 +433,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     ArgumentCaptor<String> uriCaptor = ArgumentCaptor.forClass(String.class);
@@ -445,7 +458,11 @@ class MissionPageControllerTest {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     FrontendAuthHelperService authHelper = mock(FrontendAuthHelperService.class);
     MissionPageController controller =
-        new MissionPageController(new MissionBackendClient(backendApiClient), authHelper, PARALLEL);
+        new MissionPageController(
+            new MissionBackendClient(backendApiClient),
+            authHelper,
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto mission =
@@ -509,7 +526,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto mission =
@@ -579,7 +597,11 @@ class MissionPageControllerTest {
     FrontendAuthHelperService authHelper = mock(FrontendAuthHelperService.class);
     when(authHelper.isMemberOrAbove()).thenReturn(true);
     MissionPageController controller =
-        new MissionPageController(new MissionBackendClient(backendApiClient), authHelper, PARALLEL);
+        new MissionPageController(
+            new MissionBackendClient(backendApiClient),
+            authHelper,
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto mission =
@@ -668,7 +690,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
     Logger logger = (Logger) LoggerFactory.getLogger(MissionPageController.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -705,7 +728,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     controller.missionDetail(id, model, null, null);
@@ -728,7 +752,8 @@ class MissionPageControllerTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
 
     assertThatThrownBy(() -> controller.missionDetail(id, new ConcurrentModel(), null, null))
         .isSameAs(failure);

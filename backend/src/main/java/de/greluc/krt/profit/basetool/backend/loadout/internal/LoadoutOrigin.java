@@ -31,6 +31,9 @@ enum LoadoutOrigin {
   /** The member copied another loadout of the ship. */
   COPIED,
 
+  /** The member took over a shared one. */
+  TAKEN_OVER,
+
   /** The undo of a ship's deletion brought it back. */
   RESTORED;
 

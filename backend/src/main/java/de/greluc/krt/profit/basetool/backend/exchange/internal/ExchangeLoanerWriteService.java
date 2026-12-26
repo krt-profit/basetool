@@ -65,6 +65,7 @@ public class ExchangeLoanerWriteService
         ExchangeLoanerChangeSet, ExchangeLoanerWriteService.Change> {
 
   private final ShipRepository shipRepository;
+  private final ExchangeNamedLoanerLocks namedLoanerLocks;
   private final ExchangeLocationResolver locationResolver;
   private final ShipCommands shipCommands;
   private final LoanerCommands loanerCommands;
@@ -183,7 +184,8 @@ public class ExchangeLoanerWriteService
 
   /**
    * Writes the planned updates, hides and shows, counting the mission units the hides release, and
-   * refreshes the member's hangar afterwards; a dry run counts none.
+   * refreshes the member's hangar afterwards; a dry run counts none. The mission units of the
+   * loaners the batch hides are locked together before the first op writes.
    *
    * @param caller the client, installation and member the batch writes for
    * @param batch the change set's id
@@ -197,6 +199,16 @@ public class ExchangeLoanerWriteService
       @NotNull UUID batch,
       @NotNull List<Planned<Change>> plan,
       boolean dryRun) {
+    if (!dryRun) {
+      shipCommands.lockMissionUnits(
+          plan.stream()
+              .map(p ->
+                  p instanceof Write<Change>(Visibility(UUID loanerId, var _, boolean hide)) && hide
+                      ? loanerId
+                      : null)
+              .filter(Objects::nonNull)
+              .toList());
+    }
     return new Execution<>() {
       private int detached;
 
@@ -221,9 +233,9 @@ public class ExchangeLoanerWriteService
   }
 
   /**
-   * Decides every op in order, locking each loaner it touches, as if the earlier ops had run. The
-   * member's loaner locks come first, before any loaner row is locked, since a hide or a show moves
-   * the member's marks (REQ-HANGAR-036).
+   * Decides every op in order, as if the earlier ops had run. The member's loaner locks come first,
+   * before any loaner row is locked, since a hide or a show moves the member's marks
+   * (REQ-HANGAR-036); the loaners the ops name follow in ascending id order.
    *
    * @param caller the client, installation and member the batch writes for
    * @param changeSet the changes
@@ -235,6 +247,7 @@ public class ExchangeLoanerWriteService
       @NotNull ExchangeCaller caller, @NotNull ExchangeLoanerChangeSet changeSet) {
     shipCommands.lockLoaners(caller.member());
     List<ExchangeLoanerChangeSet.Op> ops = changeSet.ops();
+    namedLoanerLocks.lock(caller.member(), ops.stream().map(ExchangeLoanerChangeSet.Op::loanerId));
     Set<UUID> memberships =
         ops.stream().anyMatch(op -> op.orgUnit() != null)
             ? seatEligibility.findStampableOrgUnitIds(caller.member())

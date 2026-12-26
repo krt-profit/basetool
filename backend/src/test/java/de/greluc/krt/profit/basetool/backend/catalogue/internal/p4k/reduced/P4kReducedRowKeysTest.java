@@ -68,6 +68,7 @@ class P4kReducedRowKeysTest {
     "configurations.resourceContainers,ownerGuid,fuelTanks",
     "configurations.miningLasers,ownerGuid,miningLasers",
     "configurations.explosives,ownerGuid,missiles",
+    "configurations.bombs,ownerGuid,missiles",
     "configurations.resourceComponents,ownerGuid,signatures",
     "configurations.itemPorts,ownerGuid,itemPorts",
     "configurations.facilities,ownerGuid,cargoGrids",

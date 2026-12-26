@@ -37,13 +37,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintSlotStepDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintSlotStepType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatUnit;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -108,8 +113,64 @@ class RecipeQualitiesTest {
     assertThat(stat(response, RecipeQualities.WEAPON_DAMAGE_KEY).assumptions()).isEmpty();
     RecipeQualityResponse.RecipeQualityWeaponMode mode = response.weaponModes().getFirst();
     assertThat(mode.fireRateAssumptions()).containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
+    assertThat(mode.nominalDpsAssumptions()).containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
     assertThat(mode.alpha()).isCloseTo(24.0, within(TOLERANCE));
     assertThat(mode.nominalDps()).isCloseTo(288.0, within(TOLERANCE));
+  }
+
+  @Test
+  void aSequencesDps_followsTheDamageQuality_butNotTheFireRateQuality() {
+    GameItem shipWeapon = new GameItem();
+    shipWeapon.setKind(GameItemKind.VEHICLE_WEAPON);
+    Blueprint recipe =
+        recipe(
+            null,
+            mandatory(0, RecipeQualities.WEAPON_DAMAGE_KEY),
+            mandatory(1, RecipeQualities.WEAPON_FIRE_RATE_KEY));
+    recipe.setOutputItem(shipWeapon);
+
+    RecipeQualityResponse.RecipeQualityWeaponMode fasterOnly =
+        sequenceAt(recipe, entry(position(0), 0), entry(position(1), 1000));
+    RecipeQualityResponse.RecipeQualityWeaponMode stronger =
+        sequenceAt(recipe, entry(position(0), 1000), entry(position(1), 1000));
+
+    assertThat(fasterOnly.fireRate()).isCloseTo(720.0, within(TOLERANCE));
+    assertThat(fasterOnly.fireRateAssumptions())
+        .containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
+    assertThat(fasterOnly.nominalDps()).isCloseTo(40.0, within(TOLERANCE));
+    assertThat(fasterOnly.nominalDpsAssumptions()).containsExactly(ValueAssumption.SEQUENCE_TIMING);
+    assertThat(stronger.alpha()).isCloseTo(24.0, within(TOLERANCE));
+    assertThat(stronger.nominalDps()).isCloseTo(48.0, within(TOLERANCE));
+  }
+
+  @Test
+  void aSequence_hasNoDps_whileItsTimingIsNotStored_orItsDamageNeedsAChoice() {
+    RecipeQualityResponse.RecipeQualityWeaponMode untimed =
+        evaluate(
+                recipe(null, mandatory(0, RecipeQualities.WEAPON_DAMAGE_KEY)),
+                weaponMode(WeaponFireModeKind.SEQUENCE),
+                List.of(),
+                List.of())
+            .weaponModes()
+            .getFirst();
+    RecipeQualityResponse.RecipeQualityWeaponMode undecided =
+        sequenceAt(
+            recipe(
+                1,
+                mandatory(0, RecipeQualities.WEAPON_DAMAGE_KEY),
+                mandatory(1, RecipeQualities.WEAPON_DAMAGE_KEY)));
+
+    assertThat(untimed.alpha()).isNotNull();
+    assertThat(untimed.nominalDps()).isNull();
+    assertThat(untimed.nominalDpsAssumptions()).isEmpty();
+    assertThat(undecided.damageState()).isEqualTo(QualityState.SELECTION_REQUIRED);
+    assertThat(undecided.nominalDps()).isNull();
+    assertThat(undecided.nominalDpsAssumptions()).isEmpty();
+  }
+
+  private static RecipeQualityResponse.RecipeQualityWeaponMode sequenceAt(
+      @NotNull Blueprint recipe, @NotNull RecipeQualityRequest.RecipeQualityEntry... qualities) {
+    return evaluate(recipe, sequence(), List.of(), List.of(qualities)).weaponModes().getFirst();
   }
 
   @Test
@@ -237,17 +298,50 @@ class RecipeQualitiesTest {
       @NotNull Blueprint recipe,
       @NotNull List<BlueprintRecipePositionDto> chosen,
       @NotNull List<RecipeQualityRequest.RecipeQualityEntry> qualities) {
+    return evaluate(recipe, weaponMode(WeaponFireModeKind.RAPID), chosen, qualities);
+  }
+
+  /** A fire mode of two projectiles with 10 damage each at 600 discharges per minute. */
+  private static GameItemWeaponMode weaponMode(@NotNull WeaponFireModeKind kind) {
     GameItemWeaponMode mode = new GameItemWeaponMode();
-    mode.setModeKind(WeaponFireModeKind.RAPID);
+    mode.setModeKind(kind);
     mode.setPellets(2);
     mode.setDamagePerPellet(10.0);
     mode.setFireRate(600.0);
+    return mode;
+  }
+
+  /** The {@link #weaponMode} as a sequence whose two steps wait a second in total. */
+  private static GameItemWeaponMode sequence() {
+    GameItemWeaponMode mode = weaponMode(WeaponFireModeKind.SEQUENCE);
+    mode.setDetails(
+        new WeaponModeDetails(
+            new DamageByType(4.0, 6.0, 0.0, 0.0, 0.0, 0.0),
+            null,
+            null,
+            null,
+            null,
+            null,
+            new WeaponSequence(
+                WeaponSequenceMode.LOOPING,
+                2,
+                List.of(
+                    new WeaponSequenceStep(0, 0.75, WeaponDelayUnit.SECONDS, 1, true),
+                    new WeaponSequenceStep(1, 240.0, WeaponDelayUnit.RPM, 1, true)))));
+    return mode;
+  }
+
+  private static RecipeQualityResponse evaluate(
+      @NotNull Blueprint recipe,
+      @NotNull GameItemWeaponMode mode,
+      @NotNull List<BlueprintRecipePositionDto> chosen,
+      @NotNull List<RecipeQualityRequest.RecipeQualityEntry> qualities) {
     return RecipeQualities.of(
         recipe,
         List.of(
             new BlueprintStatBaseDto(
                 HEALTH, 1000.0, BlueprintStatUnit.NONE, GameItemStatSource.SCWIKI)),
-        List.of(BlueprintWeaponModeDto.of(mode)),
+        List.of(mode),
         new RecipeQualityRequest(chosen, qualities));
   }
 

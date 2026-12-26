@@ -3820,7 +3820,7 @@ account rows: the job-order money identity lock comes first, as in every money w
 notice, so a merge never deadlocks against a writer of either account
 (`JobOrderAccountMergeLockOrderIntegrationTest`). The route tool locks both members' saved, shared
 and unit routes there, ordered by id (REQ-TRADE-170, `RouteLockOrderIntegrationTest`).
-Twenty-five participants take part; `UserReassignmentOrderTest` pins their order, columns and
+Twenty-eight participants take part; `UserReassignmentOrderTest` pins their order, columns and
 conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
@@ -3879,14 +3879,14 @@ account keeps its own choice, because a choice is not a belonging that can be he
 #### Amendment (REQ-TRADE-027)
 
 The member's stop overheads for trade routes (`trade_route_stop_overheads.user_id`,
-`TradeRouteUserReassignment`, position 240) stay with the source account for the same reason. Its
+`TradeRouteUserReassignment`, position 232) stay with the source account for the same reason. Its
 saved routes (`trade_route_saved.user_id`) follow the member, also beyond the limit of 50, which
 only refuses a further save. Its shared routes (`trade_route_shared.user_id`) follow as well, with
 their codes (`share_code.owner_id`). Its reports about stops (`trade_route_stop_rating.user_id`)
 follow, except where the surviving account reported on the same object on the same day.
 
 Its running flight (`trade_route_flight.user_id`) and its flight history
-(`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 260) follow. A member
+(`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 235) follow. A member
 flies one route, so when both accounts fly one, the source account's flight first ends as abandoned
 and follows as a history entry (REQ-TRADE-135). A start id both accounts used stays with the
 surviving account's entry, or with the flight that runs. The merge and the account deletion take the start locks
@@ -3895,12 +3895,12 @@ the flight first and reference the account afterwards. They lock the accounts' r
 flights, in the order of a write that stores a flight's route in a saved or unit route: the stored
 route first, the flight after it, and never the other way round (`FlightAccountLocksTest`).
 
-**The order of locks is Profit hierarchy, loaner locks, ships, missions, mission units, job orders,
-routes, flights, accounts**: first the shared and advisory locks a write takes at its start, then
+**The order of locks is Profit hierarchy, sharing locks, loaner locks, ships, missions, mission units,
+job orders, routes, flights, accounts**: first the shared and advisory locks a write takes at its start, then
 the rows, each kind by its ids. The job orders' lock is an advisory one on the account; it stands
 where their rows stand. The merge and the account deletion take their locks in this order, the
 deletion through one
-`UserErasureLock` per module at the head of its `DELETE` phase (`HangarUserErasureLock`,
+step per module at the head of its `DELETE` phase (`SharingAccountLocks`, `HangarUserErasureLock`,
 `MissionUserErasureLock`, `JobOrderUserErasureLock`; `UserErasureOrderTest`), so a merge and a
 deletion of the same account queue on its loaner lock and never wait for each other in a circle.
 Both lock all ships of the accounts directly after the loaner locks
@@ -5273,6 +5273,7 @@ except the market interest, which the member registered:
 | `orgUnitsAsGrandAdmiral`      | `org_unit.grand_admiral_user_id`                        | unit name, shorthand, kind                                                                                                   |
 | `missionsAsPartyLead`         | `mission.party_lead_user_id`                            | mission name (scrubbed), status, planned start and end                                                                       |
 | `missionUnitResponsibilities` | `mission_unit.responsible_user_id`                      | mission and unit name (both scrubbed), ship type, high-value flag; not the unit's note or ship                               |
+| `missionLoadoutChoices` | the loadouts the member chose for own ships in missions (REQ-LOADOUT-050) | mission and loadout name (both scrubbed), ship type, times |
 | `marketRequestInterests`      | `material_exchange_request_interest.interested_user_id` | request kind, item or material, when; not the requester (`ART_15_20`)                                                        |
 | `bankAccountBookingGrants`    | `bank_account_grant.user_id`                            | account number and name (scrubbed), deposit / withdraw / transfer rights; not who granted them                               |
 | `bankApprovalLimits`          | `bank_account_approval_limit.grantee_user_id`           | account number and name (scrubbed), the limit                                                                                |

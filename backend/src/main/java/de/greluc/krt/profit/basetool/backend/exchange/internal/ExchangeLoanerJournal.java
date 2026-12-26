@@ -63,8 +63,7 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
    * Puts the loaner back to its state before the client's first write, while the member still holds
    * it and the fields the undo restores read as the client's last write left them; its earlier unit
    * only while that is one of the member's stampable units. A rewrite of the loaner's granting
-   * types alone does not count as a change. Takes the member's loaner locks before the loaner's
-   * row.
+   * types alone does not count as a change. The caller holds the member's loaner locks and ships.
    *
    * @param scope the member, the client and the member's memberships
    * @param group the client's writes to the loaner, newest first
@@ -79,7 +78,6 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
     UUID member = scope.member();
     UUID loanerId = ExchangeIds.parse(newest.getEntityKey());
     String beforeJson = group.getLast().getBeforeState();
-    shipCommands.lockLoaners(member);
     Optional<Ship> held =
         loanerId == null ? Optional.empty() : shipRepository.lockLoanerOf(loanerId, member);
     if (held.isEmpty() || beforeJson == null) {

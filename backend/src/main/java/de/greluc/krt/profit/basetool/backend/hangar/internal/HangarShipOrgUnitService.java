@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -59,6 +60,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HangarShipOrgUnitService {
 
   private final ShipRepository shipRepository;
+  private final ShipLockWait shipLockWait;
   private final OrgUnitStampingService orgUnitStampingService;
   private final AuditRecorder auditRecorder;
   private final HangarUnitLiveSync unitLiveSync;
@@ -219,6 +221,7 @@ public class HangarShipOrgUnitService {
     BulkShipSelection selection =
         BulkShipSelection.lock(
             shipRepository,
+            shipLockWait,
             userId,
             shipIds,
             ship -> !Objects.equals(orgUnitIdOf(ship.getOwningOrgUnit()), orgUnitId));

@@ -426,13 +426,8 @@ final class P4kReducedItemStats {
       for (Long index : weaponModes.ammunition(guid)) {
         sources.merge(P4kStatSource.AMMUNITION, evidence.ammunition(index), Evidence::and);
       }
-      Set<String> lackingKeys = weaponPlaces.lackingKeys(guid);
-      if (!lackingKeys.isEmpty()) {
-        sources.merge(
-            P4kStatSource.COMBAT_BASES,
-            new Evidence(P4kValueOrigin.UNENCRYPTED, lackingKeys),
-            Evidence::and);
-      }
+      addUnread(sources, P4kStatSource.COMBAT_BASES, weaponPlaces.lackingKeys(guid));
+      addUnread(sources, P4kStatSource.WEAPON_ACTIONS, weaponModes.unreadSequences(guid));
       weapon =
           new P4kItemStats.Weapon(
               actions.fireActions(),
@@ -495,6 +490,22 @@ final class P4kReducedItemStats {
             P4kReducedStatEvidence.origins(sources),
             P4kReducedStatEvidence.unreadable(sources));
     return isEmpty(stats) ? null : stats;
+  }
+
+  /**
+   * Adds values the catalogue does not give, which no cell marks as unreadable.
+   *
+   * @param sources the evidence by stat source
+   * @param source the source of the values
+   * @param paths the values' paths
+   */
+  private static void addUnread(
+      @NotNull Map<P4kStatSource, Evidence> sources,
+      @NotNull P4kStatSource source,
+      @NotNull Set<String> paths) {
+    if (!paths.isEmpty()) {
+      sources.merge(source, new Evidence(P4kValueOrigin.UNENCRYPTED, paths), Evidence::and);
+    }
   }
 
   /**

@@ -76,6 +76,22 @@ public interface GameItemWeaponModeRepository extends JpaRepository<GameItemWeap
   long countWeapons();
 
   /**
+   * Counts the weapons of one item type whose entries belong to more than one fire mode; several
+   * entries of one mode, such as one per ammunition, count as one.
+   *
+   * @param type the item type as the game files spell it
+   * @return the number of such game items
+   */
+  @Query(
+      """
+      SELECT COUNT(DISTINCT m.gameItem) FROM GameItemWeaponMode m
+      WHERE m.gameItem.p4kType = :type
+        AND EXISTS (SELECT 1 FROM GameItemWeaponMode other
+                    WHERE other.gameItem = m.gameItem AND other.modeIndex <> m.modeIndex)
+      """)
+  long countWeaponsWithSeveralFireModes(@Param("type") String type);
+
+  /**
    * Counts the entries that state a projectile's damage and its flight distance.
    *
    * @return the number of such {@code game_item_weapon_mode} rows

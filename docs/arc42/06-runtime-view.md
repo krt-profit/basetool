@@ -526,8 +526,9 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
 
 1. **The locks.** A catalogue trigger holds the global loaner-grants lock exclusively for its own
    short transaction; a P4K import holds it only after its commit, in its settlement. Every write
-   that can change a member's loaners takes it shared, waiting at most 1.5 s and otherwise refused
-   with `409 HANGAR_LOANERS_BUSY`, then the members' loaner locks, before any ship row
+   that can change a member's loaners takes it shared, then the members' loaner locks, before any
+   ship row; a member's own write waits at most 1.5 s for both and is otherwise refused with
+   `409 HANGAR_LOANERS_BUSY`
    ([backend-concurrency](../agents/backend-concurrency.md), ADR-0421 amendment 1).
 2. **The reconcile.** `LoanerHoldings` computes what the members' own ships grant through
    `catalogue.api.LoanerGrants` and applies the difference: a new loaner is inserted, an ended one

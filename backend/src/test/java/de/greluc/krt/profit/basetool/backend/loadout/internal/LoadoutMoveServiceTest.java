@@ -170,6 +170,14 @@ class LoadoutMoveServiceTest {
   }
 
   @Test
+  void aSingleEntryAtTheTarget_isNotReplacedUnasked() {
+    save(0, entry(NOSE, parts.turret), entry(BELLY, twin));
+
+    assertRefused(
+        () -> move(1, NOSE, BELLY, false), LoadoutProblemCode.LOADOUT_TARGET_OCCUPIED, BELLY);
+  }
+
+  @Test
   void anEntryWithoutASlot_canBeMoved() {
     save(0, entry(NOSE, twin), entry("nose/left", parts.otherGun));
     parts.dropPort(NOSE);

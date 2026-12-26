@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -80,12 +82,50 @@ record ResolvedSlot(
   }
 
   /**
+   * Returns the slot as it is with another part and nothing below it.
+   *
+   * @param part the part
+   * @return the slot, without an entry
+   */
+  @NotNull
+  ResolvedSlot mounting(@NotNull LoadoutItem part) {
+    return new ResolvedSlot(
+        path, port, kind, listed, PartOrigin.ENTRY, part.id(), part, null, null, List.of(), true);
+  }
+
+  /**
+   * Names the slot with its part.
+   *
+   * @return the slot's path and the part, without a part when the catalogue does not know it
+   */
+  @NotNull
+  SlotPartDto named() {
+    return new SlotPartDto(path, LoadoutPartDto.ofNullable(item));
+  }
+
+  /**
    * Tells whether a member can set something on the port.
    *
    * @return {@code true} for a listed slot whose path no other port shares
    */
   boolean settable() {
     return listed && !port.pathShared();
+  }
+
+  /**
+   * Tells whether the member's entry puts another part on the port than its factory one, an empty
+   * slot in place of a factory part included.
+   *
+   * @return {@code false} for a port without an entry that counts, and for an entry that names the
+   *     factory part
+   */
+  boolean deviates() {
+    if (origin != PartOrigin.ENTRY) {
+      return false;
+    }
+    return itemId == null
+        ? port.itemGuid() != null || port.itemUnresolved()
+        : !itemId.equals(port.itemId());
   }
 
   /**

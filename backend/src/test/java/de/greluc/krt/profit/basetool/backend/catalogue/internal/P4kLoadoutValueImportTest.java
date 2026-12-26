@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGrid;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFlightControllerRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -79,6 +80,9 @@ class P4kLoadoutValueImportTest {
 
   /** A {@code player} salvage head of the reduced fixture. */
   private static final UUID SALVAGE_HEAD = UUID.fromString("f8aabcb1-83b9-4b08-8846-acc77082cd4d");
+
+  /** The dataset that states what a bomb deals. */
+  private static final String BOMBS = "configurations.bombs";
 
   /** The dataset that states whether the pilot fires a turret. */
   private static final String TURRETS = "configurations.turretHealth";
@@ -139,6 +143,65 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
+  void anApply_storesABombsExplosion_likeAMissiles() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, BOMBS).add(P4kValueRows.bomb(CANNON, P4kCells.number(900)));
+
+    apply(root);
+
+    GameItemMissile stored = missiles.findById(itemId(CANNON)).orElseThrow();
+    assertThat(stored.getValues())
+        .isEqualTo(new MissileValues(new DamageByType(900.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2.0, 3.5));
+    assertThat(stored.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void aBombDamageTheCatalogueCannotRead_isReported_inAPreviewToo_andKeepsTheStoredRow() {
+    apply(withBomb(P4kCells.number(900)));
+    byte[] unread = P4kTestCatalogues.bytes(withBomb(P4kCells.UNREADABLE));
+
+    List<P4kImportChange> preview = runs.previewWithReport(unread).changes();
+    UUID runId = runs.apply(unread, true).runId();
+
+    String field = "missiles.configuration.value.explosionParams.damage.value.physical";
+    for (List<P4kImportChange> report :
+        List.of(preview, P4kImportRuns.report(changeRepository, runId))) {
+      assertThat(report)
+          .filteredOn(change -> field.equals(change.getFieldName()))
+          .singleElement()
+          .satisfies(change -> {
+            assertThat(change.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+            assertThat(change.getGuid()).isEqualTo(CANNON);
+          });
+    }
+    GameItemMissile kept = missiles.findById(itemId(CANNON)).orElseThrow();
+    assertThat(kept.getValues().damage().physical()).isEqualTo(900.0);
+    assertThat(kept.getP4kValueOrigin()).isNull();
+  }
+
+  @Test
+  void aCatalogueWithoutTheBombs_removesNoMissileAndNoBomb() {
+    ObjectNode first = withBomb(P4kCells.number(900));
+    P4kReducedRecords.rows(first, "configurations.explosives")
+        .add(P4kValueRows.missile(SALVAGE_HEAD));
+    apply(first);
+    ObjectNode older = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) older.path("catalog").path("configurations")).remove("bombs");
+
+    applyOverridingTheMassGuard(older);
+
+    assertThat(missiles.findById(itemId(CANNON))).isPresent();
+    assertThat(missiles.findById(itemId(SALVAGE_HEAD))).isPresent();
+  }
+
+  @NotNull
+  private static ObjectNode withBomb(@NotNull String physical) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, BOMBS).add(P4kValueRows.bomb(CANNON, physical));
+    return root;
+  }
+
+  @Test
   void anApply_storesThatAnItemDrawsPowerWithoutAStatedAmount() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
@@ -165,19 +228,14 @@ class P4kLoadoutValueImportTest {
   void anApply_storesWhetherThePilotFiresATurret_andNoRowForOneThatDoesNotSay() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(root, "configurations.turretHealth");
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.ABSENT));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.ABSENT));
 
     apply(root);
 
     assertThat(pilotControls.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new PilotControlValues(false));
     assertThat(pilotControls.findById(itemId(SALVAGE_HEAD))).isEmpty();
-  }
-
-  @NotNull
-  private static ObjectNode turret(@NotNull UUID owner, @NotNull String vehiclePilot) {
-    return P4kCells.component(owner.toString(), 0, "allowVehiclePilot", vehiclePilot);
   }
 
   @Test
@@ -259,7 +317,7 @@ class P4kLoadoutValueImportTest {
     P4kReducedRecords.rows(root, "configurations.resourceComponents")
         .add(P4kValueRows.generator(SALVAGE_HEAD));
     P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(CANNON));
-    P4kReducedRecords.rows(root, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(root, TURRETS).add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
     P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
     apply(root);
     Map<String, List<String>> before = rowVersions();
@@ -335,7 +393,7 @@ class P4kLoadoutValueImportTest {
   @Test
   void anEmptyDataset_removesNothing_andThePreviewAndTheReportSaySo() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(first, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(first, TURRETS).add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
     apply(first);
     ObjectNode empty = P4kTestCatalogues.reducedTree();
     P4kReducedRecords.rows(empty, TURRETS).removeAll();
@@ -367,11 +425,12 @@ class P4kLoadoutValueImportTest {
   void aDatasetThatShrinksPastTheMassGuard_removesNothing_butStillUpdatesTheOtherRows() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.cell("false")));
     apply(first);
     ObjectNode shrunken = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("true")));
+    P4kReducedRecords.rows(shrunken, TURRETS)
+        .add(P4kValueRows.turret(CANNON, P4kCells.cell("true")));
 
     List<P4kImportChange> preview =
         runs.previewWithReport(P4kTestCatalogues.bytes(shrunken)).changes();
@@ -395,11 +454,12 @@ class P4kLoadoutValueImportTest {
   void theAdminsOverride_removesTheRowsPastTheMassGuard_andIsAudited() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.cell("false")));
     apply(first);
     ObjectNode shrunken = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(shrunken, TURRETS)
+        .add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(shrunken), true, true).runId();
 

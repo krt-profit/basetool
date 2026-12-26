@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.MissionLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.client.MissionBackendClient;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
 import java.util.UUID;
@@ -49,7 +50,10 @@ class MissionPageControllerReauthMvcTest {
     mockMvc =
         ReauthPageMvc.standalone(
             new MissionPageController(
-                missionClient, mock(FrontendAuthHelperService.class), new ParallelPageLoader()));
+                missionClient,
+                mock(FrontendAuthHelperService.class),
+                new ParallelPageLoader(),
+                mock(MissionLoadoutBackendClient.class)));
     ReauthPageMvc.signInMember();
   }
 

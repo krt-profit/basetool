@@ -90,9 +90,9 @@ entry carries:
 - with `.notes`, the number of notes and a revision that changes with each of them;
 - with `.share`, the code of a running share.
 
-Each entry has a **status**: fits, unverified, slot gone, no longer fits, or item retired. A loadout
-comes again in the feed when an import changes a status, and when the active mark, a share or its
-dormancy changes.
+Each entry and the paint have a **status**: fits, unverified, slot gone, no longer fits, or item
+retired. In a dormant loadout nothing is judged, so nothing has a status. A loadout comes again in
+the feed when an import changes a status, and when the active mark, a share or its dormancy changes.
 
 **Acceptance**
 
@@ -107,7 +107,9 @@ dormancy changes.
 part that counts, each factory part standing in with its reason, and the resolved weapon groups.
 
 - A slot's name comes as building blocks: `slotKind`, position codes and a number. The client words them
-  itself.
+  itself. The position codes are the position words of REQ-LOADOUT-030 in the order of the port name.
+  The number counts from 1 in game order where slots below one parent share kind and positions; a slot
+  without an equal has none.
 - It carries no computed value. Values can be added later without a break.
 - A dormant loadout has no resolved view.
 

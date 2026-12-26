@@ -100,18 +100,22 @@ public class SharedRouteService implements MemberRoutes {
   }
 
   /**
-   * Shares a copy of a route. Every call makes a new copy with a new code.
+   * Shares a copy of a route. Every call makes a new copy with a new code. The member's sharing
+   * lock comes first, since the new row refers to the account (REQ-SEC-046).
    *
    * @param owner the member and the channel a computed route was found through
    * @param request the route and its name
    * @return the share
    * @throws TradeRouteProblemException when the member has no such computed route
+   * @throws de.greluc.krt.profit.basetool.backend.sharing.api.SharingRefusedException when the
+   *     member is banned from sharing
    */
   @NotNull
   @Transactional
   public SharedRouteSummary share(
       @NotNull JobOwner owner, @NotNull SharedRouteCreateRequest request) {
     UUID memberId = owner.memberId();
+    codes.lockForShare(memberId);
     SharedRoute route = new SharedRoute();
     route.setUserId(memberId);
     route.setName(request.name());

@@ -971,8 +971,12 @@ focus sits inside the target section's container, or that container holds a form
 dialog) that applies, on click, the held-back sections nothing holds any more. A click never discards
 an unsaved form; a section such a form holds back re-renders by itself once the form is saved or
 reset, and focus inside that form, such as on its save or discard button, no longer holds it back.
+A re-render the page starts by itself drops the changes of that section known when it started, so no
+pill offers what is already on screen; a change that arrives while it runs stays, and so does every
+change when it fails.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
-`--krt-form-actions-height` (REQ-UI-041), so it never covers a form's save button.
+`--krt-form-actions-height` and the page's end gap (REQ-UI-041), so it never covers a form's save
+button, also where the bar rests at the end of the page.
 On the starmap the same pill holds back changed map objects for reading, without an open form, so the
 map never moves under the reader (REQ-MAP-014).
 Bursts are coalesced (a debounce window jittered like the reconnect backoff — `COALESCE_MS +
@@ -1010,6 +1014,8 @@ notification SSE registry carries the same two fixes (#1157 / #1156, see REQ-NOT
   PII-redacted fragment and the member-only finance section stays gated per viewer.
 - [ ] An incoming change while user B has a modal open (or is editing the affected section) does not
   destroy their in-progress edit; it is deferred behind the "updates available" pill.
+- [x] The page's own re-render of a section takes the held-back change and the pill away, and keeps a
+  change that arrived while it ran (`krt-live-sync.test.mjs`, `krt-page-sections.test.mjs`).
 - [ ] Applying a pushed change does not re-broadcast it (no echo loop), and the originating session
   does not refresh twice.
 - [ ] An authenticated user cannot open the presence socket for a mission the backend forbids
@@ -1307,6 +1313,14 @@ progress**, and writes once the press has ended:
   and the scroll restore happen as for any swap, and the returned promise resolves `true`;
 - a press outside the container holds nothing.
 
+**Text an input method composes inside the container holds the write in the same way**, from
+`compositionstart` until the macrotask after `compositionend`: replacing the field would break the
+composition off.
+
+`krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
+under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
+after it, so a page can carry the focus and the caret over.
+
 **Acceptance**
 
 - [ ] A press on a control inside a container, held while a swap of that container receives its
@@ -1316,9 +1330,12 @@ progress**, and writes once the press has ended:
   another control does not.
 - [ ] A press outside the container does not hold its swap.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
+- [x] A swap that arrives while an input method composes inside the container writes after the text is
+  confirmed; a composition elsewhere holds nothing.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
-`FragmentSwapPressE2eTest` · **Code:** `krt-fetch.js` (`swap`), `krt-press.js` (`pressSettled`) ·
+`FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
+**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`) ·
 **ADR:** ADR-0405
 
 ### REQ-FE-039 — A fragment swap keeps the scroll position it finds at its write
@@ -1445,10 +1462,9 @@ mission whose earmarked Lager rows it removed (MissionEarmarkLossRefresh, REQ-PA
 mission's stock list drops them. No browser made either change, so no page sends it; the room's
 subscribe authorization stays the frontend's.
 
-> [!note] Specified, not implemented
-> The loadouts of hangar ships add the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
-> `loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`
-> (REQ-LOADOUT-048).
+The loadouts of hangar ships have the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
+`loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`. The backend
+writes into them (REQ-LOADOUT-048).
 
 The two personal rooms carry a member's own pages, `/hangar` and „Meine Blueprints": the page
 names its room from the model (`hangarLiveSyncTopic`, `blueprintsLiveSyncTopic`), sends `changed` on
@@ -2560,6 +2576,12 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   drafted form keeps its draft while it carries the mark (REQ-FE-041). An untracked dialog form
   that keeps drafts carries the draft mark `data-krt-draft-edited` instead, which only the drafts
   read; a clear removes either mark.
+- **A page can watch work of its own.** `watchUnsavedWork(holds)` keeps the guard armed while `holds()`
+  says that something would be lost, such as a write under way; neither a submit nor
+  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go once: when the
+  page stays, as after a link that starts a download, the guard asks again. It keeps the forms' drafts.
+  The reload after an org-unit switch says that input is lost, so it clears the marks first, which drops
+  the drafts.
 
 **Acceptance**
 
@@ -2571,7 +2593,7 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
 - [x] A successful save or a reset clears the form's mark; a failed or unreachable save keeps it.
 
 **Enforced by:** `UnsavedChangesGuardE2eTest` · `unsaved-changes.test.mjs` (marking, reset,
-submit) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
+submit, watched work) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
 `unsaved-changes.js`, `krt-unsaved-marks.js`, `krt-fetch.js`, `kernel/fragments/unsaved-modal.html`,
 `admin-terms.js`, `identity/admin/terms.html` · **Related:** REQ-FE-005, REQ-FE-010, REQ-FE-015,
 REQ-FE-021

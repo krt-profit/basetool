@@ -61,7 +61,6 @@ class LoadoutItemHold {
    * @param loadoutId the loadout they were read from
    * @throws ObjectOptimisticLockingFailureException when a merge retired one of them since
    */
-  @Transactional(propagation = Propagation.MANDATORY)
   public void holdAll(@NotNull Set<UUID> named, @NotNull UUID loadoutId) {
     if (hold(named).size() != named.size()) {
       throw new ObjectOptimisticLockingFailureException(Loadout.class, loadoutId);

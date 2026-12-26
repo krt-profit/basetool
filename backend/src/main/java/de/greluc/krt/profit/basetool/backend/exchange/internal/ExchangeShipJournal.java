@@ -169,8 +169,8 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * loadouts the deletion took along, does not rejoin mission units, and one whose unit is not
    * restored is stamped like a client's create. The earlier origin is restored unless an import has
    * since locked the ship; a ship restored with a concept type reads {@code PLEDGE} whatever its
-   * earlier origin was (REQ-P4K-080). The undo takes the member's loaner locks first and brings the
-   * loaners in line after a restore (REQ-HANGAR-036).
+   * earlier origin was (REQ-P4K-080). The loaners are brought in line after a restore; the caller
+   * holds the member's loaner locks, ships and mission units (REQ-HANGAR-036).
    *
    * @param scope the member and the member's stampable units
    * @param rawId the ship's id
@@ -184,7 +184,6 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       @Nullable State before,
       @Nullable JsonNode loadouts) {
     UUID member = scope.member();
-    shipCommands.lockLoaners(member);
     boolean restored = restoreShipOf(scope, rawId, before, loadouts);
     if (restored) {
       shipCommands.settleLoaners(member);
@@ -193,7 +192,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
   }
 
   /**
-   * Sets the ship back as {@link #restoreShip} describes, the member's loaner locks held.
+   * Sets the ship back as {@link #restoreShip} describes.
    *
    * @param scope the member and the member's stampable units
    * @param rawId the ship's id

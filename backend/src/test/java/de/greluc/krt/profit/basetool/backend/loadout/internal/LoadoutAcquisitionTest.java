@@ -177,6 +177,17 @@ class LoadoutAcquisitionTest {
   }
 
   @Test
+  void anotherPart_cannotKeepTheBlueprintOfTheOneItReplaces() {
+    Blueprint former = recipes.recipe(parts.otherShield, 1, null);
+    save(0, crafted(null));
+
+    refused(
+        LoadoutProblemCode.LOADOUT_BLUEPRINT_NOT_OF_PART,
+        1,
+        got(parts.shield, Acquisition.CRAFTED, former.getP4kUuid()));
+  }
+
+  @Test
   void twoQualitiesForOnePosition_areRefused() {
     recipes.recipe(parts.otherShield, 1, null);
 
@@ -193,6 +204,51 @@ class LoadoutAcquisitionTest {
     refused(LoadoutProblemCode.LOADOUT_BLUEPRINT_NOT_NAMED, crafted(null));
     assertThat(save(0, crafted(second.getP4kUuid())).entries().getFirst().blueprintGuid())
         .isEqualTo(second.getP4kUuid());
+  }
+
+  @Test
+  void aPreview_namesTheBlueprintsOfCraftedParts_withThePositionsThatTakeAQuality() {
+    Blueprint named = recipes.recipe(parts.otherShield, 2, null);
+    named.getRequirementGroups().getFirst().setName("Emitter");
+    Blueprint choice = recipes.recipe(parts.otherShield, 3, 2);
+    recipes.recipe(parts.otherGun, 1, null);
+    entityManager.flush();
+    entityManager.clear();
+
+    LoadoutPreviewDto preview =
+        views.preview(
+            member.getId(),
+            ship.getId(),
+            new LoadoutPreviewRequest(
+                List.of(crafted(null), entry(NOSE_GUN, parts.otherGun)), null, List.of()));
+
+    assertThat(preview.recipes())
+        .containsExactlyInAnyOrder(
+            new PartRecipeDto(
+                parts.otherShield,
+                named.getP4kUuid(),
+                named.getOutputName(),
+                List.of(
+                    new RecipeQualityDto(quality(0, 0).position(), "Emitter"),
+                    new RecipeQualityDto(quality(1, 0).position(), null))),
+            new PartRecipeDto(
+                parts.otherShield, choice.getP4kUuid(), choice.getOutputName(), List.of()));
+  }
+
+  @Test
+  void aPreview_countsAQualityWithoutANamedBlueprint_whenThePartHasOnlyOne() {
+    recipes.recipe(parts.otherShield, 1, null);
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(previewed(crafted(null, quality(0, 900))).qualities())
+        .containsExactly(new ResolvedQualityDto(quality(0, 900).position(), 900, false));
+
+    recipes.recipe(parts.otherShield, 1, null);
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(previewed(crafted(null, quality(0, 900))).qualities())
+        .containsExactly(new ResolvedQualityDto(quality(0, 900).position(), 900, true));
   }
 
   @Test
@@ -292,7 +348,7 @@ class LoadoutAcquisitionTest {
 
     save(0, crafted(null, quality(0, 900)));
     activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(loadout.id(), 0L));
-    loadouts.delete(member.getId(), loadout.id());
+    loadouts.delete(member.getId(), loadout.id(), null);
     entityManager.flush();
 
     assertThat(bookings()).isEqualTo(before);
@@ -342,7 +398,21 @@ class LoadoutAcquisitionTest {
   }
 
   private ResolvedEntryDto shield() {
-    return views.view(member.getId(), loadout.id()).slots().stream()
+    return shieldOf(views.view(member.getId(), loadout.id()).slots());
+  }
+
+  private ResolvedEntryDto previewed(SlotEntryRequest entry) {
+    return shieldOf(
+        views
+            .preview(
+                member.getId(),
+                ship.getId(),
+                new LoadoutPreviewRequest(List.of(entry), null, List.of()))
+            .slots());
+  }
+
+  private static ResolvedEntryDto shieldOf(List<ResolvedSlotDto> slots) {
+    return slots.stream()
         .filter(slot -> slot.path().equals(SHIELD))
         .findFirst()
         .orElseThrow()
@@ -369,7 +439,11 @@ class LoadoutAcquisitionTest {
   }
 
   private void refused(LoadoutProblemCode code, SlotEntryRequest entry) {
-    ThrowingCallable save = () -> save(0, entry);
+    refused(code, 0, entry);
+  }
+
+  private void refused(LoadoutProblemCode code, long version, SlotEntryRequest entry) {
+    ThrowingCallable save = () -> save(version, entry);
     assertThatThrownBy(save)
         .isInstanceOfSatisfying(
             LoadoutRefusedException.class,

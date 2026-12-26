@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponPenetration;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -42,10 +43,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param fireModes how many fire modes the weapon has, zero when the catalogue states none
  * @param alpha the damage of one discharge per damage type
  * @param nominalDps the damage per second of continuous fire per damage type
+ * @param nominalDpsAssumptions the assumptions the damage per second rests on, empty when it is
+ *     evidenced
  * @param damagePerBurst the damage of one burst per damage type
  * @param fireRate the discharges per minute
- * @param fireRateAssumptions the assumptions the fire rate and the damage per second rest on, empty
- *     when they are evidenced
+ * @param fireRateAssumptions the assumptions the fire rate rests on, empty when it is evidenced
  * @param flightDistance the metres a projectile flies
  * @param beam the values of a beam weapon
  * @param burst the timing of a burst
@@ -59,7 +61,8 @@ public record LoadoutWeaponDto(
     @Nullable WeaponFireModeKind fireMode,
     int fireModes,
     @Nullable NominalProjectile.Channels alpha,
-    @Nullable NominalProjectile.Channels nominalDps,
+    @With @Nullable NominalProjectile.Channels nominalDps,
+    @With @NotNull @Unmodifiable List<ValueAssumption> nominalDpsAssumptions,
     @Nullable NominalProjectile.Channels damagePerBurst,
     @Nullable Double fireRate,
     @NotNull @Unmodifiable List<ValueAssumption> fireRateAssumptions,
@@ -82,7 +85,7 @@ public record LoadoutWeaponDto(
   static @NotNull LoadoutWeaponDto unknown(
       @NotNull SlotPartDto part, @Nullable WeaponFireModeKind fireMode, int fireModes) {
     return new LoadoutWeaponDto(
-        part, fireMode, fireModes, null, null, null, null, List.of(), null, null, null, null, null,
-        null, null);
+        part, fireMode, fireModes, null, null, List.of(), null, null, List.of(), null, null, null,
+        null, null, null, null);
   }
 }

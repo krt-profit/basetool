@@ -201,6 +201,17 @@ public final class HandleErasureCoverage {
           removed(
               "trade_route_flight.source_name", "The member's flight is deleted with the account."),
           removed(
+              "loadout_share_report.reported_name",
+              "The name of the reported loadout; a report goes with the account it is about."),
+          byHand(
+              "loadout_share_report.report_text",
+              "Another member's report about someone else's loadout, which can name the member; the"
+                  + " member's own text is cleared when the account goes."),
+          byHand(
+              "loadout_value_report.report_text",
+              "Another member's report about a calculator value, which can name the member; the"
+                  + " member's own reports go with the account."),
+          removed(
               "exchange_installation.label",
               "The member's exchange installations cascade away with the account."),
           removed(

@@ -115,7 +115,7 @@ class LoadoutServiceTest {
 
     refused(LoadoutProblemCode.LOADOUT_LIMIT_REACHED, () -> create("One too many", null));
     refused(LoadoutProblemCode.LOADOUT_LIMIT_REACHED, () -> copy(first, "Copy too many"));
-    service.delete(member.getId(), first.id());
+    service.delete(member.getId(), first.id(), null);
 
     assertThat(create("Fits again", null).name()).isEqualTo("Fits again");
   }
@@ -244,7 +244,7 @@ class LoadoutServiceTest {
     refused(LoadoutProblemCode.LOADOUT_SHIP_TYPE_CARRIES_NONE, () -> copy(loadout, "Copy"));
     refused(LoadoutProblemCode.LOADOUT_SHIP_TYPE_CARRIES_NONE, () -> create("New", null));
 
-    service.delete(member.getId(), loadout.id());
+    service.delete(member.getId(), loadout.id(), null);
 
     assertThat(service.view(member.getId(), ship.getId()).loadouts()).isEmpty();
   }
@@ -310,7 +310,7 @@ class LoadoutServiceTest {
             loadouts ->
                 loadouts.changeLabel(
                     stranger, loadout.id(), new LoadoutLabelRequest("X", null, 0L)),
-            loadouts -> loadouts.delete(stranger, loadout.id()));
+            loadouts -> loadouts.delete(stranger, loadout.id(), null));
 
     assertThat(calls)
         .allSatisfy(call ->
@@ -323,7 +323,7 @@ class LoadoutServiceTest {
     LoadoutDto loadout = create("ZzzNameZzz", LINK);
     LoadoutDto copy = copy(loadout, "ZzzOtherZzz");
     relabel(loadout, "ZzzRenamedZzz", LINK);
-    service.delete(member.getId(), copy.id());
+    service.delete(member.getId(), copy.id(), null);
 
     List<Map<String, Object>> rows = audits();
     assertThat(rows)
@@ -332,7 +332,7 @@ class LoadoutServiceTest {
             tuple("LOADOUT_CREATED", "origin=CREATED entries=0"),
             tuple("LOADOUT_CREATED", "origin=COPIED entries=0"),
             tuple("LOADOUT_LABEL_CHANGED", "nameChanged=true erkulLinkChanged=false"),
-            tuple("LOADOUT_DELETED", "entries=0"));
+            tuple("LOADOUT_DELETED", "entries=0 shared=false missionChoices=0"));
     assertThat(rows)
         .allSatisfy(row -> {
           assertThat(row.get("subject_label")).isEqualTo(type.getName());
@@ -413,5 +413,15 @@ class LoadoutServiceTest {
         .isInstanceOfSatisfying(
             LoadoutRefusedException.class,
             refusal -> assertThat(refusal.getProblemCode()).isEqualTo(code));
+  }
+
+  @Test
+  void aShipsList_namesTheShipAndItsType() {
+    ship.setName("Ada");
+
+    ShipLoadoutsDto view = service.view(member.getId(), ship.getId());
+
+    assertThat(view.shipName()).isEqualTo("Ada");
+    assertThat(view.shipTypeName()).isEqualTo(ship.getShipType().getName());
   }
 }

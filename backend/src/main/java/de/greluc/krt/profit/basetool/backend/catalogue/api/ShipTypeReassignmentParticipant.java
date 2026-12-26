@@ -25,7 +25,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Moves a module's references to a ship type being merged away onto the one that stays, inside the
- * merge's transaction (REQ-DATA-042).
+ * merge's transaction (REQ-DATA-042). An implementation carries {@code @Order}: the participant
+ * that locks ships runs before the one that writes the mission units carrying them.
  */
 @ObserverSpi
 public interface ShipTypeReassignmentParticipant {

@@ -1,5 +1,8 @@
-/** The sticky form action bars (REQ-UI-027) whose height the page reserves. */
-const BARS = '.form-actions--sticky';
+/**
+ * The sticky form action bars (REQ-UI-027) and the containers that stick one with other bars, whose
+ * height the page reserves.
+ */
+const BARS = '.form-actions--sticky, [data-sticky-actions]';
 
 /** The root property that holds the border-box height of the tallest rendered bar, rounded up. */
 const HEIGHT_PROPERTY = '--krt-form-actions-height';

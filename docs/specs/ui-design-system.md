@@ -926,7 +926,7 @@ a geometric check had no rule for:
 - **The sign-in form follows the same 16px rule** (`krt-login-v3.css`), since it is the first screen
   of the installed app.
 - **A scrolling tab strip shows its current tab.** On `/purchasing/report` the active tab was the
-  fourth of four and loaded off-screen; `common-handlers.js` scrolls the strip, never the page, so
+  fourth of four and loaded off-screen; `krt-tab-strips.js` scrolls the strip, never the page, so
   the current `.tab-nav` or `.krt-segmented` item is in view.
 
 **A sixth round, 2026-10-19: row buttons and tab strips on touch** (owner decision, after the
@@ -951,7 +951,9 @@ design-system walk of every page on all six device classes):
   `kernel/krt-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position,
   a `ResizeObserver` and the parts that come and go; a scroll-driven animation would need no script
   but is not in Safari 18.4 or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
-  with its scroll position.
+  with its scroll position. A strip that a fragment swap brings in gets the same cues
+  (`krt-scroll-cue.test.mjs`), and `kernel/krt-tab-strips.js` scrolls its current tab into view; a
+  tab wider than its strip shows its beginning (`krt-tab-strips.test.mjs`).
 
 **Acceptance**
 
@@ -3329,10 +3331,12 @@ of an in-page link and a click that has to scroll first.
   (`styles.css`; non-zero only on the phone class with a tab bar, where the footer is hidden). At
   most one of the two is non-zero.
 - **Sticky save bar.** A form's sticky action bar (`.form-actions--sticky`, REQ-UI-027) sits on
-  the footer or the tab bar, so its height adds to theirs. `krt-sticky-actions.js` publishes the
+  the footer or the tab bar, so its height adds to theirs. A container that sticks one together with
+  another bar carries `data-sticky-actions` and counts as a whole. `krt-sticky-actions.js` publishes the
   height of the tallest one the page renders as `--krt-form-actions-height`, 0 without one, and
-  follows bars that appear, hide, resize or are swapped in. The live-sync pill rises by the same
-  height (REQ-FE-010).
+  follows bars that appear, hide, resize or are swapped in. At the end of the page such a bar rests
+  above `--krt-page-end-gap`, the space the page keeps below its content. The live-sync pill rises by
+  the height and, on a page with such a bar, by that gap (REQ-FE-010).
 - **Mechanism.** The root's `scroll-padding-block`, in the `components` layer of `styles.css`
   (REQ-UI-024), beside the rail's `scroll-padding-inline-start` (REQ-UI-026). A height no script has
   published yet counts as 0.

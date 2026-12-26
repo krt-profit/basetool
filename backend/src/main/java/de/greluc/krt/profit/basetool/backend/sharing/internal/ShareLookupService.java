@@ -24,14 +24,9 @@ import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
 import de.greluc.krt.profit.basetool.backend.platform.api.KeyedWindowBudget;
 import de.greluc.krt.profit.basetool.backend.sharing.api.OpenedShare;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCode;
-import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKindOwner;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -52,7 +47,7 @@ class ShareLookupService implements ShareLookup {
 
   private final ShareRepository shares;
   private final ShareLookupMetrics metrics;
-  private final Map<ShareKind, ShareKindOwner> owners;
+  private final ShareKindOwners owners;
   private final KeyedWindowBudget<UUID> budget;
 
   /**
@@ -60,19 +55,17 @@ class ShareLookupService implements ShareLookup {
    *
    * @param shares the running shares
    * @param metrics counts the outcomes
-   * @param owners the modules that own the shared things, at most one per kind
+   * @param owners the modules that own the shared things
    * @param properties the size of the budget
    */
   ShareLookupService(
       @NotNull ShareRepository shares,
       @NotNull ShareLookupMetrics metrics,
-      @NotNull List<ShareKindOwner> owners,
+      @NotNull ShareKindOwners owners,
       @NotNull SharingProperties properties) {
     this.shares = shares;
     this.metrics = metrics;
-    this.owners =
-        owners.stream()
-            .collect(Collectors.toUnmodifiableMap(ShareKindOwner::kind, Function.identity()));
+    this.owners = owners;
     this.budget =
         new KeyedWindowBudget<>(
             properties.lookupBudget().capacity(), properties.lookupBudget().period());
@@ -108,7 +101,7 @@ class ShareLookupService implements ShareLookup {
    * @return {@code true} when it opens
    */
   private boolean opens(@NotNull OpenedShare share, @NotNull UUID memberId) {
-    ShareKindOwner owner = owners.get(share.target().kind());
+    ShareKindOwner owner = owners.of(share.target().kind());
     return owner != null && owner.opensFor(share.target().id(), memberId);
   }
 }
