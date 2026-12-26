@@ -1854,7 +1854,8 @@ illegal commodity and an expired price in the danger tint; "neu", "geändert", "
   signal at that stop: red a mark, yellow a warning (a filter violation, cargo no longer sellable as
   planned), blue a change of the last step.
 - The chip of the stop at the top of the visible timeline is tinted and underlined and follows
-  scrolling; a tap jumps at once and places the tile below the bar.
+  scrolling; a tap jumps at once and places the tile below the bar. The chip of a stop so near the end
+  that the page cannot bring it up stays marked after its tap until the page scrolls on.
 - In "Route anpassen" the bar sits under the progress segments; done stops are greyed, the current
   stop framed.
 - A chip's accessible name reads "Stopp n: <terminal>" with "erledigt" / "aktueller Stopp", "fest"

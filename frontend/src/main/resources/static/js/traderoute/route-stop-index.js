@@ -117,10 +117,18 @@ function belowJump(tile) {
 export function bindStopIndex(result) {
     const bar = () => /** @type {HTMLElement | null} */ (result.querySelector('.route-index'));
     const tiles = () => [...result.querySelectorAll(TILE)];
+    /** The tile a chip brought up last, and where the page stood then. */
+    let jump = /** @type {{ tile: Element, at: number } | null} */ (null);
+    /** A tile near the end of the page stays below the bar, so it counts until the page scrolls on. */
+    const jumpedTo = () => {
+        if (jump?.at !== window.scrollY) jump = null;
+        return jump ? tiles().indexOf(jump.tile) : -1;
+    };
     const follow = () => {
         const nav = bar();
         if (!nav || nav.offsetParent === null) return;
-        const current = currentStop(tiles().map(belowJump));
+        const jumped = jumpedTo();
+        const current = jumped < 0 ? currentStop(tiles().map(belowJump)) : jumped;
         nav.querySelectorAll('[data-route-jump]').forEach((chip, index) => {
             if (index === current) chip.setAttribute('aria-current', 'true');
             else chip.removeAttribute('aria-current');
@@ -145,8 +153,10 @@ export function bindStopIndex(result) {
         const tile = /** @type {HTMLElement | undefined} */ (
             tiles()[Number(chip.getAttribute('data-route-jump'))]
         );
-        tile?.scrollIntoView({ behavior: 'auto', block: 'start' });
-        tile?.focus({ preventScroll: true });
+        if (!tile) return;
+        tile.scrollIntoView({ behavior: 'auto', block: 'start' });
+        jump = { tile, at: window.scrollY };
+        tile.focus({ preventScroll: true });
         follow();
     });
     return follow;
