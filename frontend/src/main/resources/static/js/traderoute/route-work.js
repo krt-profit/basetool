@@ -23,6 +23,7 @@ import { RouteHistory } from '/js/traderoute/route-history.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
+/** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 
 /**
@@ -45,6 +46,14 @@ import { draftOf } from '/js/traderoute/route-request.js';
  */
 
 /**
+ * A search for the fleet of a mission.
+ *
+ * @typedef {object} FleetSearch
+ * @property {string[]} units the units it was asked for
+ * @property {Partial<EditedParts>} [held] the changes of a tile's form its route holds
+ */
+
+/**
  * A route of a job's result, which a stored route is made from.
  *
  * @typedef {{ jobId: string, routeIndex: number }} ComputedRoute
@@ -62,6 +71,7 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @property {RouteDraft | null} built the request a route is built stop by stop from, null for a
  *     computed or an opened one
  * @property {RouteSource | null} source the stored route it was opened from
+ * @property {FleetSearch | null} [search] the search the job answers, only in a mission
  * @property {string[]} saved the routes stored from this state, each named by `keyOf`
  */
 
@@ -192,13 +202,10 @@ export function isShown(work, route) {
  * @returns {() => boolean} tells whether the same one still does
  */
 export function holdShown(work) {
-    const { shown, built } = work;
+    const { shown } = work;
     const state = stateOf(work);
     const route = state && computedRoute(state);
-    return () =>
-        work.shown === shown &&
-        work.built === built &&
-        (route ? isShown(work, route) : stateOf(work) === null);
+    return () => work.shown === shown && (route ? isShown(work, route) : stateOf(work) === null);
 }
 
 /**

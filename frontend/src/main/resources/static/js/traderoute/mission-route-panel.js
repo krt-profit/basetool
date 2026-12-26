@@ -61,7 +61,7 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { StorableRoute } from '/js/traderoute/route-content.js' */
-/** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
+/** @import { ComputedRoute, FleetSearch } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 /** @typedef {ApiDto<'MissionRouteSummary'>} MissionRoute */
@@ -80,11 +80,21 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
  */
 
 /**
- * A search for the fleet.
+ * What a computed route replaces the stored plan with, besides its content.
  *
- * @typedef {object} FleetSearch
- * @property {string[]} units the units it was asked for
- * @property {Partial<EditedParts>} held the changes of the form its route holds
+ * @typedef {object} NewPlan
+ * @property {(string | undefined)[] | null} fleet the units it is computed for, null for the stored
+ *     fleet
+ * @property {number | undefined} contentVersion the version of the plan it was computed from
+ * @property {Partial<EditedParts>} held the changes of the form it holds
+ */
+
+/**
+ * What the tile did when a button was pressed.
+ *
+ * @typedef {object} Moment
+ * @property {symbol | null} asking the last press that computes a route for the second tab
+ * @property {FleetSearch | null} search the search whose route shows there
  */
 
 /** The answer to a write that is based on an older state. */
@@ -119,11 +129,10 @@ export class MissionRoutePanel {
         this.reads = 0;
         /** The read the shown plan came from, and the content version of that plan. */
         this.shownRead = { number: 0, version: 0 };
-        this.searched = /** @type {FleetSearch | null} */ (null);
         /** @type {Map<string, Drives>} */
         this.drives = new Map();
-        /** The content version the route computed on today's data started from. */
-        this.based = /** @type {number | undefined} */ (undefined);
+        /** The last press that computes today's route or a search. */
+        this.asking = /** @type {symbol | null} */ (null);
         this.alone = oneAtATime();
         /** Removing does not wait for a running write: its question comes at once. */
         this.aloneRemoving = oneAtATime();
@@ -175,7 +184,11 @@ export class MissionRoutePanel {
                     if (action === 'again') void this.recompute();
                     else void this.alone(() => this.adopt());
                 },
-                fleet: () => (this.searched ? this.fleetNames(this.searched.units) : this.ships()),
+                fleet: () => {
+                    const { search } = this.view.work;
+                    return search ? this.fleetNames(search.units) : this.ships();
+                },
+                onDrawn: () => this.drawTabs(),
             },
         );
         this.bind();
@@ -231,7 +244,12 @@ export class MissionRoutePanel {
 
     /** @returns {boolean} whether the stored plan changed since today's route was asked for */
     outdated() {
-        return this.based !== this.route().contentVersion;
+        return this.view.work.source?.contentVersion !== this.route().contentVersion;
+    }
+
+    /** @returns {Moment} what the tile does now */
+    moment() {
+        return { asking: this.asking, search: this.view.work.search ?? null };
     }
 
     /**
@@ -244,11 +262,11 @@ export class MissionRoutePanel {
         if (this.outdated()) {
             return { id: 'again', key: 'mission.action.again', kind: 'btn--cta', disabled: false };
         }
-        const { job } = stateOf(this.view.work) ?? {};
-        const { status, result } = job ?? {};
+        const { work } = this.view;
+        const { status, result } = stateOf(work)?.job ?? {};
         return {
             id: 'adopt',
-            key: this.searched ? 'mission.action.adoptSearch' : 'mission.action.adopt',
+            key: work.search ? 'mission.action.adoptSearch' : 'mission.action.adopt',
             kind: 'btn--cta',
             disabled: status !== 'COMPLETED' || result?.deviations?.computable === false,
         };
@@ -261,17 +279,22 @@ export class MissionRoutePanel {
         this.view.leave();
     }
 
-    /** Reads the stored plan and lets a job plan its cargo on today's data. */
+    /**
+     * Reads the stored plan and lets a job plan its cargo on today's data, unless a search is asked for
+     * before it was read.
+     */
     async open() {
-        this.searched = null;
-        if (!(await this.read()) || this.left) return;
-        this.based = this.route().contentVersion;
-        await showComputed(this.view, `${this.url}/open`, undefined, this.source(null));
+        const asking = Symbol('open');
+        this.asking = asking;
+        if (!(await this.read()) || this.left || this.asking !== asking) return;
+        await showComputed(this.view, `${this.url}/open`, undefined, {
+            source: this.source(null),
+        });
     }
 
     /** Computes today's route or the search once more, on the plan as it is stored now. */
     async recompute() {
-        await (this.searched ? this.optimise() : this.open());
+        await (this.view.work.search ? this.optimise() : this.open());
     }
 
     /**
@@ -367,6 +390,16 @@ export class MissionRoutePanel {
      */
     show(shown) {
         this.shown = shown;
+        this.drawTabs();
+        const place = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-shown]'));
+        const part = shown === 'plan' ? this.plan : this.today;
+        if (!place.contains(part)) place.replaceChildren(part);
+        if (shown === 'plan') this.follow();
+    }
+
+    /** Draws the two tabs, of which the second names what its route was computed for. */
+    drawTabs() {
+        const { shown } = this;
         const tabs = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-tabs]'));
         patchHtml(
             tabs,
@@ -375,16 +408,12 @@ export class MissionRoutePanel {
                     krtHtml`<button type="button" role="tab" class="tab${tab === shown ? ' active' : ''}" aria-selected="${
                         tab === shown
                     }" data-mission-tab="${tab}">${routeText(
-                        tab === 'today' && this.searched
+                        tab === 'today' && this.view?.work.search
                             ? 'mission.tab.search'
                             : `mission.tab.${tab}`,
                     )}</button>`,
             )}`,
         );
-        const place = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-shown]'));
-        const part = shown === 'plan' ? this.plan : this.today;
-        if (!place.contains(part)) place.replaceChildren(part);
-        if (shown === 'plan') this.follow();
     }
 
     /** Takes another state of the mission's routes and reads the plan anew with today's ratings. */
@@ -517,17 +546,18 @@ export class MissionRoutePanel {
         const fleet = this.chosenFleet();
         if (!fleet) return;
         const { fleet: chosen, pins } = this.form.edits.upToNow();
-        this.searched = {
+        const search = {
             units: fleet.map(({ unitId }) => /** @type {string} */ (unitId)),
             held: { fleet: chosen, pins },
         };
-        this.based = this.route().contentVersion;
+        this.asking = Symbol('search');
         this.show('today');
-        await showComputed(this.view, `${missionRoutesUrl(this.ports.missionId)}/search`, {
-            fleet,
-            routeId: this.routeId,
-            pinnedTerminalIds: this.form.pins(),
-        });
+        await showComputed(
+            this.view,
+            `${missionRoutesUrl(this.ports.missionId)}/search`,
+            { fleet, routeId: this.routeId, pinnedTerminalIds: this.form.pins() },
+            { source: this.source(null), search },
+        );
     }
 
     /**
@@ -550,7 +580,8 @@ export class MissionRoutePanel {
     async applyFleet(submitter) {
         if (this.form.refuseOutdated()) return;
         const { form } = this;
-        const { version } = form;
+        const { version: contentVersion } = form;
+        const moment = this.moment();
         const { fleet: chosen, times } = form.edits.upToNow();
         const none = !this.route().fleetSelected && form.fleet().length === 0;
         const fleet = none ? null : this.chosenFleet();
@@ -564,10 +595,9 @@ export class MissionRoutePanel {
         if (!found || (await this.removal)) return;
         const { job, route } = found;
         const planned = { route, content: contentOf(job, route.routeIndex) };
-        await this.store(planned, fleet?.map(({ unitId }) => unitId) ?? null, version, {
-            fleet: chosen,
-            times,
-        });
+        const units = fleet?.map(({ unitId }) => unitId) ?? null;
+        const held = { fleet: chosen, times };
+        await this.store(planned, { fleet: units, contentVersion, held }, moment);
     }
 
     /**
@@ -576,23 +606,27 @@ export class MissionRoutePanel {
      * the plan.
      */
     async adopt() {
-        const { based, searched } = this;
+        const { source, search } = this.view.work;
+        const moment = this.moment();
         const storable = await this.view.writable(() => !this.left);
         if (!storable) return;
-        await this.store(storable, searched?.units ?? null, based, searched?.held ?? {});
+        const plan = {
+            fleet: search?.units ?? null,
+            contentVersion: source?.contentVersion ?? undefined,
+            held: search?.held ?? {},
+        };
+        await this.store(storable, plan, moment);
     }
 
     /**
-     * Replaces the stored plan and shows it, unless another search began meanwhile.
+     * Replaces the stored plan and shows it, unless another route was asked for since the press. The
+     * route of a search that showed at the press counts as today's from then on.
      *
      * @param {StorableRoute} storable the computed route
-     * @param {(string | undefined)[] | null} fleet the units it is computed for, null for the stored
-     *     fleet
-     * @param {number | undefined} contentVersion the version of the plan the route was computed from
-     * @param {Partial<EditedParts>} held the changes of the form the route holds
+     * @param {NewPlan} plan what else it says
+     * @param {Moment} pressed what the tile did at the press
      */
-    async store({ route: source, content }, fleet, contentVersion, held) {
-        const { searched } = this;
+    async store({ route: source, content }, { fleet, contentVersion, held }, pressed) {
         const { missionId } = this.ports;
         const stored = this.route();
         const isBase = stored.contentVersion === contentVersion;
@@ -606,10 +640,9 @@ export class MissionRoutePanel {
         });
         if (!ok) return;
         this.form.stored(held, contentVersion, body?.summary?.contentVersion);
-        if (this.searched === searched) {
-            this.shown = 'plan';
-            this.searched = null;
-        }
+        if (this.asking === pressed.asking) this.shown = 'plan';
+        const { work } = this.view;
+        if (work.search === pressed.search) work.search = null;
         await this.ports.onChanged();
     }
 

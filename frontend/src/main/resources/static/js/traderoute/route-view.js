@@ -128,8 +128,12 @@ export class RouteView {
         this.choices = choices;
         this.work = work;
         this.ports = ports;
-        /** Asks for the last job once more. */
-        this.again = /** @type {() => unknown} */ (() => ports.restart?.());
+        /** Asks once more for the job whose routes show. */
+        this.repeat = /** @type {() => unknown} */ (() => ports.restart?.());
+        /** Asks once more for the job that was asked for last. */
+        this.latest = this.repeat;
+        /** Does once more what the status line is about. */
+        this.again = this.repeat;
         /** Settles once the job that was asked for last ended: whether it found a route. */
         this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
         this.renewal = /** @type {Renewal | null} */ (null);
@@ -149,7 +153,7 @@ export class RouteView {
             later: (run, delay) => window.setTimeout(run, delay),
             cancel: (handle) => window.clearTimeout(handle),
             onJob: (job) => this.takeJob(job),
-            onRefused: (refusal) => this.showRefusal(refusal),
+            onRefused: (refusal) => this.showRefusal(refusal, this.latest),
             onLost: () => this.showLost(),
         });
         this.bind();
@@ -227,15 +231,16 @@ export class RouteView {
     }
 
     /**
-     * Asks for a job.
+     * Asks for a job. Asking once more does the whole of it, `onStarted` included.
      *
      * @param {string} kind the kind of job as its address names it
      * @param {unknown} payload the body of the request
-     * @param {() => void} [onStarted] hears that it runs, before its result shows
+     * @param {() => void} [onStarted] hears that it runs, on an emptied working state and before its
+     *     result shows
      * @returns {Promise<boolean>} whether it runs
      */
     async ask(kind, payload, onStarted) {
-        this.again = () => this.ask(kind, payload, onStarted);
+        this.latest = () => this.ask(kind, payload, onStarted);
         this.showStarting();
         this.expectEnd();
         return this.start(jobsUrl(kind), payload, (job) => {
@@ -254,14 +259,29 @@ export class RouteView {
      */
     async start(url, payload, read) {
         const asking = Symbol(url);
+        const { latest } = this;
         this.asking = asking;
         this.renderResult();
-        const isRunning = await this.jobs.startAt(url, payload, read);
+        const isRunning = await this.jobs.startAt(url, payload, (body) => {
+            this.repeat = latest;
+            this.startOver();
+            return read(body);
+        });
         if (this.asking === asking) {
             this.asking = null;
             this.renderResult();
         }
         return isRunning;
+    }
+
+    /** Gives up the edits of the routes another job takes the place of. */
+    startOver() {
+        const { work } = this;
+        const isDropped = this.ports.editor?.leave() === true;
+        if (isDropped && !this.renewal) showFrontendErrorToast(routeText('route.changed'));
+        work.edits = {};
+        work.built = null;
+        work.shown = 0;
     }
 
     /** Follows no job any more. */
@@ -280,7 +300,7 @@ export class RouteView {
      *     route
      */
     async open(url, payload, read) {
-        this.again = () => this.open(url, payload, read);
+        this.latest = () => this.open(url, payload, read);
         this.showStarting();
         const { promise } = this.expectEnd();
         await this.start(url, payload, read);
@@ -304,7 +324,7 @@ export class RouteView {
         if (this.routes().length === 0) return;
         dropWish();
         if (this.ports.editor) this.ports.editor.ask({ what: 'checked' });
-        else this.again();
+        else this.repeat();
     }
 
     /** @returns {StorableRoute} the shown route with what it holds */
@@ -430,7 +450,7 @@ export class RouteView {
         const { editor } = this.ports;
         const plan = async () => {
             try {
-                return (await (editor ? editor.renew() : this.again())) === true;
+                return (await (editor ? editor.renew() : this.repeat())) === true;
             } finally {
                 if (this.renewal === renewal) this.renewal = null;
             }
@@ -447,14 +467,7 @@ export class RouteView {
      */
     takeJob(job) {
         const { work } = this;
-        if (work.job?.id !== job.id) {
-            const isDropped = this.ports.editor?.leave() === true;
-            if (isDropped && !this.renewal) showFrontendErrorToast(routeText('route.changed'));
-            work.saved = [];
-            work.edits = {};
-            work.built = null;
-            work.shown = 0;
-        }
+        if (work.job?.id !== job.id) work.saved = [];
         work.job = job;
         if (work.shown >= this.routes().length) work.shown = 0;
         this.parts.news.hidden = true;
@@ -531,9 +544,11 @@ export class RouteView {
      *
      * @param {'info' | 'success' | 'warning' | 'danger'} tint its tint
      * @param {KrtHtml} markup what it says
+     * @param {() => unknown} [again] does once more what it is about, the shown job when left out
      */
-    showStatus(tint, markup) {
+    showStatus(tint, markup, again = this.repeat) {
         const { status } = this.parts;
+        this.again = again;
         status.className = `alert alert-${tint} route-status`;
         status.hidden = false;
         patchHtml(status, markup);
@@ -567,8 +582,9 @@ export class RouteView {
      * Says why a job did not start. The status line stays with a job that still runs.
      *
      * @param {JobRefusal} refusal the refusal
+     * @param {() => unknown} again asks once more
      */
-    showRefusal(refusal) {
+    showRefusal(refusal, again) {
         this.ended.resolve(false);
         if (this.ports.onRefused?.(refusal)) return;
         const { shortSearchStops } = this.choices.limits;
@@ -579,7 +595,7 @@ export class RouteView {
             return;
         }
         this.stopTicking();
-        this.showStatus('danger', refusalStatus(refusal, shortSearchStops));
+        this.showStatus('danger', refusalStatus(refusal, shortSearchStops), again);
     }
 
     /** Says that the followed job is gone. */

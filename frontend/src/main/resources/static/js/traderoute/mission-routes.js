@@ -84,7 +84,7 @@ class MissionRoutesTab {
         /** Draws the tab, after a press on it ended. */
         this.draw = heldDraw(tabPart('tab'), () => this.render());
         this.panel = /** @type {MissionRoutePanel | null} */ (null);
-        this.search = /** @type {{ view: RouteView, fleet: string[] } | null} */ (null);
+        this.search = /** @type {{ view: RouteView } | null} */ (null);
         this.choices = /** @type {Promise<RouteChoices> | null} */ (null);
     }
 
@@ -272,7 +272,6 @@ class MissionRoutesTab {
         tabPart('found').hidden = false;
         const flying = fleet.map(({ unitId }) => /** @type {string} */ (unitId));
         this.search = {
-            fleet: flying,
             view:
                 this.search?.view ??
                 missionView(tabPart('status'), tabPart('result'), choices, {
@@ -286,13 +285,18 @@ class MissionRoutesTab {
                     ],
                     onAction: () => void this.addFound(),
                     fleet: () =>
-                        (this.search?.fleet ?? []).map((unitId) => {
+                        (this.search?.view.work.search?.units ?? []).map((unitId) => {
                             const unit = this.routes.units?.find(({ id }) => id === unitId);
                             return { name: unit?.name ?? '', own: unit?.aboard === true };
                         }),
                 }),
         };
-        await showComputed(this.search.view, `${this.url}/search`, { fleet, routeId: null });
+        await showComputed(
+            this.search.view,
+            `${this.url}/search`,
+            { fleet, routeId: null },
+            { search: { units: flying } },
+        );
     }
 
     /**
@@ -302,7 +306,8 @@ class MissionRoutesTab {
     async addFound() {
         const { search } = this;
         if (!search) return;
-        const { view, fleet } = search;
+        const { view } = search;
+        const fleet = view.work.search?.units ?? [];
         const storable = await view.storable({ what: 'adopt', of: SEARCH });
         if (!storable || storable.renewed) return;
         openAddDialog(

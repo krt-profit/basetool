@@ -30,6 +30,7 @@ import { EXPIRED, randomFrom, REQUEST, SlowBackend } from './slow-backend.mjs';
 
 const REPORT = 'POST /api/proxy/trade-routes/ratings';
 const CHANGED = 'route.changed<{0}|{1}>';
+const NOT_UPDATED = 'conflict.gone<{0}|{1}>';
 const MARK = 'route-mark-modal';
 const OTHER_WAY = 'route-other-way-modal';
 const STOP = 'route-stop-modal';
@@ -274,7 +275,7 @@ for (const [name, replace] of Object.entries(REPLACEMENTS)) {
         await replace(page, arrive);
         await arrive('/content', REFUSED);
 
-        assert.deepEqual([page.did.opened, page.did.errors], [[], [CHANGED]]);
+        assert.deepEqual([page.did.opened, page.did.errors], [[], [NOT_UPDATED]]);
     });
 }
 
@@ -302,6 +303,54 @@ test('a press that waits for an edit opens nothing for the stops of the edit', a
     await arrive('/replan');
 
     assert.deepEqual([page.did.opened, page.did.errors], [[], [CHANGED]]);
+});
+
+const RETRY = '#route-status [data-route-retry]';
+const BUSY = { status: 429, body: {} };
+
+/** A request whose start and end no other route of these tests has. */
+const FROM_E_TO_F = { ...REQUEST, startTerminalId: 'e', endTerminalId: 'f' };
+
+for (const kind of ['saved', 'unit', 'mission']) {
+    test(`a refused build that is tried again leaves the opened route alone: ${kind}`, async () => {
+        const source = { ...SOURCE, kind, unitId: 'alpha', missionId: 'm', manageable: true };
+        const { page, arrive } = await planner({ source, draft: FROM_E_TO_F });
+        await page.press('#route-build');
+        await arrive('/replan', BUSY);
+        await page.press(RETRY);
+        await arrive('/replan');
+
+        assert.equal(page.document.querySelector('.route-card__title').textContent, 'e-f');
+        assert.equal(page.document.getElementById('route-source').hidden, true);
+        assert.equal(page.document.querySelector('[data-route-action="update"]'), null);
+        const { source: kept, built } = page.kept();
+        assert.deepEqual([kept, built.startTerminalId], [null, 'e']);
+    });
+}
+
+test('a refused search is tried again after an edit was refused beside it', async () => {
+    const { page, arrive } = await planner();
+    await page.press(edit('down', onStop(0)));
+    await page.press('#route-search');
+    await arrive('/replan', BUSY);
+    await arrive('/search', BUSY);
+    const sent = page.did.asked.length;
+    await page.press(RETRY);
+
+    assert.deepEqual(sentSince(page, sent), ['POST /api/proxy/trade-routes/jobs/search']);
+});
+
+test('the first stop of a build is tried again', async () => {
+    const { page, arrive } = await planner({ draft: { ...REQUEST, startTerminalId: 'a' } });
+    await page.press('#route-build');
+    await arrive('/candidates');
+    await page.press(`#route-begin [data-route-take="${NEW_STOP}"]`);
+    await arrive('/replan', BUSY);
+    await page.press(RETRY);
+    await arrive('/replan');
+
+    assert.equal(page.document.querySelector('.route-card__title').textContent, 'a-d');
+    assert.deepEqual(page.did.errors, []);
 });
 
 test('a refused edit is not tried again on another route', async () => {
@@ -395,7 +444,7 @@ test('an edit that a search result takes the place of says so', async () => {
 });
 
 /** How many random runs there are and how many steps one has. */
-const RUNS = 80;
+const RUNS = 100;
 const STEPS = 25;
 
 /** Every how many answers one fails, before every how many steps all jobs expire. */
@@ -415,7 +464,8 @@ const PAGE_PRESSES = [
     ['[data-route-tab="0"]'],
     ['[data-route-tab="1"]'],
     ['#route-search'],
-    ['#route-status [data-route-retry]'],
+    ...Array(2).fill([RETRY]),
+    ['#route-build'],
     ...Array(4).fill(['[data-route-action="update"]']),
     ['[data-route-action="save"]'],
     [edit('optimise')],
@@ -464,8 +514,14 @@ const NAMED_IN = {
 /** Runs one random sequence in the planner and tells what happened when a rule is broken. */
 async function run(seed, pressed) {
     const random = randomFrom(seed);
-    const { page, backend, arrive } = await planner({ searchRuns: () => random(2) === 0 });
+    const { page, backend, arrive } = await planner({
+        searchRuns: () => random(2) === 0,
+        draft: FROM_E_TO_F,
+    });
     const { did, document } = page;
+    const start = document.createElement('input');
+    start.className = 'krt-combobox__input';
+    document.querySelector('.form-group:has([data-route-end="start"])').append(start);
     const log = [];
     const story = () => `run ${seed}\n${log.join('\n')}`;
     const seen = { asked: did.asked.length, said: 0, opened: 0 };
@@ -474,7 +530,7 @@ async function run(seed, pressed) {
     let dialog = null;
     /** The dialog that a press still has to open, with the route it was for. */
     let waits = null;
-    /** The request of a search or a better order, which locks the edits until its answer. */
+    /** The request of a search, a build or a better order, which locks the edits until its answer. */
     let locking = null;
     /** The last edit that was refused, which the status line offers to try again. */
     let refused = null;
@@ -502,7 +558,15 @@ async function run(seed, pressed) {
         }
         dialog = { id, title, names };
     };
+    /** Checks that no update replaces the stored route with one that was built from the form. */
+    const checkUpdates = () => {
+        for (const { payload } of page.asked(UPDATE)) {
+            const title = titleOf(payload.source);
+            assert.ok(!title.includes('e'), `updates with ${title}\n${story()}`);
+        }
+    };
     const look = (expected) => {
+        checkUpdates();
         const opened = did.opened.slice(seen.opened);
         seen.opened = did.opened.length;
         const words = said() - seen.said;
@@ -590,7 +654,8 @@ async function run(seed, pressed) {
         seen.asked = did.asked.length;
         await page.press(selector);
         const [first] = posts();
-        if (/\/(search|optimise)$/.test(first?.call)) locking = backend.open.at(-1);
+        const isBuild = first && selector === '#route-build';
+        if (isBuild || /\/(search|optimise)$/.test(first?.call)) locking = backend.open.at(-1);
         if (selector.includes('retry') && first?.call === refused?.call) {
             const { base } = refused?.payload.edit ?? {};
             if (base && first.payload.edit.base) {

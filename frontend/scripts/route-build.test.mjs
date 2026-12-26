@@ -185,9 +185,10 @@ function planner(request, { discards = true } = {}) {
         work,
         form: { askForStart: (text) => heard.push(text) },
         view: {
-            ask: async (kind, payload) => {
+            ask: async (kind, payload, onStarted) => {
                 heard.push(kind);
                 heard.push(payload.edit.stops.map(({ terminalId }) => terminalId).join(''));
+                onStarted();
                 return true;
             },
             jobs: { leave: () => {} },
@@ -216,7 +217,7 @@ test('with an end the first route has start and end', async () => {
     const desk = planner({ startTerminalId: 'a', endTerminalId: 'c' });
     await desk.build();
 
-    assert.deepEqual(desk.heard, ['replan', 'ac', 'drawn']);
+    assert.deepEqual(desk.heard, ['replan', 'ac']);
     assert.equal(desk.work.built.endTerminalId, 'c');
 });
 

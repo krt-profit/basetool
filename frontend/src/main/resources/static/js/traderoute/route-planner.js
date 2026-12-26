@@ -161,9 +161,8 @@ export class RoutePlanner {
             onStep: () => this.view.showStep(),
             onWaiting: () => this.showWaiting(),
             onRefused: (refusal, again) => {
-                this.view.again = again;
                 this.view.renderResult();
-                this.view.showRefusal(refusal);
+                this.view.showRefusal(refusal, again);
             },
             onFailed: (text) => {
                 this.view.renderResult();
@@ -224,7 +223,7 @@ export class RoutePlanner {
         const { changed } = this.parts;
         const hadFocus = changed.contains(document.activeElement);
         changed.hidden = !shown || !asked || sameDraft(this.work.draft, asked);
-        if (hadFocus && changed.hidden) document.getElementById('route-card')?.focus();
+        if (hadFocus && changed.hidden) this.parts.status.focus();
     }
 
     /**
@@ -509,10 +508,10 @@ export class RoutePlanner {
             pinned: true,
         }));
         const edit = { request: built, stops };
-        if (!(await this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }))) return false;
-        Object.assign(this.work, { asked: built, built, source: null });
-        this.showBuilt();
-        return true;
+        return this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }, () => {
+            Object.assign(this.work, { asked: built, built, source: null });
+            this.renderSource();
+        });
     }
 
     /** Shows the working state of a route the member builds. */

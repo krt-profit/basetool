@@ -1217,7 +1217,8 @@ of a saved, unit or mission route is in the sections of those routes.
 - A newer edit of a tab cancels an older edit job of that tab still running.
 - From the press on "Suchen" or "Rest optimieren" until the result is there, every edit control and the
   button about newer prices are disabled with the reason in their title; "Suche stoppen" ends it
-  first. When the hint about another request hides while it holds the focus, the route gets it.
+  first. When the hint about another request hides while it holds the focus, the
+  status line gets it.
 
 **Acceptance**
 
@@ -2700,9 +2701,14 @@ in both message bundles. Phone means up to 768 px.
   came first. The dialog names the route and the stored route as they were at the press.
 - Writing back ("Aktualisieren", "Übernehmen") runs beside a waiting press, but not once its plan was
   closed. An expired route that no longer shows is not written, and a message says so. A refusal asks what
-  to do with the updated route. When another one shows by then, a message says so and nothing opens; while
+  to do with the updated route. When another one shows by then, a message says that nothing was updated and nothing opens; while
   another dialog is open it is a message, too, and the next "Aktualisieren" asks.
-- "Erneut versuchen" after a refused edit tries it on the route it was for, or says that this route is gone.
+- "Erneut versuchen" does the whole of what the status line is about: a refused search or build takes the
+  place of the opened route as its first press would have, and a refused edit is tried on the route it was
+  for, or a message says that this route is gone.
+- A computed route is stored for the fleet, on the version of the plan and with the changes of the form it
+  was computed for. Beside a search that is still asked for or was refused, the route of today stays the one
+  of today. Storing a plan leaves a search that was asked for since the press on the page.
 - A dialog that marks, replans, extends or settles the shown route belongs to that route, and a report
   goes to the terminal the dialog names. When another plan or another route of the result shows by the
   time of a press in it, or when the ways it offers arrive, the dialog closes, a message says so and
@@ -2731,10 +2737,14 @@ in both message bundles. Phone means up to 768 px.
 - [x] A search and a better order lock every edit control from the press on, each time, and an edit whose
   route a result replaces is not lost without a word.
 - [x] An update that is refused once another route shows asks nothing and stores nothing.
+- [x] However searches, plans and answers follow each other, a plan is stored for the fleet and the version
+  its route was computed for.
+- [x] A build that is tried again after a refusal never replaces the opened route.
 - [x] Storing or computing the plan of a route that was removed meanwhile ends without a message.
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,
-`:frontend:testRouteLastPressJs`, `:frontend:testRouteEditDialogsJs`, `MissionRoutesTabRenderTest`
+`:frontend:testRouteLastPressJs`, `:frontend:testRouteEditDialogsJs`,
+`:frontend:testMissionRouteRunsJs`, `MissionRoutesTabRenderTest`
 
 #### REQ-TRADE-113 — A crew's part is a card above the mission's routes
 

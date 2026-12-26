@@ -30,7 +30,7 @@ import { routeFetch } from '/js/traderoute/route-write.js';
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
-/** @import { RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { FleetSearch, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
 
 /**
  * What the shown routes offer.
@@ -39,6 +39,7 @@ import { routeFetch } from '/js/traderoute/route-write.js';
  * @property {(work: RouteWork) => RouteButton[]} buttons names the actions of the shown route
  * @property {(action: string) => void} onAction hears a pressed action
  * @property {() => PlannedShip[]} fleet names the ships of the routes
+ * @property {() => void} [onDrawn] hears that the routes were drawn
  */
 
 /**
@@ -66,17 +67,20 @@ export function missionView(status, result, choices, ports) {
 }
 
 /**
- * Starts a job and shows its routes.
+ * Starts a job and shows its routes. What the job is about becomes part of the working state together
+ * with the job, so a refused one leaves the shown routes with what they were computed for.
  *
  * @param {RouteView} view the view
  * @param {string} url where the job starts
  * @param {unknown} payload the body of the request
- * @param {RouteSource | null} [source] the mission route the job is about
+ * @param {{ source?: RouteSource | null, search?: FleetSearch | null }} about the mission route the
+ *     job starts from and the search it answers
  * @returns {Promise<boolean>} settles once the job ended or was refused: whether it found a route
  */
-export function showComputed(view, url, payload, source = null) {
+export function showComputed(view, url, payload, { source = null, search = null }) {
     return view.open(url, payload, (job) => {
         view.work.source = source;
+        view.work.search = search;
         view.work.draft = draftOf(job.request);
         view.work.asked = draftOf(job.request);
         return job;

@@ -40,7 +40,7 @@ const DIALOG = 'route-conflict-modal';
  */
 export function askAboutConflict(conflict, holds) {
     if (!holds()) {
-        showFrontendErrorToast(routeText('route.changed'));
+        showFrontendErrorToast(routeText('conflict.gone'));
         return Promise.resolve(null);
     }
     if (krtModal.topmost()) {

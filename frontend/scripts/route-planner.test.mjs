@@ -1034,6 +1034,18 @@ test('new prices show the hint on an open route and leave the route alone', asyn
     assert.equal(page.did.asked.length, asked);
 });
 
+test('new prices that arrive during a search show a locked button', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: { [`POST ${JOBS}/search`]: () => later().answer },
+    });
+    await page.press('#route-search');
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.equal(page.document.querySelector('[data-route-check]').disabled, true);
+});
+
 test('the button about new prices is locked during a search, like the edits', async () => {
     const search = later();
     const page = await planner({
@@ -1061,7 +1073,7 @@ test('the button about new prices is locked during a search, like the edits', as
     );
 });
 
-test('the hint about another request hands its focus to the route when it hides', async () => {
+test('the hint about another request hands its focus to the status line when it hides', async () => {
     const search = later();
     const page = await planner({
         work: kept({ draft: { ...REQUEST, maxStops: 2 } }),
@@ -1071,7 +1083,11 @@ test('the hint about another request hands its focus to the route when it hides'
     await page.press('[data-route-changed="search"]');
 
     assert.equal(page.document.getElementById('route-changed').hidden, true);
-    assert.equal(page.document.activeElement?.id, 'route-card');
+    await search.arrive({
+        status: 202,
+        body: { ...found('new'), status: 'RUNNING', result: null },
+    });
+    assert.equal(page.document.activeElement?.id, 'route-status');
 });
 for (const agrees of [false, true]) {
     test(`a new search discards edits and a longer route only when the member agrees: ${agrees}`, async () => {
