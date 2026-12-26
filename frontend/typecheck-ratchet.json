@@ -278,6 +278,7 @@
       "loadout/loadout-moderation.js",
       "loadout/loadout-places.js",
       "loadout/loadout-reading.js",
+      "loadout/loadout-text.js",
       "loadout/loadout-values-bar.js",
       "loadout/loadout-window.js",
       "loadout/member-loadouts.js",
