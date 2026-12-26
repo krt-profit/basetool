@@ -286,9 +286,10 @@ export class RouteView {
         work.shown = 0;
     }
 
-    /** Follows no job any more and shows none. */
+    /** Follows no job any more, shows none and computes the last one no more. */
     forget() {
         this.jobs.leave();
+        this.again = async () => false;
         this.leaveWork();
         this.work.job = null;
         this.keep();

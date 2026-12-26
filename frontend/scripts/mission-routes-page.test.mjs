@@ -775,3 +775,78 @@ test('the end of the mission closes the open dialog that adds a route', async ()
     assert.deepEqual(page.did.closed, [ADD_MODAL]);
     assert.equal(page.document.getElementById('mission-routes-frozen').hidden, false);
 });
+
+test('an expired found route is not searched again once the mission ended', async () => {
+    const slow = {};
+    const { page, told } = await tab({
+        slow,
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('#mission-routes-search');
+    const held = Promise.withResolvers();
+    slow[JOB] = held.promise;
+    await page.press('[data-route-action="adopt"]');
+    await told({ frozen: true });
+    held.reject(Object.assign(new Error('read'), { status: 404 }));
+    await settle();
+
+    assert.equal(page.asked(`POST ${ROUTES}/search`).length, 1);
+});
+
+/** Adopts today's route while the page still asks whether its job is held, and ends the mission. */
+async function adoptedAsItEnds() {
+    const slow = {};
+    const opened = await tab({ slow });
+    const { page, told } = opened;
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    const held = Promise.withResolvers();
+    slow[JOB] = held.promise;
+    await page.press('[data-route-action="adopt"]');
+    await told({ frozen: true });
+    delete slow[JOB];
+    return { page, held };
+}
+
+test('an expired route adopted as the mission ends is not computed again', async () => {
+    const { page, held } = await adoptedAsItEnds();
+    held.reject(Object.assign(new Error('read'), { status: 404 }));
+    await settle();
+
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+    assert.equal(page.document.querySelector('[data-mission-plan] .route-status').hidden, true);
+});
+
+test('a route adopted as the mission ends is not stored', async () => {
+    const { page, held } = await adoptedAsItEnds();
+    held.resolve(job([PLAN]));
+    await settle();
+
+    assert.equal(page.asked(`PUT ${ONE}/content`).length, 0);
+});
+
+test('a route opened in the planner as the mission ends stays in the mission', async () => {
+    const { page, answers, told } = await tab();
+    await page.press('[data-mission-open]');
+    Object.assign(answers, { [`POST ${ONE}/open`]: RUNNING, [`GET ${JOB}`]: RUNNING });
+    await page.press('[data-mission-action="edit"]');
+    await told({ frozen: true });
+    answers[`GET ${JOB}`] = () => ({ body: job([PLAN]) });
+    await runTimers(page);
+
+    assert.deepEqual(page.did.addresses, []);
+});
+
+test('an adoption the end of the mission cut off leaves the route removable', async () => {
+    const removed = `DELETE ${ONE}?routesVersion=1`;
+    const { page, answers, told } = await tab({ answers: { [removed]: () => ({ status: 204 }) } });
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    Object.assign(answers, { [`GET ${JOB}`]: undefined, [`POST ${ONE}/open`]: RUNNING });
+    await page.press('[data-route-action="adopt"]');
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 2);
+    await told({ frozen: true });
+
+    await page.press('[data-mission-action="remove"]');
+    assert.equal(page.asked(removed).length, 1);
+});
