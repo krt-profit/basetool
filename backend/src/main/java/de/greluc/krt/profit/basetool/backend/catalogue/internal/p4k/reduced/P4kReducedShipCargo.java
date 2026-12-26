@@ -154,7 +154,7 @@ final class P4kReducedShipCargo {
                     new P4kCargoMount(
                         mount.position() == null ? null : mount.position().port(),
                         mount.purpose()))),
-        freightMounts(
+        freightGrids(
             mounts,
             Boolean.TRUE.equals(freightComplete.value())
                 || Boolean.FALSE.equals(
@@ -189,8 +189,7 @@ final class P4kReducedShipCargo {
     if (position != null) {
       return new P4kSourced<>(position, P4kReducedCells.strictest(cell));
     }
-    return P4kSourced.missing(
-        Objects.requireNonNullElse(ship.gap(), P4kReducedCells.gap(cell)));
+    return P4kSourced.missing(Objects.requireNonNullElse(ship.gap(), P4kReducedCells.gap(cell)));
   }
 
   /**
@@ -201,7 +200,7 @@ final class P4kReducedShipCargo {
    * @return the freight grids
    */
   @NotNull
-  private static P4kSourced<List<FreightMount>> freightMounts(
+  private static P4kSourced<List<FreightMount>> freightGrids(
       @NotNull P4kSourced<List<Mount>> mounts, boolean all) {
     if (mounts.value() == null) {
       return P4kSourced.missing(Objects.requireNonNullElse(mounts.gap(), P4kGap.UNKNOWN));
@@ -269,8 +268,6 @@ final class P4kReducedShipCargo {
         role,
         object ->
             P4kReducedCells.sourcedIn(
-                object,
-                name,
-                value -> P4kReducedCells.withOriginOf(reader.apply(value), object)));
+                object, name, value -> P4kReducedCells.withOriginOf(reader.apply(value), object)));
   }
 }

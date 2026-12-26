@@ -32,7 +32,8 @@ import org.jetbrains.annotations.Nullable;
  *     absent while the total is incomplete
  * @param craftingScu the storage in SCU of workbenches and fabricators, absent while incomplete
  * @param miningScu the storage in SCU of mined material, absent while incomplete
- * @param mounts the grids the ship mounts, without a value when the catalogue does not tell them all
+ * @param mounts the grids the ship mounts, without a value when the catalogue does not tell them
+ *     all
  */
 public record P4kShipCargo(
     @Nullable Boolean freightComplete,

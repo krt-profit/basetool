@@ -194,8 +194,7 @@ final class P4kReducedCargoGrids {
   /**
    * One facility at a port.
    *
-   * @param key the facility's address, or {@code null} when the catalogue does not tell which it
-   *     is
+   * @param key the facility's address, or {@code null} when the catalogue does not tell which it is
    * @param origin the strictest origin of the placement's cells
    */
   private record Mount(@Nullable Key key, @NotNull P4kValueOrigin origin) {
