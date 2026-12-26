@@ -144,7 +144,7 @@ class ExchangeRefineryOrderRouteTest {
 
   @Test
   void anOrderWithoutItsSectionCountersBreaksTheContract() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
+    when(relay.forward(any(), anyString(), any(), any(), any()))
         .thenReturn(ok(PAGE.replace("\"versions\":{\"gameData\":2,\"finances\":0},", "")));
 
     call("/exchange/v1/me/refinery-orders")
@@ -158,7 +158,7 @@ class ExchangeRefineryOrderRouteTest {
 
     call("/exchange/v1/me/refinery-orders").andExpect(status().isForbidden());
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
   }
 
   @Test
@@ -250,7 +250,7 @@ class ExchangeRefineryOrderRouteTest {
     call("/exchange/v1/me/store-choices/job-orders?material=" + UUID.randomUUID())
         .andExpect(status().isForbidden());
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
   }
 
   @Test

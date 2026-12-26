@@ -33,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgSt
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -41,6 +43,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -128,7 +131,11 @@ public class ExchangeOrgStockController {
       description = "The writer must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED)")
   @ApiResponse(
       responseCode = "422",
-      description = "The key was used for another change set (IDEMPOTENCY_KEY_REUSED)")
+      description = "The key was used for another change set (IDEMPOTENCY_KEY_REUSED)",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+              schema = @Schema(ref = "#/components/schemas/ProblemDetail")))
   public ResponseEntity<ExchangeChangeResultDto> orgStockChanges(
       @NotNull @Valid @RequestBody ExchangeOrgStockChangeSet changeSet,
       @Nullable

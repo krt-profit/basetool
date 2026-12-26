@@ -519,7 +519,7 @@ class ExchangeOrgStockRepeatTest {
                 .content(request)
                 .with(
                     jwt()
-                        .jwt(t -> t.subject(writer.toString()))
+                        .jwt(t -> t.subject(writer.toString()).claim("azp", "basetool-frontend"))
                         .authorities(
                             new SimpleGrantedAuthority(Roles.authority(Roles.KRT_MEMBER)))))
         .andReturn()

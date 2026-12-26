@@ -158,7 +158,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(110);
+    assertThat(all).doesNotHaveDuplicates().hasSize(111);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {
