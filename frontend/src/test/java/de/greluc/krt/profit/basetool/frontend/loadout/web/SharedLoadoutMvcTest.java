@@ -40,12 +40,12 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ComparableLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareReportRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotGroup;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutTakeOverRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedEntryDto;
@@ -142,8 +142,7 @@ class SharedLoadoutMvcTest {
   @Test
   void anOwnLoadout_isABasis_namedWithItsShip() throws Exception {
     comparable();
-    when(backendApiClient.post(
-            SHARED, new SharedLoadoutRequest(CODE, OWN), SharedLoadoutDto.class))
+    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, OWN), SharedLoadoutDto.class))
         .thenReturn(shared(false, false, null, values("other_slot")));
 
     assertThat(render(get(PAGE).param("fragment", "share").param("basis", OWN.toString())))
@@ -154,8 +153,7 @@ class SharedLoadoutMvcTest {
 
   @Test
   void anOwnLoadoutThatIsGone_leavesTheShareStanding_andSaysSo() throws Exception {
-    when(backendApiClient.post(
-            SHARED, new SharedLoadoutRequest(CODE, OWN), SharedLoadoutDto.class))
+    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, OWN), SharedLoadoutDto.class))
         .thenReturn(shared(false, false, null));
 
     assertThat(render(get(PAGE).param("basis", OWN.toString())))
@@ -190,7 +188,8 @@ class SharedLoadoutMvcTest {
 
   @Test
   void aCodeThatOpensNothing_losesTheSignal() throws Exception {
-    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
+    when(backendApiClient.post(
+            SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
         .thenThrow(new BackendServiceException("not found", null, 404));
 
     String page =
@@ -208,7 +207,8 @@ class SharedLoadoutMvcTest {
 
   @Test
   void anotherRefusalOfTheBackend_isNotShownAsALostSignal() throws Exception {
-    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
+    when(backendApiClient.post(
+            SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
         .thenThrow(new BackendServiceException("too many", null, 429));
 
     String page =
@@ -263,7 +263,8 @@ class SharedLoadoutMvcTest {
   }
 
   private void opens(SharedLoadoutDto shared) {
-    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
+    when(backendApiClient.post(
+            SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
         .thenReturn(shared);
   }
 

@@ -117,7 +117,7 @@ class LoadoutComparisons {
           new BasisOption(
               loadout.loadoutId().toString(), name(loadout, loadoutId, shipId, locale)));
     }
-    return panel(options, choice, values);
+    return offered(options, choice, values);
   }
 
   /**
@@ -145,10 +145,10 @@ class LoadoutComparisons {
       own.forEach(loadout ->
           options.add(new BasisOption(loadout.loadoutId().toString(), ownName(loadout, locale))));
     }
-    return panel(options, choice, values);
+    return offered(options, choice, values);
   }
 
-  private static @NotNull ComparisonPanel panel(
+  private static @NotNull ComparisonPanel offered(
       @NotNull List<BasisOption> options,
       @Nullable BasisChoice choice,
       @Nullable LoadoutValuesDto values) {

@@ -55,11 +55,7 @@ public class SharingAccountLocks
 
   @Override
   public void prepareMerge(@NotNull UUID source, @NotNull UUID target) {
-    Stream.of(source, target)
-        .map(UUID::hashCode)
-        .distinct()
-        .sorted()
-        .forEach(bans::lockForBan);
+    Stream.of(source, target).map(UUID::hashCode).distinct().sorted().forEach(bans::lockForBan);
   }
 
   @Override

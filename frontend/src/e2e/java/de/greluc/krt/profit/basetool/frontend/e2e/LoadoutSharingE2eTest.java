@@ -191,8 +191,7 @@ class LoadoutSharingE2eTest {
         page.getByTestId("loadout-values-toggle").click();
         page.getByTestId("loadout-basis").selectOption("");
         assertThat(page.getByTestId("loadout-basis")).isFocused();
-        assertThat(page.getByTestId("loadout-values-toggle"))
-            .hasAttribute("aria-expanded", "true");
+        assertThat(page.getByTestId("loadout-values-toggle")).hasAttribute("aria-expanded", "true");
         assertNoSidewaysScroll(page);
         E2eSupport.capture(page, "loadout-share-phone");
       } catch (RuntimeException | AssertionError failure) {

@@ -103,9 +103,7 @@ class SharingBanRaceTest {
   @BeforeEach
   void seed() {
     HangarFixtures members =
-        HangarFixtures.of(context)
-            .withTag("BanRace" + UUID.randomUUID())
-            .withCommitted(committed);
+        HangarFixtures.of(context).withTag("BanRace" + UUID.randomUUID()).withCommitted(committed);
     member = members.user("member", user -> user.setInKeycloak(false)).getId();
     other = members.user("other").getId();
     admin =
