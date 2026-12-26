@@ -1463,6 +1463,9 @@ val testCatalogueAdminJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
     )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
   }
 
 val testP4kJobPollJs =
@@ -1938,6 +1941,25 @@ val testOrdersDetailProductionJs =
     )
   }
 
+val testOrdersDetailInventoryJs =
+  registerNodeScriptTest(
+    "testOrdersDetailInventoryJs",
+    "Tests of the stock a job order unfolds below a material: the symbol that opens a place's stock on the starmap.",
+    "scripts/orders-detail-inventory.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-detail-reports.js",
+      ),
+    )
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-html.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
+  }
+
 val testOrgUnitContextSyncJs =
   registerNodeScriptTest(
     "testOrgUnitContextSyncJs",
@@ -2179,6 +2201,7 @@ tasks.named("check").configure {
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,
     testOwnerPickerJs,
+    testOrdersDetailInventoryJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,
     testEslintBans,

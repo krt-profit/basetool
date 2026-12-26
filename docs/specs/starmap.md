@@ -612,6 +612,8 @@ accepted this.
 - [x] A link from *Bestand* opens a page that lists exactly the section's entries.
 
 #### REQ-MAP-035 — Every signed-in member may open the map
+- [x] The stock a job order unfolds below a material shows it at each entry and opens *Bestand*
+  (`orders-detail-inventory.test.mjs`).
 
 - The page and its reads are gated `isAuthenticated()`. There is no role of its own. Stock follows
   REQ-MAP-020.

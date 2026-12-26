@@ -19,6 +19,7 @@
 
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { mapName, showMapSymbols } from '/js/kernel/krt-map-symbols.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import {
@@ -53,7 +54,6 @@ import {
     bindLinkChoice,
     touchesStoragePlace,
 } from '/js/catalogue/starmap-link-choice.js';
-import { mapName, showMapSymbols } from '/js/catalogue/starmap-map-symbols.js';
 import { bindProposals, loadProposals, reloadProposals } from '/js/catalogue/starmap-proposals.js';
 import { changeOf, selectCurrent, settingSelect } from '/js/catalogue/starmap-settings.js';
 import { bindWaiting, loadWaiting, reloadWaiting } from '/js/catalogue/starmap-waiting.js';
@@ -118,6 +118,15 @@ const sections = krtPageSections.create({
         },
     },
 });
+
+/**
+ * Gives the names of a list the symbol that opens the map at the object.
+ *
+ * @param {Element | null} root the list or row
+ */
+function showSymbols(root) {
+    showMapSymbols(root, { tab: 'overview', label: t('mapLink') });
+}
 
 /** Reloads the two lists a link decides on: the proposals and the places without an object. */
 function reloadUnconfirmed() {
@@ -243,7 +252,7 @@ function loadObjects(page) {
                 if (body) {
                     krtHtml.set(body, rows.map(objectRow));
                     selectCurrent(body);
-                    showMapSymbols(body);
+                    showSymbols(body);
                 }
                 renderPager($('starmap-objects-pager'), result, pagerLabels(t));
             },
@@ -263,7 +272,7 @@ function showObject(o) {
     const fresh = swapRow(row, objectRow(o));
     if (!fresh) return;
     selectCurrent(fresh);
-    showMapSymbols(fresh);
+    showSymbols(fresh);
 }
 
 /**
@@ -516,7 +525,7 @@ function loadPlaces(page) {
             const empty = $('starmap-links-empty');
             if (empty) empty.hidden = rows.length > 0;
             if (body) krtHtml.set(body, rows.map(placeRow));
-            showMapSymbols(body);
+            showSymbols(body);
             renderPager($('starmap-links-pager'), result, pagerLabels(t));
         }),
     );
@@ -582,7 +591,7 @@ function changeLink(p, action, object, submitter, effect) {
             }
             shownPlaces.set(idOf(updated), updated);
             const row = document.querySelector(`tr[data-place-id="${CSS.escape(idOf(updated))}"]`);
-            if (row) showMapSymbols(swapRow(row, placeRow(updated)));
+            if (row) showSymbols(swapRow(row, placeRow(updated)));
         },
     });
 }

@@ -18,15 +18,23 @@
  */
 
 /**
- * The symbol that opens the starmap at a place, behind the names of the admin lists (REQ-MAP-034).
- * The map itself says which objects it shows, so a hidden object gets no symbol.
+ * The symbol that opens the starmap at a place, behind the names a script renders (REQ-MAP-034), as
+ * `starmap/fragments/place-map` does for the server's. The map itself says which objects it shows,
+ * so a hidden object gets no symbol.
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { t } from '/js/catalogue/starmap-common.js';
 
 const MAP_URL = '/starmap';
+
+/**
+ * How the symbols of a list lead to the map.
+ *
+ * @typedef {object} MapSymbol
+ * @property {'overview' | 'trade' | 'shops' | 'stock'} tab the tab the place opens on
+ * @property {string} label what the symbol is called, `{0}` standing for the place
+ */
 
 /**
  * Renders a name with room for its symbol.
@@ -45,11 +53,12 @@ export function mapName(name, objectId) {
  *
  * @param {string} objectId the map object
  * @param {string} name the name the row shows
+ * @param {MapSymbol} symbol where it leads and what it is called
  * @returns {KrtHtml} the link
  */
-function symbolOf(objectId, name) {
-    const label = t('mapLink').replace('{0}', () => name);
-    const href = `${MAP_URL}?${new URLSearchParams({ object: objectId, tab: 'overview' })}`;
+function symbolOf(objectId, name, { tab, label: pattern }) {
+    const label = pattern.replace('{0}', () => name);
+    const href = `${MAP_URL}?${new URLSearchParams({ object: objectId, tab })}`;
     return krtHtml`<a class="place-map" data-testid="place-map" href="${href}" aria-label="${label}" title="${label}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-starmap"/></svg></a>`;
 }
 
@@ -58,16 +67,18 @@ function symbolOf(objectId, name) {
  * does not answer, the list stands without symbols.
  *
  * @param {Element | null} root the list or row
+ * @param {MapSymbol} symbol where the symbols lead and what they are called
  * @returns {Promise<void>} settles once the symbols stand
  */
-export async function showMapSymbols(root) {
+export async function showMapSymbols(root, symbol) {
     const places = root
         ? Array.from(
               /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('[data-map-object]')),
           )
         : [];
     if (places.length === 0) return;
-    const query = new URLSearchParams(places.map((place) => ['id', place.dataset.mapObject || '']));
+    const ids = new Set(places.map((place) => place.dataset.mapObject || ''));
+    const query = new URLSearchParams([...ids].map((id) => ['id', id]));
     /** @type {string[]} */
     const shown = await krtFetch.getJson(`${MAP_URL}/shown?${query}`).catch(() => []);
     places
@@ -75,7 +86,7 @@ export async function showMapSymbols(root) {
         .forEach((place) =>
             krtHtml.set(
                 place,
-                symbolOf(place.dataset.mapObject || '', place.dataset.mapName || ''),
+                symbolOf(place.dataset.mapObject || '', place.dataset.mapName || '', symbol),
             ),
         );
 }
