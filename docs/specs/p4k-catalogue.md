@@ -1742,8 +1742,9 @@ holding a GUID the catalogue no longer lists stays a candidate.
 Of several rows covering a record a blueprint of it goes to one (REQ-P4K-028): a row hidden from members
 (REQ-P4K-016, REQ-P4K-056) only when every one is hidden; among the rest the one the blueprint is
 already linked to; then one another stored blueprint of the record is linked to; then any. Where that
-leaves several, the one whose own record has the smallest GUID counts. A preview, its APPLY and the next run pick the same row, also when the row holding the record's GUID
-moves to its own record (REQ-P4K-055).
+leaves several, the one whose own record has the smallest GUID counts. A preview, its APPLY and the next
+run pick the same row, also when the row holding the record's GUID moves to its own record
+(REQ-P4K-055).
 
 A row an earlier seeding created for one record ("Door Control", "Door", "Corpse") therefore no
 longer turns every other record of that name into a `GUID_CONFLICT` case.
