@@ -1265,6 +1265,24 @@ val testBankConfirmModalJs =
     )
   }
 
+val testOrdersMoneyCommitmentsJs =
+  registerNodeScriptTest(
+    "testOrdersMoneyCommitmentsJs",
+    "Regression tests for the money commitment dialog: Enter in the amount saves it, and only its own button ends the commitment.",
+    "scripts/orders-money-commitments.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/joborder"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/templates/joborder/fragments/order-money-commitments.html",
+      ),
+    )
+  }
+
 val testConfirmDialogJs =
   registerNodeScriptTest(
     "testConfirmDialogJs",
@@ -2267,6 +2285,7 @@ tasks.named("check").configure {
     testOrdersMoneyBankJs,
     testOrdersMoneyPlayerBankJs,
     testOrdersMoneyAccountMovementJs,
+    testOrdersMoneyCommitmentsJs,
     testOrdersMoneyShortfallJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,

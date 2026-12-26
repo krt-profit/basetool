@@ -609,6 +609,11 @@ class HTMLSelectElement extends HTMLElement {
         return options.find((option) => option.defaultSelected) || options[0] || null;
     }
 
+    get selectedOptions() {
+        const chosen = [this.selected].filter(Boolean);
+        return Object.assign(chosen, { item: (index) => chosen[index] ?? null });
+    }
+
     get value() {
         return this.selected?.value ?? '';
     }
@@ -643,6 +648,10 @@ class HTMLOptionElement extends HTMLElement {
 class HTMLButtonElement extends HTMLElement {
     get type() {
         return this.getAttribute('type') || 'submit';
+    }
+
+    get value() {
+        return this.getAttribute('value') || '';
     }
 
     get form() {
@@ -1195,15 +1204,19 @@ export class BrowserPage {
     }
 
     /**
-     * Presses the enter key; it clicks the focused button or link unless a script takes the key.
+     * Presses the enter key; it clicks the focused button or link, and from an input the first
+     * submit button of its form, shown or not, unless a script takes the key.
      *
      * @param {boolean} [repeat] whether the key was held down before
      */
     async enter(repeat = false) {
         const event = new PageEvent('keydown', { key: 'Enter', repeat });
         await this.#act(this.deliver(this.document.activeElement, event));
-        if (event.defaultPrevented || !this.active?.matches('button, a[href], summary')) return;
-        await this.#act(this.clickSteps(this.active));
+        if (event.defaultPrevented) return;
+        const pressed = this.active?.matches('input')
+            ? this.active.form?.elements.find((it) => it.matches('button') && it.type === 'submit')
+            : this.active?.closest('button, a[href], summary');
+        if (pressed) await this.#act(this.clickSteps(pressed));
     }
 
     /** Ends the composition in the focused field and keeps its text. */
