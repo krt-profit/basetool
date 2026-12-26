@@ -2671,7 +2671,7 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   states `freight`, `crafting` (workbenches and fabricators) and `mining` (mined material) apart, and
   `scu` as the installed total of all three. A role counts only while its `complete` is `true`.
   - The complete freight leads `scu` and `freight_scu`; crafting and mining go into `crafting_scu`
-    and `mining_scu`, the installed total, while `scuComplete`, into `installed_scu` (`V557`), each
+    and `mining_scu`, the installed total, while `scuComplete`, into `installed_scu` (`V567`), each
     with the origin of its own marker; an empty marker counts as encrypted and leaves the value
     confirmed. No planning reads those three.
   - An incomplete role changes no stored value of it; a confirmed freight stays confirmed and loses
@@ -2729,7 +2729,7 @@ the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and
 its freight grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
 (REQ-P4K-119), `insurance` → `insurance_*`,
 `cargo.freight` → `scu`, `freight_scu` and `freight_complete` (`V549`), `cargo.crafting` →
-`crafting_scu`, `cargo.mining` → `mining_scu`, `cargo.scu` → `installed_scu` (`V557`), the fuel sums → `fuel_hydrogen` and
+`crafting_scu`, `cargo.mining` → `mining_scu`, `cargo.scu` → `installed_scu` (`V567`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
@@ -2743,7 +2743,7 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 `P4kCargoContainerImportTest`, `P4kCargoRoleImportTest`, `ShipTypeTradeCapacityTest`,
 `HangarPageControllerMvcTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`,
 `P4kReducedShipCargo`, `ShipType.cargoCapacityScu`, `P4kShipFuels`, `P4kShipStoreSlugCheck`,
-`P4kLedColumns`, V484, V509, V512, V514, V549, V557 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`P4kLedColumns`, V484, V509, V512, V514, V549, V567 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
@@ -4143,7 +4143,7 @@ catalogue's GUID, kept for an entity without a row, a docked vehicle included), 
 `mount_editability` (`EDITABLE`, `UNEDITABLE`, `CONFLICTING` or `PRESENT_UNMARKED`) and
 `mount_swap_only`, from `mountFlags`, and `visibility` (`VISIBLE`, `INVISIBLE` or `UNSPECIFIED`); all
 are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
-`unknownWords` is never interpreted. `V557` adds
+`unknownWords` is never interpreted. `V567` adds
 `cargo_purpose` (`FREIGHT`, `CRAFTING` or `MINING`) and `cargo_purpose_value_origin` to a ship's port:
 what the ship uses the grid at that port for, from `cargo.mounts[].purpose` of its base facts
 (REQ-P4K-031). It belongs to the mount and never to the grid's item. A purpose the catalogue leaves
