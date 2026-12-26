@@ -245,7 +245,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   follow in the same order.
 - **An undo holds the items it can write once, before every other row:** those of the loadouts that can
   return and those of the personal and shared stock it sets back, in one statement by id, right after the
-  member's undo lock (REQ-XCH-022). A catalogue item merge locks its two items in that order.
+  member's undo lock (REQ-XCH-022). A catalogue item merge locks its two items in that order. A change
+  set holds its items after its ships instead (REQ-LXCH-006). The two orders never wait for each other,
+  since both only keep a merge away; beside a merge of two of these items one of the three can be
+  cancelled as a deadlock, and it then changes nothing.
+- **Stock and loadout parts whose item was merged away since do not move to the item that stays.** The
+  stock is left alone as `GONE` or `CHANGED_AFTERWARDS`, and a loadout returns without the part.
 - **An undo locks the refinery orders it sets back before any stock row or ship,** after the items and the
   Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the

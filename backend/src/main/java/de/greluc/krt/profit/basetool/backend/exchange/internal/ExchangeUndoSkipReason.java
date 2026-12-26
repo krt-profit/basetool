@@ -58,6 +58,6 @@ public enum ExchangeUndoSkipReason {
    * @return whether it did
    */
   boolean changedTheEntry() {
-    return this == ACTIVE_LOADOUT_GONE || this == ACTIVE_LOADOUT_CHANGED;
+    return this == ACTIVE_LOADOUT_GONE;
   }
 }

@@ -23,10 +23,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCaller;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOrgStockWriteService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeStockWriteService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockChangeSet;
@@ -58,6 +60,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -177,8 +182,7 @@ class ExchangeLoadoutItemRaceTest {
     UUID entry = stock(high, pool);
     UUID ship = stage.ship(member, false);
     UUID loadout = loadout(ship, "First", low);
-    assertThat(orgStockWrites.applyConfirmed(caller(), bookOut(pool, entry)).applied())
-        .isEqualTo(1);
+    takeOut(pool, entry, PIECES);
     applied(slot(loadout, null), 1);
 
     assertThat(besideAMerge(this::undone)).isEqualTo(2);
@@ -199,6 +203,70 @@ class ExchangeLoadoutItemRaceTest {
 
     assertThat(guns(ship)).containsExactly(high);
     assertThat(pieces(low)).isEqualTo(PIECES);
+  }
+
+  @Test
+  void anUndoOfALotWhoseItemWasMergedAwaySince_leavesTheItemThatStaysAlone() {
+    UUID lot = stock(low, null);
+    assertThat(stockWrites.applyConfirmed(caller(), emptied(low, lot)).applied()).isEqualTo(1);
+    mergeLowIntoHigh();
+
+    ExchangeUndoResultDto result = undo();
+
+    assertThat(result.restored()).isZero();
+    assertThat(result.skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly("GONE");
+    assertThat(pieces(high)).isZero();
+  }
+
+  @Test
+  void anUndoOfASharedEntryWhoseItemWasMergedAwaySince_leavesTheEntryAsItIs() {
+    UUID pool = pool();
+    UUID entry = stock(low, pool);
+    takeOut(pool, entry, 1);
+    mergeLowIntoHigh();
+
+    ExchangeUndoResultDto result = undo();
+
+    assertThat(result.restored()).isZero();
+    assertThat(result.skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly("CHANGED_AFTERWARDS");
+    assertThat(pieces(high)).isEqualTo(PIECES - 1);
+  }
+
+  @Test
+  void anUndoOfALoadoutWhoseItemWasMergedAwaySince_bringsItBackWithoutThePart() throws Exception {
+    UUID ship = stage.ship(member, false);
+    UUID loadout = loadout(ship, "First", low);
+    applied(slot(loadout, null), 1);
+    mergeLowIntoHigh();
+
+    ExchangeUndoResultDto result = undo();
+
+    assertThat(result.restored()).isEqualTo(1);
+    assertThat(result.leftOutTotal()).isEqualTo(1);
+    assertThat(guns(ship)).isEmpty();
+  }
+
+  /** Leaves what a merge leaves: the stock on the item that stays, and a redirect to it. */
+  private void mergeLowIntoHigh() {
+    transactions.executeWithoutResult(_ -> {
+      jdbc.update(
+          "UPDATE inventory_item SET game_item_id = ?, version = version + 1"
+              + " WHERE game_item_id = ?",
+          high,
+          low);
+      jdbc.update(
+          "INSERT INTO game_item_redirect (id, canonical_id, retired_snapshot)"
+              + " VALUES (?, ?, '{}')",
+          low,
+          high);
+      jdbc.update("DELETE FROM game_item_tags WHERE game_item_id = ?", low);
+      jdbc.update("DELETE FROM game_item WHERE id = ?", low);
+    });
+    assertThat(items.findById(low)).map(GameItem::getId).contains(high);
   }
 
   /**
@@ -251,9 +319,11 @@ class ExchangeLoadoutItemRaceTest {
   }
 
   private int undone() {
-    return undoService
-        .undo(member, stage.client, Instant.now().minus(1, ChronoUnit.HOURS))
-        .restored();
+    return undo().restored();
+  }
+
+  private @NotNull ExchangeUndoResultDto undo() {
+    return undoService.undo(member, stage.client, Instant.now().minus(1, ChronoUnit.HOURS));
   }
 
   private @NotNull UUID loadout(@NotNull UUID ship, @NotNull String name, @Nullable UUID gun) {
@@ -323,13 +393,27 @@ class ExchangeLoadoutItemRaceTest {
     return id;
   }
 
-  private @NotNull ExchangeOrgStockChangeSet bookOut(@NotNull UUID pool, @NotNull UUID entry) {
+  /** Books pieces out of a shared entry as the member, whose rights the answer names. */
+  private void takeOut(@NotNull UUID pool, @NotNull UUID entry, int count) {
+    Jwt token =
+        Jwt.withTokenValue("token").header("alg", "none").subject(member.toString()).build();
+    SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(token));
+    try {
+      assertThat(orgStockWrites.applyConfirmed(caller(), bookOut(pool, entry, count)).applied())
+          .isEqualTo(1);
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
+  }
+
+  private @NotNull ExchangeOrgStockChangeSet bookOut(
+      @NotNull UUID pool, @NotNull UUID entry, int count) {
     return objectMapper.readValue(
         """
         {"dryRun":false,"ops":[{"op":"book-out","unit":"%s","entry":"%s","version":0,
           "quantity":{"amount":%d,"unit":"PIECE"}}]}
         """
-            .formatted(pool, entry, PIECES),
+            .formatted(pool, entry, count),
         ExchangeOrgStockChangeSet.class);
   }
 
