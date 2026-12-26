@@ -28,7 +28,7 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { KnownRoutes } from '/js/traderoute/known-routes.js';
-import { missionList } from '/js/traderoute/mission-order.js';
+import { missionList } from '/js/traderoute/mission-list.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { savedList, sharedList, unitList } from '/js/traderoute/personal-lists.js';
@@ -45,6 +45,7 @@ import { routeFetch } from '/js/traderoute/route-write.js';
 /** @import { OwnDialog } from '/js/traderoute/own-dialog.js' */
 /** @import { StoredAt } from '/js/traderoute/route-outcomes.js' */
 /** @import { SentContent, StorableRoute } from '/js/traderoute/route-content.js' */
+/** @import { StoringTexts } from '/js/traderoute/route-storing.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
@@ -116,8 +117,7 @@ function labelOf(name, note) {
  * @property {string} url where the request goes
  * @property {() => Record<string, unknown>} payload what the request says besides the texts
  * @property {SentContent | null} content what the route holds
- * @property {string} done the key of the message after it is stored
- * @property {string} failed the key of the message after a refusal
+ * @property {StoringTexts} texts what the dialog says
  * @property {(stored: Stored) => void} onStored hears of the answer
  * @property {(own: Line) => void} onFound hears of the stored route when its answer was lost
  */
@@ -177,8 +177,7 @@ export function openSaveDialog({ route: source, content }, title, limit, onSaved
         url: `${ROUTES}/saved`,
         payload: () => ({ source }),
         content,
-        done: 'saved.done',
-        failed: 'saved.failed',
+        texts: { done: 'saved.done', failed: 'saved.failed' },
         onStored: onSaved,
         onFound: onSaved,
     });
@@ -208,8 +207,7 @@ export function openMissionDialog(
         url: missionRoutesUrl(missionId),
         payload: () => ({ routesVersion: list.version?.(), source, fleet }),
         content,
-        done: 'mission.added',
-        failed: 'mission.failed',
+        texts: { done: 'mission.added', failed: 'mission.failed' },
         onStored: (/** @type {ApiDto<'MissionRoutesResponse'>} */ stored) => {
             const added = stored.routes?.at(-1);
             if (added) onAdded(added);
@@ -275,8 +273,7 @@ export async function openUnitDialog({ route: source, content }, title, unitId, 
                 url: `${ROUTES}/unit`,
                 payload: { owningOrgUnitId: units.value, source, ...label },
                 sent: { ...label, content },
-                done: 'unit.done',
-                failed: 'unit.failed',
+                texts: { done: 'unit.done', failed: 'unit.failed' },
                 submitter,
                 onStored: onAdded,
                 onFound: onAdded,
@@ -423,9 +420,8 @@ export function openShareDialog(origin, title, content) {
                 url: `${ROUTES}/shared`,
                 payload: { ...origin, ...label },
                 sent: { ...label, note: null, content: await content },
+                texts: { unknown: 'lost', failed: 'share.failed' },
                 staysOpen: true,
-                unknown: 'lost',
-                failed: 'share.failed',
                 submitter,
                 onStored: show,
                 onFound: show,
@@ -435,6 +431,7 @@ export function openShareDialog(origin, title, content) {
     const dialog = openOwnDialog('route-share-modal', { focus: name });
     void known.begin();
 }
+
 /**
  * Shows the code and the link of a share.
  *

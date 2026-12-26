@@ -20,7 +20,7 @@
 /** Reads whether what a write sent holds by now, for a write whose answer is lost (REQ-TRADE-111). */
 
 import { objectKey } from '/js/traderoute/rating-objects.js';
-import { missionList } from '/js/traderoute/mission-order.js';
+import { missionList } from '/js/traderoute/mission-list.js';
 import { figuresOf } from '/js/traderoute/route-content.js';
 import {
     readMissionRoutes,
@@ -31,7 +31,7 @@ import {
 } from '/js/traderoute/route-reads.js';
 
 /** @import { StoredLine } from '/js/traderoute/known-routes.js' */
-/** @import { MissionRoute } from '/js/traderoute/mission-order.js' */
+/** @import { MissionRoute } from '/js/traderoute/mission-list.js' */
 /** @import { StopReport } from '/js/traderoute/rating-report.js' */
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 /** @import { ListedContent, SentContent } from '/js/traderoute/route-content.js' */

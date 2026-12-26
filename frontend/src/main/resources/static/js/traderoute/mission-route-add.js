@@ -23,7 +23,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { KnownRoutes } from '/js/traderoute/known-routes.js';
-import { missionList } from '/js/traderoute/mission-order.js';
+import { missionList } from '/js/traderoute/mission-list.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { missionRoutesUrl } from '/js/traderoute/route-address.js';
@@ -186,8 +186,7 @@ export function openAddDialog(missionId, routes, searched, onDone) {
                 url: missionRoutesUrl(missionId),
                 payload: { routesVersion: list.version?.(), ...sourceOf(searched), ...label },
                 sent: { ...label, content: contentOfSource(searched) },
-                done: 'mission.added',
-                failed: 'mission.failed',
+                texts: { done: 'mission.added', failed: 'mission.failed' },
                 submitter: /** @type {HTMLButtonElement | null} */ (event.submitter),
                 onStored: onDone,
                 onFound: () => onDone(list.today()),

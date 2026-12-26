@@ -377,22 +377,45 @@ test('a reset without an answer draws the place of today beside its message', as
     assert.ok(page.document.querySelector('[data-rating-reset]') === null);
     assert.deepEqual([page.did.successes, page.did.errors, page.did.muted], [[], [], []]);
 });
+
+/** Whether a module sends a write itself, by any name it may give the transport. */
+function sendsItself(source) {
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    const imports = code.match(/^import [^;]*;$/gm) ?? [];
+    const isRenamed = imports.some(
+        (line) =>
+            /\b(?:krtFetch|submitForm) as\b/.test(line) || /\* as\b.*\/js\/kernel\//s.test(line),
+    );
+    const used = code
+        .replace(/^import [^;]*;$/gm, '')
+        .replace(/\bkrtFetch\.(?:getJson|swap)\(/g, '');
+    return (
+        isRenamed ||
+        /\bkrtFetch\b|(?<![\w.])fetch\(|window\.fetch|submitForm|XMLHttpRequest|sendBeacon/.test(
+            used,
+        )
+    );
+}
+
 test('one module of the route tool sends its writes', () => {
     const scripts = new URL('../src/main/resources/static/js/traderoute/', import.meta.url);
     const past = readdirSync(scripts)
         .filter((name) => name !== 'route-write.js')
-        .filter((name) => {
-            const code = readFileSync(new URL(name, scripts), 'utf8')
-                .replace(/\/\*[\s\S]*?\*\//g, '')
-                .replace(/^import [^;]*;$/gm, '')
-                .replace(/\bkrtFetch\.(?:getJson|swap)\(/g, '');
-            return /\bkrtFetch\b|(?<![\w.])fetch\(|window\.fetch|submitForm|XMLHttpRequest|sendBeacon/.test(
-                code,
-            );
-        });
+        .filter((name) => sendsItself(readFileSync(new URL(name, scripts), 'utf8')));
     assert.deepEqual(past, []);
-});
 
+    const kernel = "from '/js/kernel/krt-fetch.js';";
+    for (const source of [
+        `import { krtFetch } ${kernel}\nkrtFetch.write({});`,
+        `import { krtFetch as x } ${kernel}\nx.write({});`,
+        `import {\n    krtFetch as x,\n} ${kernel}\nx.write({});`,
+        `import * as x ${kernel}\nx.krtFetch.write({});`,
+        `import { submitForm as x } from '/js/kernel/forms.js';\nx();`,
+    ]) {
+        assert.equal(sendsItself(source), true, source);
+    }
+    assert.equal(sendsItself(`import { krtFetch } ${kernel}\nkrtFetch.getJson('/');`), false);
+});
 test('every page that sends something has one line for what became of it', () => {
     const templates = new URL('../src/main/resources/templates/traderoute/', import.meta.url);
     for (const name of [

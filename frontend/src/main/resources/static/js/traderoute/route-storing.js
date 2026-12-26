@@ -30,6 +30,15 @@ import { routeFetch } from '/js/traderoute/route-write.js';
 const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
 
 /**
+ * The keys of what the dialog says.
+ *
+ * @typedef {object} StoringTexts
+ * @property {string} [done] after the route is stored
+ * @property {string} [unknown] while nobody knows whether it is stored
+ * @property {string} failed after a refusal
+ */
+
+/**
  * A route to store.
  *
  * @template {StoredLine} Line
@@ -38,14 +47,31 @@ const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
  * @property {SentRoute} sent the texts and the content
  * @property {string} url where the request goes
  * @property {Record<string, unknown>} payload what the request says
- * @property {string} [done] the key of the message after it is stored
+ * @property {StoringTexts} texts what the dialog says
  * @property {boolean} [staysOpen] whether the dialog goes on after it is stored
- * @property {string} [unknown] the key of the message while nobody knows whether it is stored
- * @property {string} failed the key of the message after a refusal
  * @property {HTMLButtonElement | null} submitter the pressed button
  * @property {(stored: Stored) => void} onStored hears of the answer
  * @property {(own: Line) => void} onFound hears of the stored route when its answer was lost
  */
+
+/**
+ * Finds the words for a route that does not show as stored.
+ *
+ * @template {StoredLine} Line
+ * @param {KnownRoutes<Line>} known the list after a look
+ * @param {object} state what the look came to
+ * @param {boolean} state.isRead whether the list could be read
+ * @param {boolean} state.isRefused whether the last request was refused
+ * @param {boolean} state.isShown whether the dialog still shows
+ * @param {string} state.unknown the key of the message while nobody knows
+ * @returns {string} the message
+ */
+function wordsAfter({ added, isUnanswered }, { isRead, isRefused, isShown, unknown }) {
+    const isNamed = added.length > 0 && (isRead || !isUnanswered);
+    if (isShown && isNamed) return routeText('list.added', added.join(', '));
+    if (isUnanswered && (!isRefused || !isRead || isNamed)) return routeText(unknown);
+    return routeText(isShown ? 'mission.changed' : 'mission.changed.closed');
+}
 
 /**
  * Stores a route and closes the dialog. When the answer is lost, the list tells whether the route is
@@ -58,68 +84,30 @@ const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
  * @param {KnownRoutes<Line>} known the list as the dialog knows it
  * @param {Storing<Line, Stored>} storing the route
  */
-export async function storeRoute(
-    dialog,
-    known,
-    {
-        sent,
-        url,
-        payload,
-        done,
-        staysOpen = false,
-        unknown = 'store.unknown',
-        failed,
-        submitter,
-        onStored,
-        onFound,
-    },
-) {
-    const { list } = known;
+export async function storeRoute(dialog, known, storing) {
+    const { sent, url, payload, texts, submitter, onStored, onFound } = storing;
+    const { done, unknown = 'store.unknown', failed } = texts;
     const finish = () => {
-        if (staysOpen) dialog.say('');
+        if (storing.staysOpen) dialog.say('');
         else dialog.close();
     };
-    const isFinished = (/** @type {RouteNews<Line> | null} */ news) => {
-        if (!news?.own) return false;
-        finish();
-        if (done) showFrontendSuccessToast(routeText(done));
-        onFound(news.own);
-        return true;
-    };
-    const sayUnknown = () => dialog.say(routeText(unknown));
-    const sayAdded = () => dialog.say(routeText('list.added', known.added.join(', ')));
-    const lookAfterLost = async () => {
-        const news = await known.look(sent);
-        if (isFinished(news)) return;
-        if (news && known.added.length > 0 && dialog.isShown()) sayAdded();
-        else sayUnknown();
-    };
-    const tellRefused = async () => {
-        if (!dialog.isShown() && !known.isUnanswered) {
-            dialog.say(routeText('mission.changed.closed'));
-            return;
+    /** Looks at the list, ends the dialog for the member's own route and else says what is known. */
+    const look = async (/** @type {boolean} */ isRefused) => {
+        const isAsked = dialog.isShown() || known.isUnanswered;
+        const news = isAsked ? await known.look(sent) : null;
+        if (news?.own) {
+            finish();
+            if (done) showFrontendSuccessToast(routeText(done));
+            onFound(news.own);
+        } else {
+            const isShown = dialog.isShown();
+            dialog.say(wordsAfter(known, { isRead: news !== null, isRefused, isShown, unknown }));
         }
-        const news = await known.look(sent);
-        if (isFinished(news)) return;
-        const isOpen = known.isUnanswered && (!news || known.added.length > 0);
-        if (!dialog.isShown()) {
-            if (isOpen) sayUnknown();
-            else dialog.say(routeText('mission.changed.closed'));
-        } else if (!news && known.isUnanswered) sayUnknown();
-        else if (known.added.length > 0) sayAdded();
-        else dialog.say(routeText('mission.changed'));
+        return news;
     };
-    if (known.isUnanswered && !list.version) {
-        const news = await known.look(sent);
-        if (isFinished(news)) return;
-        if (!news) {
-            sayUnknown();
-            return;
-        }
-        if (news.isFresh) {
-            sayAdded();
-            return;
-        }
+    if (known.isUnanswered && !known.list.version) {
+        const news = await look(false);
+        if (!news || news.own || news.isFresh) return;
     }
     known.isSent = true;
     await routeFetch.write({
@@ -135,11 +123,11 @@ export async function storeRoute(
         },
         onLost: () => {
             known.isUnanswered = true;
-            return lookAfterLost();
+            return look(false);
         },
         onError: async (_status, body) => {
             if (!STALE.includes(body?.code)) return false;
-            await tellRefused();
+            await look(true);
             return true;
         },
     });
