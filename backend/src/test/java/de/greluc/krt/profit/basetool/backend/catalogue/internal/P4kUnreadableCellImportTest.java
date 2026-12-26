@@ -87,7 +87,8 @@ class P4kUnreadableCellImportTest {
           Map.entry("game_item_missile", "game_item_id"),
           Map.entry("game_item_pilot_control", "game_item_id"),
           Map.entry("game_item_resource_output", "game_item_id"),
-          Map.entry("game_item_signature", "game_item_id"));
+          Map.entry("game_item_signature", "game_item_id"),
+          Map.entry("game_item_unstated_draw", "game_item_id"));
 
   /** The columns that hold no value of the catalogue, or tell only whether it is attested. */
   private static final Set<String> IGNORED =

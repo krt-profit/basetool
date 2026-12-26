@@ -443,7 +443,8 @@ final class P4kCellSpecimen {
 
   /**
    * Builds a resource component that is online and travels: the fixture cooler's online state,
-   * generating coolant, and a copy of it that generates power.
+   * generating coolant, and a copy of it that generates power. Online it also draws coolant in a
+   * unit no amount of coolant is read in.
    *
    * @param fixture the fixture
    * @return the row
@@ -462,7 +463,18 @@ final class P4kCellSpecimen {
                     .replace("\"Power\"", "\"QuantumFuel\"")
                     .replace("\"Coolant\"", "\"Power\""));
     ((ArrayNode) row.at("/states/value")).add(travelling);
+    ((ArrayNode) online.at("/value/deltas/value")).add(json(coolantDraw()));
     return row;
+  }
+
+  @NotNull
+  private static String coolantDraw() {
+    String amount = object("kind", quoted("centiResourceUnit"), "centiResourceUnits", cell("1"));
+    return object(
+        "kind",
+        quoted("consumption"),
+        "consumption",
+        cell(object("resource", text("Coolant"), "resourceAmountPerSecond", cell(amount))));
   }
 
   @NotNull

@@ -116,6 +116,8 @@ final class P4kFaultVerdict {
           "game_item_loadout_port.types",
           "game_item_port.types",
           "game_item_stat.base_value",
+          "game_item_unstated_draw.coolant",
+          "game_item_unstated_draw.power",
           "game_item_weapon_mode.damage_per_pellet",
           "game_item_weapon_mode.damage_per_second",
           "game_item_weapon_mode.details.damagePerPellet",

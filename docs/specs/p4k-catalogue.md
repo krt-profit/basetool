@@ -6123,7 +6123,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
 | Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
 | Pilot control | `game_item_pilot_control` (`V547`) | `configurations.turretHealth` | `pilotControl` |
-| Draw without an amount | `game_item_unstated_draw` (`V609`) | `configurations.resourceComponents` | `unstatedDraw` |
+| Draw without an amount | `game_item_unstated_draw` (`V609`, `V622`) | `configurations.resourceComponents` | `unstatedDraw` |
 | Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
 | Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
@@ -6158,7 +6158,10 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - **Draw without an amount.** An item that draws power or coolant although the catalogue does not
   state how much it draws while online: its `Online` state consumes the resource in a unit or an
   amount the import does not read, or it has no `Online` state and another state consumes it, as an
-  EMP device does. Any other item has no row: it states its draw (REQ-P4K-111) or draws nothing.
+  EMP device does. An item that states each draw (REQ-P4K-111) or draws nothing has a row that says
+  neither, one without a resource component has none. A draw the import cannot read keeps the row as
+  every value here does. An item without a row gets one all the same, unattested: it may draw what
+  cannot be told, and its sum has to say so (REQ-LCALC-004).
 - **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
   slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
   pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
@@ -6196,7 +6199,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
   `weaponActions.actionNodes.kind.value.heatPerShot`; one unreadable cell in a row keeps everything
   that source feeds: the stats (REQ-P4K-030), the facts of its group (REQ-P4K-111) and, for the
   actions, the ammunition and its choice and the charge, all fire modes of the weapon. A state list or
-  the name of a state a resource component cannot give keeps its signature and its output.
+  the name of a state a resource component cannot give keeps its signature, its output and its draws,
+  and so does an unreadable resource or amount for the draws.
 - **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely, which an
   absent, unavailable or empty dataset does not (REQ-P4K-011). It stores changed values, removes the
   row of a listed item that states none, and a complete item kind also removes the rows of items it
@@ -6254,7 +6258,11 @@ other assignment fits, for example:
   row unreported.
 - [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
 - [x] An item without an `Online` state that draws power in another one is marked, and so is one whose
-  online draw cannot be read; one that states its draw or draws nothing has no row.
+  online draw is in a unit the import does not read; one that states its draw or draws nothing has a
+  row that marks neither.
+- [x] A draw the catalogue cannot read keeps the stored row, unattested, and is reported; an item
+  without a row is marked for both resources when its states, the kind of a delta or a resource cannot
+  be read.
 - [x] A second APPLY of unchanged values writes none of the seven tables.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
@@ -6272,7 +6280,7 @@ other assignment fits, for example:
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
 `GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `GameItemUnstatedDraw`,
-`ShipPowerPools`, `WeaponModeDetails`, `P4kReducedWeaponSequences`, `WeaponSequence`, V542–V545, V547, V609 · **Issues:** #4447, #4448, #4449, #4450, #4451
+`ShipPowerPools`, `WeaponModeDetails`, `P4kReducedWeaponSequences`, `WeaponSequence`, V542–V545, V547, V609, V622 · **Issues:** #4447, #4448, #4449, #4450, #4451
 
 ### REQ-P4K-123 — what the catalogue states about a factory part that is no item is stored for the loadouts
 

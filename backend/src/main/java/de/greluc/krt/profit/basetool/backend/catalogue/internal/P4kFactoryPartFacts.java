@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
@@ -112,7 +113,7 @@ final class P4kFactoryPartFacts {
             after(stated.resourceOutput(), stored.output()),
             after(stated.signature(), stored.signature()),
             after(stated.flight(), stored.flight()),
-            after(stated.unstatedDraw(), stored.unstatedDraw()),
+            unstatedDraw(stated.unstatedDraw()),
             after(stated.pilotControl(), stored.pilotControl()));
     return new LoadoutFactoryPartRow(
         guid, true, type, subType, P4kFields.nonNegative(size), values, keeps ? null : origin());
@@ -139,6 +140,21 @@ final class P4kFactoryPartFacts {
       return null;
     }
     return stated.keepsStored() ? kept(storedValue) : stated.value();
+  }
+
+  /**
+   * Reads which draws are unstated; what an unreadable component may draw stands until a stored
+   * value does.
+   *
+   * @param stated what the catalogue states, or {@code null} without a resource component
+   * @return the value of the row
+   */
+  private @Nullable UnstatedDrawValues unstatedDraw(
+      @Nullable P4kComponentValue<UnstatedDrawValues> stated) {
+    if (stated == null || !stated.keepsStored() || stored.unstatedDraw() != null) {
+      return after(stated, stored.unstatedDraw());
+    }
+    return kept(stated.value());
   }
 
   private @NotNull Map<GameItemFact, Double> facts(@Nullable P4kItemFacts facts) {

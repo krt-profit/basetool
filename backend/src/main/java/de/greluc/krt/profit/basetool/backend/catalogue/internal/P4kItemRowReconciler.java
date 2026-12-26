@@ -44,12 +44,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * item and what it does with the rows the catalogue no longer supports. An APPLY writes only while
  * the catalogue lists every item's value ({@link #listsEveryValue}): it adds the row of a listed
  * item with a value, replaces a row that no longer holds its item's value, removes the row of a
- * listed item without a value, keeps the row of one whose value cannot be read, and a complete item
- * kind also removes the rows of items it no longer lists. Removing more than the mass guard allows
- * needs the admin's override (REQ-P4K-012); without it every such row is kept. Any other run keeps
- * the stored rows. An APPLY withdraws the origin of each row it keeps without the catalogue's
- * confirmation (REQ-P4K-085). {@code R} is the row type, keyed by its item's id; {@code V} is the
- * type of the value a row holds.
+ * listed item without a value, keeps the row of one whose value cannot be read or gives it a first
+ * one that is unattested, and a complete item kind also removes the rows of items it no longer
+ * lists. Removing more than the mass guard allows needs the admin's override (REQ-P4K-012); without
+ * it every such row is kept. Any other run keeps the stored rows. An APPLY withdraws the origin of
+ * each row it keeps without the catalogue's confirmation (REQ-P4K-085). {@code R} is the row type,
+ * keyed by its item's id; {@code V} is the type of the value a row holds.
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
@@ -118,7 +118,7 @@ abstract class P4kItemRowReconciler<R, V> {
     for (P4kItemDto item : catalogue.items()) {
       P4kItemReading<V> reading = read(item);
       readings.add(reading);
-      if (reading instanceof P4kItemReading.Unknown<V>(Set<String> fields)) {
+      if (reading instanceof P4kItemReading.Unknown<V>(Set<String> fields, _)) {
         fields.stream()
             .sorted()
             .forEach(field -> context.getReport().unreadable(P4kKind.ITEM, item, field));
@@ -134,7 +134,8 @@ abstract class P4kItemRowReconciler<R, V> {
    * @param removed the items whose row the catalogue no longer supports
    * @param replaced the items whose row no longer holds the value
    * @param written the new rows, those of the replaced ones included
-   * @param unconfirmed the items whose row stays although the catalogue does not state its value
+   * @param unconfirmed the items whose row stays, or is a first one, although the catalogue does
+   *     not state its value
    * @param <R> the row type
    */
   private record Plan<R>(
@@ -195,8 +196,11 @@ abstract class P4kItemRowReconciler<R, V> {
             plan.removed().add(itemId);
           }
         }
-        case P4kItemReading.Unknown<V> _ -> {
-          if (current != null) {
+        case P4kItemReading.Unknown<V>(_, V first) -> {
+          if (current == null && first != null) {
+            plan.written().add(create(itemId, first));
+          }
+          if (current != null || first != null) {
             plan.unconfirmed().add(itemId);
           }
         }

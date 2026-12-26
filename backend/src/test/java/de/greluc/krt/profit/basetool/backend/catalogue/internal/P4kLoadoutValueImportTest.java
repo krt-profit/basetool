@@ -62,6 +62,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -89,6 +90,9 @@ class P4kLoadoutValueImportTest {
 
   /** The dataset that states whether the pilot fires a turret. */
   private static final String TURRETS = "configurations.turretHealth";
+
+  /** The table of the draws without an amount. */
+  private static final String DRAW_TABLE = "game_item_unstated_draw";
 
   /** The dataset that states what a component draws and generates. */
   private static final String RESOURCES = "configurations.resourceComponents";
@@ -213,7 +217,106 @@ class P4kLoadoutValueImportTest {
 
     assertThat(unstatedDraws.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new UnstatedDrawValues(true, false));
-    assertThat(unstatedDraws.findById(itemId(SALVAGE_HEAD))).isEmpty();
+    assertThat(unstatedDraws.findById(itemId(SALVAGE_HEAD)).orElseThrow().getValues())
+        .isEqualTo(new UnstatedDrawValues(false, false));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "states, states",
+    "kind, states.deltas.kind",
+    "resource, states.deltas.consumption.resource"
+  })
+  void anItemWhoseFirstDrawsCannotBeTold_mayDrawBoth_unattested_andTheRunSaysSo(
+      @NotNull String unreadable, @NotNull String path) {
+    ObjectNode root = withoutReadableDraw(unreadable);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+    entityManager.clear();
+
+    assertDraw(new UnstatedDrawValues(true, true), null);
+    assertUnreadDraw(runId, path);
+    List<String> written = rowVersions().get(DRAW_TABLE);
+
+    apply(root);
+
+    assertThat(rowVersions().get(DRAW_TABLE)).isEqualTo(written);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "states, states",
+    "kind, states.deltas.kind",
+    "resource, states.deltas.consumption.resource",
+    "amount, states.deltas.consumption.resourceAmountPerSecond.units"
+  })
+  void anUnreadableDraw_keepsWhatIsStored_unattested_untilTheCatalogueTellsItAgain(
+      @NotNull String unreadable, @NotNull String path) {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(readable, RESOURCES).add(onlineConsumer());
+    apply(readable);
+    entityManager.clear();
+    assertDraw(new UnstatedDrawValues(false, false), P4kValueOrigin.UNENCRYPTED);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(withoutReadableDraw(unreadable)), true).runId();
+    entityManager.clear();
+
+    assertDraw(new UnstatedDrawValues(false, false), null);
+    assertUnreadDraw(runId, path);
+
+    apply(readable);
+    entityManager.clear();
+
+    assertDraw(new UnstatedDrawValues(false, false), P4kValueOrigin.UNENCRYPTED);
+  }
+
+  private void assertDraw(@NotNull UnstatedDrawValues values, @Nullable P4kValueOrigin origin) {
+    GameItemUnstatedDraw stored = unstatedDraws.findById(itemId(CANNON)).orElseThrow();
+    assertThat(stored.getValues()).isEqualTo(values);
+    assertThat(stored.getP4kValueOrigin()).isEqualTo(origin);
+  }
+
+  private void assertUnreadDraw(@NotNull UUID runId, @NotNull String path) {
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> ("unstatedDraw." + path).equals(change.getFieldName()))
+        .singleElement()
+        .satisfies(change -> {
+          assertThat(change.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+          assertThat(change.getGuid()).isEqualTo(CANNON);
+        });
+  }
+
+  /** The cannon with a component that states what it draws while online. */
+  @NotNull
+  private static ObjectNode onlineConsumer() {
+    ObjectNode component = P4kValueRows.idleConsumer(CANNON);
+    ((ObjectNode) component.at("/states/value/0/name")).put("value", "Online");
+    return component;
+  }
+
+  /**
+   * Breaks the draw of the cannon.
+   *
+   * @param part what cannot be read
+   * @return the catalogue
+   */
+  @NotNull
+  private static ObjectNode withoutReadableDraw(@NotNull String part) {
+    ObjectNode component = onlineConsumer();
+    ObjectNode delta = (ObjectNode) component.at("/states/value/0/deltas/value/0");
+    switch (part) {
+      case "states" -> component.put("states", 5);
+      case "kind" -> delta.put("kind", "drain");
+      case "resource" ->
+          ((ObjectNode) delta.at("/consumption/value/resource")).put("value", "Plasma");
+      case "amount" ->
+          ((ObjectNode) delta.at("/consumption/value/resourceAmountPerSecond/value"))
+              .put("units", "much");
+      default -> throw new IllegalArgumentException(part);
+    }
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, RESOURCES).add(component);
+    return root;
   }
 
   @Test
@@ -409,7 +512,7 @@ class P4kLoadoutValueImportTest {
             "game_item_signature",
             "game_item_flight_controller",
             "game_item_pilot_control",
-            "game_item_unstated_draw")) {
+            DRAW_TABLE)) {
       List<?> rows =
           entityManager
               .createNativeQuery(

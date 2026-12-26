@@ -287,16 +287,17 @@ final class P4kReducedLoadoutValues {
    * told apart may draw both.
    *
    * @param row the {@code configurations.resourceComponents} row
-   * @return the resources, no value for a component that states each draw or draws nothing
+   * @return the resources, neither for a component that states each draw or draws nothing, with the
+   *     fields of its draws that cannot be read
    */
   @NotNull
   private static P4kComponentValue<UnstatedDrawValues> unstatedDraw(@NotNull JsonNode row) {
     boolean power = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.POWER);
     boolean coolant = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.COOLANT);
     return new P4kComponentValue<>(
-        power || coolant ? new UnstatedDrawValues(power, coolant) : null,
+        new UnstatedDrawValues(power, coolant),
         P4kReducedCells.origin(row.get(P4kReducedFlowFacts.STATES)),
-        Set.of());
+        P4kReducedFlowFacts.unreadDraws(row));
   }
 
   /**
