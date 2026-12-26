@@ -21,6 +21,7 @@
 
 /** @typedef {ApiDto<'RatingObject'>} RatingObject */
 /** @typedef {ApiDto<'RatingAggregate'>} RatingAggregate */
+/** @typedef {ApiDto<'RatingShare'>} RatingShare */
 /** @typedef {ApiDto<'OwnLatestRating'>} OwnReport */
 /** @typedef {ApiDto<'TerminalChoice'>} TerminalChoice */
 /** @typedef {NonNullable<RatingObject['scale']>} RatingScale */
@@ -105,7 +106,14 @@ export function objectKey({ scale, placeId, terminalId, commodityId, side }) {
 /** The aggregates of one data version beside the member's own newest reports. */
 export class StopRatings {
     /** @param {ApiDto<'StopRatings'>} ratings what the backend shows */
-    constructor({ ratings = [], own = [], reportable = [], rules = [] }) {
+    constructor({
+        ratings = [],
+        own = [],
+        reportable = [],
+        rules = [],
+        minimumMembers = 0,
+        distributionMembers = 0,
+    }) {
         this.aggregates = ratings;
         this.byKey = new Map(ratings.map((rating) => [objectKey(rating.object ?? {}), rating]));
         this.ownByKey = /** @type {Map<string, OwnReport>} */ (new Map());
@@ -115,6 +123,8 @@ export class StopRatings {
         }
         this.reportable = reportable;
         this.rules = rules;
+        this.minimumMembers = minimumMembers;
+        this.distributionMembers = distributionMembers;
     }
 
     /**

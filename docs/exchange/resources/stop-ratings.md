@@ -22,12 +22,15 @@ The retention class is a condition of the approval ([becoming a client](../onboa
 commodities rated there.
 
 - `value` is the mean from 1 to 5, for availability the reliability in percent; newer reports weigh
-  more. `distribution` holds the share of each step.
-- There is a rating only once enough members reported: 3 for `DANGER` and `BUGS`, 2 for
-  `AVAILABILITY`. What is missing, or `null`, has too few reports or none; the answer does not tell
-  which. Show it as "too few reports". The filters of a search leave it out as well.
-- A rating disappears with the next read once fewer members report, for example after somebody
-  deletes a report. Do not keep showing an older one.
+  more. `members` is how many members reported, `ageDays` the age of the newest report.
+- `distribution` holds the share of each step once at least 5 members reported. With 3 or 4 it is
+  `null`: show the value, the members and the age without it.
+- There is a rating only once at least 3 members reported, on every scale. A rating that is missing,
+  or `null`, has too few reports or none; the answer does not tell which. Show it as "too few
+  reports". The filters of a search leave it out as well.
+- A rating, or its `distribution`, disappears with the next read once fewer members report, for
+  example after somebody deletes a report or an administrator resets the reports on an object. Do not
+  keep showing an older one.
 - No answer names who reported.
 
 `GET /exchange/v1/trade-routes/stop-ratings/mine` lists the member's own reports that still count,

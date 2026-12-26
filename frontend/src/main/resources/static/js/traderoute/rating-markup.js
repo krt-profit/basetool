@@ -24,7 +24,7 @@ import { decimal, MILLIS_PER_DAY } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
-/** @import { OwnReport, RatingAggregate, RatingScale } from '/js/traderoute/rating-objects.js' */
+/** @import { OwnReport, RatingAggregate, RatingObject, RatingScale, RatingShare } from '/js/traderoute/rating-objects.js' */
 
 /**
  * The tone of each reported availability in percent.
@@ -113,10 +113,11 @@ export function availabilityText(rating) {
 /**
  * Renders the shares of the values as one bar each.
  *
- * @param {RatingAggregate} rating the aggregate
+ * @param {RatingObject | undefined} object what they rate
+ * @param {RatingShare[]} shares the share of each value
  * @returns {KrtHtml} the bars with the name and the percentage of each value
  */
-export function distribution({ object, distribution: shares = [] }) {
+export function shareBars(object, shares) {
     return krtHtml`<ul class="rating-shares">${shares.map(
         ({ value, percent = 0 }) =>
             krtHtml`<li><span>${stepName(object?.scale, value)}</span><div class="meter" aria-hidden="true"><i class="meter__fill--info" data-krtm-width="${percent}"></i></div><span>${`${decimal(percent)} %`}</span></li>`,
@@ -126,10 +127,11 @@ export function distribution({ object, distribution: shares = [] }) {
 /**
  * Renders the shares of an availability as one stacked bar.
  *
- * @param {RatingAggregate} rating the aggregate
+ * @param {RatingObject | undefined} object what they rate
+ * @param {RatingShare[]} shares the share of each value
  * @returns {KrtHtml} the bar and the shares as text
  */
-export function stackedBar({ object, distribution: shares = [] }) {
+export function stackedBar(object, shares) {
     const texts = shares
         .filter(({ percent = 0 }) => percent > 0)
         .map(({ value, percent = 0 }) => `${stepName(object?.scale, value)} ${decimal(percent)} %`);

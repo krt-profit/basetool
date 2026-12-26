@@ -1321,7 +1321,7 @@ test('a press on a route opens nothing once another route of the result shows', 
 });
 
 /** A combined rating of three members. */
-const rating = (object, value) => ({ object, value, members: 3, ageDays: 1, distribution: [] });
+const rating = (object, value) => ({ object, value, members: 3, ageDays: 1, distribution: null });
 
 /** The reads of the ratings of the stops a and b. */
 const READ_RATINGS = `GET ${RATINGS}?terminalId=a&terminalId=b`;

@@ -141,12 +141,7 @@
               "value": 2,
               "members": 4,
               "ageDays": 2,
-              "distribution": [
-                {
-                  "value": 2,
-                  "percent": 100
-                }
-              ]
+              "distribution": null
             },
             "bugs": null,
             "markers": [],
@@ -201,12 +196,7 @@
               "value": 2,
               "members": 4,
               "ageDays": 2,
-              "distribution": [
-                {
-                  "value": 2,
-                  "percent": 100
-                }
-              ]
+              "distribution": null
             },
             "bugs": null,
             "markers": [],

@@ -88,7 +88,7 @@ const aggregate = (object, value, extra = {}) => ({
     value,
     members: 4,
     ageDays: 2,
-    distribution: [],
+    distribution: null,
     ...extra,
 });
 
@@ -179,15 +179,11 @@ test('an aggregate shows its members and its age in days, a missing one that the
 
 test('the shares of an availability follow each other in one bar', () => {
     const text = String(
-        stackedBar(
-            aggregate(GOLD_A, 60, {
-                distribution: [
-                    { value: 100, percent: 50 },
-                    { value: 50, percent: 20 },
-                    { value: 0, percent: 30 },
-                ],
-            }),
-        ),
+        stackedBar(GOLD_A, [
+            { value: 100, percent: 50 },
+            { value: 50, percent: 20 },
+            { value: 0, percent: 30 },
+        ]),
     );
 
     assert.deepEqual(
@@ -200,6 +196,37 @@ test('the shares of an availability follow each other in one bar', () => {
             ['danger', '30'],
         ],
     );
+});
+
+test('a value without its distribution says from how many members on that is shown', () => {
+    const [place] = placesOf([terminal('a')]);
+    const cards = (distribution) =>
+        String(
+            placeCards(place, {
+                ratings: new StopRatings({
+                    ratings: [DANGER_A, BUGS_A, GOLD_A].map((object) =>
+                        aggregate(object, 3, { distribution }),
+                    ),
+                    reportable: [GOLD_A],
+                    minimumMembers: 3,
+                    distributionMembers: 5,
+                }),
+                choices: choicesOf([terminal('a')]),
+                admin: false,
+            }),
+        );
+    const lines = (text) => text.match(/data-testid="rating-no-shares"/g)?.length ?? 0;
+
+    const without = cards(null);
+    assert.equal(lines(without), 3);
+    assert.match(without, /rating\.noShares(&lt;|<)5\|/);
+    assert.match(without, /rating\.members(&lt;|<)4\|/);
+    assert.doesNotMatch(without, /meter__fill|rating-shares/);
+
+    const spread = cards([{ value: 100, percent: 100 }]);
+    assert.equal(lines(spread), 0);
+    assert.match(spread, /rating-shares/);
+    assert.match(spread, /meter__fill--success/);
 });
 
 test('the own report shows its value with its age in calendar days', () => {

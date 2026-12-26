@@ -19,18 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Leaves an aggregate in an answer only while enough members report on its object, also in a route
- * stored earlier (REQ-TRADE-125).
+ * Leaves an aggregate, and its distribution, in an answer only while enough members report on its
+ * object, also in a route stored earlier (REQ-TRADE-125).
  */
 @Component
 @RequiredArgsConstructor
@@ -39,7 +37,7 @@ public class RatingDisclosure {
   private final RatingReporters reporters;
 
   /**
-   * Takes the aggregates of too few members out of an answer.
+   * Takes out of an answer what too few members stand for.
    *
    * @param answer the answer
    * @param walk how to reach its aggregates
@@ -54,9 +52,9 @@ public class RatingDisclosure {
             answer,
             rating -> {
               rated.add(rating.object());
-              return true;
+              return rating;
             });
-    return rated.isEmpty() ? unchanged : walk.over(answer, reporters.enoughFor(rated));
+    return rated.isEmpty() ? unchanged : walk.over(answer, reporters.cutFor(rated));
   }
 
   /**
@@ -68,13 +66,13 @@ public class RatingDisclosure {
   public interface Walk<T> {
 
     /**
-     * Rebuilds an answer without the aggregates that may not be shown.
+     * Rebuilds an answer with what may be shown of its aggregates.
      *
      * @param answer the answer
-     * @param shown whether an aggregate may be shown; it is asked about each one
+     * @param cut what to leave of an aggregate; it is asked about each one
      * @return the answer
      */
     @NotNull
-    T over(@NotNull T answer, @NotNull Predicate<RatingAggregate> shown);
+    T over(@NotNull T answer, @NotNull RatingCut cut);
   }
 }

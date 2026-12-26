@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,24 +64,20 @@ class ExchangeRatingDisclosureTest {
 
   private ExchangeTradeRouteWorld world;
   private CommittedTradeMarket market;
-  private UUID leaving;
+  private List<UUID> reporters;
 
   @BeforeEach
   void setUp() {
     world = new ExchangeTradeRouteWorld(context, committed);
     market = new CommittedTradeMarket(context, committed);
-    leaving = world.member(Roles.KRT_MEMBER);
-    List<UUID> reporters =
-        List.of(leaving, world.member(Roles.KRT_MEMBER), world.member(Roles.KRT_MEMBER));
+    reporters = Stream.generate(() -> world.member(Roles.KRT_MEMBER)).limit(5).toList();
     for (UUID reporter : reporters) {
       ratings.report(reporter, new StopRatingRequest(RatingObject.danger(market.station), 4));
       ratings.report(reporter, new StopRatingRequest(RatingObject.bugs(market.a), 4));
-      if (!reporter.equals(reporters.getLast())) {
-        ratings.report(
-            reporter,
-            new StopRatingRequest(
-                RatingObject.availability(market.a, market.ore, TradeSide.PURCHASE), 50));
-      }
+      ratings.report(
+          reporter,
+          new StopRatingRequest(
+              RatingObject.availability(market.a, market.ore, TradeSide.PURCHASE), 50));
       jdbc.update(
           "UPDATE trade_route_stop_rating SET reported_at = reported_at - INTERVAL '2 hours'"
               + " WHERE user_id = ?",
@@ -95,7 +92,8 @@ class ExchangeRatingDisclosureTest {
   }
 
   @Test
-  void theAggregatesLeaveEveryAnswerWithTheMemberWhoMadeThemEnough() throws Exception {
+  void theDistributionAndThenTheAggregateLeaveEveryAnswerWithTheMemberWhoMadeThemEnough()
+      throws Exception {
     String job = planned();
     String saved =
         assertAnswers(
@@ -120,19 +118,40 @@ class ExchangeRatingDisclosureTest {
             new Answer("/saved-routes/" + saved, READ, "/route/stops/0"),
             new Answer("/flight", FLY, "/route/stops/0"));
 
+    assertShown(answers, true, true);
+
+    withdraw(reporters.getFirst());
+    assertShown(answers, true, false);
+
+    withdraw(reporters.get(1));
+    assertShown(answers, true, false);
+
+    withdraw(reporters.get(2));
+    assertShown(answers, false, false);
+  }
+
+  private void withdraw(@NotNull UUID reporter) {
+    ratings.own(reporter).forEach(report -> ratings.delete(reporter, report.id()));
+  }
+
+  private void assertShown(@NotNull List<Answer> answers, boolean value, boolean distribution)
+      throws Exception {
     for (Answer answer : answers) {
       JsonNode stop = stopOf(answer);
-      assertThat(RATED).allSatisfy(rating -> assertThat(isShown(stop, rating)).isTrue());
+      assertThat(RATED)
+          .as(answer.path())
+          .allSatisfy(rating -> {
+            assertThat(isShown(stop, rating)).isEqualTo(value);
+            assertThat(isSpread(stop, rating)).isEqualTo(distribution);
+          });
     }
-    assertThat(ratedText()).contains(market.stationName, market.a.toString());
-
-    ratings.own(leaving).forEach(report -> ratings.delete(leaving, report.id()));
-
-    for (Answer answer : answers) {
-      JsonNode stop = stopOf(answer);
-      assertThat(RATED).allSatisfy(rating -> assertThat(isShown(stop, rating)).isFalse());
+    String rated = ratedText();
+    if (value) {
+      assertThat(rated).contains(market.stationName, market.a.toString());
+    } else {
+      assertThat(rated).doesNotContain(market.stationName, market.a.toString());
     }
-    assertThat(ratedText()).doesNotContain(market.stationName, market.a.toString());
+    assertThat(rated.contains("\"percent\"")).isEqualTo(distribution);
   }
 
   @NotNull
@@ -153,6 +172,10 @@ class ExchangeRatingDisclosureTest {
 
   private static boolean isShown(@NotNull JsonNode stop, @NotNull String rating) {
     return stop.findValues(rating).stream().anyMatch(JsonNode::isObject);
+  }
+
+  private static boolean isSpread(@NotNull JsonNode stop, @NotNull String rating) {
+    return stop.findValues(rating).stream().anyMatch(shown -> shown.path("distribution").isArray());
   }
 
   /** Plans one run of ore from A to C. */

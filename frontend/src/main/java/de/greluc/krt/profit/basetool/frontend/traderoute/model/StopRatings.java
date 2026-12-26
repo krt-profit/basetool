@@ -32,6 +32,9 @@ import java.util.List;
  * @param reportable the commodity sides the asked terminals trade, whose availability can be
  *     reported
  * @param rules how the reports of each scale count
+ * @param minimumMembers from how many members on there is an aggregate, shown or used by a
+ *     threshold
+ * @param distributionMembers from how many members on an aggregate has a distribution
  */
 @DtoMirror
 public record StopRatings(
@@ -39,4 +42,6 @@ public record StopRatings(
     List<OwnLatestRating> own,
     List<RatingAggregate> ratings,
     List<RatingObject> reportable,
-    List<RatingRule> rules) {}
+    List<RatingRule> rules,
+    int minimumMembers,
+    int distributionMembers) {}

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
@@ -33,19 +34,21 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidates
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /** Which aggregates an answer keeps (REQ-TRADE-125). */
 class RatingDisclosureTest {
 
-  private static final RatingDisclosure NOTHING = new RatingDisclosure(_ -> _ -> false);
-  private static final RatingDisclosure EVERYTHING = new RatingDisclosure(_ -> _ -> true);
+  private static final RatingDisclosure NOTHING = new RatingDisclosure(_ -> _ -> null);
+  private static final RatingDisclosure EVERYTHING = new RatingDisclosure(_ -> rating -> rating);
 
   private final TradeRoute route = violated(new RandomRoutes().route());
 
@@ -66,9 +69,26 @@ class RatingDisclosureTest {
   }
 
   @Test
+  void aRouteKeepsAValueAndItsViolationWithoutTheDistribution() {
+    RatingDisclosure valuesOnly =
+        new RatingDisclosure(_ -> rating -> rating.withDistribution(null));
+
+    TradeRoute shown = valuesOnly.of(route, RatedAnswers::route);
+
+    assertThat(ratingsOf(shown))
+        .isNotEmpty()
+        .isEqualTo(ratingsOf(route).stream().map(rating -> rating.withDistribution(null)).toList());
+    assertThat(shown.stops())
+        .allSatisfy(stop ->
+            assertThat(stop.violations()).contains(StopViolation.DANGER, StopViolation.BUGS));
+    assertThat(shown.withStops(route.stops())).isEqualTo(route);
+  }
+
+  @Test
   void eachAggregateIsJudgedByItself() {
     RatingObject kept = Objects.requireNonNull(route.stops().getFirst().danger()).object();
-    RatingDisclosure one = new RatingDisclosure(_ -> rating -> rating.object().equals(kept));
+    RatingDisclosure one =
+        new RatingDisclosure(_ -> rating -> rating.object().equals(kept) ? rating : null);
 
     TradeRouteStop first = one.of(route, RatedAnswers::route).stops().getFirst();
 
@@ -107,6 +127,16 @@ class RatingDisclosureTest {
     RouteJob waiting = job(null);
 
     assertThat(NOTHING.of(waiting, RatedAnswers::job)).isSameAs(waiting);
+  }
+
+  private static List<RatingAggregate> ratingsOf(TradeRoute rated) {
+    return rated.stops().stream()
+        .flatMap(stop ->
+            Stream.concat(
+                Stream.of(stop.danger(), stop.bugs()),
+                stop.trades().stream().map(TradeRouteTrade::availability)))
+        .filter(Objects::nonNull)
+        .toList();
   }
 
   private static void holdsNoRating(TradeRouteStop stop) {

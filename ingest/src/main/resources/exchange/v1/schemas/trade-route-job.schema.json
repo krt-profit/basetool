@@ -654,7 +654,7 @@
         },
         "members": {
           "type": "integer",
-          "minimum": 2,
+          "minimum": 3,
           "description": "How many members rated."
         },
         "ageDays": {
@@ -663,7 +663,10 @@
           "description": "The age of the newest rating in days."
         },
         "distribution": {
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "maxItems": 10,
           "items": {
             "type": "object",
@@ -685,7 +688,7 @@
               "percent"
             ]
           },
-          "description": "How the ratings spread."
+          "description": "How the ratings spread; null while fewer than five members rated."
         }
       },
       "required": [

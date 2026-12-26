@@ -207,7 +207,7 @@ class ChannelFlights implements MemberFlights {
         new RouteContent(flight.request(), flight.ships(), flight.route(), flight.dataVersion());
     return new FlightView(
         disclosure.of(
-            flight, (whole, shown) -> whole.withRoute(RatedAnswers.route(whole.route(), shown))),
+            flight, (whole, cut) -> whole.withRoute(RatedAnswers.route(whole.route(), cut))),
         isCounting(content, memberId));
   }
 
@@ -215,9 +215,9 @@ class ChannelFlights implements MemberFlights {
   private List<FlightHistoryDetail> shown(@NotNull List<FlightHistoryDetail> ended) {
     return disclosure.of(
         ended,
-        (flights, shown) ->
+        (flights, cut) ->
             flights.stream()
-                .map(flight -> flight.withRoute(RatedAnswers.route(flight.route(), shown)))
+                .map(flight -> flight.withRoute(RatedAnswers.route(flight.route(), cut)))
                 .toList());
   }
 

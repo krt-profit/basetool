@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingShare;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
@@ -81,9 +82,11 @@ class StopRatingServiceTest {
   private static final TradeRouteProperties PROPERTIES =
       BoundProperties.defaults(TradeRouteProperties.class);
 
-  /** Two bug reports make an aggregate. */
+  /** Two members make an aggregate. */
   private static final TradeRouteProperties TWO_ARE_ENOUGH =
-      BoundProperties.bind(TradeRouteProperties.class, "ratings.min-members.bugs", 2);
+      BoundProperties.bind(TradeRouteProperties.class, "ratings.min-members.value", 2);
+
+  private static final List<RatingShare> SHARES = List.of(new RatingShare(1, BigDecimal.TEN));
 
   @Autowired private StopRatingRepository reports;
   @Autowired private StopRatingNames names;
@@ -125,6 +128,8 @@ class StopRatingServiceTest {
   private UUID member;
   private UUID other;
   private UUID third;
+  private UUID fourth;
+  private UUID fifth;
 
   @BeforeEach
   void seed() {
@@ -132,6 +137,8 @@ class StopRatingServiceTest {
     member = accounts.member("one").getId();
     other = accounts.member("two").getId();
     third = accounts.member("three").getId();
+    fourth = accounts.member("four").getId();
+    fifth = accounts.member("five").getId();
     settings.putSettingValue("traderoutes.enabled", "true");
     jdbc.update("INSERT INTO terminal (id, name) VALUES (?, ?)", terminal, DESK);
     jdbc.update(
@@ -306,26 +313,46 @@ class StopRatingServiceTest {
       at("2954-06-01T00:00:00Z").report(reporter, new StopRatingRequest(stock, 0));
     }
 
-    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isFalse();
-    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 2)).isTrue();
-    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 1))
-        .as("an aggregate that stands for one member alone")
-        .isFalse();
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isNull();
+    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 3)).isNull();
 
     at("2954-06-15T12:00:00Z").report(third, new StopRatingRequest(bugs, 1));
-    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isTrue();
-    assertThat(shownAt("2954-09-29T23:59:59Z", bugs, 3)).isTrue();
-    assertThat(shownAt("2954-09-30T00:00:01Z", bugs, 3)).as("two reports ended by age").isFalse();
+    at("2954-06-12T00:00:00Z").report(third, new StopRatingRequest(stock, 0));
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isNotNull();
+    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 3)).isNotNull();
+    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 2))
+        .as("an aggregate that stands for two members")
+        .isNull();
+    assertThat(shownAt("2954-09-29T23:59:59Z", bugs, 3)).isNotNull();
+    assertThat(shownAt("2954-09-30T00:00:01Z", bugs, 3)).as("two reports ended by age").isNull();
 
     patch("2954-06-14T00:00:00Z");
-    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isFalse();
-    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 2)).isFalse();
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isNull();
+    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 3)).isNull();
   }
 
-  private boolean shownAt(String time, RatingObject object, int members) {
+  @Test
+  void aDistributionIsShownOnlyWhileFiveMembersCountAndStandBehindIt() {
+    for (UUID reporter : List.of(member, other, third, fourth, fifth)) {
+      at("2954-06-15T11:00:00Z").report(reporter, new StopRatingRequest(bugs, 4));
+    }
+
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 5))
+        .isEqualTo(new RatingAggregate(bugs, BigDecimal.ONE, 5, 0, SHARES));
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 4))
+        .as("an aggregate that stands for four members")
+        .isEqualTo(new RatingAggregate(bugs, BigDecimal.ONE, 4, 0, null));
+
+    StopRatingService service = at("2954-06-15T13:00:00Z");
+    service.delete(fifth, service.own(fifth).getFirst().id());
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 5))
+        .isEqualTo(new RatingAggregate(bugs, BigDecimal.ONE, 5, 0, null));
+  }
+
+  private RatingAggregate shownAt(String time, RatingObject object, int members) {
     return new StoredRatingReporters(reports, patches, PROPERTIES, clock(Instant.parse(time)))
-        .enoughFor(Set.of(object))
-        .test(new RatingAggregate(object, BigDecimal.ONE, members, 0, List.of()));
+        .cutFor(Set.of(object))
+        .of(new RatingAggregate(object, BigDecimal.ONE, members, 0, SHARES));
   }
 
   @Test
@@ -383,24 +410,30 @@ class StopRatingServiceTest {
   }
 
   @Test
-  void theRulesOfEachScaleAreShown() {
-    assertThat(at(NOW.toString()).show(member, Set.of()).rules())
+  void theRulesOfEachScaleAreShownWithTheMembersAValueAndADistributionTake() {
+    StopRatings shown = at(NOW.toString()).show(member, Set.of());
+
+    assertThat(shown.rules())
         .containsExactly(
-            new RatingRule(RatingScale.DANGER, 14 * 24, 3),
-            new RatingRule(RatingScale.BUGS, 30 * 24, 3),
-            new RatingRule(RatingScale.AVAILABILITY, 7 * 24, 2));
+            new RatingRule(RatingScale.DANGER, 14 * 24),
+            new RatingRule(RatingScale.BUGS, 30 * 24),
+            new RatingRule(RatingScale.AVAILABILITY, 7 * 24));
+    assertThat(shown.minimumMembers()).isEqualTo(3);
+    assertThat(shown.distributionMembers()).isEqualTo(5);
   }
 
   @Test
   void aResetRemovesTheReportsOfOneObjectAndIsAudited() {
     RatingObject stock = RatingObject.availability(terminal, ore, TradeSide.PURCHASE);
-    at(NOW.toString()).report(member, new StopRatingRequest(bugs, 4));
-    at(NOW.toString()).report(other, new StopRatingRequest(bugs, 5));
+    at("2954-06-14T12:00:00Z").report(member, new StopRatingRequest(bugs, 4));
+    for (UUID reporter : List.of(member, other, third)) {
+      at(NOW.toString()).report(reporter, new StopRatingRequest(bugs, 5));
+    }
     at(NOW.toString()).report(member, new StopRatingRequest(stock, 0));
 
-    assertThat(reset.reset(RatingObject.availability(terminal, ore, TradeSide.SALE))).isZero();
+    assertThat(reset.reset(RatingObject.availability(terminal, ore, TradeSide.SALE))).isNull();
     assertThat(eventsOf(TradeRouteAuditEventType.STOP_RATINGS_RESET)).isEmpty();
-    assertThat(reset.reset(bugs)).isEqualTo(2);
+    assertThat(reset.reset(bugs)).isEqualTo(4);
 
     assertThat(valuesOf(member)).containsExactly(0);
     assertThat(eventsOf(TradeRouteAuditEventType.STOP_RATINGS_RESET))
@@ -408,9 +441,27 @@ class StopRatingServiceTest {
         .satisfies(event -> {
           assertThat(event.getSubjectLabel()).isEqualTo(DESK);
           assertThat(event.getDetails())
-              .contains("scale=BUGS", "objectKind=TERMINAL", "removed=2", terminal.toString())
+              .contains("scale=BUGS", "objectKind=TERMINAL", "removed=4", terminal.toString())
               .doesNotContain(member.toString(), other.toString());
         });
+  }
+
+  @Test
+  void aResetNamesNoNumberWhenFewerMembersHadReportedThanAnAggregateTakes() {
+    for (String time : List.of("2954-06-13T12:00:00Z", "2954-06-14T12:00:00Z", NOW.toString())) {
+      at(time).report(member, new StopRatingRequest(bugs, 4));
+      at(time).report(other, new StopRatingRequest(bugs, 5));
+    }
+
+    assertThat(reset.reset(bugs)).isNull();
+
+    assertThat(valuesOf(member)).isEmpty();
+    assertThat(valuesOf(other)).isEmpty();
+    assertThat(eventsOf(TradeRouteAuditEventType.STOP_RATINGS_RESET))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getDetails())
+                .isEqualTo("scale=BUGS objectKind=TERMINAL terminalId=" + terminal));
   }
 
   @Test
@@ -423,7 +474,7 @@ class StopRatingServiceTest {
             new StopRatingRequest(RatingObject.availability(terminal, ore, TradeSide.PURCHASE), 0));
     TradeRouteLiveSync told = mock(TradeRouteLiveSync.class);
 
-    assertThat(new StopRatingReset(reports, names, recorder, told).reset(bugs)).isEqualTo(2);
+    new StopRatingReset(reports, names, recorder, told, PROPERTIES).reset(bugs);
 
     verify(told).reportsChanged(member);
     verifyNoMoreInteractions(told);

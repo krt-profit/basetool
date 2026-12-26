@@ -29,7 +29,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -94,7 +93,7 @@ class TerminalRulesTest {
 
   private static RouteRatings ratings(RatingObject object, String value) {
     return new RouteRatings(
-        Stream.of(new RatingAggregate(object, new BigDecimal(value), 3, 0, List.of()))
+        Stream.of(new RatingAggregate(object, new BigDecimal(value), 3, 0, null))
             .collect(Collectors.toMap(RatingAggregate::object, Function.identity())));
   }
 

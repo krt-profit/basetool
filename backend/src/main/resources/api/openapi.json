@@ -103326,7 +103326,7 @@
     },
     "/api/v1/trade-routes/ratings/reset" : {
       "post" : {
-        "description" : "Admins only. The aggregate is gone with the next read.",
+        "description" : "Admins only. The aggregate is gone with the next read. The answer names the number of reports only when enough members for an aggregate had made them.",
         "operationId" : "resetStopRatings",
         "requestBody" : {
           "content" : {
@@ -103347,7 +103347,7 @@
                 }
               }
             },
-            "description" : "How many reports were removed."
+            "description" : "The reports are removed."
           },
           "400" : {
             "content" : {
@@ -131412,6 +131412,7 @@
           },
           "distribution" : {
             "type" : "array",
+            "description" : "The share of each value, or null while too few members report to show it.",
             "items" : {
               "$ref" : "#/components/schemas/RatingShare"
             }
@@ -131475,10 +131476,6 @@
           "halfLifeHours" : {
             "type" : "integer",
             "format" : "int64"
-          },
-          "minimumMembers" : {
-            "type" : "integer",
-            "format" : "int32"
           },
           "scale" : {
             "type" : "string",
@@ -136465,7 +136462,8 @@
         "properties" : {
           "removed" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "How many reports were removed, or null when too few members had reported, or none."
           }
         }
       },
@@ -136474,6 +136472,14 @@
         "properties" : {
           "dataVersion" : {
             "type" : "string"
+          },
+          "distributionMembers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minimumMembers" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "own" : {
             "type" : "array",
