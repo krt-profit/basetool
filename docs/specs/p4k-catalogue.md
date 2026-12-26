@@ -1238,8 +1238,9 @@ assign) is neither counted nor logged again, so the report and the open list agr
 - a personal-blueprint row that resolves to no produced-item GUID or to several (REQ-P4K-029);
 - a pledge-dataset entry that finds several rows, a row holding a playable ship's GUID or a retired
   row, or that cannot create its type (REQ-P4K-087); such a case is resolved as keep only;
-- a starmap object an offered storage place sits on whose player storage the game no longer
-  offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object;
+- a starmap object of an offered storage place that left the game, or at which the game no longer
+  offers player storage (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the
+  object;
 - a correction whose value the export now carries, whose raw value changed or whose path reaches
   nothing (REQ-P4K-094), resolved as keep or lift (REQ-P4K-095);
 - a curator's correction whose value differs from scmdb's on the same address, resolved as keep or
@@ -3481,22 +3482,30 @@ the open proposals.
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 2 · **Issues:** #4020
 
-### REQ-P4K-088 — a storage place whose player storage the game no longer offers becomes a review case
+### REQ-P4K-088 — a storage place without its object or without player storage becomes a review case
 
-An APPLY that states the registrations completely (REQ-P4K-083) checks every offered storage
-place that is not hidden against the starmap object it shares its id with (REQ-P4K-115). That object
-no longer offers player storage when a complete starmap catalogue does not list it, when it has
-neither a registration of its own nor a redirect to a known object, or when its own registration
-is hidden from players (`visibleToPlayer` `false`) or holds impounded goods (`impoundLocation`
-`true`). Such an object opens one review case `STORAGE_REGISTRATION_GONE` of kind
-`STARMAP_OBJECT` (REQ-P4K-016) with the object's GUID and row; the report names it by the curated
-name of its place. A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new
-game data, and one whose link case that requirement opens gets no second case. When an admin closed
-that link case before, the run opens this one, so a place never loses its object unseen. Every run closes the
+Every APPLY checks each offered storage place that is not hidden against the starmap object it shares
+its id with (REQ-P4K-115). Two findings each open one review case of kind `STARMAP_OBJECT`
+(REQ-P4K-016) with the object's GUID and row; the report names it by the curated name of its place:
+
+- **The object left the game** (`STORAGE_PLACE_OBJECT_GONE`): a complete starmap catalogue does not
+  list it.
+- **The object offers no player storage** (`STORAGE_REGISTRATION_GONE`): the catalogue lists it and
+  states the registrations completely (REQ-P4K-083), and it has neither a registration of its own nor a
+  redirect to a known object, or its own registration is hidden from players (`visibleToPlayer`
+  `false`) or holds impounded goods (`impoundLocation` `true`).
+
+They are separate facts, so an admin's answer to one never closes or hides the other: a place kept
+without player storage opens a case when its object leaves the game. An object has one open case of the
+two at most, the one of its present state.
+
+A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new game data, and one
+whose link case that requirement opens gets no second case. When an admin closed that link case before,
+the run opens the case of the lost object, so a place never loses its object unseen. Every run closes the
 case of an object no offered place sits on, whatever its catalogue states. With a place on the object a
-run closes the case once the storage is back, and reopens a case it closed; a run
-that does not state the registrations checks only the objects a complete starmap catalogue no longer
-lists, and a partial starmap catalogue settles only the objects it lists. A registration or redirect the
+run closes the case once the object or the storage is back, and reopens a case it closed; a run
+that does not state the registrations checks only which objects are in the game, and a partial starmap
+catalogue settles only the objects it lists. A registration or redirect the
 catalogue states and cannot give (REQ-P4K-003) is no missing one: it opens no case and, unless the other
 one offers storage, settles none. The import never deletes
 or hides a place.
@@ -3507,7 +3516,7 @@ the object instead of hiding the object. The place a hide hides records
 `CATALOGUE_LOCATION_UPDATED`, the review event `CATALOGUE_P4K_REVIEW_HIDDEN` carries
 `placesHidden`, and the catalogue event evicts the location caches of backend and frontend
 (REQ-DATA-011). The review workspace offers no proposal for the case and shows the object's starmap
-path. V494 adds the reason to `p4k_review_case`; the open cases count in
+path. V494 and V565 add the reasons to `p4k_review_case`; the open cases count in
 `basetool_p4k_review_cases_open{kind="STARMAP_OBJECT"}`.
 
 **Acceptance**
@@ -3523,6 +3532,11 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
   open one open.
 - [x] A registration or a redirect the catalogue cannot read opens no case and leaves an open one open,
   unless no offered place sits on the object any more.
+- [x] An object that leaves the game opens its case also when an admin kept the place without player
+  storage before; an admin who keeps that one too is not asked again.
+- [x] An object that leaves the game, returns without player storage and leaves again has one open case
+  each time, the one of its present state; one that returns in a catalogue without the registrations has
+  none.
 - [x] Hide hides the places, not the object, and audits the case and each place; keep leaves them
   offered, and the next APPLY does not reopen the case.
 - [x] The workspace shows the object's starmap path, offers no proposal and asks for a decision.
@@ -3906,7 +3920,7 @@ to the next run and an admin decides about every such place. The first APPLY of 
 GUIDs therefore needs the "apply marking anyway" box (REQ-P4K-012).
 
 When a row matches any object by the steps of REQ-P4K-035, the case is `STARMAP_LINK_PROTECTED` of the
-first such row, the city before the space station; without a match it is `STORAGE_REGISTRATION_GONE`
+first such row, the city before the space station; without a match it is `STORAGE_PLACE_OBJECT_GONE`
 (REQ-P4K-088). When the newest APPLY that compared the whole starmap did not list the place's object,
 marked as gone or not, the case asks for a check, also when one object fits exactly. It offers up to 20
 objects: the exact matches below the row's nearest parent first, then what the row matches by another

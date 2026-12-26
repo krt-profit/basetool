@@ -4820,7 +4820,7 @@ alerts never carry `source="P4K"`.
   `changed` rows count the starmap objects, its `unmatched` rows the UEX location rows the run left
   unlinked, and `basetool_p4k_review_cases_open` its open link reviews
   ([ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md)) and its
-  storage places whose player storage the game no longer offers (REQ-P4K-088). The shop
+  storage places whose object left the game or no longer offers player storage (REQ-P4K-088). The shop
   kind is `kind="SHOP"`: its `matched`, `added` and `changed` rows count the shops, its `unmatched`
   rows the shops the run left without a UEX terminal, and `basetool_p4k_review_cases_open` their
   open link reviews

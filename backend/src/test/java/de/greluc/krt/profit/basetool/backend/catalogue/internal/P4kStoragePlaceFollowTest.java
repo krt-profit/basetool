@@ -504,13 +504,7 @@ class P4kStoragePlaceFollowTest {
       P4kReviewResolution resolution) {
     UUID placeId = placeOnCity();
     runs.apply(tree(lorville(OLD), lorville(TWIN)), false);
-    P4kReviewCase closed = cases().getFirst();
-    assertThat(closed.getReason()).isEqualTo(P4kReviewReason.STARMAP_LINK_PROTECTED);
-    closed.setStatus(P4kReviewStatus.REVIEWED);
-    closed.setResolution(resolution);
-    closed.setResolvedBy(P4kImportRuns.ADMIN);
-    closed.setResolvedAt(Instant.now());
-    caseRepository.saveAndFlush(closed);
+    close(P4kReviewReason.STARMAP_LINK_PROTECTED, resolution);
 
     runs.apply(tree(lorville(TWIN)), false);
 
@@ -518,7 +512,7 @@ class P4kStoragePlaceFollowTest {
     assertThat(cases())
         .singleElement()
         .satisfies(c -> {
-          assertThat(c.getReason()).isEqualTo(P4kReviewReason.STORAGE_REGISTRATION_GONE);
+          assertThat(c.getReason()).isEqualTo(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE);
           assertThat(c.getRowId()).isEqualTo(placeId);
         });
   }
@@ -830,10 +824,52 @@ class P4kStoragePlaceFollowTest {
     assertThat(cases())
         .singleElement()
         .satisfies(c -> {
-          assertThat(c.getReason()).isEqualTo(P4kReviewReason.STORAGE_REGISTRATION_GONE);
+          assertThat(c.getReason()).isEqualTo(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE);
           assertThat(c.getGuid()).isEqualTo(OLD);
           assertThat(c.getRowId()).isEqualTo(placeId);
         });
+  }
+
+  @Test
+  void theLossOfAPlacesObject_opensACase_alsoWhenAnAdminKeptThePlaceWithoutPlayerStorage() {
+    UUID placeId = placeOnCity();
+    runs.apply(P4kTestCatalogues.bytes(nodes(lorville(OLD))), false);
+    close(P4kReviewReason.STORAGE_REGISTRATION_GONE, P4kReviewResolution.KEEP);
+
+    runs.apply(tree(), false);
+
+    assertThat(cases())
+        .singleElement()
+        .satisfies(c -> {
+          assertThat(c.getReason()).isEqualTo(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE);
+          assertThat(c.getGuid()).isEqualTo(OLD);
+          assertThat(c.getRowId()).isEqualTo(placeId);
+        });
+
+    close(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE, P4kReviewResolution.KEEP);
+    runs.apply(tree(), false);
+
+    assertThat(cases()).as("a kept case is never reopened").isEmpty();
+  }
+
+  @Test
+  void aPlacesObject_hasTheCaseOfItsPresentStateOnly() {
+    placeOnCity();
+    byte[] withoutPlayerStorage = P4kTestCatalogues.bytes(nodes(lorville(OLD)));
+
+    runs.apply(tree(), false);
+    assertThat(openReasons()).containsExactly(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE);
+
+    runs.apply(withoutPlayerStorage, false);
+    assertThat(openReasons()).containsExactly(P4kReviewReason.STORAGE_REGISTRATION_GONE);
+
+    runs.apply(P4kTestCatalogues.bytes(nodes()), false);
+    assertThat(openReasons()).containsExactly(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE);
+
+    runs.apply(tree(lorville(OLD)), false);
+    assertThat(openReasons())
+        .as("a catalogue that does not state the registrations still lists the object")
+        .isEmpty();
   }
 
   @Test
@@ -900,7 +936,7 @@ class P4kStoragePlaceFollowTest {
     assertThat(cases())
         .singleElement()
         .extracting(P4kReviewCase::getReason)
-        .isEqualTo(P4kReviewReason.STORAGE_REGISTRATION_GONE);
+        .isEqualTo(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE);
   }
 
   @Test
@@ -993,7 +1029,7 @@ class P4kStoragePlaceFollowTest {
     assertThat(cases())
         .singleElement()
         .extracting(P4kReviewCase::getReason)
-        .isEqualTo(P4kReviewReason.STORAGE_REGISTRATION_GONE);
+        .isEqualTo(P4kReviewReason.STORAGE_PLACE_OBJECT_GONE);
   }
 
   @Test
@@ -1300,11 +1336,38 @@ class P4kStoragePlaceFollowTest {
             List.of(
                 P4kReviewReason.STARMAP_LINK_PROTECTED,
                 P4kReviewReason.STARMAP_LINK_AMBIGUOUS,
-                P4kReviewReason.STORAGE_REGISTRATION_GONE))
+                P4kReviewReason.STORAGE_REGISTRATION_GONE,
+                P4kReviewReason.STORAGE_PLACE_OBJECT_GONE))
         .stream()
         .filter(c -> c.getStatus() == P4kReviewStatus.OPEN)
         .filter(c -> caseGuids.contains(c.getGuid()))
         .toList();
+  }
+
+  /**
+   * Lists the reasons of the open review cases about the test's place.
+   *
+   * @return the reasons
+   */
+  @NotNull
+  private List<P4kReviewReason> openReasons() {
+    return cases().stream().map(P4kReviewCase::getReason).toList();
+  }
+
+  /**
+   * Closes the only open case about the test's place as an admin does.
+   *
+   * @param reason the reason the case must have
+   * @param resolution the admin's decision
+   */
+  private void close(@NotNull P4kReviewReason reason, @NotNull P4kReviewResolution resolution) {
+    P4kReviewCase open = cases().getFirst();
+    assertThat(open.getReason()).isEqualTo(reason);
+    open.setStatus(P4kReviewStatus.REVIEWED);
+    open.setResolution(resolution);
+    open.setResolvedBy(P4kImportRuns.ADMIN);
+    open.setResolvedAt(Instant.now());
+    caseRepository.saveAndFlush(open);
   }
 
   /**
