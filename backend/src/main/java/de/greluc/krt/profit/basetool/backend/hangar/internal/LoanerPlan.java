@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -64,6 +66,21 @@ record LoanerPlan(
    */
   boolean isEmpty() {
     return added.isEmpty() && removed.isEmpty();
+  }
+
+  /**
+   * Lists the stored loaner rows the plan writes: those it removes and those it keeps with other
+   * granting types.
+   *
+   * @return their ids, each once
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> writtenRows() {
+    return Stream.concat(
+            removed.stream().map(EndedLoaner::shipId),
+            regranted.stream().map(RegrantedLoaner::shipId))
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**

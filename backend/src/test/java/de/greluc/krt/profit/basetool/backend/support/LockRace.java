@@ -280,6 +280,29 @@ public final class LockRace implements AutoCloseable {
     return future.get(STEP_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
   }
 
+  /**
+   * Makes a random id PostgreSQL sorts before every {@link #highId()}, while Java, which compares
+   * ids as signed numbers, sorts it after them.
+   *
+   * @return the id, its first hexadecimal digit from 0 to 7
+   */
+  public static @NotNull UUID lowId() {
+    UUID random = UUID.randomUUID();
+    return new UUID(
+        random.getMostSignificantBits() & Long.MAX_VALUE, random.getLeastSignificantBits());
+  }
+
+  /**
+   * Makes a random id PostgreSQL sorts after every {@link #lowId()}.
+   *
+   * @return the id, its first hexadecimal digit from 8 to f
+   */
+  public static @NotNull UUID highId() {
+    UUID random = UUID.randomUUID();
+    return new UUID(
+        random.getMostSignificantBits() | Long.MIN_VALUE, random.getLeastSignificantBits());
+  }
+
   @Override
   public void close() {
     workers.shutdownNow();

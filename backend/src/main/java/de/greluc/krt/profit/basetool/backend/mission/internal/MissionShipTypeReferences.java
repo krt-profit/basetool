@@ -135,12 +135,12 @@ public class MissionShipTypeReferences
         entityManager
             .createQuery(
                 "SELECT DISTINCT t.id FROM MissionTemplate t JOIN t.units u"
-                    + " WHERE u.shipTypeId = :id",
+                    + " WHERE u.shipTypeId = :id ORDER BY t.id",
                 UUID.class)
             .setParameter("id", retiredId)
             .getResultList();
     int changed = 0;
-    for (UUID id : ids.stream().sorted().toList()) {
+    for (UUID id : ids) {
       MissionTemplate template = templates.lock(id).orElse(null);
       if (template != null && template.reassignShipType(retiredId, survivorId)) {
         UUID owner = template.getOwningOrgUnit().getId();

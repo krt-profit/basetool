@@ -231,6 +231,26 @@ class MissionLoadoutChoiceRaceTest {
   }
 
   @Test
+  void anAssignmentOfALoanerAndTheDeletionOfAnotherShipThatRewritesIt_doNotDeadlock()
+      throws Exception {
+    ShipType granting = hangar.shipType("Kraken", false);
+    ShipType loanerType = hangar.shipType("Polaris", true);
+    hangar.ship(member, granting);
+    UUID loaner = hangar.ship(member, loanerType, HangarFixtures.LOANER).getId();
+    HangarFixtures.grantLoaner(jdbc, granting.getId(), loanerType.getId());
+
+    race.whileShipIsAwaited(
+        loaner,
+        manager(),
+        () -> assign(loaner, null),
+        member(),
+        () -> hangarService.deleteShip(owner, chosenShip));
+
+    assertThat(ships(owner)).contains(loaner, otherShip).doesNotContain(chosenShip);
+    assertThat(shipOfTheUnit()).isEqualTo(loaner);
+  }
+
+  @Test
   void anAssignmentByTheOwnerAndTheMergeOfTheirAccount_doNotDeadlock() throws Exception {
     race.whileShipIsAwaited(
         otherShip,

@@ -62,8 +62,8 @@ class MemberLoaners {
   }
 
   /**
-   * Lists the loaners {@link #settle} would end once one of the member's ships is gone, so a
-   * deletion locks them together with the ship; the caller took {@link #lock(UUID)}.
+   * Lists the loaners {@link #settle} would end or rewrite once one of the member's ships is gone,
+   * so a deletion locks them together with the ship; the caller took {@link #lock(UUID)}.
    *
    * @param member the member whose ship goes
    * @param leaving the ship that goes
@@ -71,8 +71,8 @@ class MemberLoaners {
    */
   @NotNull
   @Unmodifiable
-  Set<UUID> endingWithout(@NotNull UUID member, @NotNull UUID leaving) {
-    return holdings.endingWithout(List.of(member), Set.of(leaving));
+  Set<UUID> writtenWithout(@NotNull UUID member, @NotNull UUID leaving) {
+    return holdings.writtenWithout(member, leaving);
   }
 
   /**

@@ -96,14 +96,15 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
    * Lists the members' loaner rows.
    *
    * @param owners the members, not empty
-   * @return one row per loaner
+   * @return one row per loaner, by row id
    */
   @Query(
       "SELECT new"
           + " de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository$LoanerRow("
           + "s.id, s.owner.id, s.shipType.id, s.loanerGrantingTypes) FROM Ship s"
           + " WHERE s.owner.id IN :owners AND s.origin ="
-          + LOANER)
+          + LOANER
+          + "ORDER BY s.id")
   List<LoanerRow> findLoanerRows(@Param("owners") Collection<UUID> owners);
 
   /**

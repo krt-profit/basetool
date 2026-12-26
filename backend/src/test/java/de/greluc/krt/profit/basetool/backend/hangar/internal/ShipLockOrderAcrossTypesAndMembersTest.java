@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -136,4 +137,74 @@ class ShipLockOrderAcrossTypesAndMembersTest {
 
     assertThat(ended.byMember()).containsOnlyKeys(first, second);
   }
+
+  @Test
+  void rewritingTwoKeptLoanersAndAWriterOfBoth_doNotDeadlock() throws Exception {
+    Loaners loaners = loanersOnBothSides();
+    HangarFixtures.grantLoaner(jdbc, loaners.granting(), loaners.lowType());
+    HangarFixtures.grantLoaner(jdbc, loaners.granting(), loaners.highType());
+
+    reconcileBesideAWriterOf(loaners);
+
+    assertThat(grantingTypes(loaners.low())).contains(loaners.granting().toString());
+    assertThat(grantingTypes(loaners.high())).contains(loaners.granting().toString());
+  }
+
+  @Test
+  void rewritingAKeptLoanerAndEndingAnotherBesideAWriterOfBoth_doNotDeadlock() throws Exception {
+    Loaners loaners = loanersOnBothSides();
+    HangarFixtures.grantLoaner(jdbc, loaners.granting(), loaners.highType());
+
+    reconcileBesideAWriterOf(loaners);
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM ship WHERE origin = 'LOANER' AND owner_id = ?",
+                UUID.class,
+                loaners.owner()))
+        .containsExactly(loaners.high());
+    assertThat(grantingTypes(loaners.high())).contains(loaners.granting().toString());
+  }
+
+  /**
+   * Seeds a member with a concept ship and two loaners that store no granting type yet, the ids of
+   * which PostgreSQL and Java order the other way round.
+   */
+  private Loaners loanersOnBothSides() {
+    User member = hangar.user("owner");
+    ShipType granting = hangar.shipType("Kraken", false);
+    ShipType lowType = hangar.shipType("Polaris", true);
+    ShipType highType = hangar.shipType("Mole", true);
+    hangar.ship(member, granting);
+    UUID low = LockRace.lowId();
+    UUID high = LockRace.highId();
+    renumber(hangar.ship(member, lowType, HangarFixtures.LOANER).getId(), low);
+    renumber(hangar.ship(member, highType, HangarFixtures.LOANER).getId(), high);
+    return new Loaners(
+        member.getId(), granting.getId(), lowType.getId(), highType.getId(), low, high);
+  }
+
+  private void renumber(UUID ship, UUID id) {
+    jdbc.update("UPDATE ship SET id = ? WHERE id = ?", id, ship);
+  }
+
+  private void reconcileBesideAWriterOf(Loaners loaners) throws Exception {
+    race.whileShipIsAwaited(
+        loaners.low(),
+        null,
+        () -> jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", loaners.high()),
+        null,
+        () ->
+            transactions.execute(
+                _ -> loanerHoldings.reconcile(List.of(loaners.owner()), LoanerTrigger.REPAIR)));
+  }
+
+  private String grantingTypes(UUID loaner) {
+    return jdbc.queryForObject(
+        "SELECT CAST(loaner_granting_types AS text) FROM ship WHERE id = ?", String.class, loaner);
+  }
+
+  /** A member's concept ship type and two loaners, one id on either side of the sign bit. */
+  private record Loaners(
+      UUID owner, UUID granting, UUID lowType, UUID highType, UUID low, UUID high) {}
 }

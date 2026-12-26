@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,9 +92,6 @@ class P4kShipTwinsLockOrderTest {
         jdbc.queryForList(
             "SELECT ship_type_id FROM ship WHERE owner_id = ? ORDER BY id DESC", UUID.class, owner);
     List<P4kShipTwins.Twin> found = types.stream().map(this::twin).toList();
-    P4kImportContext run = mock(P4kImportContext.class);
-    when(run.isApply()).thenReturn(true);
-    when(run.getReport()).thenReturn(new P4kImportReport(Set.of()));
 
     Set<UUID> merged =
         race.whileShipIsAwaited(
@@ -101,22 +99,51 @@ class P4kShipTwinsLockOrderTest {
             LockRace.Caller.of(owner, Roles.KRT_MEMBER),
             () -> origins.bulkChangeOrigin(owner, ships, ShipOrigin.IN_GAME),
             null,
-            () ->
-                transactions.execute(status -> {
-                  status.setRollbackOnly();
-                  return twins.merge(found, Map.of(), run);
-                }));
+            () -> mergeRolledBack(found));
 
     assertThat(merged).containsExactlyInAnyOrderElementsOf(types);
     assertThat(jdbc.queryForList("SELECT origin FROM ship WHERE owner_id = ?", String.class, owner))
         .containsOnly(ShipOrigin.IN_GAME.name());
   }
 
+  @Test
+  void theMergesWaitForAWriterOfAShipOfASurvivor_beforeTheyWriteAUnit() throws Exception {
+    User member = hangar.user("owner");
+    UUID retired = hangar.shipType("Idris twin", false).getId();
+    ShipType survivor = hangar.shipType("Idris survivor", true);
+    UUID ship = hangar.ship(member, survivor).getId();
+
+    LockRace.Held<List<UUID>> writer =
+        race.hold(
+            null,
+            () ->
+                jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", UUID.class, ship));
+    Future<Set<UUID>> merge =
+        race.startWaiting(null, () -> mergeRolledBack(List.of(twin(retired, survivor))));
+    writer.commit();
+
+    assertThat(LockRace.finish(merge)).containsExactly(retired);
+  }
+
+  private Set<UUID> mergeRolledBack(List<P4kShipTwins.Twin> found) {
+    P4kImportContext run = mock(P4kImportContext.class);
+    when(run.isApply()).thenReturn(true);
+    when(run.getReport()).thenReturn(new P4kImportReport(Set.of()));
+    return transactions.execute(status -> {
+      status.setRollbackOnly();
+      return twins.merge(found, Map.of(), run);
+    });
+  }
+
   private P4kShipTwins.Twin twin(UUID retired) {
     ShipType row = shipTypes.findById(retired).orElseThrow();
+    return twin(retired, hangar.shipType(row.getName() + " survivor", true));
+  }
+
+  private P4kShipTwins.Twin twin(UUID retired, ShipType survivor) {
     return new P4kShipTwins.Twin(
-        row,
-        hangar.shipType(row.getName() + " survivor", true),
+        shipTypes.findById(retired).orElseThrow(),
+        survivor,
         new P4kShipStorePledge(1, "twin", "Twin", null, null),
         ShipTypeMergeReason.WIKI_UUID_IS_P4K_GUID);
   }

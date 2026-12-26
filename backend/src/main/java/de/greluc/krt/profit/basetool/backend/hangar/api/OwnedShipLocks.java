@@ -45,6 +45,18 @@ public interface OwnedShipLocks {
   List<UUID> lockIdsOwnedBy(@Param("owners") Collection<UUID> owners);
 
   /**
+   * Locks ships whoever owns them, for a write that changes several of them by SQL one after the
+   * other.
+   *
+   * @param ids the ships, at least one
+   * @return the ids of the locked ships
+   */
+  @Query(
+      value = "SELECT id FROM ship WHERE id IN (:ids) ORDER BY id FOR NO KEY UPDATE",
+      nativeQuery = true)
+  List<UUID> lockIds(@Param("ids") Collection<UUID> ids);
+
+  /**
    * Locks those of the named ships a member owns, for a batch that names them in any order; another
    * member's ship and a row of the other kind stay unlocked.
    *
@@ -64,9 +76,8 @@ public interface OwnedShipLocks {
       @Param("loaners") boolean loaners);
 
   /**
-   * Locks every ship of the given ship types, whoever owns it, before a transaction merges the
-   * types away one after the other; each merge then reads its ships as the merges before it left
-   * them.
+   * Locks every ship of the given ship types, whoever owns it, before a transaction merges types
+   * one after the other; each merge then reads its ships as the merges before it left them.
    *
    * @param shipTypeIds the ship types, at least one
    * @return the ids of the locked ships

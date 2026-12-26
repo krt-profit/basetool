@@ -38,6 +38,7 @@ import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Saves the members, ship types and ships integration tests seed, through the repositories of the
@@ -194,6 +195,24 @@ public final class HangarFixtures {
     shipTypes.changeConceptOverrideIfVersionMatches(
         type.getId(), ConceptOverride.CONCEPT_SHIP, type.getConceptOverrideVersion());
     return shipTypes.findById(type.getId()).orElseThrow();
+  }
+
+  /**
+   * Marks a committed ship type a concept ship and lets it grant a loaner type by a pair override.
+   *
+   * @param jdbc the test's database
+   * @param conceptShip the id of the ship type that grants
+   * @param loanerType the id of the flight-ready type it grants
+   */
+  public static void grantLoaner(
+      @NotNull JdbcTemplate jdbc, @NotNull UUID conceptShip, @NotNull UUID loanerType) {
+    jdbc.update("UPDATE ship_type SET concept_override = 'CONCEPT_SHIP' WHERE id = ?", conceptShip);
+    jdbc.update(
+        "INSERT INTO loaner_pair_override (id, version, ship_type_id, loaner_type_id, setting)"
+            + " VALUES (?, 0, ?, ?, 'GRANT')",
+        UUID.randomUUID(),
+        conceptShip,
+        loanerType);
   }
 
   /**

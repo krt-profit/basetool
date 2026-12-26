@@ -2127,8 +2127,8 @@ managed rows, so every changed row keeps its optimistic lock, and audits it in i
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
 references. The open hangar and template views hear of the change through live sync. The participants
 run in the order of their `@Order`, so the ships are locked before the mission units that carry them.
-A P4K APPLY that merges several ship types locks the ships of all of them first, in ascending id order
-(`ShipTypeShipLocks`).
+A P4K APPLY that merges several ship types locks the ships of all of them first, those of
+the surviving types included, in ascending id order (`ShipTypeShipLocks`).
 
 The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
 a text that maps to the merged type maps to the survivor instead, once even when it named both, and

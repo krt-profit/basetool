@@ -25,7 +25,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Locks the ships of ship types for a trigger that merges several of them away in one transaction
+ * Locks the ships of ship types for a trigger that merges several of them in one transaction
  * (REQ-DATA-042): each merge writes the mission units that carry its ships, so the ships of all of
  * them are locked before the first merge.
  */
@@ -35,7 +35,7 @@ public interface ShipTypeShipLocks {
   /**
    * Locks every ship of the given types in ascending id order across the types.
    *
-   * @param shipTypeIds the ship types about to be merged away
+   * @param shipTypeIds the ship types about to be merged, those that stay included
    */
   void lockShipsOf(@NotNull Collection<UUID> shipTypeIds);
 }

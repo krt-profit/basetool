@@ -151,8 +151,6 @@ class LoanerPlanner {
             new RegrantedLoaner(row.shipId(), row.ownerId(), List.copyOf(granting.types)));
       }
     }
-    removed.sort(Comparator.comparing(EndedLoaner::shipId));
-    regranted.sort(Comparator.comparing(RegrantedLoaner::shipId));
     List<NewLoaner> added = new ArrayList<>(wanted.size());
     wanted.forEach((key, granting) ->
         added.add(

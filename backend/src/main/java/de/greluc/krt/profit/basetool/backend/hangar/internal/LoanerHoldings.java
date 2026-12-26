@@ -128,6 +128,20 @@ class LoanerHoldings {
   }
 
   /**
+   * Lists the loaners a reconcile would write once one of a member's ships is gone, without
+   * writing: those it would end and those it would keep with other granting types.
+   *
+   * @param member the owner of the ship
+   * @param leaving the ship that goes
+   * @return the ids of the loaner rows
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> writtenWithout(@NotNull UUID member, @NotNull UUID leaving) {
+    return planner.planWithout(List.of(member), grants, Set.of(leaving)).writtenRows();
+  }
+
+  /**
    * Brings every member's loaners in line whose loaners the applied matrix may change: those who
    * hold a loaner and those who hold a ship that grants one.
    *
@@ -213,9 +227,10 @@ class LoanerHoldings {
   }
 
   /**
-   * Applies a plan: rewrites the granting types of the kept loaners whose types changed, which
-   * brings each into the exchange's loaner feed (REQ-XCH-058), then removes and adds loaners; every
-   * member whose loaners it touched has their hangar pages refreshed after the commit.
+   * Applies a plan. It locks every loaner row it writes at once, in ascending id order, rewrites
+   * the granting types of the kept loaners whose types changed, which brings each into the
+   * exchange's loaner feed (REQ-XCH-058), then removes and adds loaners; every member whose loaners
+   * it touched has their hangar pages refreshed after the commit.
    *
    * @param plan what to rewrite, add and remove
    * @param trigger what made the members reconcile
@@ -228,6 +243,10 @@ class LoanerHoldings {
       @NotNull LoanerPlan plan,
       @NotNull LoanerTrigger trigger,
       @NotNull Function<List<Ship>, RemovedShips> removal) {
+    Set<UUID> written = plan.writtenRows();
+    if (!written.isEmpty()) {
+      shipRepository.lockIds(written);
+    }
     Set<UUID> regranted = new TreeSet<>();
     for (RegrantedLoaner loaner : plan.regranted()) {
       rows.rewriteGrantingTypes(loaner.shipId(), UuidArrayLiteral.of(loaner.grantingTypes()));
@@ -268,9 +287,9 @@ class LoanerHoldings {
 
   /**
    * Deletes the loaner rows the members no longer hold, member by member, releasing their mission
-   * units; the rows of all members are locked together first, in ascending id order.
+   * units.
    *
-   * @param ended the rows to delete
+   * @param ended the rows to delete, locked
    * @param removal deletes one member's locked rows and returns how many units they were detached
    *     from
    * @param removedByMember collects the removed loaner types by member

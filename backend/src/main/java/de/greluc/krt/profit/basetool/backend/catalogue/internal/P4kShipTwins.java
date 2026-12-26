@@ -38,6 +38,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -132,8 +134,9 @@ class P4kShipTwins {
   }
 
   /**
-   * Merges the twins of an APPLY, whose ships it locks together before the first merge, or reports
-   * those a preview would merge.
+   * Merges the twins of an APPLY, whose ships and survivors' ships it locks together before the
+   * first merge, since a merge can mark the survivor a concept ship, or reports those a preview
+   * would merge.
    *
    * @param twins the twins {@link #find} found
    * @param moves the GUID each ship type this run moves takes (REQ-P4K-051), by ship type
@@ -147,7 +150,10 @@ class P4kShipTwins {
       @NotNull P4kImportContext context) {
     if (context.isApply() && !twins.isEmpty()) {
       merges.lockShipsOf(
-          twins.stream().map(twin -> Objects.requireNonNull(twin.row().getId())).toList());
+          twins.stream()
+              .flatMap(twin -> Stream.of(twin.row(), twin.survivor()))
+              .map(type -> Objects.requireNonNull(type.getId()))
+              .collect(Collectors.toSet()));
     }
     Set<UUID> merged = new HashSet<>();
     for (Twin twin : twins) {

@@ -62,17 +62,17 @@ class ShipTypeMergeService {
   private final AuditRecorder auditRecorder;
 
   /**
-   * Locks the ships of every ship type the caller's transaction is about to merge away, in
-   * ascending id order across the types, so its merges take no ship after the first of them wrote
-   * mission units. The caller then holds the loaner-grants lock, which no new ship of these types
-   * passes, for the rest of its transaction.
+   * Locks the ships of every ship type the caller's transaction is about to merge, those that stay
+   * included, in ascending id order across the types, so its merges take no ship after the first of
+   * them wrote mission units. The caller then holds the loaner-grants lock, which no new ship of
+   * these types passes, for the rest of its transaction.
    *
-   * @param retiredIds the ship types to merge away, at least one
+   * @param shipTypeIds the ship types, at least one
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  void lockShipsOf(@NotNull Collection<UUID> retiredIds) {
+  void lockShipsOf(@NotNull Collection<UUID> shipTypeIds) {
     grantsLock.lock();
-    shipLocks.lockShipsOf(retiredIds);
+    shipLocks.lockShipsOf(shipTypeIds);
   }
 
   /**
