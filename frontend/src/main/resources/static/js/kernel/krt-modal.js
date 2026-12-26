@@ -1,3 +1,5 @@
+import { giveFocusBack } from '/js/kernel/focus-return.js';
+
 /** Focus to restore on close, per dialog. */
 /** @type {WeakMap<HTMLElement, Element | null>} */
 const returnFocus = new WeakMap();
@@ -146,9 +148,7 @@ function close(ref) {
     handBackLayered(overlay);
     const back = returnFocus.get(overlay);
     returnFocus.delete(overlay);
-    if (back instanceof HTMLElement && back.isConnected && !overlay.contains(back)) {
-        back.focus({ preventScroll: true });
-    }
+    if (!overlay.contains(back ?? null)) giveFocusBack(back);
     return overlay;
 }
 

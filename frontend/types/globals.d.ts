@@ -869,6 +869,11 @@ interface DocumentEventMap {
      * re-run on the new markup.
      */
     'krt:swapped': CustomEvent<{ container: Element | null }>;
+    /**
+     * Fired when a dialog or a question closed and the control that opened it cannot take the focus
+     * back, so a page that renders its controls anew can choose another one.
+     */
+    'krt:focus-lost': CustomEvent<{ control: HTMLElement }>;
     /** Fired when a mission section changed locally and peers must re-render it. */
     'krt:mission-changed': CustomEvent<{ section?: string }>;
     /** Fired when the mission page must drop its local state and re-fetch. */
