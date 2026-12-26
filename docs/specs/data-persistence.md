@@ -1365,6 +1365,7 @@ The listed crossings:
 | `InventoryItemRepository#findExchangeLots`, `#findExchangeLotsByKeys`, `#findExchangeOrgLots`, `#findExchangeOrgLotsByKeys` | `city`, `game_item`, `location`, `material`, `space_station`, `starmap_object` (read) | Catalogue names and the place's starmap GUID joined into the exchange's stock lots |
 | The data export sections `loadouts`, `loadoutSlots`, `loadoutNotes` and `loadoutWeaponAssignments` of `loadout` | `ship`, `ship_type`, `game_item` (read) | A loadout has no member column; its rows and those of its slots, notes and weapon assignments reach the member through the ship's owner (REQ-LOADOUT-050, listed in `PersonalDataExportOwnershipTest`) |
 | `PersonalBlueprintRepository#grantDefaultBlueprintsToAllUsers` | `app_user` (read) | Grants the default set to every active account in one statement |
+| `MissionUnitRepository#lockAllOfMembers` | `ship` (read) | Finds the units that carry the members' ships while it locks them `FOR NO KEY UPDATE`, which JPQL cannot ask for |
 | `OperationPayoutStatusRepository#rekeyDeletedMember` | `mission`, `mission_participant` (read) | Re-keys a deleted member's payout marks to the key of the member's participation (REQ-DATA-008) |
 
 **Acceptance**

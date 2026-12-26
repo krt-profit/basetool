@@ -458,6 +458,11 @@ class TableOwnershipTest {
               Set.of("app_user"),
               "Reads the active accounts to grant the default set in one statement; a downward"
                   + " read into identity."),
+          "MissionUnitRepository#lockAllOfMembers",
+          new Crossing(
+              Set.of("ship"),
+              "Finds the units that carry the members' ships while it locks them FOR NO KEY UPDATE,"
+                  + " which JPQL cannot ask for; a downward read into hangar."),
           "OperationPayoutStatusRepository#rekeyDeletedMember",
           new Crossing(
               Set.of("mission", "mission_participant"),
