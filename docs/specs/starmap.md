@@ -183,8 +183,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] At rest a name gives way to a new way where a spot beside it is open, in a movement it stays, and
   the mark where a way leaves the level lies on no line of a name (`starmap-ways.test.mjs`).
 - [x] With long names of the Lagrange points of Pyro, no new way shortens a name whose place is free.
-  The text of a way lies on no line of a name, no such line runs over a badge, and no name stands
-  under a filter chip, one that comes under it included (`starmap-names.test.mjs`).
+  The text of a way lies on no line of a name, no such line runs over a badge or under a filter
+  chip, and no name stands under a chip, one that comes under it included (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
   views (`starmap-names.test.mjs`).
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all

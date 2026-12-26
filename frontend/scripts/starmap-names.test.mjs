@@ -824,6 +824,21 @@ for (const on of ['PYR1 L1', 'PYR1 L2', 'PYR1 L5', 'PYR2 L3']) {
 }
 
 {
+    const size = { width: 360, height: 640, touch: true };
+    const lines = linesOf(drawLayer(pyro, {}, size));
+    assert.ok(lines.length > 0, 'names stand apart');
+    for (const [from, to] of lines) {
+        const [x, y] = [0, 1].map((axis) => (from[axis] + to[axis]) / 2);
+        const chip = [x - 4, y - 4, x + 4, y + 4];
+        const drawn = linesOf(drawLayer(pyro, {}, size, { chips: [chip] }));
+        assert.ok(
+            !drawn.some((line) => runsThrough(line, chip)),
+            'the line of no name runs under a filter chip',
+        );
+    }
+}
+
+{
     const size = { width: 644, height: 583, touch: false };
     const model = modelOf(
         'pyro',
