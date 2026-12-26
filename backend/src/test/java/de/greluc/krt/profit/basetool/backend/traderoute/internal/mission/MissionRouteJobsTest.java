@@ -353,8 +353,7 @@ class MissionRouteJobsTest {
   private static FleetShip ship(
       String name, UUID hangarShip, RouteShipDrive drive, FleetObstacle obstacle) {
     return new FleetShip(
-        new RouteUnit(
-            UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, hangarShip != null, false, false),
+        new RouteUnit(UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, false, false),
         "Hauler",
         null,
         hangarShip,

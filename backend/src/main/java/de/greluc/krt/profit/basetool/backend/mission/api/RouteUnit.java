@@ -32,7 +32,6 @@ import org.jetbrains.annotations.Nullable;
  * @param shipTypeId the type of its ship, or {@code null} without a ship
  * @param hangarShipId the assigned hangar ship, or {@code null} when only a type is set
  * @param owner the hangar ship's owner as a peer sees them, or {@code null} without one
- * @param ownerOnRoster whether that owner is a registered participant of the mission
  * @param ownShip whether the hangar ship is the caller's own
  * @param aboard whether the caller flies the unit, by the rule of {@link MissionPart#unitIds()}
  */
@@ -42,6 +41,5 @@ public record RouteUnit(
     @Nullable UUID shipTypeId,
     @Nullable UUID hangarShipId,
     @Nullable UserReferenceDto owner,
-    boolean ownerOnRoster,
     boolean ownShip,
     boolean aboard) {}

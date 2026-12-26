@@ -2383,7 +2383,9 @@ Recorded in
 - A selected unit brings its assigned hangar ship, otherwise its ship type. The hangar ship counts
   with the loadout its owner chose for this mission, else the active one (REQ-MISSION-040). The
   mission manager picks no loadout.
-- Once the owner has left the roster, the ship counts as its type from the next re-plan on.
+- Once the owner has left the roster, the ship counts as its type from the next re-plan on. In a
+  completed or cancelled mission every ship counts as its type.
+- A ship in several units flies in each with the loadout chosen there.
 - The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
   write path into a mission route.
 - What a fleet ship is today is read when the route is read; what the stored plan used stays with
@@ -2397,7 +2399,7 @@ Recorded in
 **Acceptance**
 
 - [x] A unit without a ship, or with a mining ship, cannot be selected.
-- [ ] A fleet ship uses the owner's choice for the mission, and its type after the owner left.
+- [x] A fleet ship uses the owner's choice for the mission, and its type after the owner left.
 - [x] A fleet change stores a re-planned plan and bumps the content counter.
 
 **Enforced by:** `FleetBoardsTest`, `MissionRoutesControllerTest`

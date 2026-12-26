@@ -198,7 +198,7 @@ class MissionRouteViewsTest {
 
   private static FleetShip ship(UUID type, UUID hangarShip, int scu, QuantumDrive drive) {
     return new FleetShip(
-        new RouteUnit(UNIT, "Alpha", type, hangarShip, null, hangarShip != null, false, false),
+        new RouteUnit(UNIT, "Alpha", type, hangarShip, null, false, false),
         "Hauler",
         null,
         hangarShip,

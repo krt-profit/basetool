@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionShipLoadout;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
@@ -63,6 +64,7 @@ class FleetBoardsTest {
   private final Set<UUID> capable = new HashSet<>();
   private final Map<UUID, ShipOutfit> flownWith = new HashMap<>();
   private final List<Map<UUID, LoadoutChoice>> asked = new ArrayList<>();
+  private final List<MissionShipLoadout> chosen = new ArrayList<>();
   private FleetBoards boards;
 
   @BeforeEach
@@ -82,7 +84,7 @@ class FleetBoardsTest {
           answer.keySet().retainAll(ships.keySet());
           return answer;
         });
-    boards = new FleetBoards(missions, shipTypes, drives, outfits, new MissionShipLoadouts());
+    boards = new FleetBoards(missions, shipTypes, drives, outfits, _ -> chosen);
   }
 
   @Test
@@ -112,11 +114,12 @@ class FleetBoardsTest {
   }
 
   @Test
-  void aHangarShipCountsWithItsActiveLoadoutAndAsItsTypeOnceTheOwnerLeft() {
+  void aHangarShipCountsWithTheLoadoutOfTheMissionAndAsItsTypeOnceTheOwnerLeft() {
     ShipType retaliator = type("10");
     UUID staying = hangarShip(new OutfitCargo.Amount(74, List.of(1.0, 8.0)));
     UUID leaving = hangarShip(new OutfitCargo.Amount(74, List.of(1.0, 8.0)));
-    unit(retaliator, staying, true);
+    LoadoutChoice forTheMission = new LoadoutChoice.Stored(UUID.randomUUID());
+    unit(retaliator, staying, forTheMission);
     unit(retaliator, leaving, false);
 
     List<FleetShip> ships = boards.read(MISSION).ships();
@@ -127,7 +130,23 @@ class FleetBoardsTest {
     assertThat(ships.getLast().scu()).isEqualTo(10);
     assertThat(ships.getLast().hangarShipId()).isNull();
     assertThat(ships.getLast().values()).isNull();
-    assertThat(asked).singleElement().isEqualTo(Map.of(staying, new LoadoutChoice.Active()));
+    assertThat(asked).singleElement().isEqualTo(Map.of(staying, forTheMission));
+  }
+
+  @Test
+  void aShipInTwoUnitsFliesEachWithTheLoadoutChosenThere() {
+    ShipType retaliator = type("10");
+    UUID ship = hangarShip(new OutfitCargo.Amount(74, List.of(1.0, 8.0)));
+    LoadoutChoice stored = new LoadoutChoice.Stored(UUID.randomUUID());
+    unit(retaliator, ship, true);
+    unit(retaliator, ship, stored);
+    unit(retaliator, ship, true);
+
+    assertThat(boards.read(MISSION).ships())
+        .extracting(FleetShip::hangarShipId)
+        .containsExactly(ship, ship, ship);
+    assertThat(asked)
+        .containsExactly(Map.of(ship, new LoadoutChoice.Active()), Map.of(ship, stored));
   }
 
   @Test
@@ -205,14 +224,22 @@ class FleetBoardsTest {
   }
 
   private void unit(@Nullable ShipType type, @Nullable UUID hangarShip, boolean ownerOnRoster) {
+    unit(type, hangarShip, ownerOnRoster ? new LoadoutChoice.Active() : null);
+  }
+
+  private void unit(
+      @Nullable ShipType type, @Nullable UUID hangarShip, @Nullable LoadoutChoice choice) {
+    UUID id = UUID.randomUUID();
+    if (hangarShip != null && choice != null) {
+      chosen.add(new MissionShipLoadout(id, hangarShip, choice));
+    }
     units.add(
         new RouteUnit(
-            UUID.randomUUID(),
+            id,
             "Unit " + units.size(),
             type == null ? null : type.getId(),
             hangarShip,
             null,
-            ownerOnRoster,
             false,
             false));
   }
