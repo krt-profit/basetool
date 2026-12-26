@@ -37,6 +37,10 @@ const source = flattenModule('starmap/starmap.js', {
         'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
 });
 
+/** The page's script. Its `Math` is a local value: painting a planet looks it up millions of times, and a
+ * look-up in the globals of a context is slow. */
+const PAGE_SCRIPT = `((Math) => { ${source} })(Math)`;
+
 /** The map area of the page, in pixels. */
 export const AREA = { width: 1000, height: 800 };
 
@@ -507,7 +511,7 @@ export async function open({
             }
         },
     });
-    vm.runInContext(`(() => { ${source} })()`, context);
+    vm.runInContext(PAGE_SCRIPT, context);
     /** Runs the timers whose time comes within some milliseconds. */
     const elapse = (within) => {
         for (const [id, { run, delay }] of [...waiting.timers]) {

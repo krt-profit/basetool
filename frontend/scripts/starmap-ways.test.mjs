@@ -48,8 +48,11 @@ const {
     sceneMarkup,
     LayerRegistry,
     exitAt,
+    placeLabels,
+    placeWays,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry, exitAt }; })()`);
+return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry, exitAt,
+    placeLabels, placeWays }; })()`);
 
 const SIZE = { width: 1000, height: 800, touch: false };
 const PHONE = { width: 360, height: 640, touch: true };
@@ -209,6 +212,51 @@ for (const [name, View] of [
     };
     assert.notDeepEqual(struck(true), [], `${name}: a name keeps its spot in a movement`);
     assert.deepEqual(struck(false), [], `${name}: at rest it gives way to a new way`);
+}
+
+{
+    const [x, y] = [500, 400];
+    const node = { id: 'hurston', type: 'planet', name: 'Hurston', x, y, r: 10, count: null };
+    const state = { selected: null, cursor: null, single: new Set(), front: null, named: null };
+    const place = (drawn, names) => placeLabels([node], SIZE, state, drawn, names);
+    const right = [{ node: null, box: [x + 12, y - 5, x + 60, y + 5] }];
+    const { kept } = place({ marks: right, ways: [] }, { kept: null, moving: false });
+    assert.equal(kept.get('hurston').anchor, 'end', 'a badge of a neighbour sends the name left');
+    const everywhere = [x - 20, x + 20].map((at) => [
+        [at, 0],
+        [at, SIZE.height],
+    ]);
+    const { labels } = place({ marks: [], ways: everywhere }, { kept, moving: false });
+    assert.equal(
+        labels[0].anchor,
+        'end',
+        'a name moves to no spot that a way runs through as well',
+    );
+}
+{
+    const at = { id: 'gate', x: 500, y: 400, r: 8, through: false, dot: false, seen: true };
+    const led = {
+        drawn: [],
+        points: [],
+        crossings: [{ at, to: 'pyro', entering: false, path: way(['gate']) }],
+    };
+    const exitWith = (leaders) =>
+        placeWays(led, {
+            frame: {},
+            model: twoSystems(),
+            size: SIZE,
+            signs: [],
+            taken: [],
+            leaders,
+        }).exits[0];
+    const [x, y] = exitWith([]).at;
+    const line = [
+        [x - 200, y],
+        [x + 200, y],
+    ];
+    const { at: aside, width } = exitWith([line]);
+    const box = [aside[0] - width / 2, aside[1] - 8, aside[0] + width / 2, aside[1] + 8];
+    assert.ok(!runsThrough(line, box), 'the mark where a way leaves lies on no line of a name');
 }
 for (const [name, View] of Object.entries(VIEWS)) {
     const { scene, overlay, markup } = draw(

@@ -961,7 +961,7 @@ for (const size of [PHONE, MOUSE]) {
         placeLabels(
             [{ ...planet, r, surface: 'DESERT' }],
             MOUSE,
-            { ...NOTHING, single: new Set(), front: null },
+            { ...NOTHING, single: new Set(), front: null, named: null },
             { marks: [], ways: [] },
             { kept: null, moving: false },
         ).labels[0].x - planet.x;

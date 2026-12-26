@@ -756,27 +756,101 @@ for (const [name, View] of Object.entries({ SchemaView, TopView, GlobeView })) {
     }
 }
 
-for (const [from, to, factor, width, height] of [
+/** Draws Pyro in the top view with the data of one layer and with chips that lie over the level. */
+function drawLayer(model, data, size, { zoom = 1, chips = [], names } = {}) {
+    const layers = new LayerRegistry();
+    layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => data });
+    const view = new TopView();
+    view.zoom(zoom, [size.width / 2, size.height / 2], size, 'pyro');
+    const over = { layers: layers.collect(model), model };
+    const frame = view.frame(model, 'pyro', size);
+    return composeScene(frame, { ...size, chips }, NOTHING, over, names);
+}
+
+/** A way between two objects. */
+const wayOf = (from, to) => ({ points: [from, to], state: 'planned', look: 'route' });
+
+/** The lines of the names that stand apart. */
+const linesOf = ({ labels }) => labels.flatMap(({ leader }) => (leader ? [leader] : []));
+
+for (const [from, to, zoom, width, height] of [
     ['Pyro I', 'PYR1 L4', 1.25, 360, 640],
     ['Pyro V', 'PYR6 L1', 1.125, 360, 640],
     ['Patch City', 'PYR3 L4', 1.125, 390, 700],
     ['Pyro I', 'PYR2 L5', 1.125, 844, 390],
 ]) {
-    const layers = new LayerRegistry();
-    const paths = [{ points: [from, to], state: 'planned', look: 'route', label: '4 min' }];
-    layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => ({ paths }) });
-    const size = { width, height, touch: true };
-    const view = new TopView();
-    view.zoom(factor, [width / 2, height / 2], size, 'pyro');
-    const { labels, overlay } = composeScene(view.frame(pyro, 'pyro', size), size, NOTHING, {
-        layers: layers.collect(pyro),
-        model: pyro,
-    });
-    const lines = labels.flatMap(({ leader }) => (leader ? [leader] : []));
-    const { label } = overlay.paths[0];
+    const paths = [{ ...wayOf(from, to), label: '4 min' }];
+    const scene = drawLayer(pyro, { paths }, { width, height, touch: true }, { zoom });
+    const lines = linesOf(scene);
+    const { label } = scene.overlay.paths[0];
     assert.ok(lines.length > 0, `${from} to ${to}: names stand apart`);
     assert.ok(
         !label || !lines.some((line) => runsThrough(line, label.box)),
         `${from} to ${to}: the text of a way lies on no line of a name`,
     );
+}
+
+for (const on of ['PYR1 L1', 'PYR1 L2', 'PYR1 L5', 'PYR2 L3']) {
+    const size = { width: 360, height: 640, touch: true };
+    const badges = [{ on, text: '12', state: 'planned', look: 'route' }];
+    const scene = drawLayer(pyro, { badges }, size);
+    const [{ box }] = scene.overlay.badges;
+    assert.ok(
+        !linesOf(scene).some((line) => runsThrough(line, box)),
+        `the line of no name runs over the badge at ${on}`,
+    );
+}
+
+{
+    const size = { width: 644, height: 583, touch: false };
+    const opened = drawLayer(pyro, {}, size);
+    const { box, id } = opened.labels.find(({ leader }) => leader === null);
+    const chips = [box];
+    const rest = drawLayer(pyro, {}, size, { chips });
+    const names = { kept: opened.kept, moving: true };
+    const moved = drawLayer(pyro, {}, size, { chips, names });
+    for (const { labels } of [rest, moved]) {
+        const covered = labels.filter((label) => overlap(label.box, box) > 0);
+        assert.deepEqual(
+            covered.map(({ text }) => text),
+            [],
+            'no name stands under a filter chip',
+        );
+    }
+    assert.ok(
+        !moved.labels.some((label) => label.id === id),
+        'one that comes under it is left out',
+    );
+}
+
+{
+    const size = { width: 644, height: 583, touch: false };
+    const model = modelOf(
+        'pyro',
+        PYRO.map((figure) => {
+            const dto = toDto(figure);
+            return {
+                ...dto,
+                name: dto.name.replace(/^PYR\d (L\d)$/, 'PYR-$1 Green Glade Station'),
+            };
+        }),
+    );
+    const { labels: before, kept } = drawLayer(model, {}, size);
+    const whole = before.filter((label) => label.text.endsWith('Station'));
+    let crossed = 0;
+    for (const [to] of PYRO.slice(1)) {
+        const path = wayOf(PYRO[0][0], to);
+        const names = { kept, moving: false };
+        const { labels, overlay } = drawLayer(model, { paths: [path] }, size, { names });
+        const [{ runs }] = overlay.paths;
+        for (const { id, text, box } of whole) {
+            if (runs.some(({ points }) => runsThrough(points, box))) crossed++;
+            if (labels.find((label) => label.id === id)?.text === text) continue;
+            assert.ok(
+                labels.some((other) => other.id !== id && overlap(other.box, box) > 0),
+                `a way to ${to} shortens ${text} although its place is free`,
+            );
+        }
+    }
+    assert.ok(crossed > 0, 'a way runs through a whole name somewhere');
 }

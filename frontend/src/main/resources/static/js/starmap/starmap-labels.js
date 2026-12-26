@@ -344,14 +344,17 @@ function lastingSpot(near, far, { isGood, costOf, clearanceOf }, name) {
 }
 
 /**
- * Finds the first good spot, one that no way runs through before the others.
+ * Finds the first good spot of a name, one that no way runs through before the others of the same
+ * text. A way never shortens a name that has a good spot.
  *
- * @param {LabelSpot[]} spots the spots, the best place first
+ * @param {LabelSpot[]} spots the spots, those of the whole name first and the best place first
  * @param {SpotRules} rules what counts for a spot
  * @returns {LabelSpot | undefined} the spot, or undefined when none is good
  */
 function firstGood(spots, { isGood, isOpen }) {
-    return spots.find((spot) => isOpen(spot) && isGood(spot)) ?? spots.find(isGood);
+    const first = spots.find(isGood);
+    if (!first || isOpen(first)) return first;
+    return spots.find((spot) => spot.text === first.text && isOpen(spot) && isGood(spot)) ?? first;
 }
 
 /**
@@ -389,7 +392,7 @@ function chooseSpot({ same, beside, apart }, rules, { still, isChosen, name }) {
  * stay single and of the others. When nothing beside it is free, the name of a body or of the chosen
  * object stands apart, joined by a line. A name without a free spot is shortened or left out. Only the
  * chosen object's always shows; without a free spot it stands where it covers least. Among the free
- * spots one that no way runs through comes first.
+ * spots of the same text one that no way runs through comes first.
  *
  * While the level is moved, a name stays where it stands beside its object, or is left out once it no
  * longer fits there; only the chosen object's looks for another spot, once it is out of sight.

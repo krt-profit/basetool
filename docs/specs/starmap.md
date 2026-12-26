@@ -110,10 +110,11 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - In the top view and in 3D the name of a celestial body or of the chosen object may stand up to 48 px
   from its outermost ring when nothing beside it is free (owner decision 2026-12-25). A thin line with
   a dot at the object then joins them; a name within 10 px has none.
-- That line begins on the map, covers no other name, no body, no button and no symbol of a place and
-  crosses no other name's line, and the name stands more than 10 px from every other body. The level's
-  own planet is such a body too, except for the line of a place on its surface. Where that cannot be
-  kept, the name is left out. Only the name of the chosen object shows even then.
+- That line begins on the map, covers no other name, no body, no button, no filter chip, no badge or
+  sign and no symbol of a place and crosses no other name's line, and the name stands more than 10 px
+  from every other body. The level's own planet is such a body too, except for the line of a place on
+  its surface. Where that cannot be kept, the name is left out. Only the name of the chosen object
+  shows even then.
 - An object wholly outside the map has no name, except the chosen one.
 - While the map is dragged, zoomed or turned, a name keeps its place beside its object. Once it no
   longer fits there it is left out, never moved elsewhere. The chosen object's stays as long as it lies
@@ -138,8 +139,10 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   filter button.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - Names lie over the ways of the layers and carry the canvas-coloured outline of the design system. Among
-  the free spots around its node a name takes one that no way runs through, if there is one; it leaves
-  its place for one only when the map rests. In *Schema* the ways run beside the names.
+  the free spots of its text beside the object a name takes one that no way runs through, if there is
+  one. A way alone never shortens a name. Only when the map rests does a name leave its place beside
+  the object for such a spot; a name that stands apart keeps its place. In *Schema* the ways run
+  beside the names.
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
@@ -147,12 +150,11 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   the signs between marker and name. Only where nothing is free do they take the spot that covers
   least.
 - The text of a way stands beside its line and on no name, line of a name, marker, badge, sign, button
-  or other text:
-  above or below a point of the line, or left or right of it, at most 30 px away, in all three views.
-  On a steep line a text above or below a point may lie across the line. No other way may lie nearer
-  to a text than its own, so a number never seems to belong to the wrong way. Without such a spot it
-  is left out; the panel has the number. The mark where a way leaves the level stands whole on the map,
-  at the nearest free spot around its place.
+  or other text: above or below a point of the line, or left or right of it, at most 30 px away, in
+  all three views. On a steep line a text above or below a point may lie across the line. No other way
+  may lie nearer to a text than its own, so a number never seems to belong to the wrong way. Without
+  such a spot it is left out; the panel has the number. The mark where a way leaves the level stands
+  whole on the map, at the nearest free spot around its place, on no line of a name either.
 
 **Acceptance**
 
@@ -178,8 +180,11 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   stays whole when the whole name would stand beside the object at rest (`starmap-names.test.mjs`).
 - [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
   without a line (`starmap-names.test.mjs`).
-- [x] At rest a name gives way to a new way, in a movement it stays (`starmap-ways.test.mjs`), and the
-  text of a way lies on no line of a name (`starmap-names.test.mjs`).
+- [x] At rest a name gives way to a new way where a spot beside it is open, in a movement it stays, and
+  the mark where a way leaves the level lies on no line of a name (`starmap-ways.test.mjs`).
+- [x] With long names of the Lagrange points of Pyro, no new way shortens a name whose place is free.
+  The text of a way lies on no line of a name, no such line runs over a badge, and no name stands
+  under a filter chip, one that comes under it included (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
   views (`starmap-names.test.mjs`).
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
