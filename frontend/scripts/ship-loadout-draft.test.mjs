@@ -26,7 +26,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openLoadoutPage } from './loadout-page.mjs';
+import { focused, openLoadoutPage } from './loadout-page.mjs';
 
 const drafts = ({ requests }) => requests.filter(({ url }) => url === '/l1/draft');
 const bodies = (it) => drafts(it).map(({ body }) => body);
@@ -115,7 +115,7 @@ test('a save sends the whole state with its counter and ends without a question'
         assignments,
     });
     assert.equal(it.asksToLeave(), false);
-    assert.equal(it.page.active, it.find('#loadout-shown'));
+    focused(it, it.find('#loadout-shown'));
 });
 
 test('a stale save names what changed elsewhere and keeps the changes', async () => {
@@ -215,7 +215,7 @@ test('discarding shows the stored state and leaves nothing to ask about', async 
     assert.equal(it.state().entries[0].itemId, 'part-a');
     assert.equal(it.quality('wing').value, '');
     assert.equal(it.asksToLeave(), false);
-    assert.equal(it.page.active, it.find('#loadout-shown'));
+    focused(it, it.find('#loadout-shown'));
 });
 
 test('discarding that cannot read the stored state keeps the changes', async () => {
@@ -278,5 +278,5 @@ test('the focus returns to the disclosure it was in', async () => {
     const it = openLoadoutPage();
     await it.page.click(it.empty('nose'));
     await it.idle();
-    assert.equal(it.page.active, it.find('#loadout-slot-nose summary'));
+    focused(it, it.find('#loadout-slot-nose summary'));
 });

@@ -214,7 +214,8 @@ export function initMoveDialog({ sections, text, draft }) {
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         const moving = opened;
-        if (moving) void draft.writes.run('stored', () => move(moving, event.submitter));
+        if (!moving) return;
+        void draft.writes.run('stored', () => move(moving, event.submitter), moving.dialog);
     });
     krtEvents.on('click', 'loadout-entry-move', (button) => draft.writes.afterStored(button, open));
     krtEvents.on('click', 'loadout-note-move', (button) => draft.writes.afterStored(button, open));

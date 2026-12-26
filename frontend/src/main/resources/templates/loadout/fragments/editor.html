@@ -372,7 +372,7 @@
             <p th:id="|loadout-note-hint-${path}|" class="form-hint" th:text="#{loadout.note.hint}">Nur du siehst sie. Sie wird f&uuml;r sich gespeichert, nicht mit dem Loadout.</p>
         </div>
         <div class="lo-actions">
-            <button type="submit" class="btn btn-outline" data-testid="loadout-note-save" th:text="#{loadout.note.save}">Notiz speichern</button>
+            <button type="submit" th:id="|loadout-note-save-${path}|" class="btn btn-outline" data-testid="loadout-note-save" th:text="#{loadout.note.save}">Notiz speichern</button>
             <button th:if="${note != null}" type="button" class="btn btn-ghost" data-trigger="loadout-note-delete" data-testid="loadout-note-delete"
                     th:attr="data-note-id=${note.id()},data-note-version=${note.version()}" th:text="#{loadout.note.delete}">Notiz l&ouml;schen</button>
         </div>

@@ -25,7 +25,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openLoadoutPage } from './loadout-page.mjs';
+import { focused, named, openLoadoutPage } from './loadout-page.mjs';
 
 /** Answers slowly to what matches and at once to the rest. */
 const slow = (method, end, delay = 1000) => {
@@ -33,10 +33,6 @@ const slow = (method, end, delay = 1000) => {
         delay: request.method === method && request.url.split('?')[0].endsWith(end) ? delay : 20,
     });
 };
-
-/** Names an element for a message; the page itself is too large to print. */
-const named = (element) =>
-    element ? `${element.localName} ${element.id || element.dataset.trigger || ''}` : 'nothing';
 
 /** Checks what holds on the page at any time. */
 function sound({ page, dialogs }) {
@@ -150,7 +146,7 @@ test('leaving asks while a dialog saves beside an unsaved edit', async () => {
     await it.type(it.quality('nose'), '700');
     await it.page.tabTo(it.tab('l2'));
     await it.idle();
-    await it.page.click(it.action('label'));
+    await it.menu('label');
     await it.type(it.find('#loadout-name'), 'x');
     await it.page.click(it.submit('loadout-label-form'));
     assert.equal(it.asksToLeave(), true);
@@ -161,7 +157,7 @@ test('leaving asks while a dialog saves beside an unsaved edit', async () => {
 
 test('a move goes to the loadout its dialog was opened for', async () => {
     const it = openLoadoutPage({ net: slow('POST', '/copies') });
-    await it.page.click(it.action('copy'));
+    await it.menu('copy');
     await it.type(it.find('#loadout-name'), 'Kopie');
     await it.page.click(it.submit('loadout-label-form'));
     await it.page.escape();
@@ -180,13 +176,13 @@ test('a move goes to the loadout its dialog was opened for', async () => {
 
 test('a part goes to the loadout its dialog was opened for', async () => {
     const it = openLoadoutPage({ net: slow('POST', '/copies') });
-    await it.page.click(it.action('copy'));
+    await it.menu('copy');
     await it.type(it.find('#loadout-name'), 'Kopie');
     await it.page.click(it.submit('loadout-label-form'));
     await it.page.escape();
     await it.page.click(it.partOpen('nose'));
     await it.idle();
-    await it.page.click(it.find('[data-item-id="part-b"]'));
+    await it.page.click(it.find('[data-trigger="loadout-part-pick"][data-item-id="part-b"]'));
     await it.idle();
     assert.equal(it.shown(), 'l1');
     assert.equal(it.state().entries[0].itemId, 'part-b');
@@ -194,7 +190,7 @@ test('a part goes to the loadout its dialog was opened for', async () => {
 
 test('a late answer to a deletion keeps the work in another loadout', async () => {
     const it = openLoadoutPage({ loadout: 'l2', net: slow('DELETE', '/l2') });
-    await it.page.click(it.action('delete'));
+    await it.menu('delete');
     await it.page.click(it.submit('loadout-delete-form'));
     await it.page.escape();
     await it.page.click(it.tab('l1'));
@@ -212,11 +208,11 @@ test('a late answer to a deletion keeps the work in another loadout', async () =
 
 test('a late answer leaves a dialog that was opened again', async () => {
     const it = openLoadoutPage({ net: slow('POST', '/copies') });
-    await it.page.click(it.action('copy'));
+    await it.menu('copy');
     await it.type(it.find('#loadout-name'), 'Kopie');
     await it.page.click(it.submit('loadout-label-form'));
     await it.page.escape();
-    await it.page.click(it.action('label'));
+    await it.menu('label');
     await it.type(it.find('#loadout-name'), 'neu');
     await it.idle();
     assert.equal(it.dialogs()[0]?.id, 'loadout-label-modal');
@@ -490,7 +486,7 @@ test('typed text whose loadout another page deleted is told', async () => {
 test('an own deletion tells only what was typed after its confirmation', async () => {
     const it = openLoadoutPage({ net: slow('DELETE', '/l1') });
     await it.type(it.note('nose'), 'davor');
-    await it.page.click(it.action('delete'));
+    await it.menu('delete');
     await it.page.click(it.submit('loadout-delete-form'));
     await it.page.escape();
     await it.type(it.note('wing'), 'danach');
@@ -501,7 +497,7 @@ test('an own deletion tells only what was typed after its confirmation', async (
 
 test('an own deletion tells of an edit made after its confirmation', async () => {
     const it = openLoadoutPage({ net: slow('DELETE', '/l1') });
-    await it.page.click(it.action('delete'));
+    await it.menu('delete');
     await it.page.click(it.submit('loadout-delete-form'));
     await it.page.escape();
     await it.page.click(it.empty('nose'));
@@ -515,7 +511,7 @@ test('an own deletion says nothing of an edit made before its confirmation', asy
         net: ({ method }) => ({ delay: { POST: 600, DELETE: 1400 }[method] || 20 }),
     });
     await it.page.click(it.empty('nose'));
-    await it.page.click(it.action('delete'));
+    await it.menu('delete');
     await it.page.click(it.submit('loadout-delete-form'));
     await it.idle();
     assert.equal(it.shown(), '');
@@ -539,7 +535,7 @@ test('a deletion whose answer got lost ends with the next press', async () => {
     const it = openLoadoutPage({
         net: ({ method }) => ({ delay: 20, lost: method === 'DELETE' && lost }),
     });
-    await it.page.click(it.action('delete'));
+    await it.menu('delete');
     await it.page.click(it.submit('loadout-delete-form'));
     await it.idle();
     assert.equal(it.dialogs()[0]?.id, 'loadout-delete-modal');
@@ -604,7 +600,7 @@ test('a name whose answer got lost is saved by the next press', async () => {
     const it = openLoadoutPage({
         net: ({ method }) => ({ delay: 20, lost: method === 'PUT' && lost }),
     });
-    await it.page.click(it.action('label'));
+    await it.menu('label');
     await it.type(it.find('#loadout-name'), ' zwei ');
     await it.page.click(it.submit('loadout-label-form'));
     await it.idle();
@@ -618,6 +614,20 @@ test('a name whose answer got lost is saved by the next press', async () => {
     assert.equal(it.said.at(-1).text, 'labelled');
     assert.deepEqual([...it.page.window.broadcasts], ['topic loadouts']);
     assert.equal(it.asksToLeave(), false);
+});
+
+test('a name another page gave with its own link does not count as saved', async () => {
+    const it = openLoadoutPage();
+    const link = 'https://example.test/other';
+    await it.menu('label');
+    await it.type(it.find('[name="erkulUrl"]'), 'https://example.test/own');
+    Object.assign(it.server.loadouts.get('l1'), { link, labelVersion: 2 });
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.idle();
+    assert.equal(it.dialogs()[0]?.id, 'loadout-label-modal');
+    assert.equal(it.find('[data-stored-link]').textContent, link);
+    assert.equal(it.find('[name="erkulUrl"]').value, 'https://example.test/own');
+    assert.ok(!it.said.some(({ text }) => text === 'labelled'));
 });
 
 test('leaving asks while a dialog holds a report that got lost', async () => {
@@ -678,6 +688,157 @@ test('an answer keeps the focus on Save', async () => {
     assert.ok(it.page.active === it.save(), `the focus is on ${named(it.page.active)}`);
 });
 
+for (const isPhone of [false, true]) {
+    test(`saving a note leaves the focus on its button (${isPhone ? 'phone' : 'wide'})`, async () => {
+        const it = openLoadoutPage({ isPhone });
+        await it.type(it.note('wing'), 'neu');
+        await it.page.click(it.noteSave('wing'));
+        await it.idle();
+        assert.equal(it.server.note('l1', 'wing'), 'neu');
+        focused(it, it.noteSave('wing'));
+    });
+}
+
+test('a deleted note leaves the focus on the line of its slot', async () => {
+    const it = openLoadoutPage({ stored: (server) => server.setNote('l1', 'nose', 'alt') });
+    await it.page.click(it.noteDelete('nose'));
+    await it.page.click(it.find('.krt-confirm-ok'));
+    await it.idle();
+    assert.equal(it.server.note('l1', 'nose'), undefined);
+    focused(it, it.find('#loadout-slot-nose summary'));
+});
+
+test('an answer that closes the open menu leaves the focus on its button', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft') });
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.find('#loadout-more-toggle'));
+    await it.page.enter();
+    focused(it, it.action('label'));
+    it.page.window.peerChanged(['loadouts']);
+    await it.idle();
+    focused(it, it.find('#loadout-more-toggle'));
+});
+
+for (const [how, act] of [
+    ['cancelled', (it) => it.page.click(it.find('.krt-confirm-cancel'))],
+    ['cancelled with Escape', (it) => it.page.escape()],
+    ['confirmed', (it) => it.page.click(it.find('.krt-confirm-ok'))],
+    ['confirmed with Enter', (it) => it.page.enter()],
+]) {
+    test(`a question that is ${how} gives the focus back`, async () => {
+        const it = openLoadoutPage();
+        await it.menu('share');
+        await it.page.clock.pass(100);
+        focused(it, it.find('.krt-confirm-ok'));
+        await act(it);
+        focused(it, it.find('#loadout-more-toggle'), 'at once');
+        assert.deepEqual(it.dialogs(), [], 'the key opens nothing again');
+        await it.idle();
+        focused(it, it.find('#loadout-more-toggle'), 'at rest');
+        assert.equal(it.writes('PUT', '/share').length, how.startsWith('confirmed') ? 1 : 0);
+    });
+}
+
+test('a dialog gives the focus to what replaced its opener meanwhile', async () => {
+    const it = openLoadoutPage();
+    for (const [open, opener] of [
+        [() => it.menu('label'), () => it.find('#loadout-more-toggle')],
+        [() => it.page.click(it.partOpen('wing')), () => it.partOpen('wing')],
+        [() => it.page.click(it.action('value-report-open')), () => it.action('value-report-open')],
+    ]) {
+        await open();
+        const before = opener();
+        it.page.window.peerChanged(['loadouts']);
+        await it.idle();
+        assert.ok(before !== opener(), 'the opener was rendered anew');
+        await it.page.escape();
+        assert.deepEqual(it.dialogs(), []);
+        focused(it, opener());
+    }
+});
+
+test('a dialog whose opener is gone gives the focus to the name of the loadout', async () => {
+    const it = openLoadoutPage({ stored: (server) => server.setNote('l1', 'gone', 'alt') });
+    await it.page.click(it.action('note-move'));
+    it.server.loadouts.get('l1').notes.clear();
+    it.page.window.peerChanged(['loadouts']);
+    await it.idle();
+    await it.page.escape();
+    focused(it, it.find('#loadout-shown'));
+});
+
+test('a refused name leaves the focus on the button of its dialog', async () => {
+    const it = openLoadoutPage();
+    await it.menu('label');
+    await it.type(it.find('#loadout-name'), 'Neu');
+    Object.assign(it.server.loadouts.get('l1'), { name: 'Fremd', labelVersion: 2 });
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.page.clock.pass(10);
+    assert.ok(!it.page.active, 'the browser takes the focus from a disabled button');
+    await it.idle();
+    assert.equal(it.dialogs()[0]?.id, 'loadout-label-modal');
+    focused(it, it.submit('loadout-label-form'));
+});
+
+for (const [what, form, prepare] of [
+    ['copy', 'loadout-label-form', (it) => it.type(it.find('#loadout-name'), 'Kopie')],
+    ['delete', 'loadout-delete-form', () => {}],
+]) {
+    test(`a loadout that cannot be loaded after „${what}" leaves the focus on the menu`, async () => {
+        const it = openLoadoutPage({
+            net: ({ method }) => ({ delay: 20, lost: method === 'GET' }),
+        });
+        await it.menu(what);
+        await prepare(it);
+        await it.page.click(it.submit(form));
+        await it.idle();
+        assert.equal(it.shown(), 'l1');
+        focused(it, it.find('#loadout-more-toggle'));
+    });
+}
+
+test('a member who went on keeps the focus when the answer to a save arrives', async () => {
+    const it = openLoadoutPage({ net: slow('PUT', '/equipment') });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.page.tabTo(it.partOpen('wing'));
+    await it.idle();
+    assert.equal(it.server.loadouts.get('l1').holds.entries[0].itemId, null);
+    focused(it, it.partOpen('wing'));
+});
+
+test('an answer that waited for a press on Save leaves the focus and the button alone', async () => {
+    const it = openLoadoutPage({
+        net: ({ url }) => ({ delay: url.endsWith('/draft') ? 300 : 20 }),
+    });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.page.press(it.save());
+    it.page.window.peerChanged(['loadouts']);
+    await it.page.clock.pass(100);
+    await it.page.release();
+    await it.page.clock.pass(100);
+    assert.ok(!it.save().disabled, 'the save has a request of its own');
+    focused(it, it.save());
+    await it.idle();
+    assert.equal(it.server.loadouts.get('l1').holds.entries[0].itemId, null);
+});
+
+test('a conflict told twice leaves the focus on the button of its notice', async () => {
+    const it = openLoadoutPage();
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    it.server.change('l1', (holds) => (holds.paint = 'red'));
+    await it.page.click(it.save());
+    await it.idle();
+    await it.page.click(it.save());
+    await it.page.tabTo(it.action('draft-rebase'));
+    await it.idle();
+    assert.equal(it.writes('POST', '/draft/conflict').length, 2);
+    focused(it, it.action('draft-rebase'));
+});
+
 /** A repeatable source of numbers from 0 up to, not including, a bound. */
 function randomOf(seed) {
     let state = seed;
@@ -691,6 +852,65 @@ function randomOf(seed) {
 const digitOf = (id) => Number(id.slice(1)) % 10;
 
 /**
+ * The controls that go with what they did, as REQ-LOADOUT-032 lists them. Only they, and another
+ * loadout on view, move the focus to the loadout's name.
+ */
+const GONE_WHEN_DONE = [
+    '#loadout-draft-save',
+    '[data-trigger="loadout-draft-drop"]',
+    '[data-trigger="loadout-draft-rebase"]',
+    '[data-trigger="loadout-activate"]',
+    '[data-trigger="loadout-share-end"]',
+    'li[data-slot] [data-trigger="loadout-note-move"]',
+    'li[data-slot] [data-trigger="loadout-note-delete"]',
+    'a[data-loadout-tab]',
+];
+
+/**
+ * Follows the focus from now on.
+ *
+ * @param {ReturnType<typeof openLoadoutPage>} it the page
+ * @returns {(what: string) => void} checks where the focus is once the member has done something
+ */
+function followFocus(it) {
+    const { document } = it.page;
+    const editor = it.find('#loadout-editor');
+    const wrong = [];
+    let last = null;
+    let control = null;
+    const isGone = ({ element, loadoutId }) => {
+        if (it.shown() !== loadoutId) return true;
+        const kind = GONE_WHEN_DONE.find((selector) => element.matches(selector));
+        const isSame = (one) =>
+            one.dataset.noteId === element.dataset.noteId &&
+            one.getAttribute('href') === element.getAttribute('href');
+        const shown = document
+            .querySelectorAll(kind ?? '*')
+            .filter((one) => one.getClientRects().length > 0);
+        return !!kind && !shown.some(isSame);
+    };
+    document.addEventListener(
+        'focusin',
+        ({ target }) => {
+            if (target.id === 'loadout-shown') {
+                if (!isGone(control))
+                    wrong.push(`the name took the focus of ${named(control.element)}`);
+                return;
+            }
+            last = target;
+            if (editor.contains(target)) control = { element: target, loadoutId: it.shown() };
+        },
+        true,
+    );
+    return (what) => {
+        assert.ok(wrong.length === 0, `${what}: ${wrong[0]}`);
+        // While another loadout loads, the editor takes no focus; a disabled button gets it back.
+        if (editor.inert || (last.disabled && last.isConnected)) return;
+        assert.ok(it.page.active, `${what}: the focus of ${named(last)} is nowhere`);
+    };
+}
+
+/**
  * Lets a member do random things in random order and checks the rules after each of them and at the
  * end.
  *
@@ -701,6 +921,8 @@ async function randomRun(seed, lossRate) {
     const random = randomOf(seed);
     const it = openLoadoutPage({
         reportsRemoval: seed % 2 === 0,
+        isPhone: seed % 4 > 1,
+        stored: (stored) => seed % 5 === 0 && stored.setNote('l1', 'gone', 'l1gone'),
         net: () => {
             const roll = random(100);
             const lost = roll < lossRate / 2 ? true : roll < lossRate && 'answer';
@@ -714,7 +936,11 @@ async function randomRun(seed, lossRate) {
     const hasPeers = seed % 3 > 0;
     let peers = 0;
     let naming = null;
+    /** The note a member was asked about last, whose text goes with it. */
+    let asked = '';
     const words = () => it.said.length;
+    const checkFocus = followFocus(it);
+    await page.tabTo(it.tab('l1'));
 
     /** Remembers what a member put into a field, and what was said until then. */
     const keep = (kind, slot, value) => {
@@ -744,6 +970,7 @@ async function randomRun(seed, lossRate) {
         const text = String((number + 10) * 10 + digitOf(id));
         await page.click(field);
         if (page.active !== it.quality(slot)) return;
+        typed.delete(`${id} quality ${slot}`);
         page.active.select();
         for (const char of text) {
             await page.key(char);
@@ -780,6 +1007,7 @@ async function randomRun(seed, lossRate) {
         const text = `${it.shown()}n${number}`;
         await page.click(field);
         if (page.active !== it.note(slot)) return;
+        typed.delete(`${id} note ${slot}`);
         page.active.select();
         if (random(3) === 0) await compose(text);
         else {
@@ -793,7 +1021,14 @@ async function randomRun(seed, lossRate) {
         keep('note', slot, text);
     };
     const press = async (element) => {
-        if (random(3) > 0) return page.click(element);
+        const way = random(4);
+        if (way === 0 && element && page.reaches(element)) {
+            await page.tabTo(element);
+            if (page.active !== element) return false;
+            await page.enter();
+            return true;
+        }
+        if (way < 3) return page.click(element);
         const reached = await page.press(element);
         await page.clock.pass(random(700));
         await page.release();
@@ -806,8 +1041,18 @@ async function randomRun(seed, lossRate) {
             await press(find());
         }
     };
+    /** Answers the question on view, if there is one. */
+    const answer = async () => {
+        const [yes, no] = ['ok', 'cancel'].map((one) => it.find(`.krt-confirm-${one}`));
+        if (!yes) return;
+        await page.clock.pass(random(100));
+        await [() => press(yes), () => press(no), () => page.enter(), () => page.escape()][
+            random(4)
+        ]();
+        typed.delete(asked);
+    };
     const name = async (action) => {
-        if (!(await page.click(it.action(action)))) return;
+        if (!(await it.menu(action))) return;
         const field = it.find('#loadout-name');
         if (!page.reaches(field)) return;
         number += 1;
@@ -824,7 +1069,40 @@ async function randomRun(seed, lossRate) {
         if (random(3) === 0) await page.escape();
         naming = null;
     };
+    const someSlot = () => ['nose', 'wing'][random(2)];
+    /** Presses the button that deletes a note; the page asks before it does. */
+    const deleteNote = async (button) => {
+        const slot = button?.closest('form[data-slot]')?.dataset.slot;
+        const note = `${it.shown()} note ${slot}`;
+        if (await press(button)) asked = note;
+    };
     const acts = [
+        answer,
+        answer,
+        () => deleteNote(it.noteDelete(someSlot())),
+        () => deleteNote(it.action('note-delete')),
+        async () => {
+            if (!(await press(it.action('note-move')))) return;
+            await page.choose(it.find('#loadout-move-target'), someSlot());
+            await press(it.submit('loadout-move-form'));
+        },
+        () => it.menu('share'),
+        () => press(it.action('share-end')),
+        () => press(it.action('share-copy')),
+        () => press(it.action('values-toggle')),
+        () => press(it.find('#loadout-more-toggle')),
+        async () => {
+            const slot = someSlot();
+            const id = it.shown();
+            if (await press(it.empty(slot))) typed.delete(`${id} quality ${slot}`);
+        },
+        async () => {
+            const id = it.shown();
+            if (random(3) > 0 || !(await press(it.action('draft-drop')))) return;
+            typed.forEach(
+                (one, key) => one.id === id && one.kind === 'quality' && typed.delete(key),
+            );
+        },
         quality,
         quality,
         quality,
@@ -866,7 +1144,7 @@ async function randomRun(seed, lossRate) {
             const id = it.shown();
             if (!(await page.click(it.partOpen(slot)))) return;
             await page.clock.pass(random(900));
-            if (await press(it.find('[data-item-id="part-b"]'))) {
+            if (await press(it.find('[data-trigger="loadout-part-pick"][data-item-id="part-b"]'))) {
                 typed.delete(`${id} quality ${slot}`);
             }
         },
@@ -877,7 +1155,7 @@ async function randomRun(seed, lossRate) {
         },
         async () => {
             const id = it.shown();
-            if (random(4) > 0 || !(await page.click(it.action('delete')))) return;
+            if (random(4) > 0 || !(await it.menu('delete'))) return;
             if (random(2) === 0 && (await press(it.submit('loadout-delete-form')))) {
                 typed.forEach((one, key) => one.id === id && typed.delete(key));
             }
@@ -903,14 +1181,22 @@ async function randomRun(seed, lossRate) {
         },
         () => press(it.action('draft-rebase')),
     ];
-    for (let step = 0; step < 26; step += 1) {
-        await acts[random(acts.length)]();
+    for (let step = 0; step < 32; step += 1) {
+        const act = acts[random(acts.length)];
+        const said = act.name || String(act).replace(/\s+/g, ' ').slice(0, 120);
+        const what = `${run}, step ${step}, ${said}`;
+        await act();
+        checkFocus(what);
         assert.ok(it.dialogs().length <= 1, `${run}: two dialogs`);
         await page.clock.pass([0, 30, 200, 900][random(4)]);
+        checkFocus(what);
         assert.ok(it.dialogs().length <= 1, `${run}: two dialogs`);
         assert.deepEqual(page.failures, [], run);
     }
+    await it.idle();
+    checkFocus(`${run}, at rest`);
     while (it.dialogs().length > 0) await page.escape();
+    checkFocus(`${run}, without a dialog`);
     await page.tabTo(it.tab(''));
     await it.idle();
     assert.deepEqual(page.failures, [], run);

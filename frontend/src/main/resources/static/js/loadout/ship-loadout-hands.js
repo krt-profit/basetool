@@ -29,7 +29,6 @@ import { isCovered } from '/js/kernel/own-dialog.js';
  * @typedef {object} Hold
  * @property {string} loadoutId the loadout on view
  * @property {HTMLElement} element the focused control
- * @property {string} place the disclosure or slot around it, see {@link placeOf}
  * @property {[number, number, 'forward' | 'backward' | 'none']} [selection] the marked text
  */
 
@@ -72,6 +71,9 @@ export function keepHands({ editor, loadoutId, focusShown }) {
         if (held && !(held.loadoutId === loadoutId() && takeAgain(held))) focusShown();
         held = null;
     });
+    document.addEventListener('krt:focus-lost', ({ detail: { control } }) => {
+        if (!takeAgain({ element: control })) focusShown();
+    });
 
     return {
         replacing: () => replacing,
@@ -93,31 +95,33 @@ export function keepHands({ editor, loadoutId, focusShown }) {
 function holdIn(container, loadoutId) {
     const element = document.activeElement;
     if (!(element instanceof HTMLElement) || !container.contains(element)) return null;
-    const place = placeOf(element);
-    if (!isText(element)) return { loadoutId, element, place };
+    if (!isText(element)) return { loadoutId, element };
     const { selectionStart, selectionEnd, selectionDirection } = element;
     return {
         loadoutId,
         element,
-        place,
         selection: [selectionStart ?? 0, selectionEnd ?? 0, selectionDirection ?? 'none'],
     };
 }
 
 /**
- * Focuses the control again, or its disclosure when the control is gone or disabled.
+ * Focuses the control again, or what opens the disclosure or menu it stood in when the control is
+ * gone, hidden or disabled.
  *
- * @param {Hold} hold the control
+ * @param {Pick<Hold, 'element' | 'selection'>} hold the control
  * @returns {boolean} whether one of them has the focus
  */
-function takeAgain({ element, place, selection }) {
-    const same = element.isConnected ? element : twinOf(element, place);
-    if (same instanceof HTMLElement && focuses(same)) {
+function takeAgain({ element, selection }) {
+    const same = twinOf(element);
+    if (same && focuses(same)) {
         if (selection && isText(same)) same.setSelectionRange(...selection);
         return true;
     }
-    const summary = document.getElementById(place)?.querySelector('summary');
-    return summary instanceof HTMLElement && focuses(summary);
+    const around = element.closest('details, .overflow-menu__panel');
+    if (!around?.id) return false;
+    const id = CSS.escape(around.id);
+    const opener = document.querySelector(`#${id} > summary, button[aria-controls="${id}"]`);
+    return opener instanceof HTMLElement && focuses(opener);
 }
 
 /**
@@ -132,25 +136,29 @@ export function placeOf(control) {
 }
 
 /**
- * Finds the control that stands for a replaced one.
+ * Finds what stands for a control now.
  *
- * @param {HTMLElement} element the control that left the page
- * @param {string} place where it stood, see {@link placeOf}
- * @returns {HTMLElement | null} the control with the same id, else the button that does the same for
- *     the same thing in the same place
+ * @param {HTMLElement} element the control
+ * @returns {HTMLElement | null} the control itself while it is on the page, else the one with the
+ *     same id, else the link to the same address or the button that does the same for the same thing
+ *     in the same place
  */
-export function twinOf(element, place) {
+export function twinOf(element) {
+    if (element.isConnected) return element;
     if (element.id) return document.getElementById(element.id);
     const { trigger, assignment, loadoutId, noteId } = element.dataset;
-    if (!trigger) return null;
-    const buttons = document.querySelectorAll(`button[data-trigger="${CSS.escape(trigger)}"]`);
-    const twin = Array.from(buttons).find(
-        (button) =>
-            button instanceof HTMLElement &&
-            placeOf(button) === place &&
-            button.dataset.assignment === assignment &&
-            button.dataset.loadoutId === loadoutId &&
-            button.dataset.noteId === noteId,
+    const href = element.getAttribute('href');
+    if (!href && !trigger) return null;
+    const kind = href
+        ? `#loadout-editor a[href="${CSS.escape(href)}"]`
+        : `button[data-trigger="${CSS.escape(trigger ?? '')}"]`;
+    const twin = Array.from(document.querySelectorAll(kind)).find(
+        (one) =>
+            one instanceof HTMLElement &&
+            placeOf(one) === placeOf(element) &&
+            one.dataset.assignment === assignment &&
+            one.dataset.loadoutId === loadoutId &&
+            one.dataset.noteId === noteId,
     );
     return twin instanceof HTMLElement ? twin : null;
 }

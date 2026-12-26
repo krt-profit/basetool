@@ -22,8 +22,15 @@
  * keeps two loadouts, their notes and their counters as the relays do (REQ-LOADOUT-032).
  */
 
+import assert from 'node:assert/strict';
 import { BrowserPage } from './browser-page.mjs';
 import { linkModules } from './flatten-module.mjs';
+/** Names an element for a message; the page itself is too large to print. */
+export const named = (element) =>
+    element ? `${element.localName} ${element.id || element.dataset.trigger || ''}` : 'nothing';
+/** Checks that the focus is on a control. */
+export const focused = ({ page }, control, when = '') =>
+    assert.ok(control && page.active === control, `${when} the focus is on ${named(page.active)}`);
 
 const ORIGIN = 'http://localhost';
 const PAGE = '/hangar/ships/ship/loadouts';
@@ -127,6 +134,7 @@ export class LoadoutServer {
             id,
             name,
             link: '',
+            code: '',
             labelVersion: 1,
             version: 1,
             holds,
@@ -159,10 +167,18 @@ export class LoadoutServer {
                   active
                       ? ''
                       : `<button type="button" data-trigger="loadout-activate" data-loadout-id="${id}" data-active-version="${this.active.version}">Aktiv</button>`
-              }<button type="button" data-trigger="loadout-label" ${data(shown)} data-label-version="${shown.labelVersion}" data-erkul-url="${escape(shown.link)}">Name</button>
-              <button type="button" data-trigger="loadout-copy" ${data(shown)}>Kopieren</button>
-              <button type="button" data-trigger="loadout-delete" ${data(shown)} data-active="${active}">Löschen</button>`
+              }<div class="overflow-menu" data-overflow-menu><button type="button" class="overflow-menu__toggle" id="loadout-more-toggle" aria-controls="loadout-more" aria-expanded="false">Mehr</button>
+              <div class="overflow-menu__panel" id="loadout-more" hidden>
+              <button type="button" class="overflow-menu__item" data-trigger="loadout-label" ${data(shown)} data-label-version="${shown.labelVersion}" data-erkul-url="${escape(shown.link)}">Name</button>
+              <button type="button" class="overflow-menu__item" data-trigger="loadout-copy" ${data(shown)}>Kopieren</button>
+              ${shown.code ? '' : `<button type="button" class="overflow-menu__item" data-trigger="loadout-share" data-loadout-id="${id}">Teilen</button>`}
+              <button type="button" class="overflow-menu__item" data-trigger="loadout-delete" ${data(shown)} data-active="${active}">Löschen</button></div></div>`
             : '<button type="button" data-trigger="loadout-create">Neu</button>';
+        const share = shown?.code
+            ? `<div class="lo-share"><a href="/loadouts/code/${shown.code}">Ansicht</a>
+              <button type="button" data-trigger="loadout-share-copy" data-link="/loadouts/code/${shown.code}">Link kopieren</button>
+              <button type="button" data-trigger="loadout-share-end" data-loadout-id="${id}">Freigabe beenden</button></div>`
+            : '';
         const draft = shown && {
             equipmentVersion: shown.version,
             saved: shown.holds,
@@ -170,7 +186,7 @@ export class LoadoutServer {
         };
         return `<p data-page-heading="${this.heading}"></p>
             <nav>${tab('', 'Standard')}${[...this.loadouts.values()].map((it) => tab(it.id, it.name)).join('')}</nav>
-            <div class="lo-actions">${actions}</div>
+            <div class="lo-actions">${actions}</div>${share}
             <div id="loadout-workspace">${draft ? this.workspace(shown, draft, basis) : '<p>Standard</p>'}</div>`;
     }
 
@@ -239,7 +255,7 @@ export class LoadoutServer {
             : `<form class="lo-note" data-note-form data-slot="${slot}"${note ? ` data-note-id="${note.id}" data-note-version="${note.version}"` : ''}>
             <div data-note-stored hidden><p data-note-gone hidden>weg</p><div data-note-changed><p data-note-stored-text></p></div></div>
             <textarea id="loadout-note-${slot}" name="text">${escape(note?.text ?? '')}</textarea>
-            <button type="submit">Notiz speichern</button>${note ? `<button type="button" data-trigger="loadout-note-delete" data-note-id="${note.id}" data-note-version="${note.version}">Notiz löschen</button>` : ''}</form>`;
+            <button type="submit" id="loadout-note-save-${slot}">Notiz speichern</button>${note ? `<button type="button" data-trigger="loadout-note-delete" data-note-id="${note.id}" data-note-version="${note.version}">Notiz löschen</button>` : ''}</form>`;
         return `<li><details${this.isUnfolded ? ' open' : ''} data-preserve-open id="loadout-slot-${slot}" data-slot="${slot}" data-slot-name="${slot}" data-item-id="${itemId ?? ''}">
             <summary>${slot} ${itemId ?? 'leer'}</summary>
             <button type="button" data-trigger="loadout-part-open">Teil wählen</button>
@@ -335,6 +351,12 @@ export class LoadoutServer {
                 loadout.link = stripped(body.erkulUrl ?? '');
                 loadout.labelVersion += 1;
                 return answer(200, { id, name: loadout.name });
+            case 'PUT /share':
+                loadout.code ||= `code-${(this.#ids += 1)}`;
+                return answer(200, { code: loadout.code });
+            case 'DELETE /share':
+                loadout.code = '';
+                return answer(204, '');
             case 'POST /copies':
                 return this.#created(body.name, copyOf(loadout.holds));
             case 'POST /parts':
@@ -385,6 +407,7 @@ export class LoadoutServer {
         }
         const [slot, note] = [...loadout.notes].find(([, it]) => it.id === noteId) || [];
         if (!note) return refused(404, 'gone');
+        if (tail === 'slot' && loadout.notes.has(body.slot)) return refused(409, 'taken');
         const version =
             method === 'DELETE' ? Number(url.searchParams.get('version')) : body.version;
         if (version !== note.version) return stale();
@@ -454,6 +477,17 @@ const TEXTS = [
     'activated',
     'value-reported',
     'input-dropped',
+    'note-title',
+    'note-question',
+    'share-title',
+    'share-question',
+    'share-confirm',
+    'shared',
+    'end-question',
+    'end-confirm',
+    'share-ended',
+    'link-copied',
+    'link-error',
 ]
     .map((name) => `data-${name}="${name}"`)
     .join(' ');
@@ -461,7 +495,7 @@ const TEXTS = [
 /** The page's scripts, linked once for every run. */
 const script = () =>
     (script.linked ??= `${linkModules(
-        ['kernel/krt-number-input.js', 'loadout/ship-loadouts.js'],
+        ['kernel/krt-number-input.js', 'kernel/krt-overflow-menu.js', 'loadout/ship-loadouts.js'],
         STUBS,
     )}
     __modules['/js/kernel/event-delegation.js'].krtEvents.on('click', 'close-modal-display', (el) =>
@@ -501,6 +535,10 @@ export function openLoadoutPage({
             isPhone &&
             element.id === 'loadout-values-all' &&
             !element.parentNode.classList.contains('is-open'),
+        covers(element) {
+            const question = find('.krt-confirm-overlay');
+            return !!question && !question.contains(element);
+        },
         markup: `<meta name="krt-live-sync-sections" content="loadouts">
             <main><div class="page-title"><h1>Schiff</h1></div>${AROUND}
             <div id="loadout-editor" data-live-sync-topic="topic" data-page-url="${PAGE}" ${TEXTS}>${server.editor(loadout)}</div></main>`,
@@ -575,7 +613,14 @@ export function openLoadoutPage({
         partOpen: button('loadout-part-open'),
         moveOpen: button('loadout-entry-move'),
         empty: button('loadout-slot-empty'),
+        noteDelete: button('loadout-note-delete'),
         action: (name) => find(`[data-trigger="loadout-${name}"]`),
+        /** Presses an entry of the menu; answers whether the press reached it. */
+        async menu(name) {
+            const toggle = find('#loadout-more-toggle');
+            if (toggle?.getAttribute('aria-expanded') === 'false') await page.click(toggle);
+            return page.click(it.action(name));
+        },
         tab: (id) => find(`[data-loadout-tab][href="${PAGE}${id ? `?loadout=${id}` : ''}"]`),
         save: () => find('#loadout-draft [type="submit"]'),
         submit: (id) => find(`#${id} [type="submit"]`),
