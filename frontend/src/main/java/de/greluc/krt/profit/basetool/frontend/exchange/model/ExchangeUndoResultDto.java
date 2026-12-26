@@ -49,7 +49,8 @@ public record ExchangeUndoResultDto(
    *
    * @param resource {@code BLUEPRINT}, {@code STOCK} or {@code SHIP}
    * @param label the entry's name, or {@code null} when it is no longer known
-   * @param reason {@code CHANGED_AFTERWARDS} or {@code GONE}
+   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code HOLDS_OWN_LOADOUTS} or {@code
+   *     STOCK_BOOKED}
    */
   public record Skipped(@NotNull String resource, @Nullable String label, @NotNull String reason) {}
 

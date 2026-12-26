@@ -153,6 +153,23 @@ class ConnectedAppsPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
+  void theUndoDialogNamesWhatALoadoutLoses_inGermanAndEnglish() throws Exception {
+    stubApps();
+
+    mockMvc
+        .perform(get("/connected-apps").locale(Locale.GERMAN))
+        .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
+        .andExpect(content().string(containsString("auch wenn du den Loaner wieder bekommst")))
+        .andExpect(content().string(containsString("trägt ein Loadout oder eine Notiz von dir")));
+    mockMvc
+        .perform(get("/connected-apps").locale(Locale.ENGLISH))
+        .andExpect(content().string(containsString("without its notes and its share")))
+        .andExpect(content().string(containsString("even when you get the loaner again")))
+        .andExpect(content().string(containsString("holds a loadout or note of yours")));
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
   void theOrgUnitsCapabilityIsNamedInGermanAndEnglish() throws Exception {
     ConnectedAppDto app =
         new ConnectedAppDto(

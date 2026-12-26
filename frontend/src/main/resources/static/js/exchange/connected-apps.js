@@ -88,6 +88,7 @@ function initConnectedApps() {
             reasons: {
                 CHANGED_AFTERWARDS: text('reasonChangedAfterwards'),
                 GONE: text('reasonGone'),
+                HOLDS_OWN_LOADOUTS: text('reasonHoldsOwnLoadouts'),
                 STOCK_BOOKED: text('reasonStockBooked'),
             },
             resources: {

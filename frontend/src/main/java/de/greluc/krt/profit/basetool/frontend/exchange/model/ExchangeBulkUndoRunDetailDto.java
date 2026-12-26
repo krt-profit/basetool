@@ -40,7 +40,8 @@ public record ExchangeBulkUndoRunDetailDto(
    * @param resource {@code BLUEPRINT}, {@code STOCK}, {@code SHIP}, or {@code null} for a failed
    *     member
    * @param label the entry's name, or {@code null} when unknown
-   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE} or {@code FAILED}
+   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code HOLDS_OWN_LOADOUTS}, {@code
+   *     STOCK_BOOKED} or {@code FAILED}
    */
   public record SkippedEntry(String memberName, String resource, String label, String reason) {}
 }
