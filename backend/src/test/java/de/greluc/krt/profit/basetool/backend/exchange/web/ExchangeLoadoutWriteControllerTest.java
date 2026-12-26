@@ -206,6 +206,29 @@ class ExchangeLoadoutWriteControllerTest {
   }
 
   @Test
+  void aSetSentAgainAfterItsAnswerWasLost_writesNothingTwice() throws Exception {
+    String set =
+        String.join(
+            ",",
+            create("a", "shipId", ship, "One"),
+            slots(0, "\"slots\":[{\"slot\":\"nose\",\"itemBt\":\"" + stage.gun + "\"}]"),
+            activate("\"" + escort + "\"", 0));
+    send(set, false).andExpect(status().isOk()).andExpect(jsonPath("$.applied").value(3));
+    UUID created = linkedTo("a");
+    Map<String, Object> written = row(escort);
+
+    send(set, false)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(0))
+        .andExpect(jsonPath(FIRST + ".reason").value("VERSION_CONFLICT"));
+
+    assertThat(names()).containsExactlyInAnyOrder("Escort", "One");
+    assertThat(linkedTo("a")).isEqualTo(created);
+    assertThat(row(escort)).isEqualTo(written);
+    assertThat(active()).isEqualTo(escort);
+  }
+
+  @Test
   void aFirstSync_linksWhatIsThere_andCreatesNoDuplicate() throws Exception {
     applied(link("ext-1", escort));
     unchanged(link("ext-1", escort));

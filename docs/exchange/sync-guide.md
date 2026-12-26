@@ -233,6 +233,10 @@ after `PESSIMISTIC_LOCK` or `RELOCATION_PENDING` runs the change set again. An a
 could not store — its store failed, or the answer exceeded 32 KiB — is not replayed either: a retry
 under the key runs the request again.
 
+**After a `502` or no answer a change set may have been applied.** Its answer is lost, so the retry
+runs again. An op that was applied then comes back as `unchanged` or as `VERSION_CONFLICT` on your own
+write: pull before you treat it as somebody else's change.
+
 ## Batches
 
 A change set holds one resource and at most **500 ops**; more is `413 BATCH_TOO_LARGE`. A request

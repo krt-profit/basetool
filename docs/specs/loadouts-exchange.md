@@ -211,6 +211,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeLoadoutGuardTest`*
 - [x] A set locks the marks of its ships in ascending order of the ids, whatever the order of its ops, and
   never the mark of another member's ship. *`ExchangeLoadoutLockOrderTest`*
+- [x] A set sent again after its answer was lost creates and changes nothing twice (REQ-XCH-020).
+  *`ExchangeLoadoutWriteControllerTest`*
 - [x] A set that names two items of a merge, the one the merge locks last first, waits for the merge and then
   writes both loadouts. *`ExchangeLoadoutItemRaceTest`*
 

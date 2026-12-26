@@ -1704,7 +1704,9 @@ These two and `400 IDEMPOTENCY_KEY_MISSING` are the filter's own answers about t
 before anything is claimed, and are never cached; the cached statuses below are those of the route
 behind the filter (`ExchangeIdempotencyFilter.cacheable`). An answer above
 `app.exchange.store.max-result-bytes` (32 KiB), one the byte budget cannot take or one whose store
-write fails is not cached, and a retry under its key runs again.
+write fails is not cached, and a retry under its key runs again. The same holds for a write that outlasts
+the relay's read timeout (REQ-XCH-023): it answers `502`, the backend can still commit it, and the repeat
+then meets its own write instead of the lost answer.
 
 The key is 8 to 128 characters of `[A-Za-z0-9._~-]` and is stored only as a hash, under
 `ingest:xch:idem:<client>:<member>:<sha256>`; a request's fingerprint is the SHA-256 of method, path

@@ -3,6 +3,13 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-26
+
+- **Clarified: a change set whose answer was lost.** After a `502` or no answer the set may have been
+  applied. Its retry under the same key runs again and answers its own earlier write with `unchanged`
+  or `VERSION_CONFLICT` ([idempotency keys](sync-guide.md#idempotency-keys)). Nothing behaves
+  differently.
+
 ## 2026-12-25
 
 - **Fixed: the mass-change guard judges a stock lot by what the batch leaves it with.** Several ops
