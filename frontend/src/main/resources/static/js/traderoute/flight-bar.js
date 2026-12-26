@@ -19,9 +19,9 @@
 
 /** The bar of every page while the member flies (REQ-TRADE-161). */
 
+import { wordText } from '/js/traderoute/flight-text.js';
 import { whereabouts } from '/js/traderoute/flight-whereabouts.js';
 import { followMemberFlight, memberFlight } from '/js/traderoute/member-flight.js';
-import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 
@@ -34,9 +34,9 @@ import { routeText } from '/js/traderoute/route-text.js';
 function show(bar, flight) {
     bar.hidden = flight === null;
     const unsure = /** @type {HTMLElement} */ (bar.querySelector('[data-flight-bar="unsure"]'));
-    const { word } = memberFlight;
-    unsure.hidden = word === null;
-    unsure.textContent = word && routeText(`flight.not.${word}`);
+    const text = wordText(memberFlight);
+    unsure.hidden = text === null;
+    unsure.textContent = text;
     if (flight === null) return;
     const texts = { name: flight.route?.title ?? '', place: whereabouts(flight) };
     for (const [name, text] of Object.entries(texts)) {

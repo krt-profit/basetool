@@ -19,6 +19,10 @@
 
 /** Finds the texts of a flight, of which a mission's flight has some of its own (REQ-TRADE-162). */
 
+import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { FlightStore } from '/js/traderoute/flight-store.js' */
+
 /**
  * The texts that speak of a flight as the member's alone. A mission's flight belongs to its fleet and has
  * them under the same name behind `mission.`.
@@ -51,3 +55,14 @@ export const FLEET_TEXTS = [
  */
 export const flightKey = ({ mission }, key) =>
     mission && FLEET_TEXTS.includes(key) ? `mission.${key}` : key;
+
+/**
+ * Says what the page knows about its writes without an end.
+ *
+ * @param {Pick<FlightStore, 'word'>} store holds the flight
+ * @returns {string | null} the text, or null while there is nothing to say
+ */
+export const wordText = ({ word }) => word && routeText(`flight.not.${word}`);
+
+/** @returns {string} says that the member may no longer see the flight */
+export const hiddenText = () => routeText('flight.not.hidden');

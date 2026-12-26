@@ -41,6 +41,13 @@ const MOST_TIMERS = 3_000;
 const JOBS = '/api/proxy/trade-routes/jobs/';
 const STALE = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_CHANGED' } };
 const GONE = { status: 404, body: null };
+const OVER = { status: 404, body: { code: 'TRADE_ROUTE_NO_FLIGHT' } };
+
+/** What the server answers about a flight the member may not see and while the route tool is off. */
+const REFUSALS = {
+    hidden: { status: 403, body: { code: 'ACCESS_DENIED', detail: 'denied' } },
+    off: { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } },
+};
 const RUNNING = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNNING' } };
 const USED = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_START_USED' } };
 
@@ -98,6 +105,8 @@ export function clock() {
 export class Server {
     constructor() {
         this.writes = 0;
+        /** Whether the member reaches the flight: `open`, `hidden` or `off`. */
+        this.access = 'open';
         /** The ids of the starts that began a flight. */
         this.used = new Set();
         this.start({ startId: 'first' });
@@ -142,7 +151,7 @@ export class Server {
     write(url, payload) {
         const [id, what, jobId] = url.split('/flight/')[1]?.split('/') ?? [];
         if (!id) return this.start(payload);
-        if (!this.flight || !this.runs(id)) return GONE;
+        if (!this.flight || !this.runs(id)) return OVER;
         if (what === 'position') return this.move(payload);
         if (what === 'loading-jobs') return this.tick(jobId, payload);
         if (this.flight.routeCounter !== payload.routeCounter) return STALE;
@@ -200,9 +209,10 @@ export class Server {
  * back, take long or break off late, reads fail, and the server can lose the job of an edit.
  *
  * @param {object} parts the dice, the clock, the server, `owner` that finds who sent a write, `applied`
- *     that hears of one the server took, and `changed` that hears of every change
+ *     that hears of one the server took, `changed` that hears of every change and `told` that hears of every
+ *     answer about the flight that reaches the page
  */
-export function net({ luck, time, server, owner, applied, changed }) {
+export function net({ luck, time, server, owner, applied, changed, told }) {
     const jobs = new Map();
     const state = { good: false };
     const bad = (share) => !state.good && luck.chance(share);
@@ -264,22 +274,29 @@ export function net({ luck, time, server, owner, applied, changed }) {
         }, luck.upTo(SECOND));
         return promise.then(structuredClone);
     };
+    /** What a read of the flight finds. That none runs has two answers. */
+    const found = () => {
+        const { access, flight: body } = server;
+        if (access !== 'open') return REFUSALS[access];
+        return body || luck.chance(0.5) ? { status: 200, body } : GONE;
+    };
     const fetch = {
         getJson: async (url) => {
+            const isJob = url.startsWith(JOBS);
             const { status, body } = await read(() =>
-                url.startsWith(JOBS)
-                    ? jobs.get(url.slice(JOBS.length))
-                    : { status: 200, body: server.flight },
+                isJob ? jobs.get(url.slice(JOBS.length)) : found(),
             );
+            if (!isJob) told(status, body);
             if (status === 200) return body;
-            throw Object.assign(new Error('read'), { status });
+            throw Object.assign(new Error('read'), { status, problem: body });
         },
         write: async ({ url, payload, onError, onNetworkError }) => {
             const isEdit = url.startsWith(JOBS);
             const mine = owner(isEdit);
-            const { status, body } = await send(() =>
-                isEdit ? plan(mine, payload.edit) : work(mine, () => server.write(url, payload)),
-            );
+            const reach = () =>
+                isEdit ? plan(mine, payload.edit) : work(mine, () => server.write(url, payload));
+            const { status, body } = await send(() => REFUSALS[server.access] ?? reach());
+            if (!isEdit) told(status, body);
             if (status === 0) onNetworkError();
             else if (status >= 400) onError(status, body, { headers: new Headers() });
             return { ok: status < 300 && status > 0, status, body };
