@@ -33,8 +33,10 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -55,6 +57,14 @@ import org.springframework.web.context.WebApplicationContext;
  */
 final class ExchangeLoadoutUndoScene {
 
+  private static final Duration HALF_A_RUN = Duration.ofMinutes(30);
+
+  /** The time the runs of a scene take at most, which ends well before the present. */
+  private static final Duration LONGEST_SCENE = Duration.ofDays(5);
+
+  /** The start of the first run lies this long ago, within the span an undo reaches. */
+  private static final Duration AGO = Duration.ofDays(10);
+
   private final MockMvc mockMvc;
   private final LoadoutCommands commands;
   private final ExchangeUndoService undoService;
@@ -62,6 +72,9 @@ final class ExchangeLoadoutUndoScene {
   private final TransactionTemplate transactions;
   private final JdbcTemplate jdbc;
   private final ExchangeLoadoutStage stage;
+
+  private final Instant firstStart = Instant.now().minus(AGO).truncatedTo(ChronoUnit.MILLIS);
+  private Instant lastStart = firstStart;
 
   /** The member the ship belongs to. */
   final UUID member;
@@ -95,15 +108,20 @@ final class ExchangeLoadoutUndoScene {
   }
 
   /**
-   * Reads the database's clock, which stamps the client's writes.
+   * Starts the next run. The writes journaled since the last call move to an hour of their own in
+   * the past, so a step of the database's clock never puts one on the wrong side of a run's start.
    *
-   * @return the time, after every write so far and before the next one
+   * @return a time after every write so far and before the next one
    */
   @NotNull
   Instant now() {
-    return Objects.requireNonNull(
-            jdbc.queryForObject("SELECT clock_timestamp()", OffsetDateTime.class))
-        .toInstant();
+    jdbc.update(
+        "UPDATE exchange_journal SET recorded_at = ? WHERE user_id = ? AND recorded_at > ?",
+        Timestamp.from(lastStart.plus(HALF_A_RUN)),
+        member,
+        Timestamp.from(firstStart.plus(LONGEST_SCENE)));
+    lastStart = lastStart.plus(HALF_A_RUN).plus(HALF_A_RUN);
+    return lastStart;
   }
 
   /**
