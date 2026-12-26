@@ -4055,7 +4055,9 @@ backend's registry where the backend publishes, under the section-map parity of 
   and the availability of a commodity and side picked there, each optional. A link in the head leads to
   the place's page (REQ-TRADE-129).
 - The member's own newest report stands beside each aggregate (REQ-TRADE-127). A place without a
-  commodity terminal has no ratings. Without an answer the details stand as they are.
+  commodity terminal has no ratings. A star, planet or moon that stands in for the unlinked place of a
+  terminal is no rated place (REQ-TRADE-116) and shows no danger. Without an answer the details stand
+  as they are.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).
 

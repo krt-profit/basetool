@@ -47,6 +47,15 @@ import { routeText } from '/js/traderoute/route-text.js';
 const REFUSED = [403, 404];
 
 /**
+ * Whether an object can be rated as a place. A star, planet or moon stands in for the unlinked place
+ * of a terminal and is none itself (REQ-TRADE-116).
+ *
+ * @param {MapObject} object the object
+ * @returns {boolean} true for a place
+ */
+const isRatedPlace = ({ kind }) => kind !== 'CELESTIAL_BODY';
+
+/**
  * Names the sides a terminal trades a commodity on.
  *
  * @param {Terminal} terminal the terminal
@@ -136,11 +145,12 @@ export class MapRatings {
      *
      * @param {MapObject} place the place
      * @returns {KrtHtml | null} the danger with the way to all ratings, or null for a place without a
-     *     commodity terminal
+     *     commodity terminal and for a celestial body
      */
-    head({ id, name, tradeCount }) {
+    head(place) {
         const { ratings } = this;
-        if (ratings === null || tradeCount === 0) return null;
+        const { id, name, tradeCount } = place;
+        if (ratings === null || tradeCount === 0 || !isRatedPlace(place)) return null;
         const danger = dangerOf(id);
         return krtHtml`<div class="place-rating" data-testid="place-danger"><p>${rated(
             'danger',
@@ -228,7 +238,9 @@ export class MapRatings {
             .filter((object) => names.has(objectKey(object)))
             .sort((left, right) => nameOf(left).localeCompare(nameOf(right)));
         return [
-            { title: routeText('report.danger', place.name), objects: [dangerOf(place.id)] },
+            ...(isRatedPlace(place)
+                ? [{ title: routeText('report.danger', place.name), objects: [dangerOf(place.id)] }]
+                : []),
             { title: routeText('report.bugs'), objects: [bugsOf(id)] },
             ...(goods.length > 0
                 ? [{ title: routeText('report.commodity'), objects: goods, nameOf }]

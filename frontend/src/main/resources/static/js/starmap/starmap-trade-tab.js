@@ -143,10 +143,17 @@ export class TradeTab {
      * @param {string} id the place
      * @returns {Promise<ApiDto<'StarmapTradeDto'>>} the terminals
      */
-    async read(id) {
-        const trade = await krtFetch.getJson(`/starmap/places/${encodeURIComponent(id)}/trade`);
-        this.additions.onTrade(trade.terminals ?? []);
-        return trade;
+    read(id) {
+        return krtFetch.getJson(`/starmap/places/${encodeURIComponent(id)}/trade`);
+    }
+
+    /**
+     * Hands the terminals of the place on screen to the additions.
+     *
+     * @param {ApiDto<'StarmapTradeDto'>} data the terminals
+     */
+    onRead({ terminals = [] }) {
+        this.additions.onTrade(terminals);
     }
 
     /**

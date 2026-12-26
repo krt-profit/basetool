@@ -23,6 +23,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { bundleModule } from './flatten-module.mjs';
 import { object, open, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
 
@@ -130,7 +131,7 @@ const reads = (page) => page.asked.filter((url) => url.startsWith(RATINGS));
     const before = reads(page).length;
     onSent();
     await page.rest();
-    assert.equal(reads(page).length, before + 1, 'a sent report shows at once');
+    assert.equal(reads(page).length, before + 1, 'a sent report is read at once');
 
     await page.changed('traderoutes-data', ['data']);
     assert.equal(reads(page).length, before + 2, 'new data shows by itself');
@@ -166,3 +167,154 @@ for (const status of [403, 404]) {
     assert.equal(reads(page).length, 0, 'a place without a terminal reads none');
     assert.doesNotMatch(page.element(HEAD).markup, /rating\./);
 }
+
+/** What the page shows of the ratings. */
+const shown = (page) => page.element(HEAD).markup + page.element(BODY).markup;
+
+/** A read whose answers the test gives, one after the other. */
+const answering = () => {
+    const waiting = [];
+    return {
+        waiting,
+        read: () => {
+            const answer = Promise.withResolvers();
+            waiting.push(answer);
+            return answer.promise;
+        },
+    };
+};
+
+/** A terminal that sells gold. */
+const seller = (id) => ({
+    terminals: [{ id, name: id, offers: [{ materialId: 'gold', name: 'Gold', buyPrice: 5 }] }],
+});
+
+/** A star system with some places that trade. */
+const trading = (...objects) => ({
+    readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...objects] }),
+});
+const MARKETS = trading(
+    object('market', 'STATION', [0, 7_000_000, 0], { tradeCount: 1 }),
+    object('bazaar', 'STATION', [0, 9_000_000, 0], { tradeCount: 1 }),
+);
+
+test('a sent report shows at once as the own one', async () => {
+    let own = [];
+    const page = await openMarket({ readRoute: () => Promise.resolve({ ...ANSWER, own }) });
+    assert.doesNotMatch(shown(page), /marker\.own/);
+    await page.click(BODY, { mapReport: 'tdd' });
+    const [[, , onSent]] = page.window.reports;
+    const reportedAt = new Date().toISOString();
+    own = [
+        { object: DANGER, value: 5, reportedAt },
+        { object: BUGS, value: 4, reportedAt },
+        { object: GOLD, value: 50, reportedAt },
+    ];
+    onSent();
+    await page.rest();
+    assert.match(page.element(HEAD).markup, /marker\.own[^]*scale\.DANGER\.5/);
+    assert.match(page.element(BODY).markup, /marker\.own[^]*scale\.BUGS\.4/);
+    assert.match(page.element(BODY).markup, /marker\.own[^]*scale\.AVAILABILITY\.50/);
+});
+
+test('a report sent elsewhere shows by itself', async () => {
+    let own = [];
+    const page = await openMarket({
+        readRoute: () => Promise.resolve({ ...ANSWER, own }),
+        prepare: (element) => {
+            element('starmap-route').dataset.liveSyncTopic = 'traderoutes:me';
+        },
+    });
+    own = [{ object: BUGS, value: 4, reportedAt: new Date().toISOString() }];
+    await page.changed('traderoutes:me', ['reports']);
+    assert.match(shown(page), /marker\.own/);
+});
+
+test('an older answer does not replace a newer one', async () => {
+    const { waiting, read } = answering();
+    let late = false;
+    const page = await openMarket({ readRoute: () => (late ? read() : Promise.resolve(ANSWER)) });
+    late = true;
+    await page.changed('traderoutes-data', ['data']);
+    await page.changed('traderoutes-data', ['data']);
+    waiting[1].resolve({ ...ANSWER, ratings: [aggregate(DANGER, 4.5)] });
+    waiting[0].resolve({ ...ANSWER, ratings: [aggregate(DANGER, 1.5)] });
+    await page.rest();
+    assert.match(page.element(HEAD).markup, /<strong>4,5</);
+});
+
+test('new data ends a refusal', async () => {
+    let answer = refused(404);
+    const page = await openMarket({ readRoute: () => answer });
+    assert.doesNotMatch(shown(page), /rating\./);
+    answer = Promise.resolve(ANSWER);
+    await page.changed('traderoutes-data', ['data']);
+    assert.match(page.element(HEAD).markup, /rating\.danger/);
+    assert.match(page.element(BODY).markup, /rating\.bugs/);
+});
+
+test('a terminal shows no ratings before its own are read', async () => {
+    const { waiting, read } = answering();
+    let late = false;
+    const page = await openMarket({
+        ...MARKETS,
+        readPlace: (what) =>
+            Promise.resolve(what.endsWith('/trade') ? seller(what.split('/')[0]) : {}),
+        readRoute: () => (late ? read() : Promise.resolve(ANSWER)),
+    });
+    late = true;
+    await page.click('starmap-list', { mapId: 'bazaar' });
+    await page.click('starmap-details-tabs', { detailsTab: 'trade' });
+    assert.match(page.element(BODY).markup, /Gold/);
+    assert.doesNotMatch(page.element(BODY).markup, /rating\.|data-map-report/);
+    waiting.at(-1).resolve(ANSWER);
+    await page.rest();
+    assert.match(page.element(BODY).markup, /rating\.none[^]*data-map-report="bazaar"/);
+});
+
+test('a late answer of the place before does not take the ratings away', async () => {
+    const { waiting, read } = answering();
+    const page = await openMarket({
+        ...MARKETS,
+        readPlace: (what) => {
+            if (what === 'market/trade') return read();
+            return Promise.resolve(what === 'bazaar/trade' ? seller('bazaar') : {});
+        },
+        readRoute: () => Promise.resolve(ANSWER),
+    });
+    await page.click('starmap-list', { mapId: 'bazaar' });
+    await page.click('starmap-details-tabs', { detailsTab: 'trade' });
+    waiting[0].resolve(seller('market'));
+    await page.rest();
+    await page.changed('traderoutes-data', ['data']);
+    assert.match(page.element(BODY).markup, /data-map-report="bazaar"/);
+    assert.ok(reads(page).at(-1).endsWith('?terminalId=bazaar'));
+});
+
+test('a failed read of the terminals says so and leaves the ratings to the next try', async () => {
+    let terminals = () => refused(500);
+    const page = await openMarket({
+        readPlace: (what) => (what === 'market/trade' ? terminals() : Promise.resolve({})),
+        readRoute: () => Promise.resolve(ANSWER),
+    });
+    assert.match(page.element(BODY).markup, /data-details-retry/);
+    terminals = () => Promise.resolve(seller('tdd'));
+    await page.click(BODY, { detailsRetry: '' });
+    assert.match(page.element(BODY).markup, /data-map-report="tdd"/);
+});
+
+test('a celestial body is no rated place', async () => {
+    const [sun, ...others] = SYSTEM.objects;
+    const page = await openMarket({
+        readSystem: () =>
+            Promise.resolve({ ...SYSTEM, objects: [{ ...sun, tradeCount: 1 }, ...others] }),
+        readPlace: (what) => Promise.resolve(what === 'sun/trade' ? seller('tdd') : {}),
+        readRoute: () => Promise.resolve(ANSWER),
+        address: '?object=sun&tab=trade',
+    });
+    assert.doesNotMatch(page.element(HEAD).markup, /rating\.|ratings/);
+    assert.match(page.element(BODY).markup, /rating\.bugs/);
+    await page.click(BODY, { mapReport: 'tdd' });
+    const [[, asks]] = page.window.reports;
+    assert.equal(asks.map(({ objects }) => objects[0].scale).join(), 'BUGS,AVAILABILITY');
+});

@@ -46,6 +46,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  *     for a tab that always shows; `data` is what it read, or null before that
  * @property {(id: string, again: boolean) => Promise<any>} read reads what it shows; `again` while the
  *     member looks at it
+ * @property {(data: any) => void} [onRead] hears what was read about the place on screen
  * @property {(object: MapObject, data: any) => KrtHtml} render renders what it read
  * @property {(body: HTMLElement, data: any) => void} [fill] writes the parts of its content that change while
  *     the rest stays
@@ -256,6 +257,7 @@ export class PlaceDetails {
         }
         if (loads !== this.loads || loads.get(id) !== running) return;
         if (done.state === 'ready' || !running.due) loads.set(id, done);
+        if (done.state === 'ready') tab.onRead?.(done.data);
         if (running.due) this.load(id);
         else this.render();
     }
