@@ -35,8 +35,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * (REQ-TRADE-104).
  *
  * @param kind the kind of the job
- * @param concealed the positions of the ships whose loadout the member may not see; each of them is
- *     an entry of one ship
+ * @param concealed the positions of the request's ships whose loadout the member may not see; each
+ *     of them is an entry of one ship
  */
 public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<Integer> concealed) {
 
@@ -56,13 +56,31 @@ public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<I
    */
   @NotNull
   RouteTask of(@NotNull RouteTask task) {
+    return told(task, shipsOf(task.request(), task.ships()));
+  }
+
+  /**
+   * Hides the concealed drives in the request of a job that answers with the stored plan. Its ships
+   * may be others than those of the request, and their reader gets them without what they may not
+   * see.
+   *
+   * @param task the job's task with the ships of the stored plan
+   * @return the task to start
+   */
+  @NotNull
+  RouteTask ofStored(@NotNull RouteTask task) {
+    return told(task, task.ships());
+  }
+
+  @NotNull
+  private RouteTask told(@NotNull RouteTask task, @NotNull List<RouteJobShip> ships) {
     return new RouteTask(
         kind,
         task.stops(),
         task.fingerprint(),
         task.currentUntil(),
         requestOf(task.request()),
-        shipsOf(task.request(), task.ships()),
+        ships,
         task.vanished(),
         task.work());
   }

@@ -2479,7 +2479,8 @@ Recorded in
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, and learns neither
   which loadout counts nor which parts stand in.
 - [x] An owner outside the circle sees the drive of their own ship in the stored plan, in the opened
-  route and in a copy, and of no other ship.
+  route and in a copy, and of no other ship; also where today's fleet has fewer ships and the route
+  cannot be computed.
 - [x] A plan without a fleet names no drive behind a chosen one, neither opened nor copied.
 - [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
 - [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
@@ -2487,7 +2488,8 @@ Recorded in
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `RouteContentTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`, `RouteEchoTest`,
-`MissionRoutesControllerTest`, `OperationRoutesServiceTest`, `:frontend:testMissionRoutesPageJs`
+`RouteReopeningTest`, `MissionRoutesControllerTest`, `OperationRoutesServiceTest`,
+`:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 

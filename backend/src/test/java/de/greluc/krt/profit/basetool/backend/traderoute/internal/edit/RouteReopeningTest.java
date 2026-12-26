@@ -358,6 +358,36 @@ class RouteReopeningTest {
   }
 
   @Test
+  void aStoredPlanIsShownAsItsReaderGotItWhateverTodaysFleetConceals() {
+    RouteWorld today = world("A", "C").sells("A", "ore", 100);
+    RouteContent content = stored.content();
+    RouteShipValues values =
+        new RouteShipValues(
+            100, List.of(), false, RouteShipDrive.of(TestDrives.known(TestDrives.TS_2)));
+    RouteJobShip own = new RouteJobShip(SHIP_TYPE, null, 100, values, null);
+    RouteJobShip another = own.withoutDrive();
+    RouteShipEntry left = new RouteShipEntry(SHIP_TYPE, null, null, null, 0, null, null, values);
+    stored =
+        new StoredRoute(
+            stored.id(),
+            7,
+            new RouteContent(
+                content.getRequest().withShips(List.of(left)),
+                List.of(own, another),
+                content.getRoute(),
+                "before"));
+
+    RouteJob told =
+        reopening(today, today.fleet())
+            .reopen(stored, OWNER, new RouteEcho(RouteJobKind.CHECK, Set.of(0)))
+            .job();
+
+    assertThat(Objects.requireNonNull(told.result()).refusal()).isNotNull();
+    assertThat(told.ships()).containsExactly(own, another);
+    assertThat(told.request().ships()).containsExactly(left.withoutOwnDrive());
+  }
+
+  @Test
   void anAvoidanceThatIsGoneIsCountedAndTheStoredRequestKeepsIt() {
     RouteContent content = stored.content();
     RouteRequest avoiding =

@@ -108,7 +108,7 @@ public class RouteReopening {
   /**
    * Plans the cargo of a stored route on today's data and stores nothing.
    *
-   * @param stored the stored route
+   * @param stored the stored route, its ships without the drives the owner of the job may not see
    * @param owner who asks
    * @param echo what the job tells about the ships
    * @return the job
@@ -247,7 +247,8 @@ public class RouteReopening {
             content.getShips(),
             0,
             (_, _) -> outcome);
-    return new ReopenedRoute(jobs.start(echo.of(task), owner), ReopenedRoute.State.NOT_COMPUTABLE);
+    return new ReopenedRoute(
+        jobs.start(echo.ofStored(task), owner), ReopenedRoute.State.NOT_COMPUTABLE);
   }
 
   @NotNull
