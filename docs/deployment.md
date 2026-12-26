@@ -1716,7 +1716,8 @@ testing reset — and the start of the backend fails when a migration fails. `de
 backend's digest and never starts or stops it on its own; a failed run reads
 `health gate: the migration step backend-migrate failed, so the backend never started` and rolls
 the release back. Its log is the container's journal (`sudo journalctl CONTAINER_NAME=backend-migrate
--n 50`, in Loki `{app="backend-migrate-stdout"}`); its start timeout is 600 s.
+-n 50`, in Loki `{app="backend-migrate-stdout"}`), where the line `The failed migration's hint: …` says what to do when the
+migration has a hint; its start timeout is 600 s.
 
 | `basetool.env` | Read by | Notes |
 |---|---|---|

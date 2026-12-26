@@ -808,8 +808,11 @@ longer.
   REQ-HANGAR-036); the general one is back when it ends.
 - **It is shorter than the query timeout**, so a lock wait inside a query ends as one and is
   answered `409`; the query timeout still ends a query whose waits and own work together reach it.
-  A lock timeout that is not below the query timeout fails the startup, so an environment that
-  lowers `APP_DB_QUERY_TIMEOUT_MS` to 25 s or less lowers `APP_DB_LOCK_TIMEOUT_MS` as well.
+  A lock timeout that is not below the query timeout, which Hibernate rounds to whole seconds,
+  fails the startup, so an environment that lowers `APP_DB_QUERY_TIMEOUT_MS` to 25 s or less
+  lowers `APP_DB_LOCK_TIMEOUT_MS` as well.
+- **A host sets both in `basetool.env`.** `docker-compose.yml` and the generated
+  `backend.env.tmpl` pass them on with the application's defaults; an empty value is the default.
 - **A timeout below one millisecond fails the startup**, because PostgreSQL reads `0` as no bound.
 - **Migrations are bound by neither timeout.** Flyway connects outside the serving pool, in the
   one-shot step (REQ-DATA-051) as in the backend itself, so a long migration is never killed and
@@ -825,7 +828,8 @@ longer.
   the `EntityManager` itself.
 - [x] A transaction's own `lock_timeout` holds until it ends; the general one applies again after it.
 - [x] Flyway's connections carry no lock timeout, and a timeout of zero is refused.
-- [x] The startup fails unless the lock timeout is below the query timeout.
+- [x] The startup fails unless the lock timeout is below the query timeout in whole seconds.
+- [x] The backend's generated environment passes both timeouts with the application's defaults.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
 timeout), `DatabaseLockTimeoutConfigTest` · **Code:**

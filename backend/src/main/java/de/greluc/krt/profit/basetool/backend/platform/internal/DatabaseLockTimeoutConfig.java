@@ -42,6 +42,8 @@ public class DatabaseLockTimeoutConfig {
   private static final String QUERY_TIMEOUT =
       "spring.jpa.properties.jakarta.persistence.query.timeout";
 
+  private static final double MILLIS_PER_SECOND = 1000.0;
+
   /**
    * Registers a {@link BeanPostProcessor} that makes the serving pool set {@code lock_timeout} on
    * each connection it opens. Migrations connect outside this pool and wait without a bound.
@@ -70,7 +72,8 @@ public class DatabaseLockTimeoutConfig {
 
   /**
    * Refuses a lock timeout that would let the query timeout end a lock wait first, which is then no
-   * longer recognisable as one.
+   * longer recognisable as one. Hibernate rounds the query timeout to whole seconds, so the rounded
+   * one counts.
    *
    * @param lockTimeout the lock timeout
    * @param queryTimeoutMillis the query timeout in milliseconds; zero or less when there is none
@@ -78,11 +81,12 @@ public class DatabaseLockTimeoutConfig {
    */
   private static void requireBelowQueryTimeout(
       @NotNull Duration lockTimeout, long queryTimeoutMillis) {
-    if (queryTimeoutMillis > 0 && lockTimeout.toMillis() >= queryTimeoutMillis) {
+    Duration queryTimeout = Duration.ofSeconds(Math.round(queryTimeoutMillis / MILLIS_PER_SECOND));
+    if (queryTimeout.isPositive() && lockTimeout.compareTo(queryTimeout) >= 0) {
       throw new IllegalStateException(
           ("app.database.lock.timeout (APP_DB_LOCK_TIMEOUT_MS, %d ms) must be below the query"
-                  + " timeout (APP_DB_QUERY_TIMEOUT_MS, %d ms)")
-              .formatted(lockTimeout.toMillis(), queryTimeoutMillis));
+                  + " timeout (APP_DB_QUERY_TIMEOUT_MS, %d s in whole seconds)")
+              .formatted(lockTimeout.toMillis(), queryTimeout.toSeconds()));
     }
   }
 }

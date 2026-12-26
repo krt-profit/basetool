@@ -86,7 +86,7 @@ The backend serves requests with a login that owns, or may act as the owner of, 
 
 ### PostgresDeadlocks
 
-The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
+The PostgreSQL log names the statement that was ended, not the other one, because `log_error_verbosity=terse` leaves out the detail that lists both; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
 
 ### PostgresLongTransaction
 

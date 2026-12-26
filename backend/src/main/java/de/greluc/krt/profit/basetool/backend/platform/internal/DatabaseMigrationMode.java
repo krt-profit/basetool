@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrations;
 import lombok.extern.slf4j.Slf4j;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.output.ValidateResult;
@@ -35,7 +36,7 @@ public enum DatabaseMigrationMode {
   MIGRATE {
     @Override
     void apply(@NotNull Flyway flyway) {
-      flyway.migrate();
+      DatabaseMigrations.migrate(flyway);
     }
   },
 

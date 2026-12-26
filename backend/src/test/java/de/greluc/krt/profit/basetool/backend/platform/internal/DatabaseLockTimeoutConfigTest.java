@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.platform.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import com.google.common.collect.MoreCollectors;
 import com.zaxxer.hikari.HikariDataSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
 import de.greluc.krt.profit.basetool.backend.platform.api.GlobalExceptionHandler;
@@ -32,7 +33,10 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.validation.Validator;
+import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -42,6 +46,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -50,6 +55,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -57,6 +64,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -85,6 +93,7 @@ class DatabaseLockTimeoutConfigTest {
   private static final String SHOW_LOCK_TIMEOUT = "SELECT current_setting('lock_timeout')";
   private static final String QUERY_TIMEOUT =
       "spring.jpa.properties.jakarta.persistence.query.timeout";
+  private static final Path BACKEND_ENVIRONMENT = Path.of("../quadlet/env.d/backend.env.tmpl");
   private static final long ADVISORY_KEY = 0x4C4F_434B_5445_5354L;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
@@ -223,6 +232,30 @@ class DatabaseLockTimeoutConfigTest {
   }
 
   @Test
+  @DisplayName("an empty timeout is the default")
+  void anEmptyTimeoutIsTheDefault() {
+    assertThat(BoundProperties.bind(DatabaseLockProperties.class, "timeout", ""))
+        .isEqualTo(BoundProperties.defaults(DatabaseLockProperties.class));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"APP_DB_LOCK_TIMEOUT_MS", "APP_DB_QUERY_TIMEOUT_MS"})
+  @DisplayName("a host sets a timeout, and an unset or empty one is the application's default")
+  void aHostSetsTheTimeout(String variable) throws IOException {
+    String defaultMillis =
+        Pattern.compile(Pattern.quote("${" + variable + ":") + "(\\d+)}")
+            .matcher(
+                new ClassPathResource("application.yml").getContentAsString(StandardCharsets.UTF_8))
+            .results()
+            .map(found -> found.group(1))
+            .collect(MoreCollectors.onlyElement());
+
+    assertThat(BACKEND_ENVIRONMENT)
+        .content()
+        .containsOnlyOnce("%1$s=${%1$s:-%2$s}\n".formatted(variable, defaultMillis));
+  }
+
+  @Test
   @DisplayName("a timeout PostgreSQL would read as no bound is refused")
   void aTimeoutOfZeroIsRefused() {
     assertThat(validator.validate(new DatabaseLockProperties(Duration.ZERO))).hasSize(1);
@@ -247,7 +280,10 @@ class DatabaseLockTimeoutConfigTest {
                 .hasMessageContaining("APP_DB_LOCK_TIMEOUT_MS")
                 .hasMessageContaining("APP_DB_QUERY_TIMEOUT_MS"));
     startup
-        .withPropertyValues(QUERY_TIMEOUT + "=2001")
+        .withPropertyValues(QUERY_TIMEOUT + "=2499")
+        .run(context -> assertThat(context).hasFailed());
+    startup
+        .withPropertyValues(QUERY_TIMEOUT + "=2500")
         .run(context ->
             assertThat(context.getBean(HikariDataSource.class).getConnectionInitSql())
                 .isEqualTo("SET lock_timeout = 2000"));

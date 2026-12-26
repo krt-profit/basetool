@@ -637,11 +637,18 @@ must declare its own, non-Lombok `toString()`.
 
 **A refused SQL statement keeps its values out of the log.** Hibernate logs what the driver says about
 a failed statement, and pgjdbc would add the statement with its bound values and PostgreSQL's
-`Detail:` line, whichever way the statement failed: a constraint, a deadlock, a lock timeout. The
-driver property `logServerErrorDetail: false` (`spring.datasource.hikari.data-source-properties`)
-switches both off for the serving pool, for Flyway inside the backend and for the one-shot migration
-step; the message still names the constraint and the error.
-**Enforced by:** `DatabaseErrorLogTest`, `DatabaseLockTimeoutConfigTest`.
+`Detail:`, `Hint:` and `Where:` lines, whichever way the statement failed: a constraint, a deadlock,
+a lock timeout. The driver property `logServerErrorDetail: false`
+(`spring.datasource.hikari.data-source-properties`) switches all of them off for the serving pool, for
+Flyway inside the backend and for the one-shot migration step; the message still names the constraint
+and the error.
+
+**A failed migration still logs its hint** (`DatabaseMigrations.migrate`), and only the hint, because
+that is where a migration tells the operator what to do. PostgreSQL's own hints name settings, schema
+objects, types and JSON keys, never a row's value; a migration's hint is a text of this repository and
+names no row value either: the ids of the rows it refuses belong in its message.
+**Enforced by:** `DatabaseErrorLogTest`, `DatabaseLockTimeoutConfigTest`,
+`DatabaseMigrationModeTest`, `V562StoragePlaceIdMigrationTest`.
 
 **A domain refusal explains itself with an allow-list, never with a payload.** The WARN line of a
 `DomainProblem` says which check refused and with which figures through `AppException.logExtra()`:

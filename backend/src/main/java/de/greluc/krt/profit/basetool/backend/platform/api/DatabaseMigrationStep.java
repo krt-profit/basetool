@@ -69,7 +69,8 @@ public class DatabaseMigrationStep implements ApplicationRunner {
       pool.setUsername(username);
       pool.setPassword(password);
       int applied =
-          DatabaseMigrations.configure().dataSource(pool).load().migrate().migrationsExecuted;
+          DatabaseMigrations.migrate(DatabaseMigrations.configure().dataSource(pool).load())
+              .migrationsExecuted;
       log.info("The migration step applied {} migration(s) (REQ-DATA-051).", applied);
     }
   }
