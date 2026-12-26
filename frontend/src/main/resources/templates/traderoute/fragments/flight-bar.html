@@ -7,7 +7,7 @@
     <strong class="flight-bar__title" id="flight-bar-title" th:text="#{traderoute.flight.bar}">Flug l&auml;uft</strong>
     <span class="flight-bar__name" data-flight-bar="name"></span>
     <span class="flight-bar__place" data-flight-bar="place"></span>
-    <span class="flight-bar__unsure" data-flight-bar="unsure" role="status" hidden th:text="#{traderoute.page.flight.not.unknown}">Keine Best&auml;tigung: Ob es gespeichert ist, ist noch unklar.</span>
+    <span class="flight-bar__unsure" data-flight-bar="unsure" role="status" hidden></span>
     <a class="btn btn--cta flight-bar__open" th:href="@{/trade-routes#flight}" data-testid="flight-bar-open" th:text="#{traderoute.flight.continue}">Fortsetzen</a>
 </section>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
@@ -16,6 +16,10 @@
         'flight.bar.leg': /*[[#{traderoute.page.flight.bar.leg}]]*/ 'flight.bar.leg',
         'flight.foreign': /*[[#{traderoute.page.flight.foreign}]]*/ 'flight.foreign',
         'flight.late': /*[[#{traderoute.page.flight.late}]]*/ 'flight.late',
+        'flight.not.unknown': /*[[#{traderoute.page.flight.not.unknown}]]*/ 'flight.not.unknown',
+        'flight.not.lost': /*[[#{traderoute.page.flight.not.lost}]]*/ 'flight.not.lost',
+        'flight.not.missed': /*[[#{traderoute.page.flight.not.missed}]]*/ 'flight.not.missed',
+        'flight.not.ended': /*[[#{traderoute.page.flight.not.ended}]]*/ 'flight.not.ended',
         'flight.over': /*[[#{traderoute.page.flight.over}]]*/ 'flight.over',
         'flight.device': /*[[#{traderoute.page.flight.device}]]*/ 'flight.device',
         'flight.device.PHONE': /*[[#{traderoute.page.flight.device.PHONE}]]*/ 'flight.device.PHONE',

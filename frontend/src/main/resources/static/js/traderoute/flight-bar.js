@@ -48,7 +48,9 @@ export function whereabouts(flight) {
 function show(bar, flight) {
     bar.hidden = flight === null;
     const unsure = /** @type {HTMLElement} */ (bar.querySelector('[data-flight-bar="unsure"]'));
-    unsure.hidden = !memberFlight.unsure;
+    const { word } = memberFlight;
+    unsure.hidden = word === null;
+    unsure.textContent = word && routeText(`flight.not.${word}`);
     if (flight === null) return;
     const texts = { name: flight.route?.title ?? '', place: whereabouts(flight) };
     for (const [name, text] of Object.entries(texts)) {

@@ -474,6 +474,7 @@
     ],
     "traderoute": [
       "traderoute/flight-adjust.js",
+      "traderoute/flight-aims.js",
       "traderoute/flight-amounts.js",
       "traderoute/flight-bar.js",
       "traderoute/flight-card.js",
@@ -518,6 +519,7 @@
       "traderoute/mission-route-view.js",
       "traderoute/mission-routes.js",
       "traderoute/one-at-a-time.js",
+      "traderoute/open-writes.js",
       "traderoute/operation-routes.js",
       "traderoute/rating-markup.js",
       "traderoute/rating-objects.js",

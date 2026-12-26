@@ -24,12 +24,18 @@ import test from 'node:test';
 import { flight, later, load as job } from './flight-harness.mjs';
 import { load } from './route-harness.mjs';
 
-const { FlightStore } = load(['flight-store'], ['FlightStore']);
+const { FlightStore, editAim, editStops } = load(
+    ['flight-store'],
+    ['FlightStore', 'editAim', 'editStops'],
+);
 
 const FLIGHT = '/api/proxy/trade-routes/flight';
 
 /** How long the store waits for an answer, in milliseconds. */
 const ANSWER_WITHIN = 10_000;
+
+/** How long a write may stay open after it was sent, in milliseconds. */
+const OPEN_FOR = 60_000;
 
 /** Lets everything that is due run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -54,6 +60,7 @@ function server() {
             await settle();
         },
         waiting: () => open.length,
+        take: () => open.shift(),
         fetch: {
             getJson: async (url) => {
                 const { status, body } = await wait(`GET ${url}`);
@@ -74,6 +81,7 @@ function server() {
 async function opened(state, online = () => true) {
     const backend = server();
     const timers = new Map();
+    const clock = { now: 0 };
     const store = new FlightStore({
         fetch: backend.fetch,
         online,
@@ -83,6 +91,7 @@ async function opened(state, online = () => true) {
             return handle;
         },
         cancel: (handle) => timers.delete(handle),
+        now: () => clock.now,
     });
     const giveUp = async () => {
         await settle();
@@ -98,7 +107,7 @@ async function opened(state, online = () => true) {
     await backend.answer(state ? 200 : 204, state);
     await read;
     backend.sent.length = 0;
-    return { store, backend, heard, timers, giveUp };
+    return { store, backend, heard, timers, clock, giveUp };
 }
 
 test('a member who flies nothing holds no flight, a read without an answer says nothing', async () => {
@@ -142,7 +151,7 @@ test('the echo of an own write and a state that stayed tell nobody', async () =>
 test('the route an own edit brought about is no foreign change, the one after it is', async () => {
     const before = flight(['a', 'b']);
     const { store, backend, heard } = await opened(before);
-    store.awaited = true;
+    store.follow(editAim(before, editStops(before.route)));
     for (const routeCounter of [1, 2]) {
         store.read();
         await backend.answer(200, later(before, { routeCounter }, routeCounter));
@@ -434,6 +443,71 @@ test('a refusal that comes too late closes the open write', async () => {
     assert.deepEqual([heard.at(-1).foreign, heard.at(-1).late], [true, false]);
 });
 
+test('a refusal that comes after the time is up is told', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard, giveUp } = await opened(before);
+    const write = store.move(before, 1);
+    await settle();
+    await giveUp();
+    await settle();
+    // The hung write is answered after the read that followed it.
+    const [hung, read] = [backend.take(), backend.take()];
+    read.resolve({ status: 200, body: before });
+    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
+    assert.equal(store.word, 'unknown');
+
+    hung.resolve({ status: 409, body: { detail: 'stale' } });
+    await settle();
+    await backend.answer(200, before);
+    assert.equal(heard.at(-1).lost, true);
+    assert.equal(store.word, 'lost');
+});
+
+test('an open write is given up at the first read a minute after it was sent', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, timers, clock, backend, show } = await unconfirmed(before, (held) =>
+        held.move(before, 1),
+    );
+    const [[, { run, delay }]] = timers;
+    assert.equal(delay, OPEN_FOR);
+    clock.now = OPEN_FOR - 1;
+    assert.equal((await show(later(before, { pricesChanged: true }))).missed, false);
+    assert.equal(store.word, 'unknown');
+
+    clock.now = OPEN_FOR;
+    run();
+    await backend.answer(503);
+    assert.equal(store.word, 'unknown', 'a read that fails tells nothing');
+    assert.equal((await show(before)).missed, true);
+    assert.equal(store.word, 'missed');
+    const other = await show(later(before, { step: 1 }, 3));
+    assert.deepEqual([other.foreign, other.late], [true, false]);
+
+    const next = store.tick(store.flight, before.loadingJobs[0], TICK);
+    await backend.answer(200, ticked(before, {}, 4));
+    assert.equal((await next).ok, true);
+    assert.equal(store.word, null, 'the next write that counts takes the word away');
+});
+
+test('what did not count for a flight that is gone says nothing about the next one', async () => {
+    const before = flight(['a', 'b']);
+    const { store, show } = await unconfirmed(before, (held) => held.move(before, 1));
+    assert.equal((await show(null)).lost, true);
+    await show({ ...later(before, {}, 2), id: 'flight-2' });
+    assert.equal(store.word, null);
+});
+
+test('what the member put away stays away until the write ends', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, show } = await unconfirmed(before, (held) => held.move(before, 1));
+    store.note();
+    assert.deepEqual([store.word, store.unsure], [null, true]);
+    assert.equal((await show(later(before, { step: 2 }))).lost, true);
+    assert.equal(store.word, 'lost');
+    store.note();
+    assert.equal(store.word, null);
+});
+
 test('a write that takes too long is open, and its late answer is read', async () => {
     const before = flight(['a', 'b']);
     const { store, backend, timers, giveUp, heard } = await opened(before);
@@ -455,7 +529,11 @@ test('a write that takes too long is open, and its late answer is read', async (
     await backend.answer(200, moved);
     assert.equal(store.flight.step, 1);
     assert.equal(heard.at(-1).foreign, false);
-    assert.equal(timers.size, 0);
+    assert.deepEqual(
+        [...timers.values()].map(({ delay }) => delay),
+        [OPEN_FOR],
+        'only the question for the open write is left',
+    );
 });
 
 test('a refused value names the reason of the server and shows the flight as it is', async () => {

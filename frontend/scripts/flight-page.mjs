@@ -30,6 +30,24 @@ const TOPIC = 'traderoutes:member';
 /** How long the buttons that move the convoy rest after a step, in milliseconds. */
 const REST = 500;
 
+/** How long a write may stay open after it was sent, in milliseconds. */
+const OPEN_FOR = 60_000;
+
+/**
+ * Stops the clock for a test.
+ *
+ * @param {import('node:test').TestContext} context the test, which starts it again
+ * @returns {(page: any) => Promise<void>} lets the time of an open write pass on a page
+ */
+export function stopClock({ mock }) {
+    let now = 0;
+    mock.method(Date, 'now', () => now);
+    return async (page) => {
+        now += OPEN_FOR;
+        await page.elapse(OPEN_FOR);
+    };
+}
+
 /** Runs the timers of a page that wait for some milliseconds. */
 async function elapse({ did }, wanted) {
     did.timers.forEach((timer, index) => {

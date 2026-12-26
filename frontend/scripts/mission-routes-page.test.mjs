@@ -502,7 +502,15 @@ test('a stored value stays in the field that has the focus and is stored again a
     const planned = () => page.asked(`POST ${ONE}/plan`).map(({ payload }) => payload);
 
     type('reservedScu', '20');
+    const form = page.document.querySelector('[data-panel-fleet]');
+    const reset = form.reset.bind(form);
+    const shown = [];
+    form.reset = () => {
+        reset();
+        shown.push(field('reservedScu').value);
+    };
     await submitFleet();
+    assert.deepEqual(new Set(shown), new Set(['20']), 'no drawing shows the old value');
     assert.equal(field('reservedScu').value, '20');
     await submitFleet();
     assert.deepEqual(

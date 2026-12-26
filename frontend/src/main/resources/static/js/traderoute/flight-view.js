@@ -81,8 +81,8 @@ const REST = 500;
  *     the route works with
  * @property {FlightWriteBackPorts} [stored] what storing its route works with, left out where it cannot be
  *     stored
- * @property {(entryId: string | null) => void} [onEnded] hears that the member ended the flight, with its
- *     entry in the history where it is known
+ * @property {(flight: Flight, entryId: string | null) => void} [onEnded] hears that the member ended the
+ *     flight, with its entry in the history where it is known
  * @property {number} [ship] the ship whose share shows first, the whole convoy when left out
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */
@@ -129,7 +129,7 @@ export class FlightView {
         this.draw = heldDraw(host, () => this.drawNow());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
         this.news = new FlightNews();
-        this.notices = new FlightNotices();
+        this.notices = new FlightNotices(ports.store);
         const draw = () => this.draw();
         const settled = (/** @type {FlightOutcome} */ outcome) => this.settled(outcome);
         this.ticks = new FlightTicks(ports.store, this.news, draw, settled);
@@ -139,7 +139,6 @@ export class FlightView {
             draw,
             settled,
             failed: (text) => this.say(text),
-            unsure: () => this.say(routeText('flight.not.unknown'), () => ports.store.awaited),
         });
         this.writeBack =
             ports.stored && new FlightWriteBack(ports.store, ports.stored, this.notices, draw);
@@ -169,16 +168,12 @@ export class FlightView {
             again: (flight) => this.editor.again(flight),
             drop: () => this.editor.drop(),
             noted: (_flight, about) => {
-                this.notices.forget(about === 'store' ? about : 'flight');
+                this.notices.forget(about);
                 this.draw();
             },
         };
         this.bind();
-        this.unlisten = ports.store.listen((_flight, { lost }) => {
-            if (lost) this.say(routeText('flight.not.lost'));
-            else this.draw();
-        });
-        if (ports.store.unsure) this.sayUnknown();
+        this.unlisten = ports.store.listen(draw);
         this.draw();
     }
 
@@ -245,38 +240,32 @@ export class FlightView {
     }
 
     /**
-     * Says why a write did not count and draws the flight as it is.
+     * Says why a write did not count and draws the flight as it is. What became of one whose answer got lost
+     * the store knows.
      *
      * @param {FlightOutcome} outcome how the write ended
      * @returns {boolean} whether it counts
      */
     settled(outcome) {
-        if (outcome.reason === 'unknown') this.sayUnknown();
-        else if (!outcome.ok) this.say(outcomeText(outcome));
-        else {
+        const { ok, reason } = outcome;
+        if (ok || reason === 'unknown') {
             this.notices.forget('flight');
             this.draw();
-        }
-        return outcome.ok;
-    }
-
-    /** Says that a write is open, until a state of the flight tells its end. */
-    sayUnknown() {
-        this.say(routeText('flight.not.unknown'), () => this.ports.store.unsure);
+        } else this.say(outcomeText(outcome));
+        return ok;
     }
 
     /**
      * Says something about the flight, in a toast once the view is gone.
      *
      * @param {string} text what
-     * @param {() => boolean} [holds] whether it is still true
      */
-    say(text, holds) {
+    say(text) {
         if (this.editor?.left) {
             showFrontendErrorToast(text);
             return;
         }
-        this.notices.tell('flight', text, holds);
+        this.notices.tell('flight', text);
         this.draw();
     }
 
@@ -328,7 +317,7 @@ export class FlightView {
             routeText('flight.abandon'),
             routeText('flight.abandon.not'),
         );
-        if (sure) await this.end(flight, 'abandon');
+        if (sure && this.drawn) await this.end(flight, 'abandon');
     }
 
     /**
@@ -346,7 +335,7 @@ export class FlightView {
                 countText('flight.finish.text', open),
                 routeText('flight.finish'),
             ));
-        if (sure) await this.end(flight, 'finish');
+        if (sure && this.drawn) await this.end(flight, 'finish');
     }
 
     /**
@@ -361,7 +350,9 @@ export class FlightView {
         this.draw();
         const outcome = await this.ports.store.end(flight, how);
         this.sending = null;
-        if (this.settled(outcome)) this.ports.onEnded?.(outcome.body?.historyEntryId ?? null);
+        if (this.settled(outcome) && this.drawn) {
+            this.ports.onEnded?.(flight, outcome.body?.historyEntryId ?? null);
+        }
     }
 
     /**

@@ -25,13 +25,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { flight, later, load } from './flight-harness.mjs';
-import { FLIGHT, openFlight } from './flight-page.mjs';
+import { FLIGHT, openFlight, stopClock } from './flight-page.mjs';
 import { job, route, stop } from './route-harness.mjs';
 
 const TICK = `PUT ${FLIGHT}/flight-1/loading-jobs/buy`;
 const TICKED = load('buy', 0, 'PURCHASE', { actualScu: 10, actualPrice: 5, version: 1 });
 const REPLAN = 'POST /api/proxy/trade-routes/jobs/replan';
 const UNKNOWN = /flight\.not\.unknown/;
+
+/** After how long the page asks for a job itself, in milliseconds. */
+const ASK_AFTER = 2_000;
 
 /** What stands in for the answer of a server nobody reaches. */
 const OUTAGES = {
@@ -43,12 +46,17 @@ const OUTAGES = {
     'a gateway without its server': { status: 502 },
 };
 
+/** The flight once the edit of these tests took its second stop off. */
+const shortened = (state, extra = {}) =>
+    later(state, { route: flight(['a', 'c']).route, routeCounter: 1, undoSteps: 1, ...extra });
+
 /** Opens a flight whose server a test takes away. */
 async function opened(state = flight(['a', 'b', 'c']), answers = {}, page = {}) {
     const net = { out: null };
     const online = (answer) => (payload) => net.out ?? answer(payload);
     const all = {
         [`GET ${FLIGHT}`]: () => (shown.held.state ? { body: shown.held.state } : { status: 204 }),
+        [TICK]: () => ({ status: 500 }),
         ...answers,
     };
     const shown = { held: { state } };
@@ -152,10 +160,10 @@ test('an edit whose start got no answer may still be applied, by this device', a
     assert.match(page.notice(), UNKNOWN);
 
     page.net.out = null;
-    page.held.state = later(page.held.state, { routeCounter: 1, undoSteps: 1 });
+    page.held.state = shortened(page.held.state);
     await page.signal();
     assert.equal(page.notice(), '');
-    assert.deepEqual(page.toasts(), []);
+    assert.match(page.toasts().at(-1), /^flight\.late/);
 });
 
 test('a start nobody confirmed stands above the route', async () => {
@@ -198,7 +206,7 @@ test('an edit without a connection is not asked for', async () => {
 test('an edit whose answer got lost counts when the flight shows it', async () => {
     const page = await opened(undefined, {
         [REPLAN]: () => {
-            page.held.state = later(page.held.state, { routeCounter: 1, undoSteps: 1 });
+            page.held.state = shortened(page.held.state);
             return { status: 504 };
         },
     });
@@ -219,4 +227,230 @@ test('a dialog that got no answer says that saving is unclear', async () => {
     page.document.getElementById('route-save-form').fire('submit');
     await page.settle();
     assert.match(page.document.getElementById('route-save-state').textContent, /store\.unknown/);
+});
+
+/** Takes the second stop off while nobody answers. */
+async function lostEdit(page, out = OUTAGES['a gateway without its server']) {
+    await page.press('[data-flight-act="adjust"]');
+    page.net.out = out;
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    page.net.out = null;
+}
+
+/** Closes the layer and opens it again. */
+async function reopen(page) {
+    page.document.getElementById('flight-layer').fire('close');
+    page.did.heard.hashchange.forEach((run) => run());
+    await page.settle();
+}
+
+/** What the bar says about a write. */
+const barSays = (page) => {
+    const slot = page.document.querySelector('[data-flight-bar="unsure"]');
+    return slot.hidden ? '' : slot.textContent;
+};
+
+test('"Erneut ausführen" without a connection keeps the edit', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => ({ status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_CHANGED' } }),
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    const again = () => page.view().querySelector('[data-flight-act="again"]');
+    assert.ok(again() !== null);
+
+    page.window.navigator.onLine = false;
+    await page.press('[data-flight-act="again"]');
+    assert.ok(again() !== null, 'the edit stays');
+    assert.match(page.notice(), /flight\.not\.offline/);
+    assert.equal(page.asked(REPLAN).length, 1);
+});
+
+test('after a lost edit the change of another device is its own, and the edit does not count', async () => {
+    const page = await opened(undefined, { [REPLAN]: () => ({ status: 500 }) });
+    await lostEdit(page);
+    assert.match(page.notice(), UNKNOWN);
+
+    page.held.state = later(page.held.state, {
+        route: flight(['a', 'b', 'x', 'c']).route,
+        routeCounter: 1,
+        undoSteps: 1,
+    });
+    await page.signal();
+    assert.match(page.notice(), /flight\.not\.lost/);
+    assert.match(page.toasts().at(-1), /^flight\.foreign/);
+});
+
+test('a mark of another device is no lost edit of this one', async () => {
+    const state = flight(['a', 'b', 'c'], { pricesChanged: true });
+    const page = await opened(state, { [REPLAN]: () => ({ status: 500 }) });
+    page.net.out = OUTAGES['no connection'];
+    await page.press('[data-route-edit="check"]');
+    page.net.out = null;
+    const marks = [{ terminalId: 'c', commodityId: 'gold', side: 'SALE', remainingScu: 0 }];
+    page.held.state = later(state, { route: { ...state.route, marks }, routeCounter: 1 });
+    await page.signal();
+    assert.match(page.notice(), /flight\.not\.lost/);
+});
+
+test('a lost edit stands in the bar and in a view that opens again, and may still arrive', async () => {
+    const page = await opened(undefined, { [REPLAN]: () => ({ status: 500 }) });
+    await lostEdit(page);
+    assert.match(barSays(page), UNKNOWN);
+    await reopen(page);
+    assert.match(page.notice(), UNKNOWN);
+
+    page.held.state = shortened(page.held.state);
+    await page.signal();
+    assert.deepEqual([page.notice(), barSays(page)], ['', '']);
+    assert.match(page.toasts().at(-1), /^flight\.late/);
+});
+
+test('what does not count stands in the bar and in a view that opens again', async () => {
+    const page = await opened(undefined, { [REPLAN]: () => ({ status: 500 }) });
+    await lostEdit(page);
+    page.document.getElementById('flight-layer').fire('close');
+    page.held.state = shortened(page.held.state, { route: flight(['a', 'x']).route });
+    await page.signal();
+    assert.match(barSays(page), /flight\.not\.lost/);
+    page.did.heard.hashchange.forEach((run) => run());
+    await page.settle();
+    assert.match(page.notice(), /flight\.not\.lost/);
+    await page.press('[data-flight-act="noted"]');
+    assert.deepEqual([page.notice(), barSays(page)], ['', '']);
+});
+
+test('an edit whose job is gone is over, not unclear', async () => {
+    const jobs = 'GET /api/proxy/trade-routes/jobs/job';
+    const page = await opened(undefined, {
+        [REPLAN]: () => ({ status: 202, body: job([], { status: 'RUNNING' }) }),
+        [jobs]: () => ({ status: 404 }),
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.elapse(ASK_AFTER);
+    assert.match(page.notice(), /status\.ABORTED/);
+    assert.equal(barSays(page), '');
+});
+
+test('an edit whose job is gone counts when the flight shows it', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => ({ status: 202, body: job([], { status: 'RUNNING' }) }),
+        'GET /api/proxy/trade-routes/jobs/job': () => ({ status: 404 }),
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    page.held.state = shortened(page.held.state);
+    await page.elapse(ASK_AFTER);
+    assert.equal(page.notice(), '');
+});
+
+test('a write that did not arrive within a minute is given up, and the page says so', async (context) => {
+    const timeIsUp = stopClock(context);
+    const page = await opened(undefined, {
+        [`POST ${FLIGHT}/flight-1/position`]: () => {
+            page.held.state = later(page.held.state, { step: 1 }, 2);
+            return { body: page.held.state };
+        },
+    });
+    page.net.out = OUTAGES['a gateway without its server'];
+    await page.tick();
+    page.net.out = null;
+    await page.press('[data-flight-act="on"]');
+    assert.match(page.notice(), UNKNOWN, 'another write that counts leaves it open');
+    assert.match(barSays(page), UNKNOWN);
+
+    await timeIsUp(page);
+    assert.match(page.notice(), /flight\.not\.missed/);
+    assert.match(barSays(page), /flight\.not\.missed/);
+});
+
+const ENTRIES = '/api/proxy/trade-routes/flight-history';
+const ABANDON = `POST ${FLIGHT}/flight-1/abandon`;
+
+/** Opens a flight whose "Flug abbrechen" fails, with what the backend holds once it was asked. */
+async function abandoned(after = (state) => state) {
+    const state = flight(['a', 'b', 'c']);
+    const line = {
+        id: 'own',
+        endedAt: '2026-01-01T12:00:00Z',
+        title: 'Flug own',
+        outcome: 'ABANDONED',
+    };
+    const page = await openFlight(state, {
+        [ABANDON]: () => {
+            page.held.state = after(state);
+            return { status: 504 };
+        },
+        [TICK]: () => ({ status: 504 }),
+        [`GET ${ENTRIES}`]: () => ({ body: [line] }),
+        [`GET ${ENTRIES}/own`]: () => ({ body: { line } }),
+    });
+    await page.press('[data-flight-act="abandon"]');
+    return page;
+}
+
+/** Another flight of the member. */
+const another = (state) => later(state, { id: 'flight-2' }, 2);
+
+test('a lost end counts although another flight runs already', async () => {
+    const atOnce = await abandoned(another);
+    assert.match(atOnce.text(), /Flug own/);
+
+    const page = await abandoned();
+    assert.match(page.notice(), UNKNOWN);
+    page.held.state = another(page.held.state);
+    await page.signal();
+    assert.match(page.text(), /Flug own/);
+    assert.match(page.did.successes.at(-1), /^flight\.late/);
+});
+
+test('an end that arrives late says nothing about a tick that was open', async () => {
+    const page = await abandoned();
+    const box = page.view().querySelector('[data-flight-tick="buy"]');
+    box.checked = true;
+    box.fire('change');
+    await page.settle();
+    page.held.state = null;
+    await page.signal();
+    assert.match(page.text(), /Flug own/);
+    assert.deepEqual(page.did.errors, []);
+});
+
+test('an edit without an answer that met a changed flight can run again', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => {
+            page.held.state = shortened(page.held.state, { route: flight(['a', 'x', 'c']).route });
+            return { status: 504 };
+        },
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    assert.ok(page.view().querySelector('[data-flight-act="again"]') !== null);
+    assert.equal(barSays(page), '');
+});
+
+test('a question about the end is without effect once the flight ended', async () => {
+    const page = await abandoned();
+    const answer = Promise.withResolvers();
+    page.say(answer.promise);
+    await page.press('[data-flight-act="abandon"]');
+    page.held.state = null;
+    await page.signal();
+    answer.resolve(true);
+    await page.settle();
+    assert.equal(page.asked(ABANDON).length, 1);
+    assert.match(page.text(), /Flug own/);
+});
+test('a write to a flight that ended elsewhere is not lost without a word', async () => {
+    const page = await opened();
+    page.net.out = OUTAGES['no connection'];
+    await page.tick();
+    page.net.out = null;
+    page.held.state = null;
+    await page.signal();
+    assert.match(page.toasts().at(-1), /^flight\.not\.ended/);
 });

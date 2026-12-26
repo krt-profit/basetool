@@ -23,8 +23,9 @@ import { traded } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { Tick } from '/js/traderoute/flight-aims.js' */
 /** @import { FlightNews } from '/js/traderoute/flight-news.js' */
-/** @import { FlightOutcome, FlightStore, Tick } from '/js/traderoute/flight-store.js' */
+/** @import { FlightOutcome, FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
 
 /**

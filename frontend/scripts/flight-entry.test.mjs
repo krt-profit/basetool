@@ -105,6 +105,7 @@ test('a deletion nobody confirmed is unclear until the lists are read again', as
         await page.press('[data-route-row="delete-flight"]');
         assert.equal(unsure.hidden, false);
         assert.deepEqual(page.did.errors, []);
+        assert.deepEqual(page.did.swapped, ['#route-lists'], 'the lists are read at once');
 
         page.did.observed.forEach((changed) => changed());
         assert.equal(unsure.hidden, true);

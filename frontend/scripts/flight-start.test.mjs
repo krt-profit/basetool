@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { flight, later } from './flight-harness.mjs';
-import { FLIGHT, openFlight } from './flight-page.mjs';
+import { FLIGHT, openFlight, stopClock } from './flight-page.mjs';
 import { job, route, stop } from './route-harness.mjs';
 
 const START = `POST ${FLIGHT}`;
@@ -106,6 +106,39 @@ test('a running flight is only replaced once the member agrees', async () => {
     await page.fly();
     assert.equal(page.asked(START).at(-1).payload.replacesFlightId, 'old');
     assert.equal(page.layer(), true);
+});
+
+test('a start that worked takes the reason of the earlier one away', async () => {
+    const page = await openPlanner(null);
+    page.window.navigator.onLine = false;
+    await page.fly();
+    assert.match(page.status(), /^flight\.start\.offline/);
+    page.window.navigator.onLine = true;
+    await page.fly();
+    assert.equal(page.layer(), true);
+    assert.doesNotMatch(page.status(), /flight\.start/);
+});
+
+test('a start that never arrived is said to be none', async (context) => {
+    const timeIsUp = stopClock(context);
+    const page = await openPlanner(null, { answers: { [START]: () => ({ status: 504 }) } });
+    await page.fly();
+    assert.match(page.status(), /^flight\.start\.unknown/);
+    await timeIsUp(page);
+    assert.match(page.status(), /^flight\.start\.missed/);
+});
+
+test('a start that arrives after a later one failed takes its reason away', async () => {
+    const page = await openPlanner(null, { answers: { [START]: () => ({ status: 504 }) } });
+    await page.fly();
+    page.window.navigator.onLine = false;
+    await page.fly();
+    assert.match(page.status(), /^flight\.start\.offline/);
+    page.held.state = flight(['a', 'b'], { id: 'new' });
+    page.did.heard.online.forEach((run) => run());
+    await page.settle();
+    assert.doesNotMatch(page.status(), /flight\.start/);
+    assert.equal(page.bar.hidden, false);
 });
 
 test('a flight another device started meanwhile is neither replaced nor opened', async () => {

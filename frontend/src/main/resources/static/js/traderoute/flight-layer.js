@@ -79,11 +79,14 @@ export function openFlight(ports) {
     let open = true;
     let flown = store.flight;
     const close = () => krtModal.close(layer);
-    const ended = async (/** @type {string | null} */ entryId) => {
+    const ended = async (
+        /** @type {Flight | null} */ flight,
+        /** @type {string | null} */ entryId,
+    ) => {
         leave();
         host.inert = true;
         const end = viewHost();
-        const shown = flown !== null && (await showEnd(end, { flight: flown, entryId }, close));
+        const shown = flight !== null && (await showEnd(end, { flight, entryId }, close));
         if (!open) return;
         if (!shown) {
             showFrontendSuccessToast(routeText('flight.over'));
@@ -94,17 +97,22 @@ export function openFlight(ports) {
         title.textContent = routeText('entry.title');
         /** @type {HTMLElement | null} */ (end.querySelector('[tabindex="-1"]'))?.focus();
     };
-    const view = new FlightView(host, { ...ports, onEnded: (entryId) => void ended(entryId) });
+    const view = new FlightView(host, {
+        ...ports,
+        onEnded: (flight, entryId) => void ended(flight, entryId),
+    });
     const name = () => {
         if (!store.flight) return;
         flown = store.flight;
         title.textContent = heading(flown);
     };
-    const unlisten = store.listen((flight, { late }) => {
+    const unlisten = store.listen((flight, { over }) => {
+        if (over) {
+            void ended(flown, null);
+            return;
+        }
         name();
-        if (flight || view.ending) return;
-        if (late) void ended(null);
-        else close();
+        if (!flight && !view.ending) close();
     });
     const leave = () => {
         unlisten();

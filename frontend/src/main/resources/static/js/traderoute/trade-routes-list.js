@@ -127,6 +127,7 @@ const ACTIONS = {
             () => refresh('flight-history'),
             () => {
                 unsure.hidden = false;
+                refresh('flight-history');
             },
         ),
 };

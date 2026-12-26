@@ -22,18 +22,28 @@
  * overtook is repeated, so the shown flight never falls back (REQ-TRADE-143, REQ-TRADE-144).
  */
 
+import {
+    CONFLICT,
+    endAim,
+    marksAim,
+    shipsAim,
+    startAim,
+    stepAim,
+    tickAim,
+    walkAim,
+} from '/js/traderoute/flight-aims.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
+import { noNews, OPEN_FOR, OpenWrites } from '/js/traderoute/open-writes.js';
 
+/** @import { Aim, Tick } from '/js/traderoute/flight-aims.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
+/** @import { OpenWrite, Word, WriteNews } from '/js/traderoute/open-writes.js' */
 
 /** The address of the member's flight. */
 const FLIGHT = '/api/proxy/trade-routes/flight';
 
 /** The HTTP status of a write to a flight that is over. */
 const NONE = 404;
-
-/** The HTTP status of a write on an older state. */
-const CONFLICT = 409;
 
 /** The first HTTP status of a request the server did not do. */
 const REFUSED = 400;
@@ -86,6 +96,7 @@ function isRefused(status, code) {
  * @property {() => boolean} online whether the browser has a connection
  * @property {(run: () => void, delay: number) => number} later runs something after a delay
  * @property {(handle: number) => void} cancel takes that back
+ * @property {() => number} now tells the time in milliseconds
  */
 
 /**
@@ -93,70 +104,17 @@ function isRefused(status, code) {
  *
  * @callback FlightListener
  * @param {Flight | null} flight the flight, or null when the member flies nothing
- * @param {{ foreign: boolean, late: boolean, lost: boolean }} change whether another device changed it, and
- *     whether a write of this page that was unknown until now counts, or does not
+ * @param {WriteNews & { foreign: boolean }} change whether another device changed it, and what it tells
+ *     about the writes of this page that were unknown until now
  * @returns {void}
- */
-
-/**
- * Tells whether a flight is as an unconfirmed write wants it.
- *
- * @callback Reached
- * @param {Flight | null} flight the flight as the server has it
- * @param {number} status the HTTP status of the write, 0 without an answer
- * @returns {boolean} true when the write counts
- */
-
-/**
- * What tells the end of a write nobody confirmed.
- *
- * @typedef {object} Aim
- * @property {Reached} reached whether a flight is as the write wants it
- * @property {(flight: Flight | null) => boolean} arrives whether the server would still take the write on a
- *     flight, as it is about the state that flight has
  */
 
 /**
  * A write on its way.
  *
- * @typedef {Aim & { url: string, status: number, refused: boolean, denied: boolean,
- *     message: string | null }} SentWrite with its HTTP status, 0 without an answer, whether the server refused
- *     it, whether it says at all that it does not count, and its reason
+ * @typedef {OpenWrite & { refused: boolean, message: string | null }} SentWrite with whether the server
+ *     refused it for a reason of its own, and that reason
  */
-
-/**
- * What a tick states.
- *
- * @typedef {{ ticked: true, scu: number, price: number } | { ticked: false }} Tick
- */
-
-/**
- * Whether a loading job is as a tick states it.
- *
- * @param {LoadingJob | undefined} job the job
- * @param {Tick} tick the tick
- * @returns {boolean} true for the same state with the same values
- */
-function isAs(job, tick) {
-    if (!job) return false;
-    return tick.ticked
-        ? job.actualScu === tick.scu && Number(job.actualPrice) === tick.price
-        : (job.actualScu ?? null) === null;
-}
-
-/**
- * Writes marks so that two lists of the same ones are equal.
- *
- * @param {ApiDto<'RouteMark'>[]} marks the marks
- * @returns {string} what they are about and what is left, in one order
- */
-const marksText = (marks) =>
-    marks
-        .map(({ terminalId, commodityId, side, remainingScu }) =>
-            [terminalId, commodityId, side, remainingScu].join(' '),
-        )
-        .toSorted()
-        .join();
 
 /**
  * Whether two states of the flight show the same.
@@ -170,36 +128,6 @@ function alike(one, other) {
         JSON.stringify(flight && { ...flight, change: null });
     return seen(one) === seen(other);
 }
-
-/**
- * Describes a write to one flight, whose end no other flight can show.
- *
- * @param {Flight} seen the flight the write is about
- * @param {(flight: Flight) => unknown} lock finds the version the write is checked against
- * @param {(flight: Flight, status: number) => boolean} as whether that flight is as the write wants it
- * @returns {Aim} what tells its end
- */
-const aimAt = (seen, lock, as) => ({
-    reached: (flight, status) => flight !== null && flight.id === seen.id && as(flight, status),
-    arrives: (flight) => flight !== null && flight.id === seen.id && lock(flight) === lock(seen),
-});
-
-/**
- * Finds a loading job.
- *
- * @param {Flight} flight the flight
- * @param {string | undefined} id the job
- * @returns {LoadingJob | undefined} the job
- */
-const jobIn = ({ loadingJobs }, id) => loadingJobs?.find((job) => job.id === id);
-
-/**
- * Finds the version of the route.
- *
- * @param {Flight} flight the flight
- * @returns {number | undefined} the counter of its route
- */
-const routeOf = ({ routeCounter }) => routeCounter;
 
 /** The flight of the member. */
 export class FlightStore {
@@ -217,23 +145,21 @@ export class FlightStore {
         this.reading = /** @type {Promise<boolean> | null} */ (null);
         /** Whether the read under way may miss a change. */
         this.overtaken = false;
-        /** Whether the server may change the route for an edit of this page. */
-        this.awaited = false;
-        /**
-         * The writes that may still arrive, by their address.
-         *
-         * @type {Map<string, SentWrite>}
-         */
-        this.open = new Map();
-        /** Whether the listeners know of an open write. */
-        this.unsureSaid = false;
+        /** The writes whose end nobody told yet. */
+        this.open = new OpenWrites();
+        /** What the listeners know about them. */
+        this.said = /** @type {Word | null} */ (null);
     }
 
     /** @returns {boolean} whether nobody knows yet what became of a write */
     get unsure() {
-        return this.open.size > 0;
+        return this.open.unknown;
     }
 
+    /** @returns {Word | null} what the page has to say about its writes */
+    get word() {
+        return this.open.word;
+    }
     /** @returns {boolean} whether the browser has a connection */
     get online() {
         return this.ports.online();
@@ -259,14 +185,15 @@ export class FlightStore {
     take(flight, foreign) {
         const before = this.flight;
         const first = !this.known;
+        const editing = this.open.running;
         this.flight = flight;
         this.known = true;
-        const { late, lost } = this.arrivedIn(flight);
-        if (!first && !late && this.unsure === this.unsureSaid && alike(before, flight)) return;
+        const news = this.open.meet(flight, this.ports.now());
+        const told = news.late || news.lost || news.missed;
+        if (!first && !told && this.word === this.said && alike(before, flight)) return;
         const changed = before?.id !== flight?.id || before?.lastWriteAt !== flight?.lastWriteAt;
-        const own = this.awaited && before?.routeCounter !== flight?.routeCounter;
-        if (own) this.awaited = false;
-        this.tell({ foreign: foreign && !first && changed && !own && !late, late, lost });
+        const own = news.late || (editing && before?.routeCounter !== flight?.routeCounter);
+        this.tell({ ...news, foreign: foreign && !first && changed && !own });
     }
 
     /**
@@ -275,40 +202,85 @@ export class FlightStore {
      * @param {Parameters<FlightListener>[1]} change what is new about the flight
      */
     tell(change) {
-        this.unsureSaid = this.unsure;
+        this.said = this.word;
         for (const listener of [...this.listeners]) listener(this.flight, change);
     }
 
-    /**
-     * Forgets the open writes whose end a state of the flight tells.
-     *
-     * @param {Flight | null} flight the state
-     * @returns {{ late: boolean, lost: boolean }} whether one of them counts, and whether one does not
-     */
-    arrivedIn(flight) {
-        let [late, lost] = [false, false];
-        for (const [url, sent] of this.open) {
-            const counts = sent.reached(flight, sent.status);
-            if (!counts && sent.arrives(flight)) continue;
-            this.open.delete(url);
-            late ||= counts;
-            lost ||= !counts;
-        }
-        return { late, lost };
+    /** Puts away what the page says about its writes. */
+    note() {
+        this.open.note();
+        this.tell({ ...noNews(), foreign: false });
     }
 
     /**
-     * Takes the state a write brought about, which settles an earlier one to the same address as well.
+     * Takes the state a write brought about.
      *
      * @param {string} url the address of the write
      * @param {Flight | null} flight the state
      */
     confirm(url, flight) {
-        if (flight === null) this.open.clear();
-        else this.open.delete(url);
+        this.open.confirm(url, flight);
         this.take(flight, false);
     }
 
+    /**
+     * Describes a write that is about to be sent.
+     *
+     * @param {Aim} aim what tells its end
+     * @param {string | null} url its address, null for the job of an edit
+     * @returns {SentWrite} the write
+     */
+    sending(aim, url) {
+        return {
+            aim,
+            url,
+            sentAt: this.ports.now(),
+            status: 0,
+            denied: false,
+            state: 'running',
+            noted: false,
+            refused: false,
+            message: null,
+        };
+    }
+
+    /**
+     * Follows an edit, whose job writes to the flight.
+     *
+     * @param {Aim} aim what tells its end
+     * @returns {OpenWrite} the edit
+     */
+    follow(aim) {
+        const edit = this.sending(aim, null);
+        this.open.follow(edit, 'running');
+        return edit;
+    }
+
+    /**
+     * Stops following an edit whose job told its end.
+     *
+     * @param {OpenWrite} edit the edit
+     */
+    unfollow(edit) {
+        this.open.forget((write) => write === edit);
+    }
+
+    /**
+     * Leaves a write open until a state of the flight tells its end, and asks for one when its time is up.
+     *
+     * @param {OpenWrite} write the write
+     */
+    leaveOpen(write) {
+        this.open.follow(write, 'unknown');
+        const left = write.sentAt + OPEN_FOR - this.ports.now();
+        this.ports.later(
+            () => {
+                if (write.state === 'unknown') void this.read();
+            },
+            Math.max(0, left),
+        );
+        this.tell({ ...noNews(), foreign: false });
+    }
     /**
      * Reads the flight, and once more when something changed meanwhile.
      *
@@ -381,15 +353,7 @@ export class FlightStore {
                 return { ok: false, reason: 'offline' };
             }
             this.overtaken = true;
-            /** @type {SentWrite} */
-            const sent = {
-                ...aim,
-                url,
-                status: 0,
-                refused: false,
-                denied: false,
-                message: null,
-            };
+            const sent = this.sending(aim, url);
             const answer = this.ports.fetch.write({
                 method,
                 url,
@@ -397,6 +361,7 @@ export class FlightStore {
                 toast: false,
                 submitter: false,
                 onError: (status, problem) => {
+                    sent.status = status;
                     sent.message = problem?.detail ?? null;
                     sent.refused = isRefused(status, problem?.code);
                     sent.denied = !isLost(status);
@@ -407,19 +372,15 @@ export class FlightStore {
             const none = { ok: false, status: 0, body: null };
             const settled = await this.within(answer, none);
             if (settled === none) {
-                void answer.then(() => {
-                    if (sent.denied && this.open.get(url) === sent) this.open.delete(url);
-                    return this.read();
-                });
+                void answer.then(() => this.read());
             }
-            const { ok, status, body } = settled;
+            const { ok, body } = settled;
             this.overtaken = true;
             if (ok) {
                 this.confirm(url, flightOf(body));
                 return { ok, body };
             }
-            sent.status = status;
-            return this.settle(sent);
+            return this.settle(sent, url);
         };
         const outcome = this.line.then(run);
         this.line = outcome.catch(() => {});
@@ -430,22 +391,22 @@ export class FlightStore {
      * Shows the flight as it is after a write that was not confirmed, and finds out what became of it.
      *
      * @param {SentWrite} sent the write
+     * @param {string} url its address
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    async settle(sent) {
+    async settle(sent, url) {
         const flight = await this.ask();
         if (flight !== undefined) {
-            if (sent.reached(flight, sent.status)) {
-                this.confirm(sent.url, flight);
+            if (sent.aim.reached(flight, sent.status)) {
+                this.confirm(url, flight);
                 return { ok: true };
             }
             this.take(flight, false);
         }
         const { message } = sent;
         if (sent.refused) return { ok: false, reason: 'refused', message };
-        if (flight === undefined || (!sent.denied && sent.arrives(flight))) {
-            this.open.set(sent.url, sent);
-            this.tell({ foreign: false, late: false, lost: false });
+        if (flight === undefined || (!sent.denied && sent.aim.arrives(flight))) {
+            this.leaveOpen(sent);
             return { ok: false, reason: 'unknown' };
         }
         return { ok: false, reason: flight === null ? 'ended' : 'changed', message };
@@ -460,18 +421,8 @@ export class FlightStore {
      * @returns {Promise<FlightOutcome>} how it ended
      */
     start(request, replacesFlightId) {
-        return this.write(
-            'POST',
-            '',
-            { ...request, replacesFlightId },
-            {
-                reached: (flight, status) =>
-                    isLost(status) && flight !== null && flight.id !== replacesFlightId,
-                arrives: (flight) => (flight?.id ?? null) === replacesFlightId,
-            },
-        );
+        return this.write('POST', '', { ...request, replacesFlightId }, startAim(replacesFlightId));
     }
-
     /**
      * Moves the convoy one step.
      *
@@ -482,18 +433,8 @@ export class FlightStore {
     move(seen, by) {
         const { id, step: fromStep = 0 } = seen;
         const toStep = fromStep + by;
-        return this.write(
-            'POST',
-            `/${id}/position`,
-            { fromStep, toStep },
-            aimAt(
-                seen,
-                ({ step }) => step,
-                ({ step }) => step === toStep,
-            ),
-        );
+        return this.write('POST', `/${id}/position`, { fromStep, toStep }, stepAim(seen, toStep));
     }
-
     /**
      * Ticks or unticks a loading job.
      *
@@ -507,11 +448,7 @@ export class FlightStore {
             'PUT',
             `/${seen.id}/loading-jobs/${id}`,
             { ...tick, version },
-            aimAt(
-                seen,
-                (flight) => jobIn(flight, id)?.version,
-                (flight) => isAs(jobIn(flight, id), tick),
-            ),
+            tickAim(seen, id, tick),
         );
     }
 
@@ -527,7 +464,7 @@ export class FlightStore {
             'PUT',
             `/${seen.id}/marks`,
             { marks, routeCounter: seen.routeCounter },
-            aimAt(seen, routeOf, ({ route }) => marksText(route?.marks ?? []) === marksText(marks)),
+            marksAim(seen, marks),
         );
     }
 
@@ -542,12 +479,7 @@ export class FlightStore {
             'POST',
             `/${seen.id}/ships`,
             { routeCounter: seen.routeCounter },
-            aimAt(
-                seen,
-                routeOf,
-                ({ shipStates }, status) =>
-                    status !== CONFLICT && !shipStates?.some(({ valuesChanged }) => valuesChanged),
-            ),
+            shipsAim(seen),
         );
     }
 
@@ -559,21 +491,9 @@ export class FlightStore {
      * @returns {Promise<FlightOutcome>} how it ended
      */
     walk(seen, way) {
-        const { id, routeCounter, undoSteps = 0, redoSteps = 0 } = seen;
-        const by = way === 'undo' ? 1 : -1;
-        return this.write(
-            'POST',
-            `/${id}/${way}`,
-            { routeCounter },
-            aimAt(
-                seen,
-                routeOf,
-                (flight) =>
-                    flight.undoSteps === undoSteps - by && flight.redoSteps === redoSteps + by,
-            ),
-        );
+        const { id, routeCounter } = seen;
+        return this.write('POST', `/${id}/${way}`, { routeCounter }, walkAim(seen, way));
     }
-
     /**
      * Ends a flight.
      *
@@ -586,10 +506,7 @@ export class FlightStore {
             'POST',
             `/${seen.id}/${how}`,
             { routeCounter: seen.routeCounter },
-            {
-                ...aimAt(seen, routeOf, () => false),
-                reached: (flight) => flight === null,
-            },
+            endAim(seen),
             () => null,
         );
     }

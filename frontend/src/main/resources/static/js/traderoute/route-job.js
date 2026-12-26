@@ -86,7 +86,8 @@ export function refusalOf(status, body, response) {
  * @property {(handle: number) => void} cancel takes that back
  * @property {(job: RouteJob) => void} onJob hears of every state of the job
  * @property {(refusal: JobRefusal) => void} onRefused hears why a job did not start
- * @property {(jobId: string) => void} onLost hears that the job cannot be read any more
+ * @property {(jobId: string, gone: boolean) => void} onLost hears that the job cannot be read any more, and
+ *     whether the server has it no more
  */
 
 /**
@@ -257,9 +258,10 @@ export class RouteJobs {
      */
     failed(jobId, status) {
         this.failures += 1;
-        if (status === GONE || this.failures > PATIENCE) {
+        const gone = status === GONE;
+        if (gone || this.failures > PATIENCE) {
             this.leave();
-            this.ports.onLost(jobId);
+            this.ports.onLost(jobId, gone);
         } else this.plan();
     }
 

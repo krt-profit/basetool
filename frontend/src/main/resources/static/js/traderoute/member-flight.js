@@ -19,7 +19,7 @@
 
 /** The flight of the signed-in member, one per page, kept up to date with every device (REQ-TRADE-144). */
 
-import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { deviceName } from '/js/traderoute/flight-device.js';
 import { flightFetch } from '/js/traderoute/flight-fetch.js';
 import { FlightStore } from '/js/traderoute/flight-store.js';
@@ -35,12 +35,14 @@ export const memberFlight = new FlightStore({
     online: () => window.navigator.onLine,
     later: (run, delay) => window.setTimeout(run, delay),
     cancel: (handle) => window.clearTimeout(handle),
+    now: () => Date.now(),
 });
 
 /**
  * Reads the flight and again after every return to the tab and every reconnect. While one runs, it
  * hears the member's room, reads after every signal and says when another device changed it or a write
- * of this page counts after all.
+ * of this page counts after all. What does not count stands in the bar and the view, or in a toast once
+ * no flight runs.
  *
  * @param {string | undefined} topic the member's live-sync room
  */
@@ -59,7 +61,7 @@ export function followMemberFlight(topic) {
         });
     /** @type {(() => void) | null} */
     let leave = null;
-    memberFlight.listen((flight, { foreign, late }) => {
+    memberFlight.listen((flight, { foreign, late, lost, over }) => {
         if (flight) {
             leave ??= hear();
         } else {
@@ -67,6 +69,10 @@ export function followMemberFlight(topic) {
             leave = null;
         }
         if (late) showFrontendSuccessToast(routeText('flight.late'));
+        if (lost && !flight && !over) {
+            showFrontendErrorToast(routeText('flight.not.ended'));
+            return;
+        }
         if (!foreign) return;
         showFrontendSuccessToast(
             flight ? routeText('flight.foreign', deviceName(flight)) : routeText('flight.over'),

@@ -3470,13 +3470,26 @@ label is in both message bundles. Phone means up to 768 px.
 - The server is the truth: without a connection a tick is refused with "Nicht gespeichert, keine
   Verbindung", and nothing is queued for later. A write that is not confirmed, whether refused, failed
   or without an answer within 10 seconds, is followed by a read: it counts when the flight is as the
-  member wanted it, else the view says why. A write that got no answer or a server error may still
-  arrive, so the view says that this is unclear, never that it is not saved. When a later read shows
-  it, it is the member's own change: "Doch gespeichert", no toast about another device, and the end
-  screen for an end. When a later read shows that it no longer can, the view says that it does not count.
+  member wanted it, else the view says why.
+- **A write without an answer stays open,** as it may still arrive: the view says that this is unclear,
+  never that it is not saved. The same rules hold for a tick, a step, a mark, an undo, an end, a start
+  and an edit of the route whose job got lost. An edit counts once the route changed and has the
+  terminals the edit asked for and the marks it had. A job the server no longer has is no lost answer:
+  that edit is over. The next state of the flight, or a refusal that comes late, ends an open write with
+  a word:
+
+  | What the flight shows | What the page says |
+  | --- | --- |
+  | It is as the write wants it. For an end another flight tells the same, as an ended one never comes back. | "Doch gespeichert", no toast about another device; the end screen for an end |
+  | It changed otherwise, or the write was refused late. | The change does not count; another device's change is told as such |
+  | No flight runs any more. | A toast that this flight is over |
+  | Nothing new at the first successful read a minute after the write was sent; the page asks for that read itself. | The change did not arrive |
+
+  That a write does not count stands until the member puts it away or the next write counts. Another
+  write that counts does not take away that one is unclear.
 - **Why a write does not count, and that nobody knows, stands in the page,** as error toasts stay away while
-  the server is out of reach (REQ-FE-040): above the footer of the flight view until the member puts it away,
-  the next write counts or a read settles it, in the bar of the running flight (REQ-TRADE-161), in the dialog
+  the server is out of reach (REQ-FE-040): above the footer of the flight view, also when it opens again, in
+  the bar of the running flight (REQ-TRADE-161), in the dialog
   that stores a route, above the route whose "Losfliegen" got no answer and above the lists for an entry of
   "Meine Flüge". No connection, a 5xx and the maintenance answer of the edge are a lost answer, never a
   refusal; an edit of the route whose job got lost counts among them.
@@ -3505,7 +3518,10 @@ label is in both message bundles. Phone means up to 768 px.
   `flight-entry.test.mjs`.*
 - [x] A write that arrives after its error or its time counts as the member's own, and a late end shows
   the end screen.
-  *`flight-store.test.mjs`, `flight-seen.test.mjs`.*
+  *`flight-store.test.mjs`, `flight-seen.test.mjs`, `flight-outage.test.mjs`.*
+- [x] An open write that another device's change overtook, that is refused late, whose flight is gone or
+  that did not arrive within a minute ends with a word, and the view and the bar say the same.
+  *`flight-store.test.mjs`, `flight-outage.test.mjs`.*
 
 #### REQ-TRADE-157 — On a leg the flight view shows the way and what follows
 
@@ -3538,7 +3554,8 @@ label is in both message bundles. Phone means up to 768 px.
 - **"Erneut ausführen" repeats what was asked for,** not the old list of stops: moving, removing,
   fixing, inserting, marking or taking an alternative is about its terminals and runs on the route as
   it is now. Where the terminal is gone or already reached the view says so and asks for nothing. While
-  another write of the route is under way both buttons wait, and the edit stays.
+  another write of the route is under way both buttons wait, and the edit stays, as it does without a
+  connection.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows

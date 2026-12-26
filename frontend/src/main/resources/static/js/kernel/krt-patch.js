@@ -260,8 +260,8 @@ function patchChildren(live, last, next, fresh) {
 
 /**
  * Draws markup into an element. The first drawing replaces what the element holds. A field the member
- * types in takes its new value once they leave it, or at once in a fresh drawing, which keeps nothing
- * they typed.
+ * types in takes its new value once they leave it, or at once in a fresh drawing. What they typed over an
+ * unchanged value stays.
  *
  * @param {Element} element the element
  * @param {KrtHtml} markup its new content

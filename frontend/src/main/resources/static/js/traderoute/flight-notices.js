@@ -25,16 +25,21 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { FlightStore } from '/js/traderoute/flight-store.js' */
+
 /**
- * What a notice is about: the flight itself, or storing its route.
+ * What a notice is about: a write that was refused or could not be sent, one whose answer got lost, or
+ * storing the route.
  *
- * @typedef {'flight' | 'store'} About
+ * @typedef {'flight' | 'write' | 'store'} About
  */
 
 /** The notices of a view, one for each thing they are about. */
 export class FlightNotices {
-    constructor() {
-        /** @type {Map<About, { text: string, holds: () => boolean }>} */
+    /** @param {FlightStore} store knows the writes whose answer got lost */
+    constructor(store) {
+        this.store = store;
+        /** @type {Map<About, string>} */
         this.all = new Map();
     }
 
@@ -43,31 +48,32 @@ export class FlightNotices {
      *
      * @param {About} about what it is about
      * @param {string} text what it says
-     * @param {() => boolean} [holds] whether it is still true, left out where only the member or the next
-     *     write takes it away
      */
-    tell(about, text, holds = () => true) {
-        this.all.set(about, { text, holds });
+    tell(about, text) {
+        this.all.set(about, text);
     }
 
     /**
      * Takes a notice away.
      *
-     * @param {About} about what it is about
+     * @param {string | undefined} about what it is about
      */
     forget(about) {
-        this.all.delete(about);
+        if (about === 'write') this.store.note();
+        else this.all.delete(/** @type {About} */ (about));
     }
 
     /**
-     * Renders the notices that are still true.
+     * Renders the notices.
      *
      * @returns {KrtHtml[]} each with a button that takes it away
      */
     render() {
-        for (const [about, { holds }] of this.all) if (!holds()) this.all.delete(about);
-        return [...this.all].map(
-            ([about, { text }]) =>
+        const { word } = this.store;
+        const all = [...this.all];
+        if (word) all.unshift(['write', routeText(`flight.not.${word}`)]);
+        return all.map(
+            ([about, text]) =>
                 krtHtml`<div class="alert alert-warning route-status"><span>${text}</span><button type="button" class="btn btn-ghost" data-flight-act="noted" data-flight-about="${about}">${routeText(
                     'flight.noted',
                 )}</button></div>`,

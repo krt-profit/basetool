@@ -46,10 +46,12 @@ export function startedFrom(source) {
  */
 function showUnknown(view) {
     view.showProblem(routeText('flight.start.unknown'));
-    const stop = memberFlight.listen(() => {
+    const stop = memberFlight.listen((_flight, { lost, missed }) => {
         if (memberFlight.unsure) return;
         stop();
-        view.renderStatus();
+        if (lost) view.showProblem(routeText('flight.start.changed'));
+        else if (missed) view.showProblem(routeText('flight.start.missed'));
+        else view.renderStatus();
     });
 }
 
@@ -60,6 +62,7 @@ function showUnknown(view) {
  * @returns {Promise<boolean>} whether the flight runs
  */
 export async function fly(view) {
+    view.renderStatus();
     const { route } = (await view.storable()) ?? {};
     if (!route) return false;
     if (!(await memberFlight.read())) {
