@@ -25,18 +25,56 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** The locks {@link ShipRepository} takes on all ships of accounts. */
+/**
+ * The locks {@link ShipRepository} takes on members' ships without loading one. Each query locks in
+ * ascending id order and returns the ids it locked only because a native locking query has to
+ * select something; no caller needs them.
+ */
 public interface OwnedShipLocks {
 
   /**
-   * Locks every ship of the given owners in ascending id order without loading one, for an account
-   * deletion or merge, which must hold no ship of the member as a managed entity.
+   * Locks every ship of the given owners, for an account deletion or merge, which must hold no ship
+   * of the member as a managed entity.
    *
    * @param owners the owners' user ids
-   * @return the ids of the locked ships, in ascending order
+   * @return the ids of the locked ships
    */
   @Query(
       value = "SELECT id FROM ship WHERE owner_id IN (:owners) ORDER BY id FOR UPDATE",
       nativeQuery = true)
   List<UUID> lockIdsOwnedBy(@Param("owners") Collection<UUID> owners);
+
+  /**
+   * Locks those of the named ships a member owns, for a batch that names them in any order; another
+   * member's ship and a row of the other kind stay unlocked.
+   *
+   * @param owner the member's user id
+   * @param ids the named ids, at least one
+   * @param loaners {@code true} for the member's loaners, {@code false} for their other ships
+   * @return the ids of the locked ships
+   */
+  @Query(
+      value =
+          "SELECT id FROM ship WHERE owner_id = :owner AND id IN (:ids)"
+              + " AND (origin = 'LOANER') = :loaners ORDER BY id FOR NO KEY UPDATE",
+      nativeQuery = true)
+  List<UUID> lockNamedIds(
+      @Param("owner") UUID owner,
+      @Param("ids") Collection<UUID> ids,
+      @Param("loaners") boolean loaners);
+
+  /**
+   * Locks every ship of the given ship types, whoever owns it, before a transaction merges the
+   * types away one after the other; each merge then reads its ships as the merges before it left
+   * them.
+   *
+   * @param shipTypeIds the ship types, at least one
+   * @return the ids of the locked ships
+   */
+  @Query(
+      value =
+          "SELECT id FROM ship WHERE ship_type_id IN (:shipTypeIds)"
+              + " ORDER BY id FOR NO KEY UPDATE",
+      nativeQuery = true)
+  List<UUID> lockIdsOfTypes(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 }

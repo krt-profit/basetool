@@ -46,7 +46,6 @@ import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -83,6 +82,9 @@ class MissionLoadoutChoiceRaceTest {
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private LockRace race;
+  private HangarFixtures hangar;
+  private User member;
+  private ShipType type;
   private UUID owner;
   private UUID manager;
   private UUID survivor;
@@ -95,18 +97,18 @@ class MissionLoadoutChoiceRaceTest {
   @BeforeEach
   void seed() {
     race = new LockRace(transactions, jdbc);
-    HangarFixtures hangar =
+    hangar =
         HangarFixtures.of(context)
             .withTag("ChoiceRace" + UUID.randomUUID())
             .withCommitted(committed);
-    ShipType type = hangar.shipType("Gladius", true);
+    type = hangar.shipType("Gladius", true);
     jdbc.update(
         "INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, types, flags,"
             + " port_tags, required_tags)"
             + " VALUES (?, ?, 0, 'hardpoint_shield', '{Shield}', '{}', '{}', '{}')",
         UUID.randomUUID(),
         type.getId());
-    User member = hangar.user("owner", user -> user.setInKeycloak(false));
+    member = hangar.user("owner", user -> user.setInKeycloak(false));
     owner = member.getId();
     manager =
         hangar
@@ -188,7 +190,7 @@ class MissionLoadoutChoiceRaceTest {
 
   @Test
   void aChoiceAndTheDeletionOfItsShip_doNotDeadlock() throws Exception {
-    whileTheShipIsAwaited(
+    race.whileShipIsAwaited(
         chosenShip,
         member(),
         this::choose,
@@ -201,62 +203,44 @@ class MissionLoadoutChoiceRaceTest {
 
   @Test
   void aChoiceAndTheDeletionOfItsOwner_doNotDeadlock() throws Exception {
-    whileTheShipIsAwaited(chosenShip, member(), this::choose, manager(), this::deleteOwner);
+    race.whileShipIsAwaited(chosenShip, member(), this::choose, manager(), this::deleteOwner);
 
     assertThat(ships(owner)).isEmpty();
   }
 
   @Test
   void aChoiceAndTheMergeOfItsOwner_doNotDeadlock() throws Exception {
-    whileTheShipIsAwaited(chosenShip, member(), this::choose, manager(), this::mergeOwner);
+    race.whileShipIsAwaited(chosenShip, member(), this::choose, manager(), this::mergeOwner);
 
     assertThat(ships(survivor)).containsExactlyInAnyOrder(chosenShip, otherShip);
     assertThat(choiceVersions()).containsExactly(1L);
   }
 
   @Test
+  void anAssignmentOfALoanerAndTheDeletionOfTheShipItEndsWith_doNotDeadlock() throws Exception {
+    UUID loaner = hangar.ship(member, type, HangarFixtures.LOANER).getId();
+    race.whileShipIsAwaited(
+        loaner,
+        manager(),
+        () -> assign(loaner, null),
+        member(),
+        () -> hangarService.deleteShip(owner, chosenShip));
+
+    assertThat(ships(owner)).containsExactly(otherShip);
+    assertThat(shipOfTheUnit()).isNull();
+  }
+
+  @Test
   void anAssignmentByTheOwnerAndTheMergeOfTheirAccount_doNotDeadlock() throws Exception {
-    whileTheShipIsAwaited(
+    race.whileShipIsAwaited(
         otherShip,
         LockRace.Caller.of(owner, Roles.ADMIN),
-        () -> assignOtherShip(owner),
+        () -> assign(otherShip, owner),
         manager(),
         this::mergeOwner);
 
     assertThat(ships(survivor)).containsExactlyInAnyOrder(chosenShip, otherShip);
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT ship_id FROM mission_unit WHERE id = ?", UUID.class, unitId))
-        .isEqualTo(otherShip);
-  }
-
-  /**
-   * Runs a write in a transaction that holds the ship already while another write waits for it,
-   * then lets both end.
-   *
-   * @param ship the ship both need
-   * @param holder the member the write runs as
-   * @param write the write that holds the ship
-   * @param waiter the member the other write runs as
-   * @param other the write that waits for the ship
-   */
-  private void whileTheShipIsAwaited(
-      UUID ship,
-      LockRace.Caller holder,
-      Supplier<?> write,
-      LockRace.Caller waiter,
-      Supplier<?> other)
-      throws Exception {
-    LockRace.Held<Future<?>> held =
-        race.hold(
-            holder,
-            () -> {
-              jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", ship);
-              Future<?> waiting = race.startWaiting(waiter, other);
-              write.get();
-              return waiting;
-            });
-    LockRace.finish(held.commit());
+    assertThat(shipOfTheUnit()).isEqualTo(otherShip);
   }
 
   private Void deleteOwner() {
@@ -287,13 +271,17 @@ class MissionLoadoutChoiceRaceTest {
   }
 
   private Void assignOtherShip() {
-    return assignOtherShip(null);
+    return assign(otherShip, null);
   }
 
-  private Void assignOtherShip(@Nullable UUID responsible) {
+  private Void assign(UUID ship, @Nullable UUID responsible) {
     structure.updateMissionUnit(
-        missionId, unitId, null, "Alpha", null, otherShip, false, null, responsible, null);
+        missionId, unitId, null, "Alpha", null, ship, false, null, responsible, null);
     return null;
+  }
+
+  private @Nullable UUID shipOfTheUnit() {
+    return jdbc.queryForObject("SELECT ship_id FROM mission_unit WHERE id = ?", UUID.class, unitId);
   }
 
   private List<Long> choiceVersions() {

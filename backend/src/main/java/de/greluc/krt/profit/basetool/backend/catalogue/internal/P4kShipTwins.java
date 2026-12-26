@@ -132,7 +132,8 @@ class P4kShipTwins {
   }
 
   /**
-   * Merges the twins of an APPLY, or reports those a preview would merge.
+   * Merges the twins of an APPLY, whose ships it locks together before the first merge, or reports
+   * those a preview would merge.
    *
    * @param twins the twins {@link #find} found
    * @param moves the GUID each ship type this run moves takes (REQ-P4K-051), by ship type
@@ -144,6 +145,10 @@ class P4kShipTwins {
       @NotNull List<Twin> twins,
       @NotNull Map<UUID, UUID> moves,
       @NotNull P4kImportContext context) {
+    if (context.isApply() && !twins.isEmpty()) {
+      merges.lockShipsOf(
+          twins.stream().map(twin -> Objects.requireNonNull(twin.row().getId())).toList());
+    }
     Set<UUID> merged = new HashSet<>();
     for (Twin twin : twins) {
       UUID twinId = Objects.requireNonNull(twin.row().getId());

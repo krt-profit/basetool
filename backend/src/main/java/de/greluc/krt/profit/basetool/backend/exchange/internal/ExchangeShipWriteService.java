@@ -102,6 +102,7 @@ public class ExchangeShipWriteService
 
   private final ExchangeLocationResolver locationResolver;
   private final ShipRepository shipRepository;
+  private final ExchangeNamedShipLocks namedShipLocks;
   private final ExchangeShipTypeResolution shipTypeResolution;
   private final ExchangeShipLinks shipLinks;
   private final ShipCommands shipCommands;
@@ -230,9 +231,9 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Decides every op in order, locking each ship it touches, as if the earlier ops had run. The
-   * member's loaner locks come first, before any ship type is resolved or ship locked
-   * (REQ-HANGAR-036).
+   * Decides every op in order, as if the earlier ops had run. The member's loaner locks come first,
+   * before any ship type is resolved or ship locked (REQ-HANGAR-036); the ships the ops name follow
+   * in ascending id order.
    *
    * @param caller the caller
    * @param changeSet the changes
@@ -244,6 +245,7 @@ public class ExchangeShipWriteService
       @NotNull ExchangeCaller caller, @NotNull ExchangeShipChangeSet changeSet) {
     shipCommands.lockLoaners(caller.member());
     List<ExchangeShipChangeSet.Op> ops = changeSet.ops();
+    namedShipLocks.lockShips(caller.member(), ops.stream().map(ExchangeShipChangeSet.Op::shipId));
     Map<Integer, ExchangeShipTypeResolution.Match> types = resolveTypes(ops);
     ExchangeShipLinkPlan links = shipLinks.plan(caller);
     Set<UUID> touched = new HashSet<>();

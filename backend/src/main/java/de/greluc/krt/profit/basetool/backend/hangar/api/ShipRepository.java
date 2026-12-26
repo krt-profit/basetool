@@ -166,15 +166,15 @@ public interface ShipRepository
   List<Ship> lockAllOwnedByOrderById(@Param("owner") UUID owner);
 
   /**
-   * Locks every ship of a ship type in ascending id order, so a ship-type merge can move them onto
-   * the ship type that stays (REQ-DATA-042).
+   * Locks every ship of the given ship types in ascending id order across the types, for a
+   * catalogue trigger that changes the ships of several types (REQ-DATA-042, REQ-HANGAR-006).
    *
-   * @param shipTypeId the ship type being merged away
-   * @return its ships, locked for this transaction, ordered by id
+   * @param shipTypeIds the ship types
+   * @return their ships, locked for this transaction, ordered by id
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT s FROM Ship s WHERE s.shipType.id = :shipTypeId ORDER BY s.id")
-  List<Ship> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+  @Query("SELECT s FROM Ship s WHERE s.shipType.id IN :shipTypeIds ORDER BY s.id")
+  List<Ship> lockAllByShipTypeIds(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
   /**
    * Lists every ship of a ship type without locking it, for the owners a change of the type's

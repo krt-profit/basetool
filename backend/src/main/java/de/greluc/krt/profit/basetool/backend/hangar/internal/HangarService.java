@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -506,7 +507,7 @@ public class HangarService {
   @Transactional
   public int deleteShip(@NotNull UUID userId, @NotNull UUID shipId) {
     memberLoaners.lock(userId);
-    Ship ship = requireDeletable(userId, shipId);
+    Ship ship = requireDeletable(userId, shipId, memberLoaners.endingWithout(userId, shipId));
     int detached = removeShip(userId, ship, LoadoutLossNotice.UNLESS_OWNER_ACTS);
     memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
     return detached;
@@ -523,21 +524,27 @@ public class HangarService {
    */
   @Transactional
   int deleteShipForBatch(@NotNull UUID userId, @NotNull UUID shipId) {
-    return removeShip(userId, requireDeletable(userId, shipId), LoadoutLossNotice.NEVER);
+    return removeShip(userId, requireDeletable(userId, shipId, Set.of()), LoadoutLossNotice.NEVER);
   }
 
   /**
-   * Locks a ship a delete names, before the mission units that carry it are written, and checks
-   * that the caller may delete it.
+   * Locks a ship a delete names together with the loaners that end with it, in ascending id order
+   * and before the mission units that carry them are written, and checks that the caller may delete
+   * the ship.
    *
    * @param userId calling user's id
    * @param shipId ship primary key
+   * @param endingLoaners the member's loaners that end with the ship
    * @return the ship
    */
-  private @NotNull Ship requireDeletable(@NotNull UUID userId, @NotNull UUID shipId) {
+  private @NotNull Ship requireDeletable(
+      @NotNull UUID userId, @NotNull UUID shipId, @NotNull Set<UUID> endingLoaners) {
+    List<UUID> ids = Stream.concat(Stream.of(shipId), endingLoaners.stream()).distinct().toList();
     Ship ship =
         Entities.require(
-            shipRepository.lockAllByIdOrderById(List.of(shipId)).stream().findFirst(),
+            shipRepository.lockAllByIdOrderById(ids).stream()
+                .filter(locked -> shipId.equals(locked.getId()))
+                .findFirst(),
             "Ship not found");
     ShipOwnership.requireOwner(ship, userId);
     LoanerWriteRules.requireDeletable(ship);

@@ -44,6 +44,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -267,7 +268,7 @@ class LoanerHoldings {
 
   /**
    * Deletes the loaner rows the members no longer hold, member by member, releasing their mission
-   * units.
+   * units; the rows of all members are locked together first, in ascending id order.
    *
    * @param ended the rows to delete
    * @param removal deletes one member's locked rows and returns how many units they were detached
@@ -283,15 +284,16 @@ class LoanerHoldings {
     if (ended.isEmpty()) {
       return;
     }
-    Map<UUID, List<EndedLoaner>> byMember =
-        ended.stream()
-            .collect(Collectors.groupingBy(EndedLoaner::member, TreeMap::new, Collectors.toList()));
-    byMember.forEach((member, loaners) -> {
-      List<Ship> ships =
-          shipRepository.lockAllByIdOrderById(loaners.stream().map(EndedLoaner::shipId).toList());
-      if (ships.isEmpty()) {
-        return;
-      }
+    Map<UUID, UUID> memberByLoaner =
+        ended.stream().collect(Collectors.toMap(EndedLoaner::shipId, EndedLoaner::member));
+    Map<UUID, List<Ship>> byMember =
+        shipRepository.lockAllByIdOrderById(memberByLoaner.keySet()).stream()
+            .collect(
+                Collectors.groupingBy(
+                    ship -> Objects.requireNonNull(memberByLoaner.get(ship.getId())),
+                    TreeMap::new,
+                    Collectors.toList()));
+    byMember.forEach((member, ships) -> {
       releasedByMember.put(member, removal.apply(ships));
       removedByMember.put(
           member,

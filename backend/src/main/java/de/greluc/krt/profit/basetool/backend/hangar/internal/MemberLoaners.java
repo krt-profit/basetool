@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -57,6 +59,20 @@ class MemberLoaners {
    */
   void lockWaiting(@NotNull UUID member) {
     locks.forMembersWaiting(List.of(member));
+  }
+
+  /**
+   * Lists the loaners {@link #settle} would end once one of the member's ships is gone, so a
+   * deletion locks them together with the ship; the caller took {@link #lock(UUID)}.
+   *
+   * @param member the member whose ship goes
+   * @param leaving the ship that goes
+   * @return the ids of the loaner rows
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> endingWithout(@NotNull UUID member, @NotNull UUID leaving) {
+    return holdings.endingWithout(List.of(member), Set.of(leaving));
   }
 
   /**

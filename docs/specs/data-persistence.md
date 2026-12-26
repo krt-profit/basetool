@@ -2127,6 +2127,8 @@ managed rows, so every changed row keeps its optimistic lock, and audits it in i
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
 references. The open hangar and template views hear of the change through live sync. The participants
 run in the order of their `@Order`, so the ships are locked before the mission units that carry them.
+A P4K APPLY that merges several ship types locks the ships of all of them first, in ascending id order
+(`ShipTypeShipLocks`).
 
 The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
 a text that maps to the merged type maps to the survivor instead, once even when it named both, and
@@ -2162,9 +2164,9 @@ the append-only journal keeps the merged id. A row holding a P4K GUID is merged 
 record left the catalogue (REQ-P4K-053); otherwise it never is (REQ-P4K-007).
 
 **Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest`,
-`ShipTypeMergeLoanersIntegrationTest` · **Code:**
+`ShipTypeMergeLoanersIntegrationTest`, `P4kShipTwinsLockOrderTest` · **Code:**
 `ShipTypeMergeService`, `ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its
-implementations · **ADR:**
+implementations, `ShipTypeShipLocks` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-DATA-043 — a ship UEX lists twice keeps one listing

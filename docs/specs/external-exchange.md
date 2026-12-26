@@ -1385,6 +1385,8 @@ applies.
   *`ExchangeShipWriteControllerTest`.*
 - [x] A batch naming another member's ship never locks its row: the owner's concurrent edit does not
   hold it up. *`ExchangeShipWriteControllerTest`.*
+- [x] A batch naming ships in descending id order and the member's own bulk change over the same
+  ships both finish. *`ExchangeShipBatchLockOrderTest`.*
 - [x] The feed carries the member's own ships only, without purchase data beyond the coarse origin
   (REQ-XCH-057), and answers a ship given to another member as a tombstone keyed by its `shipId`.
   *`ExchangeShipControllerTest`.*
@@ -1512,7 +1514,9 @@ change set refuses exactly the types `catalog/resolve` answers `holdable: false`
 - *Loaners.* A loaner (REQ-HANGAR-035) is no ship of the member: the ship feed, its change log and
   its snapshot never carry one, and a `link`, an `upsert` with `shipId` or a `remove` naming a
   loaner's id is `rejected / IS_LOANER`; no ship op locks (`lockOwnedById`), changes or counts a
-  `LOANER` row. A change set's creates, retypes and removals change the member's loaners once,
+  `LOANER` row. The member's own ships a change set names are locked in ascending id order before the
+  first op is planned (`ExchangeNamedShipLocks`), so a batch and a bulk change in the web queue
+  instead of deadlocking, whatever order the client names the ships in. A change set's creates, retypes and removals change the member's loaners once,
   after the batch (REQ-HANGAR-036); so does its undo, and a loaner that returns starts afresh with a
   new `loanerId`; no undo restores a loaner itself. A client reads the loaners from their own feed,
   `GET /exchange/v1/me/loaners` (REQ-XCH-058), and changes them through their own change sets
@@ -4584,8 +4588,8 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
   time as it holds a ship (REQ-PATCH-023): an `update` of such a loaner refuses the whole change set
   with `409 RELOCATION_PENDING`.
 - **Locks.** The plan takes the member's loaner locks first (REQ-HANGAR-036,
-  `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then locks each
-  named loaner of the member (`ShipRepository#lockLoanerOf`). A catalogue update that holds the
+  `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then the
+  member's loaners the ops name, in ascending id order (`ExchangeNamedShipLocks`). A catalogue update that holds the
   loaner-grants lock past the 1.5 s bound refuses the whole set with `409 HANGAR_LOANERS_BUSY`, as
   it does a ship change set.
 - **Journal and undo.** The journaled resource `LOANER` (REQ-XCH-022, ADR-0285) with one journal
@@ -4627,6 +4631,8 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
 - [x] The undo puts a loaner back, skips one changed afterwards and one no longer held; a rewrite
   of its granting types does not block it. *`ExchangeLoanerWriteControllerTest`,
   `ExchangeBulkUndoControllerTest`.*
+- [x] A batch naming loaners in descending id order and the member's own bulk change over the same
+  loaners both finish. *`ExchangeShipBatchLockOrderTest`.*
 - [x] The relocation lock refuses the exchange's edit and unit change of a loaner from before the
   live time; the member on the web may write. *`HomeLocationRelocationIntegrationTest`.*
 - [x] The gateway relays the change set to its backend route under `exchange.hangar.write`, refuses
@@ -4639,7 +4645,8 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
 
 **Enforced by:** `ExchangeLoanerWriteControllerTest`, `ExchangeMassChangeControllerTest`,
 `ExchangeBulkUndoControllerTest`, `HomeLocationRelocationIntegrationTest`, `ExchangeChangeRouteTest`,
-`ExchangeLimitFilterTest`, `ExchangeFieldRatchetTest`, `ExchangeResourceTest` · **Code:**
+`ExchangeLimitFilterTest`, `ExchangeFieldRatchetTest`, `ExchangeResourceTest`,
+`ExchangeShipBatchLockOrderTest` · **Code:**
 `ExchangeLoanerWriteService`, `ExchangeLoanerJournal`, `ExchangeLoanerController`,
 `ExchangeChangeSetController` (gateway),
 `LoanerCommands`, `HangarLoanerCommands`, `change-set.schema.json#/$defs/loanerChangeSet`, `V470__exchange_loaner_write.sql` · **Docs:**

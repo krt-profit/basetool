@@ -58,6 +58,14 @@ public final class HangarFixtures {
         user.setInKeycloak(false);
       };
 
+  /** Makes a seeded ship a loaner, which carries neither a name nor an insurance. */
+  public static final Consumer<Ship> LOANER =
+      ship -> {
+        ship.setOrigin(ShipOrigin.LOANER);
+        ship.setName(null);
+        ship.setInsurance(null);
+      };
+
   /** The insurance a seeded ship carries unless the test sets its own. */
   private static final String INSURANCE = "LTI";
 

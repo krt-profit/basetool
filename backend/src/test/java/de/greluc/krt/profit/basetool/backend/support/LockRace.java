@@ -233,6 +233,39 @@ public final class LockRace implements AutoCloseable {
   }
 
   /**
+   * Plays two writes against each other that both lock a ship: the first one's transaction locks
+   * the ship, the second starts and is seen waiting, then the first runs, commits and lets the
+   * second end. Two writes that take their ships in different orders deadlock here.
+   *
+   * @param ship the ship both need, the first one in id order
+   * @param holder the member the first write runs as, or {@code null} for none
+   * @param write the write whose transaction holds the ship already
+   * @param waiter the member the second write runs as, or {@code null} for none
+   * @param other the write that waits, which opens its own transaction
+   * @param <T> the second write's result
+   * @return the second write's result
+   * @throws Exception when a write failed or did not end in time
+   */
+  public <T> T whileShipIsAwaited(
+      @NotNull UUID ship,
+      @Nullable Caller holder,
+      @NotNull Supplier<?> write,
+      @Nullable Caller waiter,
+      @NotNull Supplier<T> other)
+      throws Exception {
+    Held<Future<T>> held =
+        hold(
+            holder,
+            () -> {
+              jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", ship);
+              Future<T> waiting = startWaiting(waiter, other);
+              write.get();
+              return waiting;
+            });
+    return finish(held.commit());
+  }
+
+  /**
    * Waits for a worker's result.
    *
    * @param future the worker
