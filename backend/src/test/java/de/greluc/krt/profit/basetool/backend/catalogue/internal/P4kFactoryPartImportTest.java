@@ -434,15 +434,15 @@ class P4kFactoryPartImportTest {
   @Test
   void moreRemovedPartsThanTheMassGuardAllows_stay_withoutTheOverride() {
     apply(P4kTestCatalogues.tree());
-    item(BRACER);
-    entityManager.flush();
+    ObjectNode unmounted = P4kTestCatalogues.tree();
+    weaponSlot(unmounted).putNull("itemGuid");
 
-    P4kImportResultDto result = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(unmounted), false);
     entityManager.clear();
 
     assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD.name());
     assertThat(parts.count()).isEqualTo(3);
-    assertThat(row(BRACER).getP4kValueOrigin()).isNull();
+    assertThat(row(GIMBAL).getP4kValueOrigin()).isNull();
   }
 
   /**

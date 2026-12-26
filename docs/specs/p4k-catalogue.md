@@ -6248,8 +6248,8 @@ other assignment fits, for example:
   steps with one shot are one entry with both steps; another mode stores none.
 - [x] A sequence of two bursts that differ in their timing, one of a burst beside a plain shot, and one
   with a burst without a timing keep the mark of the burst, so the sequence has no DPS.
-- [x] A delay the catalogue cannot read and an unknown unit or mode keep the stored entries and are
-  reported, in a preview too; a corrected delay is stored.
+- [x] A delay the catalogue cannot read, a step that names its action by no ordinal and an unknown
+  unit or mode keep the stored entries and are reported, in a preview too; a corrected delay is stored.
 - [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
   ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
   one entry in which the differing value is unknown.

@@ -146,8 +146,17 @@ final class P4kFaultVerdict {
   /** The column that hides an item nobody can get, which only a value the export states may do. */
   private static final String HIDDEN = "game_item.p4k_hidden_at";
 
-  /** The fire action of a weapon's mode; a place that states none is a mode of no known kind. */
-  private static final String FIRE_ACTION = "configurations.weaponActions.rows[].fireActions=[]";
+  /**
+   * The fire action of a weapon's mode and what that action is; a mode that states neither is one
+   * of no known kind.
+   */
+  private static final Set<String> MODE_KINDS =
+      Set.of(
+          "configurations.weaponActions.rows[].fireActions=[]",
+          "configurations.weaponActions.rows[].actionNodes[].kind");
+
+  /** The fire rate of a mode, which a charged one states none of and any other one of its shot. */
+  private static final String FIRE_RATE = "game_item_weapon_mode.fire_rate";
 
   /** The freight of a ship, which is read of a complete one only. */
   private static final String FREIGHT = "projections.shipBaseFacts.rows[].cargo.freight.scu";
@@ -361,6 +370,9 @@ final class P4kFaultVerdict {
           || RETURNED_AMOUNT.equals(place) && FACTORS.matcher(one.place()).matches();
     }
     String column = table + "." + place;
+    if (FIRE_RATE.equals(column) && MODE_KINDS.contains(one.place())) {
+      return true;
+    }
     return DERIVED.stream()
         .anyMatch(derived -> column.equals(derived) || column.startsWith(derived + "."));
   }
@@ -432,11 +444,11 @@ final class P4kFaultVerdict {
         .anyMatch(value -> states.stream().noneMatch(stated -> isStated(value, stated)));
   }
 
-  /** The values a fault states, with the kind a place without a fire action has. */
+  /** The values a fault states, with the kind of a mode that states none. */
   @NotNull
   private static Stream<String> states(@NotNull Case one) {
     Stream<String> stated = one.fault().states().stream();
-    return FIRE_ACTION.equals(one.place())
+    return MODE_KINDS.contains(one.place())
         ? Stream.concat(stated, Stream.of(WeaponFireModeKind.OTHER.name()))
         : stated;
   }
