@@ -39,7 +39,7 @@ import org.springframework.stereotype.Service;
  * Merges UEX-only rows without a game UUID into the game rows of their items after a complete UEX
  * item fetch (REQ-DATA-044), whether the fetch still lists the row's UEX item id or not. The twins
  * are found in one read; each merge then runs in a transaction of its own, so a failing pair rolls
- * back alone and is retried by the next run.
+ * back alone and is retried by the next run, one that meets a held stock lot or loadout at once.
  */
 @Slf4j
 @Service
@@ -72,7 +72,9 @@ class UexItemTwinMerger {
     for (UexItemTwins.Twin twin : twins) {
       try {
         if (Boolean.TRUE.equals(
-            chunkWriter.inNewTransaction(() -> reconciliation.mergeUexTwin(twin, census, runId)))) {
+            BusyReconciliationRetry.whileBusy(() ->
+                chunkWriter.inNewTransaction(
+                    () -> reconciliation.mergeUexTwin(twin, census, runId))))) {
           merged++;
         }
       } catch (RuntimeException e) {

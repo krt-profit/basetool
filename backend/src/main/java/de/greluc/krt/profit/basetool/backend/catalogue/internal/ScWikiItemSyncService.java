@@ -34,7 +34,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiIte
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiResponseDto;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -47,7 +46,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.locks.LockSupport;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Contract;
@@ -80,9 +78,6 @@ public class ScWikiItemSyncService {
   /** Typed envelope reference for the {@code /api/items}-shaped list endpoints used by Mode B. */
   private static final ParameterizedTypeReference<ScWikiResponseDto<ScWikiItemDto>> ITEM_PAGE_TYPE =
       new ParameterizedTypeReference<ScWikiResponseDto<ScWikiItemDto>>() {};
-
-  private static final int RECONCILIATION_ATTEMPTS = 3;
-  private static final Duration RECONCILIATION_RETRY_DELAY = Duration.ofMillis(25);
 
   private final ScWikiClient scWikiClient;
   private final ScWikiProperties properties;
@@ -561,8 +556,15 @@ public class ScWikiItemSyncService {
         }
         UUID reconcileUexId = match.candidateId();
         BackfillOutcome outcome =
-            upsertWithReconciliationRetry(
-                dto, pass.kind(), ctx, resolvedManufacturer, reconcileUexId);
+            BusyReconciliationRetry.whileBusy(() ->
+                self.getObject()
+                    .upsertBackfillItemWithinTransaction(
+                        dto,
+                        pass.kind(),
+                        ctx.runId,
+                        ctx.now,
+                        resolvedManufacturer,
+                        reconcileUexId));
         switch (outcome) {
           case CREATED -> ctx.created++;
           case LINKED -> ctx.linked++;
@@ -602,29 +604,6 @@ public class ScWikiItemSyncService {
       }
     }
     return new KindPassResult(complete, enumerated);
-  }
-
-  private BackfillOutcome upsertWithReconciliationRetry(
-      ScWikiItemDto dto,
-      GameItemKind kind,
-      BackfillContext ctx,
-      @Nullable Manufacturer manufacturer,
-      @Nullable UUID uexId) {
-    for (int attempt = 1; ; attempt++) {
-      try {
-        return self.getObject()
-            .upsertBackfillItemWithinTransaction(
-                dto, kind, ctx.runId, ctx.now, manufacturer, uexId);
-      } catch (CatalogueReconciliationBusyException failure) {
-        if (attempt >= RECONCILIATION_ATTEMPTS || Thread.currentThread().isInterrupted()) {
-          throw failure;
-        }
-        LockSupport.parkNanos(RECONCILIATION_RETRY_DELAY.toNanos());
-        if (Thread.currentThread().isInterrupted()) {
-          throw failure;
-        }
-      }
-    }
   }
 
   /**
