@@ -110,7 +110,8 @@ public class MissionRouteViews {
     RouteData data = source.current();
     return new MissionRouteDetail(
         summaries(List.of(route), fleets.read(missionId), data, mission).getFirst(),
-        RatedRoutes.of(route.getContent(), data.catalogue().terminals(), data.ratings()),
+        RatedRoutes.of(route.getContent(), data.catalogue().terminals(), data.ratings())
+            .toldWith(told(route, mission.seesEquipment())),
         route.getContent().getRequest().maxStops());
   }
 
@@ -182,10 +183,7 @@ public class MissionRouteViews {
     RouteContent plan = route.getContent();
     List<FleetMember> fleet = route.getFleet();
     List<RouteShipEntry> entries = plan.getRequest().entryPerShip();
-    List<RouteJobShip> told =
-        seesEquipment
-            ? plan.getShips()
-            : route.loadoutDrives().without(plan.getRequest(), plan.getShips());
+    List<RouteJobShip> told = told(route, seesEquipment);
     return IntStream.range(0, plan.getShips().size())
         .mapToObj(position -> {
           RouteJobShip planned = plan.getShips().get(position);
@@ -199,6 +197,15 @@ public class MissionRouteViews {
               seesEquipment);
         })
         .toList();
+  }
+
+  /** Lists the ships of a route's plan as the reader may see them. */
+  @NotNull
+  private static List<RouteJobShip> told(@NotNull MissionRoute route, boolean seesEquipment) {
+    RouteContent plan = route.getContent();
+    return seesEquipment
+        ? plan.getShips()
+        : route.loadoutDrives().without(plan.getRequest(), plan.getShips());
   }
 
   @NotNull

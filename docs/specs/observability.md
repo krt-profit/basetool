@@ -1682,10 +1682,10 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-four wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-five wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
-  `stop_rating_cleanup`,
+  `stop_rating_cleanup`, `traderoute_flight_cleanup`,
   `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,

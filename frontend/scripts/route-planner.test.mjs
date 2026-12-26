@@ -1333,6 +1333,12 @@ test('a press on a route opens nothing once another route of the result shows', 
 /** A combined rating of three members. */
 const rating = (object, value) => ({ object, value, members: 3, ageDays: 1, distribution: [] });
 
+/** The reads of the ratings of the stops a and b. */
+const READ_RATINGS = `GET ${RATINGS}?terminalId=a&terminalId=b`;
+
+/** A request that allows bugs up to a mean of 3. */
+const LIMITED = { ...REQUEST, offers: { maxBugs: 3 } };
+
 /** Opens the planner on a rated route, and once more in the same tab with the ratings of then. */
 async function rated(later) {
     const bugs = rating({ scale: 'BUGS', terminalId: 'a' }, 4.2);
@@ -1340,18 +1346,19 @@ async function rated(later) {
     const buy = trade('PURCHASE', { availability: rating(gold, 60) });
     const judged = stop('a', [buy], { danger: null, bugs, violations: ['BUGS', 'EXCLUDED'] });
     const running = found('old', { status: 'RUNNING', result: null });
+    const result = { routes: [route([judged, stop('b', [])])] };
     const first = await planner({
         work: kept({ job: running }),
         answers: {
             [`GET ${JOBS}/old`]: () => ({
-                body: found('old', { result: { routes: [route([judged, stop('b', [])])] } }),
+                body: found('old', { request: LIMITED, result }),
             }),
         },
     });
     const text = (page) => page.document.getElementById('route-result').textContent;
     const again = await planner({
         work: first.kept(),
-        answers: { [`GET ${RATINGS}?terminalId=a&terminalId=b`]: later(bugs, rating(gold, 60)) },
+        answers: { [READ_RATINGS]: later(bugs, rating(gold, 60)) },
     });
     return { before: text(first), kept: JSON.stringify(first.kept()), after: text(again) };
 }
@@ -1379,6 +1386,85 @@ test('a reload says nothing about ratings while nobody knows them', async () => 
     const { after } = await rated(() => () => ({ status: 500, body: {} }));
 
     assert.doesNotMatch(after, /rating\.(bugs|none|availability)|violation\.BUGS/);
+});
+
+test('a reload shows a violated limit only while the rating of today is above it', async () => {
+    const { after } = await rated((bugs) => () => ({
+        body: { ratings: [{ ...bugs, value: 3 }] },
+    }));
+
+    assert.match(after, /rating\.bugs[^:]*: 3/);
+    assert.match(after, /violation\.EXCLUDED/);
+    assert.doesNotMatch(after, /violation\.BUGS/);
+});
+
+/** Opens the planner on a kept route without ratings; the reads of its ratings answer in any order. */
+async function unrated(stops = [stop('a', []), stop('b', [])], address = READ_RATINGS) {
+    const reads = laterEach();
+    const body = found('old', { result: { routes: [route(stops)] } });
+    const page = await planner({
+        data: { liveSyncTopic: 'own' },
+        work: kept({ job: body }),
+        answers: { [address]: reads.next },
+    });
+    const text = () => page.document.getElementById('route-result').textContent;
+    const bugs = (value) => ({
+        body: { ratings: [rating({ scale: 'BUGS', terminalId: 'a' }, value)] },
+    });
+    return { page, reads, text, bugs };
+}
+
+test('of two reads of the ratings the last one counts, whichever answers first', async () => {
+    const { page, reads, text, bugs } = await unrated();
+    page.did.topics.own.onChanged(['reports']);
+    await reads.arrive(1, bugs(2));
+    await reads.arrive(0, bugs(4.5));
+
+    assert.match(text(), /rating\.bugs[^:]*: 2/);
+    assert.doesNotMatch(text(), /4,5/);
+});
+
+test('ratings that could not be read are asked for once more when the page hears again', async () => {
+    const { page, reads, text, bugs } = await unrated();
+    await reads.arrive(0, { status: 500, body: {} });
+    assert.equal(reads.count(), 1);
+    page.did.topics.own.onResync();
+    await reads.arrive(1, bugs(2));
+
+    assert.equal(reads.count(), 2);
+    assert.match(text(), /rating\.bugs[^:]*: 2/);
+});
+
+test('a terminal nobody offers any more has an unknown danger, not too few reports', async () => {
+    const { text } = await unrated(
+        [stop('gone', []), stop('b', [])],
+        `GET ${RATINGS}?terminalId=b&terminalId=gone`,
+    );
+
+    assert.match(text(), /gone/);
+    assert.doesNotMatch(text(), /rating\.none/);
+});
+
+test('the tab keeps an edit without its combined ratings', async () => {
+    const bugs = rating({ scale: 'BUGS', terminalId: 'a' }, 4.2);
+    const edited = route([stop('a', [], { bugs }), stop('b', [])]);
+    const body = found('old');
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body }),
+            [`POST ${JOBS}/replan`]: () => ({
+                status: 202,
+                body: found('step', { result: { routes: [edited] } }),
+            }),
+        },
+    });
+    await page.press('[data-route-edit="replan"]');
+
+    const [step] = page.kept().edits[0].steps;
+    assert.equal(step.job.id, 'step');
+    assert.match(page.document.getElementById('route-result').textContent, /4,2/);
+    assert.doesNotMatch(JSON.stringify(page.kept()), /"members"/);
 });
 
 test('a search that is gone is repeated with no more stops than a search plans today', async () => {

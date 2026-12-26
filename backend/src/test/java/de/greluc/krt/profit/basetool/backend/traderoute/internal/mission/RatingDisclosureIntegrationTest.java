@@ -130,6 +130,8 @@ class RatingDisclosureIntegrationTest {
   void switchOff() {
     tool.restore();
     world.close();
+    jdbc.update(
+        "DELETE FROM audit_event WHERE subject_id IN (?, ?)", world.market.station, world.market.a);
   }
 
   @Test
