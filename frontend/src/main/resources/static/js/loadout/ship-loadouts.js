@@ -49,7 +49,7 @@ import { initValueReport } from '/js/loadout/ship-loadout-value-report.js';
 /** @typedef {ApiDto<'LoadoutDto'>} Loadout */
 /** @typedef {import('/js/kernel/own-dialog.js').OwnDialog} OwnDialog */
 /** @typedef {'create' | 'copy' | 'label'} LabelMode */
-/** @typedef {{ name: string, erkulUrl?: string | null }} Label */
+/** @typedef {{ name: string, erkulUrl?: string | null, labelVersion?: number }} Label */
 
 /**
  * What one opening of the name dialog saves: the mode, the loadout and the counter of its name.

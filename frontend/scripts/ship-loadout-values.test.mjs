@@ -96,7 +96,7 @@ function report(typed, answer) {
             loadoutUrl: () => '/page/one',
             entries: () => [{ slot: 'nose', itemId: 'gun' }],
             assignments: () => [{ slot: 'turret', assignment: 'PILOT' }],
-            writes: { run: (kind, task) => (page.kinds.push(kind), task()) },
+            writes: { send: (_dialog, kind, task) => (page.kinds.push(kind), task()) },
         },
         sections: {
             async write(opts) {
