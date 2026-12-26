@@ -2646,7 +2646,7 @@ highlighted in the plans.
 **Acceptance**
 
 - [x] A crew member in two fleets sees both routes in order with the transfer leg between them.
-- [ ] The own ship is the same for the card and for the write, with and without a responsible
+- [x] The own ship is the same for the card and for the write, with and without a responsible
   member. *`MissionFlyersTest`.*
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `RouteChainsTest`, `MissionFlyersTest`
@@ -3176,7 +3176,7 @@ and channel shows the same state. The decision is recorded in
 - [x] A fleet crew's abandon is refused; a mission manager's succeeds.
 - [x] A crew member who left the fleet's units is refused the next write.
 - [x] An exchange client gets a mission flight neither to read nor to write.
-- [ ] A flier who may not see the loadouts gets no drive of one and no reason out of it, neither from
+- [x] A flier who may not see the loadouts gets no drive of one and no reason out of it, neither from
   the flight, an edit job and an ended flight nor in a copy, also when the fleet flies another drive
   that the mission manager chose. *`MissionFlightDrivesTest`, `MissionFlightChosenDriveTest`.*
 - [x] A start beside the end of its mission leaves no running flight, whichever comes first.
@@ -3667,7 +3667,7 @@ läuft", the route name, "Stopp n von m · <terminal>" or "unterwegs nach <termi
 **Acceptance**
 
 - [ ] Each viewer sees the flight action that matches their part in the mission.
-- [ ] `flies` equals what the write allows for every kind of viewer, also after units joined and
+- [x] `flies` equals what the write allows for every kind of viewer, also after units joined and
   left the fleet during the flight. *`MissionFlyersTest`.*
 
 #### REQ-TRADE-163 — "Meine Flüge" is the fourth tab of the routes page
