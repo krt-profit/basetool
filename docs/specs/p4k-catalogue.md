@@ -178,23 +178,43 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   In every kind such a cell keeps the stored value and is one `UNKNOWN_VALUE` row with the new value
   `unreadable`, in a preview and for a new row too. A text id the text tables do not hold is such a
   cell. A field its row lacks says nothing: the stored value stays, unreported, except the default
-  mounts of an item, which are then reported as unreadable. So stay, without a row of the report, the
-  cells of a commodity, a manufacturer and a blueprint category, the name and description of a ship and
-  a starmap object and the description of an item. A title, description, mission type or
-  contractor of a contract stated as absent keeps the stored text too. A record link whose text is no GUID is
-  an unreadable cell as well, and a ship whose base record is such a link is taken neither for a base
+  mounts of an item, which are then reported as unreadable. **A value the import stores or shows and
+  that has the wrong form is reported, whatever kind it is.** Unreported stay only what is stored
+  nowhere — the `recordPath` of any record but a starmap object, and the `ingredients` of a blueprint's
+  presentation, the containers of a shop and the `entityName` of a starmap object, which only help to
+  match — and a `null` entry in a list of links. An unreadable text that no record names has no record
+  to be reported with. A text whose parts are not all readable gives none of them. A title,
+  description, mission type or contractor of a contract stated as absent keeps the stored text too,
+  unreported, since an absent text has no wrong form. A record whose name the catalogue cannot give is
+  not created where a row needs one, a ship, an item or a manufacturer, and the report names the
+  field; a commodity or a resource group is created under its class name. A record link whose text is
+  no GUID is an unreadable cell as well, and a ship whose base record is such a link is taken neither for a base
   nor for a variant of its own. A loadout is read whole or not at all: one port with a value nobody can
   read, be it its item, its sizes, types, flags, tags or its own ports, leaves its owner's stored tree
-  as it is, and the report names the first such field once. The fuel capacities worked out from such a
-  loadout stay as well.
+  as it is, and the report names the first such field once. A facility that does not tell its kind may be
+  the cargo grid of its owner and keeps the stored one. A port that lacks a field does the same;
+  only `mountFlags` and `visibility` may be missing (REQ-P4K-040). The fuel capacities worked out from
+  such a loadout stay as well.
+- **The RSI store data follow the same rule.** A slug, a store name or a production status nobody can
+  read keeps the stored one and is reported, an `rsiId` is a whole number above zero, and an entry
+  without one binds no ship and creates none. A store slug whose `retired` cannot be read counts as
+  retired. The report names the unreadable keys and the unreadable fields of the snapshot; a snapshot
+  that is no object counts as a missing dataset.
 - **A value its column cannot hold** is one the import cannot read, as the cargo of a ship beyond seven
   digits before the point or a shop's star system longer than 64 characters. The column's mapping
-  tells the limit (`P4kColumnLimits`). A number is read without losing a digit: a fraction or a
-  number out of range is unread where a whole number is expected, and so is `NaN`. One such cell
-  never ends the run.
+  tells the limit (`P4kColumnLimits`), and a test compares every mapped text length of the catalogue
+  with the schema. The rule holds for a stored row, for a row the run would create and for every
+  entry of a list. A new row whose name or class name is too long is not created and is unmatched; an
+  optional text that is too long is left out of the new row; both are reported. A list with an entry
+  its table cannot hold stays as it is stored and is reported. A text with the character U+0000, which
+  PostgreSQL stores in no column, is unread everywhere. A number is read without losing a digit: a
+  fraction or a number out of range is unread where a whole number is expected, and so is `NaN`. One
+  such cell never ends the run.
 - **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
   the stored list stays complete instead of losing an entry; a list the source leaves out empties
-  the stored one. The ships of a paint are such a list, in which an entry without a GUID cannot be
+  the stored one. A correction is laid before the list is judged, so it replaces an entry, or a field
+  of one, that nobody can read (REQ-P4K-092); while another entry of the list is unread, the list stays
+  and the correction opens `CORRECTION_TARGET_MISSING`. The ships of a paint are such a list, in which an entry without a GUID cannot be
   read. A text id the text tables do not hold, a GUID that is none, a value of another type and an
   entry that is no object make an entry unreadable too. An entry that only lacks a field leaves the
   stored list as it is, unreported.
@@ -207,12 +227,19 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - **Not covered** are two cases p4kx rules out: a field missing altogether inside a nested value, which
   can read as a value the source leaves out, and a link to a manufacturer or a commodity whose own GUID
   cannot be read, which reads as a link to no record. Only a field missing from a row itself, or from an
-  entry of a list or a recipe that is read whole, keeps the stored value.
+  entry of a list, a loadout or a recipe that is read whole, keeps the stored value. The head of the
+  catalogue (`source`, `exportHealth`, `completeness`) is not covered either: the gate refuses a file
+  whose head it cannot use. A correction finds no single entry to replace in an unreadable tag list of
+  a vehicle, position or amenity list of a starmap object or list of cargo box values, nor a perk whose
+  own object cannot be read: it opens `CORRECTION_TARGET_MISSING`, and the stored value stays.
 - **A recipe is read whole or not at all.** A value of the tier's costs that cannot be read or used, as
   a number that is not finite, a fraction of a unit or a number out of range, a cost the tier names but
-  no row states, a line without a kind, one of a kind the import does not know, one without the GUID of its resource or item, or one whose
-  quantity times its multiplier, slot or place its column cannot hold keeps the
-  stored recipe and dismantle returns and reports both columns. So does a field its row lacks: every
+  no row states, a line without a kind, one of a kind the import does not know, one without the GUID of
+  its resource or item, or one whose name, quantity times its multiplier, slot or place its column
+  cannot hold keeps the stored recipe and dismantle returns and reports both columns. So does a modifier
+  whose property the catalogue does not list or lists without a name; a link to a dismantling process
+  it does not list keeps the stored efficiency, time and returns. So does a field
+  its row lacks: every
   part of the tier has to state the fields of its kind, a selection its count, name and options, a
   resource or item line its GUID, quantity and minimum quality; a field stated as `null` or `absent`
   says that there is none. A stat link is a GUID, a link that says it leads to no record, or a tag; one
@@ -238,8 +265,10 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   tell. Every kind and every table built from its dataset then counts as not fully readable
   (`partial`, REQ-P4K-006), so
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
-  dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
-  datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
+  dataset, the key field, the number of such rows and `unreadable`, in a preview too. A row that is no
+  object has none of its keys, and a storage registration needs the object of each of its entries. An
+  unreadable `className`, and the `recordPath` of a starmap object, are counted in the same way,
+  since most kinds store it; a row that lacks it is not. The watched datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
   resource groups, resource types, manufacturers, shops (by their `key`), paints, blueprints (also by
   the record index that joins their tiers and their presentation) and their categories, blueprint
   pools, contracts, contract scenarios, cargo loading rules, factions, faction reputations, standings, scopes, contexts and perk lists (`P4kReducedRowKeys`). A sub
@@ -263,12 +292,26 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   their cell cannot be read, and preview and APPLY report the column; a value and a list the source
   leaves out are cleared.
 - [x] A contract or a ship the run creates reports the cells it cannot read.
-- [x] From one valid catalogue with a row in every dataset the reader maps, every place the reader
-  reads is changed in turn: a field of a row left out, `null`, unreadable, of another type, a fraction,
-  `1e30`, beyond a `long`, `NaN`, negative, an unknown word, a text of 5,000 characters, a list with one
-  bad entry. After the import of the valid catalogue each run ends, its preview reports what its APPLY
-  reports, and a value the import cannot use replaces no stored value and is no reason to write one
-  without a report row.
+- [x] From one valid catalogue with a row in every dataset the reader maps, every place outside the
+  head that the reader reads is changed in turn: a field of a row left out, `null`, unreadable, of
+  another type, a fraction, `1e30`, beyond a `long`, `NaN`, negative, an unknown word, a text of 5,000
+  characters, a list with one bad entry. After the import of the valid catalogue each run ends and its
+  preview reports what its APPLY reports. A value the import cannot use replaces no stored value, and
+  a report row names it with its own record and field, except for the places `P4kFaultVerdict` lists.
+  Another usable value may only store itself or nothing, except in the columns listed there, which
+  the import derives; a usable key of another record may change any row. Changes the reader makes the same of count once.
+- [x] A correction of an unreadable entry, or of an unreadable field of one, is stored for the
+  reputation gains and places of a contract, the enemies and friendly fire of a faction, a perk list, a
+  blueprint pool, the tiers of a contract scenario, a standing rule and the items of a shop; with a
+  second unreadable entry the stored list stays and the correction opens its case.
+- [x] A record without a row is not created, or created without the text, when a text of it is longer
+  than its column; a list with such a text in one entry stays; preview and APPLY report both. A text
+  with U+0000 ends no run either.
+- [x] Every text column of the catalogue is mapped with the length it has in the schema.
+- [x] A ship's insurance and an RSI slug or store name stay and are reported when they cannot be read.
+- [x] The cargo grid of an item stays and is reported when the kind of its facility cannot be read. The
+  earned scopes of a reputation, the reward sources of a blueprint pool, the ammunition roles of a
+  weapon and the P4K name of an item stay when a row they are joined from lacks a field.
 - [x] A blueprint with a cost line or a modifier range of an unknown kind keeps its recipe and
   dismantle returns, and preview and APPLY name the blueprint; a new blueprint with one stays without a
   recipe.
@@ -283,7 +326,9 @@ output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
 `P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableValueImportTest`,
 `P4kUnreadableCellImportTest`, `P4kGeneratedFaultImportTest`, `P4kReducedEntryTest`,
 `P4kReducedStatFormsTest`,
-`P4kColumnLimitsTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
+`P4kColumnLimitsTest`, `P4kColumnLengthTest`, `P4kOverlongValueImportTest`,
+`P4kCorrectedGapImportTest`, `P4kCorrectionImportTest`, `P4kDraftTest`,
+`P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
 
 ### REQ-P4K-082 — the reduced Basetool catalogue fills the import's model
