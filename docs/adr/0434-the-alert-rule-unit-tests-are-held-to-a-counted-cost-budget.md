@@ -49,9 +49,10 @@ no finer than its rule needs.**
   file and the `for:` and `keep_firing_for:` of each alert it tests, and the tested alert reads no
   recorded series. The coarse grid then evaluates the alert at a subset of the one-minute grid's
   timestamps: for an alert without `keep_firing_for:`, a result that is silent on the coarse grid is
-  silent on the fine one, and an alert that fires on the fine grid fires on the coarse one. The
-  coarse grid misses only an expression that drops out for less than one interval inside the `for:`
-  window, the blind spot the one-minute grid already has against production's 30 seconds.
+  silent on the fine one, and an alert that fires on the fine grid fires on the coarse one. For
+  such an alert, the coarse grid misses only an expression that drops out for less than one interval
+  inside the `for:` window, the blind spot the one-minute grid already has against production's 30
+  seconds.
 - **Every test group sets its own input `interval:`**, because it otherwise follows
   `evaluation_interval` and a coarser grid would thin out the input series. All 142 files already
   do.
@@ -152,7 +153,7 @@ alert. The tests of `P4kScmdbSetMismatch` and `StoragePlaceUnconfirmed` evaluate
 a `for:` of 10 minutes. They evaluate every 5 minutes around the threshold of 7 days, where a `for:`
 of 5 or 15 minutes fails them.
 
-The total moves from 11.0 to 4.3 million rule evaluations. The old and the new tests were compared on
+The total moves from 11.0 to 4.4 million rule evaluations. The old and the new tests were compared on
 1,065 generated broken variants of the touched rules, one spot broken in each; all 516 that failed
 the old tests fail the new ones. That holds for the variants that were run, not for every possible
 one. A review found others that only the old tests noticed, among them `ScWikiOrphanSweepStandingDown`

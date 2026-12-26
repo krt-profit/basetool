@@ -4619,7 +4619,7 @@ limit (ADR-0434).
   one-domain audit files share one timeline in two files. Every silent case fails once its input
   is changed so that the alert should fire, every changed file also passes at 30 seconds, and the
   total is 8.6 million.
-- [x] The rule tests of `main` cost 4.3 instead of 11.0 million rule evaluations with every case
+- [x] The rule tests of `main` cost 4.4 instead of 11.0 million rule evaluations with every case
   kept, and every file on a coarser grid than one minute also passes at 30 seconds. ADR-0434 names
   the broken rule variants the old and the new tests were compared on.
 - [x] The unit-test step of `Container checks` takes at most a third of the 10.3 to 17.6 minutes it

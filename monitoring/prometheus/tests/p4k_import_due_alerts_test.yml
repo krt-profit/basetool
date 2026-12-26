@@ -15,7 +15,10 @@ tests:
       - eval_time: 100h
         alertname: P4kImportDue
         exp_alerts: []
-      - eval_time: 170h
+      - eval_time: 167h
+        alertname: P4kImportDue
+        exp_alerts: []
+      - eval_time: 168h
         alertname: P4kImportDue
         exp_alerts:
           - exp_labels:
@@ -43,6 +46,16 @@ tests:
         values: "1x1211 0x23 1x1200"
       - series: 'up{job="basetool-backend"}'
         values: "1x2400"
+    alert_rule_test:
+      - eval_time: 190h
+        alertname: P4kImportDue
+        exp_alerts: []
+
+  - name: a backend that is down does not count as due
+    interval: 5m
+    input_series:
+      - series: 'up{job="basetool-backend"}'
+        values: "0x2400"
     alert_rule_test:
       - eval_time: 190h
         alertname: P4kImportDue
