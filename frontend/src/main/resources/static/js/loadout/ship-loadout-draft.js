@@ -312,7 +312,7 @@ export function createLoadoutDraft(page) {
         changed: guard,
         dropped: tellDropped,
     });
-    watchUnsavedWork(() => holdsInput() || writes.any());
+    watchUnsavedWork(() => holdsInput() || writes.any() || writes.holdsText());
 
     /**
      * Renders the editor anew and puts the unsaved state back, edits under way included.

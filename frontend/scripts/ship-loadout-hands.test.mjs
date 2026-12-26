@@ -553,6 +553,129 @@ test('a deletion whose answer got lost ends with the next press', async () => {
     assert.equal(it.errors().length, told);
 });
 
+for (const [name, stored] of [
+    ['new', null],
+    ['changed', 'alt'],
+]) {
+    test(`a ${name} note whose answer got lost is saved by the next press`, async () => {
+        let lost = 'answer';
+        const it = openLoadoutPage({
+            net: ({ url }) => ({ delay: 20, lost: url.includes('/notes') && lost }),
+            stored: (server) => stored && server.setNote('l1', 'nose', stored),
+        });
+        await it.type(it.note('nose'), ' neu ');
+        await it.page.click(it.noteSave('nose'));
+        await it.idle();
+        assert.equal(it.asksToLeave(), true);
+        lost = false;
+        await it.page.click(it.noteSave('nose'));
+        await it.idle();
+        assert.equal(it.find('#loadout-slot-nose [data-note-stored]').hidden, true);
+        assert.equal(it.note('nose').value, it.server.note('l1', 'nose'));
+        assert.equal(it.said.at(-1).text, 'note-saved');
+        assert.equal(it.asksToLeave(), false);
+    });
+}
+
+test('text typed while a repeated save of a note is answered stays', async () => {
+    let lost = 'answer';
+    const it = openLoadoutPage({
+        net: ({ url }) => ({
+            delay: url.includes('/notes') ? 600 : 20,
+            lost: url.includes('/notes') && lost,
+        }),
+    });
+    await it.type(it.note('nose'), 'neu');
+    await it.page.click(it.noteSave('nose'));
+    await it.idle();
+    lost = false;
+    await it.page.click(it.noteSave('nose'));
+    await it.type(it.note('nose'), 'er');
+    await it.idle();
+    assert.equal(it.note('nose').value, 'neuer');
+    assert.equal(it.server.note('l1', 'nose'), 'neu');
+    assert.equal(it.find('#loadout-slot-nose [data-note-stored]').hidden, true);
+    assert.equal(it.asksToLeave(), true);
+});
+
+test('a name whose answer got lost is saved by the next press', async () => {
+    let lost = 'answer';
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: 20, lost: method === 'PUT' && lost }),
+    });
+    await it.page.click(it.action('label'));
+    await it.type(it.find('#loadout-name'), ' zwei ');
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.idle();
+    assert.equal(it.asksToLeave(), true);
+    lost = false;
+    const told = it.errors().length;
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.idle();
+    assert.equal(it.dialogs().length, 0);
+    assert.equal(it.errors().length, told);
+    assert.equal(it.said.at(-1).text, 'labelled');
+    assert.equal(it.asksToLeave(), false);
+});
+
+test('leaving asks while a dialog holds a report that got lost', async () => {
+    const it = openLoadoutPage({
+        net: ({ url }) => ({ delay: 20, lost: url.endsWith('/value-reports') }),
+    });
+    await it.page.click(it.action('value-report-open'));
+    await it.type(it.find('#loadout-value-report-shown'), '11');
+    await it.page.click(it.submit('loadout-value-report-form'));
+    await it.idle();
+    assert.equal(it.asksToLeave(), true);
+    await it.page.escape();
+    assert.equal(it.asksToLeave(), false);
+});
+
+/** Collects what fails in the page during a task without a handler, in place of the test runner. */
+async function rejections(task) {
+    const failures = [];
+    const runners = process.rawListeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    process.on('unhandledRejection', ({ message }) => failures.push(message));
+    try {
+        await task();
+        await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+        process.removeAllListeners('unhandledRejection');
+        runners.forEach((runner) => process.on('unhandledRejection', runner));
+    }
+    return failures;
+}
+
+test('an active mark whose outcome could not be shown can be pressed again', async () => {
+    const it = openLoadoutPage({ loadout: 'l2', net: slow('PUT', '/active', 300) });
+    const { document } = it.page;
+    await it.page.click(it.action('activate'));
+    const failures = await rejections(async () => {
+        document.getElementById = () => {
+            throw new Error('no element');
+        };
+        await it.page.clock.pass(400);
+        delete document.getElementById;
+        await it.idle();
+    });
+    assert.deepEqual(failures, ['no element']);
+    await it.page.click(it.action('activate'));
+    await it.idle();
+    assert.equal(it.writes('PUT', '/active').length, 2);
+});
+
+test('an answer keeps the focus on Save', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft') });
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    await it.type(it.quality('wing'), '800');
+    await it.page.tabTo(it.save());
+    await it.idle();
+    assert.equal(it.state().entries[1].quality, 800);
+    assert.ok(it.page.active === it.save(), `the focus is on ${named(it.page.active)}`);
+});
+
 /** A repeatable source of numbers from 0 up to, not including, a bound. */
 function randomOf(seed) {
     let state = seed;

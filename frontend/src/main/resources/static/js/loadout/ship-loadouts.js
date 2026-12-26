@@ -31,6 +31,7 @@ import { openOwnDialog } from '/js/kernel/own-dialog.js';
 import { runOnce } from '/js/kernel/run-once.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { hasUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { isSameText } from '/js/loadout/loadout-text.js';
 import { initValuesBar } from '/js/loadout/loadout-values-bar.js';
 import {
     HTTP_NOT_FOUND,
@@ -48,6 +49,7 @@ import { initValueReport } from '/js/loadout/ship-loadout-value-report.js';
 /** @typedef {ApiDto<'LoadoutDto'>} Loadout */
 /** @typedef {import('/js/kernel/own-dialog.js').OwnDialog} OwnDialog */
 /** @typedef {'create' | 'copy' | 'label'} LabelMode */
+/** @typedef {{ name: string, erkulUrl?: string | null }} Label */
 
 /**
  * What one opening of the name dialog saves: the mode, the loadout and the counter of its name.
@@ -187,20 +189,26 @@ async function showRefusal(body) {
 
 /**
  * Shows the name and link another page saved above the typed ones and takes over their counter, so
- * the next save goes through. The dialog closes when the loadout can no longer be named; a refusal
- * whose dialog the member closed is told.
+ * the next save goes through. When they are the typed ones, as after a save whose answer got lost, they
+ * count as saved. The dialog closes when the loadout can no longer be named; a refusal whose dialog
+ * the member closed is told.
  *
  * @param {Naming} opening what the refused write saved
+ * @param {Label} sent the refused name and link
  * @param {any} body the problem body
  * @returns {Promise<boolean>} true once the refusal is handled and the counter is fresh
  */
-async function keepTyped(opening, body) {
+async function keepTyped(opening, sent, body) {
     if (opening.mode !== 'label' || body?.code !== STALE_WRITE) return showRefusal(body);
     if (!(await showStoredState())) return true;
     const stored = editor?.querySelector(
         `[data-trigger="loadout-label"][data-loadout-id="${CSS.escape(opening.loadoutId)}"]`,
     );
-    if (stored instanceof HTMLElement && opening.dialog.isShown()) {
+    if (stored instanceof HTMLElement && isStored(sent, stored.dataset)) {
+        opening.dialog.close();
+        showFrontendSuccessToast(pageText('labelled'));
+        sections.notify('loadouts');
+    } else if (stored instanceof HTMLElement && opening.dialog.isShown()) {
         opening.labelVersion = Number(stored.dataset.labelVersion);
         showStored(stored.dataset);
     } else {
@@ -208,6 +216,17 @@ async function keepTyped(opening, body) {
         showFrontendErrorToast(pageText('conflict'));
     }
     return true;
+}
+
+/**
+ * Tells whether a sent name and link are the stored ones.
+ *
+ * @param {Label} sent what was sent
+ * @param {DOMStringMap} data the stored values
+ * @returns {boolean} true when they are
+ */
+function isStored({ name, erkulUrl }, data) {
+    return isSameText(name, data.name || '') && isSameText(erkulUrl || '', data.erkulUrl || '');
 }
 
 /**
@@ -268,7 +287,7 @@ function field(name) {
  * Builds the write of the name dialog.
  *
  * @param {Naming} opening what the dialog was opened for
- * @returns {{method: string, url: string, payload: object, successMessage: string}} the
+ * @returns {{method: string, url: string, payload: Label, successMessage: string}} the
  *     request and its success text
  */
 function namingWrite({ mode, loadoutId, labelVersion }) {
@@ -304,17 +323,20 @@ function namingWrite({ mode, loadoutId, labelVersion }) {
  * Saves the name dialog and shows the outcome: a new loadout, or the stored state after a new name.
  *
  * @param {Naming} opening what the dialog was opened for
+ * @returns {Promise<boolean>} whether it is saved
  */
 async function saveNaming(opening) {
+    const write = namingWrite(opening);
     const result = await sections.write({
-        ...namingWrite(opening),
-        onConflict: (/** @type {any} */ body) => keepTyped(opening, body),
+        ...write,
+        onConflict: (/** @type {any} */ body) => keepTyped(opening, write.payload, body),
     });
-    if (!result.ok) return;
+    if (!result.ok) return false;
     const saved = /** @type {Loadout} */ (result.body);
     opening.dialog.close();
     if (opening.mode === 'label') await draft?.refresh();
     else if (await draft?.follow(() => load(saved.id || ''))) focusOutcome();
+    return true;
 }
 
 /**
@@ -346,7 +368,7 @@ labelForm?.addEventListener('submit', (event) => {
     const opening = naming;
     if (!opening) return;
     const kind = opening.mode === 'label' ? 'stored' : 'other';
-    void draft?.writes.run(kind, () => saveNaming(opening));
+    void draft?.writes.send(opening.dialog, kind, () => saveNaming(opening));
 });
 
 deleteForm?.addEventListener('submit', async (event) => {
@@ -406,11 +428,14 @@ krtEvents.on('click', 'loadout-activate', async (button) => {
     if (marking === loadoutId) return;
     marking = loadoutId;
     const shownVersion = Number(button.dataset.activeVersion);
-    const isMarked = await krtFetch.serialize(ACTIVE_QUEUE, () =>
-        markActive(loadoutId, shownVersion, button),
-    );
-    if (isMarked) await draft?.refresh();
-    if (marking === loadoutId) marking = '';
+    try {
+        const isMarked = await krtFetch.serialize(ACTIVE_QUEUE, () =>
+            markActive(loadoutId, shownVersion, button),
+        );
+        if (isMarked) await draft?.refresh();
+    } finally {
+        if (marking === loadoutId) marking = '';
+    }
 });
 
 editor?.addEventListener('click', async (event) => {

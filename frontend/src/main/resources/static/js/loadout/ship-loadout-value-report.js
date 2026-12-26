@@ -81,8 +81,8 @@ export function initValueReport({ sections, text, draft }) {
             entries,
             assignments,
         };
-        const { ok } = await draft.writes.run('other', () =>
-            sections.write({
+        await draft.writes.send(dialog, 'other', async () => {
+            const { ok } = await sections.write({
                 method: 'POST',
                 url,
                 payload,
@@ -90,9 +90,10 @@ export function initValueReport({ sections, text, draft }) {
                 successMessage: text('valueReported'),
                 onConflict: refused,
                 onError: (/** @type {number} */ _status, /** @type {any} */ body) => refused(body),
-            }),
-        );
-        if (ok) dialog.close();
+            });
+            if (ok) dialog.close();
+            return ok;
+        });
     });
 }
 

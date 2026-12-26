@@ -216,7 +216,7 @@ export class LoadoutServer {
             </aside>
             <form id="loadout-draft" class="no-track" data-state="${escape(JSON.stringify(draft))}" data-changes="${count}" data-loadout-id="${loadout.id}"${count === 0 ? ' hidden' : ''}>
                 <button type="button" data-trigger="loadout-draft-drop">Verwerfen</button>
-                <button type="submit">Speichern</button>
+                <button type="submit" id="loadout-draft-save">Speichern</button>
             </form>`;
     }
 

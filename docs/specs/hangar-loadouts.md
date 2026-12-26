@@ -821,7 +821,12 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
   a choice whose write got no answer goes back to what is stored. Text whose slot, field or loadout is
   gone after an answer is shown in a message, so it can be copied. Only what the member gives up is not:
   the changes they discard, and what they typed before confirming the deletion of its loadout.
-- Leaving asks as long as a write is under way, also after its form was sent.
+- **What a lost answer left stored counts as saved.** When the server refuses the next press because it
+  already holds the same slots, note, or name and link, the page says so instead of naming a change made
+  elsewhere.
+- Leaving asks as long as an edit, a save, a note, a move, a name, a deletion or a value report is under
+  way, also after its form was sent, and while a dialog holds a name or a report that could not be stored.
+  The active mark and sharing hold nothing typed and do not ask.
 - **On a conflict** nothing is saved and the member's changes stay. The notice names what changed
   elsewhere and offers two ways: apply the own changes to the new state, check and save; or drop them.
   Where both changed the same slot, the own change wins.
@@ -835,6 +840,7 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - [x] A number typed while an answer arrives is the number that is stored, and a press on „Speichern"
   across an answer saves.
 - [x] Leaving asks while a save is under way.
+- [x] A note and a name whose answer got lost are saved by the next press, without a conflict.
 - [x] After a deletion made on another page, a message holds each text that was typed and not saved.
 
 **Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-notes.test.mjs`, `ship-loadout-hands.test.mjs`,

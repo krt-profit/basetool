@@ -24,8 +24,13 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import {
+    showFrontendErrorToast,
+    showFrontendSuccessToast,
+    showKrtConfirm,
+} from '/js/kernel/toast.js';
 import { armUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { isSameText } from '/js/loadout/loadout-text.js';
 import { HTTP_NOT_FOUND, STALE_WRITE } from '/js/loadout/ship-loadout-draft.js';
 
 /**
@@ -119,13 +124,24 @@ export function initNotes({ editor, sections, text, hands, draft }) {
     /**
      * Shows above the typed text what another page stored, or that it deleted the note, which needs
      * no word when nothing is typed. The rendered form carries the present counter, so the next save
-     * goes through.
+     * goes through. When the refused text is what is stored, as after a save whose answer got lost, it
+     * counts as saved.
      *
      * @param {string} fieldId the id of the note's field
+     * @param {string | undefined} sent the refused text, undefined for a deletion
      */
-    async function showStored(fieldId) {
+    async function showStored(fieldId, sent) {
         await showNotes(fieldId);
         const field = fieldOf(fieldId);
+        if (field?.form?.dataset.noteId && isSameText(field.defaultValue, sent ?? '')) {
+            if (typed.get(fieldId) === sent) {
+                typed.delete(fieldId);
+                field.value = field.defaultValue;
+            }
+            showFrontendSuccessToast(text('noteSaved'));
+            sections.notify('loadouts');
+            return;
+        }
         const notice = field?.form?.querySelector('[data-note-stored]');
         const stored = notice?.querySelector('[data-note-stored-text]');
         const changed = notice?.querySelector('[data-note-changed]');
@@ -149,18 +165,19 @@ export function initNotes({ editor, sections, text, hands, draft }) {
      * stored, every other refusal is told.
      *
      * @param {string} fieldId the id of the note's field
+     * @param {string} [sent] the refused text, left out for a deletion
      * @returns {Partial<KrtWriteOpts>} the handlers of the write
      */
-    function refusals(fieldId) {
+    function refusals(fieldId, sent) {
         return {
             async onConflict(/** @type {any} */ body) {
-                if (body?.code === STALE_WRITE) await showStored(fieldId);
+                if (body?.code === STALE_WRITE) await showStored(fieldId, sent);
                 else showFrontendErrorToast(body?.detail || text('conflict'));
                 return true;
             },
             async onError(/** @type {number} */ status) {
                 if (status !== HTTP_NOT_FOUND) return false;
-                await showStored(fieldId);
+                await showStored(fieldId, sent);
                 return true;
             },
         };
@@ -230,7 +247,7 @@ export function initNotes({ editor, sections, text, hands, draft }) {
             payload: noteId ? { text: sent, version: Number(noteVersion) } : { slot, text: sent },
             submitter: false,
             successMessage: text('noteSaved'),
-            ...refusals(fieldId),
+            ...refusals(fieldId, sent),
         });
         if (!result.ok) return;
         const stored = /** @type {ApiDto<'LoadoutNoteDto'>} */ (result.body);

@@ -153,7 +153,7 @@
           th:text="${draftBar.changes() == 1} ? #{loadout.draft.one} : #{loadout.draft.many(${draftBar.changes()})}">3 &Auml;nderungen, noch nicht gespeichert</span>
     <button type="button" class="btn btn-ghost" data-trigger="loadout-draft-drop" data-testid="loadout-draft-drop"
             th:text="#{loadout.draft.drop}">Verwerfen</button>
-    <button type="submit" class="btn btn--cta" data-testid="loadout-draft-save" th:text="#{general.save}">Speichern</button>
+    <button type="submit" id="loadout-draft-save" class="btn btn--cta" data-testid="loadout-draft-save" th:text="#{general.save}">Speichern</button>
 </form>
 
 <div th:fragment="table" class="lo-editor" th:classappend="${reading != null and comparison == null} ? 'lo-editor--compare-switch'">
