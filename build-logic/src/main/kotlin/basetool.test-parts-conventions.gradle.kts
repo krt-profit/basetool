@@ -33,9 +33,11 @@ if (partCount != null) {
       }
     }
 
-  // Two of them at once would start twice the test JVMs `maxParallelForks` allows.
-  (listOf(inventory) + parts).zipWithNext { earlier, later ->
-    later.configure { mustRunAfter(earlier) }
+  // Two of them at once would start twice the test JVMs `maxParallelForks` allows. Each names all
+  // earlier ones, because an excluded task passes no order on.
+  val inOrder = listOf(inventory) + parts
+  inOrder.forEachIndexed { index, task ->
+    task.configure { mustRunAfter(inOrder.take(index)) }
   }
 
   tasks.named<Test>("test") {
