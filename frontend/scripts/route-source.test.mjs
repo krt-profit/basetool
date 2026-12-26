@@ -23,11 +23,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, LIMITS, load, route, stop } from './route-harness.mjs';
 
-const { RouteHistory, draftOf, plannerButtons, readWork, storeWork, updateSource, workOf } = load(
+const {
+    RouteHistory,
+    draftOf,
+    pageButtons,
+    plannerButtons,
+    readWork,
+    storeWork,
+    updateSource,
+    workOf,
+} = load(
     ['route-source'],
     [
         'RouteHistory',
         'draftOf',
+        'pageButtons',
         'plannerButtons',
         'readWork',
         'storeWork',
@@ -105,6 +115,15 @@ test('each source offers its own actions before an edit', () => {
     ]);
     assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.unit']);
     assert.deepEqual(named(opened(UNIT)), ['action.saveOwn cta', 'action.share']);
+});
+
+test('the page of a unit or shared route offers a copy, the planner and the own ship', () => {
+    const offered = (source) => pageButtons(opened(source)).map(({ key }) => key);
+    const everyone = ['action.saveOwn', 'action.edit', 'action.ownShip'];
+
+    assert.deepEqual(offered({ ...UNIT, manageable: true }), [...everyone, 'action.share']);
+    assert.deepEqual(offered({ ...UNIT, manageable: false }), [...everyone, 'action.share']);
+    assert.deepEqual(offered(SHARED), [...everyone, 'action.unit']);
 });
 
 test('a saved route is searched around its fixed stops only while one is free and few enough', () => {

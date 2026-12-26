@@ -43,6 +43,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -152,6 +153,18 @@ class TradeRoutePageRenderTest {
         .contains("data-route-row=\"revoke\"")
         .doesNotContain("<html")
         .doesNotContain("??");
+  }
+
+  @Test
+  void eachTabShowsHowManyRoutesItHolds() throws Exception {
+    stored(List.of(saved("Morgenrunde", null)), List.of(shared(), shared(), shared(), shared()));
+    unitRoutes(List.of(unitRoute("Ada", true, true), unitRoute(null, false, false)), 12);
+
+    String page = page("/trade-routes/routes");
+
+    assertThat(Pattern.compile("class=\"tab-count\">([^<]*)<").matcher(page).results())
+        .extracting(count -> count.group(1))
+        .containsExactly("1/" + LIMIT, "2", "4");
   }
 
   @Test

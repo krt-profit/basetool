@@ -151,7 +151,9 @@ used for stock.
 
 **Acceptance**
 
-- [ ] No route figure depends on a restock assumption.
+- [x] No route figure depends on a restock assumption.
+
+**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`
 
 #### REQ-TRADE-008 — A route shows the age of its prices and offers a recheck
 

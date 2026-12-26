@@ -23,11 +23,17 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -61,13 +67,26 @@ class TradeRoutesE2eTest {
   private static final String HAULER = "0e2e0000-0000-4000-8000-000000009250";
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
+  private static final int TABLET_WIDTH = 810;
   private static final int WINDOW_HEIGHT = 800;
   private static final int WIDE_FROM = 1025;
+
+  /** The read of a job, whose id is a UUID, and none of the addresses that start one. */
+  private static final Pattern JOB = Pattern.compile("/api/proxy/trade-routes/jobs/[0-9a-f-]{36}$");
+
+  private static final int MOST_STOPS = 10;
+
+  /** The position of the stop the index jumps to, far from both ends of the route. */
+  private static final int JUMP = 5;
+
+  /** Below how many pixels under the bar a tile counts as brought to it. */
+  private static final int NEAR = 48;
+
   private static final Duration SWITCH_POLL = Duration.ofSeconds(2);
   private static final Duration SWITCH_WAIT = Duration.ofSeconds(60);
 
   /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
-  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, 1024, 1600};
+  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, TABLET_WIDTH, 1024, 1600};
 
   private static Playwright playwright;
   private static Browser browser;
@@ -182,6 +201,65 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /** Draws a route of the most stops a search allows on a phone and jumps to one of them. */
+  @Test
+  void aRouteOfTenStopsFitsAPhoneAndItsIndexJumpsToAStop() {
+    try (BrowserContext context =
+        signedIn(new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        Locator index = page.locator(".route-index");
+        assertThat(index).hasCount(0);
+
+        page.route(JOB, TradeRoutesE2eTest::answerWithLongRoutes);
+        page.locator("[data-testid='route-expand']").click();
+        page.locator("#route-search").click();
+        Locator tiles = page.locator("[data-route-stop-tile]");
+        assertThat(tiles).hasCount(MOST_STOPS);
+        assertThat(index).isVisible();
+        PageLayout.assertTidy(page);
+
+        Locator chip = index.locator("[data-route-jump='" + JUMP + "']");
+        chip.click();
+        assertThat(chip).hasAttribute("aria-current", "true");
+        assertThat(index.locator("[aria-current]")).hasCount(1);
+        double gap = tiles.nth(JUMP).boundingBox().y - bottomOf(index);
+        assertTrue(gap >= 0 && gap < NEAR, () -> "the tile starts " + gap + " px below the bar");
+
+        page.setViewportSize(TABLET_WIDTH, PHONE_HEIGHT);
+        assertThat(tiles).hasCount(MOST_STOPS);
+        assertThat(index).isHidden();
+        PageLayout.assertTidy(page);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-ten-stops");
+        throw failure;
+      }
+    }
+  }
+
+  /** Answers the read of a job with its own state, the stops and legs of its routes repeated. */
+  private static void answerWithLongRoutes(Route route) {
+    APIResponse real = route.fetch();
+    JsonObject job = JsonParser.parseString(real.text()).getAsJsonObject();
+    JsonElement result = job.get("result");
+    if (result != null && result.isJsonObject()) {
+      for (JsonElement found : result.getAsJsonObject().getAsJsonArray("routes")) {
+        repeat(found.getAsJsonObject().getAsJsonArray("stops"), MOST_STOPS);
+        repeat(found.getAsJsonObject().getAsJsonArray("legs"), MOST_STOPS - 1);
+      }
+    }
+    route.fulfill(new Route.FulfillOptions().setResponse(real).setBody(job.toString()));
+  }
+
+  private static void repeat(JsonArray entries, int count) {
+    int own = entries.size();
+    while (entries.size() < count) {
+      entries.add(entries.get(entries.size() % own).deepCopy());
+    }
+  }
+
   /** Puts the request beside the result from 1,025 px and above it below that (REQ-TRADE-072). */
   @Test
   void theRequestStandsBesideTheResultOnAWideWindowOnly() {
@@ -201,8 +279,12 @@ class TradeRoutesE2eTest {
   }
 
   private static double requestBottom(Page page) {
-    BoundingBox request = page.locator("#route-request").boundingBox();
-    return request.y + request.height;
+    return bottomOf(page.locator("#route-request"));
+  }
+
+  private static double bottomOf(Locator element) {
+    BoundingBox box = element.boundingBox();
+    return box.y + box.height;
   }
 
   private static double resultTop(Page page) {
