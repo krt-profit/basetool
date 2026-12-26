@@ -29,6 +29,11 @@ ACTION = "actions/setup-java"
 HOME = ".github/actions/setup-jdk/action.yml"
 DOWNLOAD_ID = "download"
 CHECKSUM_LINE = 'echo "${TEMURIN_LINUX_X64_SHA256}  ${archive}" | sha256sum -c -'
+SCRIPT_END = [
+    CHECKSUM_LINE,
+    'echo "archive=${archive}" >> "$GITHUB_OUTPUT"',
+    'echo "version=${TEMURIN_VERSION}" >> "$GITHUB_OUTPUT"',
+]
 INSTALL_INPUTS = {
     "distribution": "jdkfile",
     "jdk-file": f"${{{{ steps.{DOWNLOAD_ID}.outputs.archive }}}}",
@@ -64,8 +69,10 @@ def pinned_action_problems(steps: list[dict]) -> list[str]:
     ]
     if download.get("id") != DOWNLOAD_ID:
         problems.append(f"needs the id `{DOWNLOAD_ID}` on its first step")
-    if CHECKSUM_LINE not in map(str.strip, str(download.get("run", "")).splitlines()):
-        problems.append(f"needs the line `{CHECKSUM_LINE}` in its first step")
+    if download.get("shell") != "bash":
+        problems.append("needs `shell: bash` on its first step, which ends it on an error")
+    if str(download.get("run", "")).splitlines()[-len(SCRIPT_END) :] != SCRIPT_END:
+        problems.append(f"needs these last lines in its first step: {SCRIPT_END}")
     if install.get("with") != INSTALL_INPUTS:
         problems.append(f"needs exactly these inputs for {ACTION}: {INSTALL_INPUTS}")
     return problems
@@ -96,7 +103,7 @@ def repository_documents() -> dict[str, str]:
 
 def selftest() -> int:
     """Check the pinned action and every way past it; return the exit code."""
-    download = {"id": DOWNLOAD_ID, "run": f"curl x\n  {CHECKSUM_LINE}\necho y"}
+    download = {"id": DOWNLOAD_ID, "shell": "bash", "run": "\n".join(["curl x", *SCRIPT_END])}
     install = {"uses": f"{ACTION}@0123abc", "with": INSTALL_INPUTS}
 
     def home(*steps: dict) -> dict[str, str]:
@@ -115,22 +122,26 @@ def selftest() -> int:
 
     def script(line: str) -> dict:
         """Return the download step with another line in place of the checksum."""
-        return download | {"run": line}
+        return download | {"run": download["run"].replace(CHECKSUM_LINE, line)}
 
     good = {
         "pinned action": home(download, install),
         "workflow that uses the pinned action": with_workflow({"uses": "./x"}),
     }
     bad = {
-        "no checksum": home(script("curl x"), install),
+        "no checksum": home(script("curl y"), install),
+        "file exchanged after the checksum": home(script(f"{CHECKSUM_LINE}\ncurl y"), install),
+        "shell that goes on after an error": home(download | {"shell": "bash {0}"}, install),
         "checksum that may fail": home(script(f"{CHECKSUM_LINE} || true"), install),
         "checksum that is only printed": home(script(f"echo {CHECKSUM_LINE}"), install),
         "checksum of another file": home(script(CHECKSUM_LINE.replace("${archive}", "x")), install),
-        "download without its id": home({"run": download["run"]}, install),
+        "download without its id": home(download | {"id": "other"}, install),
         "download that is skipped": home(download | {"if": "false"}, install),
         "download that may fail": home(download | {"continue-on-error": "true"}, install),
         "installation before the download": home(install, download),
         "step in between": home(download, {"run": "mv x y"}, install),
+        "second installation": home(download, install, install),
+        "another action with the same inputs": home(download, install | {"uses": "./x"}),
         "vendor distribution": home(download, inputs(distribution="temurin")),
         "unchecked file": home(download, inputs(jdk_file="/tmp/other.tar.gz")),
         "tool cache allowed": home(download, inputs(force_download="false")),
