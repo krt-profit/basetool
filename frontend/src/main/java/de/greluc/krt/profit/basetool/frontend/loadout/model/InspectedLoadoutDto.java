@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param shipTypeName the ship type's name
  * @param buildVersion the Build the equipment was last saved with, or {@code null}
  * @param dormant whether the ship type carries no loadouts at present; then no slot is shown
+ * @param shared whether the member shares it by a code
  * @param paint the paint, or {@code null} for the factory one
  * @param slots the listed slots in game order, each before the ones below it
  * @param entriesWithoutSlot how many entries have no slot any more
@@ -51,6 +52,7 @@ public record InspectedLoadoutDto(
     @NotNull String shipTypeName,
     @Nullable String buildVersion,
     boolean dormant,
+    boolean shared,
     @Nullable LoadoutPaintDto paint,
     @NotNull @Unmodifiable List<ResolvedSlotDto> slots,
     int entriesWithoutSlot,
@@ -68,6 +70,7 @@ public record InspectedLoadoutDto(
    * @param shipTypeName the ship type's name
    * @param buildVersion the Build of the last save
    * @param dormant whether the ship type carries no loadouts
+   * @param shared whether it is shared
    * @param paint the paint
    * @param slots the listed slots
    * @param entriesWithoutSlot how many entries have no slot

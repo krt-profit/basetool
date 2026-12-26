@@ -117,6 +117,8 @@ function open() {
             loadoutDeleteQuestion: 'Notes go too',
             loadoutDeleted: 'deleted',
             banTitle: 'Ban',
+            endTitle: 'End',
+            ended: 'ended',
         }),
     };
     const body = new HTMLElement();
@@ -239,6 +241,19 @@ const cases = {
             'PUT /admin/loadout-reports/bans/m1',
         );
         assert.deepEqual(page.announced, ['krt:loadouts-written']);
+    },
+    async 'an ended share is announced and the open window shows the loadout anew'() {
+        const { page, press } = open();
+        await press('member-loadouts-open', { url: '/ship' });
+        await press('loadout-member-share-end', { loadoutId: 'one' });
+        assert.equal(page.questions[0][0], 'End');
+        assert.equal(
+            `${page.writes[0].method} ${page.writes[0].url}`,
+            'DELETE /admin/loadout-reports/shares/one',
+        );
+        assert.deepEqual(page.announced, ['krt:loadouts-written']);
+        assert.equal(page.swaps[1].url, '/ship?loadout=one');
+        assert.equal(page.open, true);
     },
     async 'a closed window gives the focus to the line that a new list brought for its opener'() {
         const { page, elements, press } = open();

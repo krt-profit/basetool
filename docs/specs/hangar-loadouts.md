@@ -891,7 +891,8 @@ has replaced that line.
 
 The member hangar (REQ-HANGAR-011) shows per ship the number of loadouts and the active one, and opens
 the window of REQ-LOADOUT-035 with a switcher over all of them, the names, the acquisition and the
-Erkul link.
+Erkul link. A shared loadout says so there, and the admin can end the share (REQ-LOADOUT-041); its code is
+not shown.
 
 - **Notes stay hidden from admins,** and so does whether there are any.
 - An admin can delete a loadout but not create or edit one. The confirmation says that notes would go
@@ -1031,7 +1032,7 @@ is never used again.
 **Tests:** `LoadoutShareReportServiceTest`, `LoadoutShareReportControllerTest`,
 `LoadoutShareReportRaceTest`, `SharedLoadoutMvcTest`
 
-> Built: everything but the member hangar. A member reports with `POST /api/v1/loadouts/shared/reports`;
+> Built: everything. A member reports with `POST /api/v1/loadouts/shared/reports`;
 > an admin lists `GET /api/v1/loadouts/reported-shares`, closes with `POST …/{loadoutId}/close` and ends a
 > share with `DELETE …/{loadoutId}/share`. Closing names the number of open reports the admin saw and
 > answers `409` when another one came.

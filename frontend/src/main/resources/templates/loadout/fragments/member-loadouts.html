@@ -19,6 +19,11 @@
                         th:data-name="${inspected.name()}" th:text="#{loadout.action.delete}">L&ouml;schen</button>
             </div>
         </div>
+        <div th:if="${inspected.shared()}" class="alert alert-info lo-share" data-testid="loadout-window-shared">
+            <span th:text="#{memberHangar.loadouts.shared}">Das Mitglied teilt dieses Loadout per Code.</span>
+            <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-member-share-end" data-testid="member-share-end"
+                    th:data-loadout-id="${inspected.loadoutId()}" th:text="#{loadout.share.end}">Freigabe beenden</button>
+        </div>
         <p class="lo-facts" data-testid="loadout-window-facts"><span th:text="${ship.shipTypeName()}">Constellation Andromeda</span>
             <span th:if="${inspected.buildVersion() != null}" class="lo-build" th:text="#{loadout.facts.build(${inspected.buildVersion()})}">Gespeichert mit Build 4.8.0.</span>
             <a th:if="${inspected.erkulUrl() != null}" th:href="${inspected.erkulUrl()}" target="_blank" rel="noopener noreferrer"

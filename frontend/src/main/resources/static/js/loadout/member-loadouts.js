@@ -19,8 +19,8 @@
 
 /**
  * The loadouts of a member in the member hangar (REQ-LOADOUT-036): an administrator reads them in the
- * window, deletes one and bans the member from sharing. The page itself announces a peer's change
- * with `krt:loadouts-changed` and renders its list anew on `krt:loadouts-written`.
+ * window, deletes one, ends a share and bans the member from sharing. The page itself announces a
+ * peer's change with `krt:loadouts-changed` and renders its list anew on `krt:loadouts-written`.
  */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
@@ -41,16 +41,18 @@ function pageText(name) {
     return root?.dataset[name] || '';
 }
 
+const view = initLoadoutWindow();
+
 /** The member hangar as the writes of this script see it. */
 const page = {
     write: krtFetch.write,
     async refresh() {
         document.dispatchEvent(new CustomEvent('krt:loadouts-written'));
+        await view?.refresh();
         return [];
     },
 };
 
-const view = initLoadoutWindow();
 initModeration(createModerator({ sections: page, section: 'ships', text: pageText }), pageText);
 
 document.addEventListener('krt:loadouts-changed', () => view?.refresh());

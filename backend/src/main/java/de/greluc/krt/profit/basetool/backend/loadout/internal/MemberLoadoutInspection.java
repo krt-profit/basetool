@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutNotices;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -50,6 +51,7 @@ public class MemberLoadoutInspection {
   private final ShownLoadoutReader reader;
   private final LoadoutService service;
   private final ShareCodes shareCodes;
+  private final LoadoutShares shares;
   private final ApplicationEventPublisher eventPublisher;
   private final LoadoutLiveSync liveSync;
 
@@ -111,6 +113,7 @@ public class MemberLoadoutInspection {
         type.getName(),
         loadout.getBuildVersion(),
         shown.dormant(),
+        !shares.sharedAmong(List.of(loadoutId)).isEmpty(),
         shown.paint(),
         shown.slots(),
         shown.entriesWithoutSlot(),

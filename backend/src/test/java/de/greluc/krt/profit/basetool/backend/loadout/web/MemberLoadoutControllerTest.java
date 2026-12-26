@@ -161,6 +161,27 @@ class MemberLoadoutControllerTest {
   }
 
   @Test
+  void aSharedLoadout_saysSo_andNeverNamesTheCode() throws Exception {
+    asAdmin(get(LOADOUT, owner, loadout.id())).andExpect(jsonPath("$.shared").value(false));
+    ask(put(OWN + "/share", loadout.id()), owner, Roles.KRT_MEMBER)
+        .andExpect(status().is2xxSuccessful());
+    String code =
+        shareCodes.codesOf(ShareKind.LOADOUT, List.of(loadout.id())).get(loadout.id()).value();
+
+    String shared =
+        asAdmin(get(LOADOUT, owner, loadout.id()))
+            .andExpect(jsonPath("$.shared").value(true))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(shared).doesNotContain(code);
+
+    asAdmin(delete("/api/v1/loadouts/reported-shares/{loadout}/share", loadout.id()))
+        .andExpect(status().isNoContent());
+    asAdmin(get(LOADOUT, owner, loadout.id())).andExpect(jsonPath("$.shared").value(false));
+  }
+
+  @Test
   void anAdministrator_createsAndEditsNoLoadoutOfAMember() throws Exception {
     asAdmin(json(post("/api/v1/loadouts/ships/{ship}", ship), "{\"name\":\"Other\"}"))
         .andExpect(status().isNotFound());

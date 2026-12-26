@@ -116,7 +116,7 @@ class MemberLoadoutsMvcTest {
                     new LoadoutDto(OTHER, "Rennen", null, 1L, AT),
                     new LoadoutDto(LOADOUT, "Eskorte", null, 1L, AT))));
     when(backendApiClient.get(ONE, InspectedLoadoutDto.class, MEMBER, LOADOUT))
-        .thenReturn(inspected());
+        .thenReturn(inspected(false));
   }
 
   @Test
@@ -130,6 +130,20 @@ class MemberLoadoutsMvcTest {
         .doesNotContain("data-testid=\"loadout-slot-empty\"")
         .doesNotContain("data-testid=\"loadout-value-report-open\"")
         .doesNotContain("Notiz");
+  }
+
+  @Test
+  void aSharedLoadout_offersToEndItsShare_andAnUnsharedOneDoesNot() throws Exception {
+    assertThat(window(get(WINDOW)))
+        .doesNotContain("data-testid=\"member-share-end\"")
+        .doesNotContain("data-testid=\"loadout-window-shared\"");
+
+    when(backendApiClient.get(ONE, InspectedLoadoutDto.class, MEMBER, LOADOUT))
+        .thenReturn(inspected(true));
+    assertThat(window(get(WINDOW)))
+        .contains("data-testid=\"loadout-window-shared\"")
+        .containsPattern(
+            "data-trigger=\"loadout-member-share-end\"[^>]*data-loadout-id=\"" + LOADOUT + "\"");
   }
 
   @Test
@@ -266,7 +280,7 @@ class MemberLoadoutsMvcTest {
     return html.substring(item, html.indexOf('>', item)).contains("lo-factory");
   }
 
-  private static InspectedLoadoutDto inspected() {
+  private static InspectedLoadoutDto inspected(boolean shared) {
     PartQualityDto quality = quality(0, 640);
     UUID blueprint = UUID.fromString("10ad0000-0000-4000-8000-000000000007");
     ResolvedEntryDto crafted =
@@ -307,6 +321,7 @@ class MemberLoadoutsMvcTest {
         "Constellation Andromeda",
         "4.8.0-live.1",
         false,
+        shared,
         null,
         slots,
         0,
