@@ -688,7 +688,7 @@
               "percent"
             ]
           },
-          "description": "How the ratings spread; null while fewer than five members rated."
+          "description": "How the ratings spread; null while fewer than five members rate at present, also beside a higher count of members."
         }
       },
       "required": [

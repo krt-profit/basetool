@@ -109,7 +109,8 @@ their own. With three, the distribution still lists the reported values side by 
 3. **Neither number can be configured lower**, because the privacy policy names both.
 4. **An admin reset names the number of removed reports only when at least three members had made
    them**, in its answer and in the activity log. A smaller number would tell the admin that one or
-   two members had reported. The reset itself stays in the log.
+   two members had reported. Every reset is in the log, also one that finds no report, so an entry
+   without a number does not tell it either.
 
-The price: a commodity's reliability needs one more member before anybody sees it, and a value at the
-very end of a scale still tells that everybody reported the same.
+The price: a commodity's reliability needs one more member before anybody sees it, and a value at or
+next to the end of a scale still tells what was reported, though not by whom.

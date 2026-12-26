@@ -64,6 +64,8 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -431,8 +433,6 @@ class StopRatingServiceTest {
     }
     at(NOW.toString()).report(member, new StopRatingRequest(stock, 0));
 
-    assertThat(reset.reset(RatingObject.availability(terminal, ore, TradeSide.SALE))).isNull();
-    assertThat(eventsOf(TradeRouteAuditEventType.STOP_RATINGS_RESET)).isEmpty();
     assertThat(reset.reset(bugs)).isEqualTo(4);
 
     assertThat(valuesOf(member)).containsExactly(0);
@@ -446,11 +446,12 @@ class StopRatingServiceTest {
         });
   }
 
-  @Test
-  void aResetNamesNoNumberWhenFewerMembersHadReportedThanAnAggregateTakes() {
-    for (String time : List.of("2954-06-13T12:00:00Z", "2954-06-14T12:00:00Z", NOW.toString())) {
-      at(time).report(member, new StopRatingRequest(bugs, 4));
-      at(time).report(other, new StopRatingRequest(bugs, 5));
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 2})
+  void aResetReadsAlikeWithNoneOrTooFewReporters(int reporters) {
+    for (UUID reporter : List.of(member, other).subList(0, reporters)) {
+      at("2954-06-14T12:00:00Z").report(reporter, new StopRatingRequest(bugs, 4));
+      at(NOW.toString()).report(reporter, new StopRatingRequest(bugs, 5));
     }
 
     assertThat(reset.reset(bugs)).isNull();
