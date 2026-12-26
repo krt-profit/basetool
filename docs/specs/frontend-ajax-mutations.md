@@ -2931,8 +2931,10 @@ what it needs; the parameters start with `page` so that they cannot collide with
 - **The header names no domain's fragment.** Below its navigation it draws the registered `HeaderSlot`
   beans (`kernel.layout`) in their order. A slot names a fragment of its own domain, which brings
   its stylesheet and scripts, and decides from the page's model whether the page shows it. Each
-  slot renders apart from the page: one that fails is left out whole and logged once, as is one
-  whose fragment has no markup, and a page that shows none gets no byte. The import map covers the slots' modules (REQ-FE-035).
+  slot renders apart from the page: one that fails is left out whole, and a page that shows none gets
+  no byte. The template engine logs a fragment that fails at every page; a fragment without markup
+  and a slot that cannot tell whether it shows are each logged once until the application restarts.
+  The import map covers the slots' modules (REQ-FE-035).
 - **Controllers are unaffected.** A page fragment a controller returns (`view :: fragment`) never
   includes the root `th:replace`, and no route, gate, model attribute or message changes.
 - **The rendered chrome is pinned per page** (`PageChromeSnapshotTest`, golden file

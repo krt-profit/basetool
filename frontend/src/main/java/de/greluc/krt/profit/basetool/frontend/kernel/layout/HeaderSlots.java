@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.kernel.layout;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +35,8 @@ import org.thymeleaf.exceptions.TemplateEngineException;
 
 /**
  * Draws the registered {@link HeaderSlot}s into the page header (REQ-FE-033). Each one renders
- * apart from the page, so a slot that fails is left out whole and the page goes on.
+ * apart from the page, so a slot that fails is left out whole and the page goes on. A slot that
+ * cannot tell whether it shows, and one without markup, is logged once.
  */
 @Slf4j
 @Component("headerSlots")
@@ -45,6 +47,12 @@ public class HeaderSlots {
   private final ITemplateEngine templateEngine;
 
   private final List<HeaderSlot> slots;
+
+  /** The fragments logged for having no markup. */
+  private final Set<String> withoutMarkup = ConcurrentHashMap.newKeySet();
+
+  /** The fragments logged for a slot that could not tell whether it shows. */
+  private final Set<String> undecided = ConcurrentHashMap.newKeySet();
 
   /**
    * Creates the drawer over every registered slot.
@@ -88,7 +96,7 @@ public class HeaderSlots {
               template(slot),
               Set.of(slot.fragment().substring(selectorAt(slot) + SELECTOR.length()).strip()),
               new WebContext(page.getExchange(), page.getLocale()));
-      if (markup.isBlank()) {
+      if (markup.isBlank() && withoutMarkup.add(slot.fragment())) {
         log.warn("Header slot {} has no markup; does the fragment exist?", slot.fragment());
       }
       return markup;
@@ -98,11 +106,13 @@ public class HeaderSlots {
     }
   }
 
-  private static boolean isShown(@NotNull HeaderSlot slot, @NotNull IWebContext page) {
+  private boolean isShown(@NotNull HeaderSlot slot, @NotNull IWebContext page) {
     try {
       return slot.shownOn(page::getVariable);
     } catch (RuntimeException ex) {
-      log.warn("Header slot {} cannot tell whether it shows", slot.fragment(), ex);
+      if (undecided.add(slot.fragment())) {
+        log.warn("Header slot {} cannot tell whether it shows", slot.fragment(), ex);
+      }
       return false;
     }
   }

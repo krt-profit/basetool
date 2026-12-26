@@ -28,6 +28,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -156,6 +157,36 @@ class HeaderSlotsTest {
           assertThat(line.getLevel()).isEqualTo(Level.WARN);
           assertThat(line.getFormattedMessage()).contains("a/first :: prat");
         });
+  }
+
+  @Test
+  void aSlotThatStaysBrokenIsLoggedOnceForEachThingThatIsWrong() {
+    AtomicBoolean decides = new AtomicBoolean();
+    HeaderSlots slots =
+        slots(
+            new Slot(
+                "a/first :: prat",
+                1,
+                _ -> {
+                  if (decides.get()) {
+                    return true;
+                  }
+                  throw new IllegalStateException("planted");
+                }),
+            new Slot("b/second :: prat", 2, ALWAYS));
+
+    page(slots);
+    page(slots);
+    decides.set(true);
+    page(slots);
+    page(slots);
+
+    assertThat(log.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .satisfiesExactly(
+            line -> assertThat(line).contains("a/first :: prat", "whether it shows"),
+            line -> assertThat(line).contains("b/second :: prat", "no markup"),
+            line -> assertThat(line).contains("a/first :: prat", "no markup"));
   }
 
   private @NotNull HeaderSlots slots(@NotNull HeaderSlot... registered) {
