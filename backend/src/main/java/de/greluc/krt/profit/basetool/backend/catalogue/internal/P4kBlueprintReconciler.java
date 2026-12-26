@@ -115,21 +115,33 @@ public class P4kBlueprintReconciler {
             reviewCaseRepository);
     Map<UUID, P4kKeyedRow> items = context.stampedRows(P4kKind.ITEM);
     Set<Blueprint> kept = kept(rows, catalogue, context);
-    List<P4kCoveredBlueprints.Listed> listed =
+    List<P4kPlacedBlueprint> placed =
         catalogue.blueprints().stream()
-            .map(blueprint -> {
-              UUID produced = P4kGuids.parse(blueprint.producedItemGuid().value());
-              P4kCoveredBlueprints.Place place = place(blueprint, stored, wikiKey, context);
+            .map(blueprint ->
+                new P4kPlacedBlueprint(
+                    blueprint,
+                    P4kGuids.parse(blueprint.producedItemGuid().value()),
+                    place(blueprint, stored, wikiKey, context)))
+            .toList();
+    Map<UUID, Set<GameItem>> linkedItems = P4kPlacedBlueprint.linkedItems(placed, kept);
+    List<P4kCoveredBlueprints.Listed> listed =
+        placed.stream()
+            .map(one -> {
+              UUID produced = one.produced();
               P4kSourced<GameItem> covering =
                   context
                       .coveringItems(produced)
-                      .pick(place.links(kept), context.getRows()::isHidden);
+                      .pick(
+                          one.place().links(kept),
+                          linkedItems.getOrDefault(produced, Set.of()),
+                          context.getRows()::isHidden);
               return new P4kCoveredBlueprints.Listed(
-                  blueprint,
-                  new P4kBlueprintRecipeReader(blueprint, catalogue.crafting(), links, context),
+                  one.blueprint(),
+                  new P4kBlueprintRecipeReader(
+                      one.blueprint(), catalogue.crafting(), links, context),
                   covering == null ? producedItem(produced, items, context) : null,
                   covering,
-                  place);
+                  one.place());
             })
             .toList();
     P4kCoveredBlueprints covered = P4kCoveredBlueprints.of(listed, kept);

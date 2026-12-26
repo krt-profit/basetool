@@ -84,6 +84,9 @@ class P4kCoveredBlueprintImportTest {
   private static final String SECOND_KEY = "BP_CRAFT_second_copy";
   private static final String THIRD_KEY = "BP_CRAFT_third_copy";
 
+  /** The name the game gives an item it does not name. */
+  private static final String PLACEHOLDER = "<= PLACEHOLDER =>";
+
   /** A craft time no blueprint of the fixture has. */
   private static final int OTHER_CRAFT_TIME = 7;
 
@@ -345,6 +348,66 @@ class P4kCoveredBlueprintImportTest {
 
     assertThat(stored.getP4kUuid()).isEqualTo(FIRST);
     assertThat(stored.getOutputItem().getP4kUuid()).isEqualTo(SMG);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aNewBlueprintOfACoveredItem_goesWhereAStoredOneOfThatItemIsLinked(boolean differing) {
+    item(LOWEST, null);
+    Blueprint stored = wikiBlueprint(FIRST_KEY, FIRST, item(SMG, null));
+    ObjectNode root = withALowestItem();
+    P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, SECOND, SECOND_KEY);
+    P4kReducedRecords.blueprintPresentation(root, SECOND).put("producedItem", COPY.toString());
+    if (differing) {
+      craftTime(root, SECOND);
+    }
+
+    P4kImportResultDto result = applyLikeItsPreview(root);
+
+    assertThat(stored.getOutputItem().getP4kUuid()).isEqualTo(SMG);
+    assertThat(blueprints.findByP4kUuid(SECOND)).isEmpty();
+    assertThat(linesOf(result, SECOND_KEY).contains("COVERED " + SECOND_KEY)).isEqualTo(!differing);
+    assertThat(conflicts(result))
+        .extracting(P4kImportChange::getClassName, P4kImportChange::getNewValue)
+        .isEqualTo(differing ? List.of(tuple(SECOND_KEY, FIRST_KEY)) : List.of());
+  }
+
+  @Test
+  void aNewBlueprintOfACoveredItem_goesWhereAKeptOneTheCatalogueLacksIsLinked() {
+    item(LOWEST, null);
+    Blueprint kept = wikiBlueprint("BP_WIKI_ONLY", UUID.randomUUID(), item(SMG, null));
+    kept.setProducedItemGuid(COPY);
+    blueprints.saveAndFlush(kept);
+
+    P4kImportResultDto result = applyLikeItsPreview(withALowestItem());
+
+    assertThat(blueprints.findByP4kUuid(FIRST)).isEmpty();
+    assertThat(conflicts(result))
+        .extracting(P4kImportChange::getClassName, P4kImportChange::getNewValue)
+        .containsExactly(tuple(FIRST_KEY, "BP_WIKI_ONLY"));
+  }
+
+  @Test
+  void anItemWithoutAUsableName_isCoveredByTheRowOfItsScWikiUuid() {
+    GameItem row = item(OTHER_COPY, COPY);
+    row.setClassName("smg_unnamed");
+    items.saveAndFlush(row);
+    ObjectNode root = withCopy(SMG, COPY, FIRST, FIRST_KEY);
+    P4kReducedRecords.copyItem(root, SMG, OTHER_COPY, "smg_unnamed");
+    P4kReducedRecords.itemName(root, COPY, PLACEHOLDER);
+    P4kReducedRecords.itemName(root, OTHER_COPY, PLACEHOLDER);
+    P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, SECOND, SECOND_KEY);
+    P4kReducedRecords.blueprintPresentation(root, SECOND)
+        .put("producedItem", OTHER_COPY.toString());
+    craftTime(root, SECOND);
+
+    P4kImportResultDto result = applyLikeItsPreview(root);
+
+    assertThat(blueprints.findByP4kUuid(SECOND)).isPresent();
+    assertThat(blueprints.findByP4kUuid(FIRST)).isEmpty();
+    assertThat(conflicts(result))
+        .extracting(P4kImportChange::getClassName, P4kImportChange::getNewValue)
+        .containsExactly(tuple(FIRST_KEY, SECOND_KEY));
   }
 
   @Test

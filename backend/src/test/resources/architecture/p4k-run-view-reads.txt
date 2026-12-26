@@ -116,7 +116,8 @@ P4kStarmapReconciler StarmapObject#getName 2 BEFORE_WRITE
 P4kStarmapReconciler StarmapObject#getP4kUuid 3 BEFORE_WRITE
 P4kStarmapTree StarmapObject#getClassName 3 APPLY_ONLY
 P4kStarmapTree StarmapObject#getName 3 APPLY_ONLY
-P4kStarmapTree StarmapObject#getP4kUuid 4 BEFORE_WRITE
+P4kStarmapTree StarmapObject#getP4kUuid 1 APPLY_ONLY
+P4kStarmapTree StarmapObject#getP4kUuid 3 BEFORE_WRITE
 P4kStoragePlaceFollower StarmapObject#getP4kUuid 2 BEFORE_WRITE
 ShipTypeMergeService ShipType#getExternalUuid 2 APPLY_ONLY
 ShipTypeMergeService ShipType#getName 1 APPLY_ONLY

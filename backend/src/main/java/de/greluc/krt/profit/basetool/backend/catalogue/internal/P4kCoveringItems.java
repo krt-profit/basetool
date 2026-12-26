@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -49,21 +50,25 @@ record P4kCoveringItems(@NotNull @Unmodifiable List<P4kSourced<GameItem>> items)
   }
 
   /**
-   * Picks the item that stands for the covered one: a hidden item only when every one is hidden,
-   * then one already linked, then the first.
+   * Picks the item a blueprint of the covered one goes to: a hidden item only when every one is
+   * hidden, then one the blueprint is linked to, then one another blueprint of the covered item is
+   * linked to, then the first.
    *
-   * @param linked the items the stored blueprints of the covered item are linked to
+   * @param own the items the blueprint's stored rows are linked to
+   * @param related the items the stored blueprints of the covered item are linked to
    * @param hidden whether members do not see an item after the run
    * @return the item, or {@code null} when no row covers the record
    */
   @Nullable
   P4kSourced<GameItem> pick(
-      @NotNull Collection<GameItem> linked, @NotNull Predicate<GameItem> hidden) {
+      @NotNull Collection<GameItem> own,
+      @NotNull Collection<GameItem> related,
+      @NotNull Predicate<GameItem> hidden) {
     List<P4kSourced<GameItem>> visible =
         items.stream().filter(item -> !hidden.test(Objects.requireNonNull(item.value()))).toList();
     List<P4kSourced<GameItem>> choice = visible.isEmpty() ? items : visible;
-    return choice.stream()
-        .filter(item -> linked.contains(item.value()))
+    return Stream.of(own, related)
+        .flatMap(linked -> choice.stream().filter(item -> linked.contains(item.value())))
         .findFirst()
         .orElseGet(() -> choice.isEmpty() ? null : choice.getFirst());
   }
