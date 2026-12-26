@@ -83,6 +83,7 @@ export function openFlight(ports) {
     const ended = async (
         /** @type {Flight | null} */ flight,
         /** @type {string | null} */ entryId,
+        isTold = false,
     ) => {
         leave();
         host.inert = true;
@@ -90,7 +91,8 @@ export function openFlight(ports) {
         const shown = flight !== null && (await showEnd(end, { flight, entryId }, close));
         if (!open) return;
         if (!shown) {
-            showFrontendSuccessToast(routeText(flightKey(flight ?? {}, 'flight.over')));
+            if (!isTold)
+                showFrontendSuccessToast(routeText(flightKey(flight ?? {}, 'flight.over')));
             close();
             return;
         }
@@ -107,9 +109,9 @@ export function openFlight(ports) {
         flown = store.flight;
         title.textContent = heading(flown);
     };
-    const unlisten = store.listen((flight, { over }) => {
+    const unlisten = store.listen((flight, { over, vague }) => {
         if (over) {
-            void ended(flown, null);
+            void ended(flown, null, vague === 'over');
             return;
         }
         name();

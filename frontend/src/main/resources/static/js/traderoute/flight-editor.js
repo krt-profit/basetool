@@ -282,12 +282,15 @@ export class FlightEditor {
      * @param {ApiDto<'TradeRouteChange'> | null} [change] what the plan changed
      */
     settle(told, change) {
+        const { vaguesTold } = this.store;
         return this.close((edit, flight) => {
             edit.sent.told = told;
             const verdict = this.store.conclude(edit.sent, flight);
             if (verdict === 'counts') {
                 const { flight: now } = this.store;
-                this.tell(now?.id === edit.before.id ? now : null, edit.what, change);
+                const isSame = now?.id === edit.before.id;
+                this.tell(isSame ? now : null, edit.what, change);
+                if (isSame && this.store.vaguesTold === vaguesTold) this.store.tellVague(edit.sent);
                 return true;
             }
             if (verdict === 'open') return false;

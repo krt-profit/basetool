@@ -74,7 +74,7 @@ export class MissionFlight {
         this.store = flightAt(`${this.url}/flight`);
         /** The flight that ended last. */
         this.last = /** @type {EndedLine | null} */ (null);
-        /** Whether the flight shows in its layer. */
+        /** Whether the running flight shows in its layer, which shows its end afterwards. */
         this.shown = false;
         this.alone = oneAtATime();
         /** Why the last press did nothing, with the unit whose card holds the button. */
@@ -227,8 +227,10 @@ export class MissionFlight {
             ship: ownShip(flight, units, unitId),
             fleet: crewedShips(flight, units, choices),
             heading: () => routeText('mission.flight.heading', this.ports.missionName),
-            showEnd: (host, ended, close) =>
-                showMissionEnd(host, ended, { entries: `${this.url}/flights`, close }),
+            showEnd: (host, ended, close) => {
+                this.shown = false;
+                return showMissionEnd(host, ended, { entries: `${this.url}/flights`, close });
+            },
             onClosed: () => {
                 this.shown = false;
                 void this.read();

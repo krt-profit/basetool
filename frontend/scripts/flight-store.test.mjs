@@ -383,15 +383,16 @@ test('an unconfirmed write the flight does not show may still arrive, and is an 
     const before = flight(['a', 'b'], { routeCounter: 4 });
     const [buy] = before.loadingJobs;
     for (const status of [0, 500, 502, 503, 504]) {
-        for (const [send, arrived] of [
-            [(store) => store.tick(before, buy, TICK), ticked(before)],
-            [(store) => store.move(before, 1), later(before, { step: 1 })],
-            [(store) => store.end(before, 'abandon'), null],
-            [(store) => store.end(before, 'finish'), null],
+        for (const [send, arrived, vague] of [
+            [(store) => store.tick(before, buy, TICK), ticked(before), null],
+            [(store) => store.move(before, 1), later(before, { step: 1 }), null],
+            [(store) => store.end(before, 'abandon'), null, 'over'],
+            [(store) => store.end(before, 'finish'), null, 'over'],
         ]) {
             const { show } = await unconfirmed(before, send, status);
-            const { shown, foreign, late } = await show(arrived);
-            assert.deepEqual([shown?.step, foreign, late], [arrived?.step, false, true]);
+            const change = await show(arrived);
+            assert.deepEqual([change.shown?.step, change.foreign], [arrived?.step, false]);
+            assert.deepEqual([change.late, change.vague], [vague === null, vague]);
         }
     }
 });
@@ -1186,13 +1187,15 @@ test('a write confirmed after its time is read again until somebody shows it', a
 
 test('a write after the end of its flight knows whether the page told that end', async () => {
     const before = flight(['a', 'b']);
-    for (const [isEnded, isTold] of [
-        [false, true],
-        [true, false],
+    const next = flight(['a', 'b'], { id: 'next', startId: 'attempt-1' });
+    for (const [first, now, isTold] of [
+        [null, null, true],
+        [(store) => store.end(before, 'abandon'), null, true],
+        [(store) => store.start(ROUTE, before.id), next, false],
     ]) {
         const { store, backend } = await opened(before);
-        if (isEnded) {
-            void store.end(before, 'abandon');
+        if (first) {
+            void first(store);
             await backend.answer(503);
             await backend.answer(503);
         }
@@ -1201,9 +1204,37 @@ test('a write after the end of its flight knows whether the page told that end',
         await backend.answer(503);
         const tick = store.tick(before, before.loadingJobs[0], TICK);
         await backend.answer(404, OVER);
-        await backend.answer(204);
+        await backend.answer(200, now);
         assert.deepEqual(await tick, { ok: false, reason: 'ended', message: 'over', isTold });
     }
+});
+
+test('a pause that ends during another read asks for none beside it', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, timers, wait } = await opened(before);
+    void store.move(before, 1);
+    await backend.answer(503);
+    await backend.answer(503);
+    void store.read();
+    await settle();
+    await wait(PAUSES[0]);
+    await backend.answer(503);
+    assert.equal(backend.waiting(), 0);
+    assert.ok([...timers.values()].some(({ delay }) => delay === PAUSES[1]));
+});
+
+test('a lost end and a lost start are told by the flight that runs now', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard } = await opened(before);
+    for (const send of [() => store.end(before, 'abandon'), () => store.startShared()]) {
+        void send();
+        await backend.answer(503);
+        await backend.answer(503);
+    }
+    void store.read();
+    await backend.answer(200, flight(['a', 'b'], { id: 'next', startId: 'theirs' }));
+    const { vague, over } = heard.at(-1);
+    assert.deepEqual([vague, over], ['flight', true]);
 });
 
 test('a page nobody looks at asks for nothing again', async () => {

@@ -31,6 +31,7 @@ import { job, route, stop } from './route-harness.mjs';
 const TICK = `PUT ${FLIGHT}/flight-1/loading-jobs/buy`;
 const TICKED = load('buy', 0, 'PURCHASE', { actualScu: 10, actualPrice: 5, version: 1 });
 const REPLAN = 'POST /api/proxy/trade-routes/jobs/replan';
+const OPTIMISE = 'POST /api/proxy/trade-routes/jobs/optimise';
 const UNKNOWN = /flight\.not\.unknown/;
 
 /** A mark on the purchase of these tests. */
@@ -417,7 +418,7 @@ test('a lost end counts although another flight runs already', async () => {
     page.held.state = another(page.held.state);
     await page.signal();
     assert.match(page.text(), /Flug own/);
-    assert.match(page.did.successes.at(-1), /^flight\.late/);
+    assert.match(page.did.successes.at(-1), /^flight\.over/);
 });
 
 test('an end that arrives late says nothing about a tick that was open', async () => {
@@ -527,6 +528,45 @@ test('an edit the server applied counts although another device changed the rout
     await page.signal();
     assert.equal(page.notice(), '');
     assert.match(page.toasts().at(-1), /^flight\.late/);
+});
+
+test('a lost edit that others may have made says once that the route changed', async () => {
+    for (const presses of [1, 2]) {
+        const page = await opened(undefined, {
+            [OPTIMISE]: () => {
+                if (page.asked(OPTIMISE).length === presses) {
+                    page.held.state = later(page.held.state, { routeCounter: 1 });
+                }
+                return { status: 504 };
+            },
+        });
+        await page.press('[data-flight-act="adjust"]');
+        for (let press = 0; press < presses; press += 1) {
+            await page.press('[data-route-edit="optimise"]');
+            await page.settle();
+        }
+        assert.equal(page.toasts().length, 1);
+        assert.match(page.toasts()[0], /^flight\.vague\.route/);
+    }
+});
+
+test('an edit that showed before its job got lost says so only on its own flight', async () => {
+    for (const isOver of [false, true]) {
+        const page = await opened(undefined, {
+            [OPTIMISE]: () => ({ status: 202, body: job([], { status: 'RUNNING' }) }),
+            'GET /api/proxy/trade-routes/jobs/job': () => ({ status: 404 }),
+        });
+        await page.press('[data-flight-act="adjust"]');
+        await page.press('[data-route-edit="optimise"]');
+        page.held.state = later(page.held.state, { routeCounter: 1 });
+        await page.signal();
+        assert.deepEqual(page.toasts(), []);
+
+        if (isOver) page.held.state = another(page.held.state);
+        await page.elapse(ASK_AFTER);
+        const said = page.toasts().filter((text) => text.startsWith('flight.vague.route'));
+        assert.equal(said.length, isOver ? 0 : 1);
+    }
 });
 
 test('an edit whose job is gone and that never counted is over at the next read', async () => {

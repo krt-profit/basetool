@@ -417,8 +417,22 @@ test('an end that arrives late shows the end of the flight', async () => {
         assert.match(page.text(), /Flug own/, act);
         assert.deepEqual(page.did.closed, []);
         assert.equal(page.did.successes.length, 1);
-        assert.match(page.did.successes[0], /^flight\.late/);
+        assert.match(page.did.successes[0], /^flight\.over/);
     }
+});
+
+test('an end that arrives late is told once although its entry cannot be read', async () => {
+    const state = flight(['a', 'b'], { loadingJobs: [] });
+    const page = await openFlight(state, {
+        [`POST ${FLIGHT}/flight-1/abandon`]: () => ({ status: 504 }),
+        'GET /api/proxy/trade-routes/flight-history': () => ({ status: 503 }),
+    });
+    await page.press('[data-flight-act="abandon"]');
+    page.held.state = null;
+    await page.signal();
+    assert.deepEqual(page.did.closed, ['flight-layer']);
+    assert.equal(page.did.successes.length, 1);
+    assert.match(page.did.successes[0], /^flight\.over/);
 });
 
 test('a step that waits behind a hung write says so on its button', async () => {

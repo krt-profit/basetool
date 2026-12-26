@@ -35,7 +35,14 @@ import {
     walkAim,
 } from '/js/traderoute/flight-aims.js';
 import { isLost, lossOf, NOT_THERE, SWITCHED_OFF } from '/js/traderoute/lost-answer.js';
-import { isAbout, noNews, OPEN_FOR, OpenWrites, verdictOn } from '/js/traderoute/open-writes.js';
+import {
+    isAbout,
+    noNews,
+    OPEN_FOR,
+    OpenWrites,
+    vagueOn,
+    verdictOn,
+} from '/js/traderoute/open-writes.js';
 import { ReadAgain } from '/js/traderoute/read-again.js';
 import { FLIGHT_URL } from '/js/traderoute/route-address.js';
 
@@ -178,11 +185,15 @@ export class FlightStore {
         this.said = /** @type {Word | null} */ (null);
         /** Writes confirmed after their time was up, which count at the next read that begins then. */
         this.confirmed = /** @type {Set<OpenWrite>} */ (new Set());
-        /** How often the page told that a write came after the end of its flight. */
+        /** How often the page told that the flight of a write is over. */
         this.endsTold = 0;
+        /** How often it told what came about, whoever did it. */
+        this.vaguesTold = 0;
         /** Whether nobody read yet what runs after a flight that is over. */
         this.unseen = false;
-        this.again = new ReadAgain(ports, () => void this.read());
+        this.again = new ReadAgain(ports, () => {
+            if (!this.reading) void this.read();
+        });
     }
 
     /** @returns {boolean} whether nobody knows yet what became of a write */
@@ -264,8 +275,20 @@ export class FlightStore {
      */
     tell(change) {
         this.said = this.word;
-        if (change.gone && !change.late) this.endsTold += 1;
+        const { gone, late, over, vague } = change;
+        if (vague === 'over' || (gone && !late && !over)) this.endsTold += 1;
+        if (vague) this.vaguesTold += 1;
         for (const listener of [...this.listeners]) listener(this.flight, change);
+    }
+
+    /**
+     * Tells what came about where the flight is as a write wants it but does not tell whose write it was.
+     *
+     * @param {OpenWrite} write the write
+     */
+    tellVague(write) {
+        const vague = vagueOn(write, this.flight);
+        if (vague) this.tell({ ...noNews(), vague, foreign: false });
     }
 
     /** Puts away what the page says about its writes. */
@@ -339,7 +362,7 @@ export class FlightStore {
     }
 
     /**
-     * Whether the page told since a write was sent that one came after the end of its flight.
+     * Whether the page told since a write was sent that its flight is over.
      *
      * @param {OpenWrite} write the write
      * @returns {boolean} true once the same would be told twice
@@ -549,6 +572,7 @@ export class FlightStore {
         if (isDenied && flight === undefined) return refusal;
         if (used && flight === undefined) return this.dropStarts();
         const isUnseen = flight === undefined && isOver && isAbout(sent, this.flight);
+        if (isUnseen && this.flight?.mission) return this.loseSight();
         const verdict = this.conclude(sent, isUnseen ? null : flight);
         if (isUnseen) {
             this.unseen = true;
@@ -562,6 +586,19 @@ export class FlightStore {
             return { ok: false, reason: 'ended', message, isTold: this.toldEnd(sent) };
         }
         return { ok: false, reason: sent.told === false ? 'changed' : 'lost', message };
+    }
+
+    /**
+     * Takes that a mission flight is over or hidden from the member, which the server answers alike to a
+     * write, and reads which of them holds.
+     *
+     * @returns {FlightOutcome} says that the member no longer sees it
+     */
+    loseSight() {
+        this.takeRead({ flight: null, hidden: true }, false);
+        this.unseen = true;
+        this.askAgain();
+        return { ok: false, reason: 'hidden' };
     }
 
     /**

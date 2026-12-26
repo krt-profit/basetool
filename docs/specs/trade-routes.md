@@ -3660,7 +3660,7 @@ label is in both message bundles. Phone means up to 768 px.
 
   | What the flight shows | What the page says |
   | --- | --- |
-  | It is as the write wants it. For an end another flight tells the same, as an ended one never comes back. | "Doch gespeichert", no toast about another device; the end screen for an end |
+  | It is as the write wants it. For an end another flight tells the same, as an ended one never comes back. | "Doch gespeichert", no toast about another device; for an end "Der Flug ist beendet", whoever ended it, and the end screen |
   | It changed otherwise, or the write was refused late. | The flight has changed, and its current state shows whether the change still counts; another device's change is told as such |
   | Its flight is over, whether another one runs or none. | One toast that this flight is over, however many writes to it were under way |
   | Nothing new at the first successful read a minute after the write was sent; the page asks for that read itself, and again while nobody answers. | It has not arrived so far: the current state does not show the change |
@@ -3672,8 +3672,9 @@ label is in both message bundles. Phone means up to 768 px.
 
   **"Doch gespeichert" is said only where the flight tells whose write it was,** or shows the concrete state
   the write asked for. "Optimieren" leaves the stops to the server and an added alternative leaves them as
-  they are, so another change of the route looks like such an edit: the page says "Die Route wurde
-  geändert". A mission flight somebody else started reads "Es läuft jetzt ein Flug".
+  they are, so another change of the route looks like such an edit: the page says once "Die Route wurde
+  geändert", also when the read that closes the edit shows it already. A mission flight somebody else
+  started reads "Es läuft jetzt ein Flug". That a flight is over tells nothing about who ended it.
 
   A step names the step counter it was made on (REQ-TRADE-138), so a step that lands after the convoy moved
   on and back is refused, and the page tells it like every write a change overtook.
@@ -3717,10 +3718,13 @@ label is in both message bundles. Phone means up to 768 px.
   refusal; an edit of the route whose job got lost counts among them.
 - **A flight the server no longer shows the member** is none for the page, and its view closes. After a 403,
   as when they lost the right to see its mission, the page says "Du kannst diesen Flug nicht mehr sehen"
-  where it shows the flight or waits for the end of a write to it, and waits for none any more. A 404 reads like the answer that no flight runs, whether the flight, its
-  route or its mission is gone (REQ-TRADE-137). While the route tool is switched off, and after a 5xx, the
-  page keeps what it knows. A write the server refused keeps the server's reason, and the refusal of a write to
-  a flight that is over holds whatever the read after it says.
+  where it shows the flight or waits for the end of a write to it, and waits for none any more. A write to a
+  mission flight is answered alike whether the flight is over or hidden (REQ-TRADE-137). While the read after
+  it fails, the page says that same sentence, which holds for both, and nothing about the end. A 404 reads
+  like the answer that no flight runs, whether the flight, its route or its mission is gone (REQ-TRADE-137).
+  While the route tool is switched off, and after a 5xx, the page keeps what it knows. A write the server
+  refused keeps the server's reason, and the refusal of a write to a flight that is over holds whatever the
+  read after it says.
 - While a tick is under way its row says so, and so does the button of a step or an
   end.
 - "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
@@ -3928,6 +3932,7 @@ a reconnect; it hears the member's room while a flight runs.
 - [x] The opened plan shows where the convoy is and how far each ship is, and follows the flight without a
   reload. *`mission-flight.test.mjs`.*
 - [x] A start nobody confirmed opens no flight that ended before it. *`mission-flight.test.mjs`.*
+- [x] The end of a mission flight that shows says nothing about the next flight. *`mission-flight.test.mjs`.*
 - [x] A start and an end by others show at once on every open page, and a tick reads no list.
   *`mission-flight.test.mjs`, `MissionFlightAuditTest`, `TradeRouteLiveSyncTest`.*
 - [x] A write without an answer is told with the view and the plan closed, and a flight the member may no

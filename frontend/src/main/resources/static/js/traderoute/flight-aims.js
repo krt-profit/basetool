@@ -39,6 +39,12 @@ export const CONFLICT = 409;
  */
 
 /**
+ * What came about, whoever did it: the route changed, a flight runs or the flight is over.
+ *
+ * @typedef {'route' | 'flight' | 'over'} Vague
+ */
+
+/**
  * What tells the end of a write.
  *
  * @typedef {object} Aim
@@ -49,7 +55,7 @@ export const CONFLICT = 409;
  *     flight, as it is about the state that flight has
  * @property {boolean} [starts] whether the write starts a flight
  * @property {boolean} [ends] whether the write ends the flight
- * @property {(flight: Flight | null) => 'route' | 'flight' | null} [vague] what came about on a flight that is
+ * @property {(flight: Flight | null) => Vague | null} [vague] what came about on a flight that is
  *     as the write wants it but does not tell whose write it was, null where it does
  */
 
@@ -244,6 +250,7 @@ export const endAim = (seen) => ({
     ...aimAt(seen, routeOf, () => false),
     reached: (flight, status) => flight === null || (isLost(status) && flight.id !== seen.id),
     ends: true,
+    vague: () => 'over',
 });
 
 /**
