@@ -106,7 +106,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   that would overlap is pushed aside with a thin line to its true spot.
 - No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
   shows; where nothing is free, it stands where it covers least, with its line over something else
-  only when the letters would cover more.
+  only when the letters would cover more. Where no place is clear of the edge and the buttons either, it
+  stands where least of it is covered or hidden.
 - In the top view and in 3D the name of a celestial body or of the chosen object may stand up to 48 px
   from its outermost ring when nothing beside it is free (owner decision 2026-12-25). A thin line with
   a dot at the object then joins them; a name within 10 px has none.
@@ -147,14 +148,19 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   tries no more places than names were shown before (`starmap-names.test.mjs`). Wheel, drag and smooth
   movement wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
 - [x] Tested with three bodies and two places of Pyro, each chosen and dragged in four directions over
-  the top view at zoom 1.5, on five map sizes: the name lies on the map and clear of the buttons as
-  long as the middle of the object is on the map. It moves only when it would come within 20 px of the
-  edge or of a button, and not in two steps running (`starmap-names.test.mjs`).
+  the top view at zoom 1.5, on five map sizes and without signs of a layer: the name lies on the map
+  and clear of the buttons as long as the middle of the object is on the map. It moves only when it
+  would come within 20 px of the edge or of a button, and not in two steps running
+  (`starmap-names.test.mjs`).
 - [x] In the same drags, 320 px each, with every object of Pyro chosen in turn and as long as its middle
   is on the map, its name moves at most three times in a drag. It then covers no more than the place
   where it would stand at rest, up to the 60 px² that a line over something counts, if that place is
   48 px from the edge and the buttons. The name of a Lagrange point, chosen and dragged like that,
-  stays whole when the whole name would stand beside the object at rest (`starmap-names.test.mjs`).
+  has no line when it would stand free beside the object at rest, and stays whole when the whole name
+  would stand there (`starmap-names.test.mjs`).
+- [x] On a phone upright, in the top view at zoom 1.5 moved to every side, the name of each object of
+  Pyro, once chosen, rests on the map and clear of the buttons as long as the middle of the object is
+  on the map (`starmap-names.test.mjs`).
 - [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
   without a line (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
