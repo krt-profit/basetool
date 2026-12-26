@@ -35,6 +35,7 @@ import {
     tickAim,
     walkAim,
 } from '/js/traderoute/flight-aims.js';
+import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { lossOf, NOT_THERE, SWITCHED_OFF } from '/js/traderoute/lost-answer.js';
 import {
     isAbout,
@@ -158,12 +159,46 @@ function alike(one, other) {
     return seen(one) === seen(other);
 }
 
+/**
+ * Lists what a flight shows the combined ratings of.
+ *
+ * @param {Flight} flight the flight
+ * @returns {Map<string, boolean>} whether enough members stand for each of them
+ */
+function ratingsOf({ route }) {
+    const objects = (route?.stops ?? []).flatMap(({ terminalId, danger, bugs, trades = [] }) => [
+        { of: ['danger', terminalId], rating: danger },
+        { of: ['bugs', terminalId], rating: bugs },
+        ...trades.map(({ commodityId, side, availability }) => ({
+            of: [side, commodityId, terminalId],
+            rating: availability,
+        })),
+    ]);
+    return new Map(objects.map(({ of, rating }) => [of.join(), Boolean(rating)]));
+}
+
+/**
+ * Whether a state of a flight misses a rating the state before showed.
+ *
+ * @param {Flight} before the state before
+ * @param {Flight} flight the state
+ * @returns {boolean} true once too few members stand for one
+ */
+function lostRating(before, flight) {
+    const now = ratingsOf(flight);
+    return [...ratingsOf(before)].some(([object, isRated]) => isRated && now.get(object) === false);
+}
+
 /** A flight as the page knows it. */
 export class FlightStore {
     /** @param {FlightPorts} ports what the store works with */
     constructor(ports) {
         this.ports = ports;
         this.flight = /** @type {Flight | null} */ (null);
+        /** The number of the request each state of the flight answered. */
+        this.asked = /** @type {WeakMap<Flight, number>} */ (new WeakMap());
+        /** The last flight with the number of the request its ratings date from. */
+        this.rated = /** @type {{ flight: Flight, asked: number } | null} */ (null);
         /** Whether the flight was read once. */
         this.known = false;
         /** Whether the server keeps the flight from the member, as when they may not see its mission. */
@@ -226,6 +261,24 @@ export class FlightStore {
         return () => this.listeners.delete(listener);
     }
 
+    /** @returns {number} the number of the request the ratings of the flight date from */
+    get ratedAt() {
+        return this.rated?.asked ?? 0;
+    }
+
+    /**
+     * Dates the ratings a flight carries. They were stored when it was planned, so a later state repeats
+     * them and is no newer, unless too few members stand for one by then.
+     *
+     * @param {Flight} flight the state of the flight
+     */
+    dateRatings(flight) {
+        const { rated } = this;
+        const isSame =
+            rated !== null && rated.flight.id === flight.id && !lostRating(rated.flight, flight);
+        this.rated = { flight, asked: isSame ? rated.asked : (this.asked.get(flight) ?? 0) };
+    }
+
     /**
      * Takes a state of the flight.
      *
@@ -239,6 +292,7 @@ export class FlightStore {
         const first = !this.known;
         const isBack = this.hidden && !hidden;
         const editing = this.open.running;
+        if (flight) this.dateRatings(flight);
         this.flight = flight;
         this.known = true;
         this.hidden = hidden;
@@ -484,8 +538,10 @@ export class FlightStore {
     /** @returns {Promise<Reading>} the answer to one request for the flight */
     async request() {
         const { fetch, home } = this.ports;
+        const asked = beginAsk();
         try {
             const flight = await answerWithin(fetch.getJson(home), undefined, this.ports);
+            if (flight) this.asked.set(flight, asked);
             return { flight, hidden: false };
         } catch (error) {
             const loss = lossOf(error);
@@ -515,6 +571,7 @@ export class FlightStore {
             }
             this.overtaken = true;
             sent.sentAt = this.ports.now();
+            const asked = beginAsk();
             const answer = this.ports.fetch.write({
                 method,
                 url,
@@ -543,7 +600,9 @@ export class FlightStore {
             const { ok, body } = settled;
             this.overtaken = true;
             if (ok) {
-                this.confirm(sent, flightOf(body));
+                const flight = flightOf(body);
+                if (flight) this.asked.set(flight, asked);
+                this.confirm(sent, flight);
                 return { ok, body };
             }
             return this.settle(sent);

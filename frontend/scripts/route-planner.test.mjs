@@ -1378,6 +1378,66 @@ test('a found route drops the ratings the last answer no longer holds', async ()
     assert.match(dropped, /violation\.EXCLUDED/);
 });
 
+test('no older route brings back a rating the last read no longer holds', async () => {
+    const bugs = rating({ scale: 'BUGS', terminalId: 'a' }, 4.2);
+    const over = (last) => route([stop('a', [], { bugs }), stop(last, [])]);
+    const running = found('old', { status: 'RUNNING', result: null });
+    const result = { routes: [over('b'), over('b'), over('c')] };
+    const step = found('step', { result: { routes: [over('b')] } });
+    const OTHER = `GET ${RATINGS}?terminalId=a&terminalId=c`;
+    const answers = {
+        [READ_RATINGS]: () => ({ body: { ratings: [bugs] } }),
+        [OTHER]: () => ({ status: 500, body: {} }),
+        [`GET ${JOBS}/old`]: () => ({ body: found('old', { result }) }),
+        [`POST ${JOBS}/replan`]: () => ({ status: 202, body: step }),
+    };
+    const page = await planner({
+        data: { liveSyncTopic: 'own' },
+        work: kept({ job: running }),
+        answers,
+    });
+    const text = () => page.document.getElementById('route-result').textContent;
+    await page.press('[data-route-edit="replan"]');
+    assert.match(text(), /4,2/);
+
+    page.answers[READ_RATINGS] = () => ({ body: { ratings: [] } });
+    page.did.topics.own.onChanged(['reports']);
+    await settle();
+    assert.doesNotMatch(text(), /4,2/);
+    page.answers[READ_RATINGS] = () => ({ status: 500, body: {} });
+    for (const button of [
+        '[data-route-edit="undo"]',
+        '[data-route-tab="1"]',
+        '[data-route-tab="2"]',
+        '[data-route-tab="0"]',
+    ]) {
+        await page.press(button);
+        assert.match(text(), /rating\.bugs[^:]*: rating\.none/, button);
+        assert.doesNotMatch(text(), /4,2/, button);
+    }
+});
+
+test('a route computed after the last read brings the ratings of its data', async () => {
+    const bugs = rating({ scale: 'BUGS', terminalId: 'a' }, 4.2);
+    const edited = route([stop('a', [], { bugs }), stop('b', [])]);
+    const page = await planner({
+        work: kept({ job: found('old') }),
+        answers: {
+            [READ_RATINGS]: () => ({ body: { ratings: [] } }),
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            [`POST ${JOBS}/replan`]: () => ({
+                status: 202,
+                body: found('step', { result: { routes: [edited] } }),
+            }),
+        },
+    });
+    const text = () => page.document.getElementById('route-result').textContent;
+    assert.match(text(), /rating\.bugs[^:]*: rating\.none/);
+    await page.press('[data-route-edit="replan"]');
+
+    assert.match(text(), /rating\.bugs[^:]*: 4,2/);
+});
+
 test('a reload shows no rating that too few members stand for by now', async () => {
     const { before, kept: held, after } = await rated(() => () => ({ body: { ratings: [] } }));
 

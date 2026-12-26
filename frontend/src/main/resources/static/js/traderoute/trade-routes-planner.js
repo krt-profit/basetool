@@ -306,7 +306,10 @@ async function start() {
             rate();
             showSavedCount();
         },
-        onData: () => planner.view.showNews(),
+        onData: () => {
+            planner.view.showNews();
+            rateOpenFlight();
+        },
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
     const openAsked = () => {

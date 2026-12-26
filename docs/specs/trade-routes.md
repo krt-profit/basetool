@@ -3195,11 +3195,19 @@ spec).
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
 - A route view, an open flight included, reads the ratings again once its connection is back and when
-  the member reports from another page or device.
-- Of the ratings a route came with and those a view read, the last answer counts, a missing aggregate
-  as much as a shown one. A route that comes again with the ratings it had is no newer answer: a flight
-  carries those it was planned with. A route that comes with others counts until the ratings are read
-  again, which the view does at once.
+  the member reports from another page or device. An open flight also does so with each new version of
+  the data.
+- Of the ratings a route came with and those the page read, the set counts whose request began last, as
+  a whole: a missing aggregate as much as a shown one, and an equal value of a later request is a later
+  answer. The page numbers its requests for that, and all its views share what was read. A computed
+  route has the number of the request that started its job, which stays the same when the member goes
+  back to it by an undo, another route of the result or another tab. A route from before the page was
+  opened is older than every read. The version of the data tells equal data only, not which is newer.
+- A flight carries the ratings it was planned with, so a later state of the flight that repeats them is
+  no newer than its first one. Once a state misses one that the state before showed, too few members
+  stand for it: that state counts from its own request on, and the ratings are read again.
+- In a mission's stored plan a violation of a rating limit may be missing until the next new version of
+  the data, as the plan does not carry the limits it is judged by.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
   bugs per option and links to the place page.
 - The price pages under `/materials/…` stay as they are.
@@ -3215,6 +3223,11 @@ spec).
 - [x] An open flight drops an aggregate with the first read that no longer holds it, and an ended flight
   shows none. *`flight-view.test.mjs`, `flight-adjust.test.mjs`, `mission-flight.test.mjs`,
   `flight-entry.test.mjs`.*
+- [x] No older route, plan or flight brings back an aggregate the last read no longer holds, not even when
+  the next read fails. *`route-ratings.test.mjs`, `route-planner.test.mjs`, `mission-routes-page.test.mjs`,
+  `flight-view.test.mjs`.*
+- [x] A new version of the data makes an open flight read once, and a closed one never.
+  *`flight-view.test.mjs`.*
 
 **Enforced by:** `RouteDescriberTest`, `RouteReopeningTest`, `MissionRouteViewsTest`,
 `:frontend:testRouteRatingsJs`, `:frontend:testMissionRoutesPageJs`

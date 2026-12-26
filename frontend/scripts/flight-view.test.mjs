@@ -250,6 +250,53 @@ test('an open flight reads the ratings again after a report elsewhere and after 
     assert.ok(asked(READ_RATINGS).length > before);
 });
 
+test('a new version of the data makes the open flight read its ratings once, a closed one never', async () => {
+    const { did, all, said, asked, settle, document } = await openRated(
+        flight(['a', 'b']),
+        combined(4.25),
+    );
+    const data = did.topics['traderoutes-data'];
+    const own = did.topics['traderoutes:member'];
+    const before = asked(READ_RATINGS).length;
+    assert.equal(before, 1);
+    all.today = combined(2);
+    data.onChanged([]);
+    await settle();
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+    assert.match(said(), /rating\.bugs[^:]*: 2/);
+
+    document.getElementById('flight-layer').fire('close');
+    data.onChanged([]);
+    own.onChanged(['reports']);
+    own.onResync();
+    await settle();
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+});
+
+test('the ratings a flight was planned with never come back, not even without a further read', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openRated(state, combined(4.25), null);
+    const { held, signal, said, answers } = page;
+    assert.doesNotMatch(said(), /4,3/);
+    answers[READ_RATINGS] = () => ({ status: 500, body: {} });
+    held.state = later(ratedFlight(state, combined(4.25)), { undoSteps: 1, routeCounter: 5 });
+    await signal();
+    assert.match(said(), /rating\.bugs[^:]*: rating\.none/);
+    assert.doesNotMatch(said(), /4,3/);
+});
+
+test('a rating the flight no longer shows goes without a further read, and the others are read', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openRated(state, combined(4.25), combined(2));
+    const { held, signal, said, asked, answers } = page;
+    const before = asked(READ_RATINGS).length;
+    answers[READ_RATINGS] = () => ({ status: 500, body: {} });
+    held.state = ratedFlight(state, null);
+    await signal();
+    assert.doesNotMatch(said(), /: 2|4,3/);
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+});
+
 test('a flight that is read again keeps the ratings of today, not those it was planned with', async () => {
     const state = flight(['a', 'b']);
     const { held, signal, said } = await openRated(state, combined(4.25), combined(2));

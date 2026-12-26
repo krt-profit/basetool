@@ -51,7 +51,7 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 /** @import { Flight, FlightRights, FlightScene } from '/js/traderoute/flight-state.js' */
 /** @import { FlightWriteBackPorts } from '/js/traderoute/flight-write-back.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
-/** @import { RouteRatingPorts } from '/js/traderoute/route-ratings.js' */
+/** @import { RouteRatingPorts, Stop } from '/js/traderoute/route-ratings.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
 /**
@@ -131,6 +131,8 @@ export class FlightView {
         /** Draws the flight, after a press on it ended. */
         this.draw = heldDraw(host, () => this.drawNow());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
+        /** The number of the request the drawn ratings of the flight date from. */
+        this.ratedAt = 0;
         this.news = new FlightNews();
         this.notices = new FlightNotices(ports.store);
         const draw = () => this.draw();
@@ -385,6 +387,18 @@ export class FlightView {
     }
 
     /**
+     * Lets the ratings follow the flight and reads them again once it lost one it showed.
+     *
+     * @param {Stop[]} stops the stops of its route
+     */
+    rate(stops) {
+        const { ratedAt } = this.ports.store;
+        const isRead = this.ratings.follow(stops, ratedAt);
+        if (!isRead && ratedAt !== this.ratedAt) this.ratings.refresh();
+        this.ratedAt = ratedAt;
+    }
+
+    /**
      * Describes what is drawn.
      *
      * @param {Flight} sent the flight as the backend sent it
@@ -392,7 +406,7 @@ export class FlightView {
      */
     scene(sent) {
         const { route = {}, request } = sent;
-        this.ratings.follow(route.stops ?? []);
+        this.rate(route.stops ?? []);
         const flight = { ...sent, route: this.ratings.complete(route, request?.offers ?? {}) };
         const { choices, fleet } = this.ports;
         const { ship, ratings } = this;

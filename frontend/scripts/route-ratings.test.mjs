@@ -32,7 +32,9 @@ const {
     StopRatings,
     askMarkup,
     asksOfStop,
+    beginAsk,
     compareSortValues,
+    latestRatings,
     ownReport,
     placeCards,
     placeRows,
@@ -53,7 +55,9 @@ const {
         'StopRatings',
         'askMarkup',
         'asksOfStop',
+        'beginAsk',
         'compareSortValues',
+        'latestRatings',
         'ownReport',
         'placeCards',
         'placeRows',
@@ -368,10 +372,10 @@ test('a route stop shows the own report once it was read, and reads once per set
         },
         () => {
             drawn += 1;
-            ratings.follow([SHOWN]);
+            ratings.follow([SHOWN], 0);
         },
     );
-    ratings.follow([SHOWN]);
+    ratings.follow([SHOWN], 0);
     assert.doesNotMatch(String(ratings.at(SHOWN, 0)), /marker\.own/);
     await new Promise((resolve) => setImmediate(resolve));
 
@@ -385,23 +389,32 @@ test('a route stop shows the own report once it was read, and reads once per set
 
 /** Shows routes that call at terminal a; the reads of their ratings are answered by hand. */
 function rateRoutes() {
+    Object.assign(latestRatings, new latestRatings.constructor());
     const open = [];
+    let drawn = 0;
     const ratings = new RouteRatings(
         { addEventListener: () => {} },
         choicesOf([terminal('a')]),
         { read: () => new Promise((...ends) => open.push(ends)), report: () => {} },
-        () => {},
+        () => {
+            drawn += 1;
+        },
     );
     const settle = () => new Promise((resolve) => setImmediate(resolve));
     return {
         reads: () => open.length,
+        draws: () => drawn,
         refresh: () => void ratings.refresh(),
-        show: (stops, limits) => {
-            ratings.follow(stops);
+        show: (stops, limits, asked = 0) => {
+            ratings.follow(stops, asked);
             return ratings.complete({ stops }, limits).stops[0];
         },
         answer: async (...given) => {
             open.at(-1)[0](new StopRatings({ ratings: given }));
+            await settle();
+        },
+        answerNth: async (nth, ...given) => {
+            open[nth][0](new StopRatings({ ratings: given }));
             await settle();
         },
         fail: async () => {
@@ -420,22 +433,54 @@ const ratedStops = ({ danger = null, bugs = null, availability = null }, violati
 const valuesOf = ({ danger, bugs, trades: [{ availability }] }) =>
     [danger, bugs, availability].map((rating) => rating?.value ?? null);
 
-test('of the route and the read of its ratings the last answer counts', async () => {
+test('of the route and the reads of its ratings the one asked for last counts as a whole', async () => {
     const came = { danger: aggregate(DANGER_A, 4), bugs: aggregate(BUGS_A, 4.2) };
+    const before = beginAsk();
     const { show, answer, fail, refresh, reads } = rateRoutes();
-    assert.deepEqual(valuesOf(show(ratedStops(came))), [4, 4.2, null]);
+    assert.deepEqual(valuesOf(show(ratedStops(came), {}, before)), [4, 4.2, null]);
     await answer(aggregate(BUGS_A, 3.5), aggregate(GOLD_A, 60));
-    assert.deepEqual(valuesOf(show(ratedStops(came))), [null, 3.5, 60]);
+    assert.deepEqual(valuesOf(show(ratedStops(came), {}, before)), [null, 3.5, 60]);
+    const later = beginAsk();
+    assert.deepEqual(valuesOf(show(ratedStops(came), {}, later)), [4, 4.2, null]);
+    assert.deepEqual(valuesOf(show(ratedStops(came), {}, before)), [null, 3.5, 60]);
     assert.equal(reads(), 1);
 
-    assert.deepEqual(valuesOf(show(ratedStops({}))), [null, null, null]);
-    assert.equal(reads(), 2);
+    refresh();
     await fail();
-    assert.deepEqual(valuesOf(show(ratedStops({}))), [null, null, null]);
+    assert.deepEqual(valuesOf(show(ratedStops(came), {}, before)), [null, 3.5, 60]);
     refresh();
     await answer(aggregate(BUGS_A, 2));
+    assert.deepEqual(valuesOf(show(ratedStops(came), {}, later)), [null, 2, null]);
+});
+
+test('a route over other terminals and back finds what was read before', async () => {
+    const came = { bugs: aggregate(BUGS_A, 4.2) };
+    const { show, answer, fail } = rateRoutes();
+    show(ratedStops(came));
+    await answer();
+    show([stop('b', [])]);
+    await fail();
+    assert.deepEqual(valuesOf(show(ratedStops(came))), [null, null, null]);
+    await fail();
+    assert.deepEqual(valuesOf(show(ratedStops(came))), [null, null, null]);
+});
+
+test('a view draws what another one read once its own read ends without news', async () => {
+    const { show, fail, draws } = rateRoutes();
+    show(ratedStops({}));
+    latestRatings.take(new StopRatings({ ratings: [aggregate(BUGS_A, 2)] }), beginAsk(), ['a']);
+    await fail();
+    assert.equal(draws(), 1);
     assert.deepEqual(valuesOf(show(ratedStops({}))), [null, 2, null]);
-    assert.equal(reads(), 3);
+});
+
+test('a read asked for earlier changes nothing when it answers late', async () => {
+    const { show, answerNth, refresh } = rateRoutes();
+    show(ratedStops({}));
+    refresh();
+    await answerNth(1, aggregate(BUGS_A, 2), aggregate(GOLD_A, 60));
+    await answerNth(0, aggregate(BUGS_A, 4.5), aggregate(GOLD_A, 90));
+    assert.deepEqual(valuesOf(show(ratedStops({}))), [null, 2, 60]);
 });
 
 test('what a stop breaks by its ratings is judged by those beside it', async () => {

@@ -181,8 +181,14 @@ function initMissionDetailHead() {
     window.addEventListener('scroll', scheduleCondensed, { passive: true });
     window.addEventListener('resize', scheduleCondensed);
     phone.addEventListener('change', scheduleCondensed);
-    const resized = new ResizeObserver(() => publishHeights(pinned));
-    pinned.forEach(([element]) => resized.observe(element, { box: 'border-box' }));
+    const resized = new ResizeObserver(() => {
+        publishHeights(pinned);
+        scheduleCondensed();
+    });
+    const siteHeader = document.querySelector('body > header');
+    [siteHeader, ...pinned.map(([element]) => element)].forEach((element) => {
+        if (element) resized.observe(element, { box: 'border-box' });
+    });
 
     syncMini(parts);
     publishHeights(pinned);

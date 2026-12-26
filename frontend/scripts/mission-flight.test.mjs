@@ -301,6 +301,21 @@ test('a mission flight drops a combined rating too few members stand for by now'
     assert.doesNotMatch(said(), /3,5|4,3|rating\.members/);
 });
 
+test('a new version of the data makes the open mission flight read its ratings', async () => {
+    const running = shared();
+    let today = combined(4.25);
+    const page = await opened({
+        flown: ratedFlight(running, today),
+        answers: { [READ_RATINGS]: () => ratingsRead(running, today) },
+    });
+    await page.act('join');
+    today = combined(2);
+    page.did.topics['traderoutes-data'].onChanged([]);
+    await settle();
+    const said = page.view().querySelector('#flight-stop .route-ratings').textContent;
+    assert.match(said, /rating\.bugs[^:]*: 2/);
+});
+
 test('the rights of a watcher follow the flight', async () => {
     const running = shared({ flies: false });
     const page = await opened({ flown: running, flies: false });

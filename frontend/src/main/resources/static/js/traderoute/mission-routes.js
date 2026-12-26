@@ -475,7 +475,10 @@ class MissionRoutesTab {
                 signalled();
                 rate();
             },
-            onData: refresh,
+            onData: () => {
+                refresh();
+                rateOpenFlight();
+            },
         });
     }
 }

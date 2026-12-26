@@ -20,6 +20,7 @@
 /** The ratings at the stops of a route, with the member's own reports beside them (REQ-TRADE-131). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { beginAsk, latestRatings } from '/js/traderoute/latest-ratings.js';
 import { ownReport, rated } from '/js/traderoute/rating-markup.js';
 import {
     availabilityOf,
@@ -31,14 +32,14 @@ import {
 import { asksOfStop } from '/js/traderoute/rating-report.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { RatingAggregate, RatingObject, StopRatings } from '/js/traderoute/rating-objects.js' */
+/** @import { Rating } from '/js/traderoute/latest-ratings.js' */
+/** @import { RatingObject, StopRatings } from '/js/traderoute/rating-objects.js' */
 /** @import { RatingAsk } from '/js/traderoute/rating-report.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
 /** @typedef {ApiDto<'TradeRoute'>} Route */
 /** @typedef {ApiDto<'TradeRouteStop'>} Stop */
 /** @typedef {ApiDto<'RouteOfferFilters'>} OfferFilters */
-/** @typedef {RatingAggregate | null | undefined} Rating none when too few members reported, undefined while unread */
 /** @typedef {NonNullable<Stop['violations']>[number]} Violation */
 
 /**
@@ -62,27 +63,6 @@ import { routeText } from '/js/traderoute/route-text.js';
  */
 function known(scale, rating) {
     return rating === undefined ? null : rated(scale, rating);
-}
-
-/**
- * Names the combined ratings a route came with, so that a route with others tells itself apart.
- *
- * @param {Stop[]} stops its stops
- * @returns {string} the ratings
- */
-function ratingsKey(stops) {
-    return JSON.stringify(
-        stops.map(({ terminalId, danger, bugs, trades }) => ({
-            terminalId,
-            danger,
-            bugs,
-            trades: trades?.map(({ commodityId, side, availability }) => ({
-                commodityId,
-                side,
-                availability,
-            })),
-        })),
-    );
 }
 
 /**
@@ -115,10 +95,7 @@ function violationsOf({ danger, bugs, violations = [] }, shown, limits) {
     return [...kept, ...added];
 }
 
-/**
- * Shows the ratings of the drawn route and lets the member rate its stops. Of the route and the read of its
- * ratings the one that answered last counts.
- */
+/** Shows the ratings of the drawn route and lets the member rate its stops. */
 export class RouteRatings {
     /**
      * @param {HTMLElement} root the element the route is drawn into
@@ -131,14 +108,10 @@ export class RouteRatings {
         this.ports = ports;
         this.redraw = redraw;
         this.stops = /** @type {Stop[]} */ ([]);
-        this.asked = '';
-        /** The ratings the drawn route came with. */
-        this.came = '';
-        /** Whether the drawn route came after the last read, which then holds only what the route leaves open. */
-        this.isBehind = true;
-        /** How often the ratings were asked for; only the last answer counts. */
-        this.reads = 0;
-        this.read = /** @type {StopRatings | null} */ (null);
+        /** The terminals of the drawn route, whose ratings were asked for. */
+        this.terminals = '';
+        /** The number of the request the drawn route answered. */
+        this.routeAsked = 0;
         root.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
             const { routeRate } = button?.dataset ?? {};
@@ -147,37 +120,30 @@ export class RouteRatings {
     }
 
     /**
-     * Follows the route that is about to be drawn and reads the ratings once it has other terminals or
-     * came with other ratings than the one before.
+     * Follows the route that is about to be drawn and reads the ratings once per set of terminals.
      *
-     * @param {Stop[]} stops its stops as the backend sent them
+     * @param {Stop[]} stops its stops
+     * @param {number} asked the number of the request it answered, 0 for a route from before the page
+     * @returns {boolean} whether it reads them
      */
-    follow(stops) {
+    follow(stops, asked) {
         this.stops = stops;
-        const asked = [...new Set(stops.map(({ terminalId = '' }) => terminalId))].sort().join();
-        const came = ratingsKey(stops);
-        if (asked === this.asked && came === this.came) return;
-        if (asked !== this.asked) this.read = null;
-        this.asked = asked;
-        this.came = came;
-        this.isBehind = true;
+        this.routeAsked = asked;
+        const ids = stops.map(({ terminalId = '' }) => terminalId);
+        const terminals = [...new Set(ids)].sort().join();
+        if (terminals === this.terminals) return false;
+        this.terminals = terminals;
         this.refresh();
+        return true;
     }
 
-    /** Reads the ratings anew. Without an answer the route shows what is known already. */
+    /** Reads the ratings anew and draws what the page knows then, which another view may have read. */
     async refresh() {
-        const { asked } = this;
-        this.reads += 1;
-        const turn = this.reads;
-        if (asked === '') return;
-        try {
-            const read = await this.ports.read(asked.split(','));
-            if (turn !== this.reads) return;
-            this.read = read;
-            this.isBehind = false;
-        } catch (_ignored) {
-            return;
-        }
+        if (this.terminals === '') return;
+        const ids = this.terminals.split(',');
+        const asked = beginAsk();
+        const read = await this.ports.read(ids).catch(() => null);
+        if (read) latestRatings.take(read, asked, ids);
         this.redraw();
     }
 
@@ -195,18 +161,6 @@ export class RouteRatings {
     }
 
     /**
-     * Picks the rating that counts.
-     *
-     * @param {Rating} came the one the route came with
-     * @param {RatingObject | null} object what is rated, null for a place nobody knows
-     * @returns {Rating} the rating
-     */
-    newest(came, object) {
-        const isRead = this.read !== null && object !== null;
-        return isRead && (came === undefined || !this.isBehind) ? this.read?.of(object) : came;
-    }
-
-    /**
      * Completes a stop.
      *
      * @param {Stop} stop the stop
@@ -217,8 +171,10 @@ export class RouteRatings {
     completeStop(stop, limits) {
         const { terminalId = '', trades } = stop;
         const placeId = this.choices.terminal(terminalId)?.placeId;
-        const danger = this.newest(stop.danger, placeId ? dangerOf(placeId) : null);
-        const bugs = this.newest(stop.bugs, bugsOf(terminalId));
+        const newest = (/** @type {Rating} */ came, /** @type {RatingObject | null} */ object) =>
+            latestRatings.pick(came, this.routeAsked, object);
+        const danger = newest(stop.danger, placeId ? dangerOf(placeId) : null);
+        const bugs = newest(stop.bugs, bugsOf(terminalId));
         return /** @type {Stop} */ ({
             ...stop,
             danger,
@@ -227,7 +183,7 @@ export class RouteRatings {
             trades: trades?.map((trade) => {
                 const { commodityId = '', side = 'PURCHASE' } = trade;
                 const sold = availabilityOf(terminalId, commodityId, side);
-                return { ...trade, availability: this.newest(trade.availability, sold) };
+                return { ...trade, availability: newest(trade.availability, sold) };
             }),
         });
     }
@@ -264,7 +220,7 @@ export class RouteRatings {
                 name: commodityName,
                 object: availabilityOf(terminalId, commodityId, side),
             })),
-        ].map(({ name, object }) => ownReport(object && (this.read?.ownOf(object) ?? null), name));
+        ].map(({ name, object }) => ownReport(object && latestRatings.ownOf(object), name));
         return krtHtml`<p class="route-ratings">${
             terminal && !place
                 ? krtHtml`<span class="text-muted">${routeText('rating.danger')}: ${routeText('rating.unplaced')}</span>`

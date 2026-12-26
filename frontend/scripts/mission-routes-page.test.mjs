@@ -114,6 +114,9 @@ test('the plan and the route of today drop a rating the last answer no longer ho
         assert.match(text, /violation\.EXCLUDED/, shown);
     }
 
+    page.answers[READ_RATINGS] = () => ({ status: 500, body: {} });
+    for (const shown of ['plan', 'today']) assert.doesNotMatch(await says(shown), /4,2/, shown);
+
     today = bugs(3.5);
     await signal({});
     assert.match(await says('plan'), /rating\.bugs[^:]*: 3,5/);
@@ -690,6 +693,21 @@ test('the stored plan shows the ratings of today and lets the member rate its st
     plan = ratedPlan(4);
     await signal({});
     assert.match(shown().textContent, /rating\.bugs[^:]*: 4 /);
+});
+
+test('a plan read after an empty read of the ratings counts, though it holds the same value', async () => {
+    const { page, signal } = await tab({
+        answers: {
+            [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan: ratedPlan(2) } }),
+            [READ_RATINGS]: () => ({ body: { ratings: [] } }),
+        },
+    });
+    const shown = () => page.document.querySelector('[data-route-stop-tile="0"] .route-ratings');
+    await page.press('[data-mission-open]');
+    assert.match(shown().textContent, /rating\.bugs[^:]*: rating\.none/);
+
+    await signal({});
+    assert.match(shown().textContent, /rating\.bugs[^:]*: 2 /);
 });
 
 test('an answer taken back while it is sent takes no unsent answer out of the dialog', async () => {

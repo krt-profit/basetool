@@ -142,7 +142,8 @@ REQ-MISSION-004 describes; on the phone:
 - **A condensed mini bar takes over once the dock is pinned.** `#mission-head-mini` shows the mission
   name, its status badge and an icon-only „Anmelden" that triggers `#add-participant-btn`. It overlays
   the strip directly above the dock, so showing or hiding it never shifts the page. The name is cut to
-  one line; tapping it scrolls back to the top, where the full name is shown. The bar mirrors
+  one line; tapping it scrolls back to the top, where the full name is shown. It also follows a site
+  header that grows or shrinks while the page is at rest. The bar mirrors
   `#mission-title` and `#mission-status-badge`, so a live update of either reaches it too
   (`mission-detail-head.js`).
 - **The facts bar is one line.** Its labels are hidden visually but kept for screen readers and as a
@@ -152,8 +153,8 @@ REQ-MISSION-004 describes; on the phone:
   readers). The tabs keep one row that scrolls sideways and use their short labels
   (`mission.tab.crew.short`, `mission.tab.finance.short`).
 
-Guarded by `MissionDetailPatternRenderTest`, `MissionPhoneHeadE2eTest` and, with a running flight,
-`TradeFlightE2eTest`.
+Guarded by `MissionDetailPatternRenderTest`, `:frontend:testMissionDetailHeadJs`,
+`MissionPhoneHeadE2eTest` and, with a running flight, `TradeFlightE2eTest`.
 
 ### REQ-MISSION-038 — Nothing scrolled into view lands under the pinned head or the save bar
 
