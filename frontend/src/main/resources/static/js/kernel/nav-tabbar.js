@@ -20,14 +20,16 @@
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { versionOf } from '/js/kernel/dataset-version.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { reloadMenu, renderSavedMenu, stateElement } from '/js/kernel/nav-preferences.js';
+import {
+    AUTOMATIC_SLOT,
+    reloadMenu,
+    renderSavedMenu,
+    stateElement,
+} from '/js/kernel/nav-preferences.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 
 /** Number of slots the member chooses. */
 const SLOTS = 3;
-
-/** The marker the state attributes use for an automatic slot. */
-const AUTOMATIC = '-';
 
 /** Milliseconds a pointer stays down on a tab before its picker opens. */
 const LONG_PRESS_MS = 500;
@@ -46,7 +48,7 @@ const WRITE_LOCK = 'nav-preferences';
 export function parseSlots(value) {
     const parts = (value || '').split(' ').filter((part) => part.length > 0);
     return Array.from({ length: SLOTS }, (_unused, index) =>
-        parts[index] && parts[index] !== AUTOMATIC ? parts[index] : null,
+        parts[index] && parts[index] !== AUTOMATIC_SLOT ? parts[index] : null,
     );
 }
 
@@ -173,7 +175,7 @@ function writeTabBar(mode, compute, options = {}) {
         submitter: options.submitter,
         toast: false,
         errorMessage: state.dataset.tabbarError,
-        onSuccess: () => renderSavedMenu(options.onDone),
+        onSuccess: (body) => renderSavedMenu({ tabBars: { [mode]: body } }, options.onDone),
         onError: (status) => {
             if (status !== 409) {
                 return false;

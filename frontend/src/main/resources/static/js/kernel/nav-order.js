@@ -32,6 +32,7 @@ import {
     reloadMenu,
     renderSavedMenu,
     stateElement,
+    takeOverStored,
     WRITE_LOCK,
 } from '/js/kernel/nav-preferences.js';
 
@@ -111,7 +112,7 @@ async function saveScope(mode, scope, keys) {
         errorMessage: state.dataset.orderError,
         onError: (status) => conflict(state, status),
         onSuccess: (body) => {
-            state.dataset[field] = String(body?.version ?? state.dataset[field]);
+            takeOverStored({ order: { [mode]: body } });
             document
                 .querySelectorAll(`[data-trigger="nav-order-reset"][data-mode="${mode}"]`)
                 .forEach((button) => {
@@ -186,7 +187,7 @@ function attachLinks(links) {
 
 /**
  * Saves the order of one mode's favourites and, on success, takes over the version the server
- * returned and the stored keys before the next write queued on {@link WRITE_LOCK} reads them, then
+ * returned and the keys it stored before the next write queued on {@link WRITE_LOCK} reads them, then
  * tells the rail and the shortcut hints. A failed save puts the lists back as the server has them.
  *
  * @param {string[]} moved the mode's favourites in their new order
@@ -206,10 +207,7 @@ async function saveFavourites(moved) {
         toast: false,
         errorMessage: state.dataset.error,
         onError: (status) => conflict(state, status),
-        onSuccess: (body) => {
-            state.dataset.version = String(body?.version ?? state.dataset.version);
-            state.dataset.keys = keys.join(' ');
-        },
+        onSuccess: (body) => takeOverStored({ favourites: body }),
     });
     if (!result.ok) {
         if (result.status !== 409) {
@@ -275,8 +273,8 @@ function resetOrder(button) {
         toast: false,
         errorMessage: state.dataset.orderError,
         onError: (status) => conflict(state, status),
-        onSuccess: () =>
-            renderSavedMenu(() => {
+        onSuccess: (body) =>
+            renderSavedMenu({ order: { [mode]: body } }, () => {
                 announce('announceOrderReset');
                 focusFirst([TOGGLE_SELECTOR]);
             }),

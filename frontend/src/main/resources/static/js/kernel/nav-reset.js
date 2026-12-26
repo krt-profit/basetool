@@ -54,7 +54,9 @@ function reset(button) {
         onSuccess: async (stored) => {
             closeDialog();
             applyAppearance(stored.appearance);
-            await renderSavedMenu(() => showFrontendSuccessToast(button.dataset.done || ''));
+            await renderSavedMenu(stored, () =>
+                showFrontendSuccessToast(button.dataset.done || ''),
+            );
         },
         onError: () => {
             closeDialog();
