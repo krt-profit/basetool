@@ -1289,7 +1289,7 @@ The threshold assessment is due before the processing starts and is recorded in
 
 **Acceptance**
 
-- [ ] No release stores loadouts without these entries.
+- [x] No release stores loadouts without these entries.
 
 > Built: the entries for loadouts, shares, reports, the ban and both circles. The drive values kept in
 > flights and in shared and unit routes come with the change that stores them.
