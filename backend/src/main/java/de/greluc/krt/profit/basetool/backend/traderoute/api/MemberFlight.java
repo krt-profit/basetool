@@ -45,6 +45,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param lastDevice the kind of device behind that change in the web, or {@code null} for an
  *     exchange client, a mission flight and a page that named none
  * @param step twice the position of the stop, counted from zero, and one more on the leg after it
+ * @param stepCounter the counter of its steps on and back, which nothing else moves
  * @param routeCounter the counter of its stops, plan and marks
  * @param request the request of the route
  * @param ships what the route counts with for each ship, frozen at the start
@@ -74,6 +75,7 @@ public record MemberFlight(
     @Nullable String lastClient,
     @Nullable FlightDevice lastDevice,
     int step,
+    int stepCounter,
     long routeCounter,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,

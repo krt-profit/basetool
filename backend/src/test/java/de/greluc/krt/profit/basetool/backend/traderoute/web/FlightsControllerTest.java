@@ -101,10 +101,13 @@ class FlightsControllerTest {
     start("")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_FLIGHT_RUNNING"));
-    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":1}")
+    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":1,\"stepCounter\":0}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.step").value(1));
-    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":2}")
+        .andExpect(jsonPath("$.step").value(1))
+        .andExpect(jsonPath("$.stepCounter").value(1));
+    perform(post(flight + "/position"), "{\"fromStep\":1,\"toStep\":0}")
+        .andExpect(status().isBadRequest());
+    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":2,\"stepCounter\":1}")
         .andExpect(status().isConflict());
     perform(put(flight + "/marks"), "{\"marks\":[],\"routeCounter\":7}")
         .andExpect(status().isConflict());
@@ -158,10 +161,14 @@ class FlightsControllerTest {
             "$.id");
     String position = FLIGHT + "/" + id + "/position";
 
-    perform(post(position).header("X-Flight-Device", "PHONE"), "{\"fromStep\":0,\"toStep\":1}")
+    perform(
+            post(position).header("X-Flight-Device", "PHONE"),
+            "{\"fromStep\":0,\"toStep\":1,\"stepCounter\":0}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.lastDevice").value("PHONE"));
-    perform(post(position).header("X-Flight-Device", "TOASTER"), "{\"fromStep\":1,\"toStep\":0}")
+    perform(
+            post(position).header("X-Flight-Device", "TOASTER"),
+            "{\"fromStep\":1,\"toStep\":0,\"stepCounter\":1}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.step").value(0))
         .andExpect(jsonPath("$.lastDevice").doesNotExist());

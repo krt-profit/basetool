@@ -3218,13 +3218,18 @@ and channel shows the same state. The decision is recorded in
 - The **position** is the current step: a stop, or the leg after it. "Angekommen" and "Stopp
   erledigt" move one step on; "Zurück" on a leg returns to the stop just left, whose loading jobs
   become editable again.
-- A step names the step it moves from. A step whose target is already the position answers as done
-  and changes nothing; one from another step answers `409`.
+- A step names the step it moves from and the flight's `stepCounter`, which every step raises, on or
+  back, and nothing else. A step whose target is already the position answers as done and changes
+  nothing; one from another step or on an older counter answers `409`. So a request that lands late
+  moves nobody, also when the convoy is back at the step it names.
+- A step through a client names no counter: the server takes the present one (REQ-TXCH-018).
 
 **Acceptance**
 
 - [x] Two devices sending the same "Angekommen" both succeed and move the position once.
   *`FlightsTest`.*
+- [x] A step repeated after the convoy went on and back answers `409` and moves nothing.
+  *`FlightStepCounterTest`.*
 - [x] "Zurück" on a leg makes the stop's loading jobs editable again.
   *`FlightsTest`.*
 
@@ -3291,7 +3296,7 @@ Einkaufswert" beside it.
 
 #### REQ-TRADE-143 — Position, loading-job rows and route are locked apart
 
-- **Position:** compare-and-set on the step index (REQ-TRADE-138).
+- **Position:** compare-and-set on the step index and the step counter (REQ-TRADE-138).
 - **Loading-job rows:** one version per row; a write echoes the row's version.
 - **Route:** the stops, the plan, the marks and the edits share one route counter; an edit, mark or
   re-plan echoes it.
@@ -3302,8 +3307,8 @@ Einkaufswert" beside it.
 
 - [x] Ticking two different loading jobs from two devices at once both succeed.
   *`ExchangeTradeFlightsTest`.*
-- [x] A position step and a concurrent mark both succeed.
-  *`ExchangeTradeFlightsTest`.*
+- [x] A position step and a concurrent mark both succeed, and so do a tick and a step.
+  *`ExchangeTradeFlightsTest`, `FlightStepCounterTest`.*
 - [x] Two writes of one loading-job row on one version: one answers `409`.
   *`FlightsTest`.*
 

@@ -205,7 +205,11 @@ final class FlightWorld {
   MemberFlight on(@NotNull MemberFlight flight, int steps) {
     MemberFlight now = flight;
     for (int taken = 0; taken < steps; taken++) {
-      now = progress.step(writer, flight.id(), new FlightStepRequest(now.step(), now.step() + 1));
+      now =
+          progress.step(
+              writer,
+              flight.id(),
+              new FlightStepRequest(now.step(), now.step() + 1, now.stepCounter()));
     }
     return now;
   }
@@ -214,7 +218,9 @@ final class FlightWorld {
   @NotNull
   MemberFlight back(@NotNull MemberFlight flight) {
     return progress.step(
-        writer, flight.id(), new FlightStepRequest(flight.step(), flight.step() - 1));
+        writer,
+        flight.id(),
+        new FlightStepRequest(flight.step(), flight.step() - 1, flight.stepCounter()));
   }
 
   @NotNull

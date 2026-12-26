@@ -294,6 +294,9 @@ class PersonalDataExportColumnCoverageTest {
               "trade_route_flight.route_counter",
               "Guards concurrent writes, no entry of the member."),
           Map.entry(
+              "trade_route_flight.step_counter",
+              "Guards concurrent steps, no entry of the member."),
+          Map.entry(
               "trade_route_flight.edit_cursor",
               "The place among the undo steps of the open flight."),
           Map.entry("trade_route_flight.mission_route_id", MISSION_FLIGHT_ONLY),

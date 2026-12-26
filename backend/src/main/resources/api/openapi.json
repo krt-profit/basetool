@@ -116307,13 +116307,18 @@
             "format" : "int32",
             "minimum" : 0
           },
+          "stepCounter" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
           "toStep" : {
             "type" : "integer",
             "format" : "int32",
             "minimum" : 0
           }
         },
-        "required" : [ "fromStep", "toStep" ]
+        "required" : [ "fromStep", "stepCounter", "toStep" ]
       },
       "FlightTickRequest" : {
         "type" : "object",
@@ -123629,6 +123634,10 @@
             "$ref" : "#/components/schemas/FlightOrigin"
           },
           "step" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stepCounter" : {
             "type" : "integer",
             "format" : "int32"
           },

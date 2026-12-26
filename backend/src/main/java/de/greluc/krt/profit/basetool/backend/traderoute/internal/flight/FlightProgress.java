@@ -61,9 +61,10 @@ public class FlightProgress {
    *
    * @param writer who moves it
    * @param flightId the flight
-   * @param request the step it is at and the one to take
+   * @param request the step it is at, the one to take and the counter of the steps
    * @return the flight
-   * @throws ObjectOptimisticLockingFailureException when the convoy is at another step
+   * @throws ObjectOptimisticLockingFailureException when the convoy is at another step or moved
+   *     since the caller saw it
    * @throws TradeRouteProblemException when the member flies no such route or the step does not
    *     follow
    */
@@ -78,7 +79,7 @@ public class FlightProgress {
     if (to == from) {
       return views.of(loaded, null);
     }
-    if (request.fromStep() != from) {
+    if (request.fromStep() != from || request.stepCounter() != flight.getStepCounter()) {
       metrics.conflict(FlightMetrics.Part.POSITION);
       throw new ObjectOptimisticLockingFailureException(Flight.class, flightId);
     }
@@ -89,6 +90,7 @@ public class FlightProgress {
       throw invalidPosition();
     }
     flight.setPositionStep(to);
+    flight.setStepCounter(flight.getStepCounter() + 1);
     if (on) {
       steps.dropOutrun(loaded);
     }

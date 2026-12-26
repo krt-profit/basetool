@@ -236,7 +236,9 @@ class MissionFlightsTest {
     assertThat(own.ships()).allSatisfy(ship -> assertThat(ship.hangarShipId()).isNull());
     MemberFlight moved =
         progress.step(
-            on(world.reader), own.id(), new FlightStepRequest(own.step(), own.step() + 1));
+            on(world.reader),
+            own.id(),
+            new FlightStepRequest(own.step(), own.step() + 1, own.stepCounter()));
     assertThat(moved.step()).isEqualTo(1);
     assertThat(as(world.pilot, () -> flights.show(world.missionId, world.routeId)).step())
         .isEqualTo(fleets.step());
@@ -607,7 +609,9 @@ class MissionFlightsTest {
         member,
         () ->
             progress.step(
-                on(member), flight.id(), new FlightStepRequest(flight.step(), flight.step() + 1)));
+                on(member),
+                flight.id(),
+                new FlightStepRequest(flight.step(), flight.step() + 1, flight.stepCounter())));
   }
 
   private MemberFlight tick(JobOwner member, MemberFlight flight, FlightLoadingJob job) {

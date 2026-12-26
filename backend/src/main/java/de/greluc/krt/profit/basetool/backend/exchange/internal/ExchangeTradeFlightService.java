@@ -135,14 +135,14 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightPositionDto body,
       @NotNull Authentication authentication) {
-    FlightView _ = holdings.lockFlight(caller, authentication);
+    FlightView seen = holdings.lockFlight(caller, authentication);
     return shown(
         authentication,
         flights.step(
             caller.member(),
             TradeRouteChannel.of(caller),
             body.flightId(),
-            new FlightStepRequest(body.fromStep(), body.toStep())));
+            new FlightStepRequest(body.fromStep(), body.toStep(), seen.flight().stepCounter())));
   }
 
   /**

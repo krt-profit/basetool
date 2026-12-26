@@ -133,6 +133,10 @@ class Flight extends AbstractEntity<UUID> {
   @Column(name = "position_step", nullable = false)
   private int positionStep;
 
+  /** The counter of the steps on and back. */
+  @Column(name = "step_counter", nullable = false)
+  private int stepCounter;
+
   /** The counter of the stops, the plan and the marks. */
   @Column(name = "route_counter", nullable = false)
   private long routeCounter;

@@ -144,7 +144,7 @@ public class FlightsController {
    * Moves the convoy one step.
    *
    * @param flightId the flight
-   * @param request the step it is at and the one to take
+   * @param request the step it is at, the one to take and the counter of the steps
    * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight
@@ -165,7 +165,9 @@ public class FlightsController {
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
-    @ApiResponse(responseCode = "409", description = "The convoy is at another step.")
+    @ApiResponse(
+        responseCode = "409",
+        description = "The convoy is at another step or its step counter is stale.")
   })
   public MemberFlight moveFlight(
       @PathVariable UUID flightId,

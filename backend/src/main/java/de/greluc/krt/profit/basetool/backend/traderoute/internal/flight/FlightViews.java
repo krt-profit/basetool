@@ -96,6 +96,7 @@ class FlightViews {
         flight.getLastClient(),
         flight.getLastDevice(),
         flight.getPositionStep(),
+        flight.getStepCounter(),
         flight.getRouteCounter(),
         LoadoutDrives.without(plan.getRequest(), concealed),
         LoadoutDrives.without(flight.getShips(), concealed),

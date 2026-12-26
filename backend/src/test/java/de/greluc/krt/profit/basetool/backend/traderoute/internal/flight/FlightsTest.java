@@ -658,9 +658,9 @@ class FlightsTest {
     MemberFlight flight = world.flying(a, c);
     assertThat(flight.lastDevice()).isNull();
 
-    MemberFlight moved = progress.step(phone, flight.id(), new FlightStepRequest(0, 1));
+    MemberFlight moved = progress.step(phone, flight.id(), new FlightStepRequest(0, 1, 0));
     assertThat(moved.lastDevice()).isEqualTo(FlightDevice.PHONE);
-    MemberFlight back = progress.step(desktop, flight.id(), new FlightStepRequest(1, 0));
+    MemberFlight back = progress.step(desktop, flight.id(), new FlightStepRequest(1, 0, 1));
     assertThat(back.lastDevice()).isEqualTo(FlightDevice.DESKTOP);
     FlightLoadingJob buys = job(back, 0, ore, TradeSide.PURCHASE);
     MemberFlight ticked =
@@ -714,7 +714,7 @@ class FlightsTest {
     refuses(TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT, () -> changes.show(other.memberId()));
     refuses(
         TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT,
-        () -> progress.step(FlightWriter.of(other), mine.id(), new FlightStepRequest(0, 1)));
+        () -> progress.step(FlightWriter.of(other), mine.id(), new FlightStepRequest(0, 1, 0)));
     refuses(
         TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT,
         () -> ending.abandon(other, mine.id(), mine.routeCounter()));
@@ -754,7 +754,8 @@ class FlightsTest {
   }
 
   private MemberFlight step(MemberFlight flight, int from, int to) {
-    return progress.step(world.writer, flight.id(), new FlightStepRequest(from, to));
+    int counter = changes.show(world.member()).stepCounter();
+    return progress.step(world.writer, flight.id(), new FlightStepRequest(from, to, counter));
   }
 
   private MemberFlight mark(MemberFlight flight, List<RouteMark> marks) {
