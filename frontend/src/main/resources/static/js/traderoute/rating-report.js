@@ -139,13 +139,18 @@ export class RatingAnswers {
     }
 
     /**
-     * Forgets the first answers, which were sent.
+     * Forgets the answers that were stored. One that was changed since it was sent stays.
      *
-     * @param {number} count how many
+     * @param {StopReport[]} stored their reports
      */
-    forget(count) {
-        let left = count;
-        this.values = this.values.map((value) => (value !== null && left-- > 0 ? null : value));
+    forget(stored) {
+        this.asks.forEach(({ objects }, index) => {
+            const isStored = stored.some(
+                ({ object, value }) =>
+                    object === objects[this.picked[index]] && value === this.values[index],
+            );
+            if (isStored) this.values[index] = null;
+        });
     }
 }
 
@@ -226,7 +231,7 @@ export function openReportDialog(title, asks, onSent) {
         const sent = await sendReports(write, reports, submitter);
         if (sent > 0) onSent();
         if (sent < reports.length) {
-            answers.forget(sent);
+            answers.forget(reports.slice(0, sent));
             if (dialog.isShown()) showAnswers(list, answers);
             return;
         }

@@ -87,7 +87,7 @@ async function tab({ answers: own = {}, state = {} } = {}) {
         ],
         entry: 'mission-routes',
         root: 'mission-routes-tab',
-        around: '<span id="mission-routes-count"></span>',
+        around: '<span id="mission-routes-count"></span><h2 id="rating-report-modal-title"></h2>',
         data: { missionId: 'm', liveSyncTopic: 'own' },
         answers,
     });
@@ -698,6 +698,35 @@ test('the stored plan shows the ratings of today and lets the member rate its st
     plan = ratedPlan(4);
     await signal({});
     assert.match(shown().textContent, /rating\.bugs[^:]*: 4 /);
+});
+
+test('an answer taken back while it is sent takes no unsent answer out of the dialog', async () => {
+    const held = laterEach();
+    const { page } = await tab({
+        answers: { 'POST /api/proxy/trade-routes/ratings': () => held.next() },
+    });
+    await page.press('[data-mission-open]');
+    await page.press('[data-route-rate="0"]');
+    const steps = () => page.document.querySelectorAll('#rating-report-modal-asks button');
+    const step = (ask, value) =>
+        steps().find(
+            ({ dataset }) =>
+                dataset.ratingAsk === String(ask) && dataset.ratingValue === String(value),
+        );
+    const last = Number(steps().at(-1).dataset.ratingAsk);
+    step(0, 2).click();
+    step(last, 0).click();
+    const form = page.document.getElementById('rating-report-modal-form');
+    form.fire('submit', { submitter: null });
+    step(0, 2).click();
+    await held.arrive(0, { status: 201 });
+    await held.arrive(1, { status: 409, body: { detail: 'refused' } });
+
+    const chosen = steps().filter((button) => button.getAttribute('aria-pressed') === 'true');
+    assert.deepEqual(
+        chosen.map(({ dataset }) => dataset.ratingAsk),
+        [String(last)],
+    );
 });
 
 test('an answer that comes late leaves the newer ratings of the plan', async () => {
