@@ -446,9 +446,10 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > `<dialog class="krt-modal-overlay krt-confirm-overlay">` in the body and opens and closes it
 > through `krtModal`, so the browser decides which one of several dialogs gets a key and keeps the
 > focus out of the page. It is an `alertdialog` named by its heading and, where it has a text,
-> described by it. The confirm button has the focus at once; Enter presses the button that has the
-> focus and does nothing while none has it; Escape and a click beside the frame cancel; the opener
-> gets the focus back. An Escape on a question does not reach the page's own listeners, which would
+> described by it. The cancel button has the focus at once, in every question, so two quick presses of
+> Enter delete nothing (owner decision, 2026-12-26). Tab goes on to the confirm button. Enter presses
+> the button that has the focus and does nothing while none has it; Escape and a click beside the frame
+> cancel; the opener gets the focus back. An Escape on a question does not reach the page's own listeners, which would
 > close the dialog under it and lose what was typed. An Enter or Escape that is held down since a
 > question opened or closed neither answers one nor acts on the page. `krtModal` fires
 > `krt:modal-closing` on a dialog before it closes it, and a question whose dialog closes is
@@ -532,8 +533,8 @@ the frame.
   closes on Escape and on its ✕. A declared dialog the walk does not reach is listed with its reason.
 - [x] A key answers only the topmost of two questions, a dialog above a question takes the keys, and
   a question is cancelled when the dialog under it closes.
-- [x] Enter on „Abbrechen" cancels a question, and a held Enter neither confirms one nor opens it
-  again.
+- [x] A question opens with the focus on „Abbrechen": a second Enter cancels it, and Tab and Enter
+  confirm it. A held Enter neither answers one nor opens it again.
 - [x] Escape on the question of a stale save leaves the dialog and what was typed in it, and the
   save button has the focus again.
 - [x] A dialog that opens takes the toasts and the maintenance banner with it and hands them back.

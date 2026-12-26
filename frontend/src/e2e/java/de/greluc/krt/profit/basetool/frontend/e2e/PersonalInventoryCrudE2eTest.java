@@ -152,7 +152,7 @@ class PersonalInventoryCrudE2eTest {
         Locator note = page.locator("#krt-pi-note");
         note.fill("Nicht verlieren");
         saveButton(page).press("Enter");
-        assertThat(page.locator(".krt-confirm-ok")).isFocused();
+        assertThat(page.locator(".krt-confirm-cancel")).isFocused();
         page.keyboard().press("Escape");
 
         assertThat(page.locator(".krt-confirm-overlay")).hasCount(0);

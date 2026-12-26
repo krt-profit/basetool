@@ -210,9 +210,9 @@ page behind it.
   dialog, and a question cancels itself when the dialog under it goes.
 - **`topmost()` follows the order of opening.** With questions in the body, the document order no
   longer tells which dialog lies on top.
-- **The confirm button keeps the first focus.** This is the one exception to "focus lands on a field,
-  never on a button": a question has no field, and its confirm answers on Enter by design. An Enter
-  held down since the question opened is ignored.
+- **The cancel button has the first focus** (owner decision, 2026-12-26), in every question, so two
+  quick presses of Enter delete nothing. This is the one exception to "focus lands on a field, never on
+  a button": a question has no field. An Enter held down since the question opened is ignored.
 - **One key listener stays, and it decides nothing.** Pages close their dialogs on Escape by
   listeners on the document. While a question is topmost, a capturing listener keeps its Escape from
   them; the browser still cancels the question. Changing every page's listener would leave the same

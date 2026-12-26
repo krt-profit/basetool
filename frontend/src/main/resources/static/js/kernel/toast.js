@@ -142,7 +142,7 @@ function textElement(tag, className, text) {
 
 /**
  * Shows the KRT confirmation dialog in place of the native confirm. It lies above every open
- * dialog, and it is cancelled when the dialog under it closes.
+ * dialog, its cancel button has the focus, and it is cancelled when the dialog under it closes.
  *
  * @param {string | null} [title] the heading; the localized default when empty
  * @param {string} [message] the question
@@ -204,6 +204,6 @@ export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
         });
         document.body.appendChild(question);
         ignoresHeldKey = true;
-        krtModal.open(question, { focus: ok });
+        krtModal.open(question, { focus: cancel });
     });
 }

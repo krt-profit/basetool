@@ -96,12 +96,12 @@ for (const [how, isYes, answer] of [
     ['a click on the confirm button', true, ({ page, top }) => page.click(top('ok'))],
     ['a click on the cancel button', false, ({ page, top }) => page.click(top('cancel'))],
     ['a click beside it', false, ({ page, top }) => page.click(top('overlay'))],
-    ['Enter', true, ({ page }) => page.enter()],
+    ['Enter', false, ({ page }) => page.enter()],
     ['Escape', false, ({ page }) => page.escape()],
 ]) {
     test(`${how} answers a question with ${isYes} and gives the focus back`, async () => {
         const it = await openQuestion();
-        assert.ok(it.has(it.top('ok')), 'the confirm button has the focus at once');
+        assert.ok(it.has(it.top('cancel')), 'the cancel button has the focus at once');
         await answer(it);
         assert.deepEqual(it.answers, [['opener', isYes]]);
         assert.equal(it.questions().length, 0);
@@ -109,12 +109,12 @@ for (const [how, isYes, answer] of [
     });
 }
 
-test('Enter on the cancel button cancels', async () => {
+test('Tab goes to the confirm button, and Enter there confirms', async () => {
     const it = await openQuestion();
     await it.page.tab();
-    assert.ok(it.has(it.top('cancel')));
+    assert.ok(it.has(it.top('ok')));
     await it.page.enter();
-    assert.deepEqual(it.answers, [['opener', false]]);
+    assert.deepEqual(it.answers, [['opener', true]]);
     assert.equal(it.questions().length, 0);
 });
 
@@ -130,20 +130,20 @@ test('Enter answers nothing while no button has the focus', async () => {
 test('the tab key stays on the buttons of the question', async () => {
     const it = await openQuestion();
     for (const isBack of [false, true]) {
-        for (const part of ['cancel', 'ok']) {
+        for (const part of ['ok', 'cancel']) {
             await it.page.tab(isBack);
             assert.ok(it.has(it.top(part)));
         }
     }
 });
 
-test('the Enter that opened a question does not confirm it while it is held', async () => {
+test('the Enter that opened a question does not answer it while it is held', async () => {
     const it = await openQuestion();
     await it.page.enter(true);
     await it.page.enter(true);
     assert.deepEqual(it.answers, []);
     await it.page.enter();
-    assert.deepEqual(it.answers, [['opener', true]]);
+    assert.deepEqual(it.answers, [['opener', false]]);
 });
 
 test('the Enter that answered a question does not ask again while it is held', async () => {
@@ -156,17 +156,14 @@ test('the Enter that answered a question does not ask again while it is held', a
     assert.equal(it.questions().length, 1);
 });
 
-for (const [key, isYes] of [
-    ['enter', true],
-    ['escape', false],
-]) {
+for (const key of ['enter', 'escape']) {
     test(`the ${key} key answers only the upper one of two questions`, async () => {
         const it = await openQuestion();
-        const lower = it.top('ok');
+        const lower = it.top('cancel');
         it.ask('second');
-        assert.ok(it.has(it.top('ok')) && !it.has(lower));
+        assert.ok(it.has(it.top('cancel')) && !it.has(lower));
         await it.page[key]();
-        assert.deepEqual(it.answers, [['second', isYes]]);
+        assert.deepEqual(it.answers, [['second', false]]);
         assert.ok(it.has(lower));
         await it.page.escape();
         assert.deepEqual(it.answers.at(-1), ['opener', false]);
@@ -182,7 +179,7 @@ test('a dialog above a question takes the keys', async () => {
     await it.page.escape();
     assert.deepEqual(it.answers, []);
     assert.ok(!it.modal.isOpen('other'));
-    assert.ok(it.has(it.top('ok')));
+    assert.ok(it.has(it.top('cancel')));
 });
 
 for (const [how, hide] of [

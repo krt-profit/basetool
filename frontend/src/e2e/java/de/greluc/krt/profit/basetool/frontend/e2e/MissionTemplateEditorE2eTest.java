@@ -156,16 +156,17 @@ class MissionTemplateEditorE2eTest {
 
           Locator delete = writer.locator("[data-template-delete]");
           delete.press("Enter");
-          assertThat(writer.locator(".krt-confirm-ok")).isFocused();
-          writer.keyboard().press("Shift+Tab");
           assertThat(writer.locator(".krt-confirm-cancel")).isFocused();
           writer.keyboard().press("Enter");
           assertThat(writer.locator(".krt-confirm-overlay")).hasCount(0);
           assertThat(delete).isFocused();
           assertThat(results.getByText(name)).hasCount(1);
 
-          delete.click();
-          writer.locator(".krt-confirm-ok").click();
+          delete.press("Enter");
+          assertThat(writer.locator(".krt-confirm-cancel")).isFocused();
+          writer.keyboard().press("Tab");
+          assertThat(writer.locator(".krt-confirm-ok")).isFocused();
+          writer.keyboard().press("Enter");
           assertThat(results.getByText(name)).hasCount(0);
           assertThat(peer.locator("#mission-template-name")).hasValue(draft);
         } catch (RuntimeException | AssertionError failure) {

@@ -1,3 +1,3 @@
 ### Fixed
 
-- **Rückfragen.** Enter auf „Abbrechen“ bricht eine Rückfrage jetzt ab, statt sie zu bestätigen. Bei mehreren offenen Fenstern reagiert nur das oberste auf die Tastatur, und gedrückt gehaltenes Enter bestätigt nichts mehr.
+- **Rückfragen.** Jede Rückfrage öffnet jetzt mit „Abbrechen“ als ausgewähltem Knopf. Zweimal schnell Enter löscht also nichts mehr. Bei mehreren offenen Fenstern reagiert nur das oberste auf die Tastatur.
