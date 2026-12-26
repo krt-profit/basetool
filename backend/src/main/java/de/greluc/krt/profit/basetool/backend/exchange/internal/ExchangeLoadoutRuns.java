@@ -67,8 +67,8 @@ class ExchangeLoadoutRuns {
   private final HeldShipRepository ships;
 
   /**
-   * Locks every ship a change set touches, in ascending order of their ids, and reads the loadouts
-   * it names.
+   * Locks every ship a change set touches and then their active marks, each in ascending order of
+   * the ships' ids, and reads the loadouts it names.
    *
    * @param caller the client, installation and member
    * @param batchId the change set's id in the journal
@@ -97,6 +97,7 @@ class ExchangeLoadoutRuns {
     Map<UUID, Boolean> loaners =
         ships.lockAllHeldByOrderById(shipIds, caller.member()).stream()
             .collect(Collectors.toUnmodifiableMap(Ship::getId, Ship::isLoaner));
+    batch.holdMarks(loaners.keySet());
     return new ExchangeLoadoutRun(
         this, caller, batchId, dryRun, loaners, states.of(caller.member(), named));
   }

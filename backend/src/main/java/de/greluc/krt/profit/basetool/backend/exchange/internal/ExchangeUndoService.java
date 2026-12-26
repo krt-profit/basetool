@@ -206,6 +206,7 @@ public class ExchangeUndoService {
               entry.getResource().name() + ':' + entry.getEntityKey(), _ -> new ArrayList<>())
           .add(entry);
     }
+    refineryOrderJournal.lock(member, of(groups, EnumSet.of(ExchangeResource.REFINERY_ORDER)));
     ExchangeStockRestoration.Action stock =
         stockRestoration.prepare(member, groups.values(), pools);
     ExchangeLoadoutWrites loadouts =

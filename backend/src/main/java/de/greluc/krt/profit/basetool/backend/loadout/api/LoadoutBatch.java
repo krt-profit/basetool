@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import java.util.Collection;
+import java.util.UUID;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 
@@ -29,12 +31,22 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>The caller owns the transaction; without one an attempt fails. A caller that only wants to
  * know the outcome rolls it back. The locks of an attempt are kept until that transaction ends, so
- * a caller that writes several ships takes them in ascending order of their ids.
+ * a caller that writes several ships locks them in ascending order of their ids and then holds
+ * their marks, both before the first attempt.
  *
  * <p>An attempt may write the caller's pending changes to the database and detach everything the
  * persistence context holds: read an entity again after it instead of keeping it across attempts.
  */
 public interface LoadoutBatch {
+
+  /**
+   * Locks the active marks of some ships until the transaction ends, in ascending order of the
+   * ships' ids. A patch change's reset takes the marks in that order without their ships
+   * (REQ-LOADOUT-023).
+   *
+   * @param shipIds the ships, locked by the caller
+   */
+  void holdMarks(@NotNull Collection<UUID> shipIds);
 
   /**
    * Attempts one write of a loadout.

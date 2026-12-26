@@ -185,9 +185,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - A malformed op, such as one that names a slot twice, refuses the whole set with `400`.
 - **The lock order is that of a ship's writes** (REQ-HANGAR-036): the loaner-grants lock, shared and waited
   for at most 1.5 s, then the member's loaner lock, then the ships the set touches in ascending order of the
-  ids. A set with a `create` or a `delete` takes the first two before the mass-change guard counts and
+  ids, then the active marks of those ships in the same order. A patch change's reset takes the marks without
+  their ships (REQ-LOADOUT-023), so only one order for both keeps them from a deadlock. A set with a `create` or a `delete` takes the first two before the mass-change guard counts and
   before a `create` looks for its `externalId`, so two such sets of a member run one after the other. Past
-  the 1.5 s it answers `409 HANGAR_LOANERS_BUSY`. Any other set takes the ships alone.
+  the 1.5 s it answers `409 HANGAR_LOANERS_BUSY`. Any other set takes the ships and marks alone.
 - Moving an entry has no op: a client sets the target and resets the source.
 - A first sync links before it creates, as for ships (REQ-XCH-017). It may span several sets, and then
   links across all of them before it creates. It never sets the active mark.
@@ -205,6 +206,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] A first sync against existing loadouts creates no duplicate. *`ExchangeLoadoutWriteControllerTest`*
 - [x] Two sets at once that create under one `externalId` refuse one op, not its set.
   *`ExchangeLoadoutGuardTest`*
+- [x] A set locks the marks of its ships in ascending order of the ids, whatever the order of its ops, and
+  never the mark of another member's ship. *`ExchangeLoadoutLockOrderTest`*
 
 #### REQ-LXCH-007 — Notes are read and written on their own
 
@@ -231,7 +234,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   since; as `GONE` one whose ship is gone or whose state the journal cannot read.
 - **Ships are set back first, then their loadouts, then the active marks.** An undo locks every ship it
   touches at its start, in the ascending order of REQ-LXCH-006. When it sets a ship back, the member's
-  loaners are among them, since the end of the undo can end or change any of them.
+  loaners are among them, since the end of the undo can end or change any of them. The marks of those ships
+  follow in the same order.
+- **An undo locks the refinery orders it sets back before any stock row or ship,** after the Profit
+  hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
@@ -309,6 +315,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   only the client shared goes.
 - [x] An undo waits for the lowest ship or loaner before it locks a higher one.
   *`ExchangeLoadoutUndoShipsTest`*
+- [x] An undo locks the marks of its ships in ascending order of the ids, and its refinery orders before its
+  ships. *`ExchangeLoadoutLockOrderTest`*
 - [x] The loadouts of a loaner the undo ends are named to the member who undoes, and announced to the
   member when an administrator does; a loaner that is still granted keeps them. *`ExchangeUndoLoanersTest`*
 - [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.

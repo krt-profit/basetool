@@ -56,6 +56,21 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
   Optional<ActiveLoadout> lockOf(@Param("shipId") UUID shipId);
 
   /**
+   * Locks the marks of some ships, set or not, in ascending id order and without loading them.
+   *
+   * @param shipIds the ships; never empty
+   * @return the ships that ever had a mark
+   */
+  @Query(
+      value =
+          """
+          SELECT ship_id FROM ship_active_loadout
+          WHERE ship_id IN (:shipIds) ORDER BY ship_id FOR UPDATE
+          """,
+      nativeQuery = true)
+  List<UUID> holdAllOf(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
    * Locks the set marks of some ships, in ascending id order.
    *
    * @param shipIds the ships

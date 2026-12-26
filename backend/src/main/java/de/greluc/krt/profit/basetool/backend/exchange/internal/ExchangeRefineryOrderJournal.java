@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryExchangeRestor
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryExchangeRules;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryExchangeWriter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -147,6 +148,25 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
       writer.clearPickup(scope.member(), orderId);
     }
     return null;
+  }
+
+  /**
+   * Locks the orders an undo is about to set back, after the Profit hierarchy's shared lock. Call
+   * it before the undo locks a stock row or a ship, which a patch change locks under its exclusive
+   * one (REQ-PATCH-065).
+   *
+   * @param member the member
+   * @param groups the client's writes to each order
+   */
+  void lock(@NotNull UUID member, @NotNull Collection<List<ExchangeJournalEntry>> groups) {
+    List<UUID> orders =
+        groups.stream()
+            .map(group -> ExchangeIds.parse(group.getFirst().getEntityKey()))
+            .filter(Objects::nonNull)
+            .toList();
+    if (!orders.isEmpty()) {
+      writer.lockOwn(member, orders);
+    }
   }
 
   /**

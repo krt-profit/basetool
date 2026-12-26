@@ -1528,7 +1528,8 @@ transaction can hold one; its lock count grows with its material scopes and rows
 Lager's lots, and the rows it planned stay as they were until it locks them.
 
 Every write that locks a row the trigger also locks takes the hierarchy lock before that row: the
-web and exchange refinery-order writes, the decisions on a supply pledge, a purchasing deal's lock,
+web and exchange refinery-order writes and the undo of the latter, the decisions on a supply pledge, a
+purchasing deal's lock,
 the job-order money notice guard, the account erasure and the account merge. The effects run in one
 fixed order: stock, ships, refinery orders, money, reputation, active loadouts, home-location phase.
 

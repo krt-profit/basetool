@@ -20,8 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,19 +35,9 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateReques
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
-import javax.sql.DataSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -73,17 +61,14 @@ import org.springframework.web.context.WebApplicationContext;
 class ExchangeLoadoutUndoShipsTest {
 
   private static final long SPAN_SECONDS = 3600;
-  private static final Duration LOCK_WAIT = Duration.ofSeconds(30);
   private static final String CHANGED = "CHANGED_AFTERWARDS";
   private static final String HOLDS_OWN = "HOLDS_OWN_LOADOUTS";
-  private static final String LOCK_SHIP = "SELECT id FROM ship WHERE id = ? FOR UPDATE";
 
   @Autowired private WebApplicationContext context;
   @Autowired private LoadoutCommands commands;
   @Autowired private LoadoutNoteCommands notes;
   @Autowired private ExchangeUndoService undoService;
   @Autowired private JdbcTemplate jdbc;
-  @Autowired private DataSource dataSource;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
@@ -434,76 +419,28 @@ class ExchangeLoadoutUndoShipsTest {
 
   @Test
   void theShips_areLockedInAscendingOrder_thoseWithoutLoadoutWritesIncluded() throws Exception {
-    UUID low = new UUID(0L, ThreadLocalRandom.current().nextLong());
-    UUID high = new UUID(Long.MAX_VALUE, ThreadLocalRandom.current().nextLong());
-    stage.ship(low, member, false);
-    stage.ship(high, member, false);
-    ship = low;
+    LockOrderProbe probe = new LockOrderProbe(context);
+    stage.ship(probe.low, member, false);
+    stage.ship(probe.high, member, false);
+    ship = probe.low;
     retype(otherType);
-    applied(create(high, "New"));
+    applied(create(probe.high, "New"));
 
-    assertThat(undoWaitingFor(low, high).skipped()).isEmpty();
+    assertThat(probe.lowerFirst(LockOrderProbe.SHIP, this::undo).skipped()).isEmpty();
   }
 
   @Test
   void aLoanerTheUndoEnds_isLockedBeforeAShipWithAHigherId() throws Exception {
-    UUID low = new UUID(0L, ThreadLocalRandom.current().nextLong());
-    UUID high = new UUID(Long.MAX_VALUE, ThreadLocalRandom.current().nextLong());
-    stage.ship(high, member, false);
-    ship = high;
+    LockOrderProbe probe = new LockOrderProbe(context);
+    stage.ship(probe.high, member, false);
+    ship = probe.high;
     retype(otherType);
-    stage.ship(low, member, true);
+    stage.ship(probe.low, member, true);
 
-    assertThat(undoWaitingFor(low, high).skipped()).isEmpty();
+    assertThat(probe.lowerFirst(LockOrderProbe.SHIP, this::undo).skipped()).isEmpty();
 
     assertThat(type()).isEqualTo(stage.type);
-    assertThat(jdbc.queryForList("SELECT 1 FROM ship WHERE id = ?", low)).isEmpty();
-  }
-
-  private @NotNull ExchangeUndoResultDto undoWaitingFor(@NotNull UUID low, @NotNull UUID high)
-      throws Exception {
-    try (ExecutorService pool = Executors.newSingleThreadExecutor();
-        Connection blocker = dataSource.getConnection()) {
-      blocker.setAutoCommit(false);
-      lock(blocker, low, LOCK_SHIP);
-      Future<ExchangeUndoResultDto> undo = pool.submit(this::undo);
-      try {
-        await("the undo waits for the lower one")
-            .pollInterval(Duration.ofMillis(20))
-            .atMost(LOCK_WAIT)
-            .until(() -> waitsFor(pid(blocker)));
-
-        assertThatCode(() -> lock(blocker, high, LOCK_SHIP + " NOWAIT")).doesNotThrowAnyException();
-      } finally {
-        blocker.rollback();
-        blocker.setAutoCommit(true);
-      }
-      return undo.get(LOCK_WAIT.toSeconds(), TimeUnit.SECONDS);
-    }
-  }
-
-  private static void lock(@NotNull Connection holder, @NotNull UUID id, @NotNull String sql)
-      throws SQLException {
-    try (PreparedStatement lock = holder.prepareStatement(sql)) {
-      lock.setObject(1, id);
-      lock.executeQuery().close();
-    }
-  }
-
-  private static int pid(@NotNull Connection holder) throws SQLException {
-    try (PreparedStatement query = holder.prepareStatement("SELECT pg_backend_pid()");
-        var row = query.executeQuery()) {
-      row.next();
-      return row.getInt(1);
-    }
-  }
-
-  private boolean waitsFor(int pid) {
-    return Boolean.TRUE.equals(
-        jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid)))",
-            Boolean.class,
-            pid));
+    assertThat(jdbc.queryForList("SELECT 1 FROM ship WHERE id = ?", probe.low)).isEmpty();
   }
 
   private static void assertSkipped(
