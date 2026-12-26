@@ -98,6 +98,30 @@ export function driveEstimates({ ships = [] }) {
 }
 
 /**
+ * Marks a duration, or a figure that follows from it, as an estimate.
+ *
+ * @param {Route} route the route it belongs to
+ * @param {RouteJob} job its job, which names the ships
+ * @returns {string} what stands before the figure, empty for a known or an unknown duration
+ */
+export function guessMark({ estimated, seconds }, job) {
+    const guessed = estimated || driveEstimates(job).length > 0;
+    return guessed && typeof seconds === 'number' ? '≈ ' : '';
+}
+
+/**
+ * Says what counts for a ship whose chosen loadout is gone.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @param {number} index the position of the ship
+ * @returns {string} that the active or the factory loadout counts
+ */
+export function goneLoadoutText(source, index) {
+    const counts = source.job.ships?.[index]?.loadout?.loadoutId ? 'ACTIVE' : 'DEFAULT';
+    return routeText(`warn.loadoutGone.${counts}`, shipLabel(source, index));
+}
+
+/**
  * Renders a symbol of a stop, struck through where the place lacks what it stands for and named
  * unknown where nobody knows.
  *

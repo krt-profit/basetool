@@ -38,10 +38,10 @@ const line = (status, scuBefore = 10, scuAfter = 10) => ({
 });
 
 /** Renders the change of a route. */
-function shown(change, extra = {}) {
+function shown(change, extra = {}, about = {}) {
     const edited = route([stop('a', []), stop('b', [])], { change, ...extra });
     const choices = new RouteChoices(CHOICES, SHIPS);
-    return String(changeBlock({ route: edited, job: job([edited]), choices }));
+    return String(changeBlock({ route: edited, job: job([edited], about), choices }));
 }
 
 test('each kind of change lands in its group', () => {
@@ -79,6 +79,16 @@ test('the figures stand beside the ones before, with the change in percent', () 
     assert.match(text, /kpi-delta--neg">\+5 min \(\+50 %\)/);
     assert.match(text, /\+4\.000 aUEC&#x2F;h</);
     assert.match(text, /change\.none/);
+});
+
+test('an estimated drive marks the duration an edit led to, not the one before', () => {
+    const change = { before: { seconds: 600, profitPerHour: 0 }, lines: [] };
+    const ships = [{ values: { drive: { estimates: ['SUBSTITUTE_VALUES'] } } }];
+    const text = shown(change, {}, { ships });
+
+    assert.match(text, /≈ 15 min/);
+    assert.doesNotMatch(text, /≈ 10 min/);
+    assert.doesNotMatch(shown(change), /≈/);
 });
 
 test('a changed line shows both amounts, a gone and a new one theirs', () => {

@@ -82,6 +82,17 @@ const MANAGER_ACTIONS = {
     remove: 'mission.action.remove',
 };
 
+/**
+ * Turns a ship of the stored plan into the ship of a job, which the route card is drawn from.
+ *
+ * @param {ApiDto<'MissionRouteShip'>} ship the ship as the plan names it
+ * @returns {ApiDto<'RouteJobShip'>} the same ship, without the box sizes the plan does not name
+ */
+function plannedShip({ shipTypeId, plannedScu = 0, reservedScu = 0, scuEstimated, drive }) {
+    const values = { scu: plannedScu + reservedScu, containerSizes: [], scuEstimated, drive };
+    return { shipTypeId, plannedScu, values };
+}
+
 /** Shows one mission route and does what its buttons ask for. */
 export class MissionRoutePanel {
     /**
@@ -318,7 +329,7 @@ export class MissionRoutePanel {
             krtHtml`${stopIndex(route)}${routeCard(
                 {
                     route,
-                    job: { ships },
+                    job: { ships: ships.map(plannedShip) },
                     choices: this.ports.choices,
                     ratings: { at: () => krtHtml`` },
                     fleet: this.ships(),

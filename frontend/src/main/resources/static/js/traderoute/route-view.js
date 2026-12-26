@@ -449,7 +449,8 @@ export class RouteView {
         }
         const route = routes[shown];
         const { editor } = this.ports;
-        const tabs = routeTabs(routes, shown, editor?.edited(), this.work.built !== null);
+        const built = this.work.built !== null;
+        const tabs = routeTabs(routes, shown, editor?.edited(), built, job);
         keepFocus(
             result,
             () =>

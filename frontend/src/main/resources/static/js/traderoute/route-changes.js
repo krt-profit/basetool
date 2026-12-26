@@ -22,7 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { comparedFigures } from '/js/traderoute/route-deviations.js';
 import { decimal, money, signed } from '/js/traderoute/route-format.js';
-import { shipLabel } from '/js/traderoute/route-timeline.js';
+import { guessMark, shipLabel } from '/js/traderoute/route-timeline.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
@@ -109,7 +109,7 @@ function amount({ status, scuBefore = 0, scuAfter = 0 }) {
  * @returns {KrtHtml | null} the block, or null for a route without a plan before it
  */
 export function changeBlock(source) {
-    const { route } = source;
+    const { route, job } = source;
     const { change } = route;
     if (!change) return null;
     const { before = {}, lines = [], keptPlan } = change;
@@ -130,11 +130,14 @@ export function changeBlock(source) {
                   )}</button></div>`
                 : ''
         }
-        ${comparedFigures({
-            profit: compared(before.profit, route.profit),
-            seconds: compared(before.seconds, route.seconds),
-            profitPerHour: compared(before.profitPerHour, route.profitPerHour),
-        })}
+        ${comparedFigures(
+            {
+                profit: compared(before.profit, route.profit),
+                seconds: compared(before.seconds, route.seconds),
+                profitPerHour: compared(before.profitPerHour, route.profitPerHour),
+            },
+            guessMark(route, job),
+        )}
         ${groups.map(
             ([name, held]) =>
                 krtHtml`<div data-change="${name}"><h4>${routeText(`change.${name}`)}</h4><ul>${held.map(

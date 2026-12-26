@@ -1753,9 +1753,9 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   value. On phones two tiles per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
   the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
-  estimated duration with its reasons, a chosen loadout that is gone (an opened route names it among
-  its deviations instead), factory parts standing in, an estimated hold, active marks, missing forced
-  terminals, and the deadline or stop hint.
+  estimated duration with its reasons, a chosen loadout that is gone with what counts instead (an
+  opened route names both among its deviations), factory parts standing in, an estimated hold, active
+  marks, missing forced terminals, and the deadline or stop hint.
 - In a convoy a per-ship table (capital needed, revenue, profit, aUEC/h) with the convoy total.
 
 **Acceptance**

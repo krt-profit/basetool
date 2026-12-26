@@ -24,7 +24,7 @@ import { age, duration, money, rate } from '/js/traderoute/route-format.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
-import { driveEstimates, shipLabel, timeline } from '/js/traderoute/route-timeline.js';
+import { driveEstimates, guessMark, shipLabel, timeline } from '/js/traderoute/route-timeline.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 import { warningsOf } from '/js/traderoute/route-warnings.js';
 
@@ -68,21 +68,24 @@ function tabName(index, built) {
  * @param {number} shown the position of the shown one
  * @param {number[]} [edited] the positions of the edited ones
  * @param {boolean} [built] whether the member builds the route stop by stop
+ * @param {TimelineSource['job']} [job] their job, which names the ships
  * @returns {KrtHtml | null} the tabs, or null for a single computed route
  */
-export function routeTabs(routes, shown, edited = [], built = false) {
+export function routeTabs(routes, shown, edited = [], built = false, job = {}) {
     if (routes.length < 2 && !built) return null;
     return krtHtml`<div class="tab-nav route-tabs" role="tablist" aria-label="${routeText('tabs')}">${routes.map(
-        ({ profitPerHour, profit, seconds, stops = [] }, index) => {
+        (route, index) => {
+            const { profitPerHour, profit, seconds, stops = [] } = route;
             const active = index === shown;
+            const guess = guessMark(route, job);
             return krtHtml`<button type="button" class="tab${active ? ' active' : ''}" role="tab" id="route-tab-${index}" aria-controls="route-card" aria-selected="${active}" tabindex="${active ? 0 : -1}" data-route-tab="${index}"><span>${tabName(
                 index,
                 built,
             )}</span>${edited.includes(index) && !built ? krtHtml` ${marker('edited')}` : ''} <span class="route-tabs__figures">${
                 profitPerHour === null || profitPerHour === undefined
                     ? money(profit)
-                    : rate(profitPerHour)
-            } · ${duration(seconds)}</span> <span class="tab-count">${countText(
+                    : `${guess}${rate(profitPerHour)}`
+            } · ${guess}${duration(seconds)}</span> <span class="tab-count">${countText(
                 'stops',
                 stops.length,
             )}</span></button>`;
@@ -98,10 +101,9 @@ export function routeTabs(routes, shown, edited = [], built = false) {
  */
 export function keyFigures({ route, job }) {
     const { profit, revenue, profitPerHour, seconds, stops = [], roundTrip, capital } = route;
-    const { estimated, runsCovered, oldestPriceAt } = route;
+    const { runsCovered, oldestPriceAt } = route;
     const about = FIGURE_OF[job.request?.objective ?? 'PROFIT_PER_HOUR'];
-    const guess =
-        (estimated || driveEstimates(job).length > 0) && typeof seconds === 'number' ? '≈ ' : '';
+    const guess = guessMark(route, job);
     const stale = stops.some(({ trades = [] }) => trades.some((trade) => trade.age === 'STALE'));
     const planned = job.request?.plannedRuns ?? 1;
     /** @type {[string, string, string | KrtHtml][]} */
@@ -219,7 +221,7 @@ export function routeCard(source, buttons, tab = null) {
         )}</div></div>
         ${editing?.bar}
         ${job.result ? refusalBox(job.result) : ''}
-        ${deviations ? comparedFigures(deviations) : ''}
+        ${deviations ? comparedFigures(deviations, guessMark(route, job)) : ''}
         ${deviations ? deviationBox(source) : ''}
         ${deviations ? '' : changeBlock(source)}
         ${keyFigures(source)}

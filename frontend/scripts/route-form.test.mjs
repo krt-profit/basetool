@@ -215,6 +215,23 @@ test('a chosen loadout that is gone flies the active one and says so', async () 
     assert.doesNotMatch(tile(), /mark\.loadoutGone/);
 });
 
+test('a ship that is gone itself says nothing of its loadout', async () => {
+    const chosen = { kind: 'STORED', loadoutId: 'deleted' };
+    const page = await formWith(
+        { ships: [{ hangarShipId: 'mine', reservedScu: 0, loadout: chosen }] },
+        ownShips(OWN),
+    );
+    const ships = new page.module.RouteShips(
+        page.document.createElement('div'),
+        { ownById: new Map([['mine', OWN]]) },
+        async () => ({}),
+        () => {},
+    );
+
+    assert.equal(ships.loadoutGone({ hangarShipId: 'mine', loadout: chosen }), true);
+    assert.equal(ships.loadoutGone({ hangarShipId: 'sold', loadout: chosen }), false);
+});
+
 test('a ship can be chosen while one of its loadouts has room', async () => {
     const none = { scu: 0, scuEstimated: false, refusal: 'NO_CARGO_SPACE', drive: 'KNOWN' };
     const optionOf = async (own) => {

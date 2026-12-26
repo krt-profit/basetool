@@ -107,6 +107,26 @@ test('a route computed on an older plan is computed anew instead of stored', asy
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
 });
 
+test('the stored plan marks what it guesses about its ships', async () => {
+    const guessed = summary(3);
+    Object.assign(guessed.ships[0], {
+        scuEstimated: true,
+        drive: { estimates: ['EMPTY_LOADOUT_SLOT'] },
+    });
+    const planOf = async (shown) => {
+        const { page } = await tab({ state: { routes: [shown] } });
+        await page.press('[data-mission-open]');
+        return page.document.getElementById('route-card').textContent;
+    };
+    const plan = await planOf(guessed);
+
+    assert.match(plan, /mark\.driveEstimated/);
+    assert.match(plan, /mark\.scuEstimated/);
+    assert.match(plan, /≈ 15 min/);
+    assert.match(plan, /warn\.estimated.*estimate\.EMPTY_LOADOUT_SLOT/);
+    assert.doesNotMatch(await planOf(summary(3)), /≈|mark\./);
+});
+
 test('storing names the version the job started on, whatever is read meanwhile', async () => {
     let signalled;
     const opened = await tab({

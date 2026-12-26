@@ -21,7 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
-import { shipLabel } from '/js/traderoute/route-timeline.js';
+import { goneLoadoutText, shipLabel } from '/js/traderoute/route-timeline.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
@@ -53,15 +53,16 @@ function change({ difference = 0, percent }, write) {
  * @param {Difference | null | undefined} difference the old and the new value
  * @param {(value: number | null | undefined) => string} write writes a value with its unit
  * @param {boolean} moreIsBetter whether a higher value is better
+ * @param {string} [mark] what marks today's value as an estimate
  * @returns {KrtHtml} the tile
  */
-function tile(key, difference, write, moreIsBetter) {
+function tile(key, difference, write, moreIsBetter, mark = '') {
     const { before, now, difference: by = 0 } = difference ?? {};
     const better = moreIsBetter ? by > 0 : by < 0;
     const tint = by === 0 ? '' : better ? 'kpi-delta--pos' : 'kpi-delta--neg';
     return krtHtml`<div class="kpi-total kpi-total--inset"><div class="kpi-label">${routeText(
         key,
-    )}</div><div class="kpi-value">${write(now)}</div><div class="kpi-sub">${routeText(
+    )}</div><div class="kpi-value">${typeof now === 'number' ? mark : ''}${write(now)}</div><div class="kpi-sub">${routeText(
         'before',
         write(before),
     )}${difference ? krtHtml` <span class="kpi-delta ${tint}">${change(difference, write)}</span>` : ''}</div></div>`;
@@ -71,15 +72,17 @@ function tile(key, difference, write, moreIsBetter) {
  * Renders the three figures of an opened route beside their old values.
  *
  * @param {Deviations} deviations the deviations
+ * @param {string} mark what marks today's duration as an estimate, empty for a known one
  * @returns {KrtHtml} the tiles
  */
-export function comparedFigures({ profit, seconds, profitPerHour }) {
+export function comparedFigures({ profit, seconds, profitPerHour }, mark) {
     return krtHtml`<div class="route-figures">${tile('figure.profit', profit, money, true)}${tile(
         'figure.duration',
         seconds,
         duration,
         false,
-    )}${tile('figure.perHour', profitPerHour, rate, true)}</div>`;
+        mark,
+    )}${tile('figure.perHour', profitPerHour, rate, true, mark)}</div>`;
 }
 
 /**
@@ -134,6 +137,10 @@ export function deviationGroups(source) {
     }
     for (const { ship = 0, kinds = [], plannedScuBefore = 0, plannedScuNow } of ships) {
         for (const kind of kinds) {
+            if (kind === 'CHOSEN_LOADOUT_GONE') {
+                groups.hints.push(goneLoadoutText(source, ship));
+                continue;
+            }
             const scu =
                 typeof plannedScuNow === 'number' && plannedScuNow !== plannedScuBefore
                     ? ` (${decimal(plannedScuBefore)} → ${decimal(plannedScuNow)} SCU)`

@@ -21,7 +21,7 @@
 
 import { distance, duration } from '/js/traderoute/route-format.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
-import { driveEstimates, shipLabel } from '/js/traderoute/route-timeline.js';
+import { driveEstimates, goneLoadoutText, shipLabel } from '/js/traderoute/route-timeline.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
 
@@ -93,14 +93,7 @@ function goneLoadouts(source) {
     const { ships = [], result } = source.job;
     if (result?.deviations) return [];
     return ships.flatMap(({ loadout }, index) =>
-        loadout?.chosenGone
-            ? [
-                  routeText(
-                      `warn.loadoutGone.${loadout.loadoutId ? 'ACTIVE' : 'DEFAULT'}`,
-                      shipLabel(source, index),
-                  ),
-              ]
-            : [],
+        loadout?.chosenGone ? [goneLoadoutText(source, index)] : [],
     );
 }
 
@@ -108,19 +101,24 @@ function goneLoadouts(source) {
  * Names the slots on which a factory part counts instead of what the loadout sets.
  *
  * @param {TimelineSource} source what the route is drawn from
- * @returns {string} each slot with its ship and the reason, or an empty text without one
+ * @returns {string} each kind of slot with its ship, the reason and how often it occurs, or an empty
+ *     text without one
  */
 function standIns(source) {
-    return names(
-        (source.job.ships ?? []).flatMap(({ loadout }, index) =>
-            (loadout?.standIns ?? []).map(
-                ({ kind, reason }) =>
-                    `${shipLabel(source, index)}: ${routeText(`slot.${kind ?? 'FORMER'}`)} (${routeText(
-                        `standIn.${reason}`,
-                    )})`,
-            ),
-        ),
-    );
+    return (source.job.ships ?? [])
+        .flatMap(({ loadout }, index) => {
+            /** @type {Map<string, number>} */
+            const slots = new Map();
+            for (const { kind, reason } of loadout?.standIns ?? []) {
+                const slot = `${routeText(`slot.${kind ?? 'FORMER'}`)} (${routeText(`standIn.${reason}`)})`;
+                slots.set(slot, (slots.get(slot) ?? 0) + 1);
+            }
+            return [...slots].map(
+                ([slot, times]) =>
+                    `${shipLabel(source, index)}: ${times > 1 ? `${times}× ` : ''}${slot}`,
+            );
+        })
+        .join(', ');
 }
 
 /**

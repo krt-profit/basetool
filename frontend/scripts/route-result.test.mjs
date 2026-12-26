@@ -140,13 +140,32 @@ test('a chosen loadout that is gone names the ship and what counts instead', () 
     assert.deepEqual(warned(plain(), flying({})), []);
 });
 
-test('an opened route says once that a chosen loadout is gone', () => {
-    const extra = {
-        ...flying({ chosenGone: true }),
-        result: { deviations: { ships: [{ ship: 0, kinds: ['CHOSEN_LOADOUT_GONE'] }] } },
+test('an opened route says once, among its deviations, what counts for a loadout that is gone', () => {
+    const shown = plain();
+    const hints = (loadout) => {
+        const extra = {
+            ...flying({ chosenGone: true, ...loadout }),
+            result: {
+                deviations: {
+                    ships: [
+                        {
+                            ship: 0,
+                            kinds: ['CHOSEN_LOADOUT_GONE', 'LOADOUT_CHANGED'],
+                            plannedScuBefore: 100,
+                            plannedScuNow: 46,
+                        },
+                    ],
+                },
+            },
+        };
+        assert.deepEqual(kinds(shown, extra), []);
+        return deviationGroups({ route: shown, job: job([shown], extra), choices }).hints;
     };
 
-    assert.deepEqual(kinds(plain(), extra), []);
+    const [gone, changed] = hints({});
+    assert.equal(gone, 'warn.loadoutGone.ACTIVE<Rosi (Hull C)|{1}>');
+    assert.match(changed, /shipDeviation\.LOADOUT_CHANGED.* \(100 → 46 SCU\)/);
+    assert.equal(hints({ loadoutId: null })[0], 'warn.loadoutGone.DEFAULT<Rosi (Hull C)|{1}>');
 });
 
 test('a factory part standing in names its ship, its slot and the reason', () => {
@@ -162,6 +181,52 @@ test('a factory part standing in names its ship, its slot and the reason', () =>
     assert.match(text, /Rosi \(Hull C\): slot\.MODULE.*standIn\.PART_RETIRED/);
     assert.match(text, /Rosi \(Hull C\): slot\.FORMER.*standIn\.PART_DOES_NOT_FIT/);
     assert.deepEqual(others, []);
+});
+
+test('two slots of a kind with the same reason are counted', () => {
+    const bay = (slot) => ({ slot, kind: 'MODULE', reason: 'PART_RETIRED' });
+    const [{ text }] = warned(plain(), flying({ standIns: [bay('left'), bay('right')] }));
+
+    assert.match(text, /Rosi \(Hull C\): 2× slot\.MODULE.*standIn\.PART_RETIRED/);
+    assert.equal(text.match(/slot\.MODULE/g).length, 1);
+});
+
+test('an estimated drive explains the duration once for a whole convoy', () => {
+    const { ships } = flying({}, { drive: { estimates: ['SUBSTITUTE_VALUES'] } });
+    const convoy = { ships: [...ships, ...ships] };
+    const [{ kind, text }] = warned(plain(), convoy);
+    const shown = route(plain().stops, { legs: [leg()] });
+    const drawn = { route: shown, job: job([shown], convoy), choices, ratings: NO_RATINGS };
+
+    assert.equal(kind, 'estimated');
+    assert.match(text, /warn\.estimated.*estimate\.SUBSTITUTE_VALUES/);
+    assert.equal(String(timeline(drawn)).match(/estimate\.SUBSTITUTE_VALUES/g).length, 1);
+});
+
+test('every place that shows an estimated duration marks it', () => {
+    const shown = plain();
+    const ships = flying({}, { drive: { estimates: ['SUBSTITUTE_VALUES'] } });
+    const figure = (now) => ({ before: 100, now, difference: 0, percent: 0 });
+    const deviations = { profit: figure(1), seconds: figure(900), profitPerHour: figure(4) };
+    const compared = (extra) => {
+        const source = {
+            route: shown,
+            job: job([shown], { ...extra, result: { routes: [shown], deviations } }),
+            choices,
+            ratings: NO_RATINGS,
+        };
+        return String(routeCard(source, [])).split('route-deviations')[0].split('</h3>')[1];
+    };
+    const tabs = (extra) =>
+        String(routeTabs([shown, shown], 0, [], false, job([shown, shown], extra)));
+
+    assert.match(compared(ships), /≈ 15 min/);
+    assert.match(compared(ships), /≈ 4 aUEC/);
+    assert.doesNotMatch(compared(flying({})), /≈/);
+    assert.equal(tabs(ships).match(/≈ 15 min/g).length, 2);
+    assert.doesNotMatch(tabs(flying({})), /≈/);
+    const second = String(routeTabs([shown, { ...shown, estimated: true }], 0));
+    assert.equal(second.match(/≈ 15 min/g).length, 1);
 });
 
 test('a hold nobody can read names its ship', () => {
