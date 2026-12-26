@@ -95,6 +95,7 @@ public class RouteChoices {
         properties.limits().search(),
         RouteRequestLimits.SHORT_SEARCH_STOPS,
         properties.limits().route(),
+        RouteRequestLimits.MAX_TIME_LIMIT_MINUTES,
         RouteRequestLimits.MAX_SHIPS,
         SavedRouteService.MAX_PER_MEMBER,
         properties.edit().historySteps(),

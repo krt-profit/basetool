@@ -119960,6 +119960,10 @@
           "shortSearchStops" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "timeLimitMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

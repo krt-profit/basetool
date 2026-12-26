@@ -83,6 +83,7 @@ class RouteChoicesTest {
                 8,
                 5,
                 10,
+                100_000,
                 10,
                 50,
                 50,

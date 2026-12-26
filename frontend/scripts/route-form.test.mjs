@@ -146,6 +146,12 @@ test('the stop counts end at the limit of a search', async () => {
     assert.deepEqual(await offered(3), ['2', '3']);
 });
 
+test('the time limit ends where a request may not name a longer one', async () => {
+    const page = await formWith({ ships: [TYPE] });
+
+    assert.equal(page.document.getElementById('route-time-limit').getAttribute('max'), '100000');
+});
+
 test('the limits on ratings are those a request may name', async () => {
     const page = await formWith({ ships: [TYPE] });
     const means = ['', '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5'];
