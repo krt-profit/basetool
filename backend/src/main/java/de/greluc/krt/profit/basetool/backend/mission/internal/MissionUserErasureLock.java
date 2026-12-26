@@ -21,10 +21,9 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserErasureParticipant;
+import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureLock;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -36,38 +35,26 @@ import org.springframework.transaction.annotation.Transactional;
  * them over in a later phase.
  */
 @Component
-@RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
-public class MissionUserErasureLock implements PreparedUserErasureParticipant {
+public class MissionUserErasureLock extends UserErasureLock
+    implements PreparedUserErasureParticipant {
 
   static final int POSITION = 5;
 
   private final MissionRepository missions;
 
-  @Override
-  public @NotNull Phase phase() {
-    return Phase.DELETE;
-  }
-
-  @Override
-  public int position() {
-    return POSITION;
+  /**
+   * Places the locks in the deletion's order.
+   *
+   * @param missions the repository locking the missions
+   */
+  MissionUserErasureLock(@NotNull MissionRepository missions) {
+    super(POSITION);
+    this.missions = missions;
   }
 
   @Override
   public void prepareErasure(@NotNull UUID userId) {
     missions.lockAllLedBy(List.of(userId));
-  }
-
-  /**
-   * Deletes nothing.
-   *
-   * @param userId unused
-   * @param fallbackAdminId unused
-   * @return no counts
-   */
-  @Override
-  public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
-    return Map.of();
   }
 }

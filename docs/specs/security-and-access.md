@@ -3894,11 +3894,18 @@ the flight first and reference the account afterwards. They lock the accounts' r
 flights, in the order of a write that stores a flight's route in a saved or unit route: the stored
 route first, the flight after it, and never the other way round (`FlightAccountLocksTest`).
 
-**The order of locks is mission, routes, flights, accounts**, each kind by its ids. A write to a
-mission holds the mission's row and ends or changes its routes and flights afterwards. So the merge
-(`MissionUserReassignment`) and the account deletion (`MissionUserErasureLock`, first of the `DELETE`
-phase) lock the missions the member owns or leads before the routes, and the deletion of a mission
-locks it with its sub-missions first (`MissionEndLocksTest`).
+**The order of locks is Profit hierarchy, loaner locks, missions, job orders, routes, flights,
+accounts**: first the shared and advisory locks a write takes at its start, then the rows, each kind
+by its ids. The job orders' lock is an advisory one on the account; it stands where their rows
+stand. The merge and the account deletion take their locks in this order, the deletion through one
+`UserErasureLock` per module at the head of its `DELETE` phase (`HangarUserErasureLock`,
+`MissionUserErasureLock`, `JobOrderUserErasureLock`; `UserErasureOrderTest`), so a merge and a
+deletion of the same account queue on its loaner lock and never wait for each other in a circle.
+
+A write to a mission holds the mission's row and ends or changes its routes and flights afterwards.
+So the merge (`MissionUserReassignment`) and the account deletion lock the missions the member owns
+or leads before the routes, and the deletion of a mission locks it with its sub-missions first
+(`MissionEndLocksTest`).
 
 #### Amendment (ADR-0298)
 

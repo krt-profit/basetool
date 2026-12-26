@@ -163,8 +163,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   then the per-member loaner locks (`LNRM`), in ascending key order, the member's id hashed into
   the key. A member-side write takes both at its start, so a ship added or retyped while a concept
   mark is set reads the mark as the trigger commits it; the account erasure and the account merge
-  take them before the account rows (`PreparedUserErasureParticipant`,
-  `PreparedUserReassignmentParticipant`). It waits for the grants lock at most 1.5 s, under a
+  take them before any row, the missions' and the accounts' included (`HangarUserErasureLock`,
+  `HangarUserReassignment`; REQ-SEC-046). It waits for the grants lock at most 1.5 s, under a
   transaction-local `lock_timeout` it then puts back (`LoanerLocks`), and is otherwise refused with
   `409 HANGAR_LOANERS_BUSY`: nothing is written, the page shows „Der Katalog wird gerade
   aktualisiert …" after an in-place write and, as `error.hangar.loanersBusy`, in the form

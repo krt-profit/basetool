@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
@@ -155,6 +156,16 @@ class MissionEndLocksTest {
   }
 
   @Test
+  void anAccountIsDeletedBesideItsMerge() {
+    MemberFlight flight = tickedByTheOwner();
+    jdbc.update("UPDATE app_user SET in_keycloak = false WHERE id = ?", world.pilot.memberId());
+
+    assertThat(together(flight.id(), deletingTheAccount(), merging()))
+        .containsExactly(DONE, NotFoundException.class.getSimpleName());
+    assertThat(owner()).isNotNull().isNotEqualTo(world.pilot.memberId());
+  }
+
+  @Test
   void aMissionIsDeletedBesideTheMergeOfItsOwner() {
     MemberFlight flight = tickedByTheOwner();
 
@@ -180,8 +191,12 @@ class MissionEndLocksTest {
   @NotNull
   private Callable<String> merging() {
     return () -> {
-      merges.merge(world.pilot.memberId(), surviving, admin);
-      return DONE;
+      try {
+        merges.merge(world.pilot.memberId(), surviving, admin);
+        return DONE;
+      } catch (NotFoundException refusal) {
+        return refusal.getClass().getSimpleName();
+      }
     };
   }
 

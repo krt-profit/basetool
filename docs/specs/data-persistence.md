@@ -592,8 +592,9 @@ inside its one transaction — by phase (`DELETE`, then `REASSIGN`, then `UNLINK
 position within the phase — clears the member's approval trail, registers the account in the
 erasure register (REQ-DATA-048), writes the deletion's audit rows from the counts the participants
 return and removes the account row. Each module that holds
-member data owns its participant: `MissionUserErasureLock` only locks the member's missions before
-their routes and flights (REQ-SEC-046); `MaterialExchangeOfferErasure`, `InventoryUserErasure`,
+member data owns its participant: `HangarUserErasureLock`, `MissionUserErasureLock` and
+`JobOrderUserErasureLock` erase nothing and only take their locks, in that order, before the locks
+on routes and flights (REQ-SEC-046); `MaterialExchangeOfferErasure`, `InventoryUserErasure`,
 `HangarUserErasure`, `PersonalInventoryErasureService`, `PersonalBlueprintUserErasure`
 and `NotificationUserErasure` purge; `TradeRouteUserErasure` records how many saved and shared routes go with the account and `LoadoutUserErasure`
 how many loadouts go with the

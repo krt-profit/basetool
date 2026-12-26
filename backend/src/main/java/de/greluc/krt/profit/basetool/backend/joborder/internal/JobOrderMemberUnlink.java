@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
-import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserErasureParticipant;
+import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -36,14 +36,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
-public class JobOrderMemberUnlink implements PreparedUserErasureParticipant {
+public class JobOrderMemberUnlink implements UserErasureParticipant {
 
   static final int POSITION = 20;
 
   private final JobOrderRepository jobOrderRepository;
   private final MaterialClaimRepository materialClaimRepository;
   private final JobOrderMoneyPrivacy moneyPrivacy;
-  private final JobOrderMoneyIdentityLock identityLock;
 
   @Override
   public @NotNull Phase phase() {
@@ -53,11 +52,6 @@ public class JobOrderMemberUnlink implements PreparedUserErasureParticipant {
   @Override
   public int position() {
     return POSITION;
-  }
-
-  @Override
-  public void prepareErasure(@NotNull UUID userId) {
-    identityLock.lockAccounts(userId, null);
   }
 
   /**
