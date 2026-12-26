@@ -635,6 +635,14 @@ Keycloak SPI's `Brokered` record prints presence flags only, because the Keycloa
 `password` / `secret` / `token` / `apiKey`-named `String` or byte field must be on a reviewed list, and a listed class
 must declare its own, non-Lombok `toString()`.
 
+**A refused SQL statement keeps its values out of the log.** Hibernate logs what the driver says about
+a failed statement, and pgjdbc would add the statement with its bound values and PostgreSQL's
+`Detail:` line, whichever way the statement failed: a constraint, a deadlock, a lock timeout. The
+driver property `logServerErrorDetail: false` (`spring.datasource.hikari.data-source-properties`)
+switches both off for the serving pool, for Flyway inside the backend and for the one-shot migration
+step; the message still names the constraint and the error.
+**Enforced by:** `DatabaseErrorLogTest`, `DatabaseLockTimeoutConfigTest`.
+
 **A domain refusal explains itself with an allow-list, never with a payload.** The WARN line of a
 `DomainProblem` says which check refused and with which figures through `AppException.logExtra()`:
 a reason enum name and entity ids and numbers, named per exception, never free text, never the request
@@ -4950,7 +4958,7 @@ alerts never carry `source="P4K"`.
   (`LoanerLocks`, names in `HangarMetricNames`) times every member-side write's wait for the shared
   loaner-grants lock, a histogram from 1 ms to 2 s; `outcome="acquired"` when it got the lock,
   `outcome="refused"` when the 1.5 s bound ran out and the write answered `409 HANGAR_LOANERS_BUSY`;
-  both series are registered at zero at start, and the repair run's unbounded waits are not timed.
+  both series are registered at zero at start, and the repair run's waits are not timed.
   `LoanerWritesRefused` (`warning`) fires on more than 5 refusals within 15 minutes, a catalogue
   trigger holding the lock that long; panels 23 and 26 show the refusals and the p95 and maximum
   wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.

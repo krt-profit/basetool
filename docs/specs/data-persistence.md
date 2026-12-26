@@ -793,7 +793,7 @@ generous so legitimate load-all reads and batch syncs never trip it; environment
 long batch queries raise it via the env override.
 
 **Every single wait for a lock ends as well.** Each connection of the serving backend's pool carries
-PostgreSQL's `lock_timeout` (`app.database.lock.timeout`, default **30 s**, overridable in
+PostgreSQL's `lock_timeout` (`app.database.lock.timeout`, default **25 s**, overridable in
 milliseconds via `APP_DB_LOCK_TIMEOUT_MS`; `DatabaseLockTimeoutConfig`). It bounds row, table and
 advisory locks alike, whatever sent the statement, so a write whose row another transaction holds
 gives its pool connection back instead of waiting as long as the holder runs. A request whose
@@ -806,6 +806,10 @@ longer.
 - **A transaction may set its own bound** with a transaction-local `lock_timeout` (the patch-change
   trigger 20 s, REQ-PATCH-005; a member write's wait for the loaner-grants lock 1.5 s,
   REQ-HANGAR-036); the general one is back when it ends.
+- **It is shorter than the query timeout**, so a lock wait inside a query ends as one and is
+  answered `409`; the query timeout still ends a query whose waits and own work together reach it.
+  A lock timeout that is not below the query timeout fails the startup, so an environment that
+  lowers `APP_DB_QUERY_TIMEOUT_MS` to 25 s or less lowers `APP_DB_LOCK_TIMEOUT_MS` as well.
 - **A timeout below one millisecond fails the startup**, because PostgreSQL reads `0` as no bound.
 - **Migrations are bound by neither timeout.** Flyway connects outside the serving pool, in the
   one-shot step (REQ-DATA-051) as in the backend itself, so a long migration is never killed and
@@ -821,6 +825,7 @@ longer.
   the `EntityManager` itself.
 - [x] A transaction's own `lock_timeout` holds until it ends; the general one applies again after it.
 - [x] Flyway's connections carry no lock timeout, and a timeout of zero is refused.
+- [x] The startup fails unless the lock timeout is below the query timeout.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
 timeout), `DatabaseLockTimeoutConfigTest` · **Code:**

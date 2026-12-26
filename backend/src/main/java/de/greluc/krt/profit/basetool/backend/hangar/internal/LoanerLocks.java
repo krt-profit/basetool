@@ -40,8 +40,9 @@ import org.springframework.stereotype.Component;
  * start; an edit of a loaner's location, fitted mark or unit takes neither.
  *
  * <p>A member's write waits for the grants lock at most {@link #GRANTS_WAIT_BOUND} and is then
- * refused with {@link LoanerGrantsBusyException}; the daily repair run waits as long as it takes.
- * Every bounded wait is timed in {@code basetool_loaner_grants_wait_seconds{outcome}}.
+ * refused with {@link LoanerGrantsBusyException}; the daily repair run waits up to the general lock
+ * timeout (REQ-DATA-009). A member's waits are timed in {@code
+ * basetool_loaner_grants_wait_seconds{outcome}}.
  *
  * <p>The member locks are taken in ascending key order. A key is the member's id hashed, so the
  * order is the same for every writer, whatever members it names, and no two writers deadlock.

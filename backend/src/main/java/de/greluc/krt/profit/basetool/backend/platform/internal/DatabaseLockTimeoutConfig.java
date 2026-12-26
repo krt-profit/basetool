@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
 import com.zaxxer.hikari.HikariDataSource;
+import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 /**
  * Bounds every lock wait of the serving backend's connections (REQ-DATA-009).
@@ -36,27 +38,51 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class DatabaseLockTimeoutConfig {
 
+  /** Hibernate's general query timeout in milliseconds; zero or less means none. */
+  private static final String QUERY_TIMEOUT =
+      "spring.jpa.properties.jakarta.persistence.query.timeout";
+
   /**
    * Registers a {@link BeanPostProcessor} that makes the serving pool set {@code lock_timeout} on
    * each connection it opens. Migrations connect outside this pool and wait without a bound.
    *
    * @param propertiesProvider lazy provider of the bound timeout, resolved only when the pool is
    *     initialized, so the binding post-processor has bound and validated it
+   * @param env environment that holds the query timeout the lock timeout must stay below
    * @return the registered post-processor
    */
   @NotNull
   @Bean
   public static BeanPostProcessor lockTimeoutBeanPostProcessor(
-      ObjectProvider<DatabaseLockProperties> propertiesProvider) {
+      ObjectProvider<DatabaseLockProperties> propertiesProvider, Environment env) {
     return new BeanPostProcessor() {
       @Override
       public Object postProcessBeforeInitialization(Object bean, String beanName) {
         if (bean instanceof HikariDataSource pool) {
-          pool.setConnectionInitSql(
-              "SET lock_timeout = " + propertiesProvider.getObject().timeout().toMillis());
+          Duration timeout = propertiesProvider.getObject().timeout();
+          requireBelowQueryTimeout(timeout, env.getProperty(QUERY_TIMEOUT, Long.class, 0L));
+          pool.setConnectionInitSql("SET lock_timeout = " + timeout.toMillis());
         }
         return bean;
       }
     };
+  }
+
+  /**
+   * Refuses a lock timeout that would let the query timeout end a lock wait first, which is then no
+   * longer recognisable as one.
+   *
+   * @param lockTimeout the lock timeout
+   * @param queryTimeoutMillis the query timeout in milliseconds; zero or less when there is none
+   * @throws IllegalStateException when the lock timeout is not below the query timeout
+   */
+  private static void requireBelowQueryTimeout(
+      @NotNull Duration lockTimeout, long queryTimeoutMillis) {
+    if (queryTimeoutMillis > 0 && lockTimeout.toMillis() >= queryTimeoutMillis) {
+      throw new IllegalStateException(
+          ("app.database.lock.timeout (APP_DB_LOCK_TIMEOUT_MS, %d ms) must be below the query"
+                  + " timeout (APP_DB_QUERY_TIMEOUT_MS, %d ms)")
+              .formatted(lockTimeout.toMillis(), queryTimeoutMillis));
+    }
   }
 }

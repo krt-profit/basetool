@@ -30,11 +30,11 @@ import org.springframework.validation.annotation.Validated;
  * How long a statement of the serving backend waits for a lock (prefix {@code app.database.lock},
  * fed by {@code APP_DB_LOCK_TIMEOUT_MS}; REQ-DATA-009).
  *
- * @param timeout the longest single wait for a lock, a plain number read as milliseconds; 30
+ * @param timeout the longest single wait for a lock, a plain number read as milliseconds; 25
  *     seconds when unset. Less than a millisecond fails the startup, since PostgreSQL reads zero as
  *     no bound
  */
 @Validated
 @ConfigurationProperties(prefix = "app.database.lock")
 public record DatabaseLockProperties(
-    @DefaultValue("PT30S") @NotNull @DurationMin(millis = 1) Duration timeout) {}
+    @DefaultValue("PT25S") @NotNull @DurationMin(millis = 1) Duration timeout) {}

@@ -48,12 +48,18 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -67,6 +73,7 @@ import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
  * <p>Shares its context with {@code QueryTimeoutConfigTest} through the same two properties.
  */
 @SpringBootTest
+@ExtendWith(OutputCaptureExtension.class)
 @TestPropertySource(
     properties = {
       "spring.jpa.properties.jakarta.persistence.query.timeout=3000",
@@ -76,6 +83,8 @@ class DatabaseLockTimeoutConfigTest {
 
   private static final String LOCK_NOT_AVAILABLE = "55P03";
   private static final String SHOW_LOCK_TIMEOUT = "SELECT current_setting('lock_timeout')";
+  private static final String QUERY_TIMEOUT =
+      "spring.jpa.properties.jakarta.persistence.query.timeout";
   private static final long ADVISORY_KEY = 0x4C4F_434B_5445_5354L;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
@@ -108,13 +117,17 @@ class DatabaseLockTimeoutConfigTest {
   }
 
   @Test
-  @DisplayName("the UPDATE of an explicit flush ends")
-  void aFlushEnds() throws Exception {
+  @DisplayName("the UPDATE of an explicit flush ends and its values reach no log")
+  void aFlushEnds(CapturedOutput output) throws Exception {
     endsAsPessimisticLock(() -> {
       rename();
       entityManager.flush();
       return true;
     });
+
+    assertThat(output)
+        .contains("canceling statement due to lock timeout")
+        .doesNotContain("Changed " + row);
   }
 
   @Test
@@ -185,10 +198,17 @@ class DatabaseLockTimeoutConfigTest {
   }
 
   @Test
-  @DisplayName("a migration's connections wait without a bound")
+  @DisplayName("a migration's connections keep the driver properties and wait without a bound")
   void aMigrationWaitsWithoutABound() throws Exception {
     DataSource migration = DatabaseMigrationConfig.ownConnections(pool);
 
+    assertThat(migration)
+        .isInstanceOfSatisfying(
+            DriverManagerDataSource.class,
+            connections ->
+                assertThat(connections.getConnectionProperties())
+                    .isNotEmpty()
+                    .isEqualTo(pool.getDataSourceProperties()));
     try (Connection connection = migration.getConnection()) {
       assertThat(lockTimeout(connection)).isEqualTo("0");
       assertThat(connection.getMetaData().getUserName()).isEqualTo(pool.getUsername());
@@ -196,10 +216,10 @@ class DatabaseLockTimeoutConfigTest {
   }
 
   @Test
-  @DisplayName("an unset timeout is 30 seconds")
-  void anUnsetTimeoutIsThirtySeconds() {
+  @DisplayName("an unset timeout is 25 seconds")
+  void anUnsetTimeoutIsTwentyFiveSeconds() {
     assertThat(BoundProperties.defaults(DatabaseLockProperties.class).timeout())
-        .isEqualTo(Duration.ofSeconds(30));
+        .isEqualTo(Duration.ofSeconds(25));
   }
 
   @Test
@@ -207,6 +227,33 @@ class DatabaseLockTimeoutConfigTest {
   void aTimeoutOfZeroIsRefused() {
     assertThat(validator.validate(new DatabaseLockProperties(Duration.ZERO))).hasSize(1);
     assertThat(validator.validate(new DatabaseLockProperties(Duration.ofMillis(1)))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("the startup fails unless the lock timeout is below the query timeout")
+  void theStartupFailsUnlessTheLockTimeoutIsBelowTheQueryTimeout() {
+    ApplicationContextRunner startup =
+        new ApplicationContextRunner()
+            .withUserConfiguration(DatabaseLockTimeoutConfig.class, BoundProperty.class)
+            .withBean(HikariDataSource.class, HikariDataSource::new)
+            .withPropertyValues("app.database.lock.timeout=2000");
+
+    startup
+        .withPropertyValues(QUERY_TIMEOUT + "=2000")
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessageContaining("APP_DB_LOCK_TIMEOUT_MS")
+                .hasMessageContaining("APP_DB_QUERY_TIMEOUT_MS"));
+    startup
+        .withPropertyValues(QUERY_TIMEOUT + "=2001")
+        .run(context ->
+            assertThat(context.getBean(HikariDataSource.class).getConnectionInitSql())
+                .isEqualTo("SET lock_timeout = 2000"));
+    startup
+        .withPropertyValues(QUERY_TIMEOUT + "=0")
+        .run(context -> assertThat(context).hasNotFailed());
   }
 
   private void rename() {
@@ -256,4 +303,8 @@ class DatabaseLockTimeoutConfigTest {
       return setting.getString(1);
     }
   }
+
+  /** Binds the lock timeout for the startup check alone. */
+  @EnableConfigurationProperties(DatabaseLockProperties.class)
+  static class BoundProperty {}
 }

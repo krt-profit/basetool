@@ -20,7 +20,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "Requests ended by a lock wait (backend)"
-              description: "In the last 15 minutes the backend answered a request 409 PESSIMISTIC_LOCK: a lock wait ran into the general lock timeout (30 s) or a shorter bound of its own, or PostgreSQL ended a deadlock. Nothing was saved and the user was asked to try again, so no 5xx shows it. The backend's WARN line 'Pessimistic locking conflict' names the route and the correlation id; look for a patch change, a catalogue import or another long transaction at that time."
+              description: "In the last 15 minutes the backend answered a request 409 PESSIMISTIC_LOCK: a lock wait ran into the general lock timeout (25 s) or a shorter bound of its own, or PostgreSQL ended a deadlock. The backend saved nothing; a web user has usually seen the page's timeout message before. The backend's WARN line 'Pessimistic locking conflict' names the route and the correlation id; look for a patch change, a catalogue import or another long transaction at that time."
       - eval_time: 40m
         alertname: BackendLockWaitsEnded
         exp_alerts: []
