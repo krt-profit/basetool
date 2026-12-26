@@ -169,6 +169,7 @@ function initStarmap() {
     });
     const addressBar = new AddressBar(({ object, tab }) => {
         const { search: query } = window.location;
+        message.clear();
         if (object === null) byItself(() => map.go(null));
         else target.seek(object, tab);
         extensions.arrive(query, true);

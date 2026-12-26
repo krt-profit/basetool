@@ -599,6 +599,19 @@ test('a late refusal of the route before does not close the next one', async () 
     assert.equal(page.element('starmap-message').markup, '');
 });
 
+test('a step of the history takes the message about the entry before with it', async () => {
+    const page = await openRoute({
+        address: `?savedRoute=${TWO}`,
+        readRoute: (url) => (url.endsWith(TWO) ? stored() : refused(404, 'NOT_FOUND')),
+    });
+    page.window.history.pushState(null, '', `/starmap?unitRoute=${ONE}`);
+    page.window.history.pushState(null, '', `/starmap?savedRoute=${TWO}`);
+    await page.back();
+    assert.match(page.element('starmap-message').markup, /map\.notFound/);
+    await page.forward();
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.equal(page.element('starmap-message').markup, '');
+});
 test('a late answer of a left route keeps the measurement and joins no room', async () => {
     const { waiting, read } = answering();
     const page = await openRoute({ address: '', readRoute: read });
