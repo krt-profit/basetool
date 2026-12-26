@@ -50,8 +50,8 @@ final class P4kStoredRows {
       "^(p4k_import.*|p4k_review.*|p4k_correction.*|.*_loadout_digest"
           + "|external_sync_report|.*audit.*|flyway.*|spring_session.*)$";
 
-  /** The columns that say how often and by whom a row was written. */
-  private static final String WRITTEN = "^(version|.*origin.*)$";
+  /** The columns that say when, how often and by whom a row was written. */
+  private static final String WRITTEN = "^(version|created_at|updated_at|.*origin.*)$";
 
   /** What the name of a column that holds a time ends with. */
   private static final String TIME = "_at";

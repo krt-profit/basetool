@@ -226,15 +226,33 @@ final class P4kFaultPlan {
     Map<String, List<Case>> alike =
         cases.stream()
             .collect(Collectors.groupingBy(Case::mark, LinkedHashMap::new, Collectors.toList()));
-    List<List<Case>> choices =
-        alike.values().stream()
-            .map(same -> stored(same, unstored))
+    return bundles(
+        alike.values().stream().map(same -> stored(same, unstored)).toList(), new P4kFaultDoubts());
+  }
+
+  /**
+   * Puts the faults an import left open together again, each apart from those it was taken for.
+   *
+   * @param doubts the faults, which are no longer open then
+   * @return the faults of each import that has to try some
+   */
+  @NotNull
+  static List<List<Case>> bundles(@NotNull P4kFaultDoubts doubts) {
+    return bundles(doubts.takeOpen().stream().map(List::of).toList(), doubts);
+  }
+
+  @NotNull
+  private static List<List<Case>> bundles(
+      @NotNull List<List<Case>> alike, @NotNull P4kFaultDoubts doubts) {
+    List<List<P4kFaultBundle.Candidate>> choices =
+        alike.stream()
+            .map(same -> same.stream().map(P4kFaultBundle.Candidate::of).toList())
             .sorted(Comparator.comparingInt(List::size))
             .toList();
     List<P4kFaultBundle> bundles = new ArrayList<>();
-    for (List<Case> choice : choices) {
+    for (List<P4kFaultBundle.Candidate> choice : choices) {
       if (bundles.stream().noneMatch(bundle -> bundle.addOneOf(choice))) {
-        bundles.add(new P4kFaultBundle(choice.getFirst()));
+        bundles.add(new P4kFaultBundle(choice.getFirst(), doubts));
       }
     }
     return bundles.stream().map(P4kFaultBundle::cases).toList();

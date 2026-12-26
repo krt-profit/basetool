@@ -28,8 +28,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellSpecimen.Cell;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellSpecimen.Fault;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
 import jakarta.persistence.EntityManager;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
@@ -46,7 +48,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,8 +61,9 @@ import tools.jackson.databind.node.ObjectNode;
  * (REQ-P4K-092): each stored value stays, or is the one a correction gives it, and a correction
  * whose value is not stored has opened its case. One export holds a corrected copy of {@link
  * P4kCellSpecimen} per cell of the datasets a correction reaches; of the cells the reader makes the
- * same item of, one. Items without a correction are the matter of {@link
- * P4kGeneratedFaultImportTest}.
+ * same item of, one. A cell that joins a row to its record leaves a part of the catalogue
+ * incomplete, of which a run removes nothing, so these cells have an export of their own. Items
+ * without a correction are the matter of {@link P4kGeneratedFaultImportTest}.
  */
 @SpringBootTest
 @Transactional
@@ -142,6 +146,15 @@ class P4kUnreadableCellImportTest {
       @NotNull List<Correction> corrections) {}
 
   /**
+   * What the reader makes of a copy.
+   *
+   * @param item the item, empty when it does not know it
+   * @param completeness which parts of the catalogue list every record
+   */
+  private record Reading(
+      @NotNull Optional<P4kItemDto> item, @NotNull Map<String, P4kKindCompleteness> completeness) {}
+
+  /**
    * A stored value of an item.
    *
    * @param table the table
@@ -153,13 +166,17 @@ class P4kUnreadableCellImportTest {
   /**
    * Applies the readable export, the one with a cell broken in each copy twice, and the readable
    * one with the corrections again; the last tells what each correction may change.
+   *
+   * @param joining whether the cells are those that join a row to its record
    */
-  @Test
-  void anUnreadableCellOfACorrectedItem_losesAndMovesNoStoredValue() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void anUnreadableCellOfACorrectedItem_losesAndMovesNoStoredValue(boolean joining) {
     P4kCellSpecimen specimen = new P4kCellSpecimen();
-    final List<Copy> copies = copies(readDifferently(specimen));
+    final List<Copy> copies = copies(readDifferently(specimen, joining));
     final byte[] readable = export(specimen, copies, false);
     final byte[] broken = export(specimen, copies, true);
+    assertThat(completeness(broken).equals(completeness(readable))).isNotEqualTo(joining);
     P4kImportRuns runs = new P4kImportRuns(service, jobRepository);
     runs.apply(readable, false, true);
     final Map<UUID, Map<Place, String>> before = snapshot();
@@ -313,30 +330,50 @@ class P4kUnreadableCellImportTest {
                 + corrected.get(place));
   }
 
-  /** The cells near the corrections, one for each item the reader makes of them. */
+  /**
+   * Lists the cells near the corrections, one for each item the reader makes of them.
+   *
+   * @param specimen the specimen
+   * @param joining whether to list the cells that leave a part of the catalogue incomplete
+   * @return the cells
+   */
   @NotNull
-  private static List<Cell> readDifferently(@NotNull P4kCellSpecimen specimen) {
+  private static List<Cell> readDifferently(@NotNull P4kCellSpecimen specimen, boolean joining) {
     UUID guid = UUID.randomUUID();
+    Reading readable = read(specimen, guid, List.of());
     Map<Optional<P4kItemDto>, Cell> cells = new LinkedHashMap<>();
-    specimen.cells(Fault.UNREADABLE).stream()
-        .filter(Cell::isNearCorrections)
-        .forEach(cell -> cells.putIfAbsent(read(specimen, guid, List.of(cell)), cell));
-    cells.remove(read(specimen, guid, List.of()));
+    for (Cell cell : specimen.cells(Fault.UNREADABLE)) {
+      if (cell.isNearCorrections()) {
+        Reading unread = read(specimen, guid, List.of(cell));
+        if (unread.completeness().equals(readable.completeness()) != joining) {
+          cells.putIfAbsent(unread.item(), cell);
+        }
+      }
+    }
+    cells.remove(readable.item());
     return List.copyOf(cells.values());
   }
 
-  /** What the reader makes of a copy with some unreadable cells, empty when it does not know it. */
+  /** What the reader makes of a copy with some unreadable cells. */
   @NotNull
-  private static Optional<P4kItemDto> read(
+  private static Reading read(
       @NotNull P4kCellSpecimen specimen, @NotNull UUID guid, @NotNull List<Cell> unread) {
     ObjectNode root = P4kTestCatalogues.tree();
     specimen.addTo(root, guid, P4kCellSpecimen.FIRST_RECORD, unread);
-    return P4kTestCatalogues.reader()
-        .read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE)
-        .items()
-        .stream()
-        .filter(item -> guid.toString().equals(item.guid()))
-        .findFirst();
+    P4kCatalogue catalogue = read(P4kTestCatalogues.bytes(root));
+    return new Reading(
+        catalogue.items().stream().filter(item -> guid.toString().equals(item.guid())).findFirst(),
+        catalogue.head().completeness());
+  }
+
+  @NotNull
+  private static P4kCatalogue read(byte @NotNull [] export) {
+    return P4kTestCatalogues.reader().read(new ByteArrayInputStream(export), Long.MAX_VALUE);
+  }
+
+  @NotNull
+  private static Map<String, P4kKindCompleteness> completeness(byte @NotNull [] export) {
+    return read(export).head().completeness();
   }
 
   /**
