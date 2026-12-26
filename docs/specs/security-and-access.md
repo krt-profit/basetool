@@ -3818,11 +3818,13 @@ notice, so a merge never deadlocks against a writer of either account
 columns and conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
-foreign key into `app_user` out of the live schema, adds the member references kept without a foreign
-key (the audit targets, the alias author, the payout key), and fails the build unless each appears in exactly one of the two classifications — the
+foreign key into `app_user` out of the live schema, adds every `uuid` column without a foreign key
+whose name ends in `_by`, `_user_id` or `_member_id` and the four references kept as text (three
+authors in the catalogue and the blueprints, the payout key), and fails the build unless each appears in exactly one of the two classifications — the
 union of the participants' declarations — and unless every declared column still exists. A new
 user-referencing column cannot be forgotten here; it can only be classified, by someone who had to
-decide which side it belongs on.
+decide which side it belongs on. The sweep cannot tell a member id kept as text, or in a `uuid[]`,
+from other values: such a column is added to the test's list by hand.
 
 **Conflicts are deduplicated where they are duplicates and refused where they are not.** Some
 moved tables carry a unique constraint over the user column, so one member may legitimately hold a
@@ -3845,12 +3847,22 @@ source's participation is dropped, `SharedMissionReassignment` moves
 - **every finance entry** to the surviving participation, so the mission's sums stay the same;
 - **the crew place** with its jobs, when the survivor has none in that mission; otherwise the
   survivor keeps its own and the source's is dropped;
-- **check-in and check-out**, when the survivor has no check-in; otherwise the survivor's stay.
+- **check-in and check-out**, by the rule below;
+- **the planned job**, with the mission lead when the source held it, and **the comment**, each when
+  the survivor has none; otherwise the survivor keeps its own.
 
-The survivor keeps its own payout choice, org units, job wishes, planned job and comment. The
-audit row names the entries, crew places and attendances moved and the crew places dropped.
+Two attendances become one. When only the source checked in, the survivor takes over check-in,
+check-out and the payout choice made for them. When both did and the two windows overlap or touch,
+the survivor gets the earliest check-in and the latest check-out. With a gap between them the longer
+window stays, at equal length the survivor's. A window without a check-out counts as running until
+now for this comparison only, and stays open when it stays or is joined. A survivor with an attendance
+of its own keeps its own payout choice in every case.
+
+The survivor keeps its own org units and job wishes. The audit row names what was moved and what was
+dropped per kind, and the attendances joined as `mission_participant.start_time.joined`.
 `UserAccountMergeCoverageTest` reads every table that hangs on a row the merge can drop out of the
-live schema and fails until each has a decision.
+live schema and fails until each has a decision, including the tables the merge deletes from by a rule
+of its own (`mission_crew`, and `ship` for duplicate loaners).
 
 **The payout mark follows the member, and a settled operation never joins two payouts.**
 `operation_payout_status.participant_key` holds the member's id as text; it moves to the survivor, so
@@ -3858,9 +3870,16 @@ a member who was paid stays paid. In an operation without a paid mark the source
 dropped. While an operation has a paid mark, its amounts are frozen (REQ-MISSION-034, ADR-0375). The
 merge returns `409` with the operation's name, before anything moves, when it would join two payout
 rows there: both accounts take part in the operation (in the same or in different missions) or hold a
-mark in it, or one does and the other advanced refining costs in it. The way out is the existing
-reversal: withdraw the paid marks, merge, mark the payouts again. The merge takes the payout lock of
-every operation concerned before it locks the account rows.
+mark in it, or one does and the other advanced refining costs in it. The refusal does not ask
+whether an amount would change. The way out is the existing reversal: withdraw every paid mark of the
+operation, merge, mark the payouts again. The text is localized
+(`error.account_merge.settled_operation`). The merge takes the payout lock of every operation
+concerned before it locks the account rows, and collects them again until no further one turns up.
+
+**A donation chosen on either account applies to the whole operation afterwards.** The payout has one
+row per member, and one participation with `DONATE` makes that row a donation. In an open operation
+in which the accounts took part in different missions, the merge can turn a payout into a donation
+this way.
 
 **What it deliberately does not do.** It does not approve the registration — repairing the data must
 not imply admitting the member — and it does not delete the emptied source row, which is the
@@ -3877,8 +3896,12 @@ user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DAT
 - [x] Two bank ledgers refuse the merge; an account cannot be merged into itself.
 - [x] Two accounts in one mission: its income and expense sums are the same before and after, every
   entry is on the survivor's participation, and a crew place of either account blocks nothing.
+- [x] Two attendances in one mission become one: joined when they overlap or touch, the longer one
+  with a gap; an attendance taken over brings its payout choice.
+- [x] A mission led by the source keeps its lead when the survivor has no planned job of its own.
 - [x] A paid mark follows the member; a settled operation both accounts have a part in refuses the
-  merge and names the operation, and nothing has moved.
+  merge and names the operation in the caller's language, and nothing has moved. With the paid marks
+  withdrawn the merge runs and the payout can be marked again.
 - [x] Every column referencing a member is classified, and no classification names a column that no
   longer exists.
 - [x] One `USER_MERGED` audit event names both ids and the per-table counts, never the callsign.

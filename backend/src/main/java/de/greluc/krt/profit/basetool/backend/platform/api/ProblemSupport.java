@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -138,18 +139,26 @@ public abstract class ProblemSupport {
    *   <li>Otherwise: {@code message} verbatim.
    * </ol>
    *
-   * <p>A sentinel default distinguishes a missing key from a translation equal to the input.
+   * <p>A sentinel default distinguishes a missing key from a translation equal to the input. A
+   * translation is read as a {@link java.text.MessageFormat} pattern only when there are arguments.
    *
    * @param message the exception message, possibly a message key
+   * @param arguments the values of the translation's placeholders, empty for none
    * @param fallbackKey the key of the text used when the message is blank
    * @return the detail text
    */
-  protected String resolveDetail(@Nullable String message, @NotNull String fallbackKey) {
+  protected String resolveDetail(
+      @Nullable String message, @NotNull List<String> arguments, @NotNull String fallbackKey) {
     if (message == null || message.isBlank()) {
       return tr(fallbackKey);
     }
     Locale locale = LocaleContextHolder.getLocale();
-    String resolved = messageSource.getMessage(message, null, MESSAGE_NOT_FOUND_SENTINEL, locale);
+    String resolved =
+        messageSource.getMessage(
+            message,
+            arguments.isEmpty() ? null : arguments.toArray(),
+            MESSAGE_NOT_FOUND_SENTINEL,
+            locale);
     return resolved == null || MESSAGE_NOT_FOUND_SENTINEL.equals(resolved) ? message : resolved;
   }
 

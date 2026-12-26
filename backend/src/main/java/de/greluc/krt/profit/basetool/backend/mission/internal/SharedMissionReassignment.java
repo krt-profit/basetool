@@ -21,9 +21,9 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserReassignmentParticipant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -42,7 +42,11 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
 
   static final int POSITION = MissionUserReassignment.POSITION - 5;
 
+  /** The audit label of an attendance taken over or dropped. */
+  private static final String ATTENDANCE = "mission_participant.start_time";
+
   private final SharedMissionParticipationRepository participations;
+  private final SharedMissionAttendanceRepository attendances;
 
   @Override
   public int position() {
@@ -63,8 +67,8 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
   public void assertMergeable(@NotNull UUID source, @NotNull UUID target) {}
 
   /**
-   * Moves the finance entries, the crew places and the attendance of the shared missions. Where
-   * both participations hold a crew place or an attendance, the target's stays.
+   * Moves the finance entries and the crew places of the shared missions, makes one attendance of
+   * two, and fills the planned job and the comment the kept participation has not.
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -72,16 +76,52 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
    */
   @Override
   public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
-    final int entries = participations.moveFinanceEntries(source, target);
-    final int crewPlaces = participations.moveCrewPlaces(source, target);
+    List<Moved> moved = new ArrayList<>();
+    moved.add(
+        new Moved(
+            "mission_finance_entry.mission_participant_id",
+            participations.moveFinanceEntries(source, target)));
+    moved.add(moveCrewPlaces(source, target));
+    moved.addAll(uniteAttendances(source, target));
+    moved.add(carryPlannedJobs(source, target));
+    moved.add(carryComments(source, target));
+    return moved.stream().filter(entry -> entry.rows() + entry.dropped() > 0).toList();
+  }
+
+  private @NotNull Moved moveCrewPlaces(@NotNull UUID source, @NotNull UUID target) {
+    int moved = participations.moveCrewPlaces(source, target);
     participations.dropJobsOfRemainingCrewPlaces(source, target);
-    final int droppedCrewPlaces = participations.dropRemainingCrewPlaces(source, target);
-    final int attendances = participations.carryAttendance(source, target);
-    return Stream.of(
-            new Moved("mission_finance_entry.mission_participant_id", entries),
-            new Moved("mission_crew.mission_participant_id", crewPlaces, droppedCrewPlaces),
-            new Moved("mission_participant.start_time", attendances))
-        .filter(moved -> moved.rows() + moved.dropped() > 0)
-        .toList();
+    int dropped = participations.dropRemainingCrewPlaces(source, target);
+    return new Moved("mission_crew.mission_participant_id", moved, dropped);
+  }
+
+  /**
+   * Leaves one attendance per shared mission. The order matters: a statement must not meet a window
+   * an earlier one already copied from the emptied participation.
+   */
+  private @NotNull List<Moved> uniteAttendances(@NotNull UUID source, @NotNull UUID target) {
+    int joined = attendances.joinAttendances(source, target);
+    int apart = attendances.countAttendancesApart(source, target);
+    int longer = attendances.takeLongerAttendances(source, target);
+    int carried = attendances.carryAttendances(source, target);
+    return List.of(
+        new Moved(ATTENDANCE, longer + carried, apart), new Moved(ATTENDANCE + ".joined", joined));
+  }
+
+  private @NotNull Moved carryPlannedJobs(@NotNull UUID source, @NotNull UUID target) {
+    List<UUID> leading = participations.findKeptTakingTheLead(source, target);
+    int dropped = participations.countPlannedJobsOnBoth(source, target);
+    int moved = participations.carryPlannedJobs(source, target);
+    if (!leading.isEmpty()) {
+      participations.clearLead(source, leading);
+      participations.giveLead(leading);
+    }
+    return new Moved("mission_participant.planned_task_job_type_id", moved, dropped);
+  }
+
+  private @NotNull Moved carryComments(@NotNull UUID source, @NotNull UUID target) {
+    int dropped = participations.countCommentsOnBoth(source, target);
+    int moved = participations.carryComments(source, target);
+    return new Moved("mission_participant.comment", moved, dropped);
   }
 }

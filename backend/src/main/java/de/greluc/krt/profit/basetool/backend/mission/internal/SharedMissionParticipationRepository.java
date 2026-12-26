@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -122,27 +124,135 @@ public interface SharedMissionParticipationRepository extends Repository<Mission
   int dropRemainingCrewPlaces(@Param("source") UUID source, @Param("target") UUID target);
 
   /**
-   * Copies check-in and check-out to the kept participation where that one has no check-in.
+   * Finds the kept participations that take over the mission lead with the planned job.
    *
    * @param source the account being emptied
    * @param target the account being kept
-   * @return the participations that took over an attendance
+   * @return the ids of the kept participations
+   */
+  @Query(
+      value =
+          "SELECT kept.id "
+              + SHARED_PARTICIPATIONS
+              + " AND emptied.is_mission_lead_participant"
+              + " AND kept.planned_task_job_type_id IS NULL",
+      nativeQuery = true)
+  List<UUID> findKeptTakingTheLead(@Param("source") UUID source, @Param("target") UUID target);
+
+  /**
+   * Takes the mission lead off the emptied account in the missions of the given participations; a
+   * mission holds one lead at a time.
+   *
+   * @param source the account being emptied
+   * @param kept the participations that take the lead over
+   * @return the participations changed
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          UPDATE mission_participant emptied
+          SET is_mission_lead_participant = FALSE, version = emptied.version + 1
+          FROM mission_participant kept
+          WHERE emptied.user_id = :source
+            AND kept.id IN (:kept)
+            AND kept.mission_id = emptied.mission_id
+          """,
+      nativeQuery = true)
+  int clearLead(@Param("source") UUID source, @Param("kept") Collection<UUID> kept);
+
+  /**
+   * Makes the given participations the lead of their missions.
+   *
+   * @param kept the participations that take the lead over
+   * @return the participations changed
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          UPDATE mission_participant
+          SET is_mission_lead_participant = TRUE, version = version + 1
+          WHERE id IN (:kept)
+          """,
+      nativeQuery = true)
+  int giveLead(@Param("kept") Collection<UUID> kept);
+
+  /**
+   * Counts the shared missions in which both participations have a planned job.
+   *
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @return the planned jobs of the emptied account that give way
+   */
+  @Query(
+      value =
+          "SELECT COUNT(*) "
+              + SHARED_PARTICIPATIONS
+              + " AND emptied.planned_task_job_type_id IS NOT NULL"
+              + " AND kept.planned_task_job_type_id IS NOT NULL",
+      nativeQuery = true)
+  int countPlannedJobsOnBoth(@Param("source") UUID source, @Param("target") UUID target);
+
+  /**
+   * Copies the planned job to the kept participation where that one has none.
+   *
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @return the planned jobs taken over
    */
   @Modifying
   @Query(
       value =
           """
           UPDATE mission_participant kept
-          SET start_time = emptied.start_time,
-              end_time = emptied.end_time,
+          SET planned_task_job_type_id = emptied.planned_task_job_type_id,
               version = kept.version + 1
           FROM mission_participant emptied
           WHERE emptied.user_id = :source
             AND kept.user_id = :target
             AND kept.mission_id = emptied.mission_id
-            AND kept.start_time IS NULL
-            AND emptied.start_time IS NOT NULL
+            AND kept.planned_task_job_type_id IS NULL
+            AND emptied.planned_task_job_type_id IS NOT NULL
           """,
       nativeQuery = true)
-  int carryAttendance(@Param("source") UUID source, @Param("target") UUID target);
+  int carryPlannedJobs(@Param("source") UUID source, @Param("target") UUID target);
+
+  /**
+   * Counts the shared missions in which both participations have a comment.
+   *
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @return the comments of the emptied account that give way
+   */
+  @Query(
+      value =
+          "SELECT COUNT(*) "
+              + SHARED_PARTICIPATIONS
+              + " AND btrim(emptied.comment) <> '' AND btrim(kept.comment) <> ''",
+      nativeQuery = true)
+  int countCommentsOnBoth(@Param("source") UUID source, @Param("target") UUID target);
+
+  /**
+   * Copies the comment to the kept participation where that one has none.
+   *
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @return the comments taken over
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          UPDATE mission_participant kept
+          SET comment = emptied.comment, version = kept.version + 1
+          FROM mission_participant emptied
+          WHERE emptied.user_id = :source
+            AND kept.user_id = :target
+            AND kept.mission_id = emptied.mission_id
+            AND btrim(COALESCE(kept.comment, '')) = ''
+            AND btrim(emptied.comment) <> ''
+          """,
+      nativeQuery = true)
+  int carryComments(@Param("source") UUID source, @Param("target") UUID target);
 }

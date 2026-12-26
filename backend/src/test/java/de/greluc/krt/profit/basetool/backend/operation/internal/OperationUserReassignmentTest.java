@@ -20,7 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.operation.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderFinanceReader;
@@ -32,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.CannotAcquireLockException;
 
 /** The payout locks an account merge takes before it locks the account rows. */
 @ExtendWith(MockitoExtension.class)
@@ -74,6 +79,28 @@ class OperationUserReassignmentTest {
     order.verify(operations).lockPayoutCalculation(FIRST);
     order.verify(operations).lockPayoutCalculation(SECOND);
     order.verify(operations).lockPayoutCalculation(THIRD);
+  }
+
+  @Test
+  void locksAnOperationAnAccountJoinsWhileTheFirstOnesAreLocked() {
+    when(operations.findIdsWithPayoutRowOf(source, source.toString()))
+        .thenReturn(Set.of(SECOND), Set.of(SECOND, FIRST));
+
+    participant.prepareMerge(source, target);
+
+    InOrder order = inOrder(operations);
+    order.verify(operations).lockPayoutCalculation(SECOND);
+    order.verify(operations).lockPayoutCalculation(FIRST);
+    verify(operations, times(2)).lockPayoutCalculation(any());
+  }
+
+  @Test
+  void givesUpWhenEveryRoundFindsAnotherOperation() {
+    when(operations.findIdsWithPayoutRowOf(source, source.toString()))
+        .thenAnswer(_ -> Set.of(UUID.randomUUID()));
+
+    assertThatThrownBy(() -> participant.prepareMerge(source, target))
+        .isInstanceOf(CannotAcquireLockException.class);
   }
 
   @Test

@@ -22,10 +22,13 @@ package de.greluc.krt.profit.basetool.backend.operation.internal;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserReassignmentParticipant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +44,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class OperationUserReassignment implements PreparedUserReassignmentParticipant {
 
   static final int POSITION = 170;
+
+  /** How often the operations are collected before the merge gives up on them settling. */
+  private static final int MAX_LOCK_ROUNDS = 5;
 
   private static final OwnedRows PAYOUT_MARKS =
       OwnedRows.deduped("operation_payout_status", "participant_key", "operation_id");
@@ -66,18 +72,31 @@ public class OperationUserReassignment implements PreparedUserReassignmentPartic
 
   /**
    * Takes the payout lock of every operation either account has a part in, in the order of their
-   * ids, so no payout is marked while the merge moves its inputs.
+   * ids, so no payout is marked while the merge moves its inputs. It collects them again after
+   * locking, because an account can join an operation until that one is locked.
    *
    * @param source the account being emptied
    * @param target the account being kept
+   * @throws CannotAcquireLockException when every round finds another operation
    */
   @Override
   public void prepareMerge(@NotNull UUID source, @NotNull UUID target) {
-    stakes.ofEither(source, target).forEach(operations::lockPayoutCalculation);
+    Set<UUID> locked = new HashSet<>();
+    for (int round = 0; round < MAX_LOCK_ROUNDS; round++) {
+      List<UUID> joined =
+          stakes.ofEither(source, target).stream().filter(id -> !locked.contains(id)).toList();
+      if (joined.isEmpty()) {
+        return;
+      }
+      joined.forEach(operations::lockPayoutCalculation);
+      locked.addAll(joined);
+    }
+    throw new CannotAcquireLockException("The accounts keep joining further operations");
   }
 
   /**
-   * Refuses the merge while a settled operation would have to join the payouts of both accounts.
+   * Refuses the merge while a settled operation would have to join the payouts of both accounts,
+   * whether or not an amount would change.
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -88,10 +107,7 @@ public class OperationUserReassignment implements PreparedUserReassignmentPartic
     List<String> settled = operations.findNamesOfSettled(stakes.joinedByMerging(source, target));
     if (!settled.isEmpty()) {
       throw new BusinessConflictException(
-          "Both accounts have a part in the payout of a settled operation: "
-              + String.join(", ", settled)
-              + ". Merging them would change amounts that count as paid; withdraw the paid marks of"
-              + " the operation first, merge the accounts and mark the payouts again.");
+          "error.account_merge.settled_operation", List.of(String.join(", ", settled)));
     }
   }
 

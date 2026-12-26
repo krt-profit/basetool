@@ -19,6 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.kernel;
 
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
 /**
  * Thrown when a request collides with the current system state in a way that is neither a duplicate
  * ({@link DuplicateEntityException}) nor a referential-integrity block ({@link
@@ -28,6 +32,8 @@ package de.greluc.krt.profit.basetool.backend.kernel;
  */
 public final class BusinessConflictException extends AppException {
 
+  private final @Unmodifiable List<String> messageArguments;
+
   /**
    * Creates a {@code BusinessConflictException} with a human-readable description of the conflict.
    * The message is forwarded verbatim as the RFC&nbsp;7807 {@code detail}.
@@ -35,7 +41,19 @@ public final class BusinessConflictException extends AppException {
    * @param message description of the conflicting state, suitable for the client response
    */
   public BusinessConflictException(String message) {
-    super(AppExceptionKind.BUSINESS_CONFLICT, message);
+    this(message, List.of());
+  }
+
+  /**
+   * Creates a {@code BusinessConflictException} whose localized text names values.
+   *
+   * @param messageKey the i18n key of the text
+   * @param messageArguments the values in the order of the text's placeholders
+   */
+  public BusinessConflictException(
+      @NotNull String messageKey, @NotNull List<String> messageArguments) {
+    super(AppExceptionKind.BUSINESS_CONFLICT, messageKey);
+    this.messageArguments = List.copyOf(messageArguments);
   }
 
   /**
@@ -47,5 +65,11 @@ public final class BusinessConflictException extends AppException {
    */
   public BusinessConflictException(String message, Throwable cause) {
     super(AppExceptionKind.BUSINESS_CONFLICT, message, cause);
+    this.messageArguments = List.of();
+  }
+
+  @Override
+  public @NotNull @Unmodifiable List<String> messageArguments() {
+    return messageArguments;
   }
 }

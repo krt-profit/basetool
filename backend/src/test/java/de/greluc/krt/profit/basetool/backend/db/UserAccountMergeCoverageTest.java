@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.db;
 
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
@@ -29,6 +30,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,13 +57,18 @@ class UserAccountMergeCoverageTest {
 
   @Autowired private UserAccountMergeService mergeService;
 
-  /** Member references stored without a foreign key. */
-  private static final List<String> FK_LESS_BY_DESIGN =
+  /** Member references stored as text, which no sweep of the schema can tell from other text. */
+  private static final List<String> KEPT_AS_TEXT =
       List.of(
-          "audit_event.target_user_id",
-          "bank_audit_event.target_user_id",
           "blueprint_external_alias.created_by",
+          "default_blueprint.created_by",
+          "material_external_alias.created_by",
           "operation_payout_status.participant_key");
+
+  /**
+   * The tables the merge deletes duplicates from by a rule of its own, beside the declared ones.
+   */
+  private static final List<String> DROPPED_BY_OWN_RULE = List.of("mission_crew", "ship");
 
   private static final String HOLDER_STAYS =
       "The holder is never dropped, it becomes an alias of the survivor's.";
@@ -71,25 +78,33 @@ class UserAccountMergeCoverageTest {
    * parent}, each with the reason nothing is lost.
    */
   private static final Map<String, String> CHILDREN_OF_DROPPED_ROWS =
-      Map.of(
-          "mission_finance_entry -> mission_participant",
-          "Moves to the surviving participation before the drop.",
-          "mission_crew -> mission_participant",
-          "Moves, or gives way to the survivor's own crew place, before the drop.",
-          "mission_participant_org_unit -> mission_participant",
-          "The survivor's participation keeps its own org units.",
-          "exchange_bulk_undo_run -> exchange_installation",
-          "The run keeps the installation key it works by.",
-          "job_order_linked_money_attempt -> job_order_money_holder",
-          HOLDER_STAYS,
-          "job_order_money_holder -> job_order_money_holder",
-          HOLDER_STAYS,
-          "job_order_money_holder_change -> job_order_money_holder",
-          HOLDER_STAYS,
-          "job_order_money_operation -> job_order_money_holder",
-          HOLDER_STAYS,
-          "job_order_money_recipient -> job_order_money_holder",
-          HOLDER_STAYS);
+      Map.ofEntries(
+          entry(
+              "mission_finance_entry -> mission_participant",
+              "Moves to the surviving participation before the drop."),
+          entry(
+              "mission_crew -> mission_participant",
+              "Moves, or gives way to the survivor's own crew place, before the drop."),
+          entry(
+              "mission_participant_org_unit -> mission_participant",
+              "The survivor's participation keeps its own org units."),
+          entry(
+              "mission_crew_job_types -> mission_crew",
+              "Moves with its crew place, or is deleted before it."),
+          entry(
+              "exchange_ship_link -> ship",
+              "Only a duplicate loaner is dropped, and no partner can link one."),
+          entry(
+              "mission_unit -> ship",
+              "The loaner leaves the unit with a gap notice to the survivor."),
+          entry(
+              "exchange_bulk_undo_run -> exchange_installation",
+              "The run keeps the installation key it works by."),
+          entry("job_order_linked_money_attempt -> job_order_money_holder", HOLDER_STAYS),
+          entry("job_order_money_holder -> job_order_money_holder", HOLDER_STAYS),
+          entry("job_order_money_holder_change -> job_order_money_holder", HOLDER_STAYS),
+          entry("job_order_money_operation -> job_order_money_holder", HOLDER_STAYS),
+          entry("job_order_money_recipient -> job_order_money_holder", HOLDER_STAYS));
 
   /**
    * Columns the sweep finds that do not reference a member, each excluded with a reason; currently
@@ -98,7 +113,7 @@ class UserAccountMergeCoverageTest {
   private static final Set<String> NOT_A_MEMBER_REFERENCE = Set.of();
 
   @Test
-  @DisplayName("every column referencing a member is classified as following or staying")
+  @DisplayName("every column naming a member, keyed or not, is classified as following or staying")
   void everyUserReferencingColumnIsClassified() {
     JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 
@@ -113,10 +128,21 @@ class UserAccountMergeCoverageTest {
                 JOIN unnest(con.conkey) AS k(attnum) ON TRUE
                 JOIN pg_attribute att ON att.attrelid = src.oid AND att.attnum = k.attnum
                 WHERE con.contype = 'f' AND tgt.relname = 'app_user'
+                UNION
+                SELECT rel.relname || '.' || att.attname
+                FROM pg_attribute att
+                JOIN pg_class rel ON rel.oid = att.attrelid
+                WHERE rel.relkind IN ('r', 'p') AND rel.relnamespace = 'public'::regnamespace
+                  AND NOT att.attisdropped AND att.atttypid = 'uuid'::regtype
+                  AND att.attname ~ '(_by|_user_id|_member_id)$'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM pg_constraint con
+                    WHERE con.conrelid = rel.oid AND con.contype = 'f'
+                      AND att.attnum = ANY (con.conkey))
                 ORDER BY 1
                 """,
                 String.class));
-    inSchema.addAll(FK_LESS_BY_DESIGN);
+    inSchema.addAll(KEPT_AS_TEXT);
     inSchema.removeAll(NOT_A_MEMBER_REFERENCE);
 
     assertThat(inSchema)
@@ -158,11 +184,13 @@ class UserAccountMergeCoverageTest {
   @Test
   @DisplayName("every table hanging on a row the merge can drop has a decision")
   void everyChildOfADroppedRowHasADecision() {
-    List<String> deduped =
-        mergeService.inRunOrder().stream()
-            .flatMap(participant -> participant.followsTheMember().stream())
-            .filter(rows -> !rows.conflictKeys().isEmpty())
-            .map(OwnedRows::table)
+    List<String> droppedFrom =
+        Stream.concat(
+                DROPPED_BY_OWN_RULE.stream(),
+                mergeService.inRunOrder().stream()
+                    .flatMap(participant -> participant.followsTheMember().stream())
+                    .filter(rows -> !rows.conflictKeys().isEmpty())
+                    .map(OwnedRows::table))
             .toList();
 
     List<String> children =
@@ -176,7 +204,7 @@ class UserAccountMergeCoverageTest {
                 WHERE con.contype = 'f' AND parent.relname = ANY (?)
                 """,
                 String.class,
-                (Object) deduped.toArray(String[]::new));
+                (Object) droppedFrom.toArray(String[]::new));
 
     assertThat(children)
         .as(

@@ -229,7 +229,8 @@ Service-layer repository lookups raise their 404 through the fetch-or-throw help
 `find*(id).orElseThrow(() -> new NotFoundException(…))`. The not-found `detail` stays
 **caller-supplied, never auto-derived from the type** — `GlobalExceptionHandler.resolveDetail`
 treats the message as a translation key (sentinel-guarded), so an auto-derived message would change
-the wire `detail` and break the future i18n-key migration seam. A constant message uses the
+the wire `detail` and break the future i18n-key migration seam. A translation that names values takes
+them from `AppException.messageArguments()`, in the order of its `{0}` placeholders. A constant message uses the
 `String` overload; a message that interpolates a value uses the `Supplier<String>` overload, so it
 is still only built on a miss. **Enforced by `EntitiesRequireRatchetTest`**, a source scan of
 `backend/src/main/java` whose ceiling on hand-written sites is **zero** since the 312 remaining ones (25 of them threw JPA's

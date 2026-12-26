@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -30,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.operation.internal.OperationPayoutDto;
 import de.greluc.krt.profit.basetool.backend.operation.internal.OperationPayoutService;
+import de.greluc.krt.profit.basetool.backend.platform.api.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
@@ -38,14 +41,24 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.ProblemDetail;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -64,6 +77,7 @@ class UserAccountMergeSharedMissionTest {
 
   @Autowired private UserAccountMergeService mergeService;
   @Autowired private OperationPayoutService payoutService;
+  @Autowired private GlobalExceptionHandler problems;
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private JdbcTemplate jdbc;
@@ -145,28 +159,105 @@ class UserAccountMergeSharedMissionTest {
                 + " mission_crew.mission_participant_id.dropped=1");
   }
 
-  @Test
-  void attendanceOnlyTheEmptiedParticipationRecordedIsKept() {
+  @ParameterizedTest
+  @CsvSource({"DONATE, PAYOUT", "PAYOUT, DONATE"})
+  void anAttendanceTakenOverBringsThePayoutChoiceMadeForIt(String attended, String unattended) {
     UUID mission = mission(null);
-    participant(mission, source, START, HALF);
+    choose(participant(mission, source, START, HALF), attended);
     UUID kept = participant(mission, target, null, null);
+    choose(kept, unattended);
 
     merge();
 
     assertThat(attendanceOf(kept)).containsExactly(START, HALF);
+    assertThat(choiceOf(kept)).isEqualTo(attended);
     assertThat(auditDetails()).contains(" mission_participant.start_time=1");
   }
 
-  @Test
-  void ofTwoAttendancesTheSurvivorKeepsItsOwn() {
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("attendances")
+  void twoAttendancesBecomeOne(
+      String name, Window emptied, Window survivor, Window expected, String audited) {
     UUID mission = mission(null);
-    participant(mission, source, START, END);
-    UUID kept = participant(mission, target, HALF, END);
+    choose(participant(mission, source, emptied.start(), emptied.end()), "DONATE");
+    UUID kept = participant(mission, target, survivor.start(), survivor.end());
 
     merge();
 
-    assertThat(attendanceOf(kept)).containsExactly(HALF, END);
-    assertThat(auditDetails()).doesNotContain("mission_participant.start_time");
+    assertThat(attendanceOf(kept)).containsExactly(expected.start(), expected.end());
+    assertThat(choiceOf(kept))
+        .as("the choice of the survivor's own attendance")
+        .isEqualTo("PAYOUT");
+    assertThat(auditDetails()).contains(audited);
+  }
+
+  static Stream<Arguments> attendances() {
+    String joined = " mission_participant.start_time.joined=1";
+    String survivorStays =
+        " mission_participant.start_time=0 mission_participant.start_time.dropped=1";
+    String emptiedWins =
+        " mission_participant.start_time=1 mission_participant.start_time.dropped=1";
+    return Stream.of(
+        arguments("overlap", window(0, 60), window(30, 90), window(0, 90), joined),
+        arguments("overlap the other way", window(30, 90), window(0, 60), window(0, 90), joined),
+        arguments("touch", window(0, 60), window(60, 90), window(0, 90), joined),
+        arguments("equal", window(0, 60), window(0, 60), window(0, 60), joined),
+        arguments("contained", window(20, 40), window(0, 60), window(0, 60), joined),
+        arguments(
+            "gap, survivor longer", window(0, 20), window(30, 90), window(30, 90), survivorStays),
+        arguments("gap, emptied longer", window(0, 60), window(70, 90), window(0, 60), emptiedWins),
+        arguments("gap, same length", window(0, 20), window(30, 50), window(30, 50), survivorStays),
+        arguments("open joins", window(0, null), window(30, 90), window(0, null), joined),
+        arguments(
+            "open after a gap wins",
+            window(30, null),
+            window(0, 20),
+            window(30, null),
+            emptiedWins),
+        arguments(
+            "open survivor after a gap",
+            window(0, 20),
+            window(30, null),
+            window(30, null),
+            survivorStays));
+  }
+
+  @Test
+  void theMissionLeadMovesWithThePlannedJobAndTheComment() {
+    UUID mission = mission(null);
+    UUID lead = missionLeadJob();
+    UUID emptied = participant(mission, source, START, END);
+    plan(emptied, lead, true, "Leads from the bridge");
+    UUID kept = participant(mission, target, START, END);
+
+    merge();
+
+    assertThat(planOf(kept))
+        .containsEntry("job", lead)
+        .containsEntry("lead", true)
+        .containsEntry("comment", "Leads from the bridge");
+    assertThat(auditDetails())
+        .contains(" mission_participant.planned_task_job_type_id=1")
+        .contains(" mission_participant.comment=1");
+  }
+
+  @Test
+  void theSurvivorKeepsItsOwnPlannedJobAndComment() {
+    UUID mission = mission(null);
+    UUID pilot = jobType("Pilot");
+    plan(participant(mission, source, START, END), missionLeadJob(), true, "Source");
+    UUID kept = participant(mission, target, START, END);
+    plan(kept, pilot, false, "Target");
+
+    merge();
+
+    assertThat(planOf(kept))
+        .containsEntry("job", pilot)
+        .containsEntry("lead", false)
+        .containsEntry("comment", "Target");
+    assertThat(auditDetails())
+        .contains(" mission_participant.planned_task_job_type_id.dropped=1")
+        .contains(" mission_participant.comment.dropped=1");
   }
 
   @Test
@@ -267,6 +358,49 @@ class UserAccountMergeSharedMissionTest {
   }
 
   @Test
+  void withTheMarksWithdrawnTheMergeRunsAndThePayoutCanBeMarkedAgain() {
+    UUID operation = operation();
+    UUID mission = mission(operation);
+    participant(mission, source, START, END);
+    participant(mission, target, START, END);
+    mark(operation, source, true);
+    mark(operation, target, true);
+    assertRefused();
+
+    setPaid(operation, source, false);
+    setPaid(operation, target, false);
+    merge();
+    setPaid(operation, target, true);
+
+    assertThat(marksOf(operation)).containsExactly(target.toString());
+    assertThat(rowOf(payouts(operation), target).paidOut()).isTrue();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"de, Beide Konten", "en, Both accounts"})
+  void theRefusalNamesTheOperationInTheLanguageOfTheCaller(String language, String opening) {
+    UUID operation = operation();
+    participant(mission(operation), source, START, END);
+    participant(mission(operation), target, START, END);
+    mark(operation, target, true);
+    entityManager.flush();
+    BusinessConflictException refusal =
+        catchThrowableOfType(
+            BusinessConflictException.class, () -> mergeService.merge(source, target, admin));
+
+    LocaleContextHolder.setLocale(Locale.of(language));
+    try {
+      ProblemDetail problem =
+          problems.handleAppException(refusal, new MockHttpServletRequest()).getBody();
+
+      assertThat(problem).isNotNull();
+      assertThat(problem.getDetail()).startsWith(opening).contains("Shared-Op-" + tag);
+    } finally {
+      LocaleContextHolder.resetLocaleContext();
+    }
+  }
+
+  @Test
   void aSettledOperationOnlyOneAccountTakesPartInDoesNotRefuseTheMerge() {
     UUID operation = operation();
     UUID shared = mission(null);
@@ -293,8 +427,7 @@ class UserAccountMergeSharedMissionTest {
     entityManager.flush();
     assertThatThrownBy(() -> mergeService.merge(source, target, admin))
         .isInstanceOf(BusinessConflictException.class)
-        .hasMessageContaining("settled operation")
-        .hasMessageContaining("Shared-Op-" + tag);
+        .hasMessage("error.account_merge.settled_operation");
   }
 
   private String auditDetails() {
@@ -330,10 +463,63 @@ class UserAccountMergeSharedMissionTest {
     return jdbc.queryForObject(
         "SELECT start_time, end_time FROM mission_participant WHERE id = ?",
         (row, _) ->
-            List.of(
-                row.getTimestamp("start_time").toInstant(),
-                row.getTimestamp("end_time").toInstant()),
+            Stream.of(row.getTimestamp("start_time"), row.getTimestamp("end_time"))
+                .map(time -> time == null ? null : time.toInstant())
+                .toList(),
         participant);
+  }
+
+  private String choiceOf(UUID participant) {
+    return jdbc.queryForObject(
+        "SELECT payout_preference FROM mission_participant WHERE id = ?",
+        String.class,
+        participant);
+  }
+
+  private void choose(UUID participant, String choice) {
+    jdbc.update(
+        "UPDATE mission_participant SET payout_preference = ? WHERE id = ?", choice, participant);
+  }
+
+  private Map<String, Object> planOf(UUID participant) {
+    return jdbc.queryForMap(
+        "SELECT planned_task_job_type_id AS job, is_mission_lead_participant AS lead, comment"
+            + " FROM mission_participant WHERE id = ?",
+        participant);
+  }
+
+  private void plan(UUID participant, UUID jobType, boolean lead, String comment) {
+    jdbc.update(
+        "UPDATE mission_participant SET planned_task_job_type_id = ?,"
+            + " is_mission_lead_participant = ?, comment = ? WHERE id = ?",
+        jobType,
+        lead,
+        comment,
+        participant);
+  }
+
+  /** The one job type marked as mission lead; the schema allows a single one. */
+  private UUID missionLeadJob() {
+    jdbc.update("UPDATE job_type SET is_mission_lead = FALSE WHERE is_mission_lead");
+    UUID id = jobType("Lead");
+    jdbc.update("UPDATE job_type SET is_mission_lead = TRUE WHERE id = ?", id);
+    return id;
+  }
+
+  private void setPaid(UUID operation, UUID user, boolean paid) {
+    entityManager.clear();
+    OperationPayoutService unproxied = AopTestUtils.getTargetObject(payoutService);
+    unproxied.setPayoutStatusWithinTransaction(operation, user.toString(), paid);
+    entityManager.flush();
+  }
+
+  /** An attendance; an absent end is an open one. */
+  private record Window(Instant start, Instant end) {}
+
+  private static Window window(int fromMinute, Integer toMinute) {
+    return new Window(
+        START.plus(Duration.ofMinutes(fromMinute)),
+        toMinute == null ? null : START.plus(Duration.ofMinutes(toMinute)));
   }
 
   private List<UUID> crewPlacesOf(UUID participant) {

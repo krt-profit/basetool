@@ -137,7 +137,7 @@ public interface OperationPayoutStatusRepository
       value =
           """
           UPDATE operation_payout_status
-          SET participant_key = :targetKey, version = version + 1
+          SET participant_key = :targetKey, version = version + 1, updated_at = now()
           WHERE participant_key = :sourceKey
           """,
       nativeQuery = true)
