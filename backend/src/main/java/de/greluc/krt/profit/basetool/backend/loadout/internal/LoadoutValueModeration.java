@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.time.Clock;
 import java.util.Map;
@@ -104,10 +105,11 @@ public class LoadoutValueModeration {
     ReportedValue reported = request.reported();
     reports.lockShipType(reported.shipTypeId().hashCode());
     String shipType =
-        reports.findOpenOf(reported, PageRequest.ofSize(1)).stream()
-            .findFirst()
-            .map(LoadoutValueReport::getShipTypeName)
-            .orElseThrow(() -> new NotFoundException(NO_OPEN_REPORT));
+        Entities.require(
+            reports.findOpenOf(reported, PageRequest.ofSize(1)).stream()
+                .findFirst()
+                .map(LoadoutValueReport::getShipTypeName),
+            NO_OPEN_REPORT);
     int closed = reports.closeOpenOf(reported, request.outcome(), clock.instant());
     if (closed != request.openReports()) {
       throw new ObjectOptimisticLockingFailureException(

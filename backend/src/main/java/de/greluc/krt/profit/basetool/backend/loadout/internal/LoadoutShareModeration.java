@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutNotices;
 import java.time.Clock;
@@ -112,9 +113,9 @@ public class LoadoutShareModeration {
   public void close(@NotNull UUID loadoutId, @NotNull LoadoutReportsCloseRequest request) {
     locks.lockForClosing(loadoutId);
     LoadoutShareReport report =
-        reports
-            .findFirstByLoadoutIdAndClosedAtIsNullOrderByReportedAtAscIdAsc(loadoutId)
-            .orElseThrow(() -> new NotFoundException(NO_OPEN_REPORT));
+        Entities.require(
+            reports.findFirstByLoadoutIdAndClosedAtIsNullOrderByReportedAtAscIdAsc(loadoutId),
+            NO_OPEN_REPORT);
     int closed = reports.closeOpenOf(loadoutId, request.outcome(), clock.instant());
     if (closed != request.openReports()) {
       throw new ObjectOptimisticLockingFailureException(LoadoutShareReport.class, loadoutId);
