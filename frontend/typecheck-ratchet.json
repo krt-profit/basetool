@@ -272,6 +272,7 @@
     ],
     "loadout": [
       "loadout/admin-loadout-reports.js",
+      "loadout/loadout-choice.js",
       "loadout/loadout-lines.js",
       "loadout/loadout-moderation.js",
       "loadout/loadout-places.js",
@@ -282,12 +283,14 @@
       "loadout/mission-loadouts.js",
       "loadout/shared-loadout.js",
       "loadout/ship-loadout-draft.js",
+      "loadout/ship-loadout-hands.js",
       "loadout/ship-loadout-move.js",
       "loadout/ship-loadout-notes.js",
       "loadout/ship-loadout-parts.js",
       "loadout/ship-loadout-share.js",
       "loadout/ship-loadout-typed.js",
       "loadout/ship-loadout-value-report.js",
+      "loadout/ship-loadout-writes.js",
       "loadout/ship-loadouts.js"
     ],
     "materialexchange": [

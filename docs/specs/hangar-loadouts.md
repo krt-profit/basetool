@@ -687,7 +687,11 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 - A dormant loadout opens read only, with the reason and „Löschen".
 - Saving a name or link that another page changed meanwhile keeps the typed text in the dialog and shows
   what is stored; saving again replaces it. The dialog says that a copy takes the private notes along.
-- After a switch or a write the focus rests above the editor, so the page keeps following other pages.
+- After a switch or a write the focus rests above the editor, so the page keeps following other pages. It
+  stays where the member is typing or in an open dialog.
+- **A press works on the loadout it was made on.** A dialog and a write keep the loadout they were opened
+  for. A late answer closes only its own dialog, a second press waits for the first one's outcome instead
+  of being refused, and a dialog never opens over another one.
 
 **Acceptance**
 
@@ -698,9 +702,12 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
   read, and saves with the next press; a loadout that can no longer be named closes it with a message.
 - [x] The focus moves above the editor only when the loadout was shown, and the heading of a ship without
   a name follows its type.
+- [x] A second press while the first one is answered shows no error, and a late answer leaves a dialog that
+  was opened meanwhile alone.
 
 **Tests:** `HangarLoadoutWaysMvcTest`, `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`,
-`LoadoutServiceTest`, `ship-loadouts.test.mjs`, `ShipLoadoutsE2eTest`
+`LoadoutServiceTest`, `ship-loadouts.test.mjs`, `ship-loadout-hands.test.mjs`, `dialog-presses.test.mjs`,
+`ShipLoadoutsE2eTest`, `ShipLoadoutTypingE2eTest`
 
 #### REQ-LOADOUT-028 — The editor is one table of slots with the values beside it
 
@@ -729,7 +736,7 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 - [ ] Every action of a row works by keyboard and at phone width.
 - [x] The part dialog offers no part the fit rule refuses.
 
-**Tests:** `LoadoutCandidateServiceTest`
+**Tests:** `LoadoutCandidateServiceTest`, `ShipLoadoutTypingE2eTest` (the bars on four phone sizes)
 
 #### REQ-LOADOUT-029 — Only equipment slots are listed
 
@@ -808,6 +815,11 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - **Nothing typed is lost without a word, and nothing is saved to another loadout**, however late the
   answers come or whether they come at all. An answer is shown only while its loadout is on view; a
   quality without an answer stays in its field.
+- **An answer never takes the page from under the member's hands.** It waits for a press inside the
+  editor, keeps the text, the caret and the focus of the field being typed in, and a choice whose write
+  got no answer goes back to what is stored. Text whose slot or field is gone after an answer is shown
+  in a message, so it can be copied.
+- Leaving asks as long as a write is under way, also after its form was sent.
 - **On a conflict** nothing is saved and the member's changes stay. The notice names what changed
   elsewhere and offers two ways: apply the own changes to the new state, check and save; or drop them.
   Where both changed the same slot, the own change wins.
@@ -818,8 +830,15 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - [ ] Dropping them shows the new state, and nothing was written.
 - [x] An edit right before another tab or another active loadout is kept or asked about, and never
   reaches the other loadout, also in random order and with lost answers.
+- [x] A number typed while an answer arrives is the number that is stored, and a press on „Speichern"
+  across an answer saves.
+- [x] Leaving asks while a save is under way.
 
-**Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-races.test.mjs`
+**Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-notes.test.mjs`, `ship-loadout-hands.test.mjs`,
+`ShipLoadoutTypingE2eTest`
+
+> `ship-loadout-hands.test.mjs` runs the page's own scripts in a model of the browser and the server and
+> also plays random members, from a seed. `LOADOUT_SEEDS=<from>-<to>` chooses other seeds.
 
 ### Who sees a loadout
 

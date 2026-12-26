@@ -1420,6 +1420,45 @@ val dialogPressSources =
     "src/main/resources/static/js/kernel/run-once.js",
   )
 
+val loadoutPageSources =
+  files(
+    "scripts/browser-page.mjs",
+    "scripts/flatten-module.mjs",
+    "scripts/loadout-page.mjs",
+    fileTree("src/main/resources/static/js/kernel"),
+    fileTree("src/main/resources/static/js/loadout"),
+  )
+
+val testShipLoadoutsJs =
+  registerNodeScriptTest(
+    "testShipLoadoutsJs",
+    "Regression tests for the loadout page: the name dialog after a conflict, the focus and the heading.",
+    "scripts/ship-loadouts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(loadoutPageSources)
+  }
+
+val testShipLoadoutDraftJs =
+  registerNodeScriptTest(
+    "testShipLoadoutDraftJs",
+    "Regression tests for the unsaved state of the loadout page: edits, a refused save, refreshes and discarding.",
+    "scripts/ship-loadout-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(loadoutPageSources)
+  }
+
+val testShipLoadoutHandsJs =
+  registerNodeScriptTest(
+    "testShipLoadoutHandsJs",
+    "Regression tests for typing, pressing and dialogs on the loadout page while answers are under way, late or lost.",
+    "scripts/ship-loadout-hands.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(loadoutPageSources)
+  }
+
 val testDialogPressesJs =
   registerNodeScriptTest(
     "testDialogPressesJs",
@@ -1431,50 +1470,6 @@ val testDialogPressesJs =
     inputs.files(dialogPressSources)
   }
 
-val testShipLoadoutsJs =
-  registerNodeScriptTest(
-    "testShipLoadoutsJs",
-    "Regression tests for the loadout page: the name dialog after a conflict, the focus and the heading.",
-    "scripts/ship-loadouts.test.mjs",
-    "npmSetup",
-  ) {
-    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadouts.js"),
-    )
-  }
-
-val testShipLoadoutDraftJs =
-  registerNodeScriptTest(
-    "testShipLoadoutDraftJs",
-    "Regression tests for the unsaved state of the loadout page: edits, a refused save, refreshes and discarding.",
-    "scripts/ship-loadout-draft.test.mjs",
-    "npmSetup",
-  ) {
-    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-draft.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-typed.js"),
-    )
-  }
-
-val testShipLoadoutRacesJs =
-  registerNodeScriptTest(
-    "testShipLoadoutRacesJs",
-    "Regression tests for work under way on the loadout page: edits, tabs and saves in any order, late and lost answers.",
-    "scripts/ship-loadout-races.test.mjs",
-    "npmSetup",
-  ) {
-    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-draft.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-typed.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadouts.js"),
-    )
-  }
-
 val testShipLoadoutNotesJs =
   registerNodeScriptTest(
     "testShipLoadoutNotesJs",
@@ -1482,11 +1477,7 @@ val testShipLoadoutNotesJs =
     "scripts/ship-loadout-notes.test.mjs",
     "npmSetup",
   ) {
-    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-move.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-notes.js"),
-    )
+    inputs.files(loadoutPageSources)
   }
 
 val testShipLoadoutValuesJs =
@@ -1497,12 +1488,8 @@ val testShipLoadoutValuesJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-values-bar.js"),
-      layout.projectDirectory.file(
-        "src/main/resources/static/js/loadout/ship-loadout-value-report.js",
-      ),
-    )
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
   }
 
 val testLoadoutLinesJs =
@@ -1569,13 +1556,8 @@ val testLoadoutWindowJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-moderation.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-reading.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-values-bar.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-window.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/member-loadouts.js"),
-    )
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
   }
 
 val testLoadoutSharingJs =
@@ -1586,11 +1568,8 @@ val testLoadoutSharingJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/admin-loadout-reports.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-moderation.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-share.js"),
-    )
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
   }
 
 val testSharedLoadoutJs =
@@ -1601,12 +1580,8 @@ val testSharedLoadoutJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-moderation.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-reading.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-values-bar.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/shared-loadout.js"),
-    )
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
   }
 
 val testOpenCodeJs =
@@ -2518,10 +2493,10 @@ tasks.named("check").configure {
     testRowFocusJs,
     testTabStripsJs,
     testShipLoadoutsJs,
+    testShipLoadoutDraftJs,
+    testShipLoadoutHandsJs,
     testDialogPressesJs,
     testInventoryNoteModalJs,
-    testShipLoadoutDraftJs,
-    testShipLoadoutRacesJs,
     testShipLoadoutNotesJs,
     testShipLoadoutValuesJs,
     testLoadoutSharingJs,

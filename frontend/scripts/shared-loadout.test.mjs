@@ -33,19 +33,19 @@ const STUBS = {
         'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
     '/js/kernel/krt-fetch.js': 'const krtFetch = {};',
     '/js/kernel/krt-modal.js':
-        'const krtModal = { open(id) { __page.modals.push(`open ${id}`); }, close(id) { __page.modals.push(`close ${id}`); } };',
+        'const krtModal = { open(id) { __page.shownModal = id; __page.modals.push(`open ${id}`); }, close(id) { __page.shownModal = null; __page.modals.push(`close ${id}`); }, isOpen(id) { return __page.shownModal === id; } };',
     '/js/kernel/krt-page-sections.js': [
         'const krtPageSections = { create(config) { return {',
         '  refresh(section, opts) {',
         '    __page.rendered.push({ section, url: config.pageUrl(), broadcast: opts.broadcast });',
         '    __page.swap();',
-        '    return Promise.resolve([true]);',
+        '    return Promise.resolve([!__page.lost]);',
         '  },',
-        '  write(opts) { __page.writes.push(opts); return Promise.resolve({ ok: !__page.refused }); },',
+        '  write(opts) { __page.writes.push(opts); return Promise.resolve(__page.answer).then(() => ({ ok: !__page.refused, body: { id: "own" } })); },',
         '}; } };',
     ].join('\n'),
     '/js/kernel/toast.js':
-        'function showFrontendErrorToast(m) { __page.errors.push(m); } function showKrtConfirm() {}',
+        'function showFrontendErrorToast(m) { __page.errors.push(m); } function showFrontendSuccessToast(m) { __page.successes.push(m); } function showKrtConfirm() {}',
 };
 
 /** An element with an id, data, a value and listeners. */
@@ -106,20 +106,25 @@ function open() {
         'loadout-take-over-ship': new HTMLSelectElement('loadout-take-over-ship'),
         'loadout-take-over-form': new HTMLFormElement('loadout-take-over-form', {
             name: new HTMLInputElement(),
+            shipId: new HTMLSelectElement('ship', 'ada'),
         }),
         'loadout-report-form': new HTMLFormElement('loadout-report-form', {
             text: new HTMLInputElement(),
         }),
     };
     container.dataset.reported = 'Sent.';
+    container.dataset.takenOver = 'Taken.';
     const body = new HTMLElement();
     const page = {
         rendered: [],
         handlers: {},
         modals: [],
         errors: [],
+        successes: [],
+        left: [],
         writes: [],
         swap() {
+            if (page.lost) return;
             const { value } = elements['loadout-basis'];
             elements['loadout-basis'] = new HTMLSelectElement('loadout-basis', value);
         },
@@ -137,7 +142,7 @@ function open() {
             getElementById: (id) => elements[id] || null,
             addEventListener() {},
         },
-        location: { pathname: '/loadouts/code/R1KQ' },
+        location: { pathname: '/loadouts/code/R1KQ', assign: (url) => page.left.push(url) },
         encodeURIComponent,
     });
     vm.runInContext(flattenModule('loadout/shared-loadout.js', STUBS), context);
@@ -198,6 +203,7 @@ const cases = {
             ['  Rude name. ', 'Rude name.'],
             ['  ', null],
         ]) {
+            page.handlers['loadout-report-open']();
             form.fields.text.value = typed;
             await form.submitted({ preventDefault() {} });
             const report = page.writes.at(-1);
@@ -207,6 +213,47 @@ const cases = {
             assert.equal(report.successMessage, 'Sent.');
         }
         assert.equal(page.modals.filter((it) => it === 'close loadout-report-modal').length, 2);
+    },
+    async 'a comparison whose answer got lost goes back'() {
+        const { page, elements, choose } = open();
+        const select = elements['loadout-basis'];
+        select.isConnected = true;
+        select.options = [{ value: 'own-1' }, { value: 'DEFAULT', defaultSelected: true }];
+        page.lost = true;
+        await choose('own-1');
+        assert.equal(select.value, 'DEFAULT');
+    },
+    async 'taking over leads to the own copy'() {
+        const { page, elements } = open();
+        elements['loadout-take-over-ships'] = Object.assign(new HTMLTemplateElement(), {
+            content: { cloneNode: () => 'Ada' },
+        });
+        page.handlers['loadout-take-over-open'](new HTMLElement());
+        await elements['loadout-take-over-form'].submitted({ preventDefault() {} });
+        assert.deepEqual(page.left, ['/hangar/ships/ada/loadouts?loadout=own']);
+        assert.equal(page.modals.at(-1), 'close loadout-take-over-modal');
+    },
+    async 'a copy that arrives after its dialog closed is told and leaves the page alone'() {
+        const { page, elements } = open();
+        elements['loadout-take-over-ships'] = Object.assign(new HTMLTemplateElement(), {
+            content: { cloneNode: () => 'Ada' },
+        });
+        page.handlers['loadout-take-over-open'](new HTMLElement());
+        const taken = elements['loadout-take-over-form'].submitted({ preventDefault() {} });
+        page.handlers['loadout-report-open']();
+        await taken;
+        assert.deepEqual(page.left, []);
+        assert.deepEqual(page.successes, ['Taken.']);
+        assert.equal(page.modals.at(-1), 'open loadout-report-modal');
+    },
+    async 'a late answer leaves a report that was opened again'() {
+        const { page, elements } = open();
+        page.handlers['loadout-report-open']();
+        const sent = elements['loadout-report-form'].submitted({ preventDefault() {} });
+        page.shownModal = null;
+        page.handlers['loadout-report-open']();
+        await sent;
+        assert.equal(page.modals.at(-1), 'open loadout-report-modal');
     },
     async 'a refused report leaves its dialog open and says why'() {
         const { page, elements } = open();

@@ -20,6 +20,7 @@
 /** The owner's side of a share by code (REQ-LOADOUT-037): start it, copy its link and end it. */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
+import { runOnce } from '/js/kernel/run-once.js';
 import {
     showFrontendErrorToast,
     showFrontendSuccessToast,
@@ -30,18 +31,17 @@ import {
  * Wires the sharing controls.
  *
  * @param {{ sections: KrtPageSections, text: (name: string) => string, pageUrl: string,
- *     showOutcome: (loadoutId: string) => Promise<void> }} page the page and what shows a write
+ *     showStored: () => Promise<unknown> }} page the page and what renders the stored state anew
  */
-export function initSharing({ sections, text, pageUrl, showOutcome }) {
+export function initSharing({ sections, text, pageUrl, showStored }) {
     /**
      * Asks, writes and shows the outcome.
      *
-     * @param {HTMLElement} button the pressed button
+     * @param {string} loadoutId the loadout
      * @param {'PUT' | 'DELETE'} method starts or ends the share
      * @param {{ question: string, confirm: string, success: string }} wording the texts' names
      */
-    async function change(button, method, { question, confirm, success }) {
-        const loadoutId = button.dataset.loadoutId || '';
+    async function change(loadoutId, method, { question, confirm, success }) {
         if (!(await showKrtConfirm(text('shareTitle'), text(question), text(confirm)))) return;
         const result = await sections.write({
             method,
@@ -52,18 +52,31 @@ export function initSharing({ sections, text, pageUrl, showOutcome }) {
                 return true;
             },
         });
-        if (result.ok) await showOutcome(loadoutId);
+        if (result.ok) await showStored();
+    }
+
+    /**
+     * Changes the share of the loadout a button belongs to, unless a press before still does.
+     *
+     * @param {HTMLElement} button the pressed button
+     * @param {'PUT' | 'DELETE'} method starts or ends the share
+     * @param {{ question: string, confirm: string, success: string }} wording the texts' names
+     * @returns {Promise<void>} resolved once the page shows the outcome
+     */
+    function press({ dataset }, method, wording) {
+        const loadoutId = dataset.loadoutId || '';
+        return runOnce(`share ${loadoutId}`, () => change(loadoutId, method, wording));
     }
 
     krtEvents.on('click', 'loadout-share', (button) =>
-        change(button, 'PUT', {
+        press(button, 'PUT', {
             question: 'shareQuestion',
             confirm: 'shareConfirm',
             success: 'shared',
         }),
     );
     krtEvents.on('click', 'loadout-share-end', (button) =>
-        change(button, 'DELETE', {
+        press(button, 'DELETE', {
             question: 'endQuestion',
             confirm: 'endConfirm',
             success: 'shareEnded',

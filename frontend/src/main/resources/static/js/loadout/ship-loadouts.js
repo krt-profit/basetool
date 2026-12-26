@@ -25,12 +25,15 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
+import { askLast } from '/js/kernel/last-wish.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
+import { runOnce } from '/js/kernel/run-once.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
-import { hasUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { hasUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { initValuesBar } from '/js/loadout/loadout-values-bar.js';
-import { STALE_WRITE, createLoadoutDraft } from '/js/loadout/ship-loadout-draft.js';
+import { STALE_WRITE, createLoadoutDraft, loadoutOnView } from '/js/loadout/ship-loadout-draft.js';
+import { keepHands } from '/js/loadout/ship-loadout-hands.js';
 import { initMoveDialog } from '/js/loadout/ship-loadout-move.js';
 import { initNotes } from '/js/loadout/ship-loadout-notes.js';
 import { initPartDialog } from '/js/loadout/ship-loadout-parts.js';
@@ -38,7 +41,14 @@ import { initSharing } from '/js/loadout/ship-loadout-share.js';
 import { initValueReport } from '/js/loadout/ship-loadout-value-report.js';
 
 /** @typedef {ApiDto<'LoadoutDto'>} Loadout */
+/** @typedef {import('/js/kernel/own-dialog.js').OwnDialog} OwnDialog */
 /** @typedef {'create' | 'copy' | 'label'} LabelMode */
+
+/**
+ * What one opening of the name dialog saves: the mode, the loadout and the counter of its name.
+ *
+ * @typedef {{ dialog: OwnDialog, mode: LabelMode, loadoutId: string, labelVersion: number }} Naming
+ */
 
 const LABEL_MODAL = 'loadout-label-modal';
 const DELETE_MODAL = 'loadout-delete-modal';
@@ -52,11 +62,20 @@ const deleteForm = /** @type {HTMLFormElement | null} */ (
     document.getElementById('loadout-delete-form')
 );
 
-/** What the name dialog saves: the mode, the loadout and the counter of its name. */
-const naming = { mode: /** @type {LabelMode} */ ('create'), loadoutId: '', labelVersion: 0 };
+/** The queue the marks of the active loadout are written in. */
+const ACTIVE_QUEUE = 'loadout-active';
 
-/** The loadout the delete dialog asks about. */
-let deleting = '';
+/** The present opening of the name dialog. */
+let naming = /** @type {Naming | null} */ (null);
+
+/** The present opening of the delete dialog and its loadout. */
+let deleting = /** @type {{ dialog: OwnDialog, loadoutId: string } | null} */ (null);
+
+/** The loadout the member marked active last, empty once the page shows that. */
+let marking = '';
+
+/** The counter of the active mark after the last write of this page. */
+let markVersion = 0;
 
 /**
  * Reads a text the page carries for its script.
@@ -92,24 +111,33 @@ function focusShown() {
 
 /** @type {ReturnType<typeof initNotes> | null} */
 let notes = null;
-const draft = editor
-    ? createLoadoutDraft({
-          editor,
-          pageUrl,
-          sections,
-          text: pageText,
-          focusShown,
-          unsavedNote: () => notes?.unsavedForm() || null,
-      })
-    : null;
-if (editor && draft) {
+const hands = editor ? keepHands({ editor, loadoutId: loadoutOnView, focusShown }) : null;
+const draft =
+    editor && hands
+        ? createLoadoutDraft({
+              editor,
+              pageUrl,
+              sections,
+              text: pageText,
+              hands,
+              focusOutcome,
+              holdsNote: () => !!notes?.holdsText(),
+              unsavedNote: () => notes?.unsavedForm() || null,
+          })
+        : null;
+if (editor && hands && draft) {
     initPartDialog({ sections, text: pageText, draft });
-    initMoveDialog({ sections, text: pageText, draft, showOutcome });
+    initMoveDialog({ sections, text: pageText, draft });
     initValueReport({ sections, text: pageText, draft });
-    notes = initNotes({ editor, sections, text: pageText, draft });
+    notes = initNotes({ editor, sections, text: pageText, hands, draft });
 }
-initSharing({ sections, text: pageText, pageUrl, showOutcome });
+initSharing({ sections, text: pageText, pageUrl, showStored: async () => draft?.refresh() });
 initValuesBar();
+
+/** Does what {@link focusShown} does unless the member is at something else. */
+function focusOutcome() {
+    if (!hands?.busy()) focusShown();
+}
 
 /**
  * Shows the state another page saved and keeps what is not saved here.
@@ -118,15 +146,6 @@ initValuesBar();
  */
 async function showStoredState() {
     return !!(await draft?.refresh({ broadcast: false }));
-}
-
-/**
- * Shows the outcome of a write. While something is not saved the loadout on view stays.
- *
- * @param {string} loadoutId the loadout to show otherwise
- */
-async function showOutcome(loadoutId) {
-    if (await draft?.follow(() => load(loadoutId))) focusShown();
 }
 
 /**
@@ -163,24 +182,24 @@ async function showRefusal(body) {
 
 /**
  * Shows the name and link another page saved above the typed ones and takes over their counter, so
- * the next save goes through. The dialog closes when the loadout can no longer be named.
+ * the next save goes through. The dialog closes when the loadout can no longer be named; a refusal
+ * whose dialog the member closed is told.
  *
+ * @param {Naming} opening what the refused write saved
  * @param {any} body the problem body
  * @returns {Promise<boolean>} true once the refusal is handled and the counter is fresh
  */
-async function keepTyped(body) {
-    if (naming.mode !== 'label' || body?.code !== STALE_WRITE) return showRefusal(body);
-    const { loadoutId } = naming;
-    const refreshed = await showStoredState();
-    if (!refreshed || naming.mode !== 'label' || naming.loadoutId !== loadoutId) return true;
+async function keepTyped(opening, body) {
+    if (opening.mode !== 'label' || body?.code !== STALE_WRITE) return showRefusal(body);
+    if (!(await showStoredState())) return true;
     const stored = editor?.querySelector(
-        `[data-trigger="loadout-label"][data-loadout-id="${CSS.escape(loadoutId)}"]`,
+        `[data-trigger="loadout-label"][data-loadout-id="${CSS.escape(opening.loadoutId)}"]`,
     );
-    if (stored instanceof HTMLElement) {
-        naming.labelVersion = Number(stored.dataset.labelVersion);
+    if (stored instanceof HTMLElement && opening.dialog.isShown()) {
+        opening.labelVersion = Number(stored.dataset.labelVersion);
         showStored(stored.dataset);
     } else {
-        krtModal.close(LABEL_MODAL);
+        opening.dialog.close();
         showFrontendErrorToast(pageText('conflict'));
     }
     return true;
@@ -209,9 +228,6 @@ function showStored(data) {
  */
 function openNaming(mode, data) {
     if (!labelForm) return;
-    naming.mode = mode;
-    naming.loadoutId = data.loadoutId || '';
-    naming.labelVersion = Number(data.labelVersion || 0);
     labelForm.reset();
     showStored(null);
     field('name').value = mode === 'label' ? data.name || '' : '';
@@ -225,7 +241,12 @@ function openNaming(mode, data) {
     }
     const link = labelForm.querySelector('[data-link-field]');
     if (link instanceof HTMLElement) link.hidden = mode === 'copy';
-    krtModal.open(LABEL_MODAL, { focus: field('name') });
+    naming = {
+        dialog: openOwnDialog(LABEL_MODAL, { focus: field('name') }),
+        mode,
+        loadoutId: data.loadoutId || '',
+        labelVersion: Number(data.labelVersion || 0),
+    };
 }
 
 /**
@@ -241,14 +262,15 @@ function field(name) {
 /**
  * Builds the write of the name dialog.
  *
+ * @param {Naming} opening what the dialog was opened for
  * @returns {{method: string, url: string, payload: object, successMessage: string}} the
  *     request and its success text
  */
-function namingWrite() {
+function namingWrite({ mode, loadoutId, labelVersion }) {
     const name = field('name').value.trim();
     const erkulUrl = field('erkulUrl').value.trim() || null;
-    const own = `${pageUrl}/${encodeURIComponent(naming.loadoutId)}`;
-    switch (naming.mode) {
+    const own = `${pageUrl}/${encodeURIComponent(loadoutId)}`;
+    switch (mode) {
         case 'copy':
             return {
                 method: 'POST',
@@ -260,7 +282,7 @@ function namingWrite() {
             return {
                 method: 'PUT',
                 url: `${own}/label`,
-                payload: { name, erkulUrl, labelVersion: naming.labelVersion },
+                payload: { name, erkulUrl, labelVersion },
                 successMessage: pageText('labelled'),
             };
         default:
@@ -273,40 +295,69 @@ function namingWrite() {
     }
 }
 
-labelForm?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const result = await sections.write({ ...namingWrite(), onConflict: keepTyped });
-    draft?.guard();
+/**
+ * Saves the name dialog and shows the outcome: a new loadout, or the stored state after a new name.
+ *
+ * @param {Naming} opening what the dialog was opened for
+ */
+async function saveNaming(opening) {
+    const result = await sections.write({
+        ...namingWrite(opening),
+        onConflict: (/** @type {any} */ body) => keepTyped(opening, body),
+    });
     if (!result.ok) return;
     const saved = /** @type {Loadout} */ (result.body);
-    krtModal.close(LABEL_MODAL);
-    await showOutcome(saved.id || '');
+    opening.dialog.close();
+    if (opening.mode === 'label') await draft?.refresh();
+    else if (await draft?.follow(() => load(saved.id || ''))) focusOutcome();
+}
+
+/**
+ * Deletes a loadout and shows the default one in its place.
+ *
+ * @param {string} loadoutId the loadout
+ * @param {OwnDialog} dialog the opening that asked
+ * @returns {Promise<boolean>} whether it is deleted
+ */
+async function deleteLoadout(loadoutId, dialog) {
+    const result = await sections.write({
+        method: 'DELETE',
+        url: `${pageUrl}/${encodeURIComponent(loadoutId)}`,
+        successMessage: pageText('deleted'),
+        onConflict: showRefusal,
+    });
+    if (!result.ok) return false;
+    dialog.close();
+    if (await draft?.leave(loadoutId, () => load(''))) focusOutcome();
+    return true;
+}
+
+labelForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const opening = naming;
+    if (!opening) return;
+    const kind = opening.mode === 'label' ? 'stored' : 'other';
+    void draft?.writes.run(kind, () => saveNaming(opening));
 });
 
 deleteForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const result = await sections.write({
-        method: 'DELETE',
-        url: `${pageUrl}/${encodeURIComponent(deleting)}`,
-        successMessage: pageText('deleted'),
-        onConflict: showRefusal,
-    });
-    if (!result.ok) {
-        draft?.guard();
-        return;
-    }
-    resetUnsavedChanges();
-    krtModal.close(DELETE_MODAL);
-    if (await draft?.replace(() => load(''))) focusShown();
+    if (!deleting) return;
+    const { dialog, loadoutId } = deleting;
+    const isDeleted = await draft?.writes.run('other', () =>
+        runOnce(`delete ${loadoutId}`, () => deleteLoadout(loadoutId, dialog)),
+    );
+    if (isDeleted) dialog.close();
 });
 
 krtEvents.on('click', 'loadout-create', (button) => openNaming('create', button.dataset));
 krtEvents.on('click', 'loadout-copy', (button) => openNaming('copy', button.dataset));
-krtEvents.on('click', 'loadout-label', (button) => openNaming('label', button.dataset));
+krtEvents.on('click', 'loadout-label', (button) =>
+    draft?.writes.afterStored(button, ({ dataset }) => openNaming('label', dataset)),
+);
 
 krtEvents.on('click', 'loadout-delete', (button) => {
     if (!deleteForm) return;
-    deleting = button.dataset.loadoutId || '';
     const name = deleteForm.querySelector('[data-delete-name]');
     if (name) name.textContent = button.dataset.name || '';
     const active = deleteForm.querySelector('[data-delete-active]');
@@ -315,20 +366,42 @@ krtEvents.on('click', 'loadout-delete', (button) => {
     const names = deleteForm.querySelector('[data-delete-mission-names]');
     if (missions instanceof HTMLElement) missions.hidden = !button.dataset.missions;
     if (names) names.textContent = button.dataset.missions || '';
-    krtModal.open(DELETE_MODAL);
+    deleting = { dialog: openOwnDialog(DELETE_MODAL), loadoutId: button.dataset.loadoutId || '' };
 });
 
-krtEvents.on('click', 'loadout-activate', async (button) => {
-    const loadoutId = button.dataset.loadoutId || '';
+/**
+ * Marks a loadout active with the counter the page or its last write knows.
+ *
+ * @param {string} loadoutId the loadout
+ * @param {number} shownVersion the counter the page shows
+ * @param {HTMLElement} submitter the pressed button
+ * @returns {Promise<boolean>} whether it is marked
+ */
+async function markActive(loadoutId, shownVersion, submitter) {
     const result = await sections.write({
         method: 'PUT',
         url: `${pageUrl}/active`,
-        payload: { loadoutId, activeVersion: Number(button.dataset.activeVersion) },
-        submitter: button,
+        payload: { loadoutId, activeVersion: Math.max(shownVersion, markVersion) },
+        submitter,
         successMessage: pageText('activated'),
         onConflict: showRefusal,
     });
-    if (result.ok) await showOutcome(loadoutId);
+    if (!result.ok) return false;
+    const mark = /** @type {ApiDto<'ActiveLoadoutDto'>} */ (result.body);
+    markVersion = mark.activeVersion ?? markVersion;
+    return true;
+}
+
+krtEvents.on('click', 'loadout-activate', async (button) => {
+    const loadoutId = button.dataset.loadoutId || '';
+    if (marking === loadoutId) return;
+    marking = loadoutId;
+    const shownVersion = Number(button.dataset.activeVersion);
+    const isMarked = await krtFetch.serialize(ACTIVE_QUEUE, () =>
+        markActive(loadoutId, shownVersion, button),
+    );
+    if (isMarked) await draft?.refresh();
+    if (marking === loadoutId) marking = '';
 });
 
 editor?.addEventListener('click', async (event) => {
@@ -337,11 +410,15 @@ editor?.addEventListener('click', async (event) => {
     if (!(tab instanceof HTMLAnchorElement)) return;
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const { href } = tab;
-    if (draft?.underWay()) {
+    const writes = draft?.writes;
+    if (writes?.any()) {
         event.preventDefault();
         event.stopPropagation();
-        await draft.settled();
-        tabOf(href)?.click();
+        const isLast = await askLast({ what: 'tab', of: href }, async () => {
+            await writes.settled();
+            return true;
+        });
+        if (isLast && !hands?.busy()) tabOf(href)?.click();
         return;
     }
     draft?.guard();
