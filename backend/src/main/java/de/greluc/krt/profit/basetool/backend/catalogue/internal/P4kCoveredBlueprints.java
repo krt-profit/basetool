@@ -176,7 +176,7 @@ final class P4kCoveredBlueprints {
       if (candidate.covering() != null) {
         families
             .computeIfAbsent(
-                keyOf(candidate.covering().value()),
+                keyOf(Objects.requireNonNull(candidate.covering().value())),
                 _ -> new Family(new ArrayList<>(), new ArrayList<>()))
             .candidates()
             .add(candidate);
@@ -340,8 +340,7 @@ final class P4kCoveredBlueprints {
    * @return its id, or the unsaved row itself in a preview
    */
   @NotNull
-  private static Object keyOf(@Nullable GameItem item) {
-    GameItem row = Objects.requireNonNull(item);
-    return row.getId() == null ? row : row.getId();
+  private static Object keyOf(@NotNull GameItem item) {
+    return item.getId() == null ? item : item.getId();
   }
 }
