@@ -85,6 +85,8 @@ final class P4kReducedRowKeys {
       Map.of(
           P4kReducedBlueprints.BLUEPRINTS,
           Key.whole(RECORD_INDEX),
+          P4kReducedShips.BASE_FACTS,
+          SHIP_INDEX_KEY,
           P4kReducedContracts.CONTRACTS,
           new Key("source", row -> P4kReducedContracts.sourceKey(row.get("source")).value()));
 

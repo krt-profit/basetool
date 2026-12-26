@@ -125,6 +125,7 @@ class P4kReducedRowKeysTest {
       quoteCharacter = '`',
       value = {
         "definitions.blueprints, recordIndex, blueprints, `{\"recordIndex\":7}`",
+        "projections.shipBaseFacts, shipRecordIndex, ships, `{\"shipRecordIndex\":7}`",
         "projections.contracts, source, contracts, `{\"source\":{\"recordIndex\":7}}`"
       })
   void aNumberSeveralRecordsState_countsEachOfThem(
@@ -134,7 +135,7 @@ class P4kReducedRowKeysTest {
       @NotNull String row) {
     for (int copy = 0; copy < 3; copy++) {
       ObjectNode one = (ObjectNode) MAPPER.readTree(row);
-      keys.accept(path, one.put("guid", GUID).put("debugName", "Haul"));
+      keys.accept(path, one.put("guid", GUID).put("shipGuid", GUID).put("debugName", "Haul"));
     }
 
     P4kCatalogueHead narrowed = keys.narrow(head(catalogueField));

@@ -74,6 +74,25 @@ class P4kReducedShipCargoTest {
         .satisfies(mount -> assertThat(mount.position().port().ordinals()).containsExactly(1, 0));
   }
 
+  @Test
+  void aRecordNumberTwoShipsState_leavesTheirFreightGridsOpen_andTheirCapacitiesTold() {
+    String other = "0f000000-0000-4000-8000-0000000fb002";
+    cargo.accept(row);
+    cargo.accept(row.deepCopy().put("shipGuid", other));
+
+    assertThat(cargo.freightMounts(SHIP).gap()).isEqualTo(P4kGap.UNKNOWN);
+    assertThat(cargo.freightMounts(other).gap()).isEqualTo(P4kGap.UNKNOWN);
+    assertThat(cargo.freight(SHIP).value()).isEqualTo(12);
+  }
+
+  @Test
+  void aShipStatedTwice_keepsItsFreightGrids() {
+    cargo.accept(row);
+    cargo.accept(row);
+
+    assertThat(cargo.freightMounts(SHIP).value()).hasSize(1);
+  }
+
   @ParameterizedTest
   @CsvSource({
     "/freight, complete, UNREADABLE",

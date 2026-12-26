@@ -297,10 +297,10 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   resource groups, resource types, manufacturers, shops (by their `key`), paints, blueprints (also by
   the record index that joins their tiers and their presentation) and their categories, blueprint
   pools, contracts, contract scenarios, cargo loading rules, factions, faction reputations, standings, scopes, contexts and perk lists (`P4kReducedRowKeys`). A sub
-  contract without a readable GUID of its own is such a row, never its contract. Two blueprints that
-  state the same record index, and two contracts that state the same source, are such rows as well:
-  the number joins their tiers, presentation or title to neither, so what the import stored of them
-  stays.
+  contract without a readable GUID of its own is such a row, never its contract. Two blueprints or two
+  ships that state the same record index, and two contracts that state the same source, are such rows
+  as well: the number joins their tiers, presentation, cargo grids or title to neither, so what the
+  import stored of them stays.
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
   of p4kx 0.4 have no reader; such a file fails the gate as `schema_version`.
 

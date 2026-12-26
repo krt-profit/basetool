@@ -46,8 +46,13 @@ final class P4kReducedShipCargo {
   /** The purpose of the normal cargo. */
   private static final String FREIGHT = "freight";
 
+  /** The field holding the record number of the ship. */
+  private static final String SHIP_INDEX = "shipRecordIndex";
+
   /** The cargo by ship GUID; the first row of a GUID counts. */
   private final Map<String, Facts> ships = new HashMap<>();
+
+  private final P4kReducedRecordNumbers<Long> numbers = new P4kReducedRecordNumbers<>();
 
   /**
    * The cargo facts of one ship.
@@ -86,8 +91,9 @@ final class P4kReducedShipCargo {
    */
   void accept(@NotNull JsonNode row) {
     String guid = P4kReducedCells.text(row.get("shipGuid"));
-    if (guid != null) {
-      ships.computeIfAbsent(guid, _ -> facts(row));
+    if (guid != null && !ships.containsKey(guid)) {
+      ships.put(guid, facts(row));
+      numbers.accept(P4kReducedCells.whole(row.get(SHIP_INDEX)));
     }
   }
 
@@ -120,13 +126,24 @@ final class P4kReducedShipCargo {
    *
    * @param shipGuid the ship's GUID
    * @return the freight mounts; {@link P4kGap#UNREADABLE} when something of a mount cannot be read,
-   *     {@link P4kGap#UNKNOWN} when the purpose of a mount is open, and when the loadout is
-   *     unresolved while the freight total is incomplete
+   *     {@link P4kGap#UNKNOWN} when the purpose of a mount is open, when the loadout is unresolved
+   *     while the freight total is incomplete, and when another ship states the same record number,
+   *     by which the grids at the ports name their ship
    */
   @NotNull
   P4kSourced<List<FreightMount>> freightMounts(@NotNull String shipGuid) {
     Facts facts = ships.get(shipGuid);
-    return facts == null ? P4kSourced.missing(P4kGap.UNKNOWN) : facts.freightMounts();
+    return facts == null || sharesItsNumber(facts)
+        ? P4kSourced.missing(P4kGap.UNKNOWN)
+        : facts.freightMounts();
+  }
+
+  private boolean sharesItsNumber(@NotNull Facts facts) {
+    return Objects.requireNonNullElse(facts.freightMounts().value(), List.<FreightMount>of())
+        .stream()
+        .map(FreightMount::position)
+        .filter(Objects::nonNull)
+        .anyMatch(position -> numbers.isRepeated(position.shipRecordIndex()));
   }
 
   /**
@@ -169,7 +186,7 @@ final class P4kReducedShipCargo {
    */
   @NotNull
   private static P4kSourced<List<Mount>> mounts(@NotNull JsonNode row) {
-    P4kSourced<Long> ship = P4kReducedCells.sourcedWhole(row.get("shipRecordIndex"));
+    P4kSourced<Long> ship = P4kReducedCells.sourcedWhole(row.get(SHIP_INDEX));
     return P4kReducedCells.sourcedIn(
         row.get("cargo"),
         "mounts",
