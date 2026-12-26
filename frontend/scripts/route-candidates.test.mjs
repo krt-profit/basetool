@@ -172,20 +172,32 @@ test('a terminal whose prices all expired says so', () => {
 });
 
 test('a commodity below 75 percent availability is marked and its lines name the value', () => {
-    const rated = (value, extra = {}) => ({ value, members: 4, conclusive: true, ...extra });
+    const rated = (value) => ({ value, members: 4 });
 
     const low = list(trading([trade('SALE', { availability: rated(74.4) })]));
     const enough = list(trading([trade('SALE', { availability: rated(75) })]));
-    const few = list(
-        trading([trade('SALE', { availability: rated(20, { members: 1, conclusive: false }) })]),
-    );
 
     assert.match(low, /marker\.availability&lt;74\|Gold/);
     assert.match(low, /candidate\.sells.*rating\.availability&lt;74.*rating\.members&lt;4/s);
     assert.doesNotMatch(enough, /marker\.availability/);
     assert.match(enough, /rating\.availability&lt;75/);
-    assert.match(few, /marker\.availability&lt;20\|Gold.*marker\.fewReports.*candidate\.reasons/s);
-    assert.doesNotMatch(list(trading([trade('SALE')])), /availability/);
+    assert.doesNotMatch(list(trading([trade('SALE', { availability: null })])), /availability/);
+});
+
+test('a candidate names the means of its terminal, and a question mark without one', () => {
+    const line = list(
+        found({
+            upToHere: [
+                candidate('a', { stop: { ...stop('a', []), danger: { value: 3.5 }, bugs: null } }),
+            ],
+        }),
+    );
+
+    assert.match(line, /rating\.danger&lt;[^&]*&gt; 3,5/);
+    assert.match(
+        line,
+        /rating\.bugs&lt;[^&]*&gt; <span aria-hidden="true">\?<\/span><span class="visually-hidden">rating\.none/,
+    );
 });
 
 test('with an end terminal the purchases name what they are for', () => {

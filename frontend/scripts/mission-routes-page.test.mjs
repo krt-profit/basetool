@@ -587,7 +587,7 @@ test('typed stop times say that a search leaves them out, and outlive its route'
 const ratedPlan = (value) =>
     route([
         stop('a', [trade('PURCHASE')], {
-            bugs: { value, members: 3, ageDays: 0, conclusive: true, shares: [] },
+            bugs: { value, members: 3, ageDays: 0, shares: [] },
         }),
         stop('b', [trade('SALE')]),
     ]);

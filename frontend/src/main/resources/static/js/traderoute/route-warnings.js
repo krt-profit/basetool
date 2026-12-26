@@ -95,9 +95,7 @@ export function warningsOf(route, job, choices) {
     const trades = stops.flatMap(({ trades: own = [], terminalName }) =>
         own.map((trade) => ({ ...trade, terminalName })),
     );
-    const dangerous = stops.filter(
-        ({ danger }) => danger?.conclusive && (danger.value ?? 0) >= HIGH_DANGER,
-    );
+    const dangerous = stops.filter(({ danger }) => (danger?.value ?? 0) >= HIGH_DANGER);
     const unknown = trades.filter(
         ({ side, offeredScu }) =>
             side === 'SALE' && (offeredScu === null || offeredScu === undefined),

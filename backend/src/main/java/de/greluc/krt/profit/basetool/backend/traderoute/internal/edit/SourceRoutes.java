@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
@@ -33,7 +35,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -123,31 +124,28 @@ public class SourceRoutes {
     RouteContent flown =
         kept.apply(
             new RouteContent(state.request(), state.ships(), state.route(), flight.dataVersion()));
-    Set<Integer> onLoadoutDrive = withoutChosenDrive(flown, flight.concealed());
+    Set<Integer> onLoadoutDrive = flight.concealed().flownIn(flown.getRequest());
     RouteContent told =
-        flight.concealed().isEmpty() ? flown : withTypeDrives(flown, onLoadoutDrive);
+        flight.concealed().equals(ConcealedDrives.NONE)
+            ? flown
+            : withTypeDrives(flown, onLoadoutDrive);
     return state.isUnderway() || !onLoadoutDrive.isEmpty()
         ? writeBack.planOf(told, owner)
         : writeBack.withCargo(told);
   }
 
-  @NotNull
-  private static Set<Integer> withoutChosenDrive(
-      @NotNull RouteContent flown, @NotNull Set<Integer> positions) {
-    List<RouteShipEntry> entries = flown.getRequest().ships();
-    return positions.stream()
-        .filter(position -> entries.get(position).quantumDriveId() == null)
-        .collect(Collectors.toUnmodifiableSet());
-  }
-
-  /** Freezes the ships, and lets those at some positions fly the drive of their type. */
+  /** Freezes the ships, and lets those of some entries fly the drive of their type. */
   @NotNull
   private RouteContent withTypeDrives(
-      @NotNull RouteContent flown, @NotNull Set<Integer> positions) {
-    List<RouteShipEntry> entries = typeDrives.insteadOf(flown.frozenRequest().ships(), positions);
+      @NotNull RouteContent flown, @NotNull Set<Integer> concealed) {
+    RouteRequest request =
+        flown
+            .getRequest()
+            .withShips(typeDrives.insteadOf(flown.frozenRequest().ships(), concealed));
+    List<RouteShipEntry> entries = request.entryPerShip();
     List<RouteJobShip> ships = flown.getShips();
     return new RouteContent(
-        flown.getRequest().withShips(entries),
+        request,
         IntStream.range(0, ships.size())
             .mapToObj(position ->
                 ships

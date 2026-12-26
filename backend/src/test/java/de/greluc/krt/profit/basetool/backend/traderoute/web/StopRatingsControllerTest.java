@@ -140,6 +140,19 @@ class StopRatingsControllerTest {
     perform(get(PATH + "/mine"), "", member, "KRT_MEMBER").andExpect(status().isNotFound());
   }
 
+  @Test
+  void aReportIsThereAgainOnceTheToolIsBackOn() throws Exception {
+    UUID report = reportOf(member);
+
+    settings.putSettingValue("traderoutes.enabled", "false");
+    perform(get(PATH + "/mine"), "", member, "KRT_MEMBER").andExpect(status().isNotFound());
+    settings.putSettingValue("traderoutes.enabled", "true");
+
+    perform(get(PATH + "/mine"), "", member, "KRT_MEMBER")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(report.toString()));
+  }
+
   private UUID reportOf(UUID reporter) {
     UUID id = UUID.randomUUID();
     jdbc.update(

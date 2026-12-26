@@ -117,7 +117,7 @@ class RouteMarketTest {
     RatingObject stock = RatingObject.availability(id(1), id(ORE), TradeSide.PURCHASE);
     RouteRatings ratings =
         new RouteRatings(
-            Map.of(stock, new RatingAggregate(stock, new BigDecimal("40"), 2, true, 0, List.of())));
+            Map.of(stock, new RatingAggregate(stock, new BigDecimal("40"), 2, 0, List.of())));
     RouteQuery query = DOCKS_ONLY.withOffers(new RouteOfferFilters(false, null, null, 50));
 
     RouteMarket rated = RouteMarket.of(query, market.snapshot().withRatings(ratings));

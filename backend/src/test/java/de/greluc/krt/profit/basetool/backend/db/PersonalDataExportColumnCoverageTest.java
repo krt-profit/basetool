@@ -93,11 +93,6 @@ class PersonalDataExportColumnCoverageTest {
       "Set for the flight of a mission's fleet; a row the section selects by member leaves it"
           + " empty.";
 
-  private static final String FULL_PLAN =
-      "The computed cargo before its cut; the sections export the request and what was traded.";
-
-  private static final String START_ID = "Recognises a repeated request, no entry of the member.";
-
   private static final String PLANNED_FROM_STOP =
       "Which of the computed stops are planned anew; the sections export how far the flight got and"
           + " the request.";
@@ -277,19 +272,6 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("ship_active_loadout.ship_id", INTERNAL_LINK),
           Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
           Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
-          Map.entry("trade_route_flight.source_id", INTERNAL_LINK),
-          Map.entry("trade_route_flight.start_id", START_ID),
-          Map.entry("trade_route_flight.start_job_id", START_ID),
-          Map.entry("trade_route_flight.start_route_index", START_ID),
-          Map.entry("trade_route_flight_history.start_id", START_ID),
-          Map.entry(
-              "trade_route_flight.route",
-              "The computed stops and cargo; the sections export the request and what was traded."),
-          Map.entry("trade_route_flight.full_plan", FULL_PLAN),
-          Map.entry("trade_route_flight_plan.full_plan", FULL_PLAN),
-          Map.entry(
-              "trade_route_flight.ships",
-              "What the computation counted with for each ship of the exported request."),
           Map.entry(
               "trade_route_flight.route_counter",
               "Guards concurrent writes, no entry of the member."),
@@ -306,32 +288,8 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("trade_route_flight_plan.planned_from_stop", PLANNED_FROM_STOP),
           Map.entry("trade_route_flight_plan.loading_id", INTERNAL_LINK),
           Map.entry(
-              "trade_route_flight_plan.route",
-              "The computed stops and cargo; the section exports the request."),
-          Map.entry(
-              "trade_route_flight_history.route",
-              "The computed stops and cargo; the section exports the request and what was traded."),
-          Map.entry(
-              "trade_route_flight_history.ships",
-              "What the computation counted with for each ship of the exported request."),
-          Map.entry(
               "trade_route_saved.last_open",
               "Whether the last opening could compute the route, no entry of the member."),
-          Map.entry(
-              "trade_route_saved.route",
-              "The computed stops and cargo; the section exports the request and the figures."),
-          Map.entry(
-              "trade_route_saved.ships",
-              "What the computation counted with for each ship of the exported request."),
-          Map.entry(
-              "trade_route_shared.route",
-              "The computed stops and cargo; the section exports the request and the figures."),
-          Map.entry(
-              "trade_route_unit.route",
-              "The computed stops and cargo; the section exports the request and the figures."),
-          Map.entry(
-              "trade_route_unit.ships",
-              "What the computation counted with for each ship of the exported request."),
           Map.entry(
               "trade_route_stop_rating.rated_object",
               "Derived from the scale, the ids and the side the section exports."),
@@ -339,9 +297,6 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "trade_route_shared.updated_at",
               "Always the exported creation time; a share never changes."),
-          Map.entry(
-              "trade_route_shared.ships",
-              "What the computation counted with for each ship of the exported request."),
           Map.entry(
               "ship_loadout.place",
               "Which of the ship's ten places the loadout takes; no statement about the member."),

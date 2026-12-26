@@ -25,12 +25,12 @@ import java.util.List;
 
 /**
  * Frontend mirror of the backend {@code RatingAggregate}: what the counting reports of all members
- * say about one object (REQ-TRADE-124 to REQ-TRADE-126).
+ * say about one object (REQ-TRADE-124 to REQ-TRADE-126). An answer without one says that too few or
+ * none reported.
  *
  * @param object what they rate
  * @param value the mean of danger or bugs with one decimal, or the reliability in whole percent
  * @param members how many members' reports count
- * @param conclusive whether enough members reported for a threshold to apply (REQ-TRADE-125)
  * @param ageDays how many calendar days in UTC ago the newest report was made
  * @param distribution the share of each value in the order of the scale
  */
@@ -39,6 +39,5 @@ public record RatingAggregate(
     RatingObject object,
     BigDecimal value,
     int members,
-    boolean conclusive,
     int ageDays,
     List<RatingShare> distribution) {}

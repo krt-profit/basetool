@@ -20,12 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.ConvoyPosition;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -70,7 +70,7 @@ record LoadedFlight(@NotNull Flight flight, @NotNull @Unmodifiable List<FlightLo
         state(),
         false,
         null,
-        Set.of());
+        ConcealedDrives.NONE);
   }
 
   @NotNull

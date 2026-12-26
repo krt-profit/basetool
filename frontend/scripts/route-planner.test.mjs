@@ -26,6 +26,7 @@ import { lostAnswers } from './lost-answers.mjs';
 import { EDGE, later, laterEach, openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
+const RATINGS = '/api/proxy/trade-routes/ratings';
 const SHOWN = route([stop('a', []), stop('b', [])]);
 
 /** A route that visits two terminals with a purchase each. */
@@ -1327,6 +1328,57 @@ test('a press on a route opens nothing once another route of the result shows', 
     await held.arrive(EXPIRED);
 
     assert.deepEqual([page.did.opened, page.asked(`POST ${JOBS}/replan`)], [[], []]);
+});
+
+/** A combined rating of three members. */
+const rating = (object, value) => ({ object, value, members: 3, ageDays: 1, distribution: [] });
+
+/** Opens the planner on a rated route, and once more in the same tab with the ratings of then. */
+async function rated(later) {
+    const bugs = rating({ scale: 'BUGS', terminalId: 'a' }, 4.2);
+    const gold = { scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side: 'PURCHASE' };
+    const buy = trade('PURCHASE', { availability: rating(gold, 60) });
+    const judged = stop('a', [buy], { danger: null, bugs, violations: ['BUGS', 'EXCLUDED'] });
+    const running = found('old', { status: 'RUNNING', result: null });
+    const first = await planner({
+        work: kept({ job: running }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({
+                body: found('old', { result: { routes: [route([judged, stop('b', [])])] } }),
+            }),
+        },
+    });
+    const text = (page) => page.document.getElementById('route-result').textContent;
+    const again = await planner({
+        work: first.kept(),
+        answers: { [`GET ${RATINGS}?terminalId=a&terminalId=b`]: later(bugs, rating(gold, 60)) },
+    });
+    return { before: text(first), kept: JSON.stringify(first.kept()), after: text(again) };
+}
+
+test('a reload shows no rating that too few members stand for by now', async () => {
+    const { before, kept: held, after } = await rated(() => () => ({ body: { ratings: [] } }));
+
+    assert.match(before, /violation\.BUGS.*rating\.bugs[^:]*: 4,2/s);
+    assert.doesNotMatch(held, /"members"/);
+    assert.match(after, /rating\.bugs[^:]*: rating\.none/);
+    assert.doesNotMatch(after, /4,2|rating\.availability|violation\.BUGS/);
+    assert.match(after, /violation\.EXCLUDED/);
+});
+
+test('a reload shows the ratings of today beside the stops', async () => {
+    const { after } = await rated((bugs, availability) => () => ({
+        body: { ratings: [bugs, availability] },
+    }));
+
+    assert.match(after, /violation\.BUGS.*rating\.bugs[^:]*: 4,2/s);
+    assert.match(after, /rating\.availability<60/);
+});
+
+test('a reload says nothing about ratings while nobody knows them', async () => {
+    const { after } = await rated(() => () => ({ status: 500, body: {} }));
+
+    assert.doesNotMatch(after, /rating\.(bugs|none|availability)|violation\.BUGS/);
 });
 
 test('a search that is gone is repeated with no more stops than a search plans today', async () => {

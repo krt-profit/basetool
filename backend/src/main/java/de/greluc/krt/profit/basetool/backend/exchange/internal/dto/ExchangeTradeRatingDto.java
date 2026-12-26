@@ -24,18 +24,17 @@ import java.util.List;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * What members rated a place, a terminal or an offer, naming no member (REQ-TXCH-005).
+ * What members rated a place, a terminal or an offer, naming no member (REQ-TXCH-005). There is one
+ * only once enough members rated (REQ-TRADE-125).
  *
  * @param value the mean with one decimal, or the reliability in whole percent
  * @param members how many members rated
- * @param conclusive whether enough members rated for filters to use it
  * @param ageDays the age of the newest rating in days
  * @param distribution how the ratings spread
  */
 public record ExchangeTradeRatingDto(
     @NotNull BigDecimal value,
     int members,
-    boolean conclusive,
     int ageDays,
     @NotNull List<ExchangeTradeRatingShareDto> distribution) {
 

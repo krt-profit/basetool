@@ -79,7 +79,7 @@ function valueOf({ object, value = 0 }) {
  *
  * @param {'danger' | 'bugs'} scale what is rated
  * @param {RatingAggregate | null | undefined} rating the aggregate
- * @returns {KrtHtml} the mean with its members, or that there is no report
+ * @returns {KrtHtml} the mean with its members, or that too few members reported
  */
 export function rated(scale, rating) {
     const name = routeText(`rating.${scale}`);
@@ -93,25 +93,21 @@ export function rated(scale, rating) {
  * Renders the value of an aggregate with what it stands on.
  *
  * @param {RatingAggregate} rating the aggregate
- * @returns {KrtHtml} the value, the members, the age and whether the reports are few
+ * @returns {KrtHtml} the value, the members and the age
  */
 export function aggregateText(rating) {
-    return krtHtml`<strong>${valueOf(rating)}</strong> <span class="text-muted">(${basisOf(rating)})</span>${
-        rating.conclusive ? '' : krtHtml` ${marker('fewReports')}`
-    }`;
+    return krtHtml`<strong>${valueOf(rating)}</strong> <span class="text-muted">(${basisOf(rating)})</span>`;
 }
 
 /**
  * Renders how reliable members found a stock or demand.
  *
  * @param {RatingAggregate | null | undefined} rating the aggregate
- * @returns {KrtHtml | null} the percentage with its members, or null without a report
+ * @returns {KrtHtml | null} the percentage with its members, or null below the minimum of members
  */
 export function availabilityText(rating) {
     if (!rating) return null;
-    return krtHtml`<span>${routeText('rating.availability', decimal(rating.value ?? 0))} (${countText('rating.members', rating.members ?? 0)})</span>${
-        rating.conclusive ? '' : krtHtml` ${marker('fewReports')}`
-    }`;
+    return krtHtml`<span>${routeText('rating.availability', decimal(rating.value ?? 0))} (${countText('rating.members', rating.members ?? 0)})</span>`;
 }
 
 /**

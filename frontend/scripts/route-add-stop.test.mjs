@@ -242,7 +242,7 @@ test('a terminal names every filter it fails', () => {
         excludedTerminalIds: ['x'],
         avoided: { starSystemIds: ['stanton'] },
     });
-    const high = { value: 4, conclusive: true };
+    const high = { value: 4 };
 
     assert.deepEqual(
         violationsOf(terminal({ monitored: true, danger: high, bugs: high }), request),
@@ -261,7 +261,7 @@ test('a terminal names every filter it fails', () => {
     );
     assert.deepEqual(violationsOf(terminal(), draftOf(null)), []);
     const few = draftOf({ offers: { maxDanger: 2 } });
-    assert.deepEqual(violationsOf(terminal({ danger: { value: 4, conclusive: false } }), few), []);
+    assert.deepEqual(violationsOf(terminal({ danger: null, bugs: null }), few), []);
 });
 
 test('the search finds terminals by every word and marks those on the route', () => {

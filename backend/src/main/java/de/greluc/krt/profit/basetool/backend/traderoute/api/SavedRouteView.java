@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -51,7 +52,7 @@ public record SavedRouteView(
     @NotNull Instant lastOpenedAt,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    @NotNull TradeRoute route,
+    @With @NotNull TradeRoute route,
     @NotNull String dataVersion,
     boolean loadoutCounting)
     implements LoadoutCounting {}

@@ -296,6 +296,19 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void theConfirmationOfAReportSaysWhenTheSharedValueShows() throws Exception {
+    String path = "/trade-routes/ratings/places/" + ROUTE;
+
+    assertThat(page(path))
+        .contains("{0} Meldung gespeichert. Den gemeinsamen Wert siehst du, sobald genug")
+        .contains("Noch zu wenige Meldungen")
+        .doesNotContain("keine Meldungen");
+    assertThat(page(path, Locale.ENGLISH))
+        .contains("{0} report saved. You see the shared value once enough")
+        .contains("Too few reports yet");
+  }
+
+  @Test
   void onlyAnAdminsPlacePageOffersTheReset() throws Exception {
     String path = "/trade-routes/ratings/places/" + ROUTE;
 

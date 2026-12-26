@@ -27,6 +27,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * @param scale the scale
  * @param halfLifeHours after how many hours a report weighs half
- * @param minimumMembers how many members have to report before a threshold of a route applies
+ * @param minimumMembers from how many members on there is an aggregate, shown or used by a
+ *     threshold
  */
 public record RatingRule(@NotNull RatingScale scale, long halfLifeHours, int minimumMembers) {}

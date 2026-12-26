@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.shared;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -37,7 +38,7 @@ public record SharedRouteOpened(
     @Schema(description = "The code without hyphens, as a link to the share carries it.") @NotNull
         String code,
     @NotNull Instant sharedAt,
-    @NotNull RouteJob job) {
+    @With @NotNull RouteJob job) {
 
   /**
    * Names the job without the name and the code (REQ-TRADE-089).

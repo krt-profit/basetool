@@ -40,10 +40,11 @@ export function readKept(storage, key) {
  * @param {() => Pick<Storage, 'setItem'>} storage opens the storage
  * @param {string} key the key
  * @param {unknown} value the value
+ * @param {(name: string, value: unknown) => unknown} [kept] says what is stored of each field
  */
-export function keep(storage, key, value) {
+export function keep(storage, key, value, kept) {
     try {
-        storage().setItem(key, JSON.stringify(value));
+        storage().setItem(key, JSON.stringify(value, kept));
     } catch (_ignored) {
         return;
     }

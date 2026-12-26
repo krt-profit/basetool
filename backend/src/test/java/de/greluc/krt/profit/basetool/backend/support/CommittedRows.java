@@ -189,6 +189,17 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
+   * Records a committed orbit; its distances go with it.
+   *
+   * @param id the orbit's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID orbit(@NotNull UUID id) {
+    return record(Table.ORBIT, id);
+  }
+
+  /**
    * Records a committed star system.
    *
    * @param id the star system's id
@@ -374,6 +385,7 @@ public final class CommittedRows implements AfterEachCallback {
     STARMAP_OBJECT("starmap_object"),
     TERMINAL("terminal"),
     SPACE_STATION("space_station"),
+    ORBIT("orbit"),
     STAR_SYSTEM("star_system"),
     BANK_ACCOUNT("bank_account"),
     BANK_HOLDER("bank_holder"),

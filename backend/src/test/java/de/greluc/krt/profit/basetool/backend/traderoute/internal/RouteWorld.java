@@ -136,8 +136,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
    */
   public RouteWorld bugs(UUID terminal, int mean) {
     RatingObject object = RatingObject.bugs(terminal);
-    ratings.put(
-        object, new RatingAggregate(object, BigDecimal.valueOf(mean), 3, true, 0, List.of()));
+    ratings.put(object, new RatingAggregate(object, BigDecimal.valueOf(mean), 3, 0, List.of()));
     return this;
   }
 

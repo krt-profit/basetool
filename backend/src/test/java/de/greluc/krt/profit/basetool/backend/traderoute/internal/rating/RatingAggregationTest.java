@@ -47,7 +47,7 @@ class RatingAggregationTest {
       RatingObject.availability(new UUID(1, 2), new UUID(1, 3), TradeSide.PURCHASE);
 
   private final RatingAggregation aggregation =
-      new RatingAggregation(new TradeRouteProperties.MinMembers(3, 3, 2));
+      new RatingAggregation(new TradeRouteProperties.MinMembers(1, 1, 1));
 
   @Test
   void tenReportsOfOneMemberWeighLikeOneReportOfAnother() {
@@ -90,18 +90,22 @@ class RatingAggregationTest {
   }
 
   @Test
-  void anAggregateIsConclusiveFromItsLeastNumberOfMembers() {
-    List<RatingReport> two = List.of(report(ONE, PLACE, 4, 0, 1), report(TWO, PLACE, 4, 0, 1));
-    List<RatingReport> three = new ArrayList<>(two);
-    three.add(report(new UUID(0, 3), PLACE, 4, 0, 1));
+  void thereIsAnAggregateOnlyFromItsLeastNumberOfMembers() {
+    RatingAggregation limited = new RatingAggregation(new TradeRouteProperties.MinMembers(3, 3, 2));
+    List<RatingReport> reports =
+        new ArrayList<>(
+            List.of(
+                report(ONE, PLACE, 4, 0, 1),
+                report(TWO, PLACE, 4, 0, 1),
+                report(TWO, PLACE, 5, 1, 1),
+                report(ONE, ORE, 100, 0, 1),
+                report(ONE, ORE, 50, 1, 1)));
 
-    assertThat(rate(PLACE, two).conclusive()).isFalse();
-    assertThat(rate(PLACE, two).value()).isEqualByComparingTo("4");
-    assertThat(rate(PLACE, three).conclusive()).isTrue();
-    assertThat(
-            rate(ORE, List.of(report(ONE, ORE, 100, 0, 1), report(TWO, ORE, 50, 0, 1)))
-                .conclusive())
-        .isTrue();
+    assertThat(limited.of(reports, NOW).byObject()).isEmpty();
+
+    reports.add(report(new UUID(0, 3), PLACE, 4, 0, 1));
+    reports.add(report(TWO, ORE, 50, 0, 1));
+    assertThat(limited.of(reports, NOW).byObject()).containsOnlyKeys(PLACE, ORE);
   }
 
   @Test

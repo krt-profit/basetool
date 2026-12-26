@@ -41,14 +41,14 @@ import org.jetbrains.annotations.NotNull;
  * Adds the members' reports up, one vote per member (REQ-TRADE-124 to REQ-TRADE-126). Equal reports
  * in equal order give equal aggregates.
  *
- * @param minMembers from how many members on an aggregate is conclusive
+ * @param minMembers from how many members on an object has an aggregate
  */
 record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
 
   private static final int PERCENT = 100;
 
   /**
-   * Aggregates every object somebody reported on.
+   * Aggregates every object enough members reported on.
    *
    * @param reports the counting reports
    * @param at the time the aggregates stand for
@@ -63,13 +63,18 @@ record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
                     RatingReport::object, LinkedHashMap::new, Collectors.toList()));
     return new RouteRatings(
         byObject.entrySet().stream()
+            .filter(entry -> isEnough(entry.getKey().scale(), entry.getValue()))
             .collect(
                 Collectors.toMap(
                     Map.Entry::getKey, entry -> aggregate(entry.getKey(), entry.getValue(), at))));
   }
 
+  private boolean isEnough(@NotNull RatingScale scale, @NotNull List<RatingReport> reports) {
+    return reports.stream().map(RatingReport::memberId).distinct().count() >= minMembers.of(scale);
+  }
+
   @NotNull
-  private RatingAggregate aggregate(
+  private static RatingAggregate aggregate(
       @NotNull RatingObject object, @NotNull List<RatingReport> reports, @NotNull Instant at) {
     Map<UUID, List<RatingReport>> byMember =
         reports.stream()
@@ -83,7 +88,6 @@ record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
         object,
         rounded(mean, object.scale() == RatingScale.AVAILABILITY ? 0 : 1),
         votes.size(),
-        votes.size() >= minMembers.of(object.scale()),
         ageInDays(reports, at),
         object.scale().steps().stream()
             .map(step -> new RatingShare(step, rounded(PERCENT * weightOf(step, votes) / total, 0)))

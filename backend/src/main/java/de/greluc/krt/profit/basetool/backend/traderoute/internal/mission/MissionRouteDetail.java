@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,4 +32,6 @@ import org.jetbrains.annotations.Nullable;
  * @param maxStops the most stops its request asks for, or {@code null} for a fresh form's
  */
 public record MissionRouteDetail(
-    @NotNull MissionRouteSummary summary, @NotNull TradeRoute plan, @Nullable Integer maxStops) {}
+    @NotNull MissionRouteSummary summary,
+    @With @NotNull TradeRoute plan,
+    @Nullable Integer maxStops) {}

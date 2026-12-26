@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightChanges;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
@@ -60,6 +62,7 @@ class ChannelFlights implements MemberFlights {
   private final FlightEnding ending;
   private final FlightHistory history;
   private final CountingLoadouts loadouts;
+  private final RatingDisclosure disclosure;
 
   @NotNull
   @Override
@@ -178,7 +181,7 @@ class ChannelFlights implements MemberFlights {
   @Override
   @Unmodifiable
   public List<EndedFlightView> history(@NotNull UUID memberId) {
-    List<FlightHistoryDetail> ended = history.details(memberId);
+    List<FlightHistoryDetail> ended = shown(history.details(memberId));
     Predicate<RouteContent> counting =
         loadouts.in(ended.stream().map(ChannelFlights::contentOf).toList(), memberId);
     return ended.stream()
@@ -189,7 +192,7 @@ class ChannelFlights implements MemberFlights {
   @NotNull
   @Override
   public EndedFlightView ended(@NotNull UUID memberId, @NotNull UUID entryId) {
-    FlightHistoryDetail flight = history.show(memberId, entryId);
+    FlightHistoryDetail flight = shown(List.of(history.show(memberId, entryId))).getFirst();
     return new EndedFlightView(flight, isCounting(contentOf(flight), memberId));
   }
 
@@ -202,7 +205,20 @@ class ChannelFlights implements MemberFlights {
   private FlightView view(@NotNull MemberFlight flight, @NotNull UUID memberId) {
     RouteContent content =
         new RouteContent(flight.request(), flight.ships(), flight.route(), flight.dataVersion());
-    return new FlightView(flight, isCounting(content, memberId));
+    return new FlightView(
+        disclosure.of(
+            flight, (whole, shown) -> whole.withRoute(RatedAnswers.route(whole.route(), shown))),
+        isCounting(content, memberId));
+  }
+
+  @NotNull
+  private List<FlightHistoryDetail> shown(@NotNull List<FlightHistoryDetail> ended) {
+    return disclosure.of(
+        ended,
+        (flights, shown) ->
+            flights.stream()
+                .map(flight -> flight.withRoute(RatedAnswers.route(flight.route(), shown)))
+                .toList());
   }
 
   private boolean isCounting(@NotNull RouteContent content, @NotNull UUID memberId) {

@@ -37,8 +37,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param bodyName the planet or moon it belongs to, or {@code null} when nothing states one
  * @param starSystemName its star system, or {@code null} when nothing states one
  * @param locationKind the kind of its place
- * @param danger how the members rate the danger of its place, or {@code null} without a report
- * @param bugs how the members rate its bugs, or {@code null} without a report
+ * @param danger how the members rate the danger of its place, or {@code null} with too few reports
+ * @param bugs how the members rate its bugs, or {@code null} with too few reports
  * @param violations what it breaks of the request (REQ-TRADE-062)
  * @param pinned whether it keeps its position when the rest is optimised (REQ-TRADE-058)
  * @param inserted whether an edit brought it into the route (REQ-TRADE-053)

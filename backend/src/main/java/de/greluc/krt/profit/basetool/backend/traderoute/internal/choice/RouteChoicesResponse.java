@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -49,7 +50,7 @@ public record RouteChoicesResponse(
     @NotNull @Unmodifiable List<@NotNull StarSystemChoice> starSystems,
     @NotNull @Unmodifiable List<@NotNull ConnectionChoice> connections,
     @NotNull @Unmodifiable List<@NotNull TradingCategoryDto> categories,
-    @NotNull @Unmodifiable List<@NotNull TerminalChoice> terminals,
+    @With @NotNull @Unmodifiable List<@NotNull TerminalChoice> terminals,
     @NotNull @Unmodifiable List<@NotNull CommodityChoice> commodities) {
 
   /** Copies the lists. */
@@ -134,8 +135,8 @@ public record RouteChoicesResponse(
    * @param refuelling whether ships refuel there
    * @param armistice whether its place is an armistice zone, or {@code null} when nobody knows
    * @param monitored whether its place is monitored, or {@code null} when nobody knows
-   * @param danger how dangerous members find its place, or {@code null} without a report
-   * @param bugs how buggy members find it, or {@code null} without a report
+   * @param danger how dangerous members find its place, or {@code null} with too few reports
+   * @param bugs how buggy members find it, or {@code null} with too few reports
    */
   public record TerminalChoice(
       @NotNull UUID id,
@@ -150,8 +151,8 @@ public record RouteChoicesResponse(
       boolean refuelling,
       @Nullable Boolean armistice,
       @Nullable Boolean monitored,
-      @Nullable RatingAggregate danger,
-      @Nullable RatingAggregate bugs) {
+      @With @Nullable RatingAggregate danger,
+      @With @Nullable RatingAggregate bugs) {
 
     /** Copies the loading modes. */
     public TerminalChoice {
