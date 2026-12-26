@@ -849,8 +849,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   positions, obstructions and waypoints per map object, and the system graph. It is rebuilt after a
   P4K import, the distance or jump-point job or an admin change to a place's link or visibility, on
   the replica that made the change at once and on every other one after `travel.geometry.max-age`
-  (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
-  every replica, and a rebuild that finds nothing new keeps the geometry.
+  (15 minutes) at the latest. The replica that made the change hands out no older geometry once it
+  announces the change to the open starmaps (REQ-DATA-011). Its version is a digest of the data, so
+  equal data has equal versions on every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
   commodity, terminal attributes, the ends of the legs taken from `travel`, and the rating
   aggregates. It is rebuilt after a price

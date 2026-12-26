@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * Compile-time allowlist of the backend GET requests {@link BackendApiClient#getCached} may cache,
  * each pinning its request URI, its {@link CacheDomain} and its {@link Fetch} mode; the cache key
- * is the constant's {@code name()}.
+ * is the constant and the generation of its domain ({@link CatalogueGenerations}).
  *
  * <p>Every catalogue here is global, never varying by caller, role, active org unit or guest
  * redaction, so a per-principal URI cannot be cached (REQ-DATA-007). A {@link Fetch#PAGE_WALK}
