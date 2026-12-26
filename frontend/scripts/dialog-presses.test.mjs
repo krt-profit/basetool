@@ -266,6 +266,25 @@ test('Enter confirms a question while none of its buttons has the focus', async 
     assert.deepEqual(answers, [true]);
 });
 
+for (const isBack of [false, true]) {
+    test(`${isBack ? 'Shift+Tab' : 'Tab'} goes round between the buttons of a question`, async () => {
+        const { page, part } = await openQuestion();
+        for (const name of ['cancel', 'ok', 'cancel']) {
+            await page.tab(isBack);
+            assert.ok(page.active === part(name));
+        }
+    });
+
+    test(`${isBack ? 'Shift+Tab' : 'Tab'} brings the focus back into a question`, async () => {
+        const { page, buttons, answers, part } = await openQuestion();
+        await page.tabTo(buttons()[0]);
+        await page.tab(isBack);
+        assert.ok(page.active === part('cancel'));
+        await page.enter();
+        assert.deepEqual(answers, [false]);
+    });
+}
+
 test('an Enter key that is held down answers no question', async () => {
     const { page, answers, part } = await openQuestion();
     await page.enter(true);

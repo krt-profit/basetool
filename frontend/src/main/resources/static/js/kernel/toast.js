@@ -154,14 +154,17 @@ export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
         /**
          * Escape cancels. Enter cancels on the cancel button and confirms elsewhere; held down, it
          * answers nothing, because its press may have opened the question. Neither key reaches the
-         * control that gets the focus back.
+         * control that gets the focus back. Tab, with Shift or without, stays on the two buttons and
+         * enters at the cancel button.
          *
          * @param {KeyboardEvent} e the key event
          */
         function onKey(e) {
-            if (e.key !== 'Escape' && e.key !== 'Enter') return;
+            if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== 'Tab') return;
             e.preventDefault();
-            if (e.key === 'Escape') {
+            if (e.key === 'Tab') {
+                (document.activeElement === btnCancel ? btnOk : btnCancel).focus();
+            } else if (e.key === 'Escape') {
                 e.stopPropagation();
                 close(false);
             } else if (!e.repeat) close(document.activeElement !== btnCancel);

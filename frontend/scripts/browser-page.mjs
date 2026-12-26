@@ -1155,6 +1155,23 @@ export class BrowserPage {
     }
 
     /**
+     * Presses the tab key; the focus goes to the next control in the order of the document unless a
+     * script takes the key.
+     *
+     * @param {boolean} [isBack] whether Shift is held
+     */
+    async tab(isBack = false) {
+        const event = new PageEvent('keydown', { key: 'Tab', shiftKey: isBack });
+        await this.#act(this.deliver(this.document.activeElement, event));
+        if (event.defaultPrevented) return;
+        const stops = this.document
+            .querySelectorAll(FOCUSABLE)
+            .filter((element) => this.takesFocus(element));
+        const at = stops.indexOf(this.active);
+        await this.tabTo(stops.at(isBack ? Math.max(at, 0) - 1 : (at + 1) % stops.length));
+    }
+
+    /**
      * Presses the enter key; the focused element is clicked unless a script takes the key.
      *
      * @param {boolean} [repeat] whether the key was held down before

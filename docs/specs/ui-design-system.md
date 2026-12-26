@@ -444,7 +444,8 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > **Enter answers a question with the button that has the focus.** On the cancel button of the KRT
 > confirm it cancels, on the confirm button it confirms, and it also confirms while neither has the
 > focus. An Enter key that is held down answers nothing, so the press that opened the question cannot
-> confirm it as well. Escape cancels. Code: `kernel/toast.js`.
+> confirm it as well. Escape cancels. Tab and Shift+Tab stay on the two buttons, and a focus that got
+> outside comes back to the cancel button. Code: `kernel/toast.js`.
 >
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
