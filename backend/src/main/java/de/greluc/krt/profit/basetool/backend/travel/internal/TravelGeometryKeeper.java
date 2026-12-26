@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.travel.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
@@ -44,8 +45,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -116,11 +115,7 @@ class TravelGeometryKeeper implements TravelGeometrySource {
   @EventListener(TravelDataChangedEvent.class)
   @Order(Ordered.HIGHEST_PRECEDENCE)
   void onDataChanging() {
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      TransactionSynchronizationManager.registerSynchronization(new StaleFromTheCommit());
-    } else {
-      changes.incrementAndGet();
-    }
+    FirstAtCommit.run(changes::incrementAndGet);
   }
 
   /** Builds the next geometry after a committed change, so the next caller need not wait for it. */
@@ -177,22 +172,6 @@ class TravelGeometryKeeper implements TravelGeometrySource {
   private boolean isCurrent(@NotNull Kept candidate) {
     return candidate.change() == changes.get()
         && clock.instant().isBefore(candidate.readAt().plus(properties.geometry().maxAge()));
-  }
-
-  /**
-   * Counts a change at its commit, which a transactional listener does only after an announcement.
-   */
-  private final class StaleFromTheCommit implements TransactionSynchronization {
-
-    @Override
-    public int getOrder() {
-      return Ordered.HIGHEST_PRECEDENCE;
-    }
-
-    @Override
-    public void afterCommit() {
-      changes.incrementAndGet();
-    }
   }
 
   /**

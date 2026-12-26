@@ -889,9 +889,11 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   itself nor through what it calls. It may tell the `catalogue-admin` room, which evicts nothing, but
   not by a method that names the `catalogue` room too, as those for map objects, place links and shop
   links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`). The travel geometry (REQ-TRADE-043)
-  follows the same order: it is stale from the commit on, ahead of the announcement. A
-  `@TransactionalEventListener` runs only after every announcement, so it may build the next geometry
-  but not retire the old one (`TravelGeometryRefreshIntegrationTest`).
+  and a member's cached authorities (REQ-SEC-088) follow the same order through
+  `kernel.FirstAtCommit`: they are stale from the commit on, ahead of the announcement. A
+  `@TransactionalEventListener` runs only after every announcement and after the listeners before it,
+  so it may build the next value but not retire the old one (`TravelGeometryRefreshIntegrationTest`,
+  `RightsAtTheCommitTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a

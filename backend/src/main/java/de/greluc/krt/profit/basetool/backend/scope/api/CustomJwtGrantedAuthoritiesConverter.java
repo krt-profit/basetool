@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserReconciliationServ
 import de.greluc.krt.profit.basetool.backend.identity.api.events.AccountErasedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.MemberDepartedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.UserRolesChangedEvent;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitCascadeService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
@@ -57,6 +58,9 @@ import java.util.stream.Stream;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.AuthenticationServiceException;
@@ -64,8 +68,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Translates a Keycloak JWT into the authorities checked by {@code @PreAuthorize}.
@@ -283,48 +285,50 @@ public class CustomJwtGrantedAuthoritiesConverter
   }
 
   /**
-   * Drops every cached authority set of a member whose role set changed, once the change is
-   * committed, so the member's next request is assembled from the new {@code user_roles}.
+   * Drops every cached authority set of a member whose role set changed, at the commit of the
+   * change, so the member's next request is assembled from the new {@code user_roles}.
    *
-   * @param event the committed role change
+   * @param event the role change
    */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @EventListener
+  @Order(Ordered.HIGHEST_PRECEDENCE)
   public void onRolesChanged(@NonNull UserRolesChangedEvent event) {
-    roleChanges.incrementAndGet();
-    evict(event.userId());
+    FirstAtCommit.run(() -> evict(event.userId()));
   }
 
   /**
-   * Drops every cached authority set of a deleted account once the deletion is committed, so a
+   * Drops every cached authority set of a deleted account at the commit of the deletion, so a
    * still-valid token of it reaches the reconciliation again and is refused (REQ-DATA-048).
    *
-   * @param event the committed deletion
+   * @param event the deletion
    */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @EventListener
+  @Order(Ordered.HIGHEST_PRECEDENCE)
   public void onAccountErased(@NonNull AccountErasedEvent event) {
-    roleChanges.incrementAndGet();
-    evict(event.userId());
+    FirstAtCommit.run(() -> evict(event.userId()));
   }
 
   /**
-   * Drops every cached authority set of a departed member once the departure is committed, so a
+   * Drops every cached authority set of a departed member at the commit of the departure, so a
    * still-valid token of an account disabled in Keycloak reaches the reconciliation again and is
    * refused instead of being served from the cache (REQ-SEC-088).
    *
-   * @param event the committed departure
+   * @param event the departure
    */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @EventListener
+  @Order(Ordered.HIGHEST_PRECEDENCE)
   public void onMemberDeparted(@NonNull MemberDepartedEvent event) {
-    roleChanges.incrementAndGet();
-    evict(event.userId());
+    FirstAtCommit.run(() -> evict(event.userId()));
   }
 
   /**
-   * Removes the cached authority sets of one member.
+   * Removes the cached authority sets of one member and keeps an assembly under way from storing
+   * another.
    *
    * @param userId the member whose entries go
    */
   private void evict(@NonNull UUID userId) {
+    roleChanges.incrementAndGet();
     String prefix = keyPrefix(userId.toString());
     authoritiesCache.asMap().keySet().removeIf(key -> key.startsWith(prefix));
   }

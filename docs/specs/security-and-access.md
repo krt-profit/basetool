@@ -7125,7 +7125,9 @@ condition of the admin OTP (REQ-SEC-082); the Basetool never reads it.
   authorities from the stored roles and ignores a `realm_access` claim; the stored `Admin` confers
   only with a second factor the token attests (REQ-SEC-082). A committed role change
   publishes `UserRolesChangedEvent`, which evicts every cached authority set of the member, so the
-  backend applies it on the member's next request; an assembly that overlapped a role change does
+  backend applies it on the member's next request. A role change, a deletion and a departure evict
+  as the first step of their commit (`kernel.FirstAtCommit`), before anything is announced and before
+  any call to Keycloak that follows; a rolled-back change evicts nothing. An assembly that overlapped a role change does
   not cache its result, so it cannot put the old roles back for the cache's TTL. The frontend maps no role from the OIDC token;
   `BackendRoleSyncFilter` takes the roles from `/api/v1/users/me` on the first request of a
   session and every 60 seconds after (ADR-0122).
@@ -7217,6 +7219,8 @@ says how the realm role `Admin` is kept in step with the Basetool's `Admin`.
   enabled again restores access on the next request (`UserReconciliationServiceTest`,
   `CustomJwtGrantedAuthoritiesConverterTest`, `FirstLoginAuthoritiesIntegrationTest`).
 - [x] A role assigned in the Basetool applies on the member's next request of the same session.
+- [x] A withdrawn right is gone from the commit on, at an announcement and during a slow call to
+  Keycloak alike (`RightsAtTheCommitTest`).
 - [x] Approving a registration grants KRT Member.
 - [x] An account merge moves the source's roles onto the target and bumps both role-set counters
   (`UserAccountMergeEndStateTest`).
