@@ -19,10 +19,11 @@
 
 /** A running flight on the starmap: where it is, its steps and its end (REQ-TRADE-194). */
 
+import { krtHtml } from '/js/kernel/krt-html.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { outcomeText } from '/js/traderoute/flight-outcome.js';
 import { FlightPace } from '/js/traderoute/flight-pace.js';
-import { flightSteps, stepsOf } from '/js/traderoute/map-flight-steps.js';
+import { flightSteps, PUT_AWAY, stepNotice, stepsOf } from '/js/traderoute/map-flight-steps.js';
 import { isRouteAddress, routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { lossOf, RETRY_ROUTE } from '/js/traderoute/map-route-stored.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -42,12 +43,12 @@ import { routeText } from '/js/traderoute/route-text.js';
  * What a flight on the map works with.
  *
  * @typedef {object} MapFlightPorts
- * @property {Pick<FlightStore, 'flight' | 'failure' | 'read' | 'listen' | 'move'>} store holds the
- *     flight and hears its changes
+ * @property {Pick<FlightStore, 'flight' | 'failure' | 'word' | 'read' | 'listen' | 'move' | 'note'>} store
+ *     holds the flight and hears its changes
  * @property {(flight: Flight) => Pick<FlightRights, 'fly'>} rights tells whether the member may step it
  * @property {Pick<FlightPorts, 'later' | 'cancel'>} timers runs something after a delay
- * @property {boolean} [tellsUnclear] whether the map itself says that nobody knows whether a step counts, left
- *     out where the bar of the page does
+ * @property {boolean} [tellsUnclear] whether the map itself says what became of a write without an answer,
+ *     left out where the bar of the page does
  * @property {() => () => void} [hear] follows the changes of others until the returned end of it is called, left
  *     out where the page does
  * @property {() => unknown} view opens the flight view over the map
@@ -153,10 +154,25 @@ export class FlightOnMap {
         return this.flight !== null && !this.ended && this.ports.rights(this.flight).fly;
     }
 
-    /** @returns {KrtHtml | null} the buttons that step the flight, or null for a reader and at its end */
+    /** @returns {KrtHtml | null} why a write does not count or that this is unclear, null for nothing to say */
+    get news() {
+        const { store, tellsUnclear } = this.ports;
+        if (tellsUnclear && store.word) {
+            return stepNotice(routeText(`flight.not.${store.word}`), true);
+        }
+        return this.notice === null ? null : stepNotice(this.notice, false);
+    }
+
+    /**
+     * The buttons that step the flight, after what there is to say about the last write. That stays also for
+     * a member who may not step it any more.
+     *
+     * @returns {KrtHtml | null} both, or null for a reader without news and at the end of the flight
+     */
     get controls() {
-        const { flight, steps } = this;
-        return flight && steps ? flightSteps(flight, this.pace, this.notice) : null;
+        const { flight, news, steps } = this;
+        if (flight === null || this.ended || (news === null && !steps)) return null;
+        return krtHtml`${news}${steps ? flightSteps(flight, this.pace) : null}`;
     }
 
     /** Reads the flight, also again after a failure. */
@@ -197,6 +213,7 @@ export class FlightOnMap {
             this.events.onLost(routeText('map.notFound'));
         } else {
             this.ended = true;
+            this.stopHearing();
             this.events.onEnded();
         }
     }
@@ -211,6 +228,10 @@ export class FlightOnMap {
      * @param {Flight} seen the flight as the button was drawn for it
      */
     async act(what, seen) {
+        if (what === PUT_AWAY) {
+            this.ports.store.note();
+            return;
+        }
         if (this.pace.locked) return;
         if (what === 'view') {
             this.ports.view();
@@ -220,16 +241,22 @@ export class FlightOnMap {
         const outcome = await this.pace.send(back ? 'back' : 'on', () =>
             this.ports.store.move(seen, back ? -1 : 1),
         );
-        const isTold = outcome?.reason === 'unknown' && !this.ports.tellsUnclear;
-        this.notice = outcome === null || outcome.ok || isTold ? null : outcomeText(outcome);
+        const isTold = outcome === null || outcome.ok || outcome.reason === 'unknown';
+        this.notice = isTold ? null : outcomeText(outcome);
         this.events.onState();
+    }
+
+    /** Hears the changes of others no longer. */
+    stopHearing() {
+        this.leaveRoom?.();
+        this.leaveRoom = null;
     }
 
     /** Stops following the flight. */
     leave() {
         this.reading.rest();
         this.unlisten();
-        this.leaveRoom?.();
+        this.stopHearing();
         this.pace.leave();
     }
 }

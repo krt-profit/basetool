@@ -4473,7 +4473,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 **Acceptance**
 
 - [x] Each source opens on the map with the stops and state of its page, and leads back to it
-  (`route-sources-on-map.test.mjs`).
+  (`route-sources-on-map.test.mjs`, `TradeRoutePageRenderTest`).
 - [x] A member who may not read a unit route does not see it on the map either
   (`UnitRoutesControllerTest`, `route-on-map.test.mjs`).
 - [x] The stops of a result and of a mission's stored plan, the list and the page of the rated places and
@@ -4584,7 +4584,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - Done legs are muted, the current stop or leg is highlighted, and a ship sign stands at the stop or in
   the middle of the leg, beside the warning sign of a detour. It marks the step, not the ship's real
-  position.
+  position. The list says "Hier bist du" there, and "Hier ist der Konvoi" for the flight of a mission,
+  whose reader need not be aboard.
 - The view changes in place through the rooms of REQ-TRADE-144. An open unit or mission route shows the
   hint "Route geändert" instead.
 - Whoever may fly the flight (REQ-TRADE-137) gets "Angekommen", "Zurück" and "Stopp erledigt" on the map.
@@ -4594,7 +4595,9 @@ backend's registry where the backend publishes, under the section-map parity of 
   the flight's own audit rules; the map adds no event. A reader watches without buttons, and the buttons
   come and go with the member's part in the crew.
 - The running flight of a mission route leads to the map from its card in the opened plan and from its
-  flight view. The map follows it through the room of the mission and tells changes of others.
+  flight view. The map follows it through the room of the mission and tells changes of others, both from
+  when the route shows until the flight ends or the route is closed. When the room lets a member go who
+  lost access, the map reads the flight once more.
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
 - The buttons of the flight stand over the end of the list, which scrolls the current stop or leg clear of
@@ -4602,8 +4605,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
-  answered. That a step is unclear stands in the bar of the running flight (REQ-TRADE-161); a mission
-  flight has no bar, so there it stands beside the buttons.
+  answered, also when the member may not step the flight any more and the buttons are gone.
+- What became of a write without an answer (REQ-TRADE-156) stands in the bar of the running flight
+  (REQ-TRADE-161). A mission flight has no bar, so there it stands beside the buttons with "Ausblenden".
 - When the flight ends, the route stays with "Flug beendet", without buttons and without the link to the
   flight. Another flight of the member does not take its place.
 
@@ -4614,6 +4618,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] Two devices that take the same step move the flight once (`flight-on-map.test.mjs`).
 - [x] A second Enter after a step does nothing (`flight-on-map.test.mjs`).
 - [x] A reader's map carries no step button (`mission-flight-on-map.test.mjs`).
+- [x] A step without an answer gets its word from the next states of the flight, and who left the crew
+  reads why their step does not count (`mission-flight-on-map.test.mjs`).
+- [x] A closed or ended route tells no change of its flight (`mission-flight-on-map.test.mjs`).
 
 #### REQ-TRADE-195 — A small map accompanies each route
 

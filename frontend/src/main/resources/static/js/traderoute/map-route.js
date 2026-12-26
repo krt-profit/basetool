@@ -54,7 +54,8 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {number} chosen its position among them
  * @property {(index: number) => void} choose shows another of them
  * @property {number | null} [step] the step of a running flight, left out for a route nobody flies
- * @property {KrtHtml | null} [controls] the buttons that step the flight, null without any
+ * @property {KrtHtml | null} [controls] the buttons that step the flight and what there is to say about
+ *     the last step, null without either
  * @property {Flight | null} [flight] the running flight, left out for a route nobody flies
  * @property {(what: string, seen: Flight) => unknown} [act] does what such a button says about the
  *     flight it was drawn for
@@ -287,6 +288,7 @@ export class MapRoute {
                 note,
                 page,
                 step,
+                convoy: Boolean(opened.flight?.mission),
                 controls,
             }),
             () =>

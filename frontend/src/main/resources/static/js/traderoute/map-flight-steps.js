@@ -28,6 +28,9 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {'on' | 'back' | 'view'} StepAct what a button does: a step on or back, or opening the view */
 
+/** The `data-map-flight` value that puts away what the page says about a write. */
+export const PUT_AWAY = 'noted';
+
 /**
  * Lists the buttons of the step a flight is at. Loading jobs are ticked in the flight view, and a flight
  * ends there, so the last button opens it while jobs are open and at the last stop.
@@ -58,17 +61,28 @@ export function stepsOf(flight) {
  *
  * @param {Flight} flight the flight
  * @param {Pick<FlightPace<StepAct>, 'locked' | 'sending'>} pace whether they take a tap
- * @param {string | null} notice why the last step does not count, null for nothing to say
- * @returns {KrtHtml} the notice and the buttons
+ * @returns {KrtHtml} the buttons
  */
-export function flightSteps(flight, { locked, sending }, notice) {
-    return krtHtml`${
-        notice &&
-        krtHtml`<p class="alert alert-warning map-section__notice" role="alert">${notice}</p>`
-    }${stepsOf(flight).map(
+export function flightSteps(flight, { locked, sending }) {
+    return krtHtml`${stepsOf(flight).map(
         ({ act, text }) =>
             krtHtml`<button type="button" class="btn ${act === 'back' ? 'btn-ghost' : 'btn--cta'}" data-map-flight="${act}" data-map-flight-step="${flight.step ?? 0}"${
                 locked ? krtHtml` aria-disabled="true"` : ''
             }>${act === sending ? routeText('flight.job.saving') : text}</button>`,
     )}`;
+}
+
+/**
+ * Renders what became of a write.
+ *
+ * @param {string} text why it does not count, or that this is unclear
+ * @param {boolean} stands whether it stands until the member puts it away
+ * @returns {KrtHtml} the notice
+ */
+export function stepNotice(text, stands) {
+    return krtHtml`<div class="alert alert-warning map-section__notice" role="alert"><span>${text}</span>${
+        stands
+            ? krtHtml`<button type="button" class="btn btn-ghost" data-map-flight="${PUT_AWAY}">${routeText('flight.noted')}</button>`
+            : null
+    }</div>`;
 }

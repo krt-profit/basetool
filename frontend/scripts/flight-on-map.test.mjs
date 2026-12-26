@@ -43,11 +43,9 @@ const FREE = { locked: false, sending: null };
 
 /** Lists what the buttons of a flight do and say. */
 const buttonsOf = (state) =>
-    [
-        ...String(flightSteps(state, FREE, null)).matchAll(
-            /data-map-flight="(\w+)"[^>]*>([^<&]*)/g,
-        ),
-    ].map(([, what, text]) => `${what} ${text}`);
+    [...String(flightSteps(state, FREE)).matchAll(/data-map-flight="(\w+)"[^>]*>([^<&]*)/g)].map(
+        ([, what, text]) => `${what} ${text}`,
+    );
 
 test('the buttons follow the step', () => {
     const loading = flying();
@@ -56,11 +54,7 @@ test('the buttons follow the step', () => {
         ['view map.flight.jobs'],
         'open jobs are ticked elsewhere',
     );
-    assert.match(
-        String(flightSteps(loading, FREE, null)),
-        /map\.flight\.jobs&lt;1\|/,
-        'it counts them',
-    );
+    assert.match(String(flightSteps(loading, FREE)), /map\.flight\.jobs&lt;1\|/, 'it counts them');
     assert.deepEqual(buttonsOf(ticked(loading)), ['on flight.done']);
     assert.deepEqual(
         buttonsOf({ ...loading, step: 1 }),
@@ -78,7 +72,7 @@ test('the jobs of the whole convoy count', () => {
     const convoy = flying({
         loadingJobs: [job('one', 0, 'PURCHASE'), job('two', 0, 'PURCHASE', { ship: 1 })],
     });
-    assert.match(String(flightSteps(convoy, FREE, null)), /map\.flight\.jobs&lt;2\|/);
+    assert.match(String(flightSteps(convoy, FREE)), /map\.flight\.jobs&lt;2\|/);
 });
 
 test('a step names the counter of the flight the list shows', async () => {
@@ -252,7 +246,7 @@ test('an outdated step says so and shows the flight as it is', async () => {
     const page = await openFlight(ticked(flying()));
     page.backend.state = later(page.backend.state, { step: 3 }, 9);
     await page.press('on');
-    assert.match(page.list(), /role="alert">flight\.not\.changed/);
+    assert.match(page.list(), /role="alert"><span>flight\.not\.changed/);
     assert.doesNotMatch(page.list(), /aria-disabled/);
     assert.match(page.list(), /flight\.arrived/);
     assert.equal(page.backend.state.step, 3);
@@ -264,7 +258,7 @@ test('a step without a connection says so beside the buttons, not in a toast', a
     const page = await openFlight(ticked(flying()));
     page.window.connected = false;
     await page.press('on');
-    assert.match(page.list(), /role="alert">flight\.not\.offline/);
+    assert.match(page.list(), /role="alert"><span>flight\.not\.offline/);
     assert.deepEqual([...page.window.toasts], []);
     assert.deepEqual(page.backend.steps, []);
     page.backend.state = later(page.backend.state, { step: 1 });

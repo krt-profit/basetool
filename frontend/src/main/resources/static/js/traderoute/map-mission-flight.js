@@ -66,13 +66,21 @@ export function missionFlightOnMap(place) {
     const { missionId = '' } = place;
     const url = storedRouteUrl('mission', place);
     const store = flightAt(`${url}/flight`);
-    tellMissionFlight(store, () => true);
+    let isShown = false;
+    tellMissionFlight(store, () => isShown);
     return {
         store,
         rights: missionRights,
         timers,
         tellsUnclear: true,
-        hear: () => hearMissionFlight(missionId, () => void store.read()),
+        hear: () => {
+            isShown = true;
+            const leave = hearMissionFlight(missionId, () => void store.read());
+            return () => {
+                isShown = false;
+                leave();
+            };
+        },
         view: async () => {
             const isDue = claimLayer();
             const tools = await readTools(missionId);

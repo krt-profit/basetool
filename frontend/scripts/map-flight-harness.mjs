@@ -78,7 +78,7 @@ export const flightAt = (home) => new FlightStore({
     attempt: { meet: () => false },
     fetch: window.flightFetch,
     online: () => window.connected,
-    now: () => Date.now(),
+    now: () => window.now(),
     ...timers,
 });
 `,
@@ -95,6 +95,7 @@ const TEXTS = `
 window.krtRouteI18n = new Proxy({}, { get: (_t, key) => \`\${String(key)}<{0}|{1}>\` });
 window.toasts = [];
 window.connected = true;
+window.now = () => Date.now();
 window.views = [];
 window.reads = 0;
 window.readChoices = async () => { window.reads += 1; return { limits: { historySteps: 50 } }; };

@@ -48,7 +48,8 @@ export function hearRoutes(ownTopic, { onOwn, onResync, onData, onJoined }) {
  * Hears when the flight of a mission route may have changed.
  *
  * @param {string} missionId the mission
- * @param {() => void} onChange hears every signal, and that the mission's room is joined
+ * @param {() => void} onChange hears every signal, and that the mission's room is joined or lets the
+ *     member go
  * @returns {() => void} leaves the rooms
  */
 export function hearMissionFlight(missionId, onChange) {
@@ -60,6 +61,7 @@ export function hearMissionFlight(missionId, onChange) {
             },
             onResync: onChange,
             onSubscribed: onChange,
+            onDenied: onChange,
         }),
     ];
     return () => rooms.forEach((room) => room.unsubscribe());

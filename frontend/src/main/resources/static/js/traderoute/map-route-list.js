@@ -46,6 +46,7 @@ import { isDangerous } from '/js/traderoute/route-warnings.js';
  * @property {string} note which state it is
  * @property {string | null} page the page of the route, null for a flight that is over
  * @property {number | null} step the step of a running flight, null for a route nobody flies
+ * @property {boolean} convoy whether a mission flies it, so the reader need not be aboard
  * @property {KrtHtml | null} controls the buttons that step the flight, null without any
  */
 
@@ -106,13 +107,14 @@ function currentStep(own, step) {
  * Says in words what is flown and where the flight is.
  *
  * @param {number} own its step of the route
- * @param {number | null} step the step of a running flight
+ * @param {Pick<MapRouteView, 'step' | 'convoy'>} view the step of a running flight, and whose it is
  * @param {string} look the class of the words
  * @returns {KrtHtml | string} the words, or nothing for what is still to come
  */
-function stepNote(own, step, look) {
+function stepNote(own, { step, convoy }, look) {
     if (step === null || own > step) return '';
-    const text = routeText(own === step ? 'map.flight.current' : 'map.flight.done');
+    const here = convoy ? 'map.flight.convoy' : 'map.flight.current';
+    const text = routeText(own === step ? here : 'map.flight.done');
     return krtHtml`<span class="${look}">${text}</span>`;
 }
 
@@ -124,7 +126,8 @@ function stepNote(own, step, look) {
  * @param {MapRouteView} view what the list shows
  * @returns {KrtHtml} the stop
  */
-function stopMarkup(stop, index, { route, spots, complete, step }) {
+function stopMarkup(stop, index, view) {
+    const { route, spots, complete, step } = view;
     const spot = spots[index];
     const own = stepOfStop(index);
     const look = `${spot?.exact ? '' : ' is-unknown'}${flownClass(own, step)}`;
@@ -144,7 +147,7 @@ function stopMarkup(stop, index, { route, spots, complete, step }) {
     ];
     const text = krtHtml`<span class="route-badge">${index + 1}</span><span class="route-stop__name">${
         stop.terminalName
-    }</span>${stepNote(own, step, 'route-stop__sub')}${subs.map((sub) => krtHtml`<span class="route-stop__sub">${sub}</span>`)}${warnings.map(
+    }</span>${stepNote(own, view, 'route-stop__sub')}${subs.map((sub) => krtHtml`<span class="route-stop__sub">${sub}</span>`)}${warnings.map(
         warningLine,
     )}`;
     return spot
@@ -171,13 +174,14 @@ function gatewaysText({ points = [], sections = [] }) {
  *
  * @param {Leg} leg the leg
  * @param {number} own its step of the route
- * @param {number | null} step the step of a running flight
+ * @param {MapRouteView} view what the list shows
  * @returns {KrtHtml} the leg
  */
-function legMarkup(leg, own, step) {
+function legMarkup(leg, own, view) {
+    const { step } = view;
     const gateways = gatewaysText(leg);
     const detour = detourText(leg);
-    return krtHtml`<div class="route-leg${leg.gap ? ' is-unknown' : ''}${flownClass(own, step)}"${currentStep(own, step)}>${stepNote(own, step, 'route-leg__facts')}${`${legTime(leg)} · ${distance(
+    return krtHtml`<div class="route-leg${leg.gap ? ' is-unknown' : ''}${flownClass(own, step)}"${currentStep(own, step)}>${stepNote(own, view, 'route-leg__facts')}${`${legTime(leg)} · ${distance(
         leg.metres,
     )}`}${
         gateways
@@ -211,7 +215,7 @@ export function renderMapRoute(view) {
     return krtHtml`<p class="map-section__note">${view.note}</p>${choicesMarkup(view)}<ol class="route-list">${stops.map(
         (stop, index) =>
             krtHtml`<li${currentStep(stepOfStop(index), view.step)}>${stopMarkup(stop, index, view)}${
-                legs[index] ? legMarkup(legs[index], stepOfLeg(index), view.step) : ''
+                legs[index] ? legMarkup(legs[index], stepOfLeg(index), view) : ''
             }</li>`,
     )}</ol>${
         view.controls &&

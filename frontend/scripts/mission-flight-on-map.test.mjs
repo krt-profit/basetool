@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { later } from './flight-harness.mjs';
-import { Backend, flying, ID, openFlight, ROUTE, ticked } from './map-flight-harness.mjs';
+import { Backend, BODY, flying, ID, openFlight, ROUTE, ticked } from './map-flight-harness.mjs';
 import { ONE, summary, tab, unit } from './mission-page.mjs';
 import { load } from './route-harness.mjs';
 import { settle } from './route-page.mjs';
@@ -200,9 +200,141 @@ test('the end of the flight leaves its route, and the next flight does not take 
     await page.signal();
     assert.match(page.list(), /map\.flight\.ended/);
     assert.doesNotMatch(page.list(), /data-map-flight=/);
-    page.backend.state = manned({}, { id: ROUTE_ID });
+    assert.match(page.toasts().join(), /mission\.flight\.over/);
+    assert.ok(!page.rooms.has(ROOM), 'nothing of the next flight is told');
+});
+
+test('another flight that runs at the next read ends the open one', async () => {
+    const page = await openMission();
+    page.backend.state = manned({}, { id: ROUTE_ID, step: 2 });
     await page.signal();
     assert.match(page.list(), /map\.flight\.ended/);
+    assert.doesNotMatch(page.list(), /data-map-flight=|aria-current/);
+    assert.ok(!page.rooms.has(ROOM));
+});
+
+test('a signal about other parts of the mission reads nothing', async () => {
+    const page = await openMission();
+    const before = page.urls.length;
+    await page.signal(['finance']);
+    assert.equal(page.urls.length, before);
+    await page.signal(['finance', 'routes']);
+    assert.equal(page.urls.length, before + 1);
+});
+
+test('what happened while the connection was away shows after it', async () => {
+    const page = await openMission();
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.reconnected(ROOM);
+    assert.match(page.list(), /data-map-flight-step="1"/);
+});
+
+test('a member the room lets go reads the flight once more', async () => {
+    const page = await openMission();
+    const before = page.urls.length;
+    for (const { onDenied } of page.rooms.get(ROOM)) onDenied();
+    await settle();
+    assert.deepEqual(page.urls.slice(before), [`GET ${HOME}/flight`]);
+});
+
+test('the list says where the convoy is, and to a member in their own flight where they are', async () => {
+    for (const flies of [true, false]) {
+        const page = await openMission(manned({ flies }));
+        assert.match(page.list(), /map\.flight\.convoy/);
+        assert.doesNotMatch(page.list(), /map\.flight\.current/);
+    }
+    const own = await openFlight(ticked(flying()));
+    assert.match(own.list(), /map\.flight\.current/);
+    assert.doesNotMatch(own.list(), /map\.flight\.convoy/);
+});
+
+/** Lets the answer to every write of a page get lost. */
+function loseAnswers({ backend }) {
+    const { serve } = backend;
+    backend.serve = async (method, request) => {
+        if (method === 'GET') return serve(method, request);
+        request.onNetworkError();
+        return { ok: false, status: 0, body: null };
+    };
+    return () => {
+        backend.serve = serve;
+    };
+}
+
+/** What the map says beside the buttons. */
+const notice = (page) => /role="alert"[^>]*><span>([\w.]*)/.exec(page.list())?.[1] ?? null;
+
+test('a step without an answer gets its word when the flight tells it', async () => {
+    const missed = await openMission();
+    let now = 0;
+    missed.window.now = () => now;
+    loseAnswers(missed);
+    await missed.press('on');
+    assert.equal(notice(missed), 'flight.not.unknown');
+    now += 60_000;
+    await missed.signal();
+    assert.equal(notice(missed), 'flight.not.missed');
+
+    const lost = await openMission();
+    const answered = loseAnswers(lost);
+    await lost.press('on');
+    lost.backend.state = later(lost.backend.state, { step: 1 });
+    lost.backend.state = later(lost.backend.state, { step: 0 }, 2);
+    await lost.signal();
+    assert.equal(notice(lost), 'flight.not.lost', 'also at the step it was made on');
+    answered();
+    await lost.press('on');
+    assert.equal(notice(lost), null, 'the next step that counts takes it away');
+
+    const stored = await openMission();
+    loseAnswers(stored);
+    await stored.press('on');
+    stored.backend.state = later(stored.backend.state, { step: 1 });
+    await stored.signal();
+    assert.equal(notice(stored), null);
+    assert.match(stored.toasts().join(), /flight\.late/);
+});
+
+test('the member puts the word about a step away', async () => {
+    const page = await openMission();
+    loseAnswers(page);
+    await page.press('on');
+    assert.equal(notice(page), 'flight.not.unknown');
+    await page.press('noted', { mapFlight: 'noted' });
+    assert.equal(notice(page), null);
+    assert.match(page.list(), /data-map-flight="on"/);
+    assert.deepEqual(page.backend.steps, []);
+});
+
+test('who left the crew still reads why their step does not count', async () => {
+    const page = await openMission();
+    const { backend } = page;
+    const { serve } = backend;
+    backend.serve = async (method, request) => {
+        if (method === 'GET') return serve(method, request);
+        const { mission } = backend.state;
+        backend.state = { ...backend.state, mission: { ...mission, flies: false } };
+        request.onError(403, { detail: 'not aboard' });
+        return { ok: false, status: 403, body: null };
+    };
+    await page.press('on');
+    assert.doesNotMatch(page.list(), /data-map-flight="on"/);
+    assert.match(page.list(), /role="alert"[^>]*><span>not aboard/);
+    backend.state = later(backend.state, { step: 1 });
+    await page.signal();
+    assert.equal(notice(page), null, 'the flight moved on');
+});
+
+test('a closed route tells no change of its flight', async () => {
+    const page = await openMission();
+    loseAnswers(page);
+    await page.press('on');
+    await page.click(BODY, { mapRouteClose: '' });
+    page.backend.state = later(page.backend.state, { step: 3 });
+    const before = page.urls.length;
+    await page.pass(60);
+    assert.equal(page.urls.length, before + 1, 'the store asks for the end of the step');
+    assert.deepEqual(page.toasts(), []);
 });
 
 test('that a step is unclear stands beside the buttons, as the map has no bar for the flight', async () => {
@@ -215,7 +347,7 @@ test('that a step is unclear stands beside the buttons, as the map has no bar fo
         return { ok: false, status: 0, body: null };
     };
     await page.press('on');
-    assert.match(page.list(), /role="alert"[^>]*>flight\.not\.unknown/);
+    assert.match(page.list(), /role="alert"[^>]*><span>flight\.not\.unknown/);
 });
 
 test('open jobs open the flight view with the part of the member', async () => {
