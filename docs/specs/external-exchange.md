@@ -1904,7 +1904,8 @@ ends the shares the client made (specified, not implemented). **Undos of one mem
 other**, the member's own and an administrator's: the second one finds what the first set back closed, so
 a removed entry comes back once. Each undo takes the member's undo lock before it reads the journal and
 before every other lock; a bulk undo undoes each member in a transaction of its own and holds one of
-these locks at a time (REQ-XCH-034).
+these locks at a time (REQ-XCH-034). The wait for the lock ends with the general query timeout of 30 s
+(`APP_DB_QUERY_TIMEOUT_MS`), and the undo then changes nothing.
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -3029,7 +3030,8 @@ transaction: `ExchangeUndoService.undoWithinRun` restores the member's entries i
 the member's own undo would, audits `EXCHANGE_CHANGES_UNDONE` for that member with the run id, keeps
 the skipped entries by journal id and reason (no entry name is copied), adds the member's counts to
 the run with one atomic update, and publishes `EXCHANGE_BULK_UNDO_APPLIED` when it changed anything.
-A member whose undo throws is rolled back alone and recorded as `FAILED`. At the end the run is
+A member whose undo throws is rolled back alone and recorded as `FAILED`, so also one whose undo lock
+another undo holds for more than 30 s (REQ-XCH-022). At the end the run is
 `COMPLETED`, or `FAILED` when a member failed, and `EXCHANGE_BULK_UNDO_FINISHED` records the status
 and the totals. A run left `RUNNING` by a restart is marked `FAILED` (`interrupted=true`) at the next
 start; the admin starts it again, which touches only what is not undone yet. A run the executor

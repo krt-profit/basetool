@@ -515,6 +515,34 @@ class ExchangeUndoControllerTest {
   }
 
   @Test
+  void aMembersUndoBesideAnAdministratorsRun_bringsARemovedShipBackOnce() throws Exception {
+    UUID removed = ship("Retired", shipType("Cutlass Black"));
+    write(
+            "ships",
+            "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}".formatted(removed))
+        .andExpect(jsonPath("$.applied").value(1));
+    Instant since = Instant.now().minus(1, ChronoUnit.HOURS);
+    ExchangeClient registered =
+        clientRepository.findWithCapabilitiesByClientId(client).orElseThrow();
+
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<ExchangeUndoService.Outcome> administrator =
+          race.hold(
+              null,
+              () ->
+                  undoService.undoWithinRun(
+                      member, registered, since, null, null, UUID.randomUUID()));
+      Future<ExchangeUndoResultDto> own =
+          race.startWaiting(null, () -> undoService.undo(member, client, since));
+
+      assertThat(administrator.commit().restored()).isEqualTo(1);
+      assertThat(LockRace.finish(own).restored()).isZero();
+    }
+
+    assertThat(names()).containsExactly("Retired");
+  }
+
+  @Test
   void aDeletedShipComesBackWithItsLoadoutsAndTheActiveMark_butWithoutNotes() throws Exception {
     UUID removed = ship("Retired", shipType("Cutlass"));
     UUID escort = loadout(removed, 1, "Escort");
