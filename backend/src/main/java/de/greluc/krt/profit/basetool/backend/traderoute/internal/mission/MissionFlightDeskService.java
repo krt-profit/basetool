@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
-import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MissionFlightPart;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
@@ -58,13 +57,13 @@ class MissionFlightDeskService implements MissionFlightDesk {
   private final MissionRouteBoard missions;
   private final FleetBoards fleets;
   private final MissionFlightAudit audit;
-  private final AuthHelperService callers;
+  private final MissionFlyers flyers;
 
   @Override
   public void requireFlyer(
       @NotNull UUID routeId, @NotNull List<FlownUnit> fleet, @NotNull UUID memberId) {
     RouteMission mission = readable(routeId);
-    if (!mission.manageable() && !flies(routeId, fleet, memberId)) {
+    if (!flyers.of(mission, memberId).flies(fleet)) {
       throw new AccessDeniedException("Caller may not fly mission route " + routeId);
     }
   }
@@ -77,20 +76,19 @@ class MissionFlightDeskService implements MissionFlightDesk {
   @Override
   public boolean flies(
       @NotNull UUID routeId, @NotNull List<FlownUnit> fleet, @NotNull UUID memberId) {
-    return missions.isAboardOrLeads(missionOf(routeId), unitsOf(fleet), memberId);
+    return flyers.withoutRoles(missionOf(routeId), memberId).flies(fleet);
   }
 
   @Override
   public @NotNull Seat seatOf(@NotNull UUID routeId, @NotNull List<FlownUnit> fleet) {
     RouteMission mission = missions.readable(missionOf(routeId));
-    boolean flies =
-        mission.manageable()
-            || callers
-                .currentUserId()
-                .filter(member -> missions.isAboardOrLeads(mission.id(), unitsOf(fleet), member))
-                .isPresent();
     return new Seat(
-        new MissionFlightPart(mission.id(), routeId, unitsOf(fleet), flies, mission.manageable()),
+        new MissionFlightPart(
+            mission.id(),
+            routeId,
+            unitsOf(fleet),
+            flyers.caller(mission).flies(fleet),
+            mission.manageable()),
         mission.seesEquipment(),
         Entities.require(routes.findName(routeId), NOT_FOUND));
   }

@@ -24,6 +24,7 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -49,27 +50,24 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
   List<MissionUnit> findBoardByMissionId(@Param("missionId") UUID missionId);
 
   /**
-   * Whether a member is responsible for one of some units, owns the ship of one that names nobody,
-   * or belongs to a crew. The answer comes from the database, not from units read before.
+   * Finds the units a member flies: the ones they are responsible for, the ones that name nobody
+   * and fly the member's ship, and the ones of their crews. The answer comes from the database, not
+   * from units read before.
    *
    * @param missionId the mission
-   * @param unitIds the units
    * @param memberId the member
-   * @return {@code true} for a member of one of the units
+   * @return the units' ids
    */
   @Query(
       """
-      SELECT COUNT(u) > 0 FROM MissionUnit u LEFT JOIN u.responsibleUser r
+      SELECT u.id FROM MissionUnit u LEFT JOIN u.responsibleUser r
       LEFT JOIN u.ship s LEFT JOIN s.owner o
-      WHERE u.mission.id = :missionId AND u.id IN :unitIds
+      WHERE u.mission.id = :missionId
       AND (r.id = :memberId OR (r.id IS NULL AND o.id = :memberId)
         OR EXISTS (SELECT 1 FROM MissionCrew c JOIN c.participant p
           WHERE c.missionUnit = u AND p.user.id = :memberId))
       """)
-  boolean isFlownBy(
-      @Param("missionId") UUID missionId,
-      @Param("unitIds") Collection<UUID> unitIds,
-      @Param("memberId") UUID memberId);
+  Set<UUID> findFlownBy(@Param("missionId") UUID missionId, @Param("memberId") UUID memberId);
 
   /** Derived Spring-Data query - returns entities matching {@code ShipId}. */
   List<MissionUnit> findByShipId(UUID shipId);

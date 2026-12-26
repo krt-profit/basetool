@@ -124688,6 +124688,9 @@
           "fleetSelected" : {
             "type" : "boolean"
           },
+          "flies" : {
+            "type" : "boolean"
+          },
           "flown" : {
             "type" : "boolean"
           },
@@ -124748,6 +124751,9 @@
             "items" : {
               "$ref" : "#/components/schemas/RouteChain"
             }
+          },
+          "frozen" : {
+            "type" : "boolean"
           },
           "limit" : {
             "type" : "integer",

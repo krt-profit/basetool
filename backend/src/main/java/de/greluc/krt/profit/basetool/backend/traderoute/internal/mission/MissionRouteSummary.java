@@ -49,6 +49,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param labelVersion the counter of name and note
  * @param contentVersion the counter of plan, fleet and stop times
  * @param flown whether its fleet flies it at present (REQ-TRADE-136)
+ * @param flies whether the caller may start its flight or, while it is flown, write it: as a member
+ *     of the units that fly or a manager (REQ-TRADE-137)
  */
 public record MissionRouteSummary(
     @NotNull UUID id,
@@ -67,7 +69,8 @@ public record MissionRouteSummary(
     @Nullable BigDecimal priceChangePercent,
     long labelVersion,
     long contentVersion,
-    boolean flown) {
+    boolean flown,
+    boolean flies) {
 
   /** Copies the ships. */
   public MissionRouteSummary {

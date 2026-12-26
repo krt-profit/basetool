@@ -153,6 +153,8 @@ class MissionRoutesControllerTest {
     list(reader)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.manageable").value(false))
+        .andExpect(jsonPath("$.frozen").value(false))
+        .andExpect(jsonPath("$.routes[0].flies").value(false))
         .andExpect(jsonPath("$.limit").value(10))
         .andExpect(jsonPath("$.routes[0].name").value("Ore"));
     perform(reader, get(path("/" + id)), "")

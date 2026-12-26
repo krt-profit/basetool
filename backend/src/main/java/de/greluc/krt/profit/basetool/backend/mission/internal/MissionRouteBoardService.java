@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionPart;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
@@ -97,21 +98,23 @@ class MissionRouteBoardService implements MissionRouteBoard {
   public List<RouteUnit> units(@NotNull UUID missionId) {
     Set<UUID> roster = participants.findRegisteredUserIdsByMission(missionId);
     UUID caller = callers.currentUserId().orElse(null);
+    Set<UUID> flown = caller == null ? Set.of() : units.findFlownBy(missionId, caller);
     return units.findBoardByMissionId(missionId).stream()
         .sorted(
             Comparator.comparing(MissionUnit::getName, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(MissionUnit::getId))
-        .map(unit -> unitFor(unit, roster, caller))
+        .map(unit -> unitFor(unit, roster, caller, flown.contains(unit.getId())))
         .toList();
   }
 
+  @NotNull
   @Override
   @Transactional(readOnly = true)
-  public boolean isAboardOrLeads(
-      @NotNull UUID missionId, @NotNull Collection<UUID> unitIds, @NotNull UUID memberId) {
-    return missions.findOwnerUserIdById(missionId).filter(memberId::equals).isPresent()
-        || missions.findManagerUserIdsById(missionId).contains(memberId)
-        || units.isFlownBy(missionId, unitIds, memberId);
+  public MissionPart partOf(@NotNull UUID missionId, @NotNull UUID memberId) {
+    return new MissionPart(
+        missions.findOwnerUserIdById(missionId).filter(memberId::equals).isPresent()
+            || missions.findManagerUserIdsById(missionId).contains(memberId),
+        units.findFlownBy(missionId, memberId));
   }
 
   @NotNull
@@ -170,7 +173,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
 
   @NotNull
   private RouteUnit unitFor(
-      @NotNull MissionUnit unit, @NotNull Set<UUID> roster, @Nullable UUID caller) {
+      @NotNull MissionUnit unit, @NotNull Set<UUID> roster, @Nullable UUID caller, boolean aboard) {
     Ship ship = unit.getShip();
     UUID ownerId = ship == null ? null : ship.getOwner().getId();
     return new RouteUnit(
@@ -181,7 +184,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
         ship == null ? null : peer(ship.getOwner()),
         ownerId != null && roster.contains(ownerId),
         caller != null && caller.equals(ownerId),
-        caller != null && UnitMembers.ownerAndCrewOf(unit).anyMatch(caller::equals));
+        aboard);
   }
 
   @Nullable

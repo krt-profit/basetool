@@ -24,7 +24,6 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -102,13 +101,18 @@ interface FlightRepository extends JpaRepository<Flight, UUID> {
   List<Flight> lockAllOfRoutes(@Param("missionRouteIds") Collection<UUID> missionRouteIds);
 
   /**
-   * Tells which mission routes are flown.
+   * Reads who flies mission routes, without their flights.
    *
    * @param missionRouteIds the routes asked for
-   * @return the ones with a running flight
+   * @return one entry for each route with a running flight
    */
-  @Query("SELECT f.missionRouteId FROM Flight f WHERE f.missionRouteId IN :missionRouteIds")
-  Set<UUID> findFlown(@Param("missionRouteIds") Collection<UUID> missionRouteIds);
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownFleet(
+        f.missionRouteId, f.fleet)
+      FROM Flight f WHERE f.missionRouteId IN :missionRouteIds
+      """)
+  List<FlownFleet> findFlown(@Param("missionRouteIds") Collection<UUID> missionRouteIds);
 
   /**
    * Finds the mission flights some members ticked a loading job of and locks them, in the order of

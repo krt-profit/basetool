@@ -45,6 +45,7 @@ import java.util.UUID;
  * @param labelVersion the counter of name and note
  * @param contentVersion the counter of plan, fleet and stop times
  * @param flown whether its fleet flies it at present
+ * @param flies whether the member may start its flight or join the one that runs
  */
 @DtoMirror
 public record MissionRouteSummary(
@@ -64,4 +65,5 @@ public record MissionRouteSummary(
     BigDecimal priceChangePercent,
     long labelVersion,
     long contentVersion,
-    boolean flown) {}
+    boolean flown,
+    boolean flies) {}

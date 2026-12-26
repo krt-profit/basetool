@@ -85,19 +85,17 @@ public interface MissionRouteBoard {
   List<RouteUnit> units(@NotNull UUID missionId);
 
   /**
-   * Whether a member of the mission belongs to one of some units, or to the mission's leadership.
-   * It asks for the member's id alone, so that work outside a request can ask as well; a right that
-   * comes from a role does not count. The answer is as new as the last commit, whatever the
-   * caller's transaction read before.
+   * Tells which units of the mission a member flies and whether they lead it. It asks for the
+   * member's id alone, so that work outside a request can ask as well; a right that comes from a
+   * role does not count. The answer is as new as the last commit, whatever the caller's transaction
+   * read before.
    *
    * @param missionId the mission
-   * @param unitIds the units
    * @param memberId the member
-   * @return {@code true} for who is responsible for a unit, without an entry the owner of its ship,
-   *     for its crew, and for the mission's owner and co-managers
+   * @return the member's part
    */
-  boolean isAboardOrLeads(
-      @NotNull UUID missionId, @NotNull Collection<UUID> unitIds, @NotNull UUID memberId);
+  @NotNull
+  MissionPart partOf(@NotNull UUID missionId, @NotNull UUID memberId);
 
   /**
    * Names a mission for its audit log, asked without a request as well.

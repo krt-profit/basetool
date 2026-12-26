@@ -83,7 +83,7 @@ public class MissionFlights implements MissionEndObserver {
   private MemberFlight started(
       @NotNull JobOwner owner, @NotNull RouteMission mission, @NotNull MissionRoute route) {
     UUID routeId = route.getId();
-    List<FlownUnit> fleet = route.getFleet().stream().map(FleetMember::flown).toList();
+    List<FlownUnit> fleet = route.flyingUnits();
     desk.requireFlyer(routeId, fleet, owner.memberId());
     if (mission.finished()) {
       throw new TradeRouteProblemException(

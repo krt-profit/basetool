@@ -2637,11 +2637,19 @@ with what the own ship buys and sells and "Losfliegen"; the transfer legs ("Leer
 · n Gm"); the chain's total and the note that the chain is not optimised. The own ship is
 highlighted in the plans.
 
+- The **own ship** is that of a unit the member flies, by the rule of the write (REQ-TRADE-137):
+  whoever is responsible for the unit, without an entry the ship's owner, and its crew
+  (`ships[].aboard`, `units[].aboard`). An owner whose unit names somebody else has no card for it.
+- The rule decides neither what a reader sees of a ship (REQ-TRADE-104) nor who is told of a new
+  plan (REQ-TRADE-176); there the owner stays included.
+
 **Acceptance**
 
 - [x] A crew member in two fleets sees both routes in order with the transfer leg between them.
+- [ ] The own ship is the same for the card and for the write, with and without a responsible
+  member. *`MissionFlyersTest`.*
 
-**Enforced by:** `:frontend:testMissionRoutesJs`, `RouteChainsTest`
+**Enforced by:** `:frontend:testMissionRoutesJs`, `RouteChainsTest`, `MissionFlyersTest`
 
 #### REQ-TRADE-114 — The route pages fit a phone
 
@@ -3650,12 +3658,17 @@ läuft", the route name, "Stopp n von m · <terminal>" or "unterwegs nach <termi
 - Fleet crews and managers get "Losfliegen (mein Teil)" while none runs and "Mitfliegen (mein Teil)"
   while one runs; readers get "Live ansehen"; a mission member outside the fleet gets "Als eigene
   Kopie fliegen" (REQ-TRADE-137). The crew card (REQ-TRADE-113) carries the same action.
+- The list of the routes tells the page which action fits. `flies` per route is the answer the write
+  gives: of the units the running flight started with while one runs, else of the route's fleet.
+  `frozen` says that the mission is completed or cancelled; then no flight is offered.
 - An ended mission flight: "Letzter Einsatzflug: <outcome> <date> · verdient n von geplant m aUEC"
   with "Details" (stop, side, commodity, planned and actual quantity, actual price).
 
 **Acceptance**
 
 - [ ] Each viewer sees the flight action that matches their part in the mission.
+- [ ] `flies` equals what the write allows for every kind of viewer, also after units joined and
+  left the fleet during the flight. *`MissionFlyersTest`.*
 
 #### REQ-TRADE-163 — "Meine Flüge" is the fourth tab of the routes page
 

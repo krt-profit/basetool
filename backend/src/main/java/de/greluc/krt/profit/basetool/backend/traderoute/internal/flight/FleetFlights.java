@@ -32,10 +32,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -103,16 +104,19 @@ public class FleetFlights {
   }
 
   /**
-   * Tells which mission routes are flown.
+   * Tells which mission routes are flown and by whom.
    *
    * @param routeIds the routes asked for
-   * @return the ones with a running flight
+   * @return the units that fly, for each route with a running flight
    */
   @NotNull
   @Unmodifiable
   @Transactional(readOnly = true)
-  public Set<UUID> flown(@NotNull Collection<UUID> routeIds) {
-    return routeIds.isEmpty() ? Set.of() : Set.copyOf(repository.findFlown(routeIds));
+  public Map<UUID, List<FlownUnit>> flown(@NotNull Collection<UUID> routeIds) {
+    return routeIds.isEmpty()
+        ? Map.of()
+        : repository.findFlown(routeIds).stream()
+            .collect(Collectors.toUnmodifiableMap(FlownFleet::routeId, FlownFleet::fleet));
   }
 
   /**

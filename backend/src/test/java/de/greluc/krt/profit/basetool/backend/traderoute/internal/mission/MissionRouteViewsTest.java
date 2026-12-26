@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -73,7 +74,8 @@ class MissionRouteViewsTest {
           source,
           new RouteDeviations(BoundProperties.defaults(TradeRouteProperties.class)),
           Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC),
-          mock(FleetFlights.class));
+          mock(FleetFlights.class),
+          new MissionFlyers(missions, mock(AuthHelperService.class)));
 
   private final FleetShip stored = ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.TS_2);
 
