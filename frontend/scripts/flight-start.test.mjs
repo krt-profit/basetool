@@ -156,6 +156,20 @@ test('a flight another device started meanwhile is neither replaced nor opened',
     assert.equal(page.asked(START).length, 1);
 });
 
+test('a start says so when the flight it replaces ended meanwhile', async () => {
+    const page = await openPlanner(flight(['a', 'b'], { id: 'old' }), {
+        answers: {
+            [START]: () => {
+                page.held.state = null;
+                return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNS' } };
+            },
+        },
+    });
+    page.say(true);
+    await page.fly();
+    assert.match(page.status(), /^flight\.start\.changed/);
+});
+
 test('a start whose answer got lost counts when the new flight runs', async () => {
     const page = await openPlanner(null, {
         answers: {
@@ -228,4 +242,44 @@ test('a flight started on the phone shows on the open planner', async () => {
     page.held.state = flight(['a', 'b']);
     await page.signal();
     assert.equal(page.bar.hidden, false);
+});
+
+/** Opens the planner on a flight whose tick got no answer. */
+async function openWithLostTick(answers) {
+    const page = await openPlanner(flight(['a', 'b'], { id: 'old' }), {
+        answers: { [`PUT ${FLIGHT}/old/loading-jobs/buy`]: () => ({ status: 502 }), ...answers },
+    });
+    page.window.location.hash = '#flight';
+    page.did.heard.hashchange.forEach((run) => run());
+    await page.settle();
+    const box = page.view().querySelector('[data-flight-tick="buy"]');
+    box.checked = true;
+    box.fire('change');
+    await page.settle();
+    assert.match(page.notice(), /^flight\.not\.unknown/);
+    page.document.getElementById('flight-layer').fire('close');
+    page.say(true);
+    return page;
+}
+
+test('a start that arrives late counts whatever becomes of a write to the flight before', async () => {
+    const page = await openWithLostTick({ [START]: () => ({ status: 502 }) });
+    await page.fly();
+    assert.match(page.status(), /^flight\.start\.unknown/);
+
+    page.held.state = flight(['a', 'b'], { id: 'new' });
+    page.did.heard.online.forEach((run) => run());
+    await page.settle();
+    assert.doesNotMatch(page.status(), /flight\.start/);
+    assert.match(page.did.successes.at(-1), /^flight\.late/);
+    assert.deepEqual(page.did.errors, []);
+});
+
+test('a new flight opens without a word about the one it replaced', async () => {
+    const page = await openWithLostTick({});
+    await page.fly();
+    assert.equal(page.layer(), true);
+    assert.equal(page.notice(), '');
+    assert.equal(page.document.querySelector('[data-flight-bar="unsure"]').hidden, true);
+    assert.deepEqual(page.did.errors, []);
 });

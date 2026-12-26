@@ -173,8 +173,24 @@ export class FlightView {
             },
         };
         this.bind();
-        this.unlisten = ports.store.listen(draw);
+        /** The id of the flight the view is about. */
+        this.about = ports.store.flight?.id;
+        this.unlisten = ports.store.listen((flight) => {
+            if (flight && flight.id !== this.about) this.turnTo(flight);
+            this.draw();
+        });
         this.draw();
+    }
+
+    /**
+     * Turns to another flight, which takes away what the view says about the one before.
+     *
+     * @param {Flight} flight the flight that runs now
+     */
+    turnTo(flight) {
+        this.about = flight.id;
+        this.notices.clear();
+        this.editor.drop();
     }
 
     /** @returns {boolean} whether the member is ending the flight here */
@@ -240,8 +256,8 @@ export class FlightView {
     }
 
     /**
-     * Says why a write did not count and draws the flight as it is. What became of one whose answer got lost
-     * the store knows.
+     * Says why a write did not count and draws the flight as it is: in a toast once its flight is over. What
+     * became of one whose answer got lost the store knows.
      *
      * @param {FlightOutcome} outcome how the write ended
      * @returns {boolean} whether it counts
@@ -251,7 +267,8 @@ export class FlightView {
         if (ok || reason === 'unknown') {
             this.notices.forget('flight');
             this.draw();
-        } else this.say(outcomeText(outcome));
+        } else if (reason === 'ended') showFrontendErrorToast(outcomeText(outcome));
+        else this.say(outcomeText(outcome));
         return ok;
     }
 

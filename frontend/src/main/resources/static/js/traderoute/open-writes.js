@@ -21,11 +21,11 @@
  * The writes of a page to the flight whose end nobody told yet. One set of rules decides what becomes of
  * them (REQ-TRADE-156):
  *
- * - `running`: the job of an edit still runs. What it does to the route is no news.
- * - `unknown`: the answer got lost. The next state of the flight decides: it is as the write wants it, or
- *   it can no longer become so, or it stays as it was for a minute.
- * - `lost` and `missed`: it does not count. This stands until the member puts it away or the next write
- *   counts.
+ * - `running`: the write is on its way, or the job of an edit still runs. What it does is no news.
+ * - `unknown`: the answer got lost, or the flight could not be read after it. The next state of the flight
+ *   decides: it is as the write wants it, or it can no longer become so, or it stays as it was for a minute.
+ * - `lost` and `missed`: it does not count. This stands until the member puts it away, the next write
+ *   counts or the flight is over.
  */
 
 /** @import { Aim } from '/js/traderoute/flight-aims.js' */
@@ -48,7 +48,7 @@ export const OPEN_FOR = 60_000;
  * @property {string | null} url its address, null for the job of an edit
  * @property {number} sentAt when it was sent, in milliseconds
  * @property {number} status its HTTP status, 0 without an answer
- * @property {boolean} denied whether the server said that it does not count
+ * @property {boolean | null} told whether the server said that it counts, null while it said neither
  * @property {'running' | 'arrived' | Word} state how it stands
  * @property {boolean} noted whether the member put away what the page says about it
  */
@@ -60,11 +60,32 @@ export const OPEN_FOR = 60_000;
  * @property {boolean} late whether one counts after all
  * @property {boolean} lost whether one can no longer count
  * @property {boolean} missed whether one did not arrive in time
+ * @property {boolean} gone whether one to a flight that is over does not count
  * @property {boolean} over whether one that counts ended its flight
  */
 
 /** @returns {WriteNews} no news */
-export const noNews = () => ({ late: false, lost: false, missed: false, over: false });
+export const noNews = () => ({
+    late: false,
+    lost: false,
+    missed: false,
+    gone: false,
+    over: false,
+});
+
+/**
+ * Decides what the flight tells about a write.
+ *
+ * @param {Pick<OpenWrite, 'aim' | 'state' | 'status' | 'told'>} write the write
+ * @param {Flight | null | undefined} flight the flight as it was read, undefined where it could not be read
+ * @returns {'counts' | 'open' | 'over'} whether it counts, may still count or does not count
+ */
+export function verdictOn({ aim, state, status, told }, flight) {
+    if (state === 'arrived') return 'counts';
+    if (flight === undefined) return 'open';
+    if (told === true || aim.reached(flight, status)) return 'counts';
+    return told === false || !aim.arrives(flight) ? 'over' : 'open';
+}
 
 /** The writes of one page. */
 export class OpenWrites {
@@ -81,6 +102,16 @@ export class OpenWrites {
     /** @returns {boolean} whether nobody knows yet what became of a write */
     get unknown() {
         return [...this.all].some(({ state }) => state === 'unknown');
+    }
+
+    /**
+     * Whether nobody knows yet what became of a write.
+     *
+     * @param {OpenWrite} write the write
+     * @returns {boolean} false once its end is known or a later write took its place
+     */
+    awaits(write) {
+        return write.state === 'unknown' && this.all.has(write);
     }
 
     /** @returns {Word | null} what the page has to say, first of all that something is unknown */
@@ -118,13 +149,20 @@ export class OpenWrites {
     }
 
     /**
-     * Takes a write of the page that counts.
+     * Takes a write of the page that counts. It settles an earlier one to the same address and every one
+     * to a flight it ended, and takes away what the page says about others.
      *
-     * @param {string} url its address, which settles an earlier one to it as well
+     * @param {OpenWrite} counting the write
      * @param {Flight | null} flight the flight after it
      */
-    confirm(url, flight) {
-        this.forget((write) => flight === null || write.url === url || isOver(write));
+    confirm(counting, flight) {
+        this.forget(
+            (write) =>
+                write === counting ||
+                (write.url !== null && write.url === counting.url) ||
+                isOver(write) ||
+                !isAbout(write, flight),
+        );
     }
 
     /**
@@ -137,23 +175,23 @@ export class OpenWrites {
     meet(flight, now) {
         const news = noNews();
         for (const write of this.all) {
-            const { aim, state, status, sentAt } = write;
+            const { aim, state, sentAt } = write;
             if (state !== 'running' && state !== 'unknown') continue;
-            if (aim.reached(flight, status)) {
+            const verdict = verdictOn(write, flight);
+            if (verdict === 'counts') {
                 write.state = 'arrived';
                 if (state === 'running') continue;
                 this.all.delete(write);
                 news.late = true;
                 news.over ||= aim.ends === true;
             } else if (state === 'unknown') {
-                const lost = write.denied || !aim.arrives(flight);
-                if (!lost && now - sentAt < OPEN_FOR) continue;
-                write.state = lost ? 'lost' : 'missed';
+                if (verdict === 'open' && now - sentAt < OPEN_FOR) continue;
+                write.state = verdict === 'over' ? 'lost' : 'missed';
                 write.noted = false;
-                news[write.state] = true;
+                news[aim.starts || isAbout(write, flight) ? write.state : 'gone'] = true;
             }
         }
-        if (flight === null) this.forget(isOver);
+        this.forget((write) => isOver(write) && !isAbout(write, flight));
         return news;
     }
 }
@@ -165,3 +203,12 @@ export class OpenWrites {
  * @returns {boolean} true once that is known
  */
 const isOver = ({ state }) => state === 'lost' || state === 'missed';
+
+/**
+ * Whether a write is about a flight.
+ *
+ * @param {Pick<OpenWrite, 'aim'>} write the write
+ * @param {Flight | null} flight the flight, or null when none runs
+ * @returns {boolean} false once the flight of the write is over
+ */
+export const isAbout = ({ aim }, flight) => aim.flightId === (flight?.id ?? null);

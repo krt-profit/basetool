@@ -22,7 +22,7 @@
  * the flight changed meanwhile (REQ-TRADE-141, REQ-TRADE-145, REQ-TRADE-146).
  */
 
-import { editAim } from '/js/traderoute/flight-aims.js';
+import { CONFLICT, editAim } from '/js/traderoute/flight-aims.js';
 import { basisOf } from '/js/traderoute/flight-request.js';
 import { SeenRoute } from '/js/traderoute/flight-seen-route.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
@@ -47,9 +47,6 @@ const FLIGHT_CHANGED = 'TRADE_ROUTE_FLIGHT_CHANGED';
 
 /** What the problem codes of the route tool begin with. */
 const ROUTE_PROBLEM = 'TRADE_ROUTE_';
-
-/** The HTTP status of a write on an older state. */
-const CONFLICT = 409;
 
 /**
  * An edit of a flight.
@@ -108,7 +105,7 @@ export class FlightEditor {
                 if (isEnded(job)) void this.end(job);
             },
             onRefused: (refusal) => void this.refuse(refusal),
-            onLost: (_id, gone) => void this.lose(gone),
+            onLost: (_id, gone) => void this.settle(gone ? false : null),
         });
     }
 
@@ -251,16 +248,39 @@ export class FlightEditor {
     /**
      * Ends the running edit and shows the flight as it is.
      *
-     * @param {(edit: RunningEdit) => boolean} work takes the edit and tells whether it was applied
+     * @param {(edit: RunningEdit, flight: Flight | null | undefined) => boolean} work takes the edit and the
+     *     flight, undefined where it could not be read, and tells whether the edit was applied
      */
     async close(work) {
-        await this.store.read();
+        const current = await this.store.read();
         const { pending } = this;
         this.pending = null;
-        if (pending) this.store.unfollow(pending.sent);
-        const applied = pending !== null && work(pending);
+        const applied = pending !== null && work(pending, current ? this.store.flight : undefined);
         this.ports.draw();
         this.done?.(applied);
+    }
+
+    /**
+     * Ends the running edit by what the flight tells about it.
+     *
+     * @param {boolean | null} told whether the server said that it applied the edit, null while it said
+     *     neither. An edit whose job is gone cannot be applied any more
+     * @param {ApiDto<'TradeRouteChange'> | null} [change] what the plan changed
+     */
+    settle(told, change) {
+        return this.close((edit, flight) => {
+            edit.sent.told = told;
+            const verdict = this.store.conclude(edit.sent, flight);
+            if (verdict === 'counts') {
+                const { flight: now } = this.store;
+                this.tell(now?.id === edit.before.id ? now : null, edit.what, change);
+                return true;
+            }
+            if (verdict === 'open') return false;
+            if (!edit.sent.aim.arrives(this.store.flight)) return this.keep(edit);
+            this.ports.failed(routeText('status.ABORTED'));
+            return false;
+        });
     }
 
     /**
@@ -273,10 +293,7 @@ export class FlightEditor {
         if (refusal === FLIGHT_CHANGED) return this.conflict();
         const [route] = result?.routes ?? [];
         if (!route) return this.fail(refusal ? refusedText(refusal) : routeText('status.ABORTED'));
-        return this.close(({ what }) => {
-            this.tell(this.store.flight, what, route.change);
-            return true;
-        });
+        return this.settle(true, route.change);
     }
 
     /**
@@ -288,8 +305,21 @@ export class FlightEditor {
         const { status, code } = refusal;
         const stale = status === CONFLICT && !code?.startsWith(ROUTE_PROBLEM);
         if (stale || code === FLIGHT_CHANGED) return this.conflict();
-        if (isLost(status)) return this.lose(false);
+        if (isLost(status)) return this.settle(null);
         return this.fail(refusalText(refusal, this.choices.limits.shortSearchStops));
+    }
+
+    /**
+     * Says why an edit was not applied, or that its flight is over.
+     *
+     * @param {FlightEdit} edit the edit
+     * @param {() => void} say says why
+     * @returns {false} as it was not applied
+     */
+    deny(edit, say) {
+        if (this.store.flight?.id === edit.before.id) say();
+        else this.ports.settled({ ok: false, reason: 'ended' });
+        return false;
     }
 
     /**
@@ -300,14 +330,18 @@ export class FlightEditor {
      * @returns {false} as it was not applied
      */
     keep(edit) {
-        if (this.left) this.ports.failed(routeText('flight.conflict.edit', edit.what));
-        else this.refused = edit;
-        return false;
+        return this.deny(edit, () => {
+            if (this.left) this.ports.failed(routeText('flight.conflict.edit', edit.what));
+            else this.refused = edit;
+        });
     }
 
     /** Ends the running edit, which met a flight that changed. */
     conflict() {
-        return this.close((edit) => this.keep(edit));
+        return this.close((edit) => {
+            this.store.unfollow(edit.sent);
+            return this.keep(edit);
+        });
     }
 
     /**
@@ -316,25 +350,9 @@ export class FlightEditor {
      * @param {string} text why
      */
     fail(text) {
-        return this.close(() => {
-            this.ports.failed(text);
-            return false;
-        });
-    }
-
-    /**
-     * Ends the running edit whose answer got lost, by what the flight tells. While it tells nothing the
-     * server may still apply the edit, unless its job is gone.
-     *
-     * @param {boolean} gone whether the job is gone
-     */
-    lose(gone) {
         return this.close((edit) => {
-            if (edit.sent.state === 'arrived') return true;
-            if (!edit.sent.aim.arrives(this.store.flight)) return this.keep(edit);
-            if (gone) this.ports.failed(routeText('status.ABORTED'));
-            else this.store.leaveOpen(edit.sent);
-            return false;
+            this.store.unfollow(edit.sent);
+            return this.deny(edit, () => this.ports.failed(text));
         });
     }
 

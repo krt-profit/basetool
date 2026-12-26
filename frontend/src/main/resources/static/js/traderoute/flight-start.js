@@ -23,6 +23,7 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { OpenWrite } from '/js/traderoute/open-writes.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { RouteSource } from '/js/traderoute/route-work.js' */
 
@@ -40,18 +41,21 @@ export function startedFrom(source) {
 }
 
 /**
- * Says above the route that nobody knows whether the flight started, until the flight tells.
+ * Says above the route that nobody knows whether the flight started, until the flight tells. A later start
+ * says its own.
  *
  * @param {RouteView} view the result
+ * @param {OpenWrite} start the start
  */
-function showUnknown(view) {
+function showUnknown(view, start) {
     view.showProblem(routeText('flight.start.unknown'));
-    const stop = memberFlight.listen((_flight, { lost, missed }) => {
-        if (memberFlight.unsure) return;
+    const stop = memberFlight.listen(() => {
+        if (memberFlight.awaits(start)) return;
         stop();
-        if (lost) view.showProblem(routeText('flight.start.changed'));
-        else if (missed) view.showProblem(routeText('flight.start.missed'));
-        else view.renderStatus();
+        const { state } = start;
+        if (state === 'arrived') view.renderStatus();
+        if (state === 'lost') view.showProblem(routeText('flight.start.changed'));
+        if (state === 'missed') view.showProblem(routeText('flight.start.missed'));
     });
 }
 
@@ -79,13 +83,13 @@ export async function fly(view) {
             routeText('flight.replace.not'),
         ));
     if (!sure) return false;
-    const { ok, reason, message } = await memberFlight.start(
+    const { ok, reason, message, write } = await memberFlight.start(
         { ...route, ...startedFrom(view.work.source) },
         flight?.id ?? null,
     );
     if (ok) return true;
-    if (reason === 'unknown') {
-        showUnknown(view);
+    if (write) {
+        showUnknown(view, write);
         return false;
     }
     const own = reason === 'offline' || reason === 'changed';

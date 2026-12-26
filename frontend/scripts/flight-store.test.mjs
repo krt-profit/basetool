@@ -272,7 +272,7 @@ test('a write nobody answers is not sent again, even when the flight cannot be r
     const write = store.move(store.flight, 1);
     await backend.answer(0);
     await backend.answer(503);
-    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
+    assert.equal((await write).reason, 'unknown');
     assert.equal(store.flight.step, 0);
     assert.equal(backend.sent.length, 2);
 });
@@ -331,7 +331,7 @@ async function unconfirmed(before, send, status = 504) {
     const write = send(page.store);
     await page.backend.answer(status, { detail: 'broken' });
     await page.backend.answer(200, before);
-    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
+    assert.equal((await write).reason, 'unknown');
     const show = async (state) => {
         page.store.read();
         await page.backend.answer(state ? 200 : 204, state);
@@ -378,7 +378,7 @@ test('a start nobody confirmed may still arrive', async () => {
     const write = store.start(request, null);
     await backend.answer(504, { detail: 'broken' });
     await backend.answer(204);
-    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
+    assert.equal((await write).reason, 'unknown');
     store.read();
     await backend.answer(200, started);
     assert.deepEqual([heard.at(-1).foreign, heard.at(-1).late], [false, true]);
@@ -453,7 +453,7 @@ test('a refusal that comes after the time is up is told', async () => {
     // The hung write is answered after the read that followed it.
     const [hung, read] = [backend.take(), backend.take()];
     read.resolve({ status: 200, body: before });
-    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
+    assert.equal((await write).reason, 'unknown');
     assert.equal(store.word, 'unknown');
 
     hung.resolve({ status: 409, body: { detail: 'stale' } });
@@ -492,7 +492,7 @@ test('an open write is given up at the first read a minute after it was sent', a
 test('what did not count for a flight that is gone says nothing about the next one', async () => {
     const before = flight(['a', 'b']);
     const { store, show } = await unconfirmed(before, (held) => held.move(before, 1));
-    assert.equal((await show(null)).lost, true);
+    assert.equal((await show(null)).gone, true);
     await show({ ...later(before, {}, 2), id: 'flight-2' });
     assert.equal(store.word, null);
 });
@@ -522,7 +522,7 @@ test('a write that takes too long is open, and its late answer is read', async (
     await backend.answer(200, moved);
     assert.equal(backend.sent.length, 2, 'the answer given up is the one still open');
     await backend.answer(200, before);
-    assert.deepEqual(await late, { ok: false, reason: 'unknown' });
+    assert.equal((await late).reason, 'unknown');
 
     await backend.answer(200, moved);
     assert.equal((await next).ok, true);
@@ -564,7 +564,7 @@ test('a write is about the flight the member saw, whatever the page holds by now
         const write = send(store);
         await backend.answer(404, { detail: 'gone' });
         await backend.answer(200, other);
-        assert.deepEqual(await write, { ok: false, reason: 'changed', message: 'gone' });
+        assert.deepEqual(await write, { ok: false, reason: 'ended', message: 'gone' });
         const [method, path] = call.split(' ');
         assert.deepEqual(backend.sent[0], { call: `${method} ${FLIGHT}${path}`, payload });
         assert.equal(store.flight.id, 'flight-2');
@@ -575,15 +575,15 @@ test('a flight starts for the one the member was asked about, also when only the
     const before = flight(['a', 'b']);
     const started = { ...flight(['c', 'd']), id: 'flight-2' };
     const request = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
-    for (const [shown, outcome] of [
-        [started, { ok: true }],
-        [before, { ok: false, reason: 'unknown' }],
+    for (const [shown, reason] of [
+        [started, undefined],
+        [before, 'unknown'],
     ]) {
         const { store, backend } = await opened(before);
         const write = store.start(request, 'flight-1');
         await backend.answer(504, { detail: 'broken' });
         await backend.answer(200, shown);
-        assert.deepEqual(await write, outcome);
+        assert.equal((await write).reason, reason);
         assert.deepEqual(backend.sent[0], {
             call: `POST ${FLIGHT}`,
             payload: { ...request, replacesFlightId: 'flight-1' },
@@ -622,4 +622,52 @@ test('a listener that left hears nothing more', async () => {
     store.read();
     await backend.answer(200, later(before, { step: 1 }));
     assert.equal(heard, 0);
+});
+
+test('an edit asks for the fixed stops ahead, not for those the server fixes itself', () => {
+    const fixed = (state, pinned) => ({
+        ...state,
+        route: {
+            ...state.route,
+            stops: state.route.stops.map((stop, index) => ({ ...stop, pinned: pinned[index] })),
+        },
+    });
+    const before = fixed(flight(['a', 'b', 'c']), [false, false, false]);
+    const aim = editAim(before, editStops(fixed(before, [false, false, true]).route));
+    const after = (pinned) => fixed(later(before, { routeCounter: 1 }), pinned);
+    assert.equal(aim.reached(after([true, false, true]), 0), true);
+    assert.equal(aim.reached(after([true, false, false]), 0), false);
+
+    const onLeg = (state) => ({ ...state, step: 1 });
+    assert.equal(aim.reached(onLeg(after([false, true, true])), 0), true);
+});
+
+test('a start refused late because another flight runs is no word about the one it replaces', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, giveUp, heard } = await opened(before);
+    const write = store.start({ jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' }, 'flight-1');
+    await giveUp();
+    const [hung, read] = [backend.take(), backend.take()];
+    read.resolve({ status: 200, body: before });
+    const { write: start } = await write;
+
+    hung.resolve({ status: 409, body: { detail: 'runs' } });
+    await settle();
+    await backend.answer(200, { ...before, id: 'other' });
+    assert.equal(start.state, 'lost');
+    assert.deepEqual([heard.at(-1).lost, heard.at(-1).gone], [true, false]);
+    assert.equal(store.word, null);
+});
+
+test('a lost write to a flight the page knows to be over does not stay open', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const start = store.start({ jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' }, 'flight-1');
+    const tick = store.tick(before, before.loadingJobs[0], TICK);
+    await backend.answer(201, { ...before, id: 'flight-2' });
+    await start;
+    await backend.answer(502);
+    await backend.answer(503);
+    assert.equal((await tick).reason, 'ended');
+    assert.deepEqual([store.word, store.unsure], [null, false]);
 });

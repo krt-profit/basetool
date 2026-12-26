@@ -3474,19 +3474,23 @@ label is in both message bundles. Phone means up to 768 px.
 - **A write without an answer stays open,** as it may still arrive: the view says that this is unclear,
   never that it is not saved. The same rules hold for a tick, a step, a mark, an undo, an end, a start
   and an edit of the route whose job got lost. An edit counts once the route changed and has the
-  terminals the edit asked for and the marks it had. A job the server no longer has is no lost answer:
-  that edit is over. The next state of the flight, or a refusal that comes late, ends an open write with
-  a word:
+  terminals and the fixed stops ahead that the edit asked for and the marks it had. A job the server no
+  longer has is no lost answer: that edit counts when the flight shows it, else it is over. A write whose
+  end only a read can tell stays open while that read fails. The next state of the flight, or a refusal
+  that comes late, ends an open write with a word:
 
   | What the flight shows | What the page says |
   | --- | --- |
   | It is as the write wants it. For an end another flight tells the same, as an ended one never comes back. | "Doch gespeichert", no toast about another device; the end screen for an end |
   | It changed otherwise, or the write was refused late. | The change does not count; another device's change is told as such |
-  | No flight runs any more. | A toast that this flight is over |
+  | Its flight is over, whether another one runs or none. | A toast that this flight is over |
   | Nothing new at the first successful read a minute after the write was sent; the page asks for that read itself. | The change did not arrive |
 
-  That a write does not count stands until the member puts it away or the next write counts. Another
-  write that counts does not take away that one is unclear.
+  That a write does not count stands until the member puts it away, the server confirms the next write,
+  an edit of the route included, or the flight is over. Another write that counts does not take away
+  that one is unclear. A flight that is over takes everything the page says about it along: the view and
+  the bar of the next flight say nothing about it. Each start tells its own end above the route, whatever
+  became of other writes.
 - **Why a write does not count, and that nobody knows, stands in the page,** as error toasts stay away while
   the server is out of reach (REQ-FE-040): above the footer of the flight view, also when it opens again, in
   the bar of the running flight (REQ-TRADE-161), in the dialog
@@ -3522,6 +3526,14 @@ label is in both message bundles. Phone means up to 768 px.
 - [x] An open write that another device's change overtook, that is refused late, whose flight is gone or
   that did not arrive within a minute ends with a word, and the view and the bar say the same.
   *`flight-store.test.mjs`, `flight-outage.test.mjs`.*
+- [x] An edit whose closing read fails stays open and is told as the member's own once the flight shows it.
+  *`flight-outage.test.mjs`.*
+- [x] The next flight shows no notice, banner or new plan of the one before.
+  *`flight-outage.test.mjs`, `flight-start.test.mjs`, `flight-seen.test.mjs`.*
+- [x] In random sequences of writes over a net that loses and delays them, with and without a second
+  device, the page ends on the flight of the server with nothing left unclear, and says of no write
+  that it counts or does not count where the flight can tell otherwise.
+  *`flight-random.test.mjs`.*
 
 #### REQ-TRADE-157 — On a leg the flight view shows the way and what follows
 

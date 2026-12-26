@@ -22,6 +22,7 @@
  * afterwards (REQ-TRADE-156).
  */
 
+import { placeOf } from '/js/traderoute/flight-state.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { editStops } from '/js/traderoute/route-stops.js';
 
@@ -41,10 +42,12 @@ export const CONFLICT = 409;
  * What tells the end of a write.
  *
  * @typedef {object} Aim
+ * @property {string | null} flightId the flight the write is about, for a start the one it replaces
  * @property {(flight: Flight | null, status: number) => boolean} reached whether a flight is as the write
  *     wants it, given the HTTP status of the write, 0 without an answer
  * @property {(flight: Flight | null) => boolean} arrives whether the server would still take the write on a
  *     flight, as it is about the state that flight has
+ * @property {boolean} [starts] whether the write starts a flight
  * @property {boolean} [ends] whether the write ends the flight
  */
 
@@ -57,6 +60,7 @@ export const CONFLICT = 409;
  * @returns {Aim} what tells its end
  */
 const aimAt = (seen, lock, as) => ({
+    flightId: seen.id ?? null,
     reached: (flight, status) => flight !== null && flight.id === seen.id && as(flight, status),
     arrives: (flight) => flight !== null && flight.id === seen.id && lock(flight) === lock(seen),
 });
@@ -107,12 +111,16 @@ const marksText = (marks = []) =>
         .join();
 
 /**
- * Writes the terminals of a route.
+ * Writes the stops of a route.
  *
  * @param {EditStop[]} stops the stops
- * @returns {string} their terminals in flying order
+ * @param {number} ahead the first position the member can fix; the server fixes the stop before it itself
+ * @returns {string} their terminals in flying order and which of them are fixed
  */
-const terminalsText = (stops) => stops.map(({ terminalId }) => terminalId).join();
+const stopsText = (stops, ahead) =>
+    stops
+        .map(({ terminalId, pinned }, index) => `${terminalId} ${pinned && index >= ahead}`)
+        .join();
 
 /**
  * Describes a start.
@@ -121,9 +129,11 @@ const terminalsText = (stops) => stops.map(({ terminalId }) => terminalId).join(
  * @returns {Aim} another flight runs; a refusal tells of one that somebody else started
  */
 export const startAim = (replacesFlightId) => ({
+    flightId: replacesFlightId,
     reached: (flight, status) =>
         isLost(status) && flight !== null && flight.id !== replacesFlightId,
     arrives: (flight) => (flight?.id ?? null) === replacesFlightId,
+    starts: true,
 });
 
 /**
@@ -214,16 +224,18 @@ export const endAim = (seen) => ({
  *
  * @param {Flight} seen the flight as the member saw it
  * @param {EditStop[] | null} stops the stops it asks for, null where the server chooses them
- * @returns {Aim} the route changed and has these terminals and marks
+ * @returns {Aim} the route changed and has these stops and marks
  */
 export const editAim = (seen, stops) =>
-    aimAt(seen, routeOf, ({ route = {}, routeCounter }) => {
+    aimAt(seen, routeOf, (flight) => {
+        const { route = {}, routeCounter } = flight;
         const now = editStops(route);
+        const ahead = Math.max(placeOf(seen).target, placeOf(flight).target) + 1;
         const stays = new Set(now.map(({ terminalId }) => terminalId));
         const kept = seen.route?.marks?.filter(({ terminalId = '' }) => stays.has(terminalId));
         return (
             routeCounter !== seen.routeCounter &&
-            (stops === null || terminalsText(now) === terminalsText(stops)) &&
+            (stops === null || stopsText(now, ahead) === stopsText(stops, ahead)) &&
             marksText(route.marks) === marksText(kept)
         );
     });

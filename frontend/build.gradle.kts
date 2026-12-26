@@ -1766,6 +1766,21 @@ val testFlightOutageJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testFlightRandomJs =
+  registerNodeScriptTest(
+    "testFlightRandomJs",
+    "Runs random writes to a flight over a bad net (REQ-TRADE-156).",
+    "scripts/flight-random.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-model.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testFlightSeenJs =
   registerNodeScriptTest(
     "testFlightSeenJs",
@@ -2772,6 +2787,7 @@ tasks.named("check").configure {
     testFlightEntryJs,
     testFlightFocusJs,
     testFlightOutageJs,
+    testFlightRandomJs,
     testFlightSeenJs,
     testFlightStartJs,
     testFlightStoreJs,

@@ -454,3 +454,157 @@ test('a write to a flight that ended elsewhere is not lost without a word', asyn
     await page.signal();
     assert.match(page.toasts().at(-1), /^flight\.not\.ended/);
 });
+
+/** What the server answers about the edit of these tests once it applied it, before nobody answers. */
+const EDIT_ENDS = {
+    'its job is done': { status: 200, body: job([flight(['a', 'c']).route]) },
+    'its job is gone': { status: 404 },
+};
+
+for (const [name, end] of Object.entries(EDIT_ENDS)) {
+    test(`an edit that counts stays the member's own when the read after it fails: ${name}`, async () => {
+        const page = await opened(undefined, {
+            [REPLAN]: () => ({ status: 202, body: job([], { status: 'RUNNING' }) }),
+            'GET /api/proxy/trade-routes/jobs/job': () => {
+                page.held.state = shortened(page.held.state);
+                page.net.out = OUTAGES['a gateway without its server'];
+                return end;
+            },
+        });
+        await page.press('[data-flight-act="adjust"]');
+        await page.press('[data-route-edit="remove"]');
+        await page.elapse(ASK_AFTER);
+        assert.match(page.notice(), UNKNOWN);
+
+        page.net.out = null;
+        await page.signal();
+        assert.equal(page.notice(), '');
+        assert.equal(page.toasts().length, 1);
+        assert.match(page.toasts()[0], /^flight\.late/);
+    });
+}
+
+test('an edit the server applied counts although another device changed the route before it was read', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => {
+            page.net.out = OUTAGES['a gateway without its server'];
+            return EDIT_ENDS['its job is done'];
+        },
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    page.net.out = null;
+    page.held.state = shortened(page.held.state, { route: flight(['a', 'x']).route });
+    await page.signal();
+    assert.equal(page.notice(), '');
+    assert.match(page.toasts().at(-1), /^flight\.late/);
+});
+
+test('an edit whose job is gone and that never counted is over at the next read', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => ({ status: 202, body: job([], { status: 'RUNNING' }) }),
+        'GET /api/proxy/trade-routes/jobs/job': () => {
+            page.net.out = OUTAGES['a gateway without its server'];
+            return { status: 404 };
+        },
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.elapse(ASK_AFTER);
+    page.net.out = null;
+    await page.signal();
+    assert.match(page.notice(), /flight\.not\.lost/);
+});
+
+test('an edit that counts takes the word about an earlier write away', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => {
+            page.held.state = shortened(page.held.state);
+            return EDIT_ENDS['its job is done'];
+        },
+    });
+    page.net.out = OUTAGES['no connection'];
+    await page.tick();
+    page.net.out = null;
+    page.held.state = later(page.held.state, {
+        loadingJobs: [load('buy', 0, 'PURCHASE', { actualScu: 3, actualPrice: 5, version: 1 })],
+    });
+    await page.signal();
+    assert.match(barSays(page), /flight\.not\.lost/);
+
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    assert.deepEqual([page.notice(), barSays(page)], ['', '']);
+});
+
+test('a flight of another device says nothing about a write to the one before it', async () => {
+    const page = await opened();
+    page.net.out = OUTAGES['no connection'];
+    await page.tick();
+    page.net.out = null;
+    page.held.state = another(page.held.state);
+    await page.signal();
+    assert.deepEqual([page.notice(), barSays(page)], ['', '']);
+    assert.match(page.toasts().at(-1), /^flight\.not\.ended/);
+});
+
+test('the new plan of an edit does not show on a flight that started since', async () => {
+    const change = { keptPlan: false, before: { profit: 1000 }, lines: [] };
+    const page = await opened(undefined, {
+        [REPLAN]: () => {
+            page.held.state = another(page.held.state);
+            return { status: 200, body: job([{ ...flight(['a', 'c']).route, change }]) };
+        },
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    assert.ok(page.view().querySelector('[data-flight-card]') === null);
+});
+
+/** What a write to the flight of these tests that does not count leaves in the view. */
+const LEFT_BEHIND = {
+    'the reason of a tick': async (page) => {
+        await page.tick();
+        assert.match(page.notice(), /flight\.not\.changed/);
+    },
+    'the banner of an edit': async (page) => {
+        await page.press('[data-flight-act="adjust"]');
+        await page.press('[data-route-edit="remove"]');
+        await page.settle();
+        assert.ok(page.view().querySelector('[data-flight-conflict]') !== null);
+    },
+};
+
+for (const [name, leave] of Object.entries(LEFT_BEHIND)) {
+    test(`the next flight in the open view shows nothing of the one before: ${name}`, async () => {
+        const page = await opened(undefined, {
+            [TICK]: () => ({ status: 409 }),
+            [REPLAN]: () => {
+                page.held.state = later(page.held.state, { routeCounter: 1 });
+                return { status: 409 };
+            },
+        });
+        await leave(page);
+        page.held.state = another(page.held.state);
+        await page.signal();
+        assert.equal(page.notice(), '');
+        assert.ok(page.view().querySelector('[data-flight-conflict]') === null);
+    });
+}
+
+test('an edit refused as its flight is over is no matter of the next flight', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => {
+            page.held.state = another(page.held.state);
+            return { status: 409 };
+        },
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    assert.equal(page.notice(), '');
+    assert.ok(page.view().querySelector('[data-flight-conflict]') === null);
+    assert.match(page.toasts().at(-1), /^flight\.not\.ended/);
+});

@@ -33,7 +33,7 @@ import {
     walkAim,
 } from '/js/traderoute/flight-aims.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
-import { noNews, OPEN_FOR, OpenWrites } from '/js/traderoute/open-writes.js';
+import { isAbout, noNews, OPEN_FOR, OpenWrites, verdictOn } from '/js/traderoute/open-writes.js';
 
 /** @import { Aim, Tick } from '/js/traderoute/flight-aims.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
@@ -85,6 +85,7 @@ function isRefused(status, code) {
  *     nobody knows yet whether it will be
  * @property {string | null} [message] the localized reason of the server
  * @property {any} [body] what the server answered
+ * @property {OpenWrite} [write] the write whose end is unknown
  */
 
 /**
@@ -160,6 +161,7 @@ export class FlightStore {
     get word() {
         return this.open.word;
     }
+
     /** @returns {boolean} whether the browser has a connection */
     get online() {
         return this.ports.online();
@@ -189,7 +191,7 @@ export class FlightStore {
         this.flight = flight;
         this.known = true;
         const news = this.open.meet(flight, this.ports.now());
-        const told = news.late || news.lost || news.missed;
+        const told = news.late || news.lost || news.missed || news.gone;
         if (!first && !told && this.word === this.said && alike(before, flight)) return;
         const changed = before?.id !== flight?.id || before?.lastWriteAt !== flight?.lastWriteAt;
         const own = news.late || (editing && before?.routeCounter !== flight?.routeCounter);
@@ -215,12 +217,36 @@ export class FlightStore {
     /**
      * Takes the state a write brought about.
      *
-     * @param {string} url the address of the write
+     * @param {OpenWrite} write the write
      * @param {Flight | null} flight the state
      */
-    confirm(url, flight) {
-        this.open.confirm(url, flight);
+    confirm(write, flight) {
+        this.open.confirm(write, flight);
         this.take(flight, false);
+    }
+
+    /**
+     * Takes what the flight tells about a write once its answer is known or lost. One that may still count
+     * stays open. A flight that is over never comes back, so another one the page knows already tells as
+     * much as a read.
+     *
+     * @param {OpenWrite} write the write
+     * @param {Flight | null | undefined} read the flight as it was read, undefined where it could not be
+     *     read
+     * @returns {ReturnType<typeof verdictOn>} whether it counts
+     */
+    conclude(write, read) {
+        const flight = read === undefined && !isAbout(write, this.flight) ? this.flight : read;
+        const verdict = verdictOn(write, flight);
+        const shown = flight === undefined ? this.flight : flight;
+        if (verdict === 'counts') {
+            this.confirm(write, shown);
+            return verdict;
+        }
+        this.open.forget((other) => other === write);
+        if (flight !== undefined) this.take(flight, false);
+        if (verdict === 'open') this.leaveOpen(write);
+        return verdict;
     }
 
     /**
@@ -236,7 +262,7 @@ export class FlightStore {
             url,
             sentAt: this.ports.now(),
             status: 0,
-            denied: false,
+            told: null,
             state: 'running',
             noted: false,
             refused: false,
@@ -257,7 +283,17 @@ export class FlightStore {
     }
 
     /**
-     * Stops following an edit whose job told its end.
+     * Whether nobody knows yet what became of a write.
+     *
+     * @param {OpenWrite} write the write
+     * @returns {boolean} false once its end is known or a later write took its place
+     */
+    awaits(write) {
+        return this.open.awaits(write);
+    }
+
+    /**
+     * Stops following an edit the server refused.
      *
      * @param {OpenWrite} edit the edit
      */
@@ -281,6 +317,7 @@ export class FlightStore {
         );
         this.tell({ ...noNews(), foreign: false });
     }
+
     /**
      * Reads the flight, and once more when something changed meanwhile.
      *
@@ -364,7 +401,7 @@ export class FlightStore {
                     sent.status = status;
                     sent.message = problem?.detail ?? null;
                     sent.refused = isRefused(status, problem?.code);
-                    sent.denied = !isLost(status);
+                    sent.told = isLost(status) ? null : false;
                     return true;
                 },
                 onNetworkError: () => true,
@@ -377,10 +414,10 @@ export class FlightStore {
             const { ok, body } = settled;
             this.overtaken = true;
             if (ok) {
-                this.confirm(url, flightOf(body));
+                this.confirm(sent, flightOf(body));
                 return { ok, body };
             }
-            return this.settle(sent, url);
+            return this.settle(sent);
         };
         const outcome = this.line.then(run);
         this.line = outcome.catch(() => {});
@@ -391,25 +428,20 @@ export class FlightStore {
      * Shows the flight as it is after a write that was not confirmed, and finds out what became of it.
      *
      * @param {SentWrite} sent the write
-     * @param {string} url its address
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    async settle(sent, url) {
+    async settle(sent) {
         const flight = await this.ask();
-        if (flight !== undefined) {
-            if (sent.aim.reached(flight, sent.status)) {
-                this.confirm(url, flight);
-                return { ok: true };
-            }
-            this.take(flight, false);
-        }
-        const { message } = sent;
-        if (sent.refused) return { ok: false, reason: 'refused', message };
-        if (flight === undefined || (!sent.denied && sent.aim.arrives(flight))) {
-            this.leaveOpen(sent);
-            return { ok: false, reason: 'unknown' };
-        }
-        return { ok: false, reason: flight === null ? 'ended' : 'changed', message };
+        const { message, refused } = sent;
+        /** @type {FlightOutcome} */
+        const refusal = { ok: false, reason: 'refused', message };
+        if (refused && flight === undefined) return refusal;
+        const verdict = this.conclude(sent, flight);
+        if (verdict === 'counts') return { ok: true };
+        if (refused) return refusal;
+        if (verdict === 'open') return { ok: false, reason: 'unknown', write: sent };
+        const isOver = !sent.aim.starts && !isAbout(sent, this.flight);
+        return { ok: false, reason: isOver ? 'ended' : 'changed', message };
     }
 
     /**
@@ -423,6 +455,7 @@ export class FlightStore {
     start(request, replacesFlightId) {
         return this.write('POST', '', { ...request, replacesFlightId }, startAim(replacesFlightId));
     }
+
     /**
      * Moves the convoy one step.
      *
@@ -435,6 +468,7 @@ export class FlightStore {
         const toStep = fromStep + by;
         return this.write('POST', `/${id}/position`, { fromStep, toStep }, stepAim(seen, toStep));
     }
+
     /**
      * Ticks or unticks a loading job.
      *
@@ -494,6 +528,7 @@ export class FlightStore {
         const { id, routeCounter } = seen;
         return this.write('POST', `/${id}/${way}`, { routeCounter }, walkAim(seen, way));
     }
+
     /**
      * Ends a flight.
      *

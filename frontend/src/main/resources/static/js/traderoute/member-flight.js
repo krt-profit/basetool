@@ -42,7 +42,7 @@ export const memberFlight = new FlightStore({
  * Reads the flight and again after every return to the tab and every reconnect. While one runs, it
  * hears the member's room, reads after every signal and says when another device changed it or a write
  * of this page counts after all. What does not count stands in the bar and the view, or in a toast once
- * no flight runs.
+ * its flight is over.
  *
  * @param {string | undefined} topic the member's live-sync room
  */
@@ -61,7 +61,7 @@ export function followMemberFlight(topic) {
         });
     /** @type {(() => void) | null} */
     let leave = null;
-    memberFlight.listen((flight, { foreign, late, lost, over }) => {
+    memberFlight.listen((flight, { foreign, late, gone }) => {
         if (flight) {
             leave ??= hear();
         } else {
@@ -69,7 +69,7 @@ export function followMemberFlight(topic) {
             leave = null;
         }
         if (late) showFrontendSuccessToast(routeText('flight.late'));
-        if (lost && !flight && !over) {
+        if (gone && !late) {
             showFrontendErrorToast(routeText('flight.not.ended'));
             return;
         }

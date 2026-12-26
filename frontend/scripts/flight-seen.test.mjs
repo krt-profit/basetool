@@ -253,7 +253,8 @@ test('only the flight the member was asked about ends', async () => {
             page.asked(`POST ${FLIGHT}/flight-1/${act}`).map(({ payload }) => payload),
             [{ routeCounter: 3 }],
         );
-        assert.match(page.notice(), /^flight\.not\.changed/);
+        assert.equal(page.notice(), '');
+        assert.match(page.did.errors.at(-1), /^flight\.not\.ended/);
         assert.deepEqual(page.did.closed, [], 'the flight that runs stays open');
     }
 });

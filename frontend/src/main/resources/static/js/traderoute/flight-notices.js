@@ -63,6 +63,11 @@ export class FlightNotices {
         else this.all.delete(/** @type {About} */ (about));
     }
 
+    /** Takes every notice of this view away, which leaves what the store has to say. */
+    clear() {
+        this.all.clear();
+    }
+
     /**
      * Renders the notices.
      *
