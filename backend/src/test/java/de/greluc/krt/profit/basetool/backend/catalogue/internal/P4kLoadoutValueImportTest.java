@@ -33,11 +33,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGrid;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFlightControllerRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDraw;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemUnstatedDrawRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
@@ -45,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -58,6 +62,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -80,8 +85,17 @@ class P4kLoadoutValueImportTest {
   /** A {@code player} salvage head of the reduced fixture. */
   private static final UUID SALVAGE_HEAD = UUID.fromString("f8aabcb1-83b9-4b08-8846-acc77082cd4d");
 
+  /** The dataset that states what a bomb deals. */
+  private static final String BOMBS = "configurations.bombs";
+
   /** The dataset that states whether the pilot fires a turret. */
   private static final String TURRETS = "configurations.turretHealth";
+
+  /** The table of the draws without an amount. */
+  private static final String DRAW_TABLE = "game_item_unstated_draw";
+
+  /** The dataset that states what a component draws and generates. */
+  private static final String RESOURCES = "configurations.resourceComponents";
 
   @Autowired private AuditService auditService;
   @Autowired private P4kImportService service;
@@ -93,6 +107,7 @@ class P4kLoadoutValueImportTest {
   @Autowired private GameItemResourceOutputRepository outputs;
   @Autowired private GameItemSignatureRepository signatures;
   @Autowired private GameItemPilotControlRepository pilotControls;
+  @Autowired private GameItemUnstatedDrawRepository unstatedDraws;
   @Autowired private GameItemFlightControllerRepository controllers;
   @Autowired private P4kLoadoutValueReconciler reconciler;
   @Autowired private EntityManager entityManager;
@@ -107,7 +122,7 @@ class P4kLoadoutValueImportTest {
   @Test
   void anApply_storesACargoGridsCapacityAndFlag_withTheirOrigin() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
 
     apply(root);
 
@@ -119,8 +134,9 @@ class P4kLoadoutValueImportTest {
   @Test
   void anApply_storesAMissilesExplosion_andWhatAComponentGeneratesAndEmits() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(root, "configurations.explosives").add(missile(CANNON));
-    P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
+    P4kReducedRecords.rows(root, "configurations.explosives").add(P4kValueRows.missile(CANNON));
+    P4kReducedRecords.rows(root, "configurations.resourceComponents")
+        .add(P4kValueRows.generator(SALVAGE_HEAD));
 
     apply(root);
 
@@ -134,9 +150,179 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
+  void anApply_storesABombsExplosion_likeAMissiles() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, BOMBS).add(P4kValueRows.bomb(CANNON, P4kCells.number(900)));
+
+    apply(root);
+
+    GameItemMissile stored = missiles.findById(itemId(CANNON)).orElseThrow();
+    assertThat(stored.getValues())
+        .isEqualTo(new MissileValues(new DamageByType(900.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2.0, 3.5));
+    assertThat(stored.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void aBombDamageTheCatalogueCannotRead_isReported_inAPreviewToo_andKeepsTheStoredRow() {
+    apply(withBomb(P4kCells.number(900)));
+    byte[] unread = P4kTestCatalogues.bytes(withBomb(P4kCells.UNREADABLE));
+
+    List<P4kImportChange> preview = runs.previewWithReport(unread).changes();
+    UUID runId = runs.apply(unread, true).runId();
+
+    String field = "missiles.configuration.value.explosionParams.damage.value.physical";
+    for (List<P4kImportChange> report :
+        List.of(preview, P4kImportRuns.report(changeRepository, runId))) {
+      assertThat(report)
+          .filteredOn(change -> field.equals(change.getFieldName()))
+          .singleElement()
+          .satisfies(change -> {
+            assertThat(change.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+            assertThat(change.getGuid()).isEqualTo(CANNON);
+          });
+    }
+    GameItemMissile kept = missiles.findById(itemId(CANNON)).orElseThrow();
+    assertThat(kept.getValues().damage().physical()).isEqualTo(900.0);
+    assertThat(kept.getP4kValueOrigin()).isNull();
+  }
+
+  @Test
+  void aCatalogueWithoutTheBombs_removesNoMissileAndNoBomb() {
+    ObjectNode first = withBomb(P4kCells.number(900));
+    P4kReducedRecords.rows(first, "configurations.explosives")
+        .add(P4kValueRows.missile(SALVAGE_HEAD));
+    apply(first);
+    ObjectNode older = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) older.path("catalog").path("configurations")).remove("bombs");
+
+    applyOverridingTheMassGuard(older);
+
+    assertThat(missiles.findById(itemId(CANNON))).isPresent();
+    assertThat(missiles.findById(itemId(SALVAGE_HEAD))).isPresent();
+  }
+
+  @NotNull
+  private static ObjectNode withBomb(@NotNull String physical) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, BOMBS).add(P4kValueRows.bomb(CANNON, physical));
+    return root;
+  }
+
+  @Test
+  void anApply_storesThatAnItemDrawsPowerWithoutAStatedAmount() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
+
+    apply(root);
+
+    assertThat(unstatedDraws.findById(itemId(CANNON)).orElseThrow().getValues())
+        .isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(unstatedDraws.findById(itemId(SALVAGE_HEAD)).orElseThrow().getValues())
+        .isEqualTo(new UnstatedDrawValues(false, false));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "states, states",
+    "kind, states.deltas.kind",
+    "resource, states.deltas.consumption.resource"
+  })
+  void anItemWhoseFirstDrawsCannotBeTold_mayDrawBoth_unattested_andTheRunSaysSo(
+      @NotNull String unreadable, @NotNull String path) {
+    ObjectNode root = withoutReadableDraw(unreadable);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+    entityManager.clear();
+
+    assertDraw(new UnstatedDrawValues(true, true), null);
+    assertUnreadDraw(runId, path);
+    List<String> written = rowVersions().get(DRAW_TABLE);
+
+    apply(root);
+
+    assertThat(rowVersions().get(DRAW_TABLE)).isEqualTo(written);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "states, states",
+    "kind, states.deltas.kind",
+    "resource, states.deltas.consumption.resource",
+    "amount, states.deltas.consumption.resourceAmountPerSecond.units"
+  })
+  void anUnreadableDraw_keepsWhatIsStored_unattested_untilTheCatalogueTellsItAgain(
+      @NotNull String unreadable, @NotNull String path) {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(readable, RESOURCES).add(onlineConsumer());
+    apply(readable);
+    entityManager.clear();
+    assertDraw(new UnstatedDrawValues(false, false), P4kValueOrigin.UNENCRYPTED);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(withoutReadableDraw(unreadable)), true).runId();
+    entityManager.clear();
+
+    assertDraw(new UnstatedDrawValues(false, false), null);
+    assertUnreadDraw(runId, path);
+
+    apply(readable);
+    entityManager.clear();
+
+    assertDraw(new UnstatedDrawValues(false, false), P4kValueOrigin.UNENCRYPTED);
+  }
+
+  private void assertDraw(@NotNull UnstatedDrawValues values, @Nullable P4kValueOrigin origin) {
+    GameItemUnstatedDraw stored = unstatedDraws.findById(itemId(CANNON)).orElseThrow();
+    assertThat(stored.getValues()).isEqualTo(values);
+    assertThat(stored.getP4kValueOrigin()).isEqualTo(origin);
+  }
+
+  private void assertUnreadDraw(@NotNull UUID runId, @NotNull String path) {
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> ("unstatedDraw." + path).equals(change.getFieldName()))
+        .singleElement()
+        .satisfies(change -> {
+          assertThat(change.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+          assertThat(change.getGuid()).isEqualTo(CANNON);
+        });
+  }
+
+  /** The cannon with a component that states what it draws while online. */
+  @NotNull
+  private static ObjectNode onlineConsumer() {
+    ObjectNode component = P4kValueRows.idleConsumer(CANNON);
+    ((ObjectNode) component.at("/states/value/0/name")).put("value", "Online");
+    return component;
+  }
+
+  /**
+   * Breaks the draw of the cannon.
+   *
+   * @param part what cannot be read
+   * @return the catalogue
+   */
+  @NotNull
+  private static ObjectNode withoutReadableDraw(@NotNull String part) {
+    ObjectNode component = onlineConsumer();
+    ObjectNode delta = (ObjectNode) component.at("/states/value/0/deltas/value/0");
+    switch (part) {
+      case "states" -> component.put("states", 5);
+      case "kind" -> delta.put("kind", "drain");
+      case "resource" ->
+          ((ObjectNode) delta.at("/consumption/value/resource")).put("value", "Plasma");
+      case "amount" ->
+          ((ObjectNode) delta.at("/consumption/value/resourceAmountPerSecond/value"))
+              .put("units", "much");
+      default -> throw new IllegalArgumentException(part);
+    }
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, RESOURCES).add(component);
+    return root;
+  }
+
+  @Test
   void anApply_storesTheLimitsOfAFlightController() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(root, "configurations.ifcs").add(controller(CANNON));
+    P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(CANNON));
 
     apply(root);
 
@@ -144,49 +330,18 @@ class P4kLoadoutValueImportTest {
         .isEqualTo(new FlightValues(212.0, 1200.0, 450.0, 240.0, 38.0, 110.0, 32.0));
   }
 
-  /**
-   * Writes the flight controller of an item.
-   *
-   * @param owner the item
-   * @return the row
-   */
-  @NotNull
-  private static ObjectNode controller(@NotNull UUID owner) {
-    String rates =
-        P4kCells.object(
-            "x", P4kCells.number(38), "y", P4kCells.number(110), "z", P4kCells.number(32));
-    return P4kCells.component(
-        owner.toString(),
-        4,
-        "scmSpeed",
-        P4kCells.number(212),
-        "maxSpeed",
-        P4kCells.number(1200),
-        "boostSpeedForward",
-        P4kCells.number(450),
-        "boostSpeedBackward",
-        P4kCells.number(240),
-        "maxAngularVelocity",
-        P4kCells.cell(rates));
-  }
-
   @Test
   void anApply_storesWhetherThePilotFiresATurret_andNoRowForOneThatDoesNotSay() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(root, "configurations.turretHealth");
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.ABSENT));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.ABSENT));
 
     apply(root);
 
     assertThat(pilotControls.findById(itemId(CANNON)).orElseThrow().getValues())
         .isEqualTo(new PilotControlValues(false));
     assertThat(pilotControls.findById(itemId(SALVAGE_HEAD))).isEmpty();
-  }
-
-  @NotNull
-  private static ObjectNode turret(@NotNull UUID owner, @NotNull String vehiclePilot) {
-    return P4kCells.component(owner.toString(), 0, "allowVehiclePilot", vehiclePilot);
   }
 
   @Test
@@ -203,12 +358,12 @@ class P4kLoadoutValueImportTest {
   @Test
   void aSecondApply_updatesAChangedValue_andDropsTheRowOfAnItemWithoutTheComponent() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
-    grid(first, SALVAGE_HEAD, P4kCells.number(8), P4kCells.cell("true"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(first, SALVAGE_HEAD, P4kCells.number(8), P4kCells.cell("true"));
     apply(first);
     assertThat(cargoGrid(SALVAGE_HEAD).getValues().containerScu()).isNull();
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.number(0), P4kCells.cell("false"));
+    P4kValueRows.grid(second, CANNON, P4kCells.number(0), P4kCells.cell("false"));
 
     applyOverridingTheMassGuard(second);
 
@@ -219,10 +374,10 @@ class P4kLoadoutValueImportTest {
   @Test
   void anUnreadableValue_isReported_andKeepsTheStoredRow_withoutAttestation() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     apply(first);
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.UNREADABLE, P4kCells.ABSENT);
+    P4kValueRows.grid(second, CANNON, P4kCells.UNREADABLE, P4kCells.ABSENT);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
 
@@ -245,10 +400,10 @@ class P4kLoadoutValueImportTest {
   @Test
   void aFacilityWithAnUnreadableKind_isReported_andKeepsTheStoredGrid() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     apply(first);
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(second, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     gridRow(second).put("kind", 5);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
@@ -263,10 +418,10 @@ class P4kLoadoutValueImportTest {
   @Test
   void anUnreadableMiningMark_isReported_andKeepsTheStoredGrid() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
     apply(first);
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.number(50), P4kCells.UNREADABLE);
+    P4kValueRows.grid(second, CANNON, P4kCells.number(50), P4kCells.UNREADABLE);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
 
@@ -288,10 +443,10 @@ class P4kLoadoutValueImportTest {
       })
   void aValueOfAGridInAnotherForm_isReported_andKeepsTheStoredGrid(@NotNull String field) {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
     apply(first);
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.number(50), P4kCells.cell("true"));
+    P4kValueRows.grid(second, CANNON, P4kCells.number(50), P4kCells.cell("true"));
     gridRow(second).put(field, "wide");
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
@@ -308,10 +463,10 @@ class P4kLoadoutValueImportTest {
   @ValueSource(strings = {"interiorDimensions", "miningOnly", "capacity"})
   void aFieldAGridsRowLacks_keepsTheStoredGrid_unreported(@NotNull String field) {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
     apply(first);
     ObjectNode second = P4kTestCatalogues.reducedTree();
-    grid(second, CANNON, P4kCells.number(50), P4kCells.cell("true"));
+    P4kValueRows.grid(second, CANNON, P4kCells.number(50), P4kCells.cell("true"));
     gridRow(second).remove(field);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
@@ -325,11 +480,13 @@ class P4kLoadoutValueImportTest {
   @Test
   void aSecondApplyWithoutAChange_leavesTheRowsOfEveryTableAlone() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
-    P4kReducedRecords.rows(root, "configurations.explosives").add(missile(CANNON));
-    P4kReducedRecords.rows(root, "configurations.resourceComponents").add(generator(SALVAGE_HEAD));
-    P4kReducedRecords.rows(root, "configurations.ifcs").add(controller(CANNON));
-    P4kReducedRecords.rows(root, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kValueRows.grid(root, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kReducedRecords.rows(root, "configurations.explosives").add(P4kValueRows.missile(CANNON));
+    P4kReducedRecords.rows(root, "configurations.resourceComponents")
+        .add(P4kValueRows.generator(SALVAGE_HEAD));
+    P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(CANNON));
+    P4kReducedRecords.rows(root, TURRETS).add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
     apply(root);
     Map<String, List<String>> before = rowVersions();
     assertThat(before.values()).noneMatch(List::isEmpty);
@@ -354,7 +511,8 @@ class P4kLoadoutValueImportTest {
             "game_item_resource_output",
             "game_item_signature",
             "game_item_flight_controller",
-            "game_item_pilot_control")) {
+            "game_item_pilot_control",
+            DRAW_TABLE)) {
       List<?> rows =
           entityManager
               .createNativeQuery(
@@ -368,7 +526,7 @@ class P4kLoadoutValueImportTest {
   @Test
   void aPartialDataset_andAPreview_keepTheStoredRows_andOnlyAnApplyWithdrawsTheirOrigin() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
     apply(first);
     ObjectNode partial = P4kTestCatalogues.reducedTree();
     P4kReducedRecords.partial(partial, P4kReducedRecords.FACILITIES);
@@ -386,9 +544,24 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
+  void anUnstatedDraw_theCatalogueNoLongerConfirms_staysWithoutItsOrigin() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(first, RESOURCES).add(P4kValueRows.idleConsumer(CANNON));
+    apply(first);
+    ObjectNode partial = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.partial(partial, RESOURCES);
+
+    apply(partial);
+
+    GameItemUnstatedDraw kept = unstatedDraws.findById(itemId(CANNON)).orElseThrow();
+    assertThat(kept.getValues()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(kept.getP4kValueOrigin()).isNull();
+  }
+
+  @Test
   void anEmptyDataset_removesNothing_andThePreviewAndTheReportSaySo() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(first, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(first, TURRETS).add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
     apply(first);
     ObjectNode empty = P4kTestCatalogues.reducedTree();
     P4kReducedRecords.rows(empty, TURRETS).removeAll();
@@ -420,11 +593,12 @@ class P4kLoadoutValueImportTest {
   void aDatasetThatShrinksPastTheMassGuard_removesNothing_butStillUpdatesTheOtherRows() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.cell("false")));
     apply(first);
     ObjectNode shrunken = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("true")));
+    P4kReducedRecords.rows(shrunken, TURRETS)
+        .add(P4kValueRows.turret(CANNON, P4kCells.cell("true")));
 
     List<P4kImportChange> preview =
         runs.previewWithReport(P4kTestCatalogues.bytes(shrunken)).changes();
@@ -448,11 +622,12 @@ class P4kLoadoutValueImportTest {
   void theAdminsOverride_removesTheRowsPastTheMassGuard_andIsAudited() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     ArrayNode turrets = P4kReducedRecords.rows(first, TURRETS);
-    turrets.add(turret(CANNON, P4kCells.cell("false")));
-    turrets.add(turret(SALVAGE_HEAD, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
+    turrets.add(P4kValueRows.turret(SALVAGE_HEAD, P4kCells.cell("false")));
     apply(first);
     ObjectNode shrunken = P4kTestCatalogues.reducedTree();
-    P4kReducedRecords.rows(shrunken, TURRETS).add(turret(CANNON, P4kCells.cell("false")));
+    P4kReducedRecords.rows(shrunken, TURRETS)
+        .add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(shrunken), true, true).runId();
 
@@ -538,114 +713,6 @@ class P4kLoadoutValueImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), true, true);
     entityManager.flush();
     entityManager.clear();
-  }
-
-  /**
-   * Writes the explosive of a missile with physical and energy damage alone.
-   *
-   * @param owner the missile
-   * @return the row
-   */
-  @NotNull
-  private static ObjectNode missile(@NotNull UUID owner) {
-    String damage =
-        P4kCells.object(
-            "physical",
-            P4kCells.number(100),
-            "energy",
-            P4kCells.number(0),
-            "distortion",
-            P4kCells.ABSENT,
-            "thermal",
-            P4kCells.ABSENT,
-            "biochemical",
-            P4kCells.ABSENT,
-            "stun",
-            P4kCells.ABSENT);
-    String explosion =
-        P4kCells.object(
-            "damage",
-            P4kCells.cell(P4kCells.object("type", "\"info\"", "value", damage)),
-            "minRadius",
-            P4kCells.number(2),
-            "maxRadius",
-            P4kCells.number(3.5));
-    return P4kCells.component(
-        owner.toString(),
-        1,
-        "configuration",
-        P4kCells.cell(
-            P4kCells.object(
-                "type",
-                "\"missile\"",
-                "value",
-                P4kCells.object("explosionParams", P4kCells.cell(explosion)))));
-  }
-
-  /**
-   * Writes the resource component of an item that generates 20 power segments and has a signature
-   * of 700.
-   *
-   * @param owner the item
-   * @return the row
-   */
-  @NotNull
-  private static ObjectNode generator(@NotNull UUID owner) {
-    String amount =
-        P4kCells.object("kind", "\"powerSegmentResourceUnit\"", "units", P4kCells.cell("20"));
-    String delta =
-        P4kCells.object(
-            "kind",
-            "\"generation\"",
-            "generation",
-            P4kCells.cell(
-                P4kCells.object(
-                    "resource",
-                    P4kCells.text("Power"),
-                    "resourceAmountPerSecond",
-                    P4kCells.cell(amount))));
-    String signature = P4kCells.cell(P4kCells.object("nominalSignature", P4kCells.number(700)));
-    String state =
-        P4kCells.object(
-            "name",
-            P4kCells.text("Online"),
-            "deltas",
-            P4kCells.cell("[" + delta + "]"),
-            "signatureParams",
-            P4kCells.cell(P4kCells.object("EMSignature", signature, "IRSignature", signature)));
-    return P4kCells.component(owner.toString(), 0, "states", P4kCells.cell("[" + state + "]"));
-  }
-
-  /**
-   * Adds a cargo grid component to an item.
-   *
-   * @param root the catalogue
-   * @param owner the item
-   * @param capacity the capacity's cell
-   * @param miningOnly the mining flag's cell
-   */
-  private static void grid(
-      @NotNull ObjectNode root,
-      @NotNull UUID owner,
-      @NotNull String capacity,
-      @NotNull String miningOnly) {
-    P4kReducedRecords.rows(root, P4kReducedRecords.FACILITIES)
-        .add(
-            P4kCells.component(
-                owner.toString(),
-                1,
-                "kind",
-                "\"cargoGrid\"",
-                "capacity",
-                P4kCells.object("scu", capacity, "status", "\"available\""),
-                "minPermittedItemSize",
-                "null",
-                "maxPermittedItemSize",
-                "null",
-                "interiorDimensions",
-                "null",
-                "miningOnly",
-                miningOnly));
   }
 
   @NotNull

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationMoved;
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 class HangarShipRelocation implements ShipRelocation {
 
   private final ShipRepository shipRepository;
+  private final ShipLockWait shipLockWait;
   private final HangarRelocationRepository relocations;
   private final LocationRepository locationRepository;
   private final HangarUnitLiveSync unitLiveSync;
@@ -69,7 +71,8 @@ class HangarShipRelocation implements ShipRelocation {
     Location target = locationRepository.getReferenceById(targetLocationId);
     int ships = 0;
     int loaners = 0;
-    for (Ship ship : shipRepository.lockAllOwnedByOrderById(owner)) {
+    List<Ship> owned = shipLockWait.bounded(() -> shipRepository.lockAllOwnedByOrderById(owner));
+    for (Ship ship : owned) {
       if (HangarRelocationGuard.fromBefore(ship, createdBefore) && !isAt(ship, targetLocationId)) {
         ship.setLocation(target);
         if (ship.isLoaner()) {

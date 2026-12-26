@@ -73,6 +73,9 @@ class UserAccountMergeCoverageTest {
   private static final String HOLDER_STAYS =
       "The holder is never dropped, it becomes an alias of the survivor's.";
 
+  private static final String LOADOUTS_GO =
+      "Only a duplicate loaner is dropped, and its loadouts end with it (REQ-LOADOUT-021).";
+
   /**
    * The tables whose rows hang on a row the merge can drop as a duplicate, as {@code child ->
    * parent}, each with the reason nothing is lost.
@@ -97,6 +100,11 @@ class UserAccountMergeCoverageTest {
           entry(
               "mission_unit -> ship",
               "The loaner leaves the unit with a gap notice to the survivor."),
+          entry("ship_loadout -> ship", LOADOUTS_GO),
+          entry("ship_active_loadout -> ship", LOADOUTS_GO),
+          entry(
+              "mission_unit_loadout_choice -> ship",
+              "The choice goes when the loaner leaves the unit."),
           entry(
               "exchange_bulk_undo_run -> exchange_installation",
               "The run keeps the installation key it works by."),

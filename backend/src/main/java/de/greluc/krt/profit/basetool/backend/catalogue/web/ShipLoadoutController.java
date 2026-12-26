@@ -79,6 +79,8 @@ public class ShipLoadoutController {
    *
    * @param id the ship type
    * @param path the port names from the ship down, joined with {@code /}, compared ignoring case
+   * @param mountedItemId the item mounted at the port above, whose own ports count; without it the
+   *     factory one
    * @param page zero-based page index
    * @param size page size, clamped to the default ceiling
    * @return the items that fit and those the rule cannot verify, the factory occupant first
@@ -91,7 +93,8 @@ public class ShipLoadoutController {
               + " fit rule: type and subtype, size range, the tags the port requires and the tags"
               + " the item requires. Lists the items that fit and those whose fit the catalogue"
               + " cannot verify, each with its verdict and reasons; items that do not fit are"
-              + " left out.")
+              + " left out. With mountedItemId, the item mounted at the port above, a port below a"
+              + " swapped part is judged by that part's own ports.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The judged items."),
     @ApiResponse(responseCode = "404", description = "No ship type with this id or no such port.")
@@ -99,9 +102,11 @@ public class ShipLoadoutController {
   public PageResponse<LoadoutFitDto> getFittingItems(
       @PathVariable @NotNull UUID id,
       @RequestParam @NotNull String path,
+      @RequestParam(required = false) @Nullable UUID mountedItemId,
       @RequestParam(required = false) @Nullable Integer page,
       @RequestParam(required = false) @Nullable Integer size) {
     return PageResponse.of(
-        service.fittingItems(id, path, PaginationUtil.createUnsortedPageRequest(page, size)));
+        service.fittingItems(
+            id, path, mountedItemId, PaginationUtil.createUnsortedPageRequest(page, size)));
   }
 }

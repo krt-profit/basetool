@@ -794,7 +794,9 @@ change alone.
   A projectile entry's line also shows its base values as the p4kx weapon projection derives them
   (`alpha`, `nominalDps`, `flightDistance`; REQ-P4K-030): „Alpha 46", „DPS 295" and „Flugweite
   600 m", each stated value only, before any ingredient quality, with the tooltip „Basiswert ohne
-  Zutat-Qualität" and the source. A burst, charged, beam or tool entry shows none of them.
+  Zutat-Qualität" and the source. A burst, charged, beam or tool entry shows none of them. A sequence
+  shows „DPS der Abfolge", the damage per second of all its steps, on each of its entries, with the
+  mark „geschätzt" and the assumption of REQ-LCALC-001; without a value by REQ-LCALC-004 it shows none.
 
 *Amended (#2927, #3040;
 [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)):*
@@ -926,8 +928,16 @@ it and VerseKit show the same numbers.
   - each is computed from the adjusted inputs, with its own outcome: an unstated input is
     `missingInput`, an input outside its domain is `invalidInput`, a result that is not finite is
     `invalidTargetValue`;
-  - a fire-rate error leaves alpha and the flight distance available.
+  - a fire-rate error leaves alpha and the flight distance available;
+  - a fire sequence has the damage per second of all its steps by `formulaVersion` 3, computed as the
+    loadout calculator computes it (REQ-LCALC-004): each step's alpha at the quality over the delays.
+    A damage quality changes it, a fire-rate quality does not, since the formula leaves the delays as
+    they are.
 - **Arithmetic.** Plain binary64, without fused multiply-add or display rounding.
+- **Other modules** ask `blueprint.api.CraftedItemValues` for the values of the item a blueprint
+  crafts, at a branch and qualities per recipe position. The answer is that of the recipe view
+  (REQ-INV-075), with the assumptions of every value. They can also ask for the effects themselves
+  and apply them to values of their own, as the loadout calculator does (REQ-LCALC-003).
 
 **Acceptance**
 
@@ -941,9 +951,13 @@ it and VerseKit show the same numbers.
 - [x] Each rejection and each unavailable outcome is returned for its case, and a value no
   modifier names keeps its base beside an adjusted one. *`QualityFormulaTest`.*
 
-**Enforced by:** `QualityFormulaParityTest`, `QualityFormulaTest` · **Code:** `QualityFormula`,
+- [x] Another module gets an item's values at given qualities from the stored base values; a blueprint
+  that does not exist gives none. *`CraftedItemValueServiceTest`.*
+
+**Enforced by:** `QualityFormulaParityTest`, `QualityFormulaTest`, `CraftedItemValueServiceTest` ·
+**Code:** `CraftedItemValues` (`blueprint.api`), `QualityFormula`,
 `QualityCurve`, `CurveSegment` (`blueprint.internal.quality`), `NominalProjectile`
-(`catalogue.api`, also the base alpha and DPS of REQ-P4K-030) · **Decision:** ADR-0464 ·
+and `SequenceDps` (`catalogue.api`, also the base alpha and DPS of REQ-P4K-030) · **Decision:** ADR-0464 ·
 **Issues:** #4127
 
 ### REQ-INV-075 — The recipe view shows the values combined over every recipe position
@@ -969,10 +983,17 @@ recipe, at the view's branch and slider qualities
 - **Stats.** Each stat the branch changes shows its base and combined value, or the combined
   change without a stored base, or its outcome text (REQ-INV-074) when no value is available.
 - **Fire modes.** Each projectile mode shows its alpha and nominal DPS computed from the damage and
-  fire rate at the qualities (REQ-P4K-030).
-- **Estimated** (specified, not implemented). For a ship weapon, a fire rate that a quality changes
-  and the DPS computed from it carry the mark „geschätzt" with the assumption (REQ-LCALC-001), since
-  the contract shows the effect for personal weapons only.
+  fire rate at the qualities (REQ-P4K-030). A sequence shows „DPS der Abfolge" instead, the same
+  value the loadout page shows for the gun, and none while the damage has no value or the formula gives
+  none.
+- **Estimated.** The DPS of a sequence always carries the mark „geschätzt", for a personal weapon as
+  well. For a ship weapon, a fire rate that a quality changes and the DPS computed from it
+  carry the mark „geschätzt" with the assumption (REQ-LCALC-001), since the contract shows the effect
+  for personal weapons only. The mark also stands on the fire rate of the per-group chips and
+  fire-mode lines (REQ-INV-069); a note above the values states each assumption without a tooltip. A
+  value the qualities leave as it is, by a factor of 1.0 for example, carries no mark. The
+  backend names the assumptions (`ValueAssumption`): an item counts as a ship weapon by its kind
+  `VEHICLE_WEAPON` or its type `WeaponGun`.
 - **Live update.** A slider or toggle recomputes in place after 150 ms of rest; a response a later
   request overtook is dropped (REQ-FE-001). The per-group chips keep showing that group's own
   change.
@@ -982,18 +1003,24 @@ recipe, at the view's branch and slider qualities
 - [x] Two positions on one stat give one combined value; with no quality sent every position is
   evaluated at 500, not left at the base value. *`RecipeQualitiesTest`.*
 - [x] A fire mode's alpha and DPS follow the damage and fire-rate qualities. *`RecipeQualitiesTest`.*
+- [x] The DPS of a sequence is that of the loadout page, follows a damage quality, stays at a fire-rate
+  quality and is estimated; it is absent while the timing is not stored or the damage needs a choice.
+  *`WeaponValuesTest`, `RecipeQualitiesTest`, `BlueprintWeaponModeDtoTest`, `blueprint-evidence.test.mjs`.*
+- [x] Each line at the qualities names its own entry, also where one fire mode has two ammunitions.
+  *`blueprint-evidence.test.mjs`.*
 - [x] A choose-n recipe without a choice yields `selectionRequired`; a chosen option counts alone;
   a quality of an unchosen option or a malformed slot path is `unknownSlot`.
   *`RecipeQualitiesTest`.*
 - [x] The view sends a quality only for the positions of its branch. *`blueprint-quality-request.test.mjs`.*
-- [ ] The changed fire rate and DPS of a ship weapon carry the mark; its alpha and a personal weapon do
-  not.
+- [x] The changed fire rate and DPS of a ship weapon carry the mark; its alpha and a personal weapon do
+  not. *`RecipeQualitiesTest`, `blueprint-evidence.test.mjs`.*
 - [x] Only the owner reaches the endpoint, which records no audit event.
   *`BlueprintModuleContractTest`.*
 
 **Enforced by:** `RecipeQualitiesTest`, `BlueprintRecipePositionDtoTest`,
 `BlueprintModuleContractTest`, `PersonalBlueprintRecipeQualityControllerTest`,
-`blueprint-quality-request.test.mjs` · **Code:** `RecipeQualities`, `QualityRecipes`,
+`blueprint-quality-request.test.mjs`, `blueprint-evidence.test.mjs` · **Code:** `RecipeQualities`,
+`QualityAssumptions`, `QualityRecipes`,
 `PersonalBlueprintController#recipeQuality`, `PersonalBlueprintRecipeQualityController`,
 `personal-inventory-blueprint-quality.js`,
 `personal-inventory-blueprint-quality-request.js` · **Decision:** ADR-0464 · **Issues:** #4128

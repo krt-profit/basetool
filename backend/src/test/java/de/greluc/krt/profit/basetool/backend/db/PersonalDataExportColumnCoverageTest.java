@@ -77,6 +77,10 @@ class PersonalDataExportColumnCoverageTest {
 
   private static final String UNIT_ID = "The id of an org unit whose name the section exports.";
 
+  private static final String MARK_BOOKKEEPING =
+      "Bookkeeping of the ship's active mark; the section exports since when the loadout is"
+          + " active.";
+
   private static final String BANK_ACCOUNT_OF_ATTEMPT =
       "The bank account an aUEC attempt books against; the bank sections export the member's own"
           + " bookings and requests with their accounts.";
@@ -234,6 +238,8 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("job_order_money_operation.selected_accountless_name", ACCOUNTLESS_NAME),
           Map.entry("job_order_money_recipient.accountless_name", ACCOUNTLESS_NAME),
           Map.entry("job_order_money_recipient.bank_account_id", BANK_ACCOUNT_OF_ATTEMPT),
+          Map.entry("loadout_share_report.loadout_id", INTERNAL_LINK),
+          Map.entry("loadout_value_report.ship_type_id", CATALOGUE_LINK),
           Map.entry("material_claim.participation_id", INTERNAL_LINK),
           Map.entry("material_exchange_offer.inventory_item_id", INTERNAL_LINK),
           Map.entry("material_exchange_offer.item_game_item_id", CATALOGUE_LINK),
@@ -247,8 +253,6 @@ class PersonalDataExportColumnCoverageTest {
               "mission_unit.note",
               "The organisers' text about the unit, which can name a person the scrubber cannot"
                   + " see (ADR-0185)."),
-          Map.entry(
-              "mission_unit.ship_id", "The ship assigned to the unit, possibly another member's."),
           Map.entry("notification.entity_id", INTERNAL_LINK),
           Map.entry("notification.org_unit_id", UNIT_ID),
           Map.entry("personal_blueprint.output_item_id", CATALOGUE_LINK),
@@ -256,6 +260,13 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "personal_inventory_item.location_id",
               "A catalogue link whose name snapshot the section exports."),
+          Map.entry("share_code.target_id", INTERNAL_LINK),
+          Map.entry("ship_active_loadout.ship_id", INTERNAL_LINK),
+          Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
+          Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
+          Map.entry(
+              "ship_loadout.place",
+              "Which of the ship's ten places the loadout takes; no statement about the member."),
           Map.entry("purchasing_deal.mission_id", INTERNAL_LINK),
           Map.entry("purchasing_deal.need_id", INTERNAL_LINK),
           Map.entry(

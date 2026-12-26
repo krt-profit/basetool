@@ -8,6 +8,26 @@ import {
 
 let isDirty = false;
 
+/** Whether the member chose to leave and the browser has not asked the page about it yet. */
+let isLeaving = false;
+
+/**
+ * What tells about unsaved work that no form of the page shows.
+ *
+ * @type {(() => boolean)[]}
+ */
+const watched = [];
+
+/**
+ * Makes the guard ask while a page holds work the guard cannot see, such as a write that is not
+ * answered. A submit or {@link resetUnsavedChanges} does not clear it.
+ *
+ * @param {() => boolean} holds tells whether there is such work
+ */
+export function watchUnsavedWork(holds) {
+    watched.push(holds);
+}
+
 /**
  * Clears the unsaved-changes guard and every form's unsaved mark, for a save that did not submit a
  * form.
@@ -15,6 +35,14 @@ let isDirty = false;
 export function resetUnsavedChanges() {
     isDirty = false;
     clearAllUnsaved();
+}
+
+/**
+ * Lets the page go once without a question, since the member chose to lose what is not saved. The
+ * guard asks again when the page stays, as after a link that starts a download.
+ */
+export function leaveUnasked() {
+    isLeaving = true;
 }
 
 /**
@@ -29,12 +57,22 @@ export function releaseUnsavedChanges(form) {
 }
 
 /**
+ * Arms the unsaved-changes guard for a form whose edits are made elsewhere than in its own fields.
+ *
+ * @param {HTMLFormElement} form the form that holds the unsaved state
+ */
+export function armUnsavedChanges(form) {
+    isDirty = true;
+    markUnsaved(form);
+}
+
+/**
  * Tells whether the page holds an edit that has not been saved.
  *
- * @returns {boolean} true while the unsaved-changes guard is armed
+ * @returns {boolean} true while the unsaved-changes guard is armed or a page holds unsaved work
  */
 export function hasUnsavedChanges() {
-    return isDirty;
+    return isDirty || watched.some((holds) => holds());
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -108,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (isDirty) {
+        if (hasUnsavedChanges()) {
             event.preventDefault();
             targetUrl = a.href;
 
@@ -128,8 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (leaveBtn) {
         leaveBtn.addEventListener('click', () => {
-            isDirty = false;
-            window.removeEventListener('beforeunload', beforeUnloadHandler);
+            leaveUnasked();
             if (targetUrl) {
                 window.location.href = targetUrl;
             }
@@ -137,6 +174,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (modal) {
+        modal.addEventListener('close', () => {
+            isLeaving = false;
+        });
         window.addEventListener('click', (event) => {
             if (event.target === modal) {
                 krtModal.close(modal);
@@ -145,12 +185,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const beforeUnloadHandler = function (/** @type {BeforeUnloadEvent} */ event) {
-        if (isDirty) {
+    window.addEventListener('beforeunload', (event) => {
+        const isChosen = isLeaving;
+        isLeaving = false;
+        if (!isChosen && hasUnsavedChanges()) {
             event.preventDefault();
             event.returnValue = '';
         }
-    };
-
-    window.addEventListener('beforeunload', beforeUnloadHandler);
+    });
 });

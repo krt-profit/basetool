@@ -173,6 +173,16 @@ public record P4kCatalogue(
   public static final String PILOT_CONTROL = "pilotControl";
 
   /**
+   * The completeness key of the resources items draw without a stated amount ({@link
+   * P4kItemLoadoutValues#unstatedDraw()}): complete when the catalogue lists every resource
+   * component (REQ-P4K-119).
+   */
+  public static final String UNSTATED_DRAW = "unstatedDraw";
+
+  /** The key of the factory parts of player ships that are no item (REQ-P4K-123). */
+  public static final String FACTORY_PARTS = "factoryParts";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

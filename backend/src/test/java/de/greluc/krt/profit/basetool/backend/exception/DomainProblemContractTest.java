@@ -28,7 +28,7 @@ import de.greluc.krt.profit.basetool.backend.bank.api.BankConflictException;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankOpenRequestCapException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
-import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OverAllocationException;
 import de.greluc.krt.profit.basetool.backend.joborder.api.ProductionAllocationException;
 import de.greluc.krt.profit.basetool.backend.kernel.AppException;
@@ -195,13 +195,13 @@ class DomainProblemContractTest {
             Map.of(),
             false),
         new Expected(
-            new LoanerGrantsBusyException(new IllegalStateException("lock timeout")),
+            new ShipsBusyException(new IllegalStateException("lock timeout")),
             HttpStatus.CONFLICT,
             "HANGAR_LOANERS_BUSY",
             "hangar-loaners-busy",
             "problem.hangar_loaners_busy",
             "problem.hangar_loaners_busy.detail",
-            "Loaner grants busy",
+            "Ships busy",
             null,
             Map.of(),
             false),

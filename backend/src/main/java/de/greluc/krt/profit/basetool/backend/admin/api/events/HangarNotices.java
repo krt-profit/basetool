@@ -246,6 +246,31 @@ public final class HangarNotices {
   }
 
   /**
+   * Ships left a member's hangar without their doing and took loadouts along (REQ-LOADOUT-055). The
+   * {@code markCode} picks the singular.
+   *
+   * @param memberId the hangar's owner, the single recipient
+   * @param shipTypes the names of the ships' types, in display order
+   * @param loadouts how many loadouts went with them
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent loadoutsLost(
+      @NotNull UUID memberId, @NotNull Collection<String> shipTypes, long loadouts) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("markCode", loadouts == 1 ? "ONE" : "SEVERAL");
+    params.put("ships", String.join(NAME_SEPARATOR, shipTypes));
+    params.put("loadouts", Long.toString(loadouts));
+    return NoticeEvent.builder()
+        .eventType(NotificationEventType.HANGAR_LOADOUTS_LOST)
+        .entityType(HANGAR_ENTITY_TYPE)
+        .entityId(memberId)
+        .contextRecipientUserId(memberId)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
    * Names which lists a catalogue notice carries.
    *
    * @param conceptShips the types now concept ships

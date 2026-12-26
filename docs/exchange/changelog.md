@@ -3,6 +3,18 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-26
+
+- **Changed: `HANGAR_LOANERS_BUSY` covers every change that locks the member's ships and loaners.**
+  A ship or loaner change set that meets a patch change or another write of the same member waits at
+  most 1.5 seconds and is then refused, as behind a catalogue update; it waited longer before.
+  Retry it the same way ([errors](errors.md#request-errors)). No schema changes.
+- **Changed: a home-location choice can answer `409 HANGAR_LOANERS_BUSY`.**
+  `POST /exchange/v1/me/patch-change/home-location` waits at most 1.5 seconds for a ship another
+  change holds and is then refused; nothing moved. It waited longer before and could end in a
+  `5xx`. Retry the same request under the same key
+  ([patch change](resources/patch-change.md#errors)). No schema changes.
+
 ## 2026-12-23
 
 - **Fixed: the standings of a scope in `factions` come lowest first.** The schema

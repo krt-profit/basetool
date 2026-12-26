@@ -90,6 +90,33 @@ class QuantumDriveFactsIntegrationTest {
         .doesNotContain(jumpDrive.getId());
   }
 
+  @Test
+  @DisplayName("a drive only the game files describe is a drive with their subtype and size")
+  void aDriveOfTheGameFilesIsADrive() {
+    GameItem drive = item(null);
+    drive.setWikiSubType(null);
+    drive.setSizeClass(null);
+    drive.setP4kType("QuantumDrive");
+    drive.setP4kSubType("Large");
+    drive.setP4kSize(3);
+
+    assertThat(catalogue.drives())
+        .contains(
+            new QuantumDriveFacts(
+                drive.getId(), "Large", 3, true, 1.0, null, null, null, null, null));
+  }
+
+  @Test
+  @DisplayName("the game files' type counts before the Wiki's")
+  void theGameFilesTypeCountsFirst() {
+    GameItem jumpDrive = item("QuantumDrive");
+    jumpDrive.setP4kType("JumpDrive");
+
+    assertThat(catalogue.drives())
+        .extracting(QuantumDriveFacts::gameItemId)
+        .doesNotContain(jumpDrive.getId());
+  }
+
   /** Stores an item of size 2 with a drive speed. */
   private GameItem item(String type) {
     GameItem item = new GameItem();

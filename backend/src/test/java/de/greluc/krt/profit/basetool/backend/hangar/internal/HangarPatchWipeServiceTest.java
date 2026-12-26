@@ -33,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -43,6 +45,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -69,6 +73,7 @@ class HangarPatchWipeServiceTest {
   @Mock private LiveSyncPublisher liveSyncPublisher;
   @Mock private LoanerLocks loanerLocks;
   @Mock private LoanerHoldings loanerHoldings;
+  @Mock private ShipLeavesMissionsObserver shipLeavesMissionsObserver;
 
   private HangarPatchWipeService service;
 
@@ -81,7 +86,31 @@ class HangarPatchWipeServiceTest {
             auditRecorder,
             new HangarOwnLiveSync(liveSyncPublisher),
             loanerLocks,
-            loanerHoldings);
+            loanerHoldings,
+            shipLeavesMissionsObserver);
+  }
+
+  @Test
+  void theEntriesThatWouldEnd_areTheWipedShipsAndTheLoanersOnlyTheyGrant() {
+    UUID owner = UUID.randomUUID();
+    UUID ship = UUID.randomUUID();
+    UUID loaner = UUID.randomUUID();
+    when(shipRepository.findPatchWipeableIds(LIVE_AT)).thenReturn(Set.of(ship));
+    when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner));
+    when(loanerHoldings.endingWithout(List.of(owner), Set.of(ship))).thenReturn(Set.of(loaner));
+
+    assertThat(service.endingWithWipe(LIVE_AT)).containsExactlyInAnyOrder(ship, loaner);
+
+    verifyNoInteractions(shipRemoval, auditRecorder, liveSyncPublisher, loanerLocks);
+  }
+
+  @Test
+  void withoutAShipToWipe_noLoanerEnds() {
+    when(shipRepository.findPatchWipeableIds(LIVE_AT)).thenReturn(Set.of());
+
+    assertThat(service.endingWithWipe(LIVE_AT)).isEmpty();
+
+    verifyNoInteractions(loanerHoldings);
   }
 
   @Test
@@ -91,15 +120,27 @@ class HangarPatchWipeServiceTest {
     List<Ship> ships = List.of(ship(owner), ship(owner));
     when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner.getId()));
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(ships);
-    when(shipRemoval.remove(ships, ShipLeaveCause.DELETED)).thenReturn(1);
+    Set<UUID> wipeable = Set.of(UUID.randomUUID());
+    UUID loaner = UUID.randomUUID();
+    when(shipRepository.findPatchWipeableIds(LIVE_AT)).thenReturn(wipeable);
+    when(loanerHoldings.endingWithout(List.of(owner.getId()), wipeable)).thenReturn(Set.of(loaner));
+    when(shipRemoval.remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS))
+        .thenReturn(new RemovedShips(1, new ShipLoadoutCount(3, 2, 1)));
 
     ShipWipeCount wiped = service.wipe(LIVE_AT, PATCH_CHANGE, "4.4");
 
     assertThat(wiped).isEqualTo(new ShipWipeCount(2, 1));
-    InOrder order = inOrder(loanerLocks, shipRepository, shipRemoval, loanerHoldings);
-    order.verify(loanerLocks).forMembers(Set.of(owner.getId()));
+    InOrder order =
+        inOrder(
+            loanerLocks, shipRepository, shipLeavesMissionsObserver, shipRemoval, loanerHoldings);
+    order.verify(loanerLocks).forFurtherMembers(Set.of(owner.getId()));
+    order.verify(shipRepository).lockIdsOwnedBy(Set.of(owner.getId()));
     order.verify(shipRepository).lockPatchWipeable(LIVE_AT);
-    order.verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED);
+    order
+        .verify(shipLeavesMissionsObserver)
+        .lockUnitsOf(
+            Stream.concat(wipeable.stream(), Stream.of(loaner)).collect(Collectors.toSet()));
+    order.verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS);
     order.verify(loanerHoldings).reconcile(Set.of(owner.getId()), LoanerTrigger.PATCH_CHANGE);
     verify(auditRecorder)
         .record(
@@ -110,7 +151,8 @@ class HangarPatchWipeServiceTest {
             argThat(details ->
                 details.toString().contains("ships=2")
                     && details.toString().contains("owners=1")
-                    && details.toString().contains("detachedUnits=1")));
+                    && details.toString().contains("detachedUnits=1")
+                    && details.toString().endsWith("loadouts=3 activeMarks=2 shares=1")));
     verify(liveSyncPublisher)
         .publishAfterCommit(
             LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner.getId()), List.of("ships"));
@@ -120,6 +162,8 @@ class HangarPatchWipeServiceTest {
   void withoutShipsOnlyTheSummaryIsRecorded() {
     when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of());
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(List.of());
+    when(shipRemoval.remove(List.of(), ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS))
+        .thenReturn(RemovedShips.NONE);
 
     assertThat(service.wipe(LIVE_AT, PATCH_CHANGE, "4.4")).isEqualTo(new ShipWipeCount(0, 0));
 

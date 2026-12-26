@@ -89,7 +89,7 @@ class P4kReducedImportTest {
   void theRun_recordsTheReducedExport_withEveryKindComplete() {
     P4kImportRun run = runRepository.findById(apply()).orElseThrow();
 
-    assertThat(run.getToolVersion()).isEqualTo("0.5.6");
+    assertThat(run.getToolVersion()).isEqualTo("0.5.7");
     assertThat(run.getChangeNumber()).isEqualTo(13_220_821L);
     assertThat(run.getKinds())
         .extracting(P4kImportRunKind::getKind)

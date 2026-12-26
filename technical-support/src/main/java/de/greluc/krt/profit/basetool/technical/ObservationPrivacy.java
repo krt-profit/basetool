@@ -29,9 +29,10 @@ import java.util.regex.Pattern;
  * Scrubs the {@code uri} and {@code http.url} observation key-values before they become metric tags
  * or span attributes (REQ-OBS-006).
  *
- * <p>Cuts query strings from both and collapses UUID and numeric path segments in both to {@code
- * {id}}, so neither a metric tag nor a span attribute carries an entity or account id; all other
- * key-values pass through unchanged.
+ * <p>Cuts query strings from both, collapses UUID and numeric path segments in both to {@code {id}}
+ * and the code of a share link to {@code {code}} (REQ-TRADE-089), so neither a metric tag nor a
+ * span attribute carries an entity id, an account id or a share code; all other key-values pass
+ * through unchanged.
  */
 public final class ObservationPrivacy {
 
@@ -44,6 +45,10 @@ public final class ObservationPrivacy {
 
   /** Purely numeric path segment — an entity id, never a route literal. */
   private static final Pattern NUMERIC_SEGMENT = Pattern.compile("/\\d+(?=/|$)");
+
+  /** The code segment of a link to a shared route or loadout. */
+  private static final Pattern SHARE_CODE_SEGMENT =
+      Pattern.compile("(/(?:trade-routes|loadouts)/code/)[^/#]+", Pattern.CASE_INSENSITIVE);
 
   /**
    * Scrubs request-target attributes without changing unrelated observation keys.
@@ -87,7 +92,8 @@ public final class ObservationPrivacy {
   }
 
   /**
-   * Cuts the query string and collapses UUID and numeric path segments to {@code {id}}.
+   * Cuts the query string and collapses UUID and numeric path segments to {@code {id}} and the code
+   * of a share link to {@code {code}}.
    *
    * @param value the raw key-value content; may be {@code null}
    * @return the scrubbed value, or the input unchanged when nothing matched
@@ -101,6 +107,7 @@ public final class ObservationPrivacy {
     if (queryStart >= 0) {
       result = result.substring(0, queryStart);
     }
+    result = SHARE_CODE_SEGMENT.matcher(result).replaceAll("$1{code}");
     result = UUID_SEGMENT.matcher(result).replaceAll("/{id}");
     return NUMERIC_SEGMENT.matcher(result).replaceAll("/{id}");
   }

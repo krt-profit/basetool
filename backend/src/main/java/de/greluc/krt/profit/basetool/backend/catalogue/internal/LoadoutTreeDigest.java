@@ -105,6 +105,7 @@ final class LoadoutTreeDigest {
    * @param displayNameKey the localisation key of its name, or {@code null}
    * @param source where its default item comes from, or {@code null}
    * @param itemGuid the default item's GUID, or {@code null}
+   * @param itemUnresolved whether the export could not resolve the default item
    * @param gameItemId the default item's row, or {@code null}
    * @param origin the origin of its values, or {@code null} when not attested
    */
@@ -125,6 +126,7 @@ final class LoadoutTreeDigest {
       @Nullable String displayNameKey,
       @Nullable LoadoutPortSource source,
       @Nullable UUID itemGuid,
+      boolean itemUnresolved,
       @Nullable UUID gameItemId,
       @Nullable P4kValueOrigin origin) {
 
@@ -153,6 +155,7 @@ final class LoadoutTreeDigest {
           port.getDisplayNameKey(),
           port.getSource(),
           port.getItemGuid(),
+          port.isItemUnresolved(),
           port.getGameItemId(),
           port.getP4kValueOrigin());
     }

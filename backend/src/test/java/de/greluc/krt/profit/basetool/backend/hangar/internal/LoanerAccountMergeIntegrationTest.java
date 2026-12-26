@@ -112,6 +112,19 @@ class LoanerAccountMergeIntegrationTest {
   }
 
   @Test
+  void aDroppedLoanersLoadouts_areAnnouncedToTheAccountThatStays() {
+    seed.ship(source, kraken);
+    seed.ship(target, hullD);
+    applyMatrix();
+    LostLoadouts.give(jdbc, loanerId(source, polaris), 2);
+
+    LostLoadouts.announcedAtCommit(this::merge);
+
+    assertThat(LostLoadouts.told(events))
+        .containsExactly(LostLoadouts.notice(target.getId(), polaris.getName(), 2));
+  }
+
+  @Test
   void theSourcesLoanersFollow_theTargetsOwnStays_andTheTargetIsReconciledAfterwards() {
     seed.ship(source, kraken);
     seed.ship(target, hullD);

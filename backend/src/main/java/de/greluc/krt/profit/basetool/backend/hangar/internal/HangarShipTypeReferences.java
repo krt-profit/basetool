@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReferenceParticipant;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeShipLocks;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
@@ -37,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,9 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
  * moved onto the ship type that stays when two are merged (REQ-DATA-042, REQ-HANGAR-041).
  */
 @Component
+@Order(40)
 @RequiredArgsConstructor
 public class HangarShipTypeReferences
-    implements ShipTypeReferenceParticipant, ShipTypeReassignmentParticipant {
+    implements ShipTypeReferenceParticipant, ShipTypeReassignmentParticipant, ShipTypeShipLocks {
 
   private final EntityManager entityManager;
   private final ShipRepository shipRepository;
@@ -71,6 +74,12 @@ public class HangarShipTypeReferences
             .getResultList());
   }
 
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockShipsOf(@NotNull Collection<UUID> shipTypeIds) {
+    shipRepository.lockIdsOfTypes(shipTypeIds);
+  }
+
   /**
    * Moves the merged type's ships onto the survivor, its loaners with their state, assignment and
    * hide mark; a loaner whose member already holds one of the survivor goes instead, and so does
@@ -83,7 +92,7 @@ public class HangarShipTypeReferences
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public int reassignShipType(@NotNull UUID retiredId, @NotNull UUID survivorId) {
-    List<Ship> ships = shipRepository.lockAllByShipTypeId(retiredId);
+    List<Ship> ships = shipRepository.lockAllByShipTypeIds(List.of(retiredId));
     int marks = loanerMerges.moveShipTypeMarks(ships, retiredId, survivorId);
     if (ships.isEmpty()) {
       return marks;

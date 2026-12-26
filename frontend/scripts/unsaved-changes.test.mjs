@@ -116,7 +116,9 @@ function harness(forms) {
                 return forms.filter((form) => marks.some((mark) => form.hasAttribute(mark)));
             },
         },
-        addEventListener() {},
+        addEventListener(type, handler) {
+            (listeners[type] ||= []).push(handler);
+        },
     });
     context.window = context;
     vm.runInContext(SOURCE, context);
@@ -131,6 +133,15 @@ function harness(forms) {
         isDirty: () => context.hasUnsavedChanges(),
         reset: () => context.resetUnsavedChanges(),
         release: (form) => context.releaseUnsavedChanges(form),
+        watch: (holds) => context.watchUnsavedWork(holds),
+        leave: () => context.leaveUnasked(),
+        /** Leaves the page; answers whether the browser asks first. */
+        asks() {
+            let asked = false;
+            const event = { preventDefault: () => (asked = true) };
+            listeners.beforeunload.forEach((handler) => handler(event));
+            return asked;
+        },
     };
 }
 
@@ -221,6 +232,33 @@ test('releasing a closed dialog form that keeps no draft clears its marks', () =
     assert.equal(form.hasAttribute(MARK), false);
     assert.equal(form.hasAttribute('data-krt-draft-edited'), false);
     assert.equal(h.details[0].draftKept, undefined);
+});
+
+test('work the page watches keeps the guard armed through a submit and a reset', () => {
+    const form = new FakeForm();
+    const h = harness([form]);
+    let holds = true;
+    h.watch(() => false);
+    h.watch(() => holds);
+    h.fire('submit', form);
+    h.reset();
+    assert.equal(h.isDirty(), true);
+    holds = false;
+    assert.equal(h.isDirty(), false);
+});
+
+test('a member who chose to leave is not asked, and is asked again on a page that stayed', () => {
+    const form = new FakeForm();
+    const h = harness([form]);
+    let holds = true;
+    h.watch(() => holds);
+    h.fire('input', new FakeElement(form));
+    assert.equal(h.asks(), true);
+    h.leave();
+    assert.equal(h.asks(), false);
+    assert.equal(h.asks(), true);
+    holds = false;
+    assert.equal(h.asks(), true, 'the edited form is still there');
 });
 
 if (failures > 0) {

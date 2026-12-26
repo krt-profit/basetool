@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -37,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * @param signature the signature of the item's resource component
  * @param flight the speed and rotation limits the item sets as a flight controller
  * @param pilotControl whether the pilot can fire the item's weapons
+ * @param unstatedDraw the resources the item draws without a stated amount
  */
 public record P4kItemLoadoutValues(
     @Nullable P4kComponentValue<CargoGridValues> cargoGrid,
@@ -44,9 +46,10 @@ public record P4kItemLoadoutValues(
     @Nullable P4kComponentValue<ResourceOutputValues> resourceOutput,
     @Nullable P4kComponentValue<SignatureValues> signature,
     @Nullable P4kComponentValue<FlightValues> flight,
-    @Nullable P4kComponentValue<PilotControlValues> pilotControl) {
+    @Nullable P4kComponentValue<PilotControlValues> pilotControl,
+    @Nullable P4kComponentValue<UnstatedDrawValues> unstatedDraw) {
 
   /** The values of an item without any such component. */
   public static final P4kItemLoadoutValues NONE =
-      new P4kItemLoadoutValues(null, null, null, null, null, null);
+      new P4kItemLoadoutValues(null, null, null, null, null, null, null);
 }

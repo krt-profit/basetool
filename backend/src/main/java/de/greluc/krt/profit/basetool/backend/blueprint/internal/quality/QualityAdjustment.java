@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityState;
 import org.jetbrains.annotations.NotNull;
 
 /** What the modifiers of one target do to its base value (REQ-INV-074). */

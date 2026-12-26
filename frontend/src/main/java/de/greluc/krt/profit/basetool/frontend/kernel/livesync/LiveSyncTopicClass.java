@@ -197,7 +197,7 @@ public enum LiveSyncTopicClass {
   HANGAR_OWN(
       "hangar",
       true,
-      Set.of("ships"),
+      Set.of("ships", "loadouts"),
       false,
       "hangar_own",
       null,
@@ -263,6 +263,56 @@ public enum LiveSyncTopicClass {
    * socket's authentication alone; distinct from the per-mission {@link #MISSION} room.
    */
   MISSIONS_LIST("missions", false, Set.of("list"), false, "missions_list", null, null),
+
+  /**
+   * The member's own loadouts, keyed by the member's id. Only the member subscribes, no admin
+   * (REQ-LOADOUT-048).
+   */
+  LOADOUTS_OWN(
+      "loadouts", true, Set.of("loadouts"), false, "loadouts_own", null, null, null, null, true),
+
+  /**
+   * Per-share room of a shared loadout with the section {@code share}, keyed by the share's own id,
+   * which is random, never the code, and told only by a read with the code; authorized by a read
+   * that answers while the share runs (REQ-LOADOUT-048).
+   */
+  LOADOUT_SHARE(
+      "loadout-share",
+      true,
+      Set.of("share"),
+      false,
+      "loadout_share",
+      "/api/v1/loadouts/shared/{id}/access",
+      null),
+
+  /**
+   * Global admin room of the page „Loadout-Meldungen" with the sections {@code bans} and {@code
+   * reports}, authorized locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend
+   * publishes into it when a ban or a report changed (REQ-LOADOUT-048).
+   */
+  LOADOUT_ADMIN(
+      "loadout-admin",
+      false,
+      Set.of("bans", "reports"),
+      false,
+      "loadout_admin",
+      null,
+      null,
+      null,
+      Set.of(Roles.authority(Roles.ADMIN))),
+
+  /**
+   * The loadouts of a mission's ships with the section {@code loadouts}, authorized by a read that
+   * answers the mission's managers and registered participants until it ends (REQ-LOADOUT-048).
+   */
+  MISSION_LOADOUTS(
+      "mission-loadouts",
+      true,
+      Set.of("loadouts"),
+      false,
+      "mission_loadouts",
+      "/api/v1/loadouts/missions/{id}/access",
+      null),
 
   /** Unit-scoped mission template list, authorized by reading that unit's templates. */
   MISSION_TEMPLATES(

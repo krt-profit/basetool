@@ -21,11 +21,15 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * A damage in damage points, one amount per damage type; {@code null} for a type that is not
@@ -59,6 +63,49 @@ public record DamageByType(
             .filter(Objects::nonNull)
             .toList();
     return amounts.isEmpty() ? null : amounts.stream().mapToDouble(Double::doubleValue).sum();
+  }
+
+  /**
+   * Lists the damage types.
+   *
+   * @return the damage by the name of its type, or {@code null} unless every type is stated, since
+   *     the damage is not known without one of them
+   */
+  @Nullable
+  @Unmodifiable
+  public Map<String, Double> channels() {
+    if (physical == null
+        || energy == null
+        || distortion == null
+        || thermal == null
+        || biochemical == null
+        || stun == null) {
+      return null;
+    }
+    return Map.of(
+        "physical", physical,
+        "energy", energy,
+        "distortion", distortion,
+        "thermal", thermal,
+        "biochemical", biochemical,
+        "stun", stun);
+  }
+
+  /**
+   * Lists the damage types after a change of each amount.
+   *
+   * @param change the change; it gives {@code null} when the changed amount is unknown
+   * @return the changed damage by the name of its type, or {@code null} unless every type is stated
+   */
+  @Nullable
+  public Map<String, Double> channels(@NotNull Function<Double, Double> change) {
+    Map<String, Double> stated = channels();
+    if (stated == null) {
+      return null;
+    }
+    Map<String, Double> changed = new HashMap<>();
+    stated.forEach((type, amount) -> changed.put(type, change.apply(amount)));
+    return changed;
   }
 
   /**

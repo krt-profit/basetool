@@ -16,7 +16,7 @@
    "archiveModified": "2026-12-02T14:50:13Z",
    "archiveKey": "given",
    "encryptedEntriesUnread": 0,
-   "toolVersion": "0.5.6",
+   "toolVersion": "0.5.7",
    "exportedAt": "2026-12-14T05:28:42Z"
   },
   "exportHealth": {
@@ -27,6 +27,7 @@
     "configurations.ammoContainers",
     "configurations.attachableModifiers",
     "configurations.blueprintTiers",
+    "configurations.bombs",
     "configurations.cargoLoadingGlobals",
     "configurations.clothing",
     "configurations.craftingGlobal",
@@ -70,6 +71,7 @@
     "definitions.factions",
     "definitions.gameplayProperties",
     "definitions.items",
+    "definitions.jurisdictions",
     "definitions.manufacturers",
     "definitions.missionLocalities",
     "definitions.reputationContexts",
@@ -8778,6 +8780,11 @@
     "selection": "all"
    },
    {
+    "path": "configurations.bombs",
+    "rows": 1,
+    "selection": "bombItems"
+   },
+   {
     "path": "configurations.cargoLoadingGlobals",
     "rows": 1,
     "selection": "all"
@@ -8981,6 +8988,11 @@
     "path": "definitions.items",
     "rows": 9,
     "selection": "all"
+   },
+   {
+    "path": "definitions.jurisdictions",
+    "rows": 0,
+    "selection": "starmapObjectJurisdictions"
    },
    {
     "path": "definitions.manufacturers",
@@ -18117,6 +18129,148 @@
         }
        }
       ]
+     }
+    ]
+   },
+   "bombs": {
+    "availability": "available",
+    "rows": [
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "00000000-0000-4000-8000-000000000b0b",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 99999001,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 1,
+       "containsEncryptedSource": false
+      },
+      "configuration": {
+       "state": "present",
+       "value": {
+        "type": "bomb",
+        "value": {
+         "armTime": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 2
+          },
+          "containsEncryptedSource": false
+         },
+         "projectileProximity": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 1
+          },
+          "containsEncryptedSource": false
+         },
+         "explosionParams": {
+          "state": "present",
+          "value": {
+           "damage": {
+            "state": "present",
+            "value": {
+             "type": "info",
+             "value": {
+              "physical": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1000
+               },
+               "containsEncryptedSource": false
+              },
+              "energy": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 2000
+               },
+               "containsEncryptedSource": false
+              },
+              "distortion": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              },
+              "thermal": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              },
+              "biochemical": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              },
+              "stun": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 0
+               },
+               "containsEncryptedSource": false
+              }
+             }
+            },
+            "containsEncryptedSource": false
+           },
+           "minRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 10
+            },
+            "containsEncryptedSource": false
+           },
+           "maxRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 20
+            },
+            "containsEncryptedSource": false
+           },
+           "minPhysRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 10
+            },
+            "containsEncryptedSource": false
+           },
+           "maxPhysRadius": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 20
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        }
+       },
+       "containsEncryptedSource": false
+      }
      }
     ]
    },
@@ -27505,6 +27659,10 @@
       }
      }
     ]
+   },
+   "jurisdictions": {
+    "availability": "available",
+    "rows": []
    },
    "manufacturers": {
     "availability": "available",
@@ -42374,11 +42532,32 @@
           "state": "present",
           "value": 2.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": false
          }
         }
        ],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": 2.0,
         "scu": 2.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        }
@@ -42424,11 +42603,32 @@
           "state": "present",
           "value": 8.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": false
          }
         }
        ],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": 8.0,
         "scu": 8.0,
+        "complete": true,
+        "containsEncryptedSource": null
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": null
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null
        }
@@ -42474,6 +42674,11 @@
           "state": "present",
           "value": 30.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42490,6 +42695,11 @@
          "capacityScu": {
           "state": "present",
           "value": 10.0,
+          "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
           "containsEncryptedSource": false
          }
         },
@@ -42508,6 +42718,11 @@
           "state": "present",
           "value": 10.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42524,6 +42739,11 @@
          "capacityScu": {
           "state": "present",
           "value": 30.0,
+          "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
           "containsEncryptedSource": false
          }
         },
@@ -42542,6 +42762,11 @@
           "state": "present",
           "value": 10.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42558,6 +42783,11 @@
          "capacityScu": {
           "state": "present",
           "value": 10.0,
+          "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
           "containsEncryptedSource": false
          }
         },
@@ -42577,11 +42807,32 @@
           "state": "present",
           "value": 288.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": true
          }
         }
        ],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": 388.0,
         "scu": 388.0,
+        "complete": true,
+        "containsEncryptedSource": true
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": true
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": 0.0,
+        "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": true
        }
@@ -42627,6 +42878,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42644,6 +42900,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42661,6 +42922,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42678,6 +42944,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42695,6 +42966,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42712,6 +42988,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42729,6 +43010,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42746,6 +43032,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42763,6 +43054,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42780,6 +43076,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42797,6 +43098,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42814,6 +43120,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42831,6 +43142,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42848,6 +43164,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42865,6 +43186,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42882,6 +43208,11 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         },
         {
@@ -42899,10 +43230,31 @@
           "state": "unreadable",
           "value": null,
           "containsEncryptedSource": null
+         },
+         "purpose": {
+          "state": "unreadable",
+          "value": null,
+          "containsEncryptedSource": false
          }
         }
        ],
        "freight": {
+        "autoLoadEligible": true,
+        "observedScu": null,
+        "scu": null,
+        "complete": false,
+        "containsEncryptedSource": null
+       },
+       "crafting": {
+        "autoLoadEligible": false,
+        "observedScu": null,
+        "scu": null,
+        "complete": false,
+        "containsEncryptedSource": null
+       },
+       "mining": {
+        "autoLoadEligible": false,
+        "observedScu": null,
         "scu": null,
         "complete": false,
         "containsEncryptedSource": null

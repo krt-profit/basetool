@@ -83,6 +83,7 @@ class LoadoutTreeDigestTest {
           entry("displayNameDe", port -> port.setDisplayNameDe(null)),
           entry("source", port -> port.setSource(LoadoutPortSource.LOADOUT)),
           entry("itemGuid", port -> port.setItemGuid(null)),
+          entry("itemUnresolved", port -> port.setItemUnresolved(true)),
           entry("gameItemId", port -> port.setGameItemId(UUID.randomUUID())),
           entry("p4kValueOrigin", port -> port.setP4kValueOrigin(P4kValueOrigin.ENCRYPTED)));
 

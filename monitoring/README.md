@@ -167,7 +167,7 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   exporters get theirs from the role's `exporter-web.yml.j2`. `scripts/check-monitoring-tls.py`
   (CI: repo-lint) fails a listener without client verification, a client without its leaf, or
   anything below TLS 1.3.
-- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 16
+- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 17
   dashboards, provisioned **read-only** (see the sandbox-export workflow below). `15-exchange.json`
   („Exchange") is the per-client view of the third-party exchange, with a `client_id` variable
   that filters its metrics and its gateway log panel, a row „Hangar" for the hangar reads (see
@@ -180,7 +180,9 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below). `17-starmap.json`
   („Starmap") shows the map objects by kind, the requests, errors and answer times of the map, the
   cache of the star systems, the refused filter requests (REQ-MAP-036), and the measurements by
-  outcome, their duration and those over the budget (REQ-OBS-029).
+  outcome, their duration and those over the budget (REQ-OBS-029). `18-loadouts.json`
+  („Loadouts") shows the calculator's durations and outcomes, the loadouts by state, the share
+  codes, the reports, and the guns and port types the calculator does not expect (REQ-OBS-030).
 
 > **Client attribution of relayed exchange calls (operator note).** `basetool_api_client_requests_total`
 > counts a call the ingest gateway relays for an exchange client under that client's registered id
@@ -317,10 +319,10 @@ REQ-OBS-022). Its panels carry no alert of their own.
 | 20 Open loaner matrix texts | `basetool_loaner_matrix_open_texts` | The waiting revision's texts that are neither confirmed nor ignored. At 0 the revision applies on its own unless it waits past the half-rows threshold (REQ-HANGAR-031). |
 | 21 Loaner changes by trigger | `sum by (trigger, change) (increase(basetool_loaner_changes_total[1h]))` | The loaners the reconciler added and removed per hour, by trigger (`ship_write`, `import`, `exchange`, `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`, `ship_type_merge`, `account_merge`, `patch_change`, `repair`; REQ-HANGAR-036, REQ-HANGAR-041, REQ-PATCH-015); a rollback counts as `revision`. A spike of catalogue removals above 20 an hour is `LoanerMassRemoval`. |
 | 22 Loaner repairs (24h) | `sum by (change) (increase(basetool_loaner_repairs_total[24h]))` | The loaners the daily repair run `loaner_reconcile` added and removed within a day. Red from 1, when `LoanerDriftRepaired` fires: any repair is a difference no trigger reconciled (REQ-HANGAR-036). |
-| 23 Loaner writes refused (1h) | `sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[1h]))` | Member writes refused with `HANGAR_LOANERS_BUSY` within an hour, because a catalogue trigger held the loaner-grants lock past the 1.5 s bound. Orange from 1, red from 6; `LoanerWritesRefused` fires above 5 within 15 minutes (REQ-HANGAR-036). |
+| 23 Ship or loaner writes refused (1h) | `sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[1h]))`, `sum(increase(basetool_ship_lock_refusals_total[1h]))` | Writes refused with `HANGAR_LOANERS_BUSY` within an hour, because another change held the loaner locks or a ship past the 1.5 s bound. Orange from 1, red from 6; `LoanerWritesRefused` fires above 5 of both together within 15 minutes (REQ-HANGAR-036). |
 | 24 P4K loaner settlements (24h) | `sum by (source, outcome) (increase(basetool_p4k_loaner_settlements_total[24h]))` | The settlements of what a P4K APPLY left for after its commit: `apply` right after the commit, `repair` by the daily repair run for a failed or lost one; a `failed` or a `repair` series above 0 is `P4kLoanerSettlementMissed` (REQ-HANGAR-036, REQ-P4K-081). |
 | 25 Longest P4K APPLY (30d) | `max(max_over_time(basetool_p4k_apply_duration_seconds_max{outcome="succeeded"}[30d]))` | The longest committed APPLY transaction of 30 days. Members' writes do not wait for it, since the APPLY takes no loaner-grants lock unless it merges ship-type twins (REQ-OBS-022). |
-| 26 Members' loaner lock wait | p95 of `basetool_loaner_grants_wait_seconds_bucket` and max of `basetool_loaner_grants_wait_seconds_max`, over 5 minutes | How long the members' writes waited for the shared loaner-grants lock; near zero while no catalogue trigger runs, and 1.5 s only for a refused write (REQ-HANGAR-036). |
+| 26 Members' loaner lock wait | p95 of `basetool_loaner_grants_wait_seconds_bucket` and max of `basetool_loaner_grants_wait_seconds_max`, over 5 minutes | How long the members' writes waited for the loaner locks; near zero while no catalogue trigger and no patch change runs, and 1.5 s only for a refused write (REQ-HANGAR-036). |
 
 ## Dashboard 15: the Hangar row
 

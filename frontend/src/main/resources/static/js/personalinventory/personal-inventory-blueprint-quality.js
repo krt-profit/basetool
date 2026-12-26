@@ -1,5 +1,6 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { estimatedMark } from '/js/personalinventory/personal-inventory-blueprint-evidence.js';
 import {
     formatModifierChange,
     formatStatNumber,
@@ -17,6 +18,7 @@ import {
 import {
     modeLineKey,
     namesSeveralAmmunitions,
+    nominalDpsLabel,
 } from '/js/personalinventory/personal-inventory-blueprint-weapon-modes.js';
 
 /**
@@ -133,6 +135,21 @@ export function createQualityView(recipe, url, dict, lang, units) {
     list.setAttribute('aria-live', 'polite');
     element.appendChild(list);
 
+    /**
+     * Appends the mark of an estimated value to it.
+     *
+     * @param {HTMLElement} out the value
+     * @param {QStat['assumptions']} assumptions the assumptions the value rests on
+     * @returns {void}
+     */
+    function appendEstimatedMark(out, assumptions) {
+        const mark = estimatedMark(assumptions, dict);
+        if (mark) {
+            out.appendChild(document.createTextNode(' '));
+            out.appendChild(mark);
+        }
+    }
+
     let sequence = 0;
     /** @type {number | undefined} */
     let timer;
@@ -167,20 +184,26 @@ export function createQualityView(recipe, url, dict, lang, units) {
         } else if (stat.change != null) {
             out.textContent = formatModifierChange(stat.change, additive, null, lang, units);
         }
+        appendEstimatedMark(out, stat.assumptions);
         line.appendChild(out);
         return line;
     }
 
     /**
-     * Writes one fire mode's line with its alpha and nominal damage per second.
+     * Writes one fire-mode entry's line with its alpha and nominal damage per second.
      *
-     * @param {QMode} values the mode's values at the qualities
+     * @param {QMode} values the entry's values at the qualities
+     * @param {number} position the entry's position in the recipe's list
      * @param {boolean} withRole whether the line names the ammunition
-     * @returns {HTMLElement | null} the line, null for a mode without those values
+     * @returns {HTMLElement | null} the line, null for an entry without those values or of another
+     *     fire mode than the recipe's entry
      */
-    function modeLine(values, withRole) {
-        const mode = modes.find((m) => m.modeIndex === values.modeIndex);
-        if (!mode || (values.alpha == null && values.nominalDps == null)) {
+    function modeLine(values, position, withRole) {
+        const mode = modes[position];
+        if (
+            mode?.modeIndex !== values.modeIndex ||
+            (values.alpha == null && values.nominalDps == null)
+        ) {
             return null;
         }
         const line = document.createElement('li');
@@ -196,11 +219,14 @@ export function createQualityView(recipe, url, dict, lang, units) {
         }
         if (values.nominalDps != null) {
             parts.push(
-                `${krtI18nText(dict.modeNominalDps, 'krtBlueprintsRecipeI18n.modeNominalDps')} ${formatStatNumber(values.nominalDps, lang)}`,
+                `${nominalDpsLabel(mode, dict)} ${formatStatNumber(values.nominalDps, lang)}`,
             );
         }
         const out = document.createElement('output');
         out.textContent = parts.join(' · ');
+        if (values.nominalDps != null) {
+            appendEstimatedMark(out, values.nominalDpsAssumptions);
+        }
         line.appendChild(out);
         return line;
     }
@@ -227,8 +253,8 @@ export function createQualityView(recipe, url, dict, lang, units) {
         }
         (response.stats || []).forEach((stat) => list.appendChild(statLine(stat)));
         const withRole = namesSeveralAmmunitions(modes);
-        (response.weaponModes || []).forEach((values) => {
-            const line = modeLine(values, withRole);
+        (response.weaponModes || []).forEach((values, position) => {
+            const line = modeLine(values, position, withRole);
             if (line) {
                 list.appendChild(line);
             }

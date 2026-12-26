@@ -24,17 +24,35 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for Mission Unit. */
 public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> {
-  /** Derived Spring-Data query - returns entities matching {@code ShipId}. */
-  List<MissionUnit> findByShipId(UUID shipId);
+  /**
+   * Finds the mission units that carry one of the given ships.
+   *
+   * @param shipIds the ships
+   * @return the units, ordered by id
+   */
+  List<MissionUnit> findByShipIdInOrderById(Collection<UUID> shipIds);
+
+  /**
+   * Locks the mission units that carry one of the given ships, by their ids, until the transaction
+   * ends. Rows that only refer to a unit can still be written.
+   *
+   * @param shipIds the ships, at least one
+   * @return the locked units' ids
+   */
+  @NativeQuery(
+      "SELECT id FROM mission_unit WHERE ship_id IN (:shipIds) ORDER BY id FOR NO KEY UPDATE")
+  List<UUID> lockIdsCarrying(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
    * Counts the given ships at least one mission unit carries, for the loaner dry run
@@ -45,6 +63,18 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
    */
   @Query("SELECT COUNT(DISTINCT u.ship.id) FROM MissionUnit u WHERE u.ship.id IN :shipIds")
   long countDistinctShipsIn(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Locks a unit against another ship and reads the ship it carries. The managed unit keeps the
+   * state it was loaded with.
+   *
+   * @param unitId the unit
+   * @return the committed ship of the unit; empty without a ship or a unit
+   */
+  @Query(
+      value = "SELECT ship_id FROM mission_unit WHERE id = :unitId FOR NO KEY UPDATE",
+      nativeQuery = true)
+  Optional<UUID> lockShipOf(@Param("unitId") UUID unitId);
 
   /**
    * Locks every mission unit planned with a ship type in ascending id order, so a ship-type merge

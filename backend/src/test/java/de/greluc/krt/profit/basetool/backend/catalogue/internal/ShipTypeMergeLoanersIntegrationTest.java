@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerChangeCounts;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LostLoadouts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
@@ -140,6 +141,46 @@ class ShipTypeMergeLoanersIntegrationTest {
         .isEqualTo(
             "trigger=SHIP_TYPE_MERGE added= removed=" + polaris.getId() + " detachedUnits=0");
     assertThat(changes("ship_type_merge", "removed") - removedBefore).isEqualTo(2.0);
+  }
+
+  @Test
+  void aMergedType_leavesTheLoadoutsOfItsShips_andADroppedDuplicateTakesItsOwnAlong() {
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    seed.ship(ada, hullD);
+    applyMatrix();
+    UUID dropped = loanerId(ada, polaris);
+    UUID ship = seed.ship(seed.user("bob"), polaris).getId();
+    activeLoadout(dropped);
+    UUID kept = activeLoadout(ship);
+
+    LostLoadouts.announcedAtCommit(this::mergePolaris);
+    entityManager.flush();
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT loadout_id FROM ship_active_loadout WHERE ship_id = ?", UUID.class, ship))
+        .isEqualTo(kept);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Integer.class, dropped))
+        .isZero();
+    assertThat(reconciled(ada)).last().asString().endsWith(" loadouts=1 activeMarks=1 shares=0");
+    assertThat(LostLoadouts.told(events))
+        .containsExactly(LostLoadouts.notice(ada.getId(), polaris.getName(), 1));
+  }
+
+  private UUID activeLoadout(UUID ship) {
+    UUID loadout = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?, 1, 'Escort')",
+        loadout,
+        ship);
+    jdbc.update(
+        "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
+        ship,
+        loadout);
+    return loadout;
   }
 
   @Test

@@ -115,6 +115,30 @@ enum LoanerTrigger {
   }
 
   /**
+   * Whether the member hears of the loadouts an ended loaner takes along (REQ-LOADOUT-055).
+   *
+   * @return {@link LoadoutLossNotice#NEVER} for a write that acts for the member and for the
+   *     erasure, {@link LoadoutLossNotice#UNLESS_OWNER_ACTS} for a web write
+   */
+  @NotNull
+  LoadoutLossNotice lossNotice() {
+    return switch (this) {
+      case SHIP_WRITE -> LoadoutLossNotice.UNLESS_OWNER_ACTS;
+      case IMPORT, EXCHANGE, ERASURE -> LoadoutLossNotice.NEVER;
+      case CONCEPT_MARK,
+          REVISION,
+          MAPPING,
+          OVERRIDE,
+          PAIR_OVERRIDE,
+          SHIP_TYPE_MERGE,
+          ACCOUNT_MERGE,
+          PATCH_CHANGE,
+          REPAIR ->
+          LoadoutLossNotice.ALWAYS;
+    };
+  }
+
+  /**
    * Returns the metric label of the trigger.
    *
    * @return the constant's name in lower case

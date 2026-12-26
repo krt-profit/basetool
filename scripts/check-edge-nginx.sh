@@ -456,6 +456,7 @@ REDACT_IN=(
   '2026/11/30 10:00:06 [error] 32#32: *11 client sent invalid method, client: 203.0.113.7, server: vhost1.check.invalid, request: "GET /a?x=1"'
   '2026/11/30 10:00:07 [error] 32#32: *12 client intended to send too large body: 2097153 bytes, client: 203.0.113.7, server: vhost1.check.invalid, request: "POST /missions HTTP/2.0", host: "vhost1.check.invalid"'
   'nginx: [emerg] cannot load certificate "/etc/nginx/certs/missing.check.invalid/fullchain.pem"'
+  '2026/12/23 10:00:00 [error] 31#31: *13 upstream timed out (110: Operation timed out) while reading response header from upstream, client: 203.0.113.7, server: vhost1.check.invalid, request: "GET /loadouts/code/R1KQ2M9X0D HTTP/1.1", upstream: "https://172.28.3.5:18081/loadouts/code/R1KQ2M9X0D", host: "vhost1.check.invalid", referrer: "https://vhost1.check.invalid/Trade-Routes/code/r1kq-2m9x-0d/copy?q=x"'
 )
 REDACT_OUT=(
   '2026/11/30 10:00:00 [error] 30#30: *5 client intended to send too large body: 3145728 bytes, client: 203.0.113.7, server: vhost1.check.invalid, request: "POST /members/api/search?*** HTTP/2.0", host: "vhost1.check.invalid", referrer: "https://vhost1.check.invalid/members?***"'
@@ -467,6 +468,7 @@ REDACT_OUT=(
   '2026/11/30 10:00:06 [error] 32#32: *11 client sent invalid method, client: 203.0.113.7, server: vhost1.check.invalid, request: "GET /a?***"'
   '2026/11/30 10:00:07 [error] 32#32: *12 client intended to send too large body: 2097153 bytes, client: 203.0.113.7, server: vhost1.check.invalid, request: "POST /missions HTTP/2.0", host: "vhost1.check.invalid"'
   'nginx: [emerg] cannot load certificate "/etc/nginx/certs/missing.check.invalid/fullchain.pem"'
+  '2026/12/23 10:00:00 [error] 31#31: *13 upstream timed out (110: Operation timed out) while reading response header from upstream, client: 203.0.113.7, server: vhost1.check.invalid, request: "GET /loadouts/code/*** HTTP/1.1", upstream: "https://172.28.3.5:18081/loadouts/code/***", host: "vhost1.check.invalid", referrer: "https://vhost1.check.invalid/Trade-Routes/code/***/copy?***"'
 )
 
 check_redaction_filter() {
@@ -835,6 +837,10 @@ check_runtime() {
     -H "Referer: https://${frontend}/members?q=${marker}-referrer"
   rt_status "https://${frontend}/broken?code=${marker}-upstream" >/dev/null
   rt_status "https://${frontend}/ws/sync?code=${marker}-websocket" >/dev/null
+  rt_refused_with_query "https://${frontend}/loadouts/code/${marker}-refused" \
+    -H "Referer: https://${frontend}/trade-routes/code/${marker}-shared"
+  rt_status -H "Referer: https://${frontend}/loadouts/code/${marker}-shared" \
+    "https://${frontend}/trade-routes/code/${marker}-opened" >/dev/null
   sleep 1
   rt_logs
   grep -qF 'request: "POST /members/api/search?*** HTTP/1.1"' "${CERT_DIR}/rt-stderr" \
@@ -850,8 +856,14 @@ check_runtime() {
     && fail "runtime: an error line went to stdout, the access log"
   grep -qF '"POST /members/api/search HTTP/1.1" 413' "${CERT_DIR}/rt-stdout" \
     || fail "runtime: the access log lost the refused request"
+  grep -qF "\"GET /trade-routes/code/*** HTTP/1.1\"" "${CERT_DIR}/rt-stdout" \
+    || fail "runtime: the access log lost a share link or its masked form"
+  grep -qF "\"https://${frontend}/loadouts/code/***\"" "${CERT_DIR}/rt-stdout" \
+    || fail "runtime: the access log lost the masked referrer of a share link"
+  grep -qF 'request: "POST /loadouts/code/*** HTTP/1.1"' "${CERT_DIR}/rt-stderr" \
+    || fail "runtime: the error line of a share link is missing or unmasked"
   grep -qF "${marker}" "${CERT_DIR}/rt-stdout" "${CERT_DIR}/rt-stderr" \
-    && fail "runtime: a query value reached the container's output"
+    && fail "runtime: a query value or a share code reached the container's output"
 
   echo "==> runtime: an access line ends with the negotiated key-exchange group, or '-' without TLS"
   local kex spec tag transport proto

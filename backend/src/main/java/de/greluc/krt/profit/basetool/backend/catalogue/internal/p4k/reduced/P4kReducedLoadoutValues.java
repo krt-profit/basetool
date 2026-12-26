@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import java.util.HashSet;
@@ -46,6 +47,12 @@ final class P4kReducedLoadoutValues {
   /** The selection p4kx gives the explosives: every one of an exported missile. */
   static final String EXPLOSIVES_SELECTION = "missileItems";
 
+  /** The explosive components of bombs. */
+  static final String BOMBS = "configurations.bombs";
+
+  /** The selection p4kx gives the bombs: every one of an exported bomb. */
+  static final String BOMBS_SELECTION = "bombItems";
+
   /** The flight control components. */
   static final String FLIGHT_CONTROL = "configurations.ifcs";
 
@@ -53,10 +60,13 @@ final class P4kReducedLoadoutValues {
   static final String TURRETS = "configurations.turretHealth";
 
   /** The datasets only this part reads. */
-  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES, FLIGHT_CONTROL, TURRETS);
+  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES, BOMBS, FLIGHT_CONTROL, TURRETS);
 
   /** The explosive configuration of a missile or torpedo. */
   private static final String MISSILE = "missile";
+
+  /** The explosive configuration of a bomb. */
+  private static final String BOMB = "bomb";
 
   /** The damage payload that states one amount per damage type. */
   private static final String DAMAGE_INFO = "info";
@@ -83,7 +93,7 @@ final class P4kReducedLoadoutValues {
   /** The field of a tagged union holding its payload. */
   private static final String VALUE = "value";
 
-  /** The field of a missile holding its explosion. */
+  /** The field of a missile or bomb holding its explosion. */
   private static final String EXPLOSION = "explosionParams";
 
   /** The field of an explosion holding its damage. */
@@ -103,6 +113,9 @@ final class P4kReducedLoadoutValues {
   private final P4kReducedComponents<P4kComponentValue<PilotControlValues>> pilotControls =
       new P4kReducedComponents<>();
 
+  private final P4kReducedComponents<P4kComponentValue<UnstatedDrawValues>> unstatedDraws =
+      new P4kReducedComponents<>();
+
   /**
    * Takes one component row.
    *
@@ -112,12 +125,14 @@ final class P4kReducedLoadoutValues {
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
-      case EXPLOSIVES -> missiles.accept(row, missile(row));
+      case EXPLOSIVES -> missiles.accept(row, explosion(row, MISSILE));
+      case BOMBS -> missiles.accept(row, explosion(row, BOMB));
       case TURRETS -> pilotControls.accept(row, pilotControl(row));
       case FLIGHT_CONTROL -> flight.accept(row, flight(row));
       case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> {
         outputs.accept(row, output(row));
         signatures.accept(row, signature(row));
+        unstatedDraws.accept(row, unstatedDraw(row));
       }
       default -> throw new IllegalArgumentException("Not a loadout value dataset: " + path);
     }
@@ -139,22 +154,25 @@ final class P4kReducedLoadoutValues {
         outputs.of(guid),
         signatures.of(guid),
         flight.of(guid),
-        pilotControls.of(guid));
+        pilotControls.of(guid),
+        unstatedDraws.of(guid));
   }
 
   /**
-   * Reads the explosion of a missile; an explosive of another known kind states none.
+   * Reads the explosion of a missile or bomb; an explosive of another known kind states none.
    *
-   * @param row the {@code configurations.explosives} row
+   * @param row the row of {@link #EXPLOSIVES} or {@link #BOMBS}
+   * @param kind the configuration type the dataset is read for
    * @return the damage and radii; a damage payload that states no amount per type and an unknown
    *     kind of explosive are unreadable
    */
   @NotNull
-  private static P4kComponentValue<MissileValues> missile(@NotNull JsonNode row) {
+  private static P4kComponentValue<MissileValues> explosion(
+      @NotNull JsonNode row, @NotNull String kind) {
     P4kReducedFields fields = new P4kReducedFields(row);
-    String kind = fields.text(CONFIGURATION, TYPE);
-    if (!MISSILE.equals(kind)) {
-      if (kind != null && !P4kReducedWords.OTHER_EXPLOSIVES.contains(kind)) {
+    String stated = fields.text(CONFIGURATION, TYPE);
+    if (!kind.equals(stated)) {
+      if (stated != null && !P4kReducedWords.EXPLOSIVES.contains(stated)) {
         fields.refuse(CONFIGURATION, TYPE);
       }
       return fields.reading(null);
@@ -262,6 +280,24 @@ final class P4kReducedLoadoutValues {
     P4kReducedFields fields = new P4kReducedFields(row);
     Boolean vehiclePilot = fields.flag("allowVehiclePilot");
     return fields.reading(vehiclePilot == null ? null : new PilotControlValues(vehiclePilot));
+  }
+
+  /**
+   * Reads which resources a component draws without a readable amount; one whose draws cannot be
+   * told apart may draw both.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the resources, neither for a component that states each draw or draws nothing, with the
+   *     fields of its draws that cannot be read
+   */
+  @NotNull
+  private static P4kComponentValue<UnstatedDrawValues> unstatedDraw(@NotNull JsonNode row) {
+    boolean power = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.POWER);
+    boolean coolant = P4kReducedFlowFacts.drawsUnstated(row, P4kReducedFlowFacts.COOLANT);
+    return new P4kComponentValue<>(
+        new UnstatedDrawValues(power, coolant),
+        P4kReducedCells.origin(row.get(P4kReducedFlowFacts.STATES)),
+        P4kReducedFlowFacts.unreadDraws(row));
   }
 
   /**

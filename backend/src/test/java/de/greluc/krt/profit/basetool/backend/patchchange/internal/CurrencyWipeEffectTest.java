@@ -50,9 +50,11 @@ class CurrencyWipeEffectTest {
 
   private static final Instant LIVE_AT = Instant.parse("2026-11-14T20:00:00Z");
   private static final PatchChangePlan WIPING =
-      new PatchChangePlan(LIVE_AT, new PatchChangeOptions(Set.of(), false, true, false, false));
+      new PatchChangePlan(
+          LIVE_AT, new PatchChangeOptions(Set.of(), false, true, false, false, false));
   private static final PatchChangePlan KEEPING =
-      new PatchChangePlan(LIVE_AT, new PatchChangeOptions(Set.of(), true, false, true, false));
+      new PatchChangePlan(
+          LIVE_AT, new PatchChangeOptions(Set.of(), true, false, true, false, false));
   private static final PatchChangeRun RUN = new PatchChangeRun(UUID.randomUUID(), "4.4", WIPING);
 
   @Mock private JobOrderCurrencyWipe orders;

@@ -109,7 +109,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Personal hangar pagination](personal-hangar-overview.md) | HANGAR/UI | Current |
 | [Refinery screenshot import](refinery-screenshot-import.md) | REFINERY | Current |
 | [Refinery-order pagination and refinery locations](refinery-orders-overview.md) | REFINERY | Current |
-| [Loadouts of hangar ships](hangar-loadouts.md) | LOADOUT | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
+| [Loadouts of hangar ships](hangar-loadouts.md) | LOADOUT | In progress · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
 | [Loadout calculator](loadout-calculator.md) | LCALC | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
 | [Loadouts on the exchange](loadouts-exchange.md) | LXCH | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
 | [Game patches, wipes and home locations](patch-change.md) | PATCH | Current · [#3328](https://github.com/krt-profit/basetool/issues/3328) |

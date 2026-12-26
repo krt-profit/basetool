@@ -422,6 +422,11 @@ interface KrtFetchApi {
      * when the swap happened, false otherwise.
      */
     swap(opts: KrtSwapOpts): Promise<boolean>;
+    /**
+     * Writes a rendered fragment the page already holds into a container the way `swap` writes a
+     * fetched one, once no press holds the container.
+     */
+    place(container: Element, html: string): Promise<void>;
     /** Binds in-container pagination/sort anchor interception without an initial fetch. */
     bindSwap(opts: KrtSwapOpts): void;
     /**
@@ -546,6 +551,11 @@ interface KrtLiveSyncSubscribeOptions {
 interface KrtReceiver {
     /** Applies the changed sections, or every section when the list is empty or absent. */
     apply(incomingSections: string[] | null | undefined): void;
+    /**
+     * Call when the page starts to re-render sections by itself; the returned function takes the
+     * sections that were re-rendered and drops the changes known at the start.
+     */
+    beginRefresh(): (refreshed: string[]) => void;
     /** Moves the receiver to another topic room, or to none when the topic is empty. */
     retarget(topic: string | null | undefined): void;
 }
@@ -852,17 +862,36 @@ interface KrtComboboxI18n extends Partial<Record<string, unknown>> {
 interface DocumentEventMap {
     /** Fired for every notification the notification stream delivers. */
     'krt:notification': CustomEvent<null>;
+    /** Fired right before a container's content is replaced, while the old markup still stands. */
+    'krt:swapping': CustomEvent<{ container: Element | null }>;
     /**
      * Fired after `krtFetch.swap` replaced a container's content, so progressive enhancement can
      * re-run on the new markup.
      */
     'krt:swapped': CustomEvent<{ container: Element | null }>;
+    /**
+     * Fired when a dialog or a question closed and the control that opened it cannot take the focus
+     * back, so a page that renders its controls anew can choose another one.
+     */
+    'krt:focus-lost': CustomEvent<{ control: HTMLElement }>;
+    /** Fired when the tool answers again, so error messages show from now on. */
+    'krt:reachable': CustomEvent<null>;
     /** Fired when a mission section changed locally and peers must re-render it. */
     'krt:mission-changed': CustomEvent<{ section?: string }>;
     /** Fired when the mission page must drop its local state and re-fetch. */
     'krt:mission-resync': CustomEvent<null>;
     /** Fired when stock changed locally outside the Lager scripts, so the personal Lager re-renders. */
     'krt:inventory-changed': CustomEvent<null>;
+    /** Fired when a peer changed a loadout the page shows, so an open loadout window re-renders. */
+    'krt:loadouts-changed': CustomEvent<null>;
+    /** Fired when a page opened rows that take the lines about the loadouts of their ships. */
+    'krt:loadout-lines': CustomEvent<{ group: HTMLElement }>;
+    /** Fired when a fresh section of the mission page says who reads the loadouts of its ships. */
+    'krt:mission-loadouts': CustomEvent<{ readable: boolean }>;
+    /** Fired when the server no longer gives out the loadouts of the page's mission. */
+    'krt:loadouts-withheld': CustomEvent<null>;
+    /** Fired after a loadout script of the page wrote, so the page re-renders its own list. */
+    'krt:loadouts-written': CustomEvent<null>;
 }
 
 /** Fetches combobox options on demand for a query, given the select it serves. */

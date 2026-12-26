@@ -91,9 +91,9 @@ class AdminPatchChangePageControllerMvcTest {
           UUID.fromString("10c4710c-0000-4000-8000-000000000002"), "Levski", "Nyx");
 
   private static final PatchChangeOptions REBUILD =
-      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false);
+      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false, false);
   private static final PatchChangeOptions FULL_WIPE =
-      new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), true, false, true, true);
+      new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), true, false, true, true, true);
 
   @Autowired private WebApplicationContext context;
 
@@ -174,7 +174,8 @@ class AdminPatchChangePageControllerMvcTest {
                 true,
                 true,
                 true,
-                true),
+                true,
+                false),
             List.of(
                 new WipeExceptionDto(
                     WipeExceptionTarget.MATERIAL, MATERIAL, WipeExceptionMode.KEEP, "Quantanium")),
@@ -242,6 +243,11 @@ class AdminPatchChangePageControllerMvcTest {
         .containsPattern("name=\"resetReputation\"(?![^>]*checked)[^>]*>")
         .containsPattern("value=\"REBUILD\"[^>]*data-reset-reputation=\"false\"")
         .containsPattern("value=\"FULL_WIPE\"[^>]*data-reset-reputation=\"true\"")
+        .containsPattern("name=\"resetActiveLoadouts\"(?![^>]*checked)[^>]*>")
+        .containsPattern("value=\"REBUILD\"[^>]*data-reset-active-loadouts=\"false\"")
+        .containsPattern("value=\"FULL_WIPE\"[^>]*data-reset-active-loadouts=\"true\"")
+        .contains("Aktive Loadouts zurücksetzen (vor der Live-Zeit markiert)")
+        .contains("data-count-kind=\"ACTIVE_LOADOUTS_CLEARED\"")
         .contains("Fraktionsruf zurücksetzen (vor der Live-Zeit gespeichert)")
         .contains("data-count-kind=\"REPUTATION_STANDINGS_CLEARED\"")
         .contains("Rufstufen gelöscht")

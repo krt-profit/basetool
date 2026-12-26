@@ -297,7 +297,7 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   module's `ActingMemberFilter` answers), `inventory.api.InventoryProblemCode` (`OVER_ALLOCATION`),
   `joborder.api.JobOrderProblemCode` (`PRODUCTION_ALLOCATION`, `MONEY_PROVISION_REFUSED`),
   `refinery.api.RefineryProblemCode` (`MISSION_PARTICIPANT_REQUIRED`),
-  `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`),
+  `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`; `MISSION_FINISHED`, REQ-MISSION-040),
   `scope.api.ScopeProblemCode` (`OWNER_ORG_UNIT_REQUIRED`), `supply.api.SupplyProblemCode` (the
   `SUPPLY_*` codes), `purchasing.api.PurchasingProblemCode` (the `PURCHASING_*` codes),
   `traderoute.api.TradeRouteProblemCode` (the `TRADE_ROUTE_*` codes, REQ-TXCH-021),
@@ -309,12 +309,29 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `CATALOGUE_LOANER_TEXT_MAPPING_REFUSED`, REQ-HANGAR-027; `CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED`,
   REQ-HANGAR-038),
   `hangar.api.HangarProblemCode` (`HANGAR_LOANER_WRITE_REFUSED`, REQ-HANGAR-035;
-  `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036) and
+  `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036),
+  `sharing.api.SharingProblemCode` (`SHARING_BANNED`, `409`, REQ-LOADOUT-042),
+  `loadout.api.LoadoutTakeOverProblemCode` (`LOADOUT_SHARE_OF_OTHER_SHIP_TYPE` and
+  `LOADOUT_SHARE_STALE`, `409`, REQ-LOADOUT-039),
+  `loadout.api.LoadoutReportProblemCode` (`LOADOUT_SHARE_ALREADY_REPORTED` and
+  `LOADOUT_VALUE_NOT_STATED`, `409`, and `LOADOUT_REPORT_TEXT_NOT_ALLOWED`, `400`, REQ-LOADOUT-041,
+  REQ-LCALC-009),
+  `loadout.api.LoadoutProblemCode` (`LOADOUT_LIMIT_REACHED`, `LOADOUT_NAME_TAKEN`, REQ-LOADOUT-001;
+  `LOADOUT_SHIP_TYPE_CARRIES_NONE`, REQ-LOADOUT-014; the limits `LOADOUT_NAME_NOT_ALLOWED`,
+  `LOADOUT_LINK_NOT_ALLOWED`, `LOADOUT_NOTE_NOT_ALLOWED`, `LOADOUT_VERSION_MISSING`,
+  `LOADOUT_REQUEST_INCOMPLETE` and `LOADOUT_TOO_MANY_SLOTS`, REQ-LOADOUT-025;
+  `LOADOUT_SLOT_NOT_SETTABLE`, `LOADOUT_PART_DOES_NOT_FIT`,
+  `LOADOUT_SLOT_NAMED_TWICE`, `LOADOUT_ITEM_UNKNOWN` and `LOADOUT_ITEM_RETIRED`, each with every refused
+  path in `slots`, and `LOADOUT_PAINT_NOT_OF_SHIP_TYPE`, REQ-LOADOUT-005, REQ-LOADOUT-011;
+  `LOADOUT_ACQUISITION_NOT_ALLOWED`, `LOADOUT_BLUEPRINT_NOT_OF_PART`, `LOADOUT_BLUEPRINT_NOT_NAMED` and
+  `LOADOUT_QUALITY_NOT_ALLOWED`, each with every refused path in `slots`, REQ-LOADOUT-007;
+  `LOADOUT_SLOT_NOT_ASSIGNABLE`, with the refused paths, REQ-LOADOUT-010; `LOADOUT_TARGET_OCCUPIED` and
+  `LOADOUT_NOTE_HAS_SLOT`, `409` with the paths concerned, REQ-LOADOUT-018) and
   `patchchange.api.PatchChangeProblemCode` (`HOME_LOCATION_REQUIRED`, REQ-PATCH-020;
   `RELOCATION_PENDING`, REQ-PATCH-023; `HOME_LOCATION_NOT_ASKED`, `HOME_LOCATION_ALREADY_CHOSEN`,
   `HOME_LOCATION_NOT_OFFERED`, REQ-PATCH-052; `HOME_LOCATION_PHASE_CHANGED`, REQ-PATCH-062). Names
-  and wire values did not change when they left `CoreProblemCode`; the registry holds 103 codes
-  across the fifteen enums. Two are
+  and wire values did not change when they left `CoreProblemCode`; the registry holds 128 codes
+  across the seventeen enums. Two are
   **reserved**, registered but not emitted: `BANK_HOLDER_OVERDRAFT` (ADR-0039) and
   `BANK_CARTEL_APPROVAL_REQUIRED` (ADR-0109). `APP_UPDATE_REQUIRED` left the registry with the app
   floor (REQ-API-020, superseded). Every producer references the enum; no code is a literal any
@@ -516,14 +533,14 @@ own.
 - **One tag per domain.** `OpenApiDomainConfig.domainTagCustomizer` (an `OperationCustomizer`)
   replaces every operation's tags with exactly one, its controller's domain, and mirrors it as
   `x-domain`; the document's `tags` list holds those domains and nothing else, and springdoc's
-  class-name tags are off (`springdoc.auto-tag-classes: false`). The domains are 24 (`admin-system`,
+  class-name tags are off (`springdoc.auto-tag-classes: false`). The domains are 26 (`admin-system`,
   `audit`, `bank`, `blueprint`, `catalogue`, `dashboard`, `exchange`, `hangar`, `identity`,
-  `inventory`, `joborder`, `leadership`, `materialexchange`, `mission`, `navigation`,
+  `inventory`, `joborder`, `leadership`, `loadout`, `materialexchange`, `mission`, `navigation`,
   `notification`, `operation`, `orgunit`, `patchchange`, `personalinventory`, `purchasing`,
-  `refinery`, `reputation`, `supply`). The controller-to-domain table is explicit in main
+  `refinery`, `reputation`, `sharing`, `supply`). The controller-to-domain table is explicit in main
   code, `platform/internal/ApiDomains`: the backend domain map of plan guard G-09
   (`backend/src/test/resources/architecture/domain-map.txt`, REQ-MOD-001) lives in test scope, where
-  the running application cannot read it, and these 22 domains are not the map's 28 modules.
+  the running application cannot read it, and these 26 domains are not the map's 32 modules.
   `ApiDomainsMatchTheDomainMapTest` therefore holds the table to the map: a controller's tag is its
   module, or the API domain a reviewed entry names — two module renames (the `privacy` module's
   endpoints are tagged `identity`, the `admin` module's `admin-system`) and eight controllers the
@@ -1996,6 +2013,7 @@ by the material detail projection.
 `GET /api/v1/ship-types/{id}/loadout` and `GET /api/v1/ship-types/{id}/loadout/fitting-items`,
 for `ADMIN`, `LOGISTICIAN` and `KRT_MEMBER`, return a ship type's shown loadout ports with the
 `path` that names each port, and the items one port takes by the fit rule with their verdict and
-reasons (REQ-P4K-103). The port is a query parameter, `path`, because it holds `/`. The verdicts
+reasons (REQ-P4K-103). The port is a query parameter, `path`, because it holds `/`; the optional
+`mountedItemId` names the item mounted at the port above it. The verdicts
 are computed per request, so the fitting items are sorted and paged in memory through the kernel's
 `ListPages` with the default page ceiling (REQ-API-005). Both are in the `catalogue` domain.

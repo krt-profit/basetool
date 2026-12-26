@@ -729,6 +729,7 @@ class ItemReconciliationIntegrationTest {
             "game_item_signature.game_item_id",
             "game_item_flight_controller.game_item_id",
             "game_item_pilot_control.game_item_id",
+            "game_item_unstated_draw.game_item_id",
             "game_item_tags.game_item_id",
             "game_item_port.game_item_id",
             "game_item_loadout_digest.game_item_id",
@@ -749,6 +750,8 @@ class ItemReconciliationIntegrationTest {
             "game_item_redirect.canonical_id",
             "ship_type_loadout_port.game_item_id",
             "ship_type_paint.game_item_id",
+            "ship_loadout.paint_item_id",
+            "ship_loadout_entry.item_id",
             "shop_item.game_item_id",
             "reputation_perk.reward_item_id");
   }

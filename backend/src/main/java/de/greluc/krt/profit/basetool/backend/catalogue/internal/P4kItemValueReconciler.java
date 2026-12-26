@@ -38,7 +38,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /**
  * Keeps one table of {@link P4kItemLoadoutValues} in step with the catalogue (REQ-P4K-119): one row
  * per item whose component states a value, written while the catalogue lists the component of every
- * item. An unreadable field is reported and keeps the stored row.
+ * item. An unreadable field is reported and keeps the stored row; an item without one gets its
+ * first only in a table that says so.
  *
  * @param <R> the row type
  * @param <V> the values a row holds
@@ -55,6 +56,9 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   /** Creates a row. */
   private final RowFactory<R, V> rows;
 
+  /** Whether an item without a row stores values with an unreadable field. */
+  private final boolean storesUnreadFirst;
+
   /**
    * Binds the reconciler to its table.
    *
@@ -65,6 +69,8 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
    *     under
    * @param values reads the table's values from an item's; {@code null} without the component
    * @param rows creates a row
+   * @param storesUnreadFirst whether an item without a row stores values with an unreadable field,
+   *     which then tell what is not known of it
    */
   P4kItemValueReconciler(
       @NotNull Class<R> entity,
@@ -72,11 +78,13 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
       @NotNull EntityManager entityManager,
       @NotNull String dataset,
       @NotNull Function<P4kItemLoadoutValues, @Nullable P4kComponentValue<V>> values,
-      @NotNull RowFactory<R, V> rows) {
+      @NotNull RowFactory<R, V> rows,
+      boolean storesUnreadFirst) {
     super(entity, repository, entityManager, dataset);
     this.repository = repository;
     this.values = values;
     this.rows = rows;
+    this.storesUnreadFirst = storesUnreadFirst;
   }
 
   /**
@@ -122,10 +130,12 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   P4kItemReading<P4kSourced<V>> read(@NotNull P4kItemDto item) {
     P4kComponentValue<V> read = values.apply(item.loadoutValues());
     if (read != null && read.keepsStored()) {
+      V first = storesUnreadFirst ? read.value() : null;
       return new P4kItemReading.Unknown<>(
           read.unreadable().stream()
               .map(path -> getDataset() + '.' + path)
-              .collect(toUnmodifiableSet()));
+              .collect(toUnmodifiableSet()),
+          first == null ? null : new P4kSourced<>(first, read.origin()));
     }
     return read == null || read.value() == null
         ? new P4kItemReading.None<>()

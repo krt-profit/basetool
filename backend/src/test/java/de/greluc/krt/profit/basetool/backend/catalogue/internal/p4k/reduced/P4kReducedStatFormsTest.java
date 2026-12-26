@@ -63,6 +63,10 @@ class P4kReducedStatFormsTest {
         Paths.WEAPON_ACTIONS
             + "|{`actionNodes`:[{`kind`:{`value`:{`sequenceEntries`:[`next`]}}}]}"
             + "|weaponActions.actionNodes.kind.value.sequenceEntries",
+        Paths.WEAPON_ACTIONS
+            + "|{`actionNodes`:[{`kind`:{`value`:{`sequenceEntries`:["
+            + "{`actionSourceValueOrdinal`:15}]}}}]}"
+            + "|weaponActions.actionNodes.kind.value.sequenceEntries.actionSourceValueOrdinal",
         Paths.COMBAT_BASES
             + "|{`ammunitionRecordIndex`:9223372036854775808}"
             + "|weaponCombatBases.ammunitionRecordIndex",

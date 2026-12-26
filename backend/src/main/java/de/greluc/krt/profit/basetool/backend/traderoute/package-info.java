@@ -15,12 +15,14 @@
       "inventory::api",
       "kernel",
       "livesync::api",
+      "loadout::api",
       "mission::api",
       "notification::api",
       "orgunit::api",
       "platform::api",
       "reputation::api",
       "scope::api",
+      "sharing::api",
       "starmap::api",
       "travel::api"
     })

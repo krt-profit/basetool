@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,7 +47,10 @@ import org.springframework.stereotype.Repository;
 /** Spring Data repository for Ship. */
 @Repository
 public interface ShipRepository
-    extends JpaRepository<Ship, UUID>, ShipRepositoryAssignmentLockFragment {
+    extends JpaRepository<Ship, UUID>,
+        ShipRepositoryAssignmentLockFragment,
+        HeldShipQueries,
+        OwnedShipLocks {
 
   /** The JPQL constructor of a {@link ShipTypeCounts} row. */
   String SHIP_TYPE_COUNTS =
@@ -162,15 +166,15 @@ public interface ShipRepository
   List<Ship> lockAllOwnedByOrderById(@Param("owner") UUID owner);
 
   /**
-   * Locks every ship of a ship type in ascending id order, so a ship-type merge can move them onto
-   * the ship type that stays (REQ-DATA-042).
+   * Locks every ship of the given ship types in ascending id order across the types, for a
+   * catalogue trigger that changes the ships of several types (REQ-DATA-042, REQ-HANGAR-006).
    *
-   * @param shipTypeId the ship type being merged away
-   * @return its ships, locked for this transaction, ordered by id
+   * @param shipTypeIds the ship types
+   * @return their ships, locked for this transaction, ordered by id
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT s FROM Ship s WHERE s.shipType.id = :shipTypeId ORDER BY s.id")
-  List<Ship> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+  @Query("SELECT s FROM Ship s WHERE s.shipType.id IN :shipTypeIds ORDER BY s.id")
+  List<Ship> lockAllByShipTypeIds(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
   /**
    * Lists every ship of a ship type without locking it, for the owners a change of the type's
@@ -210,6 +214,15 @@ public interface ShipRepository
    */
   @Query("SELECT COUNT(DISTINCT s.owner.id) FROM Ship s WHERE " + PATCH_WIPEABLE)
   long countPatchWipeableOwners(@Param("cutoff") Instant cutoff);
+
+  /**
+   * Lists the ships a patch wipe with the given live time removes, without locking them.
+   *
+   * @param cutoff the patch's live time
+   * @return the ship ids
+   */
+  @Query("SELECT s.id FROM Ship s WHERE " + PATCH_WIPEABLE)
+  Set<UUID> findPatchWipeableIds(@Param("cutoff") Instant cutoff);
 
   /**
    * Lists the members who own a ship a patch wipe with the given live time removes, without locking
@@ -354,16 +367,6 @@ public interface ShipRepository
       @Param("owner") UUID owner, @Param("locationId") @Nullable UUID locationId);
 
   /**
-   * Flips the {@code fitted} flag back to {@code false} on every ship; used by the fleet-import
-   * flow as the first step before re-applying the freshly imported fitted set. {@code
-   * clearAutomatically = true} flushes the persistence context so subsequent saves in the same
-   * transaction do not collide with stale {@code @Version} state.
-   */
-  @Modifying(clearAutomatically = true)
-  @Query("UPDATE Ship s SET s.fitted = false")
-  void resetAllFitted();
-
-  /**
    * Sets a ship's owning org unit and bumps its unit counter in one conditional statement, leaving
    * the row {@code @Version} untouched (ADR-0258). Zero rows means the counter moved on, a
    * conflict.
@@ -384,9 +387,9 @@ public interface ShipRepository
       @Param("expectedVersion") long expectedVersion);
 
   /**
-   * OrgUnit-scoped variant of {@link #resetAllFitted()}: clears the {@code fitted} flag only on
-   * ships within the caller's scope triple, leaving out the ships the relocation lock keeps from
-   * the caller (REQ-PATCH-023).
+   * Clears the {@code fitted} flag on the ships within the caller's scope triple, leaving out the
+   * ships the relocation lock keeps from the caller (REQ-PATCH-023). It takes the ships in no
+   * order; the caller locks them first through {@link #lockFittedScoped}.
    *
    * @param isAdminAllScope {@code true} iff the caller is admin without an active selection
    * @param activeOrgUnitId pinned OrgUnit id, or {@code null}

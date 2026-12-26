@@ -42,6 +42,7 @@ const OPTION_NAMES = [
     'currencyWipe',
     'homeLocationPrompt',
     'resetReputation',
+    'resetActiveLoadouts',
 ];
 
 /**

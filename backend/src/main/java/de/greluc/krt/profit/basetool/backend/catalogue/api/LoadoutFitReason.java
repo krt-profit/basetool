@@ -30,6 +30,12 @@ public enum LoadoutFitReason {
   /** The game marks the port {@code uneditable}, so it keeps its factory occupant. */
   FIXED_PORT(LoadoutFitVerdict.DOES_NOT_FIT),
 
+  /** The game hides the port, and it takes none of the equipment shown nevertheless. */
+  HIDDEN_PORT(LoadoutFitVerdict.DOES_NOT_FIT),
+
+  /** Several ports share the port's path, so a loadout cannot name it. */
+  PATH_SHARED(LoadoutFitVerdict.DOES_NOT_FIT),
+
   /** The port takes none of the item's type and subtype, or no item type at all. */
   TYPE_MISMATCH(LoadoutFitVerdict.DOES_NOT_FIT),
 

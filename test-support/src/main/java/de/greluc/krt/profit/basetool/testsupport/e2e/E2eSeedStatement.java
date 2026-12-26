@@ -80,6 +80,11 @@ public enum E2eSeedStatement {
       "INSERT INTO game_item (id, name, kind, wiki_type, wiki_sub_type)"
           + " VALUES (?, ?, 'GENERIC', ?, ?) ON CONFLICT DO NOTHING"),
 
+  /** Inserts a ship part of the game files; binds its id, its name, its type and its subtype. */
+  GAME_FILE_PART(
+      "INSERT INTO game_item (id, name, kind, p4k_uuid, p4k_type, p4k_sub_type)"
+          + " VALUES (?, ?, 'VEHICLE_ITEM', gen_random_uuid(), ?, ?)"),
+
   /**
    * Makes a game item a ship component; binds the SC Wiki type, the size, the grade and the item's
    * id.
@@ -95,6 +100,45 @@ public enum E2eSeedStatement {
   LISTED_SHIP_TYPE(
       "INSERT INTO ship_type (id, version, created_at, updated_at, name, hidden,"
           + " p4k_uuid) VALUES (?, 0, now(), now(), ?, false, ?)"),
+
+  /**
+   * Inserts a top-level port of a ship type's default loadout; binds its id, the ship type's id,
+   * its position, its name, its port type and the id of the item of the game files it holds.
+   */
+  SHIP_LOADOUT_PORT(
+      "INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, types, flags,"
+          + " port_tags, required_tags, item_guid, game_item_id)"
+          + " SELECT ?, ?, ?, ?, ARRAY[?], '{}', '{}', '{}', part.p4k_uuid, part.id"
+          + " FROM game_item part WHERE part.id = ?"),
+
+  /**
+   * Inserts a port below another port of a ship type's default loadout; binds its id, its name, its
+   * port type, the id of the item of the game files it holds and the id of the port above.
+   */
+  NESTED_SHIP_LOADOUT_PORT(
+      "INSERT INTO ship_type_loadout_port (id, ship_type_id, parent_id, position, name, types,"
+          + " flags, port_tags, required_tags, item_guid, game_item_id)"
+          + " SELECT ?, above.ship_type_id, above.id, 0, ?, ARRAY[?], '{}', '{}', '{}',"
+          + " part.p4k_uuid, part.id FROM game_item part, ship_type_loadout_port above"
+          + " WHERE part.id = ? AND above.id = ?"),
+
+  /**
+   * Inserts a blueprint of the game files; binds its id, its P4K GUID, the id of the item it
+   * outputs and its name.
+   */
+  GAME_FILE_BLUEPRINT(
+      "INSERT INTO blueprint (id, p4k_uuid, output_item_id, output_name) VALUES (?, ?, ?, ?)"),
+
+  /**
+   * Inserts the one recipe position of a blueprint that takes a quality; binds its id and the
+   * blueprint's id.
+   */
+  RECIPE_QUALITY(
+      "INSERT INTO blueprint_requirement_modifier (id, blueprint_id, order_index, property_key,"
+          + " value_kind, quality_min, quality_max, modifier_at_min_quality,"
+          + " modifier_at_max_quality, recipe_tier_index, recipe_root, recipe_option_path)"
+          + " VALUES (?, ?, 0, 'weapon_damage', 'MULTIPLIER', 0, 1000, 0.8, 1.2, 0, 'MANDATORY',"
+          + " '{0}')"),
 
   /** Takes a ship type out of the game files by clearing its P4K GUID; binds its id. */
   SHIP_TYPE_OUT_OF_GAME_FILES("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?"),

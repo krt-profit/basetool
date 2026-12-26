@@ -1,6 +1,6 @@
 # ADR-0492 — Erkul is linked and never read
 
-- **Status:** Accepted (specified, not implemented)
+- **Status:** Accepted (in progress)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`hangar-loadouts.md`](../specs/hangar-loadouts.md) (REQ-LOADOUT-012) ·

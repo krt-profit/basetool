@@ -35,7 +35,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param minSize the smallest item size it takes, or {@code null}
  * @param maxSize the largest item size it takes, or {@code null}
  * @param types the item types it takes, each {@code Type} or {@code Type.SubType}
- * @param fixed whether the game marks the port {@code uneditable}
+ * @param fixed whether the game keeps a player from swapping its item
+ * @param pathShared whether another port has the same path, so the port keeps its factory occupant
  * @param portTags the tags it offers, which an item's required tags must be among
  * @param requiredTags the tags an item must carry
  * @param occupant the item it holds from the factory, or {@code null} when it holds none
@@ -50,6 +51,7 @@ public record ShipLoadoutPortDto(
     @Nullable Integer maxSize,
     @NotNull @Unmodifiable List<String> types,
     boolean fixed,
+    boolean pathShared,
     @NotNull @Unmodifiable List<String> portTags,
     @NotNull @Unmodifiable List<String> requiredTags,
     @Nullable ItemLoadoutOccupantDto occupant,
@@ -65,7 +67,8 @@ public record ShipLoadoutPortDto(
    * @param minSize the smallest item size it takes
    * @param maxSize the largest item size it takes
    * @param types the item types it takes
-   * @param fixed whether the game marks the port {@code uneditable}
+   * @param fixed whether the game keeps a player from swapping its item
+   * @param pathShared whether another port has the same path
    * @param portTags the tags it offers
    * @param requiredTags the tags an item must carry
    * @param occupant the item it holds from the factory

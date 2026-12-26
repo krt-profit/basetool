@@ -45,10 +45,10 @@ import tools.jackson.databind.node.ObjectNode;
  * An item with a row in every dataset its item lists, stats, facts and resource values are built
  * from, for exports that cannot read one of its cells.
  *
- * <p>Its weapon has five fire modes: a rapid one, a charged one, a conditional one with two rows of
- * the primary ammunition and one of the secondary, one without a combat base, a beam and three
- * tools. So its list holds a repeated key at its entries 2 and 3. Besides, it owns a copy of the
- * fixture's row in each of {@link #OWNED}, which no real item does all at once.
+ * <p>Its weapon has a rapid fire mode, a charged one, a conditional one with two rows of the
+ * primary ammunition and one of the secondary, one without a combat base, a beam, three tools and a
+ * sequence of one step. So its list holds a repeated key at its entries 2 and 3. Besides, it owns a
+ * copy of the fixture's row in each of {@link #OWNED}, which no real item does all at once.
  */
 final class P4kCellSpecimen {
 
@@ -225,7 +225,8 @@ final class P4kCellSpecimen {
     add(BASES, base(5, "11", null, "beam", null));
     add(BASES, base(6, "12", null, "beam", null));
     add(BASES, base(7, "13", null, "beam", null));
-    for (String action : List.of("0", "3", "5", "7")) {
+    add(BASES, base(9, "15", 1, "nominalBullet", object(bullet(240, 1, 13))));
+    for (String action : List.of("0", "3", "5", "7", "15")) {
       add(SELECTIONS, selection(action, "primary", 1));
     }
     add(SELECTIONS, selection("6", "secondary", 2));
@@ -442,7 +443,8 @@ final class P4kCellSpecimen {
 
   /**
    * Builds a resource component that is online and travels: the fixture cooler's online state,
-   * generating coolant, and a copy of it that generates power.
+   * generating coolant, and a copy of it that generates power. Online it also draws coolant in a
+   * unit no amount of coolant is read in.
    *
    * @param fixture the fixture
    * @return the row
@@ -461,7 +463,18 @@ final class P4kCellSpecimen {
                     .replace("\"Power\"", "\"QuantumFuel\"")
                     .replace("\"Coolant\"", "\"Power\""));
     ((ArrayNode) row.at("/states/value")).add(travelling);
+    ((ArrayNode) online.at("/value/deltas/value")).add(json(coolantDraw()));
     return row;
+  }
+
+  @NotNull
+  private static String coolantDraw() {
+    String amount = object("kind", quoted("centiResourceUnit"), "centiResourceUnits", cell("1"));
+    return object(
+        "kind",
+        quoted("consumption"),
+        "consumption",
+        cell(object("resource", text("Coolant"), "resourceAmountPerSecond", cell(amount))));
   }
 
   @NotNull
@@ -480,7 +493,7 @@ final class P4kCellSpecimen {
     return component(
         "fireActions",
         cell(
-            Stream.of(0, 1, 4, 8, 9, 11, 12, 13, 10)
+            Stream.of(0, 1, 4, 8, 9, 11, 12, 13, 10, 14)
                 .map(index -> cell(index.toString()))
                 .collect(Collectors.joining(",", "[", "]"))),
         "aimAction",
@@ -516,7 +529,26 @@ final class P4kCellSpecimen {
                     "materialEfficiency",
                     number(0.7))),
             node("12", "healingBeam", object("mSCUPerSec", number(3))),
-            node("13", "gatheringBeam", object("collectionRate", number(1.1)))));
+            node("13", "gatheringBeam", object("collectionRate", number(1.1))),
+            node("14", "sequence", sequence()),
+            node("15", "rapid", object(rate, cell("240")))));
+  }
+
+  @NotNull
+  private static String sequence() {
+    String step =
+        object(
+            "weaponAction",
+            cell("15"),
+            "actionSourceValueOrdinal",
+            text("15"),
+            "delay",
+            number(0.25),
+            "unit",
+            text("Seconds"),
+            "repetitions",
+            cell("2"));
+    return object("mode", text("Looping"), "sequenceEntries", array(step));
   }
 
   @NotNull

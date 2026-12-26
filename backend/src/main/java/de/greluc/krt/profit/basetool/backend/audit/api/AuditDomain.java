@@ -114,5 +114,12 @@ public enum AuditDomain {
    * standing. The subject is the standing row labelled by faction and scope; the target user is the
    * member and the details carry catalogue row ids only.
    */
-  REPUTATION
+  REPUTATION,
+
+  /**
+   * Loadouts of hangar ships (Loadouts, REQ-LOADOUT-045): a member's own loadouts. The subject is
+   * the loadout labelled by its ship type, the target user is its owner; the details never carry
+   * its name, its Erkul link or a part.
+   */
+  LOADOUT
 }

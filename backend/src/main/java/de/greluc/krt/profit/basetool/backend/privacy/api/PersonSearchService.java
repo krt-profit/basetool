@@ -83,6 +83,7 @@ public class PersonSearchService {
 
   private final AuditRecorder auditRecorder;
   private final PersonMentionRegistry mentionRegistry;
+  private final WithheldMentions withheldMentions;
 
   private final EntityManager entityManager;
 
@@ -138,7 +139,8 @@ public class PersonSearchService {
               (String) cells[2],
               cells[3] == null ? null : String.valueOf(cells[3]),
               (String) cells[4],
-              (String) cells[5]));
+              (String) cells[5],
+              null));
     }
     log.info(
         "Person search returned {} hit(s) across {} column(s){}{}",
@@ -146,7 +148,7 @@ public class PersonSearchService {
         mentionRegistry.targets().size(),
         truncated ? " (truncated)" : "",
         capped.isEmpty() ? "" : " (" + capped.size() + " column(s) capped)");
-    return new PersonSearchResult(hits, truncated, List.copyOf(capped));
+    return new PersonSearchResult(withheldMentions.named(hits), truncated, List.copyOf(capped));
   }
 
   /**
@@ -195,15 +197,8 @@ public class PersonSearchService {
           .append("CAST(")
           .append(t.idColumn())
           .append(" AS text) AS row_id, ")
-          .append("substring(")
-          .append(t.column())
-          .append(", greatest(1, position(lower(:term_plain) in lower(")
-          .append(t.column())
-          .append(")) - ")
-          .append(SNIPPET_CONTEXT)
-          .append("), ")
-          .append(SNIPPET_LENGTH)
-          .append(") AS snippet, ")
+          .append(snippet(t))
+          .append(" AS snippet, ")
           .append(t.linkKind() == null ? "CAST(NULL AS text)" : quote(t.linkKind().name()))
           .append(" AS link_kind")
           .append(" FROM ")
@@ -219,6 +214,20 @@ public class PersonSearchService {
     }
     sql.append(" ORDER BY area, src_table, src_column, row_id");
     return sql.toString();
+  }
+
+  /**
+   * Builds the expression for the text a hit shows.
+   *
+   * @param target the searched column
+   * @return the window around the match, or a null when the text is withheld
+   */
+  private static @NotNull String snippet(@NotNull Target target) {
+    if (target.textWithheld()) {
+      return "CAST(NULL AS text)";
+    }
+    return "substring(%1$s, greatest(1, position(lower(:term_plain) in lower(%1$s)) - %2$d), %3$d)"
+        .formatted(target.column(), SNIPPET_CONTEXT, SNIPPET_LENGTH);
   }
 
   /**

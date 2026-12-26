@@ -188,6 +188,22 @@ class LiveSyncSectionMapParityTest {
   }
 
   @Test
+  void loadoutSeamMaps_matchTheShareAndAdminWhitelists() throws IOException {
+    assertThat(seamMapKeys("/static/js/loadout/shared-loadout.js", "sections"))
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.LOADOUT_SHARE.allowedSections());
+    assertThat(seamMapKeys("/static/js/loadout/admin-loadout-reports.js", "sections"))
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.LOADOUT_ADMIN.allowedSections());
+  }
+
+  @Test
+  void loadoutSeamMap_matchesTheOwnLoadoutTopicWhitelist() throws IOException {
+    Set<String> jsKeys = seamMapKeys("/static/js/loadout/ship-loadouts.js", "sections");
+    assertThat(jsKeys)
+        .as("sections keys in ship-loadouts.js vs LiveSyncTopicClass.LOADOUTS_OWN whitelist")
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.LOADOUTS_OWN.allowedSections());
+  }
+
+  @Test
   void unitReputationSeamMap_matchesTheUnitReputationTopicWhitelist() throws IOException {
     Set<String> jsKeys = seamMapKeys("/static/js/reputation/reputation-unit.js", "sections");
     assertThat(jsKeys)

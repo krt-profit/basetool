@@ -122,7 +122,8 @@ function create(config) {
 
     /**
      * Re-renders one or more sections in place and broadcasts the change once. Sections that share a
-     * container and fragment are fetched once.
+     * container and fragment are fetched once. A peer's change that waits behind the pill is dropped
+     * for every section this shows anew.
      *
      * @param {string | string[]} sectionKeys the sections to re-render
      * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` suppresses the peer broadcast
@@ -133,6 +134,7 @@ function create(config) {
         if (!opts || opts.broadcast !== false) {
             broadcast(list);
         }
+        const finish = receiver?.beginRefresh();
         /** @type {Map<string, Promise<boolean>>} */
         const swapped = new Map();
         return Promise.all(
@@ -159,7 +161,10 @@ function create(config) {
                 swapped.set(swapKey, swap);
                 return swap;
             }),
-        );
+        ).then((shown) => {
+            finish?.(list.filter((_, index) => shown[index]));
+            return shown;
+        });
     }
 
     /**
@@ -176,8 +181,8 @@ function create(config) {
      * routing and the post-write re-render.
      *
      * @template {KrtWriteOpts | KrtSubmitFormOpts} T
-     * @param {T} opts the write options; `onConflict` runs instead of `onError` on a 409 and
-     *     replaces the conflict confirm unless it returns false; `propagateVersion` writes the
+     * @param {T} opts the write options; `onConflict` runs instead of `onError` on a 409, is
+     *     awaited and replaces the conflict confirm unless it returns false; `propagateVersion` writes the
      *     response version to every `[data-version]` of the section, `refresh` re-renders and
      *     broadcasts those sections after a 2xx and before `onSuccess`
      * @returns {T} the options for the transport
@@ -227,12 +232,12 @@ function create(config) {
                  * @param {number} status the HTTP status
                  * @param {any} body the parsed body
                  * @param {Response} response the response
-                 * @returns {unknown} truthy when the failure was handled
+                 * @returns {Promise<unknown>} truthy when the failure was handled
                  */
-                onError(status, body, response) {
+                async onError(status, body, response) {
                     if (status === 409) {
                         return typeof onConflict === 'function'
-                            ? onConflict(body, response) !== false
+                            ? (await onConflict(body, response)) !== false
                             : false;
                     }
                     return typeof userError === 'function'

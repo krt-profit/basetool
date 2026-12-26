@@ -54,6 +54,7 @@ class UserReassignmentOrderTest {
    */
   private static final List<String> EXPECTED =
       List.of(
+          "1:SharingAccountLocks||",
           "10:InventoryUserReassignment|inventory_item.user_id|member_sale_value_setting.user_id",
           "20:HangarUserReassignment|ship.owner_id,hangar_loaner_hidden.owner_id[ship_type_id]|",
           "30:RefineryUserReassignment|refinery_order.owner_id|",
@@ -128,6 +129,11 @@ class UserReassignmentOrderTest {
           "210:NavigationUserReassignment|navigation_preferences.user_id|",
           "220:PatchChangeUserReassignment||patch_change_relocation.user_id,"
               + "patch_change.triggered_by,patch_change.phase_ended_by",
+          "230:SharingUserReassignment|share_code.owner_id|",
+          "240:LoadoutUserReassignment|loadout_share_report.owner_id,"
+              + "loadout_share_report.reporter_id[loadout_id+closed_at],"
+              + "loadout_value_report.reporter_id|",
+          "250:SharingBanUserReassignment|sharing_ban.user_id|",
           "270:CatalogueUserReassignment||p4k_import_job.created_by,p4k_import_run.created_by,"
               + "p4k_correction.created_by,p4k_correction.lifted_by,"
               + "p4k_correction_reason_history.replaced_by,p4k_review_case.resolved_by,"
@@ -157,7 +163,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(110);
+    assertThat(all).doesNotHaveDuplicates().hasSize(115);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

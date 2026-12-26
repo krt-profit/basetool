@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintProducts;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ProductKeys;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintFormerNameRow;
@@ -31,13 +33,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMiningLaserDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintProductRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaserRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -82,8 +80,7 @@ public class BlueprintProductService implements BlueprintProducts {
   private final PersonalBlueprintRepository personalBlueprintRepository;
   private final ProductKeys productKeys;
   private final BlueprintMapper blueprintMapper;
-  private final GameItemStatRepository gameItemStatRepository;
-  private final GameItemWeaponModeRepository gameItemWeaponModeRepository;
+  private final CraftedItemValueService craftedItemValues;
   private final GameItemMiningLaserRepository gameItemMiningLaserRepository;
   private final GameItemRepository gameItemRepository;
 
@@ -233,12 +230,7 @@ public class BlueprintProductService implements BlueprintProducts {
   public Optional<RecipeQualityResponse> resolveRecipeQuality(
       @Nullable String productKey, @NotNull RecipeQualityRequest request) {
     return representative(productKey)
-        .map(found ->
-            RecipeQualities.of(
-                found.recipe(),
-                baseStats(found.recipe().getOutputItem()),
-                weaponModes(found.recipe().getOutputItem()),
-                request));
+        .map(found -> craftedItemValues.valuesOf(found.recipe(), request));
   }
 
   /**
@@ -304,45 +296,12 @@ public class BlueprintProductService implements BlueprintProducts {
         blueprintMapper.toGroupDtos(recipe.getRequirementGroups()),
         blueprintMapper.toModifierDtos(recipe.getRecipeModifiers()),
         blueprintMapper.toIngredientDtos(recipe.getIngredients()),
-        baseStats(recipe.getOutputItem()),
-        weaponModes(recipe.getOutputItem()),
+        craftedItemValues.baseStats(recipe.getOutputItem()),
+        craftedItemValues.weaponModes(recipe.getOutputItem()),
+        QualityAssumptions.ofFireRate(recipe.getOutputItem()),
         miningLaser(recipe.getOutputItem()),
         recipe.getWikiMetadata(),
         recipe.getRequiredGroupCount());
-  }
-
-  /**
-   * Reads the stored stat base values of a recipe's crafted item (REQ-INV-069).
-   *
-   * @param outputItem the crafted item, or {@code null} when the recipe names none
-   * @return the base values ordered by property key; empty when none is stored
-   */
-  @NotNull
-  private List<BlueprintStatBaseDto> baseStats(@Nullable GameItem outputItem) {
-    if (outputItem == null || outputItem.getId() == null) {
-      return List.of();
-    }
-    return gameItemStatRepository.findByGameItemId(outputItem.getId()).stream()
-        .map(BlueprintStatBaseDto::of)
-        .sorted(Comparator.comparing(BlueprintStatBaseDto::propertyKey))
-        .toList();
-  }
-
-  /**
-   * Reads the stored base values per fire mode and ammunition of a recipe's crafted weapon
-   * (REQ-P4K-030).
-   *
-   * @param outputItem the crafted item, or {@code null} when the recipe names none
-   * @return the entries in list order; empty when none is stored
-   */
-  @NotNull
-  private List<BlueprintWeaponModeDto> weaponModes(@Nullable GameItem outputItem) {
-    if (outputItem == null || outputItem.getId() == null) {
-      return List.of();
-    }
-    return gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(outputItem.getId()).stream()
-        .map(BlueprintWeaponModeDto::of)
-        .toList();
   }
 
   /**

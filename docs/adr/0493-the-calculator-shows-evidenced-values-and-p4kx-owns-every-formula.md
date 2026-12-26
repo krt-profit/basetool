@@ -1,6 +1,6 @@
 # ADR-0493 — The calculator shows evidenced values and p4kx owns every formula
 
-- **Status:** Accepted (specified, not implemented) · replaces decision 5 of
+- **Status:** Accepted (in progress) · replaces decision 5 of
   [ADR-0464](0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)

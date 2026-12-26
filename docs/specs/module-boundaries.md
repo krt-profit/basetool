@@ -24,7 +24,7 @@ The baseline freezes **module coupling only**. A security or structural rule is 
 assigns every top-level backend production type to exactly one module. It is line-oriented:
 
 - `base <package>` names the root package;
-- `module <name> <rank>` declares a module and its rank — 33 modules, among them the
+- `module <name> <rank>` declares a module and its rank — 35 modules, among them the
   transitional `privacy` (rank 13), which exists only until the GDPR classes are dissolved into
   identity-owned SPIs (plan §7.6);
 - `allow <from> <to>` permits one dependency between two modules of the same rank;
@@ -48,7 +48,7 @@ exists, a `package` rule assigns its tree (for example `audit`, `kernel`, `orgun
 
 - [x] The map parses: one `base`, every module declared once with a non-negative rank, every rule
       names a declared module, at most one `class` rule per class, every `name` pattern compiles.
-- [x] Every backend source type belongs to exactly one module, and each of the 33 modules owns at
+- [x] Every backend source type belongs to exactly one module, and each of the 35 modules owns at
       least one type. The [evidence appendix](../archive/modularisation/evidence.md#target-modules-and-ranks)
       records the initial classification.
 
@@ -114,7 +114,8 @@ rather than allowed. For example, a catalogue trigger that changes the status of
 changes in its transaction, and the hangar implements it (`HangarTypeStatusLiveSync`,
 `HangarConceptMarks`), so the edge points from `hangar` (rank 7) to `catalogue` (rank 2), as does
 the exchange's `ExchangeShipTypeStatusFeed` (rank 12); the mission units follow through the
-hangar's own `ShipLeavesMissionsObserver`, which the mission module (rank 9) implements. The
+hangar's own `ShipLeavesMissionsObserver`, which the mission module (rank 9) implements, and
+`ShipLoadoutObserver`, which the loadout module (rank 8) implements. The
 hangar reads the loaner matrix the same way down the ranks: through the narrow
 `catalogue.api.LoanerGrants` (the pairs the given ship types grant under the applied revision)
 and `catalogue.api.PossibleLoanerTypes` (every resolved pair, CCU Game's reading), which
@@ -126,17 +127,37 @@ the hangar implements both (`HangarCatalogueLoaners` and the unit overview's
 `HangarLoanerGrantsLiveSync`, `HangarLoanerPreview`, REQ-HANGAR-013, REQ-HANGAR-036,
 REQ-HANGAR-037).
 
-The module `loadout` (rank 8, specified and not built, ADR-0490) will depend on `hangar`, `blueprint`
-and `catalogue`; the hangar reports ship changes to it through an observer SPI (REQ-LOADOUT-025,
-REQ-LOADOUT-026). The pull request that creates it adds its row to the domain map.
+The module `loadout` (rank 8, ADR-0490) depends on `hangar`, `blueprint` and `catalogue` and on lower
+ranks. An applied P4K import calls `catalogue.api.CatalogueApplyObserver` (`@ObserverSpi`) before it
+writes and after its last write; `LoadoutImportObserver` compares the loadouts with it
+(REQ-LOADOUT-022). For the calculator it reads the values of the parts through
+`catalogue.api.LoadoutItemValuesReader` and the effect of a crafted part's qualities through
+`blueprint.api.CraftedItemValues` (REQ-LCALC-003). It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
+member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship
+changes through `hangar.api.ShipLoadoutObserver`, which `ShipLoadoutEffects` implements
+(REQ-LOADOUT-026). It lists the ships of a unit's overview through `hangar.api.UnitOverviewShips` and
+announces a changed loadout to the open overviews through `hangar.api.UnitOverviewLiveSync`, which the
+hangar implements (REQ-HANGAR-003, REQ-HANGAR-013).
+
+The module `mission` (rank 9) stores which loadout a ship's owner chose for a mission. `loadout` names no
+mission type: `mission` implements `loadout.api.ChosenLoadoutObserver`, `MissionCircleShips` and
+`MissionCircleLiveSync` and asks `loadout.api.LoadoutChoiceGuard` before it stores a choice. Higher
+modules read a mission's ships with their loadouts through `mission.api.MissionLoadoutReader`
+(REQ-LOADOUT-025, REQ-LOADOUT-033, REQ-MISSION-040).
+
+`loadout.api.ShipOutfitReader` answers for the drive and cargo of up to ten ships and has no reader
+yet; `LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` flies a stored ship with its
+active loadout without naming a loadout type (REQ-LOADOUT-044).
 
 The module `traderoute` (rank 10, REQ-TRADE-032) reads the ships of `hangar`, will read loadouts and
 missions, and is read by `exchange`, so its rank lies above the former and below the latter.
 
-The module `sharing` (rank 4, specified and not built, ADR-0494) owns share codes, their lookup and
-the sharing ban, and depends on `identity` and lower ranks. It knows a target by kind and id only:
-`loadout` and `traderoute` implement its interface that resolves a target and ends a member's shares
-(REQ-TRADE-088 to REQ-TRADE-090, REQ-LOADOUT-042).
+The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup, its budget and the
+sharing ban. It depends on `identity` and lower ranks and knows a target by kind and id
+only: a module whose targets members share implements `sharing.api.ShareKindOwner`, which says whether a
+target opens for a member and ends a member's shares (REQ-TRADE-088 to REQ-TRADE-090,
+REQ-LOADOUT-042). `loadout` implements it; `traderoute` will, and until then a
+route's code is unknown to every lookup.
 
 A violation is reported once per class edge, folded onto source types, as
 `<from-module> -> <to-module>: <FromClass> -> <ToClass>`. Simple names keep a reported edge stable
@@ -272,9 +293,9 @@ module that may depend on no declared module says so with `allowedDependencies =
 annotation's default is Spring Modulith's "everything allowed" sentinel, not an empty list.
 
 Declared on `main`: `admin`, `app`, `audit`, `bank`, `blueprint`, `catalogue`, `dashboard`,
-`exchange`, `hangar`, `identity`, `inventory`, `joborder`, `kernel`, `leadership`, `livesync`, `materialexchange`,
+`exchange`, `hangar`, `identity`, `inventory`, `joborder`, `kernel`, `leadership`, `livesync`, `loadout`, `materialexchange`,
 `mission`, `navigation`, `notification`, `operation`, `orgunit`, `patchchange`, `personalinventory`,
-`platform`, `privacy`, `purchasing`, `refinery`, `reputation`, `scope`, `starmap`, `supply`, `traderoute`, `travel` (floor 33). `mission` publishes `mission.api.MissionCommands`, its first
+`platform`, `privacy`, `purchasing`, `refinery`, `reputation`, `scope`, `sharing`, `starmap`, `supply`, `traderoute`, `travel` (floor 35). `mission` publishes `mission.api.MissionCommands`, its first
 command (`detachFromOperation`, plan §5.3). `bank.api` carries `BankAmounts` and `BankBookingRequestType`, which its
 events and its conflict exception expose, and the bank access policy (ADR-0352): `BankAccessPolicy`,
 `BankActor`, `BankActors` and the decision types `BankAccountAccess`, `BankAccountRight`,

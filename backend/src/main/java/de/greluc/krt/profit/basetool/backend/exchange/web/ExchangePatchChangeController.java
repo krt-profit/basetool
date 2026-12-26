@@ -96,12 +96,16 @@ public class ExchangePatchChangeController {
               + " member's relocation in this request. No open phase asking the member answers 409"
               + " HOME_LOCATION_NOT_ASKED, another open phase than the named one 409"
               + " HOME_LOCATION_PHASE_CHANGED, a second choice 409 HOME_LOCATION_ALREADY_CHOSEN, a"
-              + " location not on offer 400 HOME_LOCATION_NOT_OFFERED.")
+              + " location not on offer 400 HOME_LOCATION_NOT_OFFERED. While another change locks a"
+              + " ship of the member for longer than 1.5 seconds nothing moves and the answer is"
+              + " 409 HANGAR_LOANERS_BUSY, which a retry of the same request resolves.")
   @ApiResponse(responseCode = "200", description = "The chosen home location and what moved")
   @ApiResponse(responseCode = "400", description = "The location is not on offer")
   @ApiResponse(
       responseCode = "409",
-      description = "No open phase asks the member, another phase is open, or chosen")
+      description =
+          "No open phase asks the member, another phase is open, the member chose already, or"
+              + " another change locks the member's ships (HANGAR_LOANERS_BUSY)")
   public ResponseEntity<ExchangeHomeLocationChosenDto> chooseHomeLocation(
       @NotNull @Valid @RequestBody ExchangeHomeLocationChoiceRequest body,
       @NotNull Authentication authentication) {

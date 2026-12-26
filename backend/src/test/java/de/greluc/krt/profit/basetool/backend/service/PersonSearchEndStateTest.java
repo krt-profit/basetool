@@ -30,6 +30,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -133,6 +135,7 @@ class PersonSearchEndStateTest {
     VALID.put("p4k_correction.kind", "ITEM");
     VALID.put("p4k_correction.source", "SCMDB");
     VALID.put("p4k_scmdb_disable.kind", "ITEM");
+    VALID.put("ship_loadout.erkul_url", "https://erkul.games/" + TERM);
   }
 
   @Autowired private PersonSearchService personSearchService;
@@ -244,6 +247,7 @@ class PersonSearchEndStateTest {
       case "numeric", "double precision", "real" -> 1.0;
       case "boolean" -> Boolean.FALSE;
       case "timestamp with time zone", "timestamp without time zone" -> OffsetDateTime.now();
+      case "jsonb" -> new SqlParameterValue(Types.OTHER, "{}");
       default -> throw new IllegalStateException("No filler for the column type " + dataType);
     };
   }

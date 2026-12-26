@@ -40,6 +40,17 @@ public interface ShipDrives {
   List<ShipDrive> effectiveOf(@NotNull List<ShipDriveQuery> ships);
 
   /**
+   * Finds the drive some ships fly with when each has the loadout the caller read.
+   *
+   * @param ships the ships
+   * @return one answer per ship, in their order, the one {@link #effectiveOf} gives for a stored
+   *     ship whose active loadout says the same
+   */
+  @NotNull
+  @Unmodifiable
+  List<ShipDrive> flownWith(@NotNull List<EquippedShip> ships);
+
+  /**
    * Lists the drives a member can choose for a ship type.
    *
    * @param shipTypeId the ship type
