@@ -37,7 +37,8 @@ public interface ChosenLoadoutObserver {
   int MAX_MISSIONS = 100;
 
   /**
-   * Names the unfinished missions some loadouts are chosen for, with one query.
+   * Names the unfinished missions some loadouts are chosen for, with one query and inside the
+   * caller's transaction.
    *
    * @param loadoutIds the loadouts of one ship
    * @return one entry per loadout and mission, the earliest planned mission first, at most {@link

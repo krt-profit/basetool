@@ -43,7 +43,7 @@ public class MissionChosenLoadouts implements ChosenLoadoutObserver {
   private final MissionCircleRooms rooms;
 
   @Override
-  @Transactional(readOnly = true)
+  @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull List<LoadoutMissionDto> unfinishedMissions(@NotNull Collection<UUID> loadoutIds) {
     return List.copyOf(
         choices.findUnfinishedMissions(
