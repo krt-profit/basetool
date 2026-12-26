@@ -109,17 +109,18 @@ function notStarted({ reason, message }) {
 }
 
 /**
- * Flies the shown route.
+ * Flies the shown route, from the source it has at the press: another route may open until it can fly.
  *
  * @param {RouteView} view the result
  * @returns {Promise<boolean>} whether the flight runs
  */
 export async function fly(view) {
     view.renderStatus();
+    const { source } = view.work;
     const { route } = (await view.storable()) ?? {};
     const tell = (/** @type {string | null} */ text) =>
         text === null ? view.renderStatus() : view.showProblem(text);
-    return route ? flyRoute(route, view.work.source, tell) : false;
+    return route ? flyRoute(route, source, tell) : false;
 }
 
 /**
