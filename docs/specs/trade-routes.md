@@ -4880,7 +4880,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 - The map warns of a dangerous stop by the rating of today, on every route and flight and as the details of
   the place say it (REQ-TRADE-196). Until that rating is read, a stored route shows the danger the server
   sent with it, and a computed or shared one none, as the tab keeps it without combined ratings
-  (REQ-TRADE-125).
+  (REQ-TRADE-125). A member the server refuses the ratings of today sees none.
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route
   nicht gefunden". This holds for mission routes on the map too, although their API tells `403` from
   `404`: a link may come from anyone, and the map must not confirm that a mission exists.
@@ -4995,9 +4995,10 @@ backend's registry where the backend publishes, under the section-map parity of 
   danger report. A terminal the route tool does not know, such as one that only buys raw ore, shows no
   ratings and offers no report. The answer with the ratings lists the rated places and terminals, by
   the rule a report is checked with. Without an answer the details stand as they are.
-- The map holds the ratings once for all it shows. It reads them again with new data, after a report of the
-  member, on the return to the page and, while nobody answers, after a pause as in REQ-TRADE-156. While
-  neither a place nor a route shows them it reads none.
+- The map holds the ratings once for all it shows. It reads them again when a place or a route opens, with
+  new data, after a report of the member, on the return to the page and, while nobody answers, after a pause
+  as in REQ-TRADE-156. What it holds shows until the answer comes. While neither a place nor a route shows
+  them it reads none.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).
 

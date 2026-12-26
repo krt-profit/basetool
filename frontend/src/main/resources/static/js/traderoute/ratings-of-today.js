@@ -71,10 +71,12 @@ export class RatingsOfToday {
         /** The ratings, null before they are read and for a refused member. After a failure they stay. */
         this.current = /** @type {StopRatings | null} */ (null);
         this.refused = false;
+        /** Whether an answer stands behind that, even one that refused the member. */
+        this.isAnswered = false;
         /** The terminals each part of the map shows ratings of. */
         this.shown = /** @type {Map<object, string[]>} */ (new Map());
-        /** The terminals of the last read, null when another one is due. */
-        this.asked = /** @type {Set<string> | null} */ (null);
+        /** The terminals of the read under way, null while none is. */
+        this.reading = /** @type {Set<string> | null} */ (null);
         /** Counts the reads, so that an older answer cannot replace a newer one. */
         this.turn = 0;
         const visible = () => document.visibilityState !== 'hidden';
@@ -90,15 +92,16 @@ export class RatingsOfToday {
     }
 
     /**
-     * Begins to show ratings, or other ones than before, and reads those that are missing.
+     * Begins to show ratings, or other ones than before, and reads them, unless the read under way has them.
+     * What is held shows until then.
      *
      * @param {object} part the part of the map that shows them
      * @param {string[]} terminalIds the terminals whose availability it shows as well
      */
     show(part, terminalIds) {
         this.shown.set(part, terminalIds);
-        const { asked } = this;
-        if (asked === null || terminalIds.some((id) => !asked.has(id))) void this.read();
+        const { reading } = this;
+        if (reading === null || terminalIds.some((id) => !reading.has(id))) void this.read();
     }
 
     /**
@@ -117,8 +120,9 @@ export class RatingsOfToday {
             return;
         }
         this.turn += 1;
-        this.asked = null;
+        this.reading = null;
         this.current = null;
+        this.isAnswered = false;
     }
 
     /** Reads the ratings for all that shows them. */
@@ -126,15 +130,17 @@ export class RatingsOfToday {
         if (this.refused || this.shown.size === 0) return;
         this.turn += 1;
         const { turn } = this;
-        this.asked = new Set([...this.shown.values()].flat());
-        const answer = await answerWithin(ask([...this.asked]), null, this.timers);
+        const asked = new Set([...this.shown.values()].flat());
+        this.reading = asked;
+        const answer = await answerWithin(ask([...asked]), null, this.timers);
         if (turn !== this.turn) return;
+        this.reading = null;
         if (answer === null) {
-            this.asked = null;
             this.again.ask();
             return;
         }
         this.again.rest();
+        this.isAnswered = true;
         this.refused = answer === REFUSAL;
         this.current = answer === REFUSAL ? null : answer;
         this.map.render();
@@ -144,13 +150,14 @@ export class RatingsOfToday {
      * Rates the danger of the stops of a route, all the map says of the ratings along it.
      *
      * @param {Route} route the route
-     * @returns {Route} the route with the danger of today, or as it came before that is read
+     * @returns {Route} the route with the danger of today, none for a refused member, or as it came before
+     *     anybody answered
      */
     along(route) {
         const { current } = this;
-        if (current === null) return route;
+        if (!this.isAnswered) return route;
         const dangerAt = (/** @type {string | null | undefined} */ placeId) =>
-            (placeId && current.of(dangerOf(placeId))) || undefined;
+            (placeId && current?.of(dangerOf(placeId))) || undefined;
         return {
             ...route,
             stops: route.stops?.map((stop) => ({ ...stop, danger: dangerAt(stop.placeId) })),
