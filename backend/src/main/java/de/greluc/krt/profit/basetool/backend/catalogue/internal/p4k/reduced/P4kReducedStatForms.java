@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -31,8 +32,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The forms the values of the stat sources have that the import reads (REQ-P4K-003). A value of
- * another form cannot be used, like a cell the catalogue cannot read; a field its object lacks is
- * not looked for.
+ * another form cannot be used, like a cell the catalogue cannot read. A field a row lacks leaves
+ * its source untold; one an object in it lacks is not looked for.
  *
  * <p>A field path names the entries of a list by {@value #ENTRIES}: {@code states[].name}. The
  * parts a path leads through are objects and lists.
@@ -45,6 +46,9 @@ final class P4kReducedStatForms {
   /** The damage types of a damage object. */
   private static final List<String> CHANNELS =
       List.of("physical", "energy", "distortion", "thermal", "biochemical", "stun");
+
+  /** A text of digits. */
+  private static final Pattern DIGITS = Pattern.compile("\\d+");
 
   /** The path of the payload of a weapon's action node. */
   private static final String ACTION = "actionNodes[].kind.value.";
@@ -71,6 +75,9 @@ final class P4kReducedStatForms {
 
     /** A text. */
     TEXT,
+
+    /** The place of an entry as a text of digits. */
+    ORDINAL,
 
     /** A boolean. */
     FLAG,
@@ -101,6 +108,7 @@ final class P4kReducedStatForms {
         case OBJECT -> value.isObject();
         case LIST -> value.isArray();
         case TEXT -> value.isString();
+        case ORDINAL -> value.isString() && DIGITS.matcher(value.stringValue()).matches();
         case FLAG -> value.isBoolean();
         case NUMBER ->
             P4kReducedCells.number(value) != null || P4kReducedCells.isNonFiniteNumber(value);
@@ -117,6 +125,9 @@ final class P4kReducedStatForms {
 
     /** The form of the value itself, {@code null} until one is known. */
     @Nullable private Form form;
+
+    /** The words a text may be, {@code null} for any text. */
+    @Nullable private Set<String> words;
 
     /** The shapes of the fields of an object. */
     private final Map<String, Shape> fields = new HashMap<>();
@@ -137,6 +148,29 @@ final class P4kReducedStatForms {
         at(path).form = leaf;
       }
       return this;
+    }
+
+    /**
+     * Makes the values at some paths one of the words the Basetool knows.
+     *
+     * @param known the words
+     * @param paths the paths below this value
+     * @return this shape
+     */
+    @NotNull
+    private Shape withWords(@NotNull Set<String> known, @NotNull String... paths) {
+      for (String path : paths) {
+        Shape word = at(path);
+        word.form = Form.TEXT;
+        word.words = known;
+      }
+      return this;
+    }
+
+    /** Whether a stated value has the form and is a word the Basetool knows. */
+    private boolean fits(@NotNull JsonNode value) {
+      return (form == null || form.fits(value))
+          && (words == null || words.contains(value.stringValue()));
     }
 
     /**
@@ -190,6 +224,16 @@ final class P4kReducedStatForms {
     }
 
     /**
+     * Whether an object has every field of this shape, stated or not.
+     *
+     * @param object the object
+     * @return {@code false} when it lacks one
+     */
+    private boolean isWhole(@NotNull JsonNode object) {
+      return fields.keySet().stream().allMatch(object::has);
+    }
+
+    /**
      * Collects the values of another form. An entry whose cell states no value is an empty place of
      * its list, a plain {@code null} is no entry.
      *
@@ -203,7 +247,7 @@ final class P4kReducedStatForms {
       if (value.isMissingNode() || value.isNull()) {
         return;
       }
-      if (form != null && !form.fits(value)) {
+      if (!fits(value)) {
         if (found.stream().noneMatch(inner -> P4kReducedCells.isWithin(inner, path))) {
           found.add(path);
         }
@@ -226,8 +270,8 @@ final class P4kReducedStatForms {
 
   /**
    * Lists the values of a row the import cannot use: the cells the catalogue cannot read, the
-   * values of another form, the entries of a list that hold nothing and the links to an action node
-   * the row does not have.
+   * values of another form, the words nobody knows, the entries of a list that hold nothing, the
+   * links to an action node the row does not have and a combat model the Basetool does not know.
    *
    * @param dataset the row's dataset path
    * @param row the row
@@ -244,7 +288,22 @@ final class P4kReducedStatForms {
     if (Paths.WEAPON_ACTIONS.equals(dataset)) {
       found.addAll(P4kReducedWeaponActions.linksToNoNode(row));
     }
+    if (Paths.COMBAT_BASES.equals(dataset) && P4kReducedWeaponModes.isModelUnknown(row)) {
+      found.add(name + ".model.type");
+    }
     return found;
+  }
+
+  /**
+   * Whether a row has every field the import reads, so that a value it does not give is none.
+   *
+   * @param dataset the row's dataset path
+   * @param row the row
+   * @return {@code false} when it lacks one
+   */
+  static boolean isWhole(@NotNull String dataset, @NotNull JsonNode row) {
+    Shape shape = DATASETS.get(dataset);
+    return shape == null || shape.isWhole(row);
   }
 
   @NotNull
@@ -280,7 +339,9 @@ final class P4kReducedStatForms {
             .with(
                 Form.NUMBER, "aimAssist.distanceMinAssignment", "aimAssist.distanceMaxAssignment"));
     datasets.put(Paths.DURABILITY, new Shape().with(Form.NUMBER, "health"));
-    datasets.put(Paths.VEHICLE_ARMOR, new Shape().with(Form.TEXT, "damageMultiplier.kind"));
+    datasets.put(
+        Paths.VEHICLE_ARMOR,
+        new Shape().withWords(P4kReducedWords.DAMAGES, "damageMultiplier.kind"));
     P4kReducedItemFacts.numberPaths()
         .forEach((dataset, paths) ->
             datasets
@@ -304,14 +365,13 @@ final class P4kReducedStatForms {
             Form.INTEGER_OR_OBJECT,
             ACTION + "sequenceEntries[]",
             ACTION + "conditionalWeaponActions[]")
-        .with(Form.TEXT, "actionNodes[].sourceValueOrdinal", "actionNodes[].kind.type")
-        .with(
-            Form.TEXT,
-            ACTION + "hitType",
-            ACTION + "damagePerSecondUnit",
-            ACTION + "fullDamageRangeUnit",
-            ACTION + "zeroDamageRangeUnit")
+        .with(Form.ORDINAL, "actionNodes[].sourceValueOrdinal")
+        .withWords(P4kReducedWords.ACTIONS, "actionNodes[].kind.type")
+        .with(Form.TEXT, ACTION + "hitType")
+        .withWords(Set.of("damagePointsPerSecond"), ACTION + "damagePerSecondUnit")
+        .withWords(Set.of("metres"), ACTION + "fullDamageRangeUnit", ACTION + "zeroDamageRangeUnit")
         .withDamage(ACTION + "damagePerSecond")
+        .withWords(P4kReducedWords.BEAM_DAMAGES, ACTION + "damagePerSecond.type")
         .with(
             Form.NUMBER,
             ACTION + "damagePerSecond.value.damageTotal",
@@ -340,12 +400,12 @@ final class P4kReducedStatForms {
     return new Shape()
         .with(
             Form.TEXT,
-            "actionSourceValueOrdinal",
             "selection.type",
-            "selection.role",
             "selection.reason",
             "selection.defaultAttachments[].declaredContainer.type",
             "selection.unplacedAttachments[].reasons[]")
+        .with(Form.ORDINAL, "actionSourceValueOrdinal")
+        .withWords(P4kReducedWords.MAGAZINES, "selection.role")
         .with(
             Form.WHOLE,
             "selection.ammoRecordIndex",
@@ -358,8 +418,8 @@ final class P4kReducedStatForms {
     return new Shape()
         .with(Form.INTEGER, "modeIndex", "componentOrdinal")
         .with(Form.WHOLE, "ammunitionRecordIndex")
-        .with(
-            Form.TEXT, "actionSourceValueOrdinal", "model.type", BASE + "actionSourceValueOrdinal")
+        .with(Form.TEXT, "model.type")
+        .with(Form.ORDINAL, "actionSourceValueOrdinal", BASE + "actionSourceValueOrdinal")
         .with(Form.INTEGER, BASE + "projectilesPerDischarge", BASE + "shotCount")
         .with(
             Form.NUMBER,
@@ -393,16 +453,16 @@ final class P4kReducedStatForms {
   private static Shape resourceComponents() {
     Shape component =
         new Shape()
-            .with(
-                Form.TEXT,
-                "states[].name",
-                "states[].deltas[].kind",
+            .with(Form.TEXT, "states[].name")
+            .withWords(P4kReducedWords.DELTAS, "states[].deltas[].kind")
+            .withWords(
+                P4kReducedWords.RESOURCES,
                 "states[].deltas[].consumption.resource",
                 "states[].deltas[].generation.resource")
             .with(Form.NUMBER, "states[].deltas[].minimumConsumptionFraction");
     for (String flow : List.of("consumption", "generation")) {
       String amount = "states[].deltas[]." + flow + ".resourceAmountPerSecond.";
-      component.with(Form.TEXT, amount + "kind");
+      component.withWords(P4kReducedWords.AMOUNTS, amount + "kind");
       for (P4kReducedFlowUnit unit : P4kReducedFlowUnit.values()) {
         component.with(Form.NUMBER, amount + unit.getAmount());
       }
@@ -422,7 +482,8 @@ final class P4kReducedStatForms {
     String salvage = EFFECT + ".weaponModifier.weaponStats.salvageModifier.";
     Shape modifiers =
         new Shape()
-            .with(Form.TEXT, "modifiers[].type", EFFECT + ".sourceType")
+            .withWords(P4kReducedWords.EFFECTS, "modifiers[].type")
+            .with(Form.TEXT, EFFECT + ".sourceType")
             .with(
                 Form.NUMBER,
                 salvage + "radiusMultiplier",

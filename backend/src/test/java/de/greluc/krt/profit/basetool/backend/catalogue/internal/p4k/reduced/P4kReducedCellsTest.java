@@ -252,9 +252,13 @@ class P4kReducedCellsTest {
   }
 
   @Test
-  void aLinkOfAnotherForm_cannotBeRead() {
+  void aLinkOfAnotherForm_orOfAStatusNobodyKnows_cannotBeRead() {
     for (String link :
-        List.of("7", "{'status':'present','guid':7}", "{'kind':'record','value':5}")) {
+        List.of(
+            "7",
+            "{'status':'present','guid':7}",
+            "{'status':'moved','guid':'" + GUID + "'}",
+            "{'kind':'record','value':5}")) {
       assertThat(P4kReducedCells.sourcedLink(json(link)))
           .as(link)
           .isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));

@@ -67,6 +67,9 @@ class P4kShipBaseData {
   /** The column of the cargo. */
   private static final String SCU = "scu";
 
+  /** The column of the manufacturer. */
+  private static final String MANUFACTURER = "manufacturer_id";
+
   /** The scale of {@code ship_type.scu}. */
   private static final int SCU_SCALE = 3;
 
@@ -125,7 +128,7 @@ class P4kShipBaseData {
         row::setClassName);
     Manufacturer manufacturer = context.shipManufacturer(ship).value();
     writer.lead(
-        "manufacturer_id",
+        MANUFACTURER,
         context.getShips().manufacturer(row),
         manufacturer,
         row::setManufacturer,
@@ -175,8 +178,8 @@ class P4kShipBaseData {
   }
 
   /**
-   * Reports the texts and the cargo total of a ship, which are no led facts, when the catalogue
-   * cannot read them.
+   * Reports the texts, the cargo total and the manufacturer of a ship, which are no led facts, when
+   * the catalogue cannot read them.
    *
    * @param ship the record
    * @param context the run
@@ -187,6 +190,7 @@ class P4kShipBaseData {
     report.ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
     report.ifUnreadable(P4kKind.SHIP, ship, "description_en", ship.description());
     report.ifUnreadable(P4kKind.SHIP, ship, SCU, cargo(ship));
+    report.ifUnreadable(P4kKind.SHIP, ship, MANUFACTURER, ship.manufacturerGuid());
   }
 
   /**
@@ -212,7 +216,7 @@ class P4kShipBaseData {
                     StringNormalization.blankToNull(ship.className()),
                     ship.identityOrigin())
                 .confirm(
-                    "manufacturer_id",
+                    MANUFACTURER,
                     row.getManufacturer(),
                     manufacturer.value(),
                     manufacturer.origin())

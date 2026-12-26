@@ -76,7 +76,7 @@ class P4kSeededItemRetirement {
       if (record != null
           && row.getSourceSystems() == GameItemSourceSystem.P4K
           && !row.isP4kRetired()
-          && !record.playability().keepsStored()
+          && P4kSeeding.isTold(P4kItemPlayability.class, record.playability())
           && P4kSeeding.forItem(
                   P4kClosedSet.parse(P4kItemPlayability.class, record.playability().value()),
                   obtainable.contains(guid))

@@ -117,14 +117,14 @@ final class P4kReducedBlueprints {
   /**
    * One tier as read, with the resource each of its costs names by position.
    *
-   * @param tierIndex the tier's index
+   * @param tierIndex the tier's index, {@code null} for one that is missing or cannot be read
    * @param tier the tier
-   * @param resources the resource GUID of each cost, by its position
+   * @param resources the resource GUID of each cost, absent for one of no resource, by its position
    */
   private record ReadTier(
       @Nullable Long tierIndex,
       @NotNull P4kBlueprintDto.Tier tier,
-      @NotNull Map<JsonNode, String> resources) {}
+      @NotNull Map<JsonNode, P4kSourced<String>> resources) {}
 
   /**
    * Takes one row.
@@ -285,17 +285,45 @@ final class P4kReducedBlueprints {
    * @return the ingredients in stored order
    */
   @NotNull
-  private static List<P4kBlueprintDto.Ingredient> ingredients(
+  private static P4kSourced<List<P4kBlueprintDto.Ingredient>> ingredients(
       @NotNull JsonNode presentation, @NotNull List<ReadTier> read) {
     Map<Long, ReadTier> byIndex = new HashMap<>();
     read.forEach(tier -> byIndex.put(tier.tierIndex(), tier));
-    List<P4kBlueprintDto.Ingredient> out = new ArrayList<>();
-    for (JsonNode ingredient : P4kReducedCells.list(presentation.get("ingredients"))) {
-      JsonNode cost = P4kReducedCells.value(ingredient.get("cost"));
-      ReadTier tier = byIndex.get(P4kReducedCells.whole(cost.get("tierIndex")));
-      out.add(new P4kBlueprintDto.Ingredient(tier == null ? null : tier.resources().get(cost)));
+    return P4kReducedEntry.readList(
+        presentation.get("ingredients"),
+        entry -> new P4kBlueprintDto.Ingredient(entry.own(cell -> resource(cell, byIndex))));
+  }
+
+  /**
+   * Reads the resource an ingredient names through the cost at its position.
+   *
+   * @param ingredient the cell of the ingredient
+   * @param tiers the blueprint's tiers by their index
+   * @return the resource GUID, absent for a cost of no resource; {@link P4kGap#UNREADABLE} for an
+   *     empty entry and while a tier's index is not known, {@link P4kGap#UNKNOWN} when no tier has
+   *     a cost at the position
+   */
+  @NotNull
+  private static P4kSourced<String> resource(
+      @NotNull JsonNode ingredient, @NotNull Map<Long, ReadTier> tiers) {
+    if (!P4kReducedCells.value(ingredient).isObject()) {
+      return P4kSourced.missing(
+          ingredient.isNull() ? P4kGap.UNREADABLE : P4kReducedCells.gap(ingredient));
     }
-    return out;
+    JsonNode cost = P4kReducedCells.child(ingredient, "cost");
+    JsonNode position = P4kReducedCells.value(cost);
+    if (!position.isObject()) {
+      return P4kSourced.missing(P4kReducedCells.gap(cost));
+    }
+    ReadTier tier = tiers.get(P4kReducedCells.whole(position.get("tierIndex")));
+    P4kSourced<String> resource = tier == null ? null : tier.resources().get(position);
+    if (resource != null) {
+      return resource;
+    }
+    return P4kSourced.missing(
+        P4kReducedCostTree.isUnreadPlace(position) || (tier == null && tiers.containsKey(null))
+            ? P4kGap.UNREADABLE
+            : P4kGap.UNKNOWN);
   }
 
   /**
@@ -309,11 +337,11 @@ final class P4kReducedBlueprints {
    */
   @NotNull
   private static ReadTier tier(@NotNull JsonNode row) {
-    Map<JsonNode, String> resources = new HashMap<>();
+    Map<JsonNode, P4kSourced<String>> resources = new HashMap<>();
     for (JsonNode cost : P4kReducedCells.list(row.get(P4kReducedCostTree.COSTS))) {
       resources.put(
           P4kReducedCells.value(cost.get("position")),
-          P4kReducedCells.link(P4kReducedCells.value(cost.get("meaning")).get("resourceGuid")));
+          P4kReducedCostTree.resource(cost.get("meaning")));
     }
     return new ReadTier(
         P4kReducedCells.whole(row.get("tierIndex")), P4kReducedCostTree.tier(row), resources);

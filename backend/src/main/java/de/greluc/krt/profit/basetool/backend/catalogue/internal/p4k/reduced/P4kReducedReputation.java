@@ -117,7 +117,9 @@ final class P4kReducedReputation {
   /** Why the scopes of a faction reputation a gain names are not known, by its GUID. */
   private final Map<String, P4kGap> earnerGaps = new HashMap<>();
 
-  /** Why a gain does not name its faction reputation, or {@code null} when each does. */
+  /**
+   * Why a gain or a contract's gains are not known, or {@code null} when each names its faction.
+   */
   private @Nullable P4kGap gainsGap;
 
   /**
@@ -255,9 +257,9 @@ final class P4kReducedReputation {
    * Records the scopes a contract grants reputation in, when the contract belongs to a released
    * build; a gain the source gives no faction or no scope is left out. Every gain naming a faction,
    * released or not, adds its origin and that of the contract's release flags to the faction's
-   * earned-scope origin. A gain that does not tell its faction may belong to any faction, so no
-   * faction's earned scopes are known; one that does not tell its scope or release leaves those of
-   * its faction unknown.
+   * earned-scope origin. A gain that does not tell its faction and a contract that does not tell
+   * its gains may belong to any faction, so no faction's earned scopes are known; a gain that does
+   * not tell its scope or release leaves those of its faction unknown.
    *
    * @param row the contract's kept fields
    */
@@ -271,8 +273,8 @@ final class P4kReducedReputation {
       flagsOrigin = flagsOrigin.and(flagOrigin(row, flag));
     }
     JsonNode gains = row.get(REPUTATION_GAINS);
-    if (P4kReducedCells.isNoList(gains)) {
-      gainsGap = P4kGap.UNREADABLE;
+    if (!P4kReducedCells.value(gains).isArray()) {
+      gainsGap = worse(gainsGap, P4kReducedCells.gap(gains));
     }
     P4kValueOrigin listOrigin = P4kReducedCells.origin(gains).and(flagsOrigin);
     for (JsonNode cell : P4kReducedCells.elements(gains)) {

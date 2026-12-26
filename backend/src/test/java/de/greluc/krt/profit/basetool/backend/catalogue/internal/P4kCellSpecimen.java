@@ -204,13 +204,13 @@ final class P4kCellSpecimen {
     add("configurations.itemPorts", ports());
     add(RESOURCES, resources(fixture));
     add("configurations.weaponActions", actions());
-    add(BASES, base(0, "a0", 1, "nominalBullet", object(bullet(800, 1, 13))));
+    add(BASES, base(0, "0", 1, "nominalBullet", object(bullet(800, 1, 13))));
     add(BASES, charge());
     add(
         BASES,
         base(
             1,
-            "a3",
+            "3",
             1,
             "burst",
             object(
@@ -218,17 +218,17 @@ final class P4kCellSpecimen {
                         Stream.of("shotCount", cell("3"), "cooldownTime", number(0.3)),
                         Stream.of(bullet(900, 1, 13)))
                     .toArray(String[]::new))));
-    add(BASES, base(2, "a5", 1, "nominalBullet", object(bullet(300, 8, 5))));
-    add(BASES, base(2, "a6", 2, "nominalBullet", object(bullet(100, 1, 80))));
-    add(BASES, base(2, "a7", 1, "nominalBullet", object(bullet(450, 4, 5))));
-    add(BASES, base(4, "a9", null, "beam", null));
-    add(BASES, base(5, "a11", null, "beam", null));
-    add(BASES, base(6, "a12", null, "beam", null));
-    add(BASES, base(7, "a13", null, "beam", null));
-    for (String action : List.of("a0", "a3", "a5", "a7")) {
+    add(BASES, base(2, "5", 1, "nominalBullet", object(bullet(300, 8, 5))));
+    add(BASES, base(2, "6", 2, "nominalBullet", object(bullet(100, 1, 80))));
+    add(BASES, base(2, "7", 1, "nominalBullet", object(bullet(450, 4, 5))));
+    add(BASES, base(4, "9", null, "beam", null));
+    add(BASES, base(5, "11", null, "beam", null));
+    add(BASES, base(6, "12", null, "beam", null));
+    add(BASES, base(7, "13", null, "beam", null));
+    for (String action : List.of("0", "3", "5", "7")) {
       add(SELECTIONS, selection(action, "primary", 1));
     }
-    add(SELECTIONS, selection("a6", "secondary", 2));
+    add(SELECTIONS, selection("6", "secondary", 2));
     add(AMMUNITION, ammunition(1, 13));
     add(AMMUNITION, ammunition(2, 80));
     add(TURRETS, component("allowVehiclePilot", cell("true")));
@@ -487,26 +487,26 @@ final class P4kCellSpecimen {
         cell("2"),
         "actionNodes",
         array(
-            node("a0", "rapid", spinning()),
-            node("a1", "charged", object("weaponAction", cell("3"))),
-            node("a2", "aim", object()),
-            node("a3", "burst", object(rate, cell("900"))),
+            node("0", "rapid", spinning()),
+            node("1", "charged", object("weaponAction", cell("3"))),
+            node("2", "aim", object()),
+            node("3", "burst", object(rate, cell("900"))),
             node(
-                "a4",
+                "4",
                 "conditional",
                 object(
                     "conditionalWeaponActions",
                     cell(array(cell("5"), cell("6"))),
                     "defaultWeaponAction",
                     cell("7"))),
-            node("a5", "rapid", object(rate, cell("300"))),
-            node("a6", "rapid", object(rate, cell("100"))),
-            node("a7", "rapid", object(rate, cell("450"))),
-            node("a8", "rapid", object(rate, cell("60"))),
-            node("a9", "beam", beam()),
-            node("a10", "tractorBeam", tractorBeam()),
+            node("5", "rapid", object(rate, cell("300"))),
+            node("6", "rapid", object(rate, cell("100"))),
+            node("7", "rapid", object(rate, cell("450"))),
+            node("8", "rapid", object(rate, cell("60"))),
+            node("9", "beam", beam()),
+            node("10", "tractorBeam", tractorBeam()),
             node(
-                "a11",
+                "11",
                 "salvageRepair",
                 object(
                     "maxHealthRepairRate",
@@ -515,8 +515,8 @@ final class P4kCellSpecimen {
                     number(0.4),
                     "materialEfficiency",
                     number(0.7))),
-            node("a12", "healingBeam", object("mSCUPerSec", number(3))),
-            node("a13", "gatheringBeam", object("collectionRate", number(1.1)))));
+            node("12", "healingBeam", object("mSCUPerSec", number(3))),
+            node("13", "gatheringBeam", object("collectionRate", number(1.1)))));
   }
 
   @NotNull
@@ -579,12 +579,12 @@ final class P4kCellSpecimen {
   private static ObjectNode charge() {
     return base(
         1,
-        "a1",
+        "1",
         null,
         "charge",
         object(
             ACTION,
-            text("a3"),
+            text("3"),
             "chargeTime",
             number(3),
             "cooldownTime",

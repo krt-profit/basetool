@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -74,6 +75,9 @@ final class P4kFaultReader {
 
   /** The records the valid catalogue stores nothing of. */
   private final Set<UUID> unstored;
+
+  /** Tells which faults to read. */
+  private final Predicate<Fault> wanted;
 
   private final List<Case> cases = new ArrayList<>();
   private final List<String> ended = new ArrayList<>();
@@ -121,15 +125,17 @@ final class P4kFaultReader {
       @NotNull List<Case> ignored) {}
 
   /**
-   * Reads every fault of every place of a catalogue.
+   * Reads the faults of every place of a catalogue.
    *
    * @param root the envelope, left as it is
    * @param unstored the records an import of it stores nothing of; a fault is read in another one
    *     where there is one
+   * @param wanted tells which faults to read
    * @return what the reader makes of the faults
    */
   @NotNull
-  static Readings read(@NotNull ObjectNode root, @NotNull Set<UUID> unstored) {
+  static Readings read(
+      @NotNull ObjectNode root, @NotNull Set<UUID> unstored, @NotNull Predicate<Fault> wanted) {
     Reading export = Reading.ofExport(root);
     Reading valid = export.ofTree(root);
     if (!valid.equals(export)) {
@@ -151,7 +157,8 @@ final class P4kFaultReader {
         datasets.entrySet().parallelStream()
             .map(dataset -> {
               ObjectNode copy = withMet(dataset.getKey(), fed, root);
-              P4kFaultReader reader = new P4kFaultReader(valid.ofTree(copy), copy, unstored);
+              P4kFaultReader reader =
+                  new P4kFaultReader(valid.ofTree(copy), copy, unstored, wanted);
               dataset.getValue().forEach(reader::read);
               return reader;
             })
@@ -239,9 +246,11 @@ final class P4kFaultReader {
     Map<String, List<Case>> faults = new LinkedHashMap<>();
     for (JsonPointer pointer : onePerRowFirst(place.pointers())) {
       for (Fault fault : P4kCellFaults.faults(place.path(), root.at(pointer))) {
-        faults
-            .computeIfAbsent(fault.name(), _ -> new ArrayList<>())
-            .add(new Case(place.path(), pointer, fault, fault.effect(), List.of()));
+        if (wanted.test(fault)) {
+          faults
+              .computeIfAbsent(fault.name(), _ -> new ArrayList<>())
+              .add(new Case(place.path(), pointer, fault, fault.effect(), List.of()));
+        }
       }
     }
     return faults;

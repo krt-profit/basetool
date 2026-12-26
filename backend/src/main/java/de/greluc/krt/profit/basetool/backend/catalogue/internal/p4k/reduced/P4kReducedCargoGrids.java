@@ -100,7 +100,7 @@ final class P4kReducedCargoGrids {
           false,
           P4kValueOrigin.UNENCRYPTED);
 
-  /** A facility the catalogue does not say the kind of, so it may be a cargo grid. */
+  /** A facility whose kind nobody knows, so it may be a cargo grid. */
   private static final Facility UNNAMED =
       new Facility(
           true,
@@ -258,13 +258,17 @@ final class P4kReducedCargoGrids {
     }
     P4kSourced<String> kind = P4kReducedCells.sourcedText(configuration.get(KIND));
     if (!FACILITY.equals(kind.value())) {
-      leaveOpen(ship, kind.gap());
+      if (kind.value() == null || !P4kReducedWords.GRIDLESS_MOUNTS.contains(kind.value())) {
+        leaveOpen(ship, kind.gap() == null ? P4kGap.UNREADABLE : kind.gap());
+      }
       return;
     }
     JsonNode owner = configuration.get("owner");
     Key key = key(P4kReducedCells.value(owner));
     if (key == null) {
-      leaveOpen(ship, owner == null ? P4kGap.UNKNOWN : P4kGap.UNREADABLE);
+      boolean isLeftOut =
+          P4kReducedCells.value(owner).isMissingNode() || P4kReducedCells.value(owner).isNull();
+      leaveOpen(ship, isLeftOut ? P4kGap.UNKNOWN : P4kGap.UNREADABLE);
       return;
     }
     mounts
@@ -276,7 +280,7 @@ final class P4kReducedCargoGrids {
    * Notes that a ship may mount a facility the catalogue does not tell.
    *
    * @param ship the ship's GUID
-   * @param gap why it does not; nothing is open for a mount that states no facility
+   * @param gap why it does not; nothing is open for a configuration that states no kind
    */
   private void leaveOpen(@NotNull String ship, @Nullable P4kGap gap) {
     if (gap != null && gap != P4kGap.UNSTATED) {
@@ -466,17 +470,18 @@ final class P4kReducedCargoGrids {
    *
    * @param row the {@code configurations.facilities} row
    * @return the facility; a grid's origin covers its limits, interior and mining flag, and a grid
-   *     without a smallest permitted item size has no lower limit; {@link #UNNAMED} for a kind that
-   *     cannot be read or that the row lacks
+   *     without a smallest permitted item size has no lower limit; {@link #OTHER} for one of no
+   *     kind and {@link #UNNAMED} for a kind that cannot be read, that the row lacks or that the
+   *     Basetool does not know
    */
   @NotNull
   private static Facility facility(@NotNull JsonNode row) {
     P4kSourced<String> kind = P4kReducedCells.sourcedText(row.get(KIND));
-    if (kind.keepsStored()) {
-      return UNNAMED;
+    if (kind.gap() == P4kGap.UNSTATED) {
+      return OTHER;
     }
     if (!CARGO_GRID.equals(kind.value())) {
-      return OTHER;
+      return UNNAMED;
     }
     JsonNode minimum = row.get(MINIMUM);
     JsonNode maximum = row.get(MAXIMUM);

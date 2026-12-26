@@ -697,7 +697,7 @@ class P4kUnreadableValueImportTest {
   /** What keeps the catalogue from giving the recipe or the dismantle returns whole. */
   private enum RecipeGap {
     RESOURCE(
-        List.of("requirement_groups", "dismantle_returns"),
+        List.of("ingredients", "requirement_groups", "dismantle_returns"),
         root -> setState(P4kReducedRecords.meaning(casing(root)), "resourceGuid", UNREADABLE)),
     QUANTITY(
         List.of("requirement_groups", "dismantle_returns"),

@@ -66,8 +66,38 @@ class P4kReducedStatFormsTest {
         Paths.COMBAT_BASES
             + "|{`ammunitionRecordIndex`:9223372036854775808}"
             + "|weaponCombatBases.ammunitionRecordIndex",
+        Paths.COMBAT_BASES + "|{`model`:{`type`:`railgun`}}|weaponCombatBases.model.type",
         Paths.WEAPON_ACTIONS + "|{`fireActions`:[0]}|weaponActions.fireActions",
         Paths.WEAPON_ACTIONS + "|{`actionNodes`:[{}],`aimAction`:-1}|weaponActions.aimAction",
+        Paths.WEAPON_ACTIONS
+            + "|{`actionNodes`:[{`sourceValueOrdinal`:`first`}]}"
+            + "|weaponActions.actionNodes.sourceValueOrdinal",
+        Paths.WEAPON_ACTIONS
+            + "|{`actionNodes`:[{`kind`:{`type`:`volley`}}]}"
+            + "|weaponActions.actionNodes.kind.type",
+        Paths.WEAPON_ACTIONS
+            + "|{`actionNodes`:[{`kind`:{`value`:{`fullDamageRangeUnit`:`feet`}}}]}"
+            + "|weaponActions.actionNodes.kind.value.fullDamageRangeUnit",
+        Paths.WEAPON_ACTIONS
+            + "|{`actionNodes`:[{`kind`:{`value`:{`damagePerSecond`:{`type`:`sum`}}}}]}"
+            + "|weaponActions.actionNodes.kind.value.damagePerSecond.type",
+        Paths.AMMO_SELECTIONS
+            + "|{`selection`:{`role`:`tertiary`}}"
+            + "|weaponProjectileAmmoSelections.selection.role",
+        Paths.RESOURCE_COMPONENTS
+            + "|{`states`:[{`deltas`:[{`kind`:`transfer`}]}]}"
+            + "|resourceComponents.states.deltas.kind",
+        Paths.RESOURCE_COMPONENTS
+            + "|{`states`:[{`deltas`:[{`consumption`:{`resource`:`Steam`}}]}]}"
+            + "|resourceComponents.states.deltas.consumption.resource",
+        Paths.RESOURCE_COMPONENTS
+            + "|{`states`:[{`deltas`:"
+            + "[{`generation`:{`resourceAmountPerSecond`:{`kind`:`unknownUnit`}}}]}]}"
+            + "|resourceComponents.states.deltas.generation.resourceAmountPerSecond.kind",
+        Paths.MODIFIERS + "|{`modifiers`:[{`type`:`paint`}]}|attachableModifiers.modifiers.type",
+        Paths.VEHICLE_ARMOR
+            + "|{`damageMultiplier`:{`kind`:`unknown`}}"
+            + "|vehicleArmor.damageMultiplier.kind",
         Paths.SUIT_ARMOR + "|{`damageResistance`:5}|suitArmor.damageResistance",
         Paths.SHIELDS
             + "|{`shieldResistance`:[{`min`:`none`}]}|shieldGenerators.shieldResistance.min",
@@ -87,6 +117,7 @@ class P4kReducedStatFormsTest {
       delimiter = '|',
       value = {
         Paths.CLOTHING + "|{}",
+        Paths.COMBAT_BASES + "|{`model`:{`type`:`conditional`}}",
         Paths.CLOTHING + "|{`temperatureResistance`:null}",
         Paths.CLOTHING + "|{`temperatureResistance`:{`minResistance`:null}}",
         Paths.DURABILITY + "|{`health`:{`type`:`f32`,`finite`:null}}",
@@ -95,11 +126,24 @@ class P4kReducedStatFormsTest {
             + "|{`actionNodes`:[{}],"
             + "`fireActions`:[0,{`state`:`null`,`value`:null,`containsEncryptedSource`:false}]}",
         Paths.DURABILITY + "|{`health`:{`type`:`f32`,`finite`:12.5},`unread`:[null]}",
-        Paths.SUIT_ARMOR + "|{`damageResistance`:{`guid`:null,`status`:`missing`}}",
+        Paths.SUIT_ARMOR + "|{`damageResistance`:{`guid`:null,`status`:`dangling`}}",
         Paths.WEAPON_ACTIONS
             + "|{`actionNodes`:[{`kind`:{`value`:{`sequenceEntries`:[1,{`weaponAction`:2}]}}}]}",
       })
   void aLackingFieldAndAValueTheSourceLeavesOut_areUsable(String dataset, String row) {
     assertThat(P4kReducedStatForms.unusable(dataset, json(row))).isEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        Paths.CLOTHING + "|{`temperatureResistance`:null,`radiationResistance`:{}}|true",
+        Paths.CLOTHING + "|{`temperatureResistance`:null}|false",
+        Paths.RESISTANCE_MACROS + "|{}|false",
+        Paths.WEAPON_ACTIONS + "|{`componentOrdinal`:0,`aimAction`:null,`fireActions`:[]}|false",
+      })
+  void aRowThatLacksAField_isNotWhole(String dataset, String row, boolean whole) {
+    assertThat(P4kReducedStatForms.isWhole(dataset, json(row))).isEqualTo(whole);
   }
 }

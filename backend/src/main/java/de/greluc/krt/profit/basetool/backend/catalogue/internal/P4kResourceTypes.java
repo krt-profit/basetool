@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
 import java.util.ArrayList;
@@ -36,6 +38,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -62,6 +65,9 @@ final class P4kResourceTypes {
 
   /** The listed types by reduced English name. */
   @NotNull private final Map<String, List<Type>> byName;
+
+  /** Whether every type is listed with its name and every placeholder group is known. */
+  private final boolean whole;
 
   /**
    * One {@code ResourceType}.
@@ -134,7 +140,23 @@ final class P4kResourceTypes {
       }
     }
     byGuid.putAll(named);
-    return new P4kResourceTypes(byGuid, byName);
+    return new P4kResourceTypes(byGuid, byName, isEveryNameTold(catalogue));
+  }
+
+  /**
+   * Whether the catalogue tells every name a type is known by: it lists every type with a name it
+   * can give, and which groups are placeholders (REQ-P4K-003).
+   *
+   * @param catalogue the catalogue
+   * @return {@code false} when one of them is left out or nobody can read it
+   */
+  private static boolean isEveryNameTold(@NotNull P4kCatalogue catalogue) {
+    return catalogue.head().isComplete(P4kKind.RESOURCE_TYPE)
+        && catalogue.head().isComplete(P4kKind.RESOURCE_GROUP)
+        && Stream.concat(catalogue.resourceTypes().stream(), catalogue.resourceGroups().stream())
+            .noneMatch(record -> P4kLocalisedText.isUnreadable(record.name()))
+        && catalogue.commodities().stream()
+            .noneMatch(commodity -> commodity.typeGuid().keepsStored());
   }
 
   /**
@@ -178,6 +200,15 @@ final class P4kResourceTypes {
     }
     String reduced = NOT_REDUCED.matcher(name.toLowerCase(Locale.ROOT)).replaceAll("");
     return reduced.isEmpty() ? null : reduced;
+  }
+
+  /**
+   * Whether a material the types do not know by its name is one the game files do not know.
+   *
+   * @return {@code false} when the catalogue leaves the name of a type or a placeholder group open
+   */
+  boolean isWhole() {
+    return whole;
   }
 
   /**

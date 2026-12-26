@@ -77,7 +77,9 @@ class P4kRecordPathsTest {
         P4kSourced.absent(),
         P4kSourced.absent(),
         new P4kSourced<>(60, P4kValueOrigin.UNENCRYPTED),
-        List.of(new P4kBlueprintDto.Ingredient("r1"), new P4kBlueprintDto.Ingredient("r2")),
+        new P4kSourced<>(
+            List.of(new P4kBlueprintDto.Ingredient("r1"), new P4kBlueprintDto.Ingredient("r2")),
+            P4kValueOrigin.UNENCRYPTED),
         List.of(
             new P4kBlueprintDto.Tier(
                 new P4kSourced<>(10, P4kValueOrigin.UNENCRYPTED),
@@ -208,10 +210,10 @@ class P4kRecordPathsTest {
             P4kRecordPaths.replace(blueprint, ingredients, 1, new P4kBlueprintDto.Ingredient("r9"));
     P4kBlueprintDto removed = (P4kBlueprintDto) P4kRecordPaths.remove(blueprint, ingredients, 0);
 
-    assertThat(replaced.ingredients())
+    assertThat(replaced.ingredients().value())
         .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
         .containsExactly("r1", "r9");
-    assertThat(removed.ingredients())
+    assertThat(removed.ingredients().value())
         .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
         .containsExactly("r2");
     assertThat(P4kRecordPaths.read(blueprint, ingredients, 2)).isNull();

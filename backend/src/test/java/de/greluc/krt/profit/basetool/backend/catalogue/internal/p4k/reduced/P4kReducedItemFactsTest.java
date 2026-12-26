@@ -295,8 +295,8 @@ class P4kReducedItemFactsTest {
   }
 
   @Test
-  void anUnlimitedJumpRange_andAMissingBoost_storeNoValue() {
-    quantumDrive(UNLIMITED_RANGE, "");
+  void anUnlimitedJumpRange_andNoBoost_storeNoValue() {
+    quantumDrive(UNLIMITED_RANGE, ",'boost':null");
 
     P4kItemFacts facts = facts();
 
@@ -456,7 +456,7 @@ class P4kReducedItemFactsTest {
     shield(
         "'spare':{'state':'unreadable','value':null,'containsEncryptedSource':false},",
         ranges(0, 6));
-    quantumDrive("100000", "");
+    quantumDrive("100000", ",'boost':null");
 
     P4kItemFacts facts = facts();
 
@@ -469,6 +469,18 @@ class P4kReducedItemFactsTest {
                     stats.build(OWNER, P4kSourced.of("Shield", P4kValueOrigin.UNENCRYPTED)))
                 .unreadable())
         .containsExactly(Map.entry(P4kStatSource.SHIELD, Set.of("shieldGenerators.spare")));
+  }
+
+  @Test
+  void aRowThatLacksAField_leavesItsGroupUnstated_andNamesNoCell() {
+    quantumDrive("100000", "");
+
+    assertThat(facts().unstated()).containsAll(GameItemFactGroup.QUANTUM_DRIVE.facts());
+    assertThat(
+            Objects.requireNonNull(
+                    stats.build(OWNER, P4kSourced.of("QuantumDrive", P4kValueOrigin.UNENCRYPTED)))
+                .unreadable())
+        .containsExactly(Map.entry(P4kStatSource.QUANTUM_DRIVE, Set.of()));
   }
 
   @Test
@@ -642,7 +654,9 @@ class P4kReducedItemFactsTest {
                 + "','damageMultiplier':{'kind':'parameters','damageMacro':{'type':"
                 + "'recordReference','value':{'guid':'"
                 + MACRO
-                + "','status':'present'}},'damageTotal':8}}"));
+                + "','status':'present'}},'damageTotal':8},'signalInfrared':null,"
+                + "'signalElectromagnetic':null,'signalCrossSection':null,"
+                + "'armorPenetrationResistance':null,'armorDeflection':null}"));
 
     P4kItemFacts facts = facts();
 

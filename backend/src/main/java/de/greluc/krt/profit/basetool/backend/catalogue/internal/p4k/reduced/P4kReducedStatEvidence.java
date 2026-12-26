@@ -45,20 +45,34 @@ final class P4kReducedStatEvidence {
    *
    * @param origin their strictest origin
    * @param unreadable the dataset and path of each value the import cannot use
+   * @param whole whether every row has the fields the import reads
    */
-  record Evidence(@NotNull P4kValueOrigin origin, @NotNull @Unmodifiable Set<String> unreadable) {
+  record Evidence(
+      @NotNull P4kValueOrigin origin,
+      @NotNull @Unmodifiable Set<String> unreadable,
+      boolean whole) {
 
     /** The evidence of a source without a row. */
-    static final Evidence NONE = new Evidence(P4kValueOrigin.ENCRYPTED, Set.of());
+    static final Evidence NONE = new Evidence(P4kValueOrigin.ENCRYPTED, Set.of(), true);
 
     /**
      * Copies the paths.
      *
      * @param origin the strictest origin
      * @param unreadable the paths
+     * @param whole whether every row has the fields the import reads
      */
     Evidence {
       unreadable = Set.copyOf(unreadable);
+    }
+
+    /**
+     * Whether the rows tell every value the import reads from them.
+     *
+     * @return {@code false} when a value cannot be used or a field is missing
+     */
+    boolean isTold() {
+      return whole && unreadable.isEmpty();
     }
 
     /**
@@ -69,7 +83,7 @@ final class P4kReducedStatEvidence {
      */
     @NotNull
     static Evidence untold(@NotNull String path) {
-      return new Evidence(P4kValueOrigin.ENCRYPTED, Set.of(path));
+      return new Evidence(P4kValueOrigin.ENCRYPTED, Set.of(path), true);
     }
 
     /**
@@ -82,7 +96,7 @@ final class P4kReducedStatEvidence {
     Evidence and(@NotNull Evidence other) {
       Set<String> all = new HashSet<>(unreadable);
       all.addAll(other.unreadable);
-      return new Evidence(origin.and(other.origin), all);
+      return new Evidence(origin.and(other.origin), all, whole && other.whole);
     }
   }
 
@@ -176,17 +190,18 @@ final class P4kReducedStatEvidence {
   }
 
   /**
-   * Lists the cells the catalogue cannot read of some sources.
+   * Lists the sources that do not tell every value.
    *
    * @param sources the evidence by stat source
-   * @return the paths of each source that has such a cell
+   * @return the paths of the values the import cannot use by source, none for a source that only
+   *     lacks a field
    */
   @NotNull
   @Unmodifiable
   static Map<P4kStatSource, Set<String>> unreadable(@NotNull Map<P4kStatSource, Evidence> sources) {
     Map<P4kStatSource, Set<String>> unreadable = new EnumMap<>(P4kStatSource.class);
     sources.forEach((source, evidence) -> {
-      if (!evidence.unreadable().isEmpty()) {
+      if (!evidence.isTold()) {
         unreadable.put(source, evidence.unreadable());
       }
     });
@@ -195,6 +210,9 @@ final class P4kReducedStatEvidence {
 
   @NotNull
   private static Evidence read(@NotNull String path, @NotNull JsonNode row) {
-    return new Evidence(P4kReducedCells.strictest(row), P4kReducedStatForms.unusable(path, row));
+    return new Evidence(
+        P4kReducedCells.strictest(row),
+        P4kReducedStatForms.unusable(path, row),
+        P4kReducedStatForms.isWhole(path, row));
   }
 }

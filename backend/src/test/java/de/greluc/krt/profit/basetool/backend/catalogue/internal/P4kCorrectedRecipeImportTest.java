@@ -232,7 +232,7 @@ class P4kCorrectedRecipeImportTest {
     String resource = casingResource();
     ((ObjectNode) casing().get("resourceGuid"))
         .putObject("value")
-        .put("status", "missing")
+        .put("status", "dangling")
         .putNull("guid");
     P4kCorrection correction = correct(CASING + ".resourceGuid", null, resource);
 

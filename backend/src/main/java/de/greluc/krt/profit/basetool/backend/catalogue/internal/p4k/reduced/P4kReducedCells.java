@@ -79,6 +79,9 @@ final class P4kReducedCells {
   /** The {@code state} of a sourced cell that holds a value and the {@code status} of a link. */
   private static final String PRESENT = "present";
 
+  /** The {@code status} of a link to a record the game does not have. */
+  private static final String DANGLING = "dangling";
+
   /** The {@code state} of a sourced cell whose source leaves the value out. */
   private static final String ABSENT = "absent";
 
@@ -261,8 +264,8 @@ final class P4kReducedCells {
    * Whether a link says itself that it leads to no record.
    *
    * @param node the node, or {@code null}
-   * @return {@code true} for a link whose {@code status} is another than {@code present}, one that
-   *     states no GUID and no status, and a tag of another kind than {@code record}
+   * @return {@code true} for a link whose {@code status} is {@code dangling}, one that states no
+   *     GUID and no status, and a tag of a kind that names no record
    */
   private static boolean namesNoRecord(@Nullable JsonNode node) {
     JsonNode value = value(node);
@@ -271,13 +274,13 @@ final class P4kReducedCells {
     }
     JsonNode kind = value.path(KIND);
     if (kind.isString()) {
-      return !RECORD.equals(kind.stringValue())
-          || gap(value.get(VALUE)) == P4kGap.UNSTATED
-          || namesNoRecord(value.get(VALUE));
+      return P4kReducedWords.UNLINKED.contains(kind.stringValue())
+          || (RECORD.equals(kind.stringValue())
+              && (gap(value.get(VALUE)) == P4kGap.UNSTATED || namesNoRecord(value.get(VALUE))));
     }
     JsonNode status = value.path(STATUS);
     return status.isString()
-        ? !PRESENT.equals(status.stringValue())
+        ? DANGLING.equals(status.stringValue())
         : status.isMissingNode() && gap(value.get(GUID)) == P4kGap.UNSTATED;
   }
 
@@ -837,8 +840,8 @@ final class P4kReducedCells {
    * Finds the node that holds the GUID of a record link, as stored.
    *
    * @param node the node, or {@code null}
-   * @return the node holding the GUID text, or {@code null} for no link, a dangling link and a
-   *     non-record tag
+   * @return the node holding the GUID text, or {@code null} for no link, a link of another status
+   *     than {@code present} and a non-record tag
    */
   @Nullable
   private static JsonNode linkGuid(@Nullable JsonNode node) {
@@ -852,22 +855,21 @@ final class P4kReducedCells {
     if (value.has(KIND)) {
       return RECORD.equals(value.path(KIND).stringValue(null)) ? linkGuid(value.get(VALUE)) : null;
     }
-    return isDangling(value) ? null : value.get(GUID);
+    return PRESENT.equals(value.path(STATUS).stringValue(PRESENT)) ? value.get(GUID) : null;
   }
 
   /**
    * Whether a record link names a record the game does not have.
    *
    * @param node the node, or {@code null}
-   * @return {@code true} for a link whose status is another one than {@code present}
+   * @return {@code true} for a link whose status is {@code dangling}
    */
   private static boolean isDangling(@Nullable JsonNode node) {
     JsonNode value = value(node);
     if (value.has(KIND)) {
       return RECORD.equals(value.path(KIND).stringValue(null)) && isDangling(value.get(VALUE));
     }
-    JsonNode status = value.path(STATUS);
-    return status.isString() && !PRESENT.equals(status.stringValue());
+    return DANGLING.equals(value.path(STATUS).stringValue(null));
   }
 
   /**

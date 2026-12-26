@@ -34,6 +34,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -102,11 +103,11 @@ class P4kReducedCargoGridsTest {
   }
 
   @Test
-  void anotherFacility_andAMiningOnlyGrid_takeNoContainer() {
+  void aFacilityOfNoKind_andAMiningOnlyGrid_takeNoContainer() {
     grids.accept(
         P4kReducedCargoGrids.FACILITIES,
         json(
-            "{'kind':'medBed','ownerGuid':"
+            "{'kind':null,'ownerGuid':"
                 + cell("'" + OWNER + "'", false)
                 + ",'componentOrdinal':"
                 + cell("1", false)
@@ -192,21 +193,34 @@ class P4kReducedCargoGridsTest {
   }
 
   @Test
-  void aMountOfAnUnlistedFacility_orWithoutAnOwner_leavesTheSizesUnknown() {
+  void aMountOfAnUnlistedFacility_leavesTheSizesUnknown() {
     grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(7));
-    assertThat(sizes()).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
 
-    P4kReducedCargoGrids ownerless = new P4kReducedCargoGrids();
-    ownerless.accept(
+    assertThat(sizes()).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "'kind':'facility' | UNKNOWN",
+        "'kind':'facility','owner':null | UNKNOWN",
+        "'kind':'facility','owner':5 | UNREADABLE",
+        "'kind':'facility','owner':{'ownerGuid':5} | UNREADABLE"
+      })
+  void aMountWithoutAnOwner_leavesTheSizesUnknown_andOneThatCannotBeReadIsUnreadable(
+      @NotNull String configuration, @NotNull P4kGap gap) {
+    grids.accept(
         P4kReducedCargoGrids.MOUNTS,
         json(
             "{'shipGuid':"
                 + cell("'" + SHIP + "'", false)
-                + ",'configurations':[{'kind':'facility','owner':{'ownerGuid':"
-                + UNREADABLE
-                + "}}]}"));
-    assertThat(ownerless.containerSizes(SHIP, SHAPES, true))
-        .isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+                + ",'configurations':[{"
+                + configuration
+                + "}]}"));
+
+    assertThat(sizes()).isEqualTo(P4kSourced.missing(gap));
   }
 
   @Test
@@ -296,8 +310,8 @@ class P4kReducedCargoGridsTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", ""})
-  void aFacilityThatDoesNotSayItsKind_mayBeACargoGrid(@NotNull String kind) {
+  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", "'medBed'", ""})
+  void aFacilityWhoseKindIsNotKnown_mayBeACargoGrid(@NotNull String kind) {
     JsonNode row =
         withCapacity(
             grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "false"),
@@ -314,7 +328,7 @@ class P4kReducedCargoGridsTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", ""})
+  @ValueSource(strings = {"{'state':'unreadable','value':null}", "5", "'turret'", ""})
   void aMountThatDoesNotSayItsKind_leavesTheSizesUnknown(@NotNull String kind) {
     JsonNode row = mounts();
     setKind((ObjectNode) row.get("configurations").get(0), kind);

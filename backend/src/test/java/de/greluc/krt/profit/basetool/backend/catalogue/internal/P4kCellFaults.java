@@ -52,6 +52,9 @@ final class P4kCellFaults {
   /** The name of the fault that adds nothing to a list. */
   private static final String EMPTY_ENTRY = "bad entry: null";
 
+  /** The name of the fault that states something where the catalogue states nothing. */
+  private static final String FOR_NOTHING = "value for nothing";
+
   /** A number no value of the catalogue contains. */
   private static final String NUMBER = "424243";
 
@@ -78,10 +81,10 @@ final class P4kCellFaults {
   private static final Pattern LINKED =
       Pattern.compile("definitions\\.(manufacturers|commodities)\\.rows\\[](\\.guid)?");
 
-  /** The keys of the records that have no GUID, and of the texts by their id. */
+  /** The keys of the records that have no GUID, and the code a pledge finds its manufacturer by. */
   private static final Pattern NAMING =
       Pattern.compile(
-          "shops\\[]\\.key|shipStoreSlugs\\[]\\.(slug|rsiId)"
+          "shops\\[]\\.key|definitions\\.manufacturers\\.rows\\[]\\.code|shipStoreSlugs\\[]\\.(slug|rsiId)"
               + "|shipStorePledges\\.rows\\[]\\.(slug|rsiId|storeName)");
 
   /** The ids of the texts. */
@@ -175,12 +178,33 @@ final class P4kCellFaults {
     }
 
     /**
+     * Whether another value may follow from this fault.
+     *
+     * @return {@code false} when nobody can use what it states
+     */
+    boolean mayReplace() {
+      return switch (effect) {
+        case KEEPS, KEEPS_UNTOLD -> !states.isEmpty();
+        case MAY_REPLACE, MAY_BE_UNKNOWN, MAY_RENAME -> true;
+      };
+    }
+
+    /**
      * Whether this fault adds an entry that holds nothing to a list.
      *
      * @return {@code true} for a {@code null} entry
      */
     boolean isEmptyEntry() {
       return EMPTY_ENTRY.equals(name);
+    }
+
+    /**
+     * Whether this fault states a value where the catalogue states none.
+     *
+     * @return {@code true} for a value of no use in the place of {@code null}
+     */
+    boolean isForNothing() {
+      return FOR_NOTHING.equals(name);
     }
 
     /**
@@ -332,7 +356,7 @@ final class P4kCellFaults {
   private static List<Fault> ofValue(@NotNull JsonNode value) {
     List<Fault> faults = new ArrayList<>();
     if (value.isNull()) {
-      faults.add(json("wrong type", Effect.KEEPS, "[true]"));
+      faults.add(json(FOR_NOTHING, Effect.KEEPS, "[true]"));
       return faults;
     }
     faults.add(json("JSON null", Effect.MAY_REPLACE, "null"));
