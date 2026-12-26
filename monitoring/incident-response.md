@@ -310,7 +310,16 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 ### WeaponWithSeveralFireModes
 
-`basetool_catalogue_weapons_several_fire_modes` is above 0: guns of the type `WeaponGun` have entries of more than one fire mode in `game_item_weapon_mode`, which the loadout calculator does not expect (REQ-LOADOUT-054). It counts the first mode and names the gun, so the sums are right for that mode only (REQ-LCALC-004). Several entries of one mode, such as one per ammunition, do not count, and neither do mining lasers and salvage heads. Compare the guns with the export of the last APPLY. If the modes are real, the calculator needs a choice of the fire mode: open an issue; the alert stays until then, so silence it in Alertmanager with the issue's number.
+`basetool_catalogue_weapons_several_fire_modes` is above 0: guns of the type `WeaponGun` have entries of more than one fire mode in `game_item_weapon_mode`, which the loadout calculator does not expect (REQ-LOADOUT-054). It counts the first mode and names the gun, so the sums are right for that mode only (REQ-LCALC-004). Several entries of one mode, such as one per ammunition, do not count, and neither do mining lasers and salvage heads. This read-only query names the guns:
+
+```sql
+SELECT i.name, count(DISTINCT m.mode_index)
+FROM game_item_weapon_mode m JOIN game_item i ON i.id = m.game_item_id
+WHERE i.p4k_type = 'WeaponGun'
+GROUP BY i.id, i.name HAVING count(DISTINCT m.mode_index) > 1;
+```
+
+Compare them with the export of the last APPLY. If the modes are real, the calculator needs a choice of the fire mode: open an issue; the alert stays until then, so silence it in Alertmanager with the issue's number.
 
 ### P4kItemFactsMissing
 
@@ -702,7 +711,7 @@ Check the last successful APPLY, the upstream game version and the due signal. F
 
 ### LoadoutCalculatorSlow
 
-95 % of the calculations of a loadout should take at most 300 ms on the server (REQ-LCALC-007); for 15 minutes they took longer, with at least 20 of them in 15 minutes. The dashboard „Loadouts" shows the percentiles and the number of calculations. If only the number rose, look at the CPU of the backend and at `HikariCP` waits. If the duration rose at a steady number, compare with the last P4K import: more ports or parts per ship make every calculation larger.
+95 % of the calculations of a loadout should take at most 300 ms on the server (REQ-LCALC-007); for 15 minutes they took longer, with at least 20 of them in 15 minutes. The dashboard „Loadouts" shows the percentiles and the number of calculations. The time starts once the request holds a connection, so the cause is the database itself or the CPU of the backend; waits for the pool are `HikariPoolPending`. If only the number rose, look at the CPU and at the dashboard of PostgreSQL. If the duration rose at a steady number, compare with the last P4K import: more ports or parts per ship make every calculation larger.
 
 ### LoadoutCalculatorFailures
 

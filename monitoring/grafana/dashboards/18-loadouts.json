@@ -465,7 +465,7 @@
       },
       "type": "timeseries",
       "title": "Disputed values",
-      "description": "Values of the calculator that members reported as wrong, for the current Build and formula version. REQ-LOADOUT-053.",
+      "description": "Values of the calculator that three members reported alike, for the current Build and formula version. REQ-LOADOUT-053.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
