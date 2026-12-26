@@ -417,6 +417,7 @@ class TouchClassLayoutE2eTest {
       assertThat(page.locator("#starmap-objects")).hasAttribute("aria-busy", "false");
       assertThat(page.locator("#starmap-links")).hasAttribute("aria-busy", "true");
 
+      page.waitForCondition(() -> !symbolReads.isEmpty());
       placeRead.get().abort();
       assertThat(page.locator("#starmap-links")).hasAttribute("aria-busy", "false");
       assertThat(page.locator("#krt-maintenance-banner")).hasAttribute("data-state", "down");
