@@ -30,7 +30,7 @@ import {
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { askLast, dropWish, tellFailure } from '/js/traderoute/last-wish.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
-import { flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
+import { CREW, flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
@@ -291,7 +291,7 @@ export class MissionRoutePanel {
     /** Closes the tile, which follows its job and goes on with an action no more. */
     leave() {
         this.left = true;
-        dropWish((of) => of === this.routeId);
+        dropWish(({ of, from }) => of === this.routeId && from !== CREW);
         this.view.leave();
     }
 

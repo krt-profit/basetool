@@ -30,6 +30,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
  * @typedef {object} Wish
  * @property {string} what what it opens
  * @property {string} [of] what it belongs to, where that can leave the page
+ * @property {string} [from] the part of the page it was asked from, where another part shows the same
  */
 
 /** Why a read failed, in the words the member reads. */
@@ -56,30 +57,30 @@ export function tellFailure(error) {
  *
  * @template T
  * @param {Wish} wish the wish
- * @param {() => Promise<T>} read reads it
+ * @param {(isDue: () => boolean) => Promise<T>} read reads it and can ask whether the page still waits
  * @returns {Promise<T | null>} null when the read failed, when the page took another press meanwhile,
  *     or when the same wish waits already
  */
 export async function askLast(wish, read) {
     if (waiting?.what === wish.what && waiting.of === wish.of) return null;
     waiting = wish;
+    const isDue = () => waiting === wish;
     try {
-        const found = await read();
-        return waiting === wish ? found : null;
+        const found = await read(isDue);
+        return isDue() ? found : null;
     } catch (error) {
-        const isMuted = waiting !== wish && error instanceof ReadFailure;
+        const isMuted = !isDue() && error instanceof ReadFailure;
         return isMuted ? null : tellFailure(error);
     } finally {
-        if (waiting === wish) waiting = null;
+        if (isDue()) waiting = null;
     }
 }
 
 /**
  * Takes the waiting wish back.
  *
- * @param {(of: string | undefined) => boolean} [isMeant] whether that is the one, by what it belongs
- *     to; every one when left out
+ * @param {(wish: Wish) => boolean} [isMeant] whether that is the one; every one when left out
  */
 export function dropWish(isMeant = () => true) {
-    if (waiting && isMeant(waiting.of)) waiting = null;
+    if (waiting && isMeant(waiting)) waiting = null;
 }

@@ -192,9 +192,9 @@ class MissionRoutesTab {
     take(routes) {
         if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
         this.routes = routes;
-        const isGone = (/** @type {string | undefined} */ of) =>
+        const isGone = (/** @type {{ of?: string }} */ { of }) =>
             of !== undefined && of !== SEARCH && !routes.routes?.some(({ id }) => id === of);
-        if (this.panel && isGone(this.panel.routeId)) this.closePanel();
+        if (this.panel && isGone({ of: this.panel.routeId })) this.closePanel();
         dropWish(isGone);
         this.draw();
     }
@@ -397,7 +397,7 @@ class MissionRoutesTab {
 
     /** Takes the search and its result off the page, and with them what waits for its route. */
     closeSearch() {
-        dropWish((of) => of === SEARCH);
+        dropWish(({ of }) => of === SEARCH);
         this.search?.view.leave();
         tabPart('result').replaceChildren();
         tabPart('found').hidden = true;

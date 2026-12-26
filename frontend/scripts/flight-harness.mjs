@@ -70,6 +70,24 @@ export function flight(ids, extra = {}) {
     };
 }
 
+/** Builds what enough members say of something. */
+export const combined = (value) => ({ value, members: 4, ageDays: 2, distribution: [] });
+
+/**
+ * Rates the first stop of a flight and what it sells there as the backend sends it. The flight was not
+ * written meanwhile: a rating comes and goes without it.
+ *
+ * @param {object} state the flight
+ * @param {object | null} rating the rating, or null below the minimum of members
+ * @returns {object} the flight as it is read next
+ */
+export function ratedFlight(state, rating) {
+    const [first, ...others] = state.route.stops;
+    const trades = first.trades.map((traded) => ({ ...traded, availability: rating }));
+    const stops = [{ ...first, danger: rating, bugs: rating, trades }, ...others];
+    return { ...state, route: { ...state.route, stops } };
+}
+
 /** Tells a write how it ended the way the requests of the route tool do. One that stores nothing hears of all. */
 export function endWrite({ stores = true, onError, onLost, onNetworkError }, status, body) {
     if (stores && (status === 0 || status >= 500)) onLost();

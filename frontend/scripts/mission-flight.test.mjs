@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { flight, later, load } from './flight-harness.mjs';
+import { combined, flight, later, load, ratedFlight } from './flight-harness.mjs';
 import { elapse, stopClock } from './flight-page.mjs';
 import { ONE, PLAN, ROUTES, summary, tab, unit } from './mission-page.mjs';
 import { job, load as loadModules } from './route-harness.mjs';
@@ -266,6 +266,18 @@ test('a reader watches without a single control, live', async () => {
     await page.refresh();
     assert.match(page.view().textContent, /flight\.leg\.to/);
     assert.match(page.did.successes.at(-1), /^mission\.flight\.foreign/);
+});
+
+test('a mission flight drops a combined rating too few members stand for by now', async () => {
+    const running = shared();
+    const page = await opened({ flown: ratedFlight(running, combined(4.25)) });
+    await page.act('join');
+    const said = () => page.view().querySelector('#flight-stop .route-ratings').textContent;
+    assert.match(said(), /4,3/);
+    page.held.flown = ratedFlight(running, null);
+    await page.refresh();
+    assert.match(said(), /rating\.none/);
+    assert.doesNotMatch(said(), /4,3|rating\.members/);
 });
 
 test('the rights of a watcher follow the flight', async () => {
@@ -534,6 +546,97 @@ test('a second press on "Losfliegen" starts nothing twice', async () => {
     running.resolve();
     await settle();
     assert.equal(page.page.asked(START).length, 1);
+});
+
+const CARD = '[data-mission-crew="beta"]';
+
+/** Opens the tab beside whose plan the crew card stands, with a flight whose answers wait on demand. */
+async function waiting({ flown = shared(), ...options } = {}) {
+    const held = { gate: null };
+    const wait = () => ({ after: held.gate?.promise });
+    let page = null;
+    page = await opened({
+        flown,
+        state: {
+            chains: [
+                { unitId: 'beta', links: [{ routeId: 'm1', ship: 1 }], transfers: [], seconds: 1 },
+            ],
+        },
+        answers: {
+            [`GET ${FLIGHT}`]: () => ({ ...wait(), body: page ? page.held.flown : flown }),
+            [START]: () => {
+                page.held.flown = shared();
+                return { ...wait(), body: page.held.flown };
+            },
+        },
+        ...options,
+    });
+    const plan = () => page.page.press('[data-mission-open]');
+    return {
+        ...page,
+        plan,
+        /** Presses a button whose answer waits. */
+        ask: async (button) => {
+            held.gate = Promise.withResolvers();
+            const { gate } = held;
+            await page.page.press(button);
+            return async () => {
+                gate.resolve();
+                await settle();
+            };
+        },
+        /** Lets the next answers come at once. */
+        flow: () => {
+            held.gate = null;
+        },
+    };
+}
+
+test('closing the plan while its flight opens leaves the view closed', async () => {
+    for (const [flown, action] of [
+        [shared(), 'join'],
+        [null, 'start'],
+    ]) {
+        const page = await waiting({ flown });
+        const answer = await page.ask(`[data-panel-actions] [data-mission-flight="${action}"]`);
+        page.flow();
+        await page.plan();
+        await answer();
+        assert.deepEqual(page.did.opened, [], action);
+        assert.deepEqual(page.did.errors, []);
+        assert.equal(page.page.asked(START).length, action === 'start' ? 1 : 0);
+    }
+});
+
+test('a cancelled opening says nothing about a flight that is over', async () => {
+    const page = await waiting();
+    page.held.flown = null;
+    const answer = await page.ask('[data-panel-actions] [data-mission-flight="join"]');
+    page.flow();
+    await page.plan();
+    await answer();
+    assert.deepEqual([page.did.opened, page.did.errors, page.notice(CARD)], [[], [], '']);
+});
+
+test('a press after a cancelled opening opens one view, whatever becomes of the first', async () => {
+    const page = await waiting();
+    const join = '[data-panel-actions] [data-mission-flight="join"]';
+    const answer = await page.ask(join);
+    page.flow();
+    await page.plan();
+    await page.plan();
+    await page.page.press(join);
+    await answer();
+    assert.deepEqual(page.did.opened, ['flight-layer']);
+});
+
+test('closing the plan does not cancel what the crew card opens', async () => {
+    const page = await waiting();
+    const answer = await page.ask(`${CARD} [data-mission-flight="join"]`);
+    page.flow();
+    await page.plan();
+    await answer();
+    assert.deepEqual(page.did.opened, ['flight-layer']);
 });
 
 test('a flight is only read where it shows', async () => {
