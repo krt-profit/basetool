@@ -1014,7 +1014,7 @@ files (REQ-OPS-069, ADR-0434).
 A long test gets cheaper with a coarser `evaluation_interval`, and its result stays exact when:
 
 - the interval divides every `eval_time` in the file and the `for:` and `keep_firing_for:` of each
-  alert the file tests;
+  alert the file tests, which the cost check verifies;
 - the tested alert reads no recorded series (`basetool:*`), which the coarser grid would record
   more sparsely, unless the recording rule stands before the alert in the same rule group;
 - every test group sets its own input `interval:`, which otherwise follows `evaluation_interval` and

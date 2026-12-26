@@ -4584,7 +4584,8 @@ limit (ADR-0434).
 - **A test evaluates no finer than its rule needs.** A file may raise `evaluation_interval` above
   the default `1m` when the interval divides every `eval_time` in it and the `for:` and
   `keep_firing_for:` of each alert it tests, and the tested alert reads no recorded series, unless
-  the recording rule stands before the alert in the same rule group. A silent result on that grid is
+  the recording rule stands before the alert in the same rule group. The check that counts the cost
+  fails on an interval that does not divide them. A silent result on that grid is
   silent on the one-minute grid, and an alert that fires on the one-minute grid fires on it. An
   alert that fires on the coarse grid need not fire on the fine one, because a gap between two grid
   points that resets `for:` is not seen. A silent check also pins `for:` only to within one grid
@@ -4607,6 +4608,9 @@ limit (ADR-0434).
   the start of each group to its latest `eval_time`, `promql_expr_test` cases included, reads
   compound durations and rule-file globs, and fails on an unreadable duration, a missing rule file
   or an empty test directory instead of counting zero (`check-promtool-test-cost.test.sh`).
+- [x] The check fails and names the file when its `evaluation_interval` does not divide an
+  `eval_time` in it or the `for:` or `keep_firing_for:` of an alert it tests, and fails when the
+  rule files hold no alert of the tested name (`check-promtool-test-cost.test.sh`).
 - [x] The 38 test files that cost more than 100,000 rule evaluations each and whose alerts allow it
   evaluate at 2 to 60 minutes; the total falls from 33.5 to 8.0 million and all 142 files pass.
 - [x] The seventeen files that evaluated at one hour against alerts whose `for:` or

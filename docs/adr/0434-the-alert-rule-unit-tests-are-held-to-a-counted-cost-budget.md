@@ -142,6 +142,12 @@ need not fire on the fine one, because a gap between two grid points that resets
 A silent check pins `for:` only to within one grid step. A file that moves to a coarser grid
 therefore also passes at 30 seconds, production's interval.
 
+**The cost check verifies the grid as well.** It reads the same files, so it also fails when an
+`evaluation_interval` does not divide an `eval_time` or the `for:` or `keep_firing_for:` of a tested
+alert. The tests of `P4kScmdbSetMismatch` and `StoragePlaceUnconfirmed` evaluated every hour against
+a `for:` of 10 minutes. They evaluate every 5 minutes around the threshold of 7 days, where a `for:`
+of 5 or 15 minutes fails them.
+
 The total moves from 11.0 to 4.4 million rule evaluations. The old and the new tests were compared on
 1,065 generated broken variants of the touched rules, one spot broken in each; all 516 that failed
 the old tests fail the new ones. That holds for the variants that were run, not for every possible

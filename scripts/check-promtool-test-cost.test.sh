@@ -169,6 +169,52 @@ expect_status "the failure says how to bring the cost down" 1 "Raise evaluation_
 rm -rf "$FIXTURE"
 
 FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|&\n        for: 12m|' \
+  "a hold the grid does not divide"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a grid that does not divide the for: of a tested alert fails" 1 \
+  "cost_test.yml: evaluation_interval 5m does not divide for: 12m of First"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|&\n        keep_firing_for: 12m|' \
+  "a keep_firing_for the grid does not divide"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a grid that does not divide the keep_firing_for: of a tested alert fails" 1 \
+  "evaluation_interval 5m does not divide keep_firing_for: 12m of First"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|eval_time: 30m$|eval_time: 32m|' \
+  "an eval_time the grid does not divide"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a grid that does not divide an eval_time fails" 1 \
+  "evaluation_interval 5m does not divide eval_time: 32m"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: Third$|&\n        for: 12m|' \
+  "a hold of an alert the file does not test"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "the for: of an alert the file does not test is left alone" 0 "(inside)"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|- alert: Renamed|' "a renamed alert"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a tested alert no rule file defines fails instead of being skipped" 2 \
+  "rule_files define no alert 'First'"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
 rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|eval_time: 10m$|eval_time: ten minutes|' \
   "an unreadable duration"
 run_checker --tests-dir "${FIXTURE}/tests"
