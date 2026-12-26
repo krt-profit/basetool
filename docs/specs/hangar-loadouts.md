@@ -720,7 +720,8 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 - A fixed part with changeable slots below it shows as „Fest" and cannot be changed.
 - The calculator ([`loadout-calculator.md`](loadout-calculator.md)) stays in view beside the table; on
   a phone a bar at the bottom shows damage and shield and opens all values. It sticks together with the
-  save bar, so neither covers the other, however many lines they take.
+  save bar, so neither covers the other, however many lines they take. The bars keep their height: the
+  open list of values takes what the window leaves between header and tab bar, and scrolls.
 - „Einträge ohne Slot" and „Notizen ohne Slot" stand above the table, each with move and remove.
 
 **Acceptance**

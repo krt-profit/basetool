@@ -71,6 +71,17 @@
 
         display: flow-root;
     }
+    .lo-editor .form-group > label {
+        display: block;
+        margin-bottom: var(--space-2);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+        font-weight: var(--fw-bold);
+    }
+    .lo-editor .form-group > :is(input, select, textarea) {
+        width: 100%;
+        box-sizing: border-box;
+    }
     .lo-editor__slots {
         float: left;
         width: calc(100% - var(--lo-values-width) - var(--space-4));
@@ -207,7 +218,9 @@
         margin: 0;
     }
     .lo-pick {
+        letter-spacing: normal;
         text-align: left;
+        text-transform: none;
         white-space: normal;
     }
     .lo-row > .lo-chips {
@@ -247,6 +260,9 @@
     }
     .lo-row__label {
         color: var(--color-gray-2-text);
+    }
+    .lo-values-all > .card-title {
+        margin-bottom: var(--space-3);
     }
     .lo-values + .lo-values {
         margin-top: var(--space-4);
@@ -398,36 +414,49 @@
             float: none;
             width: auto;
         }
+        /* The bars keep their height; the open list of values takes what the free height leaves. */
         .lo-dock {
+            --lo-dock-bottom: var(--krt-footer-height, 0px);
+
             position: sticky;
-            bottom: var(--krt-footer-height, 0);
+            bottom: var(--lo-dock-bottom);
             z-index: 21;
             display: flex;
             flex-direction: column;
+            max-height: calc(100dvh - var(--krt-header-height, 0px) - var(--lo-dock-bottom));
         }
+        /* The scrolling body of the window has a padding below the content. */
         .lo-window .lo-dock {
-            bottom: 0;
+            bottom: calc(-1 * var(--space-4));
+            max-height: 70dvh;
         }
         .lo-dock > .form-actions--sticky {
             position: static;
+            flex: none;
             margin-top: 0;
         }
         .lo-editor__values {
             position: static;
+            display: flex;
+            flex-flow: column nowrap;
             order: 1;
+            min-height: 0;
             max-height: none;
             padding: 0;
             overflow: visible;
             background: var(--surface-bar);
         }
         .lo-phonebar {
+            position: relative;
             display: flex;
+            flex: none;
             flex-wrap: wrap;
             align-items: center;
             gap: var(--space-1) var(--space-3);
             width: 100%;
             min-height: 52px;
-            padding: var(--space-2) var(--space-4);
+            padding: var(--space-2) calc(var(--space-4) + var(--space-8)) var(--space-2)
+                var(--space-4);
             background: none;
             border: 0;
             border-top: 2px solid var(--color-primary);
@@ -438,15 +467,21 @@
             cursor: pointer;
         }
         .lo-phonebar > .krt-icon {
-            margin-left: auto;
-            transform: rotate(180deg);
+            position: absolute;
+            top: 50%;
+            right: var(--space-4);
+            transform: translateY(-50%) rotate(180deg);
         }
         .is-open > .lo-phonebar > .krt-icon {
-            transform: none;
+            transform: translateY(-50%);
+        }
+        .lo-values-all > .card-title {
+            display: none;
         }
         .lo-values-all {
             display: none;
-            max-height: 60vh;
+            min-height: 0;
+            max-height: 50dvh;
             padding: var(--space-3) var(--space-4);
             overflow-y: auto;
         }
@@ -457,7 +492,7 @@
 
     @media (width <= 768px) {
         .lo-dock {
-            bottom: var(--krt-tabbar-height, 0);
+            --lo-dock-bottom: var(--krt-tabbar-height, 0px);
         }
         .lo-bar {
             flex-flow: column nowrap;
