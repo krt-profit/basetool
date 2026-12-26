@@ -649,7 +649,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_END_EXCLUDED` | 400 | the start or the end is excluded as well |
 | `TRADE_ROUTE_TOO_MANY_TERMINALS` | 400 | the request names more terminals than the route has stops |
 | `TRADE_ROUTE_STOPS_INVALID` | 400 | fewer than 2 or more than the route limit stops, a terminal twice, a round trip's return given |
-| `TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT` | 400 | n above the search limit, or "optimise the rest" on a route longer than it |
+| `TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT` | 400 | a search with n above the search limit, or "optimise the rest" on a route longer than it |
 | `TRADE_ROUTE_SYSTEM_UNREACHABLE` | 400 | start, end and forced terminals that cannot all reach each other; `starSystems` names the systems out of reach (REQ-TRADE-029) |
 | `TRADE_ROUTE_POSITION_INVALID` | 400 | a position outside the route; a flight step that is none, a tick away from the convoy's stop, an end before the last stop |
 | `TRADE_ROUTE_MARK_INVALID` | 400 | a mark for a terminal not on the route |

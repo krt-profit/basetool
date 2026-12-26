@@ -80,6 +80,10 @@ with its sale, `UNCHANGED`, `CHANGED`, `DROPPED`, `NOT_SELLABLE_AS_PLANNED` or `
 `optimise` needs a base. It is a search: it takes the search slot of the connected applications and
 discards the client's older search of the member.
 
+- A `maxStops` above today's search limit is lowered to it, unlike in a new search. The job's
+  `request.maxStops` carries the lowered number and keeps it.
+- Only a route that is itself longer than the limit is `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`.
+
 ## Adding a stop
 
 `candidates` asks for `position`, the index the new stop would have; `soldCommodity` restricts it to
