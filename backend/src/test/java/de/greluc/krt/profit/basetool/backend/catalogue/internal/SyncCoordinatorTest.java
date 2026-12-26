@@ -129,6 +129,49 @@ class SyncCoordinatorTest {
   }
 
   @Test
+  void tryRunExclusively_withAWait_runsTheTaskOnceTheHolderReleases() throws InterruptedException {
+    SyncCoordinator coordinator = new SyncCoordinator(GENEROUS_WAIT_MS);
+    Thread requester = Thread.currentThread();
+    CountDownLatch holding = new CountDownLatch(1);
+    Thread holder =
+        Thread.ofVirtual()
+            .start(() ->
+                coordinator.runExclusively(
+                    "starmap link change",
+                    () -> {
+                      holding.countDown();
+                      await()
+                          .atMost(Duration.ofSeconds(5))
+                          .until(() -> BLOCKED_STATES.contains(requester.getState()));
+                    }));
+    holding.await();
+    AtomicBoolean ran = new AtomicBoolean(false);
+
+    boolean result =
+        coordinator.tryRunExclusively(
+            "storage place relink", Duration.ofMillis(GENEROUS_WAIT_MS), () -> ran.set(true));
+
+    holder.join();
+    assertTrue(result, "a request must run when the lock becomes free within its wait");
+    assertTrue(ran.get(), "the task must have executed");
+  }
+
+  @Test
+  void tryRunExclusively_withAWait_isRefused_whenTheThreadIsInterrupted() {
+    SyncCoordinator coordinator = new SyncCoordinator(GENEROUS_WAIT_MS);
+    AtomicBoolean ran = new AtomicBoolean(false);
+    Thread.currentThread().interrupt();
+
+    boolean result =
+        coordinator.tryRunExclusively(
+            "starmap link change", Duration.ofMillis(GENEROUS_WAIT_MS), () -> ran.set(true));
+
+    assertTrue(Thread.interrupted(), "the thread must keep its interrupt flag");
+    assertFalse(result, "an interrupted request must be refused");
+    assertFalse(ran.get(), "a refused task must not run");
+  }
+
+  @Test
   void runExclusively_skipsTask_whenWaitCapElapsesBecauseHolderIsStuck()
       throws InterruptedException {
     SyncCoordinator coordinator = new SyncCoordinator(100);

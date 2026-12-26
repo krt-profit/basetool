@@ -26,13 +26,10 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +42,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * An APPLY that states the storage registrations completely opens a review case for the starmap
@@ -62,12 +61,6 @@ class P4kStoragePlaceReviewTest {
   /** The admin who resolves the cases of these tests. */
   private static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a4d3");
 
-  /** The UEX id of the city these tests link to the rest stop. */
-  private static final int CITY_UEX_ID = 940_871;
-
-  /** The UEX id of the space station these tests link to the rest stop. */
-  private static final int STATION_UEX_ID = 940_872;
-
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
@@ -76,8 +69,6 @@ class P4kStoragePlaceReviewTest {
   @Autowired private P4kReviewWorkspaceService workspace;
   @Autowired private StarmapObjectRepository objectRepository;
   @Autowired private LocationRepository locationRepository;
-  @Autowired private CityRepository cityRepository;
-  @Autowired private SpaceStationRepository stationRepository;
   @Autowired private AuditService auditService;
   @Autowired private JdbcTemplate jdbc;
 
@@ -130,6 +121,32 @@ class P4kStoragePlaceReviewTest {
                 P4kStorageRows.slots(),
                 P4kStorageRows.redirects(
                     P4kStorageRows.redirect(P4kStorageRows.PYRO_STAR, P4kStorageRows.REST_STOP)))));
+  }
+
+  /**
+   * Builds the reduced fixture whose registration of the rest stop holds a flag the catalogue
+   * cannot read.
+   *
+   * @return the plain catalogue JSON
+   */
+  private static byte @NotNull [] restStopUnreadable() {
+    ObjectNode slot = P4kStorageRows.slot(P4kStorageRows.REST_STOP, true, true, false);
+    slot.set("lawful", P4kCells.withState("unreadable"));
+    return inventory(P4kStorageRows.slots(slot), P4kStorageRows.redirects());
+  }
+
+  /**
+   * Builds the reduced fixture with one inventory row.
+   *
+   * @param slots the slots
+   * @param redirects the redirects
+   * @return the plain catalogue JSON
+   */
+  private static byte @NotNull [] inventory(
+      @NotNull ArrayNode slots, @NotNull ArrayNode redirects) {
+    return P4kTestCatalogues.bytes(
+        P4kStorageRows.withInventories(
+            P4kTestCatalogues.reducedTree(), P4kStorageRows.inventory(slots, redirects)));
   }
 
   @Test
@@ -191,7 +208,7 @@ class P4kStoragePlaceReviewTest {
     runs.apply(starRedirected(), true);
     Location place = new Location();
     place.setName("Storage Review Star");
-    place.setStarmapObjectId(object(P4kStorageRows.PYRO_STAR).getId());
+    place.setId(object(P4kStorageRows.PYRO_STAR).getId());
     locationRepository.saveAndFlush(place);
 
     runs.apply(starRedirected(), true);
@@ -212,47 +229,7 @@ class P4kStoragePlaceReviewTest {
   }
 
   @Test
-  void thePlacesOfACityAndASpaceStationLinkedToTheObject_shareOneCase() {
-    runs.apply(restStopRegistered(true, false), true);
-    UUID restStop = object(P4kStorageRows.REST_STOP).getId();
-    City city = new City();
-    city.setIdCity(CITY_UEX_ID);
-    city.setName("Storage Review City");
-    city.setHasRefineryTerminal(false);
-    city = cityRepository.saveAndFlush(city);
-    SpaceStation station = new SpaceStation();
-    station.setIdSpaceStation(STATION_UEX_ID);
-    station.setName("Storage Review Station");
-    station = stationRepository.saveAndFlush(station);
-    jdbc.update(
-        "UPDATE city SET starmap_object_id = ?, starmap_link_manual = true WHERE id = ?",
-        restStop,
-        city.getId());
-    jdbc.update(
-        "UPDATE space_station SET starmap_object_id = ?, starmap_link_manual = true WHERE id = ?",
-        restStop,
-        station.getId());
-    Location onCity = new Location();
-    onCity.setName("Storage Review City Place");
-    onCity.setCity(city);
-    Location onStation = new Location();
-    onStation.setName("Storage Review Station Place");
-    onStation.setSpaceStation(station);
-    locationRepository.saveAllAndFlush(List.of(onCity, onStation));
-
-    UUID runId = runs.apply(noRegistration(), true).runId();
-
-    assertThat(storageCase(P4kStorageRows.REST_STOP)).isPresent();
-    assertThat(P4kImportRuns.report(changeRepository, runId))
-        .filteredOn(change -> change.getChangeType() == P4kChangeType.REVIEW)
-        .filteredOn(change -> P4kStorageRows.REST_STOP.equals(change.getGuid()))
-        .singleElement()
-        .extracting(P4kImportChange::getNameEn)
-        .isEqualTo("Storage Review City Place, Storage Review Station Place");
-  }
-
-  @Test
-  void anObjectAMissingStarmapObjectStoresAPlaceOn_opensTheCase() {
+  void aPlaceWhoseObjectLeftTheGame_opensACaseOfItsOwn_whoseHideHidesThePlace() {
     runs.apply(restStopRegistered(true, false), true);
     UUID gone = UUID.fromString("5f0a0000-0000-4000-8000-00000000d087");
     UUID goneId = UUID.randomUUID();
@@ -263,17 +240,32 @@ class P4kStoragePlaceReviewTest {
         "Storage_Review_Gone");
     Location place = new Location();
     place.setName("Storage Review Gone Place");
-    place.setStarmapObjectId(goneId);
+    place.setId(goneId);
     locationRepository.saveAndFlush(place);
 
     runs.apply(restStopRegistered(true, false), true);
 
-    assertThat(storageCase(gone))
-        .get()
-        .satisfies(c -> {
-          assertThat(c.getStatus()).isEqualTo(P4kReviewStatus.OPEN);
-          assertThat(c.getRowId()).isEqualTo(goneId);
-        });
+    assertThat(storageCase(gone)).isEmpty();
+    P4kReviewCase open =
+        caseRepository
+            .findByKindAndGuidAndReason(
+                P4kKind.STARMAP_OBJECT, gone, P4kReviewReason.STORAGE_PLACE_OBJECT_GONE)
+            .orElseThrow();
+    assertThat(open.getStatus()).isEqualTo(P4kReviewStatus.OPEN);
+    assertThat(open.getRowId()).isEqualTo(goneId);
+
+    reviewService.resolve(
+        open.getId(), P4kReviewResolution.HIDE, null, null, open.getVersion(), ADMIN);
+
+    assertThat(locationRepository.findById(goneId).orElseThrow().getHidden()).isTrue();
+    assertThat(object(gone).getP4kHiddenAt()).isNull();
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_HIDDEN))
+        .filteredOn(event -> open.getId().equals(event.subjectId()))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains("reason=STORAGE_PLACE_OBJECT_GONE")
+                .contains("placesHidden=1"));
   }
 
   @Test
@@ -299,6 +291,55 @@ class P4kStoragePlaceReviewTest {
         .get()
         .extracting(P4kReviewCase::getStatus)
         .isEqualTo(P4kReviewStatus.OPEN);
+  }
+
+  @Test
+  void aRegistrationTheCatalogueCannotRead_opensNoCase_andLeavesAnOpenOne() {
+    runs.apply(restStopRegistered(true, false), true);
+    place("Storage Review Rest Stop");
+
+    runs.apply(restStopUnreadable(), true);
+    assertThat(storageCase(P4kStorageRows.REST_STOP)).isEmpty();
+
+    runs.apply(noRegistration(), true);
+    runs.apply(restStopUnreadable(), true);
+
+    assertThat(storageCase(P4kStorageRows.REST_STOP))
+        .get()
+        .extracting(P4kReviewCase::getStatus)
+        .isEqualTo(P4kReviewStatus.OPEN);
+  }
+
+  @Test
+  void anUnreadableRegistration_closesTheCaseOfAnObjectWithoutAnOfferedPlace() {
+    runs.apply(restStopRegistered(true, false), true);
+    Location place = place("Storage Review Rest Stop");
+    runs.apply(noRegistration(), true);
+    place.setHidden(true);
+    locationRepository.saveAndFlush(place);
+
+    runs.apply(restStopUnreadable(), true);
+
+    assertThat(storageCase(P4kStorageRows.REST_STOP))
+        .get()
+        .extracting(P4kReviewCase::getResolution)
+        .isEqualTo(P4kReviewResolution.RESOLVED);
+  }
+
+  @Test
+  void aRedirectTheCatalogueCannotRead_opensNoCase() {
+    runs.apply(starRedirected(), true);
+    Location place = new Location();
+    place.setName("Storage Review Star");
+    place.setId(object(P4kStorageRows.PYRO_STAR).getId());
+    locationRepository.saveAndFlush(place);
+    ObjectNode redirect =
+        P4kStorageRows.redirect(P4kStorageRows.PYRO_STAR, P4kStorageRows.REST_STOP);
+    redirect.set("inventoryLocation", P4kCells.withState("unreadable"));
+
+    runs.apply(inventory(P4kStorageRows.slots(), P4kStorageRows.redirects(redirect)), true);
+
+    assertThat(storageCase(P4kStorageRows.PYRO_STAR)).isEmpty();
   }
 
   @Test
@@ -381,7 +422,7 @@ class P4kStoragePlaceReviewTest {
   private Location place(@NotNull String name) {
     Location place = new Location();
     place.setName(name);
-    place.setStarmapObjectId(object(P4kStorageRows.REST_STOP).getId());
+    place.setId(object(P4kStorageRows.REST_STOP).getId());
     return locationRepository.saveAndFlush(place);
   }
 

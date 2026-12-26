@@ -104,6 +104,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
 import java.io.IOException;
@@ -323,7 +324,6 @@ class ExchangeWireContractTest {
   private final List<UUID> materials = new ArrayList<>();
   private final List<UUID> gameItems = new ArrayList<>();
   private final List<UUID> locations = new ArrayList<>();
-  private final List<UUID> cities = new ArrayList<>();
   private final List<UUID> shipTypes = new ArrayList<>();
   private final List<UUID> orgUnits = new ArrayList<>();
   private final List<UUID> jobOrders = new ArrayList<>();
@@ -379,8 +379,7 @@ class ExchangeWireContractTest {
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
     gameItems.forEach(id -> jdbc.update("DELETE FROM game_item WHERE id = ?", id));
     shipTypes.forEach(id -> jdbc.update("DELETE FROM ship_type WHERE id = ?", id));
-    locations.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
-    cities.forEach(id -> jdbc.update("DELETE FROM city WHERE id = ?", id));
+    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
     orgUnits.forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
@@ -660,13 +659,9 @@ class ExchangeWireContractTest {
     UUID city = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO city (id, id_city, name) VALUES (?, ?, ?)", city, 90_001, "City " + city);
-    cities.add(city);
     UUID location = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)",
-        location,
-        "Wire place " + location,
-        city);
+    TestPlaces.insertLocation(jdbc, location, "Wire place " + location);
+    jdbc.update("UPDATE location SET city_id = ? WHERE id = ?", city, location);
     locations.add(location);
     UUID material = UUID.randomUUID();
     jdbc.update(

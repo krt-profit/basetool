@@ -28,10 +28,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -42,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class LocationRepositoryRefineryTest {
 
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private LocationRepository locationRepository;
 
   @Autowired private CityRepository cityRepository;
@@ -63,7 +66,7 @@ public class LocationRepositoryRefineryTest {
     station.setHasRefineryTerminal(derived);
     spaceStationRepository.save(station);
 
-    Location location = new Location();
+    Location location = TestPlaces.onOwnObject(new Location(), jdbc);
     location.setName(name + " Loc");
     location.setSpaceStation(station);
     return locationRepository.save(location);
@@ -76,7 +79,7 @@ public class LocationRepositoryRefineryTest {
     city.setHasRefineryTerminal(true);
     cityRepository.save(city);
 
-    Location cityLocation = new Location();
+    Location cityLocation = TestPlaces.onOwnObject(new Location(), jdbc);
     cityLocation.setName("Refinery City Loc");
     cityLocation.setCity(city);
     locationRepository.save(cityLocation);
@@ -88,7 +91,7 @@ public class LocationRepositoryRefineryTest {
     plainCity.setHasRefineryTerminal(false);
     cityRepository.save(plainCity);
 
-    Location plainLocation = new Location();
+    Location plainLocation = TestPlaces.onOwnObject(new Location(), jdbc);
     plainLocation.setName("Normal City Loc");
     plainLocation.setCity(plainCity);
     locationRepository.save(plainLocation);
@@ -135,7 +138,7 @@ public class LocationRepositoryRefineryTest {
     city.setHasRefineryTerminal(true);
     cityRepository.save(city);
 
-    Location hidden = new Location();
+    Location hidden = TestPlaces.onOwnObject(new Location(), jdbc);
     hidden.setName("Hidden Refinery City Loc");
     hidden.setCity(city);
     hidden.setHidden(true);

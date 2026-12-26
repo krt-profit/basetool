@@ -34,7 +34,6 @@ import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -70,7 +69,7 @@ final class P4kReducedItems {
    * @param recordPath the record path
    * @param identityOrigin the origin of the GUID, the record name and the record path
    * @param itemClass the item class
-   * @param playability the playability, or {@code null}
+   * @param playability the playability
    * @param defaultMounts the default mounts per vehicle, or {@code null}
    */
   private record Item(
@@ -80,7 +79,7 @@ final class P4kReducedItems {
       @Nullable String recordPath,
       @NotNull P4kValueOrigin identityOrigin,
       @NotNull P4kSourced<String> itemClass,
-      @Nullable String playability,
+      @NotNull P4kSourced<String> playability,
       @Nullable P4kDefaultMounts defaultMounts) {}
 
   /**
@@ -147,7 +146,7 @@ final class P4kReducedItems {
               P4kReducedCells.text(row.get("recordPath")),
               P4kReducedCells.identityOrigin(row),
               P4kReducedCells.sourcedText(row.get("itemClass")),
-              P4kReducedCells.text(row.get("playability")),
+              P4kReducedCells.sourcedText(row.get("playability")),
               P4kReducedDefaultMounts.read(row.get(P4kDefaultMounts.FIELD))));
       return;
     }
@@ -273,12 +272,18 @@ final class P4kReducedItems {
    * Picks the freight containers from the space the cargo items take in a cargo grid (REQ-P4K-104).
    *
    * @return one shape per container size with its origin, as {@link P4kCargoContainers#of} picks
-   *     them
+   *     them; {@link P4kGap#UNREADABLE} when the space of one item cannot be read, the absent value
+   *     when no item is a container
    */
   @NotNull
-  @Unmodifiable
-  Map<P4kCargoShape, P4kValueOrigin> containerShapes() {
-    return P4kCargoContainers.of(definitions.values().stream().map(Definition::occupancy).toList());
+  P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containerShapes() {
+    List<P4kSourced<P4kCargoShape>> occupancies =
+        definitions.values().stream().map(Definition::occupancy).toList();
+    if (occupancies.stream().anyMatch(P4kSourced::keepsStored)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
+    Map<P4kCargoShape, P4kValueOrigin> shapes = P4kCargoContainers.of(occupancies);
+    return P4kSourced.of(shapes.isEmpty() ? null : shapes, P4kValueOrigin.UNENCRYPTED);
   }
 
   /**
@@ -286,13 +291,18 @@ final class P4kReducedItems {
    *
    * @param attachment the attachment component's cell, or {@code null}
    * @return the shape with the stricter origin of the volume and dimension cells; the absent value
-   *     when the attachment states no positive volume with readable dimensions
+   *     when the attachment states no positive volume or no dimensions, {@link P4kGap#UNREADABLE}
+   *     when it states one of them in another form
    */
   @NotNull
   private static P4kSourced<P4kCargoShape> occupancy(@Nullable JsonNode attachment) {
     JsonNode volume = P4kReducedCells.child(attachment, "inventoryOccupancyVolume");
     JsonNode dimensions = P4kReducedCells.child(attachment, "inventoryOccupancyDimensions");
     Double scu = P4kReducedCargoUnits.scu(volume);
+    if ((scu == null && P4kReducedCargoUnits.gap(volume) == P4kGap.UNREADABLE)
+        || P4kReducedCells.isUnusable(dimensions, P4kCargoBox::read)) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
     P4kCargoBox box = P4kCargoBox.read(dimensions);
     if (scu == null || scu <= 0 || box == null) {
       return P4kSourced.absent();

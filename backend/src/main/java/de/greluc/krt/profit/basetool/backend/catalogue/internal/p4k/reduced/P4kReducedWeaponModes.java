@@ -65,6 +65,17 @@ final class P4kReducedWeaponModes {
   /** The field of a burst and of a charge holding its cooldown in seconds. */
   private static final String COOLDOWN = "cooldownTime";
 
+  /** The models of a combat base that state no value. */
+  private static final Set<String> VALUELESS =
+      Set.of(
+          "conditional",
+          "unsupportedAction",
+          "unsupportedProjectile",
+          "actionUnavailable",
+          "ammoSelectionUnavailable",
+          "ammoDefinitionUnavailable",
+          "projectileUnavailable");
+
   /** The model of a beam mode's row, whose value sits on the beam node it names. */
   private static final String BEAM = "beam";
 
@@ -91,6 +102,12 @@ final class P4kReducedWeaponModes {
 
   /** The falloff of a projectile that keeps its damage. */
   private static final WeaponFalloff NO_FALLOFF = new WeaponFalloff(null, null, null);
+
+  /** The field of a combat base holding its model. */
+  private static final String MODEL = "model";
+
+  /** The field of a model naming it. */
+  private static final String TYPE = "type";
 
   /** The field of a combat base and of a charge naming the action it describes or links. */
   private static final String ACTION = "actionSourceValueOrdinal";
@@ -251,6 +268,21 @@ final class P4kReducedWeaponModes {
   }
 
   /**
+   * Whether a combat base names a model the Basetool does not know, whose values nobody can tell.
+   *
+   * @param row the row
+   * @return {@code false} for a known model and for a row that names none
+   */
+  static boolean isModelUnknown(@NotNull JsonNode row) {
+    String type = P4kReducedCells.text(P4kReducedCells.child(row.get(MODEL), TYPE));
+    return type != null
+        && !VALUED.contains(type)
+        && !VALUELESS.contains(type)
+        && !BEAM.equals(type)
+        && !CHARGE.equals(type);
+  }
+
+  /**
    * Takes one row of {@code projections.weaponCombatBases}; a row without a mode, and one of
    * another model than a {@link #VALUED} one, {@link #BEAM} or {@link #CHARGE}, is dropped.
    *
@@ -259,8 +291,8 @@ final class P4kReducedWeaponModes {
    */
   void acceptBase(@NotNull String owner, @NotNull JsonNode row) {
     Integer modeIndex = P4kReducedCells.integer(row.get("modeIndex"));
-    JsonNode model = P4kReducedCells.value(row.get("model"));
-    String type = P4kReducedCells.text(model.get("type"));
+    JsonNode model = P4kReducedCells.value(row.get(MODEL));
+    String type = P4kReducedCells.text(model.get(TYPE));
     if (modeIndex == null || type == null) {
       return;
     }

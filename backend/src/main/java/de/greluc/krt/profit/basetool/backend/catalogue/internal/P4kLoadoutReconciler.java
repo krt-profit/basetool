@@ -127,7 +127,8 @@ class P4kLoadoutReconciler {
 
   /**
    * Counts a loadout that does not tell whose it is, which keeps the run from removing the trees of
-   * owners it finds no loadout of (REQ-P4K-003).
+   * owners it finds no loadout of (REQ-P4K-003); a kind the Basetool does not know tells it as
+   * little as none.
    *
    * @param loadout the loadout
    * @param unread receives the key it lacks
@@ -137,7 +138,7 @@ class P4kLoadoutReconciler {
     if (loadout.entityGuid() == null) {
       unread.add(kind, P4kCatalogue.LOADOUTS, "entityGuid");
     }
-    if (loadout.entityKind() == null) {
+    if (!loadout.isShip() && !loadout.isItem()) {
       unread.add(kind, P4kCatalogue.LOADOUTS, "entityKind");
     }
   }

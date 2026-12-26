@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.materialexchange.internal;
 import static de.greluc.krt.profit.basetool.backend.support.StatementCounter.measured;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -42,6 +41,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -64,7 +64,7 @@ class MaterialExchangeBoardNoNPlusOneTest {
 
   @Autowired private MaterialExchangeBoardService boardService;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Autowired private MaterialExchangeOfferRepository offerRepository;
   @Autowired private InventoryItemRepository inventoryItemRepository;
@@ -83,8 +83,7 @@ class MaterialExchangeBoardNoNPlusOneTest {
         case InventoryItem item -> inventoryItemRepository.deleteById(item.getId());
         case Material material -> materialRepository.deleteById(material.getId());
         case Location location -> {
-          locationRepository.deleteById(location.getId());
-          cityRepository.deleteById(location.getCity().getId());
+          TestPlaces.deleteLocation(jdbc, location.getId());
         }
         case User user -> userRepository.deleteById(user.getId());
         default -> throw new IllegalStateException("unexpected " + entity);
@@ -151,7 +150,7 @@ class MaterialExchangeBoardNoNPlusOneTest {
     created.add(owner);
     Location location = new Location();
     location.setName("Board Depot " + tag);
-    location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    location = locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     created.add(location);
     List<MaterialExchangeOffer> seeded = new ArrayList<>();
     for (int i = 0; i < offers; i++) {

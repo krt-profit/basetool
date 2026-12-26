@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.materialexchange.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -45,6 +44,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -59,7 +59,7 @@ class MaterialExchangeOfferClampDataTest {
 
   @Autowired private InventoryItemRepository inventoryItemRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private UserRepository userRepository;
   @Autowired private MaterialRepository materialRepository;
   @Autowired private GameItemRepository gameItemRepository;
@@ -185,7 +185,7 @@ class MaterialExchangeOfferClampDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     GameItem gameItem = new GameItem();
     gameItem.setName("Item-" + UUID.randomUUID());
@@ -231,7 +231,7 @@ class MaterialExchangeOfferClampDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Component-" + UUID.randomUUID());

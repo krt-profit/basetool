@@ -156,14 +156,14 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
-   * Records a committed city; its locations go with it.
+   * Records a committed storage place; it goes with the starmap object it shares its id with.
    *
-   * @param id the city's id
+   * @param id the place's id
    * @return the same id
    */
   @NotNull
-  public UUID city(@NotNull UUID id) {
-    return record(Table.CITY, id);
+  public UUID place(@NotNull UUID id) {
+    return record(Table.STARMAP_OBJECT, id);
   }
 
   /**
@@ -338,7 +338,7 @@ public final class CommittedRows implements AfterEachCallback {
     SHIP_TYPE("ship_type"),
     MATERIAL("material"),
     GAME_ITEM("game_item"),
-    CITY("city"),
+    STARMAP_OBJECT("starmap_object"),
     BANK_ACCOUNT("bank_account"),
     BANK_HOLDER("bank_holder"),
     BLUEPRINT("blueprint"),

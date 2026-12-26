@@ -47,6 +47,9 @@ public class P4kResourceTypeReconciler {
   /** The report column of the default cargo containers. */
   static final String CARGO_CONTAINERS = "cargo_containers";
 
+  /** The report field of the resource groups that list a type. */
+  private static final String GROUPS = "group_guids";
+
   /** The mirrored columns. */
   private static final P4kMirroredFacts<P4kResourceTypeDto, ResourceType> FACTS =
       new P4kMirroredFacts<>(
@@ -67,12 +70,18 @@ public class P4kResourceTypeReconciler {
   private final ResourceTypeRepository resourceTypeRepository;
 
   /**
-   * Reconciles every resource type.
+   * Reconciles every resource type and reports a name and groups nobody can read, which the
+   * commodities take from their type.
    *
    * @param records the catalogue's resource types
    * @param context the run
    */
   void reconcile(@NotNull List<P4kResourceTypeDto> records, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    for (P4kResourceTypeDto type : records) {
+      report.ifUnreadable(P4kKind.RESOURCE_TYPE, type, P4kReportColumns.NAME, type.name());
+      report.ifUnreadable(P4kKind.RESOURCE_TYPE, type, GROUPS, type.groupGuids());
+    }
     new P4kGuidRows<>(P4kKind.RESOURCE_TYPE, resourceTypeRepository)
         .reconcile(
             records, ResourceType::new, FACTS::mirror, pending -> pending.attest(FACTS), context);

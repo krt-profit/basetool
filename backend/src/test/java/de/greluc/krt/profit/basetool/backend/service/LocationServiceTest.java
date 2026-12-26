@@ -30,25 +30,31 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationUsage;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectLocks;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceRows;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceRows;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -70,7 +76,7 @@ class LocationServiceTest {
 
   @Mock private StarmapVisibility starmapVisibility;
 
-  @Mock private StarmapPlaceRows starmapPlaceRows;
+  @Mock private UexStoragePlaceRows uexStoragePlaceRows;
   @Mock private StarmapStorageProposals storageProposals;
   @Mock private CatalogueAdminLiveSync adminLiveSync;
 
@@ -85,8 +91,9 @@ class LocationServiceTest {
             List.of(orderUsage, shipUsage),
             auditRecorder,
             starmapObjectRepository,
+            new StarmapObjectLocks(starmapObjectRepository),
             starmapVisibility,
-            starmapPlaceRows,
+            uexStoragePlaceRows,
             storageProposals,
             adminLiveSync);
   }
@@ -95,79 +102,122 @@ class LocationServiceTest {
   void createLocation_OnAVisibleStarmapObject_ShouldSave() {
     StarmapObject node = new StarmapObject();
     node.setId(UUID.randomUUID());
+    node.setP4kUuid(UUID.randomUUID());
     node.setHideInStarmap(false);
     node.setStarSystem("stanton");
     node.setPositionX(1.0);
     node.setPositionY(2.0);
     node.setPositionZ(3.0);
-    Location inputLocation = new Location();
-    inputLocation.setName("Port Olisar");
-    inputLocation.setStarmapObjectId(node.getId());
+    StoragePlaceCreateRequest request = placeOn(node, "Port Olisar");
+    when(locationMapper.toNewEntity(request)).thenReturn(entityOf(request));
 
     when(locationRepository.existsByNameIgnoreCase("Port Olisar")).thenReturn(false);
-    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
-    when(locationRepository.save(any(Location.class)))
+    when(locationRepository.saveAndFlush(any(Location.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    Location savedLocation = locationService.createLocation(inputLocation);
+    Location savedLocation = locationService.createLocation(request);
 
     assertNotNull(savedLocation);
     assertEquals("Port Olisar", savedLocation.getName());
-    verify(locationRepository, times(1)).save(inputLocation);
+    verify(locationRepository, times(1)).saveAndFlush(savedLocation);
     verify(adminLiveSync).starmapChanged();
   }
 
   @Test
   void createLocation_OnAHiddenObjectWithAnOpenProposal_ShouldSave() {
     StarmapObject node = hiddenNode();
-    Location inputLocation = new Location();
-    inputLocation.setName("Onyx Depot");
-    inputLocation.setStarmapObjectId(node.getId());
+    StoragePlaceCreateRequest request = placeOn(node, "Onyx Depot");
+    when(locationMapper.toNewEntity(request)).thenReturn(entityOf(request));
 
-    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
     when(storageProposals.isOpen(node)).thenReturn(true);
-    when(locationRepository.save(any(Location.class)))
+    when(locationRepository.saveAndFlush(any(Location.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    assertEquals("Onyx Depot", locationService.createLocation(inputLocation).getName());
-    verify(locationRepository).save(inputLocation);
+    assertEquals("Onyx Depot", locationService.createLocation(request).getName());
+    verify(locationRepository).saveAndFlush(any(Location.class));
   }
 
   @Test
   void createLocation_OnAHiddenObjectWithoutAProposal_ShouldBeRefused() {
     StarmapObject node = hiddenNode();
-    Location inputLocation = new Location();
-    inputLocation.setName("Hidden Depot");
-    inputLocation.setStarmapObjectId(node.getId());
+    StoragePlaceCreateRequest request = placeOn(node, "Hidden Depot");
 
-    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
     when(storageProposals.isOpen(node)).thenReturn(false);
 
-    assertThrows(BadRequestException.class, () -> locationService.createLocation(inputLocation));
-    verify(locationRepository, never()).save(any(Location.class));
+    assertThrows(BadRequestException.class, () -> locationService.createLocation(request));
+    verify(locationRepository, never()).saveAndFlush(any(Location.class));
   }
 
   @Test
-  void createLocation_WithoutStarmapObject_ShouldBeRefused() {
-    Location inputLocation = new Location();
-    inputLocation.setName("Free");
+  void createLocation_OnAnIdThatStandsForAnotherObjectByNow_ShouldBeAConflict() {
+    StarmapObject node = hiddenNode();
+    StoragePlaceCreateRequest request =
+        new StoragePlaceCreateRequest(
+            "Moved Depot", null, false, false, node.getId(), UUID.randomUUID());
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
 
-    assertThrows(BadRequestException.class, () -> locationService.createLocation(inputLocation));
-    verify(locationRepository, never()).save(any(Location.class));
+    assertThrows(BusinessConflictException.class, () -> locationService.createLocation(request));
+    verify(locationRepository, never()).saveAndFlush(any(Location.class));
   }
 
   @Test
   void createLocation_DuplicateName_ShouldThrowException() {
-    Location inputLocation = new Location();
-    inputLocation.setName("Dupe");
+    StoragePlaceCreateRequest request = placeOn(hiddenNode(), "Dupe");
 
     when(locationRepository.existsByNameIgnoreCase("Dupe")).thenReturn(true);
 
+    assertThrows(DuplicateEntityException.class, () -> locationService.createLocation(request));
+  }
+
+  @Test
+  void createLocation_NameTakenAtTheSameMoment_ShouldBeTheSameDuplicate() {
+    StarmapObject node = hiddenNode();
+    StoragePlaceCreateRequest request = placeOn(node, "Raced");
+    when(locationMapper.toNewEntity(request)).thenReturn(entityOf(request));
+    when(starmapObjectRepository.lockByIdIn(List.of(node.getId()))).thenReturn(List.of(node));
+    when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
+    when(storageProposals.isOpen(node)).thenReturn(true);
+    when(locationRepository.saveAndFlush(any(Location.class)))
+        .thenThrow(violationOf("location_name_key"));
+
+    DuplicateEntityException refused =
+        assertThrows(DuplicateEntityException.class, () -> locationService.createLocation(request));
+
+    assertEquals("error.location.name.duplicate", refused.getMessage());
+    verifyNoInteractions(auditRecorder, adminLiveSync);
+  }
+
+  @Test
+  void updateLocation_NameTakenAtTheSameMoment_ShouldBeTheSameDuplicate() {
+    Location location = new Location();
+    location.setId(UUID.randomUUID());
+    location.setName("Before");
+    LocationDto renamed =
+        new LocationDto(
+            location.getId(), "Raced", null, false, false, null, null, null, null, null);
+    when(locationRepository.findById(location.getId())).thenReturn(Optional.of(location));
+    when(locationRepository.saveAndFlush(location))
+        .thenThrow(violationOf("location_name_key"))
+        .thenThrow(violationOf("fk_location_starmap_object"));
+
     assertThrows(
-        DuplicateEntityException.class, () -> locationService.createLocation(inputLocation));
+        DuplicateEntityException.class,
+        () -> locationService.updateLocation(location.getId(), renamed));
+    assertThrows(
+        DataIntegrityViolationException.class,
+        () -> locationService.updateLocation(location.getId(), renamed));
+  }
+
+  private static DataIntegrityViolationException violationOf(String constraint) {
+    return new DataIntegrityViolationException(
+        "refused",
+        new ConstraintViolationException("refused", new SQLException("refused"), constraint));
   }
 
   @Test
@@ -183,6 +233,7 @@ class LocationServiceTest {
 
     assertEquals(
         "Cannot delete location: It is currently used by one or more ships.", thrown.getMessage());
+    verifyNoInteractions(adminLiveSync);
     verify(orderUsage, never()).isUsed(any(UUID.class));
     verify(locationRepository, never()).delete(any(Location.class));
   }
@@ -221,6 +272,7 @@ class LocationServiceTest {
     verify(shipUsage).isUsed(locId);
     verify(orderUsage).isUsed(locId);
     verify(locationRepository).delete(location);
+    verify(adminLiveSync).starmapChanged();
   }
 
   @Test
@@ -264,18 +316,17 @@ class LocationServiceTest {
     Location lorville = new Location();
     lorville.setName("Lorville");
     LocationDto orisonDto =
-        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 0L, null, null, null);
+        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 0L, null, null, null, null);
     LocationDto lorvilleDto =
-        new LocationDto(UUID.randomUUID(), "Lorville", null, false, true, 0L, null, null, null);
-    when(locationRepository
-            .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc())
+        new LocationDto(
+            UUID.randomUUID(), "Lorville", null, false, true, 0L, null, null, null, null);
+    when(locationRepository.findByHomeLocationTrueAndHiddenFalseOrderByNameDesc())
         .thenReturn(List.of(orison, lorville));
     when(locationMapper.toDto(orison)).thenReturn(orisonDto);
     when(locationMapper.toDto(lorville)).thenReturn(lorvilleDto);
 
     assertEquals(List.of(orisonDto, lorvilleDto), locationService.getHomeLocations());
-    verify(locationRepository, times(1))
-        .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc();
+    verify(locationRepository, times(1)).findByHomeLocationTrueAndHiddenFalseOrderByNameDesc();
   }
 
   @Test
@@ -289,13 +340,38 @@ class LocationServiceTest {
 
     when(locationRepository.existsByNameIgnoreCaseAndIdNot("Lorville", id)).thenReturn(false);
     when(locationRepository.findById(id)).thenReturn(Optional.of(existing));
-    when(locationRepository.save(any(Location.class)))
+    when(locationRepository.saveAndFlush(any(Location.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    LocationDto dto = new LocationDto(id, "Lorville", "Hurston", false, true, 1L, null, null, null);
+    LocationDto dto =
+        new LocationDto(id, "Lorville", "Hurston", false, true, 1L, null, null, null, null);
     Location result = locationService.updateLocation(id, dto);
 
     assertTrue(result.getHomeLocation(), "updateLocation must copy the homeLocation flag from DTO");
+  }
+
+  /**
+   * Builds an admin's request for a storage place on an object.
+   *
+   * @param node the object
+   * @param name the place's name
+   * @return the request
+   */
+  private static StoragePlaceCreateRequest placeOn(StarmapObject node, String name) {
+    return new StoragePlaceCreateRequest(name, null, false, false, node.getId(), node.getP4kUuid());
+  }
+
+  /**
+   * Builds the entity the mapper makes of a request.
+   *
+   * @param request the request
+   * @return the new location
+   */
+  private static Location entityOf(StoragePlaceCreateRequest request) {
+    Location location = new Location();
+    location.setId(request.starmapObjectId());
+    location.setName(request.name());
+    return location;
   }
 
   /**
@@ -306,6 +382,7 @@ class LocationServiceTest {
   private static StarmapObject hiddenNode() {
     StarmapObject node = new StarmapObject();
     node.setId(UUID.randomUUID());
+    node.setP4kUuid(UUID.randomUUID());
     node.setHideInStarmap(true);
     node.setStarSystem("stanton");
     node.setPositionX(1.0);

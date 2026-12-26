@@ -42,6 +42,7 @@ import org.jetbrains.annotations.Nullable;
  * @param visible whether the object is visible after rule and override
  * @param retired whether the sweep stamped the object or an admin hid it through a review case
  * @param storagePlaceId the storage place on the object, or {@code null}
+ * @param storagePlaceName the curated name of that storage place, or {@code null}
  * @param storage the player storage the game registers for the object (REQ-P4K-083), or {@code
  *     null} for none
  * @param storageInventory the object whose storage this one uses, or {@code null}
@@ -62,5 +63,6 @@ public record StarmapObjectAdminDto(
     boolean visible,
     boolean retired,
     @Nullable UUID storagePlaceId,
+    @Nullable String storagePlaceName,
     @Nullable StarmapStorageDto storage,
     @Nullable StarmapObjectRefDto storageInventory) {}

@@ -25,7 +25,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
@@ -79,8 +78,6 @@ class ExchangeStockWriteConcurrencyIntegrationTest {
 
   @Autowired private ExchangeStockWriteService service;
 
-  @Autowired private CityRepository cityRepository;
-
   @Autowired private ExchangeUndoService undoService;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private DataSource dataSource;
@@ -119,7 +116,7 @@ class ExchangeStockWriteConcurrencyIntegrationTest {
     locationName = "lock-order-" + UUID.randomUUID();
     Location place = new Location();
     place.setName(locationName);
-    location = locationRepository.saveAndFlush(TestPlaces.onOwnCity(place, cityRepository)).getId();
+    location = locationRepository.saveAndFlush(TestPlaces.onOwnObject(place, jdbc)).getId();
     stock(1);
     stock(2);
     client = new ExchangeClient();

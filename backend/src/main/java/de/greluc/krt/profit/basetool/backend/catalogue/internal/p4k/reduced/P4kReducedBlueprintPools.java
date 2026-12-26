@@ -221,9 +221,9 @@ final class P4kReducedBlueprintPools {
   @NotNull
   private static Function<P4kReducedTexts, P4kBlueprintRewardSource> source(
       @NotNull P4kReducedEntry entry) {
-    P4kSourced<String> generatorGuid = entry.sourced("guid", P4kReducedCells::sourcedText);
+    P4kSourced<String> generatorGuid = entry.sourced("guid", P4kReducedCells::sourcedGuid);
     P4kSourced<String> generatorPath = entry.sourced("recordPath", P4kReducedCells::sourcedText);
-    P4kSourced<String> contractId = entry.sourced("contractId", P4kReducedCells::sourcedText);
+    P4kSourced<String> contractId = entry.sourced("contractId", P4kReducedCells::sourcedGuid);
     P4kSourced<String> titleId = entry.sourced("title", P4kReducedCells::sourcedText);
     P4kSourced<Double> chance = entry.sourced("chance", P4kReducedCells::sourcedNumber);
     return texts ->

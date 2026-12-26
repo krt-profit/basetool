@@ -26,7 +26,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -84,7 +83,6 @@ class RefineryMissionLinkContractTest {
 
   @Autowired private WebApplicationContext context;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private OrgUnitMembershipRepository orgUnitMembershipRepository;
@@ -203,7 +201,7 @@ class RefineryMissionLinkContractTest {
   private UUID order(Mission mission) {
     Location location = new Location();
     location.setName("Link Depot " + UUID.randomUUID());
-    location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    location = locationRepository.save(TestPlaces.onOwnObject(location, jdbcTemplate));
     RefineryOrder order = new RefineryOrder();
     order.setOwner(admin);
     order.setOwningOrgUnit(home);

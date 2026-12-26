@@ -103,10 +103,10 @@ class HomeLocationOffer {
   /**
    * Reads the curated home locations.
    *
-   * @return the locations, hidden and reference-only ones left out
+   * @return the locations, hidden ones left out
    */
   private @NotNull List<Location> curated() {
-    return locations.findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc();
+    return locations.findByHomeLocationTrueAndHiddenFalseOrderByNameDesc();
   }
 
   /**

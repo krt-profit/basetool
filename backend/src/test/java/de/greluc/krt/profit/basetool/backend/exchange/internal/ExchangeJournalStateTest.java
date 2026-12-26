@@ -36,7 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -57,8 +57,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -292,7 +290,8 @@ class ExchangeJournalStateTest {
       when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.empty());
       when(ships.existsById(shipId)).thenReturn(false);
       when(types.findById(typeId)).thenReturn(Optional.of(shipType(true)));
-      when(locations.findById(locationId)).thenReturn(Optional.of(place(false, false)));
+      when(locations.findById(locationId))
+          .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.offeredPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(unitId)).toJournal());
 
       String reason =
@@ -309,16 +308,15 @@ class ExchangeJournalStateTest {
               unitId);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void aRemovedShipWhoseEarlierPlaceNoPickerOffersIsGone(boolean referenceOnly) {
+    @Test
+    void aRemovedShipWhoseEarlierPlaceNoPickerOffersIsGone() {
       latestChangeIsTheClients(ExchangeResource.SHIP);
       UUID shipId = UUID.randomUUID();
       when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.empty());
       when(ships.existsById(shipId)).thenReturn(false);
       when(types.findById(typeId)).thenReturn(Optional.of(shipType(true)));
       when(locations.findById(locationId))
-          .thenReturn(Optional.of(place(!referenceOnly, referenceOnly)));
+          .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.hiddenPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
       String reason =
@@ -428,7 +426,8 @@ class ExchangeJournalStateTest {
       when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.empty());
       when(ships.existsById(shipId)).thenReturn(false);
       when(types.findById(typeId)).thenReturn(Optional.of(conceptType(false)));
-      when(locations.findById(locationId)).thenReturn(Optional.of(place(false, false)));
+      when(locations.findById(locationId))
+          .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.offeredPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
       String reason =
@@ -490,14 +489,12 @@ class ExchangeJournalStateTest {
     }
 
     /**
-     * A place with the journal's location id and the given markers.
+     * Gives a place the journal's location id.
      *
-     * @param hidden whether an admin hid it
-     * @param referenceOnly whether it exists only for existing personal-inventory rows
+     * @param place the place
      * @return the place
      */
-    private Location place(boolean hidden, boolean referenceOnly) {
-      Location place = NotOfferedPlaces.place(hidden, referenceOnly);
+    private Location atJournalPlace(Location place) {
       place.setId(locationId);
       return place;
     }

@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLocationLinks.Links;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationDto;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -58,7 +59,7 @@ class ExchangeLocationLinksNoNPlusOneTest {
 
   @AfterEach
   void tearDown() {
-    locations.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
+    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
     cities.forEach(id -> jdbc.update("DELETE FROM city WHERE id = ?", id));
     stations.forEach(id -> jdbc.update("DELETE FROM space_station WHERE id = ?", id));
   }
@@ -74,6 +75,7 @@ class ExchangeLocationLinksNoNPlusOneTest {
       onStations.put(location(null, station(uexStation)), uexStation);
     }
     UUID unlinked = location(city(null), null);
+    jdbc.update("UPDATE starmap_object SET p4k_deleted_at = now() WHERE id = ?", unlinked);
 
     var byId = measured(() -> links.byId(locations));
     Map<UUID, Links> read = byId.result();
@@ -145,13 +147,9 @@ class ExchangeLocationLinksNoNPlusOneTest {
    */
   private @NotNull UUID location(@Nullable UUID city, @Nullable UUID station) {
     UUID id = UUID.randomUUID();
+    TestPlaces.insertLocation(jdbc, id, "Links place " + id);
     jdbc.update(
-        "INSERT INTO location (id, name, hidden, city_id, space_station_id)"
-            + " VALUES (?, ?, false, ?, ?)",
-        id,
-        "Links place " + id,
-        city,
-        station);
+        "UPDATE location SET city_id = ?, space_station_id = ? WHERE id = ?", city, station, id);
     locations.add(id);
     return id;
   }

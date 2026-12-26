@@ -21,8 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
@@ -41,11 +39,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
-import java.util.stream.Stream;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -81,10 +77,12 @@ public class UexUniverseSyncService {
   private final PoiRepository poiRepository;
   private final SpaceStationRepository spacestationRepository;
   private final TerminalRepository terminalRepository;
-  private final LocationRepository locationRepository;
 
   /** Writes each catalogue in short isolated transactions after its fetch (BE-PERF-09). */
   private final SyncChunkWriter chunkWriter;
+
+  /** Notes which cities and space stations a complete feed contained (REQ-P4K-036). */
+  private final UexStoragePlaceRows storagePlaceRows;
 
   /**
    * Syncs UEX cities into {@code city}. Parents (planet, moon) are resolved against the local
@@ -113,18 +111,6 @@ public class UexUniverseSyncService {
                   : cityRepository.findByIdCityInOrNameInOrderByIdAsc(ids, names);
           UexChunkIndex<City> index =
               UexChunkIndex.of(existing, City::getIdCity, City::getName, false);
-          List<String> placeNames =
-              chunk.stream()
-                  .filter(dto -> dto.id() != null)
-                  .flatMap(
-                      dto -> Stream.of(dto.name(), dto.name() + " (UEX city " + dto.id() + ")"))
-                  .toList();
-          UexStoragePlaceIndex places =
-              new UexStoragePlaceIndex(
-                  ids.isEmpty()
-                      ? List.of()
-                      : locationRepository.findForUexChunk(
-                          existing.stream().map(City::getId).toList(), List.of(), placeNames));
           for (UexCityDto dto : chunk) {
             if (dto.id() == null) {
               continue;
@@ -133,6 +119,9 @@ public class UexUniverseSyncService {
             entity.setIdCity(dto.id());
             entity.setName(dto.name());
             entity.setCode(dto.code());
+            if (goesLive(entity.getIsAvailableLive(), dto.checkIsAvailableLive())) {
+              entity.setStoragePlaceMissingSince(Instant.now());
+            }
             entity.setIsAvailableLive(dto.checkIsAvailableLive());
             entity.setIsAvailable(UexValues.asBooleanOrFalse(dto.isAvailable()));
             entity.setIsVisible(UexValues.asBooleanOrFalse(dto.isVisible()));
@@ -165,86 +154,13 @@ public class UexUniverseSyncService {
             entity.setFactionName(dto.factionName());
             entity.setJurisdictionName(dto.jurisdictionName());
             cityRepository.save(entity);
-            syncStoragePlace(
-                places.city(entity.getId()),
-                entity.getName(),
-                entity.getName() + " (UEX city " + entity.getIdCity() + ")",
-                Boolean.TRUE.equals(entity.getIsAvailableLive()),
-                l -> l.setCity(entity),
-                places);
           }
           return chunk;
         },
         "city",
         dto -> "(id=" + dto.id() + ")");
+    noteCompleteFeed(StarmapPlaceKind.CITY, fetched, UexCityDto::id);
     log.info("Finished sync for Citys.");
-  }
-
-  /**
-   * Keeps the storage place of a synced city or space station consistent (REQ-P4K-039). A live
-   * place reuses its linked location or gets a new one, and the row loses the reference-only
-   * marker; a location of the same name belongs to another place and is never taken over. A place
-   * that is not live gets no new location; a reference-only location already linked to it follows
-   * its name.
-   *
-   * @param linked the location already linked to the place, or {@code null}
-   * @param name the place's synced name
-   * @param fallbackName the name of a new location when another location holds {@code name}
-   * @param live whether UEX reports the place as available live
-   * @param link links a location to the place
-   * @param places the chunk's storage-place links and name reservations
-   */
-  private void syncStoragePlace(
-      @Nullable Location linked,
-      String name,
-      @NotNull String fallbackName,
-      boolean live,
-      @NotNull Consumer<Location> link,
-      @NotNull UexStoragePlaceIndex places) {
-    if (live) {
-      Location location =
-          linked != null ? linked : newStoragePlace(name, fallbackName, link, places);
-      if (location == null) {
-        log.warn("No free storage-place name for {}; the place gets no location.", fallbackName);
-        return;
-      }
-      location.setReferenceOnly(false);
-      places.renameIfFree(location, name);
-      locationRepository.save(location);
-      places.remember(location);
-      return;
-    }
-    if (linked != null && Boolean.TRUE.equals(linked.getReferenceOnly())) {
-      places.renameIfFree(linked, name);
-      locationRepository.save(linked);
-      places.remember(linked);
-    }
-  }
-
-  /**
-   * Creates the location of a live place under the first of its names no location holds yet.
-   *
-   * @param name the place's synced name
-   * @param fallbackName the name to take when {@code name} is held
-   * @param link links the location to the place
-   * @param places the chunk's storage-place links and name reservations
-   * @return the unsaved location, or {@code null} when both names are held
-   */
-  @Nullable
-  private Location newStoragePlace(
-      String name,
-      @NotNull String fallbackName,
-      @NotNull Consumer<Location> link,
-      @NotNull UexStoragePlaceIndex places) {
-    String free = Stream.of(name, fallbackName).filter(places::isFree).findFirst().orElse(null);
-    if (free == null) {
-      return null;
-    }
-    Location location = new Location();
-    location.setName(free);
-    link.accept(location);
-    places.remember(location);
-    return location;
   }
 
   /**
@@ -681,20 +597,6 @@ public class UexUniverseSyncService {
           UexChunkIndex<SpaceStation> index =
               UexChunkIndex.of(
                   existing, SpaceStation::getIdSpaceStation, SpaceStation::getName, false);
-          List<String> placeNames =
-              chunk.stream()
-                  .filter(dto -> dto.id() != null)
-                  .flatMap(dto ->
-                      Stream.of(dto.name(), dto.name() + " (UEX space station " + dto.id() + ")"))
-                  .toList();
-          UexStoragePlaceIndex places =
-              new UexStoragePlaceIndex(
-                  ids.isEmpty()
-                      ? List.of()
-                      : locationRepository.findForUexChunk(
-                          List.of(),
-                          existing.stream().map(SpaceStation::getId).toList(),
-                          placeNames));
           for (UexSpaceStationDto dto : chunk) {
             if (dto.id() == null) {
               continue;
@@ -702,6 +604,9 @@ public class UexUniverseSyncService {
             SpaceStation entity = index.resolve(dto.id(), dto.name(), SpaceStation::new);
             entity.setIdSpaceStation(dto.id());
             entity.setName(dto.name());
+            if (goesLive(entity.getIsAvailableLive(), dto.checkIsAvailableLive())) {
+              entity.setStoragePlaceMissingSince(Instant.now());
+            }
             entity.setIsAvailableLive(dto.checkIsAvailableLive());
             entity.setIsAvailable(UexValues.asBooleanOrFalse(dto.isAvailable()));
             entity.setIsVisible(UexValues.asBooleanOrFalse(dto.isVisible()));
@@ -738,18 +643,12 @@ public class UexUniverseSyncService {
             entity.setFactionName(dto.factionName());
             entity.setJurisdictionName(dto.jurisdictionName());
             spacestationRepository.save(entity);
-            syncStoragePlace(
-                places.station(entity.getId()),
-                entity.getName(),
-                entity.getName() + " (UEX space station " + entity.getIdSpaceStation() + ")",
-                Boolean.TRUE.equals(entity.getIsAvailableLive()),
-                l -> l.setSpaceStation(entity),
-                places);
           }
           return chunk;
         },
         "space station",
         dto -> "(id=" + dto.id() + ")");
+    noteCompleteFeed(StarmapPlaceKind.SPACE_STATION, fetched, UexSpaceStationDto::id);
     log.info("Finished sync for SpaceStations.");
   }
 
@@ -885,5 +784,33 @@ public class UexUniverseSyncService {
         refineryStations.size(),
         refineryCities.size(),
         changed);
+  }
+
+  /**
+   * Whether a feed makes a row available live that was not.
+   *
+   * @param before the stored flag, {@code null} for a new row
+   * @param after the feed's flag
+   * @return {@code true} when the row goes live
+   */
+  private static boolean goesLive(@Nullable Boolean before, @Nullable Boolean after) {
+    return Boolean.TRUE.equals(after) && !Boolean.TRUE.equals(before);
+  }
+
+  /**
+   * Notes the rows a feed contained once it is known to be complete; a feed with a failed part or a
+   * row without an id decides nothing (REQ-DATA-014).
+   *
+   * @param kind the table the feed fills
+   * @param fetched the feed
+   * @param id reads a feed row's UEX id
+   * @param <T> the feed's row type
+   */
+  private <T> void noteCompleteFeed(
+      StarmapPlaceKind kind, UexClient.FetchResult<T> fetched, Function<T, Integer> id) {
+    List<Integer> ids = fetched.data().stream().map(id).filter(Objects::nonNull).toList();
+    if (fetched.complete() && ids.size() == fetched.data().size()) {
+      storagePlaceRows.noteCompleteFeed(kind, ids);
+    }
   }
 }

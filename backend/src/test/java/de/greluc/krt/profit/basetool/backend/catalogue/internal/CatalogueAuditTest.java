@@ -294,8 +294,9 @@ class CatalogueAuditTest {
             List.of(),
             auditRecorder,
             mock(StarmapObjectRepository.class),
+            mock(StarmapObjectLocks.class),
             mock(StarmapVisibility.class),
-            mock(StarmapPlaceRows.class),
+            mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
             mock(CatalogueAdminLiveSync.class));
     Location location = new Location();
@@ -303,11 +304,11 @@ class CatalogueAuditTest {
     location.setName("Home");
     location.setDescription("old text");
     location.setVersion(0L);
-    when(locationRepository.save(location)).thenReturn(location);
+    when(locationRepository.saveAndFlush(location)).thenReturn(location);
     when(locationRepository.findById(ID)).thenReturn(Optional.of(location));
 
     locationService.updateLocation(
-        ID, new LocationDto(ID, "Home", "new text", true, false, 0L, null, null, null));
+        ID, new LocationDto(ID, "Home", "new text", true, false, 0L, null, null, null, null));
     locationService.deleteLocation(ID);
 
     verifyEvent(
@@ -325,8 +326,9 @@ class CatalogueAuditTest {
             List.of(),
             auditRecorder,
             mock(StarmapObjectRepository.class),
+            mock(StarmapObjectLocks.class),
             mock(StarmapVisibility.class),
-            mock(StarmapPlaceRows.class),
+            mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
             mock(CatalogueAdminLiveSync.class));
     Location location = new Location();
@@ -334,10 +336,10 @@ class CatalogueAuditTest {
     location.setName("Home");
     location.setVersion(0L);
     when(locationRepository.findById(ID)).thenReturn(Optional.of(location));
-    when(locationRepository.save(location)).thenReturn(location);
+    when(locationRepository.saveAndFlush(location)).thenReturn(location);
 
     locationService.updateLocation(
-        ID, new LocationDto(ID, "Home", null, false, false, 0L, null, null, null));
+        ID, new LocationDto(ID, "Home", null, false, false, 0L, null, null, null, null));
 
     verifyNoInteractions(auditRecorder);
   }

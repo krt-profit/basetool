@@ -69,6 +69,9 @@ class P4kShipBaseData {
   /** The column of the cargo. */
   private static final String SCU = "scu";
 
+  /** The column of the manufacturer. */
+  private static final String MANUFACTURER = "manufacturer_id";
+
   /** The scale of {@code ship_type.scu}. */
   private static final int SCU_SCALE = 3;
 
@@ -127,7 +130,7 @@ class P4kShipBaseData {
         row::setClassName);
     Manufacturer manufacturer = context.shipManufacturer(ship).value();
     writer.lead(
-        "manufacturer_id",
+        MANUFACTURER,
         context.getShips().manufacturer(row),
         manufacturer,
         row::setManufacturer,
@@ -141,7 +144,7 @@ class P4kShipBaseData {
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();
     }
-    reportTexts(ship, context);
+    reportOutsideFacts(ship, context);
     reportKeptCargo(row, ship, context);
   }
 
@@ -181,19 +184,22 @@ class P4kShipBaseData {
    */
   void reportUnreadable(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     facts(new ShipType(), ship, new Unreadable(ship, context));
-    reportTexts(ship, context);
+    reportOutsideFacts(ship, context);
   }
 
   /**
-   * Reports the texts of a ship, which are no led facts, when the catalogue cannot read them.
+   * Reports the texts and the manufacturer of a ship, which are no led facts, when the catalogue
+   * cannot read them.
    *
    * @param ship the record
    * @param context the run
    */
-  private static void reportTexts(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+  private static void reportOutsideFacts(
+      @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
     report.ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
     report.ifUnreadable(P4kKind.SHIP, ship, "description_en", ship.description());
+    report.ifUnreadable(P4kKind.SHIP, ship, MANUFACTURER, ship.manufacturerGuid());
   }
 
   /**
@@ -219,7 +225,7 @@ class P4kShipBaseData {
                     StringNormalization.blankToNull(ship.className()),
                     ship.identityOrigin())
                 .confirm(
-                    "manufacturer_id",
+                    MANUFACTURER,
                     row.getManufacturer(),
                     manufacturer.value(),
                     manufacturer.origin()));

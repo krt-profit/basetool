@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueAttested;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueDisplayNameReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueStarmapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueStarmapReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
@@ -67,12 +68,12 @@ class ExchangeCatalogStarmapRowsTest {
   @Mock private CatalogueDisplayNameReader names;
 
   @Test
-  void theDomainIsTheStarmapWithoutRedirects() {
+  void theDomainIsTheStarmapWithTheStarmapObjectRedirects() {
     ExchangeCatalogStarmapRows rows = new ExchangeCatalogStarmapRows(reader, corrections, names);
 
     assertThat(rows.domain()).isEqualTo(ExchangeCatalogDomain.STARMAP);
     assertThat(rows.domain().getSlug()).isEqualTo("starmap");
-    assertThat(rows.redirectKind()).isEmpty();
+    assertThat(rows.redirectKind()).contains(CatalogueRedirectKind.STARMAP_OBJECT);
   }
 
   @Test

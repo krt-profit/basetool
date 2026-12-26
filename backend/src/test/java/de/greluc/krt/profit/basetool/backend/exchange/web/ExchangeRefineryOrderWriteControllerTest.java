@@ -184,9 +184,7 @@ class ExchangeRefineryOrderWriteControllerTest {
     methods.forEach(id -> jdbc.update("DELETE FROM refining_method WHERE id = ?", id));
     jdbc.update("DELETE FROM exchange_client WHERE client_id IN (?, ?)", client, otherClient);
     for (UUID id : locations) {
-      UUID city = jdbc.queryForObject("SELECT city_id FROM location WHERE id = ?", UUID.class, id);
-      jdbc.update("DELETE FROM location WHERE id = ?", id);
-      jdbc.update("DELETE FROM city WHERE id = ?", city);
+      TestPlaces.deleteLocation(jdbc, id);
     }
     materials.reversed().forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
     jdbc.update("DELETE FROM org_unit WHERE id IN (?, ?)", unit, foreignUnit);
@@ -1869,10 +1867,9 @@ class ExchangeRefineryOrderWriteControllerTest {
     UUID id = UUID.randomUUID();
     TestPlaces.insertLocation(jdbc, id, name + " " + id);
     jdbc.update(
-        "UPDATE city SET has_refinery_terminal = ? WHERE id = (SELECT city_id FROM location"
-            + " WHERE id = ?)",
+        "UPDATE city SET has_refinery_terminal = ? WHERE id = ?",
         hostsRefinery,
-        id);
+        TestPlaces.linkOwnCity(jdbc, id));
     locations.add(id);
     return id;
   }

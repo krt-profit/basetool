@@ -228,8 +228,18 @@ class P4kReducedCellsTest {
         .isEqualTo(new P4kSourced<>(GUID, UNENCRYPTED));
     assertThat(P4kReducedCells.sourcedText(json("{'state':'absent','" + MARKER + "':false}")))
         .isEqualTo(P4kSourced.absent());
-    assertThat(P4kReducedCells.sourcedLink(json("{'guid':'" + GUID + "','status':'dangling'}")))
-        .isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aLinkToARecordTheGameDoesNotHave_isDangling_andOutdatesAStoredLink() {
+    P4kSourced<String> dangling = P4kSourced.missing(P4kGap.DANGLING);
+    String link = "{'guid':'" + GUID + "','status':'dangling'}";
+
+    assertThat(P4kReducedCells.sourcedLink(json(link))).isEqualTo(dangling);
+    assertThat(P4kReducedCells.sourcedLink(json("{'kind':'record','value':" + link + "}")))
+        .isEqualTo(dangling);
+    assertThat(dangling.keepsStored()).isFalse();
+    assertThat(dangling.isConfirmed()).isFalse();
   }
 
   @ParameterizedTest
@@ -242,9 +252,13 @@ class P4kReducedCellsTest {
   }
 
   @Test
-  void aLinkOfAnotherForm_cannotBeRead() {
+  void aLinkOfAnotherForm_orOfAStatusNobodyKnows_cannotBeRead() {
     for (String link :
-        List.of("7", "{'status':'present','guid':7}", "{'kind':'record','value':5}")) {
+        List.of(
+            "7",
+            "{'status':'present','guid':7}",
+            "{'status':'moved','guid':'" + GUID + "'}",
+            "{'kind':'record','value':5}")) {
       assertThat(P4kReducedCells.sourcedLink(json(link)))
           .as(link)
           .isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));

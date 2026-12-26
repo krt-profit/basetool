@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.scope.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -72,6 +71,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.GrantedAuthority;
@@ -95,7 +95,7 @@ class GrantCascadeAggregateAccessIntegrationTest {
 
   @Autowired private MissionAccessPolicy missionAccessPolicy;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Autowired private InventoryAccessPolicy inventoryAccessPolicy;
   @Autowired private RefineryAccessPolicy refineryAccessPolicy;
@@ -174,8 +174,8 @@ class GrantCascadeAggregateAccessIntegrationTest {
 
       Location location = new Location();
       location.setName("Cascade Depot " + tag);
-      location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
-      committed.city(location.getCity().getId());
+      location = locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
+      committed.place(location.getId());
       Material material = new Material();
       material.setName("Cascade Ore " + tag);
       material.setType(MaterialType.REFINED);

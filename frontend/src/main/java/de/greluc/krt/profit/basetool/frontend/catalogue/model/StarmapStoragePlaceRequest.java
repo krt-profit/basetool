@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import jakarta.validation.constraints.NotBlank;
+import java.util.UUID;
 
 /**
  * The starmap page's "create storage place" dialog (REQ-P4K-036); the starmap object comes from the
@@ -30,7 +31,12 @@ import jakarta.validation.constraints.NotBlank;
  * @param description the admin's description, or {@code null}
  * @param hidden whether normal dropdowns skip the new place
  * @param homeLocation whether the hangar's home-location picker offers it
+ * @param starmapObjectGuid the P4K GUID of the object the admin saw
  */
 @DtoMirror
 public record StarmapStoragePlaceRequest(
-    @NotBlank String name, String description, boolean hidden, boolean homeLocation) {}
+    @NotBlank String name,
+    String description,
+    boolean hidden,
+    boolean homeLocation,
+    UUID starmapObjectGuid) {}

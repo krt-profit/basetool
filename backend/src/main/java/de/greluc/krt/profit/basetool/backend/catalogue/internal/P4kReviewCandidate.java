@@ -37,6 +37,8 @@ import org.jetbrains.annotations.Nullable;
  * @param scwikiUuid the target's SC Wiki identity, if known
  * @param uexIds the target's UEX identifiers
  * @param evidence the facts supporting or qualifying the proposal
+ * @param storagePlaceName the curated name of the target's storage place that takes the case's
+ *     subject, for {@link P4kReviewAction#JOIN_STORAGE_PLACE} only, else {@code null}
  */
 public record P4kReviewCandidate(
     @NotNull P4kReviewAction action,
@@ -48,4 +50,45 @@ public record P4kReviewCandidate(
     @Nullable UUID p4kGuid,
     @Nullable UUID scwikiUuid,
     @NotNull List<Integer> uexIds,
-    @NotNull List<P4kReviewEvidence> evidence) {}
+    @NotNull List<P4kReviewEvidence> evidence,
+    @Nullable String storagePlaceName) {
+
+  /**
+   * Creates a proposal that touches no storage place of its target.
+   *
+   * @param action the action the administrator may confirm
+   * @param targetId the local target
+   * @param targetVersion the version of the target, if versioned
+   * @param subjectVersion the version of the other row the action writes, if versioned
+   * @param name the target's catalogue name
+   * @param className the target's engine class or source code, if available
+   * @param p4kGuid the target's P4K identity, if known
+   * @param scwikiUuid the target's SC Wiki identity, if known
+   * @param uexIds the target's UEX identifiers
+   * @param evidence the facts supporting or qualifying the proposal
+   */
+  public P4kReviewCandidate(
+      @NotNull P4kReviewAction action,
+      @NotNull UUID targetId,
+      @Nullable Long targetVersion,
+      @Nullable Long subjectVersion,
+      @NotNull String name,
+      @Nullable String className,
+      @Nullable UUID p4kGuid,
+      @Nullable UUID scwikiUuid,
+      @NotNull List<Integer> uexIds,
+      @NotNull List<P4kReviewEvidence> evidence) {
+    this(
+        action,
+        targetId,
+        targetVersion,
+        subjectVersion,
+        name,
+        className,
+        p4kGuid,
+        scwikiUuid,
+        uexIds,
+        evidence,
+        null);
+  }
+}

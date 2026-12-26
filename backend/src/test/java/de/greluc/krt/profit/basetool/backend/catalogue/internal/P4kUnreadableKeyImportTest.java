@@ -40,7 +40,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
@@ -52,8 +51,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 /**
  * A row whose key cannot be read takes nothing away: what the import stored from it stays, its
@@ -218,12 +219,17 @@ class P4kUnreadableKeyImportTest {
 
   @Test
   void aShipsPortTreeStays_whenTheOwnerOfItsLoadoutCannotBeRead() {
-    assertPortTreeStays(loadout -> loadout.set("entityGuid", P4kCells.withState("unreadable")));
+    assertPortTreeStays("entityGuid", P4kCells.withState("unreadable"));
   }
 
   @Test
   void aShipsPortTreeStays_whenTheOwnerOfItsLoadoutIsNoGuid() {
-    assertPortTreeStays(loadout -> loadout.put("entityGuid", "Aurora"));
+    assertPortTreeStays("entityGuid", StringNode.valueOf("Aurora"));
+  }
+
+  @Test
+  void aShipsPortTreeStays_whenNobodyKnowsTheKindOfItsLoadout() {
+    assertPortTreeStays("entityKind", StringNode.valueOf("station"));
   }
 
   @ParameterizedTest
@@ -281,14 +287,14 @@ class P4kUnreadableKeyImportTest {
     return shipTypeRepository.save(titan);
   }
 
-  private void assertPortTreeStays(@NotNull Consumer<ObjectNode> change) {
+  private void assertPortTreeStays(@NotNull String key, @NotNull JsonNode value) {
     ShipType titan = storedTitan();
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     final long ports = ports(titan);
     ObjectNode root = P4kTestCatalogues.tree();
-    change.accept(P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP));
+    P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP).set(key, value);
 
-    assertReported(root, P4kKind.SHIP, P4kReducedRecords.LOADOUTS, "entityGuid");
+    assertReported(root, P4kKind.SHIP, P4kReducedRecords.LOADOUTS, key);
 
     assertThat(ports).isPositive();
     assertThat(ports(titan)).isEqualTo(ports);

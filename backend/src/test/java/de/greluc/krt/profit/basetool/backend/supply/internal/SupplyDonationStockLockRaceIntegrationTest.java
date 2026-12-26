@@ -136,10 +136,7 @@ class SupplyDonationStockLockRaceIntegrationTest {
     unitSettingRepository.deleteById(unitId);
     squadronRepository.deleteById(unitId);
     materialRepository.deleteById(materialId);
-    UUID cityId =
-        jdbc.queryForObject("SELECT city_id FROM location WHERE id = ?", UUID.class, locationId);
-    jdbc.update("DELETE FROM location WHERE id = ?", locationId);
-    jdbc.update("DELETE FROM city WHERE id = ?", cityId);
+    TestPlaces.deleteLocation(jdbc, locationId);
     userRepository.deleteById(donor.getId());
     userRepository.deleteById(admin.getId());
     systemSettings.putSettingValue(SUPPLY_ENABLED, supplyWasEnabled.orElse("false"));

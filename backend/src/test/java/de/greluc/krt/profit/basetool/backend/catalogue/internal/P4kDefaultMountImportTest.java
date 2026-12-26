@@ -31,11 +31,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.persistence.EntityManagerFactory;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +89,7 @@ class P4kDefaultMountImportTest {
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private GameItemDefaultMountRepository mountRepository;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
+  @Autowired private EntityManagerFactory entityManagerFactory;
 
   private P4kImportRuns runs;
 
@@ -335,6 +339,39 @@ class P4kDefaultMountImportTest {
       assertThat(preview).containsExactly("defaultMounts.vehicles[0].editable");
       assertThat(corrected(P4kImportRuns.report(changeRepository, runId))).isEqualTo(preview);
       assertThat(reasons(correction)).isEmpty();
+    }
+  }
+
+  @Test
+  void theCorrectionsOfAKeptList_readItsStoredRowsOnce() {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    mounts(
+        readable,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':1")
+            + ","
+            + vehicle(RELIANT, "'editable':2,'uneditable':5")
+            + "]}");
+    runs.apply(P4kTestCatalogues.bytes(readable), true);
+    correct("defaultMounts.vehicles[0].editable", "3");
+    correct("defaultMounts.vehicles[0].fixed", "4");
+    byte[] unreadable = P4kTestCatalogues.bytes(withUnreadableEditableOn(RELIANT));
+    Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+    boolean enabled = statistics.isStatisticsEnabled();
+    statistics.setStatisticsEnabled(true);
+    try {
+      statistics.clear();
+
+      runs.previewWithReport(unreadable);
+
+      assertThat(statistics.getQueries())
+          .filteredOn(query -> query.contains("GameItemDefaultMount m WHERE m.gameItemId = "))
+          .singleElement()
+          .satisfies(query ->
+              assertThat(statistics.getQueryStatistics(query).getExecutionCount()).isOne());
+    } finally {
+      statistics.setStatisticsEnabled(enabled);
     }
   }
 

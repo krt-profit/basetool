@@ -101,6 +101,14 @@ VALUES ('5a4d0000-0000-4000-8000-000000001102', 0, now(), now(), 990002, 'Sandbo
         'Sandbox System', true, true, true, true)
 ON CONFLICT (id) DO NOTHING;
 
+-- A storage place shares its id with the starmap object it stands for (REQ-P4K-115).
+INSERT INTO starmap_object (id, p4k_uuid, class_name, name, visibility_override, version)
+VALUES ('5a4d0000-0000-4000-8000-000000001201', '5a4d0000-0000-4000-8000-000000001291',
+        'Sandbox_City', 'Sandbox City', 'VISIBLE', 0),
+       ('5a4d0000-0000-4000-8000-000000001202', '5a4d0000-0000-4000-8000-000000001292',
+        'Sandbox_Station', 'Sandbox Station', 'VISIBLE', 0)
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO location (id, version, created_at, updated_at, name, description, city_id,
                       space_station_id, hidden)
 VALUES ('5a4d0000-0000-4000-8000-000000001201', 0, now(), now(), 'Sandbox City Hangar',

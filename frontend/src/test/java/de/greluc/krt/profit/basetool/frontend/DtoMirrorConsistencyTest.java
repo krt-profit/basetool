@@ -105,7 +105,7 @@ class DtoMirrorConsistencyTest {
           entry("StagedHandoff", "mirror of the ingest gateway's Redis value, not of the backend"),
           entry(
               "StarmapStoragePlaceRequest",
-              "browser body turned into a LocationDto on the chosen starmap object"));
+              "browser body turned into a StoragePlaceCreateRequest on the object of the path"));
 
   /**
    * Per-DTO whitelist of backend-only record components the frontend deliberately does not mirror.

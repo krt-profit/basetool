@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.AllocationReductionDto;
@@ -78,8 +79,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -450,9 +449,9 @@ class InventoryItemServiceBookOutTest {
                   false));
     }
 
-    @ParameterizedTest
-    @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-    void targetLocationNoPickerOffers_isRefused(Location place) {
+    @Test
+    void targetLocationNoPickerOffers_isRefused() {
+      Location place = PlaceFixtures.hiddenPlace();
       InventoryItem item = newItem(10.0, 1L);
       when(inventoryItemRepository.findById(ITEM_ID)).thenReturn(Optional.of(item));
       when(locationRepository.findById(place.getId())).thenReturn(Optional.of(place));
@@ -469,9 +468,9 @@ class InventoryItemServiceBookOutTest {
       verify(inventoryItemRepository, never()).save(any());
     }
 
-    @ParameterizedTest
-    @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-    void transferToAnotherMember_keepingAPlaceNoPickerOffers_moves(Location place) {
+    @Test
+    void transferToAnotherMember_keepingAPlaceNoPickerOffers_moves() {
+      Location place = PlaceFixtures.hiddenPlace();
       User bob = new User();
       bob.setId(UUID.randomUUID());
       bob.setUsername("bob");

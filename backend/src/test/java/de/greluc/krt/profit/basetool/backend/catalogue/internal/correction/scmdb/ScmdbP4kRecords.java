@@ -155,7 +155,7 @@ final class ScmdbP4kRecords {
         sourced("Civilian"),
         sourced(12.5),
         sourced(manufacturerGuid),
-        "player",
+        sourced("player"),
         null,
         null,
         null,
@@ -191,7 +191,7 @@ final class ScmdbP4kRecords {
         P4kSourced.absent(),
         sourced(producedItemGuid),
         sourced(60),
-        null,
+        P4kSourced.absent(),
         tiers,
         sourced(true),
         P4kSourced.absent());

@@ -30,8 +30,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads the merge aliases of each catalogue kind from its redirect table. A merge repoints the
- * aliases of the retired row, so every alias already names the final survivor.
+ * Reads the aliases of each catalogue kind from its redirect table. A merge repoints the aliases of
+ * the retired row, so every alias already names the final survivor.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,6 +49,9 @@ class CatalogueRedirectService implements CatalogueRedirectReader {
   /** The aliases of merged materials. */
   private final MaterialRedirectRepository materials;
 
+  /** The former ids of the starmap objects that carry a storage place. */
+  private final StarmapObjectRedirectRepository starmapObjects;
+
   @NotNull
   @Unmodifiable
   @Override
@@ -60,6 +63,7 @@ class CatalogueRedirectService implements CatalogueRedirectReader {
           case MANUFACTURER -> manufacturers.findPairs();
           case SHIP_TYPE -> shipTypes.findPairs();
           case MATERIAL -> materials.findPairs();
+          case STARMAP_OBJECT -> starmapObjects.findPairs();
         });
   }
 }

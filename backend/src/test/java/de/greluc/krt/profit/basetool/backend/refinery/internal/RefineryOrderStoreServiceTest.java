@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedExc
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefineryYieldRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -73,8 +74,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -389,9 +388,9 @@ class RefineryOrderStoreServiceTest {
                   OWNER_ID, ORDER_ID, new RefineryOrderStoreDto(List.of(item(null, null))), false));
     }
 
-    @ParameterizedTest
-    @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-    void throwsLocationNotOffered_whenNoPickerOffersThePlace(Location place) {
+    @Test
+    void throwsLocationNotOffered_whenNoPickerOffersThePlace() {
+      Location place = PlaceFixtures.hiddenPlace();
       place.setId(LOCATION_ID);
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(order));
       when(materialRepository.findById(MATERIAL_ID)).thenReturn(Optional.of(material));

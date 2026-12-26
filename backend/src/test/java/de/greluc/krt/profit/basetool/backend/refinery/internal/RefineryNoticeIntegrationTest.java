@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -54,6 +53,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,7 +75,7 @@ class RefineryNoticeIntegrationTest {
 
   @Autowired private RefineryReadyNoticeProducer producer;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private NotificationCreationService creationService;
   @Autowired private NotificationRepository notificationRepository;
   @Autowired private RefineryOrderRepository refineryOrderRepository;
@@ -95,7 +95,7 @@ class RefineryNoticeIntegrationTest {
     user(ACTOR, "refinery-actor");
     location = new Location();
     location.setName("Refinery-Hub-" + UUID.randomUUID());
-    location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    location = locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     material = new Material();
     material.setName("Refinery-Ore-" + UUID.randomUUID());
     material.setType(MaterialType.RAW);

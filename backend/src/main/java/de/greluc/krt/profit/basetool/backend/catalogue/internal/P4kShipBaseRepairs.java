@@ -202,7 +202,7 @@ class P4kShipBaseRepairs {
     return base.headsGroup()
         && StringUtils.hasText(base.nameEn())
         && StringUtils.hasText(base.className())
-        && P4kClosedSet.parse(P4kShipPlayability.class, base.playability())
+        && P4kClosedSet.parse(P4kShipPlayability.class, base.playability().value())
             == P4kShipPlayability.PLAYER
         && P4kShipBaseData.vehicleKind(base) != null
         && !context.isRepeatedClassName(P4kKind.SHIP, base.className())

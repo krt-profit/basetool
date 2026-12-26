@@ -50,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthenticatedSubject;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -133,12 +134,12 @@ class ExchangeCatalogControllerTest {
     place.setName("Xch Catalogue City");
     place.setHasRefineryTerminal(false);
     cityRepository.saveAndFlush(place);
-    Location visible = new Location();
+    Location visible = TestPlaces.onOwnObject(new Location(), jdbc);
     visible.setName("Xch Visible Station");
     visible.setHidden(false);
     visible.setCity(place);
     locationRepository.saveAndFlush(visible);
-    Location hidden = new Location();
+    Location hidden = TestPlaces.onOwnObject(new Location(), jdbc);
     hidden.setName("Xch Hidden Station");
     hidden.setHidden(true);
     hidden.setCity(place);
@@ -194,18 +195,18 @@ class ExchangeCatalogControllerTest {
     linked.setName("Xch Linked City");
     linked.setHasRefineryTerminal(false);
     cityRepository.saveAndFlush(linked);
-    jdbc.update(
-        "UPDATE city SET starmap_object_id = ? WHERE id = ?",
-        starmapObject(cityGuid, "Xch Starmap City Text"),
-        linked.getId());
     Location onCity = new Location();
+    onCity.setId(starmapObject(cityGuid, "Xch Starmap City Text"));
     onCity.setName("Xch Linked Station");
     onCity.setCity(linked);
     locationRepository.saveAndFlush(onCity);
     Location onNode = new Location();
     onNode.setName("Xch Node Station");
-    onNode.setStarmapObjectId(starmapObject(nodeGuid, "Xch Starmap Node Text"));
+    onNode.setId(starmapObject(nodeGuid, "Xch Starmap Node Text"));
     locationRepository.saveAndFlush(onNode);
+    jdbc.update(
+        "UPDATE starmap_object SET p4k_hidden_at = now() WHERE id ="
+            + " (SELECT id FROM location WHERE name = 'Xch Visible Station')");
 
     mockMvc
         .perform(relayed("exchange.connect"))
@@ -228,7 +229,7 @@ class ExchangeCatalogControllerTest {
     place.setHasRefineryTerminal(false);
     cityRepository.saveAndFlush(place);
     String prefix = "Xch Longest Station ";
-    Location longest = new Location();
+    Location longest = TestPlaces.onOwnObject(new Location(), jdbc);
     longest.setName(prefix + "x".repeat(STORED_NAME - prefix.length()));
     longest.setHidden(false);
     longest.setCity(place);

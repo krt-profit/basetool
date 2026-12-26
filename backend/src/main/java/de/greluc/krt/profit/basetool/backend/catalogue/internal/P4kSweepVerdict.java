@@ -109,6 +109,6 @@ record P4kSweepVerdict(
    * @return {@code false} when the sweep skipped the kind for its records
    */
   boolean isJudged() {
-    return sweeps() || outcome == P4kSweepOutcome.SKIPPED_MASS_GUARD;
+    return outcome.isJudged();
   }
 }

@@ -4820,7 +4820,7 @@ alerts never carry `source="P4K"`.
   `changed` rows count the starmap objects, its `unmatched` rows the UEX location rows the run left
   unlinked, and `basetool_p4k_review_cases_open` its open link reviews
   ([ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md)) and its
-  storage places whose player storage the game no longer offers (REQ-P4K-088). The shop
+  storage places whose object left the game or no longer offers player storage (REQ-P4K-088). The shop
   kind is `kind="SHOP"`: its `matched`, `added` and `changed` rows count the shops, its `unmatched`
   rows the shops the run left without a UEX terminal, and `basetool_p4k_review_cases_open` their
   open link reviews
@@ -4847,17 +4847,20 @@ alerts never carry `source="P4K"`.
   no alert: a hide is an admin decision, audited one event per change.
 - **Storage-place proposals.** `basetool_catalogue_storage_place_proposals_open` (untagged,
   `StorageProposalBusinessGauges`) counts the open storage-place proposals of the admin starmap
-  page (REQ-P4K-086), read on every sample; the dashboard below shows it beside the hidden items.
+  page (REQ-P4K-086), those of the player storage and those of the live UEX cities and stations,
+  read on every sample; the dashboard below shows it beside the hidden items.
   It has no alert: a proposal waits for an admin's decision and harms nothing while it waits. A
   jump after an APPLY shows the registrations the game added; a drop to zero while places are
   still missing shows registrations the import stopped writing (REQ-P4K-083).
-- **UEX places without a storage place** (specified, not implemented).
-  `basetool_catalogue_uex_places_unconfirmed{state}` counts the live UEX cities and space stations
+- **UEX places without a storage place.**
+  `basetool_catalogue_uex_places_unconfirmed{state}` (`UnconfirmedUexPlaceGauges`) counts the live UEX cities and space stations
   without a storage place whose proposal was not dismissed, `state` being `proposed` or `waiting`
-  (no starmap object yet), and
-  `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086).
-  `StoragePlaceUnconfirmed` (`warning`) fires when that age exceeds seven days, since members cannot
-  store there.
+  (no starmap object, or one that left the game or was hidden), and
+  `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086),
+  counted from when its row was stored, went live or lost its storage place, whichever came last, and
+  `0` while there is none. Both are read on every sample; the dashboard below shows them under the
+  storage-place proposals. `StoragePlaceUnconfirmed` (`warning`) fires when that age exceeds seven
+  days, since members cannot store there.
 - **Live P4K corrections.** `basetool_p4k_corrections_live{source}` (`P4kCorrectionBusinessGauges`)
   counts the live corrections of single P4K values per source, `CURATOR` or `SCMDB` (REQ-P4K-091),
   read on every sample; both sources are registered at zero at start. The dashboard below shows it
@@ -4966,7 +4969,8 @@ alerts never carry `source="P4K"`.
   key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
   more than 3 h; `P4kScmdbSetMismatch`, the scmdb list in force has not been the imported build's for
   more than 7 days, and `P4kScmdbReadFailed`, an scmdb read broke off before it stored its outcome
-  (rule tests `p4k_scmdb_alerts_test.yml`).
+  (rule tests `p4k_scmdb_alerts_test.yml`); `StoragePlaceUnconfirmed`, a live UEX city or space
+  station has had no storage place for more than 7 days (rule tests `storage_place_alerts_test.yml`).
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
   `basetool-p4k-catalogue`) shows the panels above; panel 29 „Pledge dataset held" stands beside
   the unknown values in the row „Last APPLY run", and the row „Loaner" gathers the loaner and

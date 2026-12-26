@@ -50,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryGood;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepository;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -126,7 +127,7 @@ class RefineryOrderSectionCounterTest {
     spaceStation.setName("Section Station " + UUID.randomUUID());
     spaceStation.setHasRefineryTerminal(true);
     spaceStationRepository.save(spaceStation);
-    station = new Location();
+    station = TestPlaces.onOwnObject(new Location(), jdbcTemplate);
     station.setName("Section Depot " + UUID.randomUUID());
     station.setSpaceStation(spaceStation);
     station = locationRepository.save(station);

@@ -25,8 +25,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;
 
 /**
- * Thrown when a squadron write sets a storage place no picker offers, a hidden or a reference-only
- * one (REQ-P4K-039).
+ * Thrown when a squadron write sets a storage place no picker offers, a hidden one (REQ-P4K-039).
  *
  * <p>Answers {@code 400} with code {@code LOCATION_NOT_OFFERED} and a localized detail.
  */

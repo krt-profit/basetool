@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethod;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethodRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
@@ -78,8 +79,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
@@ -197,9 +196,9 @@ class RefineryOrderServiceLifecycleTest {
           () -> service.createRefineryOrder(OWNER_ID, freshOrderWithLocation(), null));
     }
 
-    @ParameterizedTest
-    @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-    void throwsLocationNotOffered_whenNoPickerOffersThePlace(Location place) {
+    @Test
+    void throwsLocationNotOffered_whenNoPickerOffersThePlace() {
+      Location place = PlaceFixtures.hiddenPlace();
       place.setSpaceStation(refineryLocation.getSpaceStation());
       when(userRepository.findById(OWNER_ID)).thenReturn(Optional.of(owner));
       when(locationRepository.findById(place.getId())).thenReturn(Optional.of(place));
@@ -816,9 +815,9 @@ class RefineryOrderServiceLifecycleTest {
       assertSame(refineryLocation, existing.getLocation());
     }
 
-    @ParameterizedTest
-    @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-    void locationKeptOnAPlaceNoPickerOffers_stillSaves(Location place) {
+    @Test
+    void locationKeptOnAPlaceNoPickerOffers_stillSaves() {
+      Location place = PlaceFixtures.hiddenPlace();
       place.setSpaceStation(refineryLocation.getSpaceStation());
       RefineryOrder existing = newSavedOrder();
       existing.setLocation(place);
@@ -832,9 +831,9 @@ class RefineryOrderServiceLifecycleTest {
       verify(refineryOrderRepository).save(existing);
     }
 
-    @ParameterizedTest
-    @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-    void locationMovedOntoAPlaceNoPickerOffers_isRefused(Location place) {
+    @Test
+    void locationMovedOntoAPlaceNoPickerOffers_isRefused() {
+      Location place = PlaceFixtures.hiddenPlace();
       place.setSpaceStation(refineryLocation.getSpaceStation());
       RefineryOrder existing = newSavedOrder();
       existing.setLocation(refineryLocation);

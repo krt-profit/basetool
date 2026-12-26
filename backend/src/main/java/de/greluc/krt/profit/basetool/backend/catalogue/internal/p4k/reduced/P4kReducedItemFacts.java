@@ -402,8 +402,8 @@ final class P4kReducedItemFacts {
 
   /**
    * Builds the facts of one item; each group keeps the origin of the rows it is read from, a suit
-   * armour's that of its rows and the linked macro's. A group with a cell the catalogue cannot read
-   * is unstated as a whole.
+   * armour's that of its rows and the linked macro's. A group whose rows do not tell every value is
+   * unstated as a whole.
    *
    * @param guid the item's GUID
    * @param macroGuid the GUID of the damage resistance macro the item's suit armour links, or
@@ -429,7 +429,7 @@ final class P4kReducedItemFacts {
     reads.put(GameItemFactGroup.VEHICLE_ARMOR, vehicleArmors.get(guid));
     reads.forEach((group, read) -> {
       Evidence evidence = evidenceOf(group, owned, macro);
-      if (!evidence.unreadable().isEmpty()) {
+      if (!evidence.isTold()) {
         unstated.addAll(group.facts());
       } else if (read != null) {
         values.putAll(read.values());

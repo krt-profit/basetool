@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeReposito
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.ConstraintViolations;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -51,7 +52,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.hibernate.exception.ConstraintViolationException;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -206,8 +206,7 @@ public class MissionTemplateService {
     try {
       templates.flush();
     } catch (DataIntegrityViolationException failure) {
-      if (failure.getCause() instanceof ConstraintViolationException violation
-          && UNIQUE_OWNER_NAME.equals(violation.getConstraintName())) {
+      if (ConstraintViolations.isOf(failure, UNIQUE_OWNER_NAME)) {
         throw new DuplicateEntityException("error.missionTemplate.name.duplicate", "name", failure);
       }
       throw failure;

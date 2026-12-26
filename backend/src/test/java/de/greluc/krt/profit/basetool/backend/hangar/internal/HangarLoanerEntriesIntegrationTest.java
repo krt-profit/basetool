@@ -54,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -527,7 +528,7 @@ class HangarLoanerEntriesIntegrationTest {
   private Location location(boolean home) {
     City city = new City();
     city.setName(TAG + " City " + UUID.randomUUID());
-    Location location = new Location();
+    Location location = TestPlaces.onOwnObject(new Location(), jdbc);
     location.setName(TAG + " Place " + UUID.randomUUID());
     location.setCity(cityRepository.saveAndFlush(city));
     location.setHomeLocation(home);

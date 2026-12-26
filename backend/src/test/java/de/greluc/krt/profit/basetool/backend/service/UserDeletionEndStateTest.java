@@ -26,7 +26,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -108,7 +107,6 @@ class UserDeletionEndStateTest {
 
   @Autowired private UserDeletionService userDeletionService;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private MissionService missionService;
   @Autowired private UserRepository userRepository;
   @Autowired private RoleRepository roleRepository;
@@ -370,7 +368,7 @@ class UserDeletionEndStateTest {
     squadron = squadronRepository.findById(Squadron.IRIDIUM_ID).orElseThrow();
     location = new Location();
     location.setName("End Hub " + tag);
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     material = new Material();
     material.setName("End Ore " + tag);
     material.setType(MaterialType.RAW);

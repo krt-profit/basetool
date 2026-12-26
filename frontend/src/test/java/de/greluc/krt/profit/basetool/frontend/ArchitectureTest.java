@@ -28,6 +28,7 @@ import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.testsupport.validation.ContainerCascadeRule;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,12 @@ class ArchitectureTest {
             "The frontend module has no business holding a JDBC connection; "
                 + "all persistence goes through the backend module via BackendApiClient.")
         .check(CLASSES);
+  }
+
+  /** Verifies that no form or DTO puts {@code @Valid} on a container (REQ-API-003). */
+  @Test
+  void validSitsOnTheTypeArgumentNeverOnTheContainer() {
+    assertThat(ContainerCascadeRule.violations(CLASSES)).as("write List<@Valid X>").isEmpty();
   }
 
   /**

@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -67,7 +66,6 @@ class InventoryAllocationSoakDataTest {
   @Autowired private InventoryItemRepository inventoryItemRepository;
   @Autowired private StockCommands stockCommands;
   @Autowired private StockReads stockReads;
-  @Autowired private CityRepository cityRepository;
   @Autowired private JobOrderRepository jobOrderRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -151,7 +149,7 @@ class InventoryAllocationSoakDataTest {
     userRepository.save(user);
     Location location = new Location();
     location.setName("Allocation-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     InventoryItem item = new InventoryItem();
     item.setUser(user);
     item.setLocation(location);

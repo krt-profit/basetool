@@ -14,13 +14,30 @@ const OPEN_CASE_TOASTS = {
     CORRECT_P4K_GUID: 'reviewCorrectionQueued',
     CANCEL_SHIP_REPAIR: 'reviewCorrectionCancelled',
 };
+/**
+ * The texts of the actions whose refusal has one of its own.
+ *
+ * @type {Partial<Record<NonNullable<Candidate['action']>, string>>}
+ */
+const CONFLICT_TOASTS = { MOVE_STORAGE_PLACE: 'relinkConflict' };
 const SYNTHETIC_GUID_REASONS = [
     'NO_RESOURCE_GROUP',
     'PRODUCT_KEY_UNRESOLVED',
     'PRODUCT_KEY_AMBIGUOUS',
     'STARMAP_LINK_AMBIGUOUS',
     'STARMAP_LINK_NOT_FOUND',
+    'STARMAP_LINK_PROTECTED',
 ];
+
+/**
+ * Names a storage place and the starmap object it stands for.
+ *
+ * @param {ApiDto<'P4kReviewStoragePlace'> | null | undefined} place the place
+ * @returns {string | null} the label, or null without a place
+ */
+function storagePlaceLabel(place) {
+    return place ? `${place.name} · ${place.objectPath}` : null;
+}
 
 /**
  * Builds the detail pane for one open case.
@@ -68,7 +85,22 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
             ['reviewP4kGuid', candidate.p4kGuid],
             ['reviewWikiUuid', candidate.scwikiUuid],
             ['reviewUexIds', candidate.uexIds?.join(', ')],
+            ['reviewStoragePlace', candidate.storagePlaceName],
         ]);
+    }
+
+    /**
+     * Lists the match and conflict signals of a candidate.
+     *
+     * @param {string[]} evidence the signals
+     * @returns {KrtHtml | string} the list, empty without a signal
+     */
+    function evidenceList(evidence) {
+        return evidence.length
+            ? krtHtml`<ul class="p4k-review-evidence">${evidence.map(
+                  (signal) => krtHtml`<li>${t(`reviewEvidence.${signal}`)}</li>`,
+              )}</ul>`
+            : '';
     }
 
     /**
@@ -90,9 +122,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
             <div class="p4k-review-heading"><h5>${candidate.name || t('noRow')}</h5>${preview}</div>
             ${candidateFacts(candidate)}
             <p class="form-hint">${t(`reviewAction.${action}`)}</p>
-            <ul class="p4k-review-evidence">${(candidate.evidence || []).map(
-                (signal) => krtHtml`<li>${t(`reviewEvidence.${signal}`)}</li>`,
-            )}</ul>
+            ${evidenceList(candidate.evidence || [])}
         </li>`;
     }
 
@@ -135,6 +165,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
                     'reviewContextPath',
                     options.contextPath === detail.recordPath ? null : options.contextPath,
                 ],
+                ['reviewStoragePlace', storagePlaceLabel(options.storagePlace)],
                 ['reviewCurrentRow', review.rowName || review.rowId],
                 ['reviewOtherRow', review.otherRowId],
             ])}
@@ -246,6 +277,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
         };
         const appliedCase = caseId;
         const followUp = OPEN_CASE_TOASTS[candidate.action];
+        const refused = CONFLICT_TOASTS[candidate.action] || 'conflict';
         sections
             .write({
                 sectionKey: 'review',
@@ -255,7 +287,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
                 submitter: button,
                 toast: false,
                 onConflict() {
-                    showFrontendErrorToast(t('conflict'));
+                    showFrontendErrorToast(t(refused));
                     onConflict();
                     return true;
                 },

@@ -31,11 +31,12 @@ import org.jetbrains.annotations.Nullable;
  * @param hidden whether normal dropdowns skip the location
  * @param homeLocation whether the hangar's home-location picker offers it
  * @param version the optimistic-lock version
- * @param starmapObjectId the starmap object the place was created on (REQ-P4K-036), or {@code
- *     null}; required on create, ignored on update
- * @param p4kName the English P4K name of the starmap object the place is linked to, directly or
- *     through its city or space station, or {@code null}; a game text, read-only
+ * @param starmapObjectId the starmap object the place stands for, whose id it shares (REQ-P4K-115);
+ *     read-only
+ * @param p4kName the English P4K name of that object, or {@code null}; a game text, read-only
  * @param p4kNameDe the German P4K name of that object, or {@code null}; a game text, read-only
+ * @param uexName the UEX name of the place's city, else its space station, or {@code null};
+ *     read-only (REQ-P4K-037)
  */
 public record LocationDto(
     UUID id,
@@ -46,17 +47,29 @@ public record LocationDto(
     Long version,
     @Nullable UUID starmapObjectId,
     @Nullable String p4kName,
-    @Nullable String p4kNameDe) {
+    @Nullable String p4kNameDe,
+    @Nullable String uexName) {
 
   /**
-   * Returns this location with the P4K names of its linked starmap object.
+   * Returns this location with the names its sources give it.
    *
    * @param name the English P4K name, or {@code null}
    * @param nameDe the German P4K name, or {@code null}
+   * @param uexPlaceName the UEX name, or {@code null}
    * @return the copy
    */
-  public LocationDto withP4kNames(@Nullable String name, @Nullable String nameDe) {
+  public LocationDto withSourceNames(
+      @Nullable String name, @Nullable String nameDe, @Nullable String uexPlaceName) {
     return new LocationDto(
-        id, this.name, description, hidden, homeLocation, version, starmapObjectId, name, nameDe);
+        id,
+        this.name,
+        description,
+        hidden,
+        homeLocation,
+        version,
+        starmapObjectId,
+        name,
+        nameDe,
+        uexPlaceName);
   }
 }

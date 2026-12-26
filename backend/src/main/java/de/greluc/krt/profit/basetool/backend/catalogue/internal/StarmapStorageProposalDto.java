@@ -26,8 +26,9 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * A storage place the game's player storage proposes on a starmap object (REQ-P4K-086). The names
- * are game texts and reach admins only.
+ * A storage place proposed on a starmap object, by the game's player storage or by the live UEX
+ * cities and space stations linked to it (REQ-P4K-086). {@code name} and {@code nameDe} are game
+ * texts and reach admins only.
  *
  * @param id the object
  * @param guid the object's P4K GUID
@@ -36,9 +37,10 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param starSystem the folder of its star system, or {@code null}
  * @param name the English P4K name, or {@code null}
  * @param nameDe the German P4K name, or {@code null}
- * @param hiddenInStarmap whether the object is not visible (REQ-P4K-038) and is proposed because
- *     the game hides it in the starmap while it places it in a live star system
- * @param storage the registration that proposes the place
+ * @param hiddenInStarmap whether the object is not visible (REQ-P4K-038)
+ * @param storage the object's own registration, or {@code null} when the game registers no player
+ *     storage there
+ * @param uexPlaces the live UEX cities and space stations linked to the object, a city first
  * @param sharedBy the objects whose storage this object holds, ordered by name
  */
 public record StarmapStorageProposalDto(
@@ -50,5 +52,6 @@ public record StarmapStorageProposalDto(
     @Nullable String name,
     @Nullable String nameDe,
     boolean hiddenInStarmap,
-    @NotNull StarmapStorageDto storage,
+    @Nullable StarmapStorageDto storage,
+    @NotNull @Unmodifiable List<StarmapUexPlaceDto> uexPlaces,
     @NotNull @Unmodifiable List<StarmapObjectRefDto> sharedBy) {}

@@ -90,6 +90,16 @@ unwritable. Mapping is MapStruct with `unmappedTargetPolicy = ERROR`, as above.
 
 `@Valid` on every `@RequestBody` for write operations (POST/PUT/PATCH). Enforced since REQ-API-015.
 
+To validate the elements of a container, `@Valid` sits on the type argument (`List<@Valid X>`),
+never on the container (`@Valid List<X>`), in the backend and the frontend alike: Hibernate
+Validator deprecates the container form and logs `HV000271` at WARN when it first reads the class.
+Both forms cascade the same way and report the same property path. A `@RequestBody` list whose
+elements declare no constraint, such as `List<UUID>`, takes `@Validated`, which REQ-API-015
+accepts.
+
+**Enforced by:** `ContainerCascadeRule` (`test-support`), run by the backend's
+`ContainerCascadeTest` and the frontend's `ArchitectureTest`
+
 ### REQ-API-004 — RFC 7807 error format
 
 Errors are `application/problem+json` with `type`, `title`, `status`, `detail`, `instance`, a

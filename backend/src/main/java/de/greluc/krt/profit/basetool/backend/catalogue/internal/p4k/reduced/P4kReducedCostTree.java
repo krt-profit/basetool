@@ -226,6 +226,25 @@ final class P4kReducedCostTree {
   }
 
   /**
+   * Reads the resource a cost takes.
+   *
+   * @param meaning the cell of the cost's {@code meaning}, or {@code null}
+   * @return the resource GUID, absent for a selection and an item line
+   */
+  @NotNull
+  static P4kSourced<String> resource(@Nullable JsonNode meaning) {
+    if (!P4kReducedCells.value(meaning).isObject()) {
+      return P4kSourced.missing(P4kReducedCells.gap(meaning));
+    }
+    JsonNode kind = P4kReducedCells.child(meaning, "type");
+    return switch (P4kReducedCells.text(kind)) {
+      case null -> P4kSourced.missing(P4kReducedCells.gap(kind));
+      case P4kBlueprintDto.CostLine.SELECT, P4kBlueprintDto.CostLine.ITEM -> P4kSourced.absent();
+      default -> P4kReducedCells.sourcedLink(P4kReducedCells.child(meaning, "resourceGuid"));
+    };
+  }
+
+  /**
    * Builds the cost lines at the positions of a list.
    *
    * @param positions the cell of the list, or {@code null}
@@ -305,7 +324,7 @@ final class P4kReducedCostTree {
    * @return {@code true} without a readable tier index, root, root index of an optional cost or
    *     list of option indices
    */
-  private static boolean isUnreadPlace(@NotNull JsonNode position) {
+  static boolean isUnreadPlace(@NotNull JsonNode position) {
     P4kBlueprintDto.Position place = position(position);
     return place.tierIndex() == null
         || place.root() == null
