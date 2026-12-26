@@ -224,11 +224,20 @@ class P4kRunViewArchitectureTest {
             assertThat(Reason.valueOf(line[3])).isNotNull();
             String read = line[0] + " " + line[1];
             assertThat(reasons.add(read + " " + line[3])).as(read).isTrue();
-            listed.merge(read, Integer.valueOf(line[2]), Integer::sum);
+            listed.merge(read, uses(line), Integer::sum);
           });
       return listed;
     } catch (IOException e) {
       throw new IllegalStateException("The list of direct reads cannot be read.", e);
+    }
+  }
+
+  private static int uses(@NotNull String[] line) {
+    try {
+      return Integer.parseInt(line[2]);
+    } catch (NumberFormatException e) {
+      throw new IllegalStateException(
+          "The number of uses is no number in the line: " + String.join(" ", line), e);
     }
   }
 }
