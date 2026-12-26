@@ -26,7 +26,7 @@ import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 import { leaderTo, leadsHome, spotsApart } from '/js/starmap/starmap-leaders.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
 import { isSeen, nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
-import { isCut, roomCost } from '/js/starmap/starmap-room.js';
+import { clearance, isCut, roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLeader } from '/js/starmap/starmap-leaders.js' */
@@ -281,26 +281,31 @@ function cheapest(spots, costOf) {
 /**
  * Chooses the spot of a name. While the level is moved it is the one the name had, or none; at rest it
  * is a free one beside the object, else the one it had, else a free one apart. The chosen object's name
- * always gets one, and while the level is moved it looks for another only when it is out of sight.
+ * always gets one. While the level is moved it looks for another only when it is out of sight, and takes
+ * the one that can move on farthest.
  *
  * @param {{ same: LabelSpot | null, beside: () => LabelSpot[], apart: () => LabelSpot[] }} spots the
  *     spot of the drawing before, and those beside the object and apart from it
- * @param {{ isGood: (spot: LabelSpot) => boolean, isInSight: (spot: LabelSpot) => boolean, costOf: (spot: LabelSpot) => number }} rules
- *     whether a spot is free with a clear line, whether it lies on the map and clear of the buttons, and
- *     what one costs that is not good
+ * @param {{ isGood: (spot: LabelSpot) => boolean, isInSight: (spot: LabelSpot) => boolean, costOf: (spot: LabelSpot) => number, clearanceOf: (spot: LabelSpot) => number }} rules
+ *     whether a spot is free with a clear line, whether it lies on the map and clear of the buttons,
+ *     what one costs that is not good, and how far it is from the edge and the buttons
  * @param {{ still: boolean, isChosen: boolean, name: string }} state whether the level rests, whether
  *     the object is the chosen one, and its whole name
  * @returns {LabelSpot | null} the spot, or null for no name
  */
 function chooseSpot(
     { same, beside, apart },
-    { isGood, isInSight, costOf },
+    { isGood, isInSight, costOf, clearanceOf },
     { still, isChosen, name },
 ) {
     const stays = same && isGood(same) ? same : null;
     if (!still) {
         if (stays || !isChosen) return stays;
         if (same && isInSight(same)) return same;
+        const [near, far] = [beside(), apart()];
+        const good = [near, far].map((spots) => spots.filter(isGood));
+        const best = good.find((spots) => spots.length > 0) ?? [...near, ...far];
+        return cheapest(best, (spot) => -clearanceOf(spot));
     }
     if (stays && !stays.leader && stays.text === name) return stays;
     const near = beside();
@@ -387,6 +392,7 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             {
                 isGood: (one) => isFree(one) && isClear(one),
                 isInSight: ({ box }) => !isCut(size, box),
+                clearanceOf: ({ box }) => clearance(size, box),
                 costOf: (one) => fit(one.box) + (isClear(one) ? 0 : LINE_OVER),
             },
             { still, isChosen, name: node.name },

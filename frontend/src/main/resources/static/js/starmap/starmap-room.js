@@ -74,6 +74,20 @@ export function isCut({ width, height, covered = [] }, box) {
 }
 
 /**
+ * Measures how far a box can move in any direction before it leaves the map area or meets a button.
+ *
+ * @param {MapSize} size the map area
+ * @param {ScreenBox} box the box
+ * @returns {number} the distance in pixels, negative for a box that is there already
+ */
+export function clearance({ width, height, covered = [] }, [left, top, right, bottom]) {
+    const toButtons = covered.map((button) =>
+        Math.max(button[0] - right, left - button[2], button[1] - bottom, top - button[3]),
+    );
+    return Math.min(left, top, width - right, height - bottom, ...toButtons);
+}
+
+/**
  * Makes a measure for how badly a box fits: what it shares with taken boxes, and a high price for one
  * that leaves the map area or lies under a button.
  *

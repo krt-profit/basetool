@@ -117,10 +117,11 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - An object wholly outside the map has no name, except the chosen one.
 - While the map is dragged, zoomed or turned, a name keeps its place beside its object. Once it no
   longer fits there it is left out, never moved elsewhere. The chosen object's stays as long as it lies
-  on the map and clear of the buttons; then it moves to a better place at once. The names look for new
-  places when the map has rested for a fifth of a second, or at once when the view jumps in one step, as
-  with reduced motion. A name that still stands well beside its object keeps its side then, right beyond
-  the ring or the signs the object has by now.
+  on the map and clear of the buttons; then it moves at once to the free place farthest from the edge and
+  the buttons, one beside the object first. The names look for new places when the map has rested for a
+  fifth of a second, or at once when the view jumps in one step, as with reduced motion. A name that
+  still stands well beside its object keeps its side then, right beyond the ring or the signs the object
+  has by now.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons on the map, on a phone too.
@@ -144,8 +145,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   tries no more places than names were shown before (`starmap-names.test.mjs`). Wheel, drag and smooth
   movement wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
 - [x] While the map is dragged, the name of the chosen object lies on the map and clear of the buttons
-  as long as the middle of the object is on the map, and it moves only when it would not
-  (`starmap-names.test.mjs`).
+  as long as the middle of the object is on the map. It moves only when it would not, and not in two
+  steps running (`starmap-names.test.mjs`).
 - [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
   without a line (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
