@@ -125,11 +125,12 @@ function sourceOf(searched) {
  * Asks for a source, a name and a note and adds the route.
  *
  * @param {string} missionId the mission
- * @param {MissionRoutes} routes the mission's routes, for the version of their order
+ * @param {() => MissionRoutes} routes the mission's routes as last read, for the version of their
+ *     order
  * @param {SearchedRoute | null} searched the computed route to add, null to choose a stored one
  * @param {(stored: MissionRoutes) => void} onDone hears of the mission's routes with the new one
  */
-export function openAddDialog(missionId, { routesVersion }, searched, onDone) {
+export function openAddDialog(missionId, routes, searched, onDone) {
     const form = /** @type {HTMLFormElement} */ (dialogPart('form'));
     const name = /** @type {HTMLInputElement} */ (dialogPart('name'));
     const note = /** @type {HTMLTextAreaElement} */ (dialogPart('note'));
@@ -150,7 +151,7 @@ export function openAddDialog(missionId, { routesVersion }, searched, onDone) {
             method: 'POST',
             url: missionRoutesUrl(missionId),
             payload: {
-                routesVersion,
+                routesVersion: routes().routesVersion,
                 ...sourceOf(searched),
                 name: name.value.trim(),
                 note: note.value.trim() || null,

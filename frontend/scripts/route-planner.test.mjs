@@ -178,6 +178,25 @@ test('a changed mission route gets a second one beside it, flown by the same uni
     assert.deepEqual([source.kind, source.id, source.missionId], ['mission', 'r2', 'm1']);
 });
 
+test('a second mission route names the order of the moment it is sent', async () => {
+    const mission = { routes: [MISSION_ROUTE], routesVersion: 4, limit: 10, manageable: true };
+    let lost = false;
+    const page = await savedAnewInMission(null, {
+        [`GET ${IN_THE_MISSION}`]: () => (lost ? { status: 503 } : { body: mission }),
+        [`POST ${IN_THE_MISSION}`]: () => ({ body: { routes: [MISSION_ROUTE] } }),
+    });
+    lost = true;
+    await submit(page, 'route-save-form');
+    assert.equal(page.asked(`POST ${IN_THE_MISSION}`).length, 0);
+    assert.deepEqual(page.did.errors, ['mission.failed<{0}|{1}>']);
+    assert.ok(!page.did.closed.includes('route-save-modal'));
+
+    lost = false;
+    mission.routesVersion = 5;
+    await submit(page, 'route-save-form');
+    assert.equal(page.asked(`POST ${IN_THE_MISSION}`)[0].payload.routesVersion, 5);
+});
+
 test('a mission that takes no further route leaves the own list to save it in', async () => {
     const refusing = [
         { body: { routes: [MISSION_ROUTE], limit: 1, manageable: true } },

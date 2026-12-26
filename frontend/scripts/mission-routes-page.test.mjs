@@ -498,6 +498,57 @@ test('a second move names the order the first one answered with', async () => {
     assert.deepEqual(orderOf(page), ['m2', 'm3', 'm1']);
 });
 
+test('an added route names the order of the moment it is sent, and a refusal keeps the dialog', async () => {
+    const { page, signal, answers } = await tab({
+        answers: {
+            'GET /api/proxy/trade-routes/saved': () => ({
+                body: [{ id: 's1', name: 'Gold', title: 'a → b' }],
+            }),
+            [`POST ${ROUTES}`]: () => ({ status: 409, body: {} }),
+        },
+    });
+    const send = async () => {
+        page.document.getElementById('mission-route-add-form').fire('submit', { submitter: null });
+        await settle();
+    };
+    await page.press('#mission-routes-add');
+    page.document.getElementById('mission-route-add-name').value = 'Convoy';
+    await signal({ routesVersion: 2 });
+    await send();
+    assert.deepEqual(page.did.closed, []);
+
+    await signal({ routesVersion: 3 });
+    answers[`POST ${ROUTES}`] = () => ({ body: { routesVersion: 4, routes: [] } });
+    await send();
+    assert.deepEqual(
+        page.asked(`POST ${ROUTES}`).map(({ payload }) => [payload.routesVersion, payload.name]),
+        [
+            [2, 'Convoy'],
+            [3, 'Convoy'],
+        ],
+    );
+    assert.deepEqual(page.did.closed, ['mission-route-add-modal']);
+});
+
+test('a redrawn crew card keeps the button in use and takes the new values', async () => {
+    const chain = (seconds) => [
+        { unitId: 'alpha', links: [{ routeId: 'm1', ship: 0 }], transfers: [], seconds },
+    ];
+    const { page, signal } = await tab({
+        state: { units: [unit('alpha', { aboard: true })], chains: chain(60) },
+        answers: { [`GET ${ONE}`]: () => ({ status: 500 }) },
+    });
+    const card = page.document.querySelector('[data-mission-crew="alpha"]');
+    const retry = page.document.querySelector('[data-mission-crew-retry]');
+    const before = card.textContent;
+    retry.focus();
+    await signal({ chains: chain(7200) });
+
+    assert.ok(page.document.querySelector('[data-mission-crew="alpha"]') === card);
+    assert.ok(page.document.activeElement === retry);
+    assert.notEqual(card.textContent, before);
+});
+
 test('a name the member typed stays when another route is chosen', async () => {
     const { page } = await tab({
         answers: {

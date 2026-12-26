@@ -217,7 +217,6 @@ class MissionRoutesTab {
             });
         }
         this.draw();
-
         await this.panel?.open();
     }
 
@@ -288,7 +287,7 @@ class MissionRoutesTab {
         if (!storable || storable.renewed) return;
         openAddDialog(
             this.missionId,
-            this.routes,
+            () => this.routes,
             { source: storable.route, fleet, title: view.title() },
             (stored) => {
                 this.closeSearch();
@@ -324,16 +323,14 @@ class MissionRoutesTab {
             if (retry) void this.readPlans();
         });
         tabPart('retry').addEventListener('click', () => void this.refresh());
-        document
-            .getElementById('mission-routes-add')
-            ?.addEventListener('click', () =>
-                openAddDialog(
-                    this.missionId,
-                    this.routes,
-                    null,
-                    (stored) => void this.changed(stored),
-                ),
-            );
+        document.getElementById('mission-routes-add')?.addEventListener('click', () =>
+            openAddDialog(
+                this.missionId,
+                () => this.routes,
+                null,
+                (stored) => void this.changed(stored),
+            ),
+        );
         document
             .getElementById('mission-routes-search')
             ?.addEventListener('click', () => void this.searchFleet());

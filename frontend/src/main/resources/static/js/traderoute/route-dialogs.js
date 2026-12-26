@@ -28,6 +28,7 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { countSavedRoutes, readUnitTargets } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -90,8 +91,9 @@ function prefill(field, title) {
  * @template Stored
  * @param {string} title the suggested name
  * @param {LabelledKind} kind the kind of stored route
- * @param {{ url: string, payload: Record<string, unknown>, done: string, failed: string }} target
- *     where it goes, what the request says besides the texts, and the keys of its two messages
+ * @param {{ url: string, payload: () => Promise<Record<string, unknown>>, done: string,
+ *     failed: string }} target where it goes, what the request says besides the texts at the moment
+ *     it is sent, and the keys of its two messages
  * @param {(stored: Stored) => void} onStored hears of the answer
  * @returns {HTMLElement} the line for the taken places, still empty
  */
@@ -104,20 +106,30 @@ function askForLabel(title, kind, { url, payload, done, failed }, onStored) {
     const count = element('route-save-count');
     count.textContent = '';
     count.classList.toggle('text-warning', false);
-    onSubmit('route-save-form', async (submitter) => {
-        await krtFetch.write({
-            method: 'POST',
-            url,
-            payload: { ...payload, name: name.value.trim(), note: note.value.trim() || null },
-            successMessage: routeText(done),
-            errorMessage: routeText(failed),
-            submitter,
-            onSuccess: (stored) => {
-                krtModal.close('route-save-modal');
-                onStored(stored);
-            },
-        });
-    });
+    const alone = oneAtATime();
+    onSubmit('route-save-form', (submitter) =>
+        alone(async () => {
+            let said;
+            try {
+                said = await payload();
+            } catch (_ignored) {
+                showFrontendErrorToast(routeText(failed));
+                return;
+            }
+            await krtFetch.write({
+                method: 'POST',
+                url,
+                payload: { ...said, name: name.value.trim(), note: note.value.trim() || null },
+                successMessage: routeText(done),
+                errorMessage: routeText(failed),
+                submitter,
+                onSuccess: (stored) => {
+                    krtModal.close('route-save-modal');
+                    onStored(stored);
+                },
+            });
+        }),
+    );
     krtModal.open('route-save-modal', { focus: name });
     return count;
 }
@@ -135,7 +147,12 @@ export async function openSaveDialog(source, title, limit, onSaved) {
     const count = askForLabel(
         title,
         'saved',
-        { url: `${ROUTES}/saved`, payload: { source }, done: 'saved.done', failed: 'saved.failed' },
+        {
+            url: `${ROUTES}/saved`,
+            payload: async () => ({ source }),
+            done: 'saved.done',
+            failed: 'saved.failed',
+        },
         onSaved,
     );
     try {
@@ -156,13 +173,18 @@ export async function openSaveDialog(source, title, limit, onSaved) {
  * @param {(route: ApiDto<'MissionRouteSummary'>) => void} onAdded hears of the mission route
  */
 export function openMissionDialog(source, title, { missionId, routes, fleet }, onAdded) {
-    const { routesVersion, routes: held = [], limit } = routes;
+    const { routes: held = [], limit } = routes;
+    const url = missionRoutesUrl(missionId);
     const count = askForLabel(
         title,
         'mission',
         {
-            url: missionRoutesUrl(missionId),
-            payload: { routesVersion, source, fleet },
+            url,
+            payload: async () => {
+                /** @type {ApiDto<'MissionRoutesResponse'>} */
+                const { routesVersion } = await krtFetch.getJson(url);
+                return { routesVersion, source, fleet };
+            },
             done: 'mission.added',
             failed: 'mission.failed',
         },
@@ -173,6 +195,7 @@ export function openMissionDialog(source, title, { missionId, routes, fleet }, o
     );
     count.textContent = routeText('mission.places', held.length, limit ?? 0);
 }
+
 /**
  * Asks for a unit, a name and a note and adds a copy of a computed route to the unit's list
  * (REQ-TRADE-093).
