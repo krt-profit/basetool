@@ -42,6 +42,8 @@ const QUEUE = 'loadout-draft';
 const PRESET_BASIS = 'DEFAULT';
 /** The problem code of a write made on a state another page changed. */
 export const STALE_WRITE = 'OPTIMISTIC_LOCK';
+/** The status of a write on something that is gone. */
+export const HTTP_NOT_FOUND = 404;
 
 /**
  * @typedef {{ kind: string, slots?: string[], itemId?: string | null, assignment?: string | null,
@@ -58,8 +60,15 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
  * @property {import('/js/loadout/ship-loadout-hands.js').Hands} hands follows the renderings
  * @property {() => void} focusOutcome puts the focus on the name of the loadout on view unless the
  *     member is busy elsewhere
- * @property {() => boolean} holdsNote whether a note is not saved
+ * @property {() => string[]} noteTexts lists the notes that are not saved
  * @property {() => HTMLFormElement | null} unsavedNote finds the form of a note that is not saved
+ */
+
+/**
+ * What a member typed and did not save, and the unsaved state as the page carries it, empty without a
+ * change.
+ *
+ * @typedef {{ texts: string[], state: string }} Work
  */
 
 /**
@@ -78,8 +87,12 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
  * @property {(load: () => Promise<boolean>) => Promise<boolean>} follow does what `replace` does once
  *     every edit is answered, or renders the editor anew when something is not saved then or a
  *     dialog is open
- * @property {(loadoutId: string, load: () => Promise<boolean>) => Promise<boolean>} leave does what
- *     `replace` does when a deleted loadout is on view, and renders the editor anew otherwise
+ * @property {() => Promise<Work>} work what is typed now and what the edits made so far come to
+ * @property {(loadoutId: string, given: Work, load: () => Promise<boolean>) => Promise<boolean>} leave
+ *     does what `replace` does when a deleted loadout is on view, and renders the editor anew
+ *     otherwise; tells what the member did after giving up the named work
+ * @property {(text: string) => void} tellDropped tells a typed text whose field is gone, unless the
+ *     member gave it up
  * @property {() => void} guard marks the form that holds unsaved work
  * @property {() => string} loadoutUrl the address of the loadout on view
  * @property {() => string} loadoutId the loadout on view, empty while it cannot be edited
@@ -115,6 +128,12 @@ export function createLoadoutDraft(page) {
     /** Whether the next rendering forgets what is typed. */
     let dropping = false;
     /**
+     * The texts the member gave up with the loadout that goes.
+     *
+     * @type {string[]}
+     */
+    let givenUp = [];
+    /**
      * The slots and values that return after the next rendering of the same loadout.
      *
      * @type {{ loadoutId: string, workspace: Element } | null}
@@ -141,9 +160,25 @@ export function createLoadoutDraft(page) {
         return writes.any('edit') || showsChanges();
     }
 
+    /** @returns {string[]} what is typed and not saved */
+    function texts() {
+        return [...typed.texts(), ...page.noteTexts()];
+    }
+
+    /** @returns {string} the unsaved state as the page carries it, empty without a change */
+    function unsaved() {
+        return (showsChanges() && bar()?.dataset.state) || '';
+    }
+
+    /** @returns {Promise<Work>} what is typed now and what the edits made so far come to */
+    function work() {
+        const present = texts();
+        return krtFetch.serialize(QUEUE, async () => ({ texts: present, state: unsaved() }));
+    }
+
     /** @returns {boolean} whether rendering another loadout would lose something */
     function holdsInput() {
-        return holdsChanges() || typed.any() || page.holdsNote();
+        return holdsChanges() || texts().length > 0;
     }
 
     /** @returns {string} the address of the loadout on view */
@@ -153,7 +188,7 @@ export function createLoadoutDraft(page) {
 
     /** Marks the form that holds unsaved work, which keeps the changes of other pages waiting. */
     function guard() {
-        const form = holdsChanges() || typed.any() ? bar() : page.unsavedNote();
+        const form = holdsChanges() || typed.texts().length > 0 ? bar() : page.unsavedNote();
         if (form) armUnsavedChanges(form);
         else resetUnsavedChanges();
     }
@@ -161,6 +196,16 @@ export function createLoadoutDraft(page) {
     /** Tells that the loadout an edit was made on is no longer on view. */
     function tellGone() {
         showFrontendErrorToast(page.text('conflict'));
+    }
+
+    /**
+     * Tells a typed text whose field is gone, unless the member gave it up.
+     *
+     * @param {string} text the text
+     */
+    function tellDropped(text) {
+        if (!text.trim() || givenUp.includes(text)) return;
+        showFrontendErrorToast(`${page.text('inputDropped')} ${text}`);
     }
 
     /**
@@ -265,9 +310,9 @@ export function createLoadoutDraft(page) {
         loadoutId: loadoutOnView,
         offer: setQuality,
         changed: guard,
-        dropped: (value) => showFrontendErrorToast(`${page.text('inputDropped')} ${value}`),
+        dropped: tellDropped,
     });
-    watchUnsavedWork(() => holdsInput() || writes.any());
+    watchUnsavedWork(() => holdsInput() || writes.any() || writes.holdsText());
 
     /**
      * Renders the editor anew and puts the unsaved state back, edits under way included.
@@ -363,16 +408,22 @@ export function createLoadoutDraft(page) {
 
     /**
      * Shows another loadout in place of a deleted one, or renders the editor anew when the deleted
-     * one is not on view.
+     * one is not on view. What the member did since giving up their work is told.
      *
      * @param {string} loadoutId the deleted loadout
+     * @param {Work} given the work the member gave up
      * @param {() => Promise<boolean>} load loads the other one
      * @returns {Promise<boolean>} whether the editor was rendered
      */
-    function leave(loadoutId, load) {
-        return krtFetch.serialize(QUEUE, () =>
-            loadoutOnView() === loadoutId ? closed(load) : refreshNow(),
-        );
+    function leave(loadoutId, given, load) {
+        return krtFetch.serialize(QUEUE, async () => {
+            if (loadoutOnView() !== loadoutId) return refreshNow();
+            const last = unsaved();
+            givenUp = given.texts;
+            const shown = await closed(load).finally(() => (givenUp = []));
+            if (shown && last && last !== given.state) tellGone();
+            return shown;
+        });
     }
 
     /** @returns {boolean} whether a new rendering of the whole editor lacks the chosen comparison */
@@ -547,7 +598,9 @@ export function createLoadoutDraft(page) {
         refresh,
         replace,
         follow,
+        work,
         leave,
+        tellDropped,
         guard,
         loadoutUrl,
         loadoutId: loadoutOnView,

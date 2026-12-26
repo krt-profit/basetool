@@ -8,6 +8,9 @@ import {
 
 let isDirty = false;
 
+/** Whether the member chose to leave and the browser has not asked the page about it yet. */
+let isLeaving = false;
+
 /**
  * What tells about unsaved work that no form of the page shows.
  *
@@ -34,10 +37,12 @@ export function resetUnsavedChanges() {
     clearAllUnsaved();
 }
 
-/** Lets the page go without a question, since the member chose to lose what is not saved. */
+/**
+ * Lets the page go once without a question, since the member chose to lose what is not saved. The
+ * guard asks again when the page stays, as after a link that starts a download.
+ */
 export function leaveUnasked() {
-    isDirty = false;
-    watched.length = 0;
+    isLeaving = true;
 }
 
 /**
@@ -169,6 +174,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (modal) {
+        modal.addEventListener('close', () => {
+            isLeaving = false;
+        });
         window.addEventListener('click', (event) => {
             if (event.target === modal) {
                 krtModal.close(modal);
@@ -178,7 +186,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     window.addEventListener('beforeunload', (event) => {
-        if (hasUnsavedChanges()) {
+        const isChosen = isLeaving;
+        isLeaving = false;
+        if (!isChosen && hasUnsavedChanges()) {
             event.preventDefault();
             event.returnValue = '';
         }

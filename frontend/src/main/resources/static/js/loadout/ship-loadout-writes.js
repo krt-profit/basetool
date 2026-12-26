@@ -36,6 +36,10 @@ import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
  * @typedef {object} Writes
  * @property {<T>(kind: WriteKind, task: () => Promise<T>) => Promise<T>} run runs a request and what
  *     shows its outcome
+ * @property {(dialog: import('/js/kernel/own-dialog.js').OwnDialog, kind: WriteKind,
+ *     task: () => Promise<boolean>) => Promise<void>} send runs a request with what was typed into a
+ *     dialog; the task answers whether it is stored
+ * @property {() => boolean} holdsText whether the open dialog holds text whose request failed
  * @property {(kind?: WriteKind) => boolean} any whether one of the kind, or one at all, is under way
  * @property {(kind?: WriteKind) => Promise<void>} settled waits until none of the kind, or none at
  *     all, is under way
@@ -54,6 +58,12 @@ import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
 export function trackWrites(hands, changed) {
     /** @type {Map<Promise<unknown>, WriteKind>} */
     const running = new Map();
+    /**
+     * The opening whose text could not be stored.
+     *
+     * @type {import('/js/kernel/own-dialog.js').OwnDialog | null}
+     */
+    let unsent = null;
 
     /**
      * Lists the running requests.
@@ -74,18 +84,33 @@ export function trackWrites(hands, changed) {
         while (runningOf(kind).length > 0) await Promise.allSettled(runningOf(kind));
     }
 
-    return {
-        async run(kind, task) {
-            const run = task();
-            running.set(run, kind);
+    /**
+     * Runs a request and what shows its outcome.
+     *
+     * @template T
+     * @param {WriteKind} kind what the request does
+     * @param {() => Promise<T>} task sends it
+     * @returns {Promise<T>} its outcome
+     */
+    async function run(kind, task) {
+        const started = task();
+        running.set(started, kind);
+        changed();
+        try {
+            return await started;
+        } finally {
+            running.delete(started);
             changed();
-            try {
-                return await run;
-            } finally {
-                running.delete(run);
-                changed();
-            }
+        }
+    }
+
+    return {
+        run,
+        async send(dialog, kind, task) {
+            const isStored = await run(kind, task);
+            if (!isStored && dialog.isShown()) unsent = dialog;
         },
+        holdsText: () => !!unsent?.isShown(),
         any: (kind) => runningOf(kind).length > 0,
         settled,
         async afterStored(button, open) {

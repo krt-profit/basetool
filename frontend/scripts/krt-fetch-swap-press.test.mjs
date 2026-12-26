@@ -179,6 +179,8 @@ function harness(status = 200) {
         click: () => fire('click'),
         blur: () => fire('blur'),
         change: (target) => fire('change', { target }),
+        compose: (target = inside) => fire('compositionstart', { target }),
+        confirm: () => fire('compositionend'),
         inside,
         select,
         outside,
@@ -331,6 +333,43 @@ await test('a new press inside the container keeps holding a swap the last press
     await h.runTimers();
     assert.deepEqual(h.writes, ['fragment 1']);
     assert.equal(await swap, true);
+});
+
+await test('text an input method composes holds a swap until it is confirmed', async () => {
+    const h = harness();
+    h.compose();
+    const swap = h.swap();
+    await idle();
+    h.press(h.outside);
+    h.release();
+    await h.runTimers();
+    assert.deepEqual(h.writes, []);
+    h.confirm();
+    await idle();
+    assert.deepEqual(h.writes, [], 'the input the confirmation reports comes first');
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+    assert.equal(await swap, true);
+});
+
+await test('a composition that starts right after another one keeps holding', async () => {
+    const h = harness();
+    h.compose();
+    h.swap();
+    await idle();
+    h.confirm();
+    h.compose();
+    await h.runTimers();
+    assert.deepEqual(h.writes, []);
+    h.confirm();
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+});
+
+await test('a composition outside the container holds nothing', async () => {
+    const h = harness();
+    h.compose(h.outside);
+    assert.equal(await h.swap(), true);
 });
 
 await test('a scroll made while the fragment loads is kept by the write', async () => {

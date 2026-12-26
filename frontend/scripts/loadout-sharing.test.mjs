@@ -33,7 +33,7 @@ const STUBS = {
         'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
     '/js/kernel/krt-fetch.js': [
         'const krtFetch = {',
-        '  swap(opts) { __page.swaps.push(opts); return Promise.resolve(true); },',
+        '  swap(opts) { __page.swaps.push(opts); return __page.answer(); },',
         '  async write(opts) {',
         '    __page.writes.push(opts);',
         '    if (__page.refusal) __page.handled = await opts.onError(__page.refusal, {});',
@@ -45,7 +45,7 @@ const STUBS = {
         'const krtModal = { open(id) { __page.modals.push(id); }, close() {}, topmost() { return __page.covered || null; } };',
     '/js/kernel/krt-page-sections.js': [
         'const krtPageSections = { create() { return {',
-        '  refresh(section, opts) { __page.refreshes.push(`${section} ${opts.broadcast}`); return Promise.resolve([true]); },',
+        '  refresh(section, opts) { __page.refreshes.push(`${section} ${opts.broadcast}`); return __page.refreshed(); },',
         '  write(opts) { __page.writes.push(opts); return Promise.resolve(__page.writeAnswer); },',
         '}; } };',
     ].join('\n'),
@@ -92,6 +92,8 @@ function open(entry) {
         shown: 0,
         confirmed: true,
         writeAnswer: { ok: true },
+        answer: () => Promise.resolve(true),
+        refreshed: () => Promise.resolve([true]),
     };
     const container = new HTMLElement({
         loadError: 'load failed',
@@ -251,14 +253,66 @@ const cases = {
         await pressed;
         assert.deepEqual(page.modals, []);
     },
+    async 'the reports of a value that cannot be read open nothing'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        page.answer = () => Promise.resolve(false);
+        await page.handlers['value-reports-open'](new HTMLElement({ url: '/reports' }));
+        assert.deepEqual(page.modals, []);
+    },
+    async 'only the reports of the value pressed last open'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        const answers = [];
+        page.answer = () => new Promise((resolve) => answers.push(resolve));
+        const [first, second] = ['/first', '/second'].map((url) =>
+            page.handlers['value-reports-open'](new HTMLElement({ url })),
+        );
+        answers[0](true);
+        await first;
+        assert.deepEqual(page.modals, []);
+        answers[1](true);
+        await second;
+        assert.deepEqual(page.modals, ['value-reports-modal']);
+    },
     async 'a second press sends nothing until the list is loaded anew'() {
         const { page } = open('loadout/admin-loadout-reports.js');
         const press = () =>
             page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'm' }));
-        await Promise.all([press(), press()]);
+        let show;
+        page.refreshed = () => new Promise((resolve) => (show = resolve));
+        const first = press();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(page.refreshes.length, 1);
+        const second = press();
         assert.equal(page.writes.length, 1);
-        await press();
+        show([true]);
+        await Promise.all([first, second]);
+        const third = press();
         assert.equal(page.writes.length, 2);
+        await new Promise((resolve) => setImmediate(resolve));
+        show([true]);
+        await third;
+    },
+    async 'different actions and different values are sent beside each other'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        const value = (name) =>
+            new HTMLElement({ shipTypeId: 'type', value: name, openReports: '1' });
+        await Promise.all([
+            page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'm' })),
+            page.handlers['loadout-sharing-ban'](new HTMLElement({ memberId: 'm' })),
+            page.handlers['value-reports-close'](value('ALPHA')),
+            page.handlers['value-reports-close'](value('DPS')),
+        ]);
+        assert.deepEqual(
+            page.writes
+                .map(({ method, url, payload }) => [method, url, payload?.reported.value].join(' '))
+                .sort(),
+            [
+                'DELETE /admin/loadout-reports/bans/m ',
+                'POST /admin/loadout-reports/values/close ALPHA',
+                'POST /admin/loadout-reports/values/close DPS',
+                'PUT /admin/loadout-reports/bans/m ',
+            ],
+        );
     },
     async 'a second press on sharing asks and sends once'() {
         const { page } = openOwner();

@@ -34,8 +34,10 @@ const STUBS = {
     '/js/kernel/krt-live-sync.js': `export const krtLiveSync = {
         createReceiver(cfg) {
             window.peerChanged = cfg.refresh;
+            window.broadcasts = [];
             return { beginRefresh: () => () => {} };
         },
+        sendChanged: (topic, keys) => window.broadcasts.push([topic, keys].flat().join(" ")),
     };`,
     '/js/kernel/krt-table-sort.js': 'export const krtTableSort = { attach() {} };',
 };
@@ -45,6 +47,8 @@ const escape = (text) =>
         /[&<>"]/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
     );
+/** What the backend stores of a typed text. */
+const stripped = (text) => text.trim().normalize('NFC');
 const copyOf = (value) => JSON.parse(JSON.stringify(value));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -155,7 +159,7 @@ export class LoadoutServer {
                   active
                       ? ''
                       : `<button type="button" data-trigger="loadout-activate" data-loadout-id="${id}" data-active-version="${this.active.version}">Aktiv</button>`
-              }<button type="button" data-trigger="loadout-label" ${data(shown)} data-label-version="${shown.labelVersion}" data-erkul-url="">Name</button>
+              }<button type="button" data-trigger="loadout-label" ${data(shown)} data-label-version="${shown.labelVersion}" data-erkul-url="${escape(shown.link)}">Name</button>
               <button type="button" data-trigger="loadout-copy" ${data(shown)}>Kopieren</button>
               <button type="button" data-trigger="loadout-delete" ${data(shown)} data-active="${active}">Löschen</button>`
             : '<button type="button" data-trigger="loadout-create">Neu</button>';
@@ -214,7 +218,7 @@ export class LoadoutServer {
             </aside>
             <form id="loadout-draft" class="no-track" data-state="${escape(JSON.stringify(draft))}" data-changes="${count}" data-loadout-id="${loadout.id}"${count === 0 ? ' hidden' : ''}>
                 <button type="button" data-trigger="loadout-draft-drop">Verwerfen</button>
-                <button type="submit">Speichern</button>
+                <button type="submit" id="loadout-draft-save">Speichern</button>
             </form>`;
     }
 
@@ -327,7 +331,8 @@ export class LoadoutServer {
             }
             case 'PUT /label':
                 if (body.labelVersion !== loadout.labelVersion) return stale();
-                loadout.name = body.name;
+                loadout.name = stripped(body.name);
+                loadout.link = stripped(body.erkulUrl ?? '');
                 loadout.labelVersion += 1;
                 return answer(200, { id, name: loadout.name });
             case 'POST /copies':
@@ -366,7 +371,7 @@ export class LoadoutServer {
 
     #created(name, holds) {
         this.#ids += 1;
-        const { id } = this.#store(`l${this.#ids + 2}`, name, holds);
+        const { id } = this.#store(`l${this.#ids + 2}`, stripped(name), holds);
         return answer(201, { id, name });
     }
 
@@ -374,7 +379,7 @@ export class LoadoutServer {
         if (method === 'POST') {
             if (loadout.notes.has(body.slot)) return stale();
             this.#ids += 1;
-            const note = { id: `n${this.#ids}`, text: body.text, version: 1 };
+            const note = { id: `n${this.#ids}`, text: stripped(body.text), version: 1 };
             loadout.notes.set(body.slot, note);
             return answer(201, { ...note, slot: body.slot });
         }
@@ -387,7 +392,7 @@ export class LoadoutServer {
         else if (tail === 'slot') {
             loadout.notes.delete(slot);
             loadout.notes.set(body.slot, { ...note, version: note.version + 1 });
-        } else Object.assign(note, { text: body.text, version: note.version + 1 });
+        } else Object.assign(note, { text: stripped(body.text), version: note.version + 1 });
         return answer(200, { ...note, slot });
     }
 }

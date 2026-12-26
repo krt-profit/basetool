@@ -1313,6 +1313,10 @@ progress**, and writes once the press has ended:
   and the scroll restore happen as for any swap, and the returned promise resolves `true`;
 - a press outside the container holds nothing.
 
+**Text an input method composes inside the container holds the write in the same way**, from
+`compositionstart` until the macrotask after `compositionend`: replacing the field would break the
+composition off.
+
 `krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
 under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
 after it, so a page can carry the focus and the caret over.
@@ -1326,9 +1330,12 @@ after it, so a page can carry the focus and the caret over.
   another control does not.
 - [ ] A press outside the container does not hold its swap.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
+- [x] A swap that arrives while an input method composes inside the container writes after the text is
+  confirmed; a composition elsewhere holds nothing.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
-`FragmentSwapPressE2eTest` · **Code:** `krt-fetch.js` (`swap`), `krt-press.js` (`pressSettled`) ·
+`FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
+**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`) ·
 **ADR:** ADR-0405
 
 ### REQ-FE-039 — A fragment swap keeps the scroll position it finds at its write
@@ -2565,7 +2572,10 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   read; a clear removes either mark.
 - **A page can watch work of its own.** `watchUnsavedWork(holds)` keeps the guard armed while `holds()`
   says that something would be lost, such as a write under way; neither a submit nor
-  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go.
+  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go once: when the
+  page stays, as after a link that starts a download, the guard asks again. It keeps the forms' drafts.
+  The reload after an org-unit switch says that input is lost, so it clears the marks first, which drops
+  the drafts.
 
 **Acceptance**
 

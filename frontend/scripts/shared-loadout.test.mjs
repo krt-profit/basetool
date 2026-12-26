@@ -246,6 +246,32 @@ const cases = {
         assert.deepEqual(page.successes, ['Taken.']);
         assert.equal(page.modals.at(-1), 'open loadout-report-modal');
     },
+    async 'a copy that arrives after its dialog was opened again leaves that one open'() {
+        const { page, elements } = open();
+        elements['loadout-take-over-ships'] = Object.assign(new HTMLTemplateElement(), {
+            content: { cloneNode: () => 'Ada' },
+        });
+        page.handlers['loadout-take-over-open'](new HTMLElement());
+        const taken = elements['loadout-take-over-form'].submitted({ preventDefault() {} });
+        page.shownModal = null;
+        page.handlers['loadout-take-over-open'](new HTMLElement());
+        await taken;
+        assert.deepEqual(page.left, []);
+        assert.deepEqual(page.successes, ['Taken.']);
+        assert.equal(page.modals.at(-1), 'open loadout-take-over-modal');
+    },
+    async 'a refused copy leaves its dialog open and the page alone'() {
+        const { page, elements } = open();
+        page.refused = true;
+        elements['loadout-take-over-ships'] = Object.assign(new HTMLTemplateElement(), {
+            content: { cloneNode: () => 'Ada' },
+        });
+        page.handlers['loadout-take-over-open'](new HTMLElement());
+        await elements['loadout-take-over-form'].submitted({ preventDefault() {} });
+        assert.deepEqual(page.left, []);
+        assert.deepEqual(page.successes, []);
+        assert.equal(page.modals.at(-1), 'open loadout-take-over-modal');
+    },
     async 'a late answer leaves a report that was opened again'() {
         const { page, elements } = open();
         page.handlers['loadout-report-open']();

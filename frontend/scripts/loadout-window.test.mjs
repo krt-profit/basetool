@@ -43,7 +43,7 @@ const STUBS = {
     ].join('\n'),
     '/js/kernel/krt-modal.js': [
         'const krtModal = {',
-        '  open() { __page.open = true; },',
+        '  open() { __page.open = true; __page.opens += 1; },',
         '  close() { __page.open = false; },',
         '  isOpen() { return __page.open; },',
         '  topmost() { return __page.covered || null; },',
@@ -110,6 +110,7 @@ function open() {
         questions: [],
         confirmed: true,
         open: false,
+        opens: 0,
         gone: false,
         writeAnswer: { ok: true },
     };
@@ -206,12 +207,44 @@ const cases = {
         const { answer } = page;
         page.answer = (opts) => settled().then(() => answer(opts));
         const first = press('member-loadouts-open', { url: '/first' });
-        await press('member-loadouts-open', { url: '/second' });
+        const second = press('member-loadouts-open', { url: '/second' });
         await first;
-        assert.equal(page.open, true);
+        assert.equal(page.opens, 0);
+        await second;
+        assert.equal(page.opens, 1);
         assert.deepEqual(
             page.swaps.map(({ url }) => url),
             ['/first', '/second'],
+        );
+    },
+    async 'a loadout that cannot be read opens no window'() {
+        const { page, press } = open();
+        page.answer = () => Promise.resolve(false);
+        await press('member-loadouts-open', { url: '/ship' });
+        assert.equal(page.opens, 0);
+    },
+    async 'a choice whose loadout cannot be read goes back'() {
+        const { page, container, elements, press } = open();
+        await press('member-loadouts-open', { url: '/ship' });
+        const choice = elements['loadout-window-choice'];
+        choice.isConnected = true;
+        choice.options = [{ value: 'one', defaultSelected: true }, { value: 'two' }];
+        choice.value = 'two';
+        page.answer = () => Promise.resolve(false);
+        container.fire('change', choice);
+        await settled();
+        assert.equal(choice.value, 'one');
+    },
+    async 'two loadouts are deleted at once'() {
+        const { page, press } = open();
+        await Promise.all(
+            ['one', 'two'].map((id) =>
+                press('member-loadout-delete', { url: `/loadouts/${id}`, name: id }),
+            ),
+        );
+        assert.deepEqual(
+            page.writes.map(({ url }) => url),
+            ['/loadouts/one', '/loadouts/two'],
         );
     },
     async 'a second press on deleting sends one deletion'() {

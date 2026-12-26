@@ -31,7 +31,7 @@
 
 /**
  * @typedef {object} TypedFields
- * @property {() => boolean} any whether a field holds text that is not in the unsaved state
+ * @property {() => string[]} texts lists the texts that are not in the unsaved state
  * @property {(field: HTMLInputElement) => (answered: boolean) => void} send notes that a field's
  *     text is being sent; the returned function takes the outcome
  * @property {(field: HTMLInputElement) => void} refuse notes that a field did not accept its text
@@ -47,7 +47,7 @@
  * @param {() => string} page.loadoutId the loadout on view
  * @param {(field: HTMLInputElement) => unknown} page.offer sends what a field holds
  * @param {() => void} page.changed hears that text was typed or sent
- * @param {(text: string) => void} page.dropped tells the member that the field of a text is gone
+ * @param {(text: string) => void} page.dropped hears that the field of a text is gone
  * @returns {TypedFields} what the unsaved state asks
  */
 export function followTypedQualities({ editor, hands, loadoutId, offer, changed, dropped }) {
@@ -55,11 +55,11 @@ export function followTypedQualities({ editor, hands, loadoutId, offer, changed,
     const typed = new Map();
     let shown = loadoutId();
 
-    /** Puts what is typed into the fields on the page. */
+    /** Puts what is typed into the fields on the page, those of another loadout excepted. */
     function show() {
         if (loadoutId() !== shown) {
             shown = loadoutId();
-            typed.clear();
+            typed.forEach((text, id) => drop(id, text));
         }
         typed.forEach((text, id) => {
             const field = fieldWith(id);
@@ -71,14 +71,14 @@ export function followTypedQualities({ editor, hands, loadoutId, offer, changed,
     }
 
     /**
-     * Forgets a text whose field is gone and tells the member.
+     * Forgets a text whose field is gone.
      *
      * @param {string} id the field's id
      * @param {TypedText} text the text
      */
     function drop(id, { value }) {
         typed.delete(id);
-        if (value) dropped(value);
+        dropped(value);
     }
 
     editor.addEventListener('input', (event) => {
@@ -97,7 +97,7 @@ export function followTypedQualities({ editor, hands, loadoutId, offer, changed,
     hands.onReplaced(show);
 
     return {
-        any: () => typed.size > 0,
+        texts: () => Array.from(typed.values(), ({ value }) => value),
         send({ id, value }) {
             const text = /** @type {TypedText} */ ({ value, state: 'sending' });
             typed.set(id, text);

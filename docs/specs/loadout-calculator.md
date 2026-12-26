@@ -314,7 +314,8 @@ game showed, with an optional sentence on the setup.
   weapon assignment, the calculator's value and the member's. **It never holds notes, the loadout's
   name or its Erkul link.**
 - The backend computes the calculator's value itself and takes none from the request.
-- The number of reports per member and hour is limited (REQ-LOADOUT-049).
+- The number of reports per member and hour is limited (REQ-LOADOUT-049). A report that is sent again
+  because its answer got lost is stored twice and counts twice towards the limit.
 - A report never changes a value.
 
 **Acceptance**
