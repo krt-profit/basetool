@@ -128,6 +128,7 @@ class MissionRoutesTab {
             this.panel.view.jobs.leave();
             this.panel = null;
         }
+        if (routes.frozen) this.closeSearch();
         this.draw();
     }
 
@@ -144,14 +145,15 @@ class MissionRoutesTab {
 
     /** Draws the head, the tiles and the crew's cards; the opened plan stays as it is. */
     render() {
-        const { routes = [], limit = 0, manageable = false } = this.routes;
+        const { routes = [], limit = 0, manageable = false, frozen = false } = this.routes;
         tabPart('count').textContent = String(routes.length);
         tabPart('places').textContent = routeText('mission.places', routes.length, limit);
         tabPart('empty').hidden = routes.length > 0;
+        tabPart('frozen').hidden = !frozen;
         for (const name of ['add', 'search']) {
             const button = document.getElementById(`mission-routes-${name}`);
             if (!button) continue;
-            button.hidden = !manageable;
+            button.hidden = !manageable || frozen;
             /** @type {HTMLButtonElement} */ (button).disabled = routes.length >= limit;
         }
         this.list.draw(routes, manageable, this.panel);

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionStatusObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionWithdrawalObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.events.MissionNotices;
@@ -65,6 +66,7 @@ public class MissionNotificationPublisher {
   private final MissionRecipientDirectoryImpl missionRecipients;
   private final ShipRepository shipRepository;
   private final MissionWithdrawalObserver missionWithdrawalObserver;
+  private final MissionStatusObserver missionStatusObserver;
 
   private void publish(@NotNull Mission mission, @NotNull NoticeEvent notice) {
     eventPublisher.publishEvent(notice.inOrgUnit(subjectUnit(mission)));
@@ -103,7 +105,8 @@ public class MissionNotificationPublisher {
 
   /**
    * Announces what a status change means: cancelled, started (check-in open) or completed without
-   * an end time.
+   * an end time. Lets the module that keeps the mission's routes know when the mission is over or
+   * opened again.
    *
    * @param mission the managed mission, already carrying the new status
    * @param oldStatus the status before the change
@@ -112,6 +115,9 @@ public class MissionNotificationPublisher {
     String status = mission.getStatus();
     if (status == null || status.equals(oldStatus)) {
       return;
+    }
+    if (UnitShipRelease.isFinished(status) != UnitShipRelease.isFinished(oldStatus)) {
+      missionStatusObserver.finishedChanged(mission.getId());
     }
     ActorRef actor = userService.currentActor();
     switch (status) {

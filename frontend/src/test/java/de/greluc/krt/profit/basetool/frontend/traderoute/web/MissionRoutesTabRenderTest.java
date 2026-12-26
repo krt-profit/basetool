@@ -98,6 +98,7 @@ class MissionRoutesTabRenderTest {
         .contains("data-mission-id=\"" + MISSION + "\"")
         .contains("data-live-sync-topic=\"traderoutes:" + MEMBER + "\"")
         .contains("id=\"mission-route-add-modal\"")
+        .contains("id=\"mission-routes-frozen\"", "Die Routen zeigen, was damals geplant war.")
         .contains("id=\"route-save-modal\"", "id=\"route-share-modal\"")
         .contains("id=\"route-rename-modal\"", "id=\"route-unit-modal\"")
         .containsOnlyOnce("/css/pages/traderoute/routes")
@@ -107,7 +108,7 @@ class MissionRoutesTabRenderTest {
   @Test
   void theTabSpeaksEnglishAsWell() throws Exception {
     assertThat(page("KRT_MEMBER", Locale.ENGLISH))
-        .contains("Routes of the mission")
+        .contains("Routes of the mission", "The routes show what was planned then.")
         .doesNotContain("??");
   }
 

@@ -2307,6 +2307,7 @@ Recorded in
 - Its stop overheads and convoy surcharges are those the source was computed with; a saved, unit or
   shared route carries none and takes the puller's own. A mission manager may change them. A
   viewer's own never apply.
+- A mission that is over takes no further route (REQ-TRADE-197).
 - The **starting capital** a member set stays with them, as in REQ-TRADE-087: a route without a route
   fleet carries none, whatever it was pulled in from, and the planned amounts stay as they are. The
   mission manager sets the mission's own amounts per fleet entry (REQ-TRADE-099).
@@ -2353,8 +2354,8 @@ Recorded in
 - Once the owner has left the roster, the ship counts as its type from the next re-plan on.
 - The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
   write path into a mission route.
-- What a fleet ship is today is read when the route is read; what the stored plan used stays with
-  the plan.
+- What a fleet ship is today is read when the route is read, until the mission is over
+  (REQ-TRADE-197); what the stored plan used stays with the plan.
 - While no fleet is selected, the ship list the source brought applies, marked "keine Flotte
   gewählt".
 - A mission unit may sit in the fleets of several routes of one mission.
@@ -2375,7 +2376,7 @@ Recorded in
   reader.
 - Opening computes a plan on current data and the current fleet and only marks the deviations
   against the stored one: price change, sold out, ship swapped, mission unit gone. Nothing is
-  written.
+  written. In a mission that is over opening shows the stored plan alone (REQ-TRADE-197).
 - A mission manager adopts the recomputation with "Route aktualisieren"; other readers see that a
   manager decides. The adoption echoes the content version the recomputation started from. When the
   plan changed since, the page offers to compute it anew instead.
@@ -2426,6 +2427,7 @@ Recorded in
   its item or its values differ, not when only the reason it counts for does. Readers who may not see
   the drive (REQ-TRADE-104) get the mark for a changed capacity only.
 - "Flotte übernehmen" by a mission manager re-plans and stores the plan.
+- Once the mission is over nothing is compared and no route is marked (REQ-TRADE-197).
 
 **Acceptance**
 
@@ -2497,8 +2499,9 @@ Any reader saves a unit or mission route as their own saved route, into a unit, 
 copy out of a mission turns each hangar ship into its type with its effective drive and capacity. For
 a reader who may not see the loadout's drive (REQ-TRADE-104), the copy has the type's default drive and
 a recomputed duration; the capacity stays. The copy carries no stop times of the mission; its
-  reader's own apply. Once stored, it says why a drive is estimated as REQ-TRADE-104 tells it outside the
-  circle, whoever stores it, since it leaves the mission.
+reader's own apply. A copy out of a mission that is over starts from the ships of the stored plan, not
+from today's (REQ-TRADE-197). Once stored, it says why a drive is estimated as REQ-TRADE-104 tells it
+outside the circle, whoever stores it, since it leaves the mission.
 
 **Acceptance**
 
@@ -2509,6 +2512,46 @@ a recomputed duration; the capacity stays. The copy carries no stop times of the
 
 **Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteContentTest`,
 `SavedRouteServiceTest`
+
+#### REQ-TRADE-197 — The routes of a mission that is over are frozen
+
+Decided by the owner on 2026-12-26.
+
+- While a mission is `COMPLETED` or `CANCELLED`, its routes show only what was planned then: stops,
+  cargo, times and fleet as stored, units and ship types as the plan names them. Nothing is compared
+  with today's ships, loadouts or prices, and there is neither "Flotte geändert" nor "Preis geändert".
+- Reading, renaming, reordering and removing a route stay possible, as does copying it into one's own
+  routes, into a unit or a share. The copy starts from the ships of the stored plan.
+- Opening on today's data, planning another fleet or other stop times, a fleet search, adopting a plan,
+  a write-back and adding a route answer `409` `TRADE_ROUTE_MISSION_FINISHED` and change nothing. This
+  holds as well for a computation that started before the mission was over: adopting a plan and adding
+  a route hold the mission's row, so the end of the mission and the change never cross.
+- What a reader sees of a loadout follows REQ-TRADE-104 for the frozen plan and for its copy as well:
+  once the mission is over, the drive out of a loadout is for its owner and admins only.
+- Completing, cancelling and reopening a mission publishes the section `routes` (REQ-TRADE-185). An open
+  tab then drops a running computation, its result, a running fleet search and what the manager typed
+  and did not store, and shows the stored plan alone with a line that says why. Reopening brings
+  computing, the marks and adding back, for an opened plan at once.
+- A transfer leg of a route chain (REQ-TRADE-103) is stored nowhere. It is computed from the stored
+  stops and drives on the current map.
+
+**Acceptance**
+
+- [x] A route of a completed or cancelled mission shows no mark and names its units as the plan does,
+  whatever became of the ships since.
+- [x] Opening, planning, searching, adopting and adding are refused; reading, renaming, reordering,
+  removing and copying are not.
+- [x] A plan computed before the mission was over is not stored after it, also when both happen at
+  the same time.
+- [x] A copy flies the ships of the stored plan and names a reader outside the circle no drive of a
+  loadout.
+- [x] A tab that is open while the mission ends leaves its computation and shows the stored plan alone;
+  once the mission is opened again it computes again.
+
+**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRouteFreezeTest`,
+`MissionRoutesControllerTest`, `RouteLockOrderIntegrationTest`, `MissionNotificationPublisherTest`,
+`:frontend:testMissionRoutesPageJs`, `:frontend:testMissionRoutesJs`, `:frontend:testRouteSourceJs`,
+`:frontend:testRoutePlannerJs`
 
 ### Writing back an edited route
 
@@ -2531,6 +2574,9 @@ This completes REQ-TRADE-067 with each target's update.
   and otherwise as the member's own saved route.
 - A target deleted meanwhile answers `404`: the dialog reads "Inzwischen gelöscht" and offers only
   "Als neue speichern".
+- A mission that is over refuses the update with `409` `TRADE_ROUTE_MISSION_FINISHED`. That is no
+  conflict of the content: the page says so and keeps the working state, which can be saved as the
+  member's own route (REQ-TRADE-197).
 - A received share is never updated.
 
 **Acceptance**
@@ -3273,7 +3319,8 @@ Einkaufswert" beside it.
 Write-back follows REQ-TRADE-067 and REQ-TRADE-106 with the flight's route as content instead of a
 job result: "Gespeicherte Route aktualisieren" and "Als neue gespeicherte Route speichern"; a unit
 route under its rights; a shared route only "Als meine Route speichern"; a mission route only with
-`canManageMission`, followed by the notice of REQ-TRADE-100. The flight goes on unchanged.
+`canManageMission`, followed by the notice of REQ-TRADE-100, and not once the mission is over
+(REQ-TRADE-197). The flight goes on unchanged.
 
 **Acceptance**
 
@@ -3947,8 +3994,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 #### REQ-TRADE-185 — `mission:{id}` gains the sections `routes` and `flight`
 
-- `routes`: a mission's routes, their order and fleets (REQ-TRADE-112); `flight`: its mission
-  flights (REQ-TRADE-144). Authorized as the room is.
+- `routes`: a mission's routes, their order and fleets (REQ-TRADE-112), and whether they are frozen
+  (REQ-TRADE-197); `flight`: its mission flights (REQ-TRADE-144). Authorized as the room is.
 - A change of `routes` also reaches `operation:{id}` with its section `missions` when the mission
   belongs to an operation, so the operation's list follows (REQ-TRADE-104).
 

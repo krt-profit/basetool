@@ -11,6 +11,7 @@
   Einsatzleiter pflegen alle Einträge, jedes Mitglied seine eigenen.
 - **Handelsrouten in Einsätzen.** Ein Einsatz hat einen Tab „Routen“ für bis zu zehn Routen mit
   eigener Flotte und eigenen Stoppzeiten. Der gespeicherte Plan ist das Briefing; ändert er sich,
-  bekommt die Flotte eine Benachrichtigung. Die Operation zeigt die Routen ihrer Einsätze.
+  bekommt die Flotte eine Benachrichtigung. Nach dem Einsatz zeigen die Routen weiter den Plan von
+  damals. Die Operation zeigt die Routen ihrer Einsätze.
 - **Handelsrouten.** Fliegt ein Hangar-Schiff mit einem Loadout, sagt die Route, wenn das gewählte
   Loadout fehlt, wenn ein Werksteil einspringt und wenn Antrieb oder Frachtraum geschätzt sind.

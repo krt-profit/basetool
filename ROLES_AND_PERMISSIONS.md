@@ -1293,7 +1293,9 @@ data; stop ratings are anonymous to everyone, admins included.
 
 ¹ As every admin right, within the active context (REQ-ORG-032). The leadership above a unit reads its
 route list by the downward cascade (REQ-TRADE-094). „Fleet crew" is a responsible user or
-crew member of a mission unit in the route fleet (REQ-TRADE-137). Saved, shared and unit routes, the
+crew member of a mission unit in the route fleet (REQ-TRADE-137). While a mission is completed or
+cancelled, nobody adds a route, sets the fleet or adopts a plan, admins included (REQ-TRADE-197).
+Saved, shared and unit routes, the
 switch, the rating reset and the cleanup are audited under `AuditDomain.TRADE_ROUTE`, mission routes
 and mission flights under `AuditDomain.MISSION`; route jobs, single rating reports and personal flights
 are documented exceptions (REQ-TRADE-170…175).

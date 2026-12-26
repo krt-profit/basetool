@@ -135,8 +135,9 @@ public class MissionRoutesController {
     @ApiResponse(
         responseCode = "409",
         description =
-            "The routesVersion is stale, TRADE_ROUTE_MISSION_LIMIT_REACHED, "
-                + "TRADE_ROUTE_FLEET_CHANGED or TRADE_ROUTE_BASE_NOT_USABLE."),
+            "The routesVersion is stale, TRADE_ROUTE_MISSION_FINISHED, "
+                + "TRADE_ROUTE_MISSION_LIMIT_REACHED, TRADE_ROUTE_FLEET_CHANGED or "
+                + "TRADE_ROUTE_BASE_NOT_USABLE."),
     @ApiResponse(responseCode = "429", description = "Too many share codes were opened."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
@@ -229,8 +230,8 @@ public class MissionRoutesController {
     @ApiResponse(
         responseCode = "409",
         description =
-            "The contentVersion is stale, TRADE_ROUTE_FLEET_CHANGED or "
-                + "TRADE_ROUTE_BASE_NOT_USABLE."),
+            "The contentVersion is stale, TRADE_ROUTE_MISSION_FINISHED, "
+                + "TRADE_ROUTE_FLEET_CHANGED or TRADE_ROUTE_BASE_NOT_USABLE."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public MissionRouteDetail replaceMissionRouteContent(
@@ -288,6 +289,7 @@ public class MissionRoutesController {
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller may not see the mission."),
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
+    @ApiResponse(responseCode = "409", description = "TRADE_ROUTE_MISSION_FINISHED."),
     @ApiResponse(
         responseCode = "429",
         description = "TRADE_ROUTE_BUDGET_EXCEEDED or TRADE_ROUTE_EDIT_LIMIT_REACHED."),
@@ -352,6 +354,7 @@ public class MissionRoutesController {
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller may not manage the mission."),
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
+    @ApiResponse(responseCode = "409", description = "TRADE_ROUTE_MISSION_FINISHED."),
     @ApiResponse(
         responseCode = "429",
         description = "TRADE_ROUTE_BUDGET_EXCEEDED or TRADE_ROUTE_EDIT_LIMIT_REACHED."),
@@ -388,6 +391,7 @@ public class MissionRoutesController {
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller may not manage the mission."),
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
+    @ApiResponse(responseCode = "409", description = "TRADE_ROUTE_MISSION_FINISHED."),
     @ApiResponse(responseCode = "429", description = "TRADE_ROUTE_BUDGET_EXCEEDED."),
     @ApiResponse(
         responseCode = "503",

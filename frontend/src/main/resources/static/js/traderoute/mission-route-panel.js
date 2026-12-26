@@ -79,11 +79,13 @@ const OUT_OF_DATE = 409;
 /** The page of the planner. */
 const PLANNER_PAGE = '/trade-routes';
 
-/** The actions of every reader and those of a manager, each with the name of its text. */
+/**
+ * The actions of every reader, those that plan a route anew and the other ones of a manager, each
+ * with the name of its text.
+ */
 const READER_ACTIONS = { save: 'action.saveOwn', unit: 'action.unit', share: 'action.share' };
+const PLANNING_ACTIONS = { edit: 'action.edit', optimise: 'mission.action.optimise' };
 const MANAGER_ACTIONS = {
-    edit: 'action.edit',
-    optimise: 'mission.action.optimise',
     rename: 'mission.action.rename',
     remove: 'mission.action.remove',
 };
@@ -119,6 +121,8 @@ export class MissionRoutePanel {
         this.drives = new Map();
         /** The content version the route computed on today's data started from. */
         this.based = /** @type {number | undefined} */ (undefined);
+        /** Whether the plan was frozen when the routes were read last. */
+        this.wasFrozen = this.isFrozen();
         this.alone = oneAtATime();
         this.box = document.createElement('div');
         this.box.className = 'mission-route__plan';
@@ -140,6 +144,7 @@ export class MissionRoutePanel {
                 searchStops: ports.choices.limits.searchStops,
             },
         );
+        this.tabs = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-tabs]'));
         /** Draws the tile, after a press on it ended. */
         this.draw = heldDraw(this.box, () => this.render());
         this.plan = document.createElement('div');
@@ -152,7 +157,7 @@ export class MissionRoutePanel {
             this.today,
             ports.choices,
             {
-                buttons: ({ job }) => (this.manages() && job ? [this.adoption()] : []),
+                buttons: ({ job }) => (this.plans() && job ? [this.adoption()] : []),
                 onAction: (action) => {
                     if (action === 'again') void this.recompute();
                     else void this.alone(() => this.adopt());
@@ -181,6 +186,16 @@ export class MissionRoutePanel {
     /** @returns {boolean} whether the member manages the mission */
     manages() {
         return this.ports.routes().manageable === true;
+    }
+
+    /** @returns {boolean} whether the mission is over, which keeps its routes as they were planned */
+    isFrozen() {
+        return this.ports.routes().frozen === true;
+    }
+
+    /** @returns {boolean} whether the member may plan the route anew */
+    plans() {
+        return this.manages() && !this.isFrozen();
     }
 
     /** @returns {MissionRoute} the route as last read */
@@ -236,10 +251,13 @@ export class MissionRoutePanel {
         };
     }
 
-    /** Reads the stored plan and lets a job plan its cargo on today's data. */
+    /**
+     * Reads the stored plan and lets a job plan its cargo on today's data, unless the mission is
+     * over.
+     */
     async open() {
         this.searched = null;
-        if (!(await this.read())) return;
+        if (!(await this.read()) || this.isFrozen()) return;
         this.based = this.route().contentVersion;
         await showComputed(this.view, `${this.url}/open`, undefined, this.source(null));
     }
@@ -270,7 +288,7 @@ export class MissionRoutePanel {
             this.readVersion = contentVersion;
         }
         this.draw();
-        if (this.manages()) await this.readDrives();
+        if (this.plans()) await this.readDrives();
         return true;
     }
 
@@ -289,7 +307,11 @@ export class MissionRoutePanel {
 
     /** Draws the actions, the tabs, the shown plan and the fleet. */
     render() {
-        const actions = this.manages() ? { ...READER_ACTIONS, ...MANAGER_ACTIONS } : READER_ACTIONS;
+        const actions = {
+            ...READER_ACTIONS,
+            ...(this.plans() ? PLANNING_ACTIONS : {}),
+            ...(this.manages() ? MANAGER_ACTIONS : {}),
+        };
         const bar = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-actions]'));
         patchHtml(
             bar,
@@ -299,7 +321,7 @@ export class MissionRoutePanel {
                         action === 'remove' ? 'btn-quiet-danger' : 'btn-ghost'
                     }" data-mission-action="${action}">${routeText(key)}</button>`,
             )}${
-                this.manages()
+                this.manages() || this.isFrozen()
                     ? ''
                     : krtHtml`<p class="form-hint">${routeText('mission.managerDecides')}</p>`
             }`,
@@ -332,15 +354,14 @@ export class MissionRoutePanel {
 
     /**
      * Shows the stored plan or the route computed on today's data. Only one is part of the page, for
-     * both use the same ids.
+     * both use the same ids. A frozen plan has no other one beside it.
      *
      * @param {'plan' | 'today'} shown what to show
      */
     show(shown) {
         this.shown = shown;
-        const tabs = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-tabs]'));
         patchHtml(
-            tabs,
+            this.tabs,
             krtHtml`${['plan', 'today'].map(
                 (tab) =>
                     krtHtml`<button type="button" role="tab" class="tab${tab === shown ? ' active' : ''}" aria-selected="${
@@ -353,16 +374,38 @@ export class MissionRoutePanel {
             )}`,
         );
         const place = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-shown]'));
+        if (this.isFrozen()) this.tabs.remove();
+        else if (!this.box.contains(this.tabs)) place.before(this.tabs);
         const part = shown === 'plan' ? this.plan : this.today;
         if (!place.contains(part)) place.replaceChildren(part);
         if (shown === 'plan') this.follow();
     }
 
-    /** Takes another state of the mission's routes and reads the plan anew unless it is the read one. */
+    /**
+     * Takes another state of the mission's routes and reads the plan anew unless it is the read one.
+     * Once the mission is over only the stored plan stays; opened again, it is computed on today's
+     * data.
+     */
     async refresh() {
+        const turned = this.isFrozen() !== this.wasFrozen;
+        this.wasFrozen = this.isFrozen();
+        if (turned && !this.wasFrozen) {
+            void this.open();
+            return;
+        }
+        if (turned) this.freeze();
         if (this.route().contentVersion === this.readVersion) this.draw();
         else await this.read();
     }
+
+    /** Drops what was computed or changed beside the stored plan. */
+    freeze() {
+        this.view.forget();
+        this.searched = null;
+        this.shown = 'plan';
+        this.form.discard();
+    }
+
     /**
      * Names the mission route as the source of a computed one.
      *
@@ -399,7 +442,7 @@ export class MissionRoutePanel {
     async edit() {
         const before = this.route();
         const found = await computeRoute(`${this.url}/open`);
-        if (!found) return;
+        if (!found || this.isFrozen()) return;
         const { job, route } = found;
         const draft = draftOf(job.request);
         const work = workOf(draft, this.source(route, before));
@@ -488,7 +531,7 @@ export class MissionRoutePanel {
             stopTimes: form.stopTimes(),
         });
         submitter.disabled = false;
-        if (!found) return;
+        if (!found || this.isFrozen()) return;
         await this.store(found.route, fleet?.map(({ unitId }) => unitId) ?? null, version, {
             fleet: chosen,
             times,
@@ -502,7 +545,7 @@ export class MissionRoutePanel {
     async adopt() {
         const { based, searched } = this;
         const storable = await this.view.storable();
-        if (!storable || storable.renewed) return;
+        if (!storable || storable.renewed || this.isFrozen()) return;
         await this.store(storable.route, searched?.units ?? null, based, searched?.held ?? {});
     }
 

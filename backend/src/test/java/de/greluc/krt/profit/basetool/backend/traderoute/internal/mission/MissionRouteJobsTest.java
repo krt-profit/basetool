@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
@@ -61,9 +62,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 /** What a mission route's jobs compute with and tell whom (REQ-TRADE-100 to REQ-TRADE-105). */
@@ -216,6 +220,46 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void nothingIsComputedForAMissionThatIsOver() {
+    RouteMission over = new RouteMission(MISSION, "Haul", null, 0, true, true, true);
+    when(missions.readable(MISSION)).thenReturn(over);
+    when(missions.manageable(MISSION)).thenReturn(over);
+
+    assertOver(() -> jobs.open(CALLER, MISSION, ROUTE));
+    assertOver(() -> jobs.plan(CALLER, MISSION, ROUTE, new MissionRoutePlanRequest(null, null)));
+    assertOver(() -> jobs.search(CALLER, MISSION, searchFor(bravo.unit().id())));
+    verifyNoInteractions(reopening, searches, edits);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aCopyOutOfAMissionThatIsOverFliesTheShipsOfThePlan(boolean seesEquipment) {
+    when(missions.readable(MISSION))
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, false, seesEquipment));
+    FleetShip swapped =
+        new FleetShip(
+            new RouteUnit(
+                alpha.unit().id(), "Alpha", UUID.randomUUID(), null, null, false, false, false),
+            "Other",
+            null,
+            null,
+            null,
+            12,
+            null);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(swapped)));
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(
+            alpha
+                .entry(7_000L, 2, null)
+                .withValues(hold(seesEquipment ? CRAFTED : RouteShipDrive.of(FACTORY))));
+    assertThat(opened().content().getShips().getFirst().values().drive())
+        .isEqualTo(seesEquipment ? CRAFTED : null);
+  }
+
+  @Test
   void aManagerPlansAnotherFleetWithOtherStopTimes() {
     manage();
     RouteStopTimes longer = new RouteStopTimes(new KindMinutes(9, 9, 9, 9), null);
@@ -317,6 +361,12 @@ class MissionRouteJobsTest {
     assertThat(searchFor(bravo.unit().id()).isPinnedOnRoute()).isTrue();
   }
 
+  private static void assertOver(ThrowingCallable refused) {
+    assertThatThrownBy(refused)
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.mission.finished");
+  }
+
   /** Stores a fleet of another member's ship and one of the caller's. */
   private void flyWithAnOwnShip() {
     FleetShip own = FleetShips.owned(ship("Own", UUID.randomUUID(), CRAFTED, null));
@@ -367,7 +417,7 @@ class MissionRouteJobsTest {
 
   private void readAs(boolean seesEquipment) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
   }
 
   private void manage() {
@@ -376,7 +426,7 @@ class MissionRouteJobsTest {
 
   private void manage(boolean seesEquipment) {
     when(missions.manageable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, true, seesEquipment));
   }
 
   private StoredRoute opened() {

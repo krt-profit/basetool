@@ -242,14 +242,12 @@ test('a mission route is written back to its mission with the fleet it has', asy
     assert.deepEqual(work.source, { ...MISSION, contentVersion: 8, stored: 'edit:0' });
 });
 
-test('a changed fleet is no conflict of the content', async () => {
-    const { heard } = await update({
-        source: MISSION,
-        status: 409,
-        body: { code: 'TRADE_ROUTE_FLEET_CHANGED' },
-    });
+test('a changed fleet and a mission that is over are no conflict of the content', async () => {
+    for (const code of ['TRADE_ROUTE_FLEET_CHANGED', 'TRADE_ROUTE_MISSION_FINISHED']) {
+        const { heard } = await update({ source: MISSION, status: 409, body: { code } });
 
-    assert.deepEqual(heard, ['default']);
+        assert.deepEqual(heard, ['default']);
+    }
 });
 
 test('a changed and a deleted route keep the working state and say which it is', async () => {

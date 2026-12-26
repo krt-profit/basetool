@@ -132,9 +132,10 @@ export class MissionRouteForm {
                 : krtHtml``;
     }
 
-    /** @returns {boolean} whether the member may change the route */
+    /** @returns {boolean} whether the member may change the route, which nobody may in a past mission */
     isManaged() {
-        return this.ports.mission().manageable === true;
+        const { manageable, frozen } = this.ports.mission();
+        return manageable === true && frozen !== true;
     }
 
     /**

@@ -267,19 +267,33 @@ export class RouteView {
      */
     takeJob(job) {
         const { work } = this;
-        if (work.job?.id !== job.id) {
-            this.ports.editor?.leave();
-            work.saved = [];
-            work.edits = {};
-            work.built = null;
-            work.shown = 0;
-        }
+        if (work.job?.id !== job.id) this.leaveWork();
         work.job = job;
         if (work.shown >= this.routes().length) work.shown = 0;
         this.parts.news.hidden = true;
         this.keep();
         this.render();
         if (isEnded(job)) this.ended.resolve(this.routes().length > 0);
+    }
+
+    /** Gives up what was done with the routes of the last job. */
+    leaveWork() {
+        const { work } = this;
+        this.ports.editor?.leave();
+        work.saved = [];
+        work.edits = {};
+        work.built = null;
+        work.shown = 0;
+    }
+
+    /** Follows no job any more and shows none. */
+    forget() {
+        this.jobs.leave();
+        this.leaveWork();
+        this.work.job = null;
+        this.keep();
+        this.render();
+        this.ended.resolve(false);
     }
 
     /**

@@ -40,6 +40,25 @@ export function ownChains({ units = [], chains = [] }) {
 }
 
 /**
+ * Names the unit of a chain and its ship: as the crew board does today, or as the plan did once the
+ * mission is over.
+ *
+ * @param {MissionRoutes} routes the mission's routes
+ * @param {Chain} chain the chain
+ * @returns {{ name: string, type: string }} the unit and the type of its ship
+ */
+function flownBy({ units = [], routes = [], frozen }, { unitId, links = [] }) {
+    const [{ routeId = '', ship = 0 } = {}] = links;
+    const planned = frozen && routes.find(({ id }) => id === routeId)?.ships?.[ship];
+    const unit = units.find(({ id }) => id === unitId);
+    const { shipTypeName, shipTypeNameDe } = planned || unit || {};
+    return {
+        name: (planned ? planned.unitName : unit?.name) ?? '',
+        type: shipTypeName ? localisedName(shipTypeName, shipTypeNameDe) : '',
+    };
+}
+
+/**
  * Renders what a ship trades along a route.
  *
  * @param {Plan | undefined} plan the stored plan, left out until it is read
@@ -96,13 +115,11 @@ function transferLine(transfer) {
  * @returns {KrtHtml[]} the cards
  */
 export function crewCards(routes, plans, lost = new Set()) {
-    return ownChains(routes).map(({ unitId, links = [], transfers = [], seconds }) => {
-        const unit = routes.units?.find(({ id }) => id === unitId);
-        const type = unit?.shipTypeName
-            ? localisedName(unit.shipTypeName, unit.shipTypeNameDe)
-            : '';
+    return ownChains(routes).map((chain) => {
+        const { unitId, links = [], transfers = [], seconds } = chain;
+        const { name, type } = flownBy(routes, chain);
         return krtHtml`<section class="card mission-crew" data-mission-crew="${unitId}">
-            <h3 class="card-title">${routeText('mission.crew.title', unit?.name ?? '', type)}</h3>
+            <h3 class="card-title">${routeText('mission.crew.title', name, type)}</h3>
             <ol class="mission-crew__routes">${links.map(({ routeId = '', ship = 0 }, index) => {
                 const route = routes.routes?.find(({ id }) => id === routeId);
                 return krtHtml`<li><strong>${route?.name}</strong>${crewTrades(plans.get(routeId), ship, lost.has(routeId))}</li>${transferLine(

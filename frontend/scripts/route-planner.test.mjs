@@ -182,6 +182,7 @@ test('a mission that takes no further route leaves the own list to save it in', 
     const refusing = [
         { body: { routes: [MISSION_ROUTE], limit: 1, manageable: true } },
         { body: { routes: [MISSION_ROUTE], limit: 10, manageable: false } },
+        { body: { routes: [MISSION_ROUTE], limit: 10, manageable: true, frozen: true } },
         { status: 403, body: { code: 'FORBIDDEN' } },
     ];
     for (const mission of refusing) {

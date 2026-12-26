@@ -50,8 +50,11 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
 /** The answer to an update whose route changed meanwhile. */
 const CONFLICT = 409;
 
-/** The refusal of a plan whose ships are not the ones the mission's units bring. */
-const FLEET_CHANGED = 'TRADE_ROUTE_FLEET_CHANGED';
+/**
+ * The refusals that leave the stored route as it was opened: the mission's units bring other ships
+ * than the plan, or the mission is over.
+ */
+const REFUSALS = ['TRADE_ROUTE_FLEET_CHANGED', 'TRADE_ROUTE_MISSION_FINISHED'];
 
 /** The answer to an update whose route or computation is gone. */
 const NOT_FOUND = 404;
@@ -307,9 +310,9 @@ export async function updateSource(work, computed, { fetch, onStored, onConflict
             onStored();
         },
         onError: (status, body) => {
-            const { code } = /** @type {{ code?: string }} */ (body ?? {});
+            const { code = '' } = /** @type {{ code?: string }} */ (body ?? {});
             const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
-            if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
+            if ((status !== CONFLICT || REFUSALS.includes(code)) && !gone) return false;
             onConflict(gone ? 'deleted' : 'changed');
             return true;
         },

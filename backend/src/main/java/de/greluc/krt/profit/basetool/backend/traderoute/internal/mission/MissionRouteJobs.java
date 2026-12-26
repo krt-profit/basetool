@@ -78,12 +78,12 @@ public class MissionRouteJobs {
    * @param missionId the mission
    * @param routeId the route
    * @return the job
-   * @throws TradeRouteProblemException when the caller's budget is used up or the fast lane has no
-   *     room
+   * @throws TradeRouteProblemException when the mission is over, the caller's budget is used up or
+   *     the fast lane has no room
    */
   @NotNull
   public RouteJob open(@NotNull JobOwner reader, @NotNull UUID missionId, @NotNull UUID routeId) {
-    RouteMission mission = missions.readable(missionId);
+    RouteMission mission = MissionRouteFreeze.requireOpen(missions.readable(missionId));
     MissionRoute route = require(missionId, routeId);
     FleetBoard board = fleets.read(missionId);
     return replan(
@@ -110,7 +110,7 @@ public class MissionRouteJobs {
       @NotNull UUID missionId,
       @NotNull UUID routeId,
       @NotNull MissionRoutePlanRequest request) {
-    RouteMission mission = missions.manageable(missionId);
+    RouteMission mission = MissionRouteFreeze.requireOpen(missions.manageable(missionId));
     MissionRoute route = require(missionId, routeId);
     FleetBoard board = fleets.read(missionId);
     return replan(
@@ -125,20 +125,26 @@ public class MissionRouteJobs {
 
   /**
    * Plans a mission route for a caller who takes a copy of it along. For one who may not see the
-   * loadout of a ship it flies its type's own drive (REQ-TRADE-105).
+   * loadout of a ship it flies its type's own drive (REQ-TRADE-105). A copy out of a mission that
+   * is over flies the ships of the stored plan (REQ-TRADE-197).
    *
    * @param reader the caller and the channel the job is started through
    * @param missionId the mission
    * @param routeId the route
    * @return a job the caller's own route can be made from
-   * @throws TradeRouteProblemException as for {@link #open}
+   * @throws TradeRouteProblemException when the caller's budget is used up or the fast lane has no
+   *     room
    */
   @NotNull
   public RouteJob copy(@NotNull JobOwner reader, @NotNull UUID missionId, @NotNull UUID routeId) {
     RouteMission mission = missions.readable(missionId);
     MissionRoute route = require(missionId, routeId);
     FleetBoard board = fleets.read(missionId);
-    List<RouteShipEntry> ships = withTypeDrives(fleetToday(route, board, mission.seesEquipment()));
+    Fleet fleet =
+        mission.finished()
+            ? storedFleet(route, board, mission.seesEquipment())
+            : fleetToday(route, board, mission.seesEquipment());
+    List<RouteShipEntry> ships = withTypeDrives(fleet);
     return reopening
         .reopen(
             shown(route, board, mission.seesEquipment()).flownBy(ships, stopTimesOf(route)),
@@ -155,15 +161,15 @@ public class MissionRouteJobs {
    * @param missionId the mission
    * @param request the fleet, the route whose request counts and its pinned stops
    * @return the job
-   * @throws TradeRouteProblemException when a unit cannot join the fleet, a pinned terminal is no
-   *     stop of the route or the search is refused
+   * @throws TradeRouteProblemException when the mission is over, a unit cannot join the fleet, a
+   *     pinned terminal is no stop of the route or the search is refused
    */
   @NotNull
   public RouteJob search(
       @NotNull JobOwner manager,
       @NotNull UUID missionId,
       @NotNull MissionRouteSearchRequest request) {
-    RouteMission mission = missions.manageable(missionId);
+    RouteMission mission = MissionRouteFreeze.requireOpen(missions.manageable(missionId));
     Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId), mission.seesEquipment());
     List<RouteShipEntry> ships = withTypeDrives(fleet);
     if (request.routeId() == null) {
@@ -236,20 +242,26 @@ public class MissionRouteJobs {
     return Objects.requireNonNull(route.getContent().getRequest().stopTimes());
   }
 
+  /** Takes the ships the stored plan counts with. */
+  @NotNull
+  private static Fleet storedFleet(
+      @NotNull MissionRoute route, @NotNull FleetBoard board, boolean seesEquipment) {
+    return new Fleet(
+        route.getContent().getRequest().ships(),
+        positions(
+            route.getFleet().stream()
+                .map(member ->
+                    member.hangarShipId() != null && !board.showsEquipmentOf(member, seesEquipment))
+                .toList()));
+  }
+
   /** Takes the members that still have a ship; without one the ships of the stored plan fly. */
   @NotNull
   private static Fleet fleetToday(
       @NotNull MissionRoute route, @NotNull FleetBoard board, boolean seesEquipment) {
     List<FleetBoard.Flown> flown = board.flownBy(route.getFleet());
     if (flown.isEmpty()) {
-      return new Fleet(
-          route.getContent().getRequest().ships(),
-          positions(
-              route.getFleet().stream()
-                  .map(member ->
-                      member.hangarShipId() != null
-                          && !board.showsEquipmentOf(member, seesEquipment))
-                  .toList()));
+      return storedFleet(route, board, seesEquipment);
     }
     return new Fleet(
         flown.stream()

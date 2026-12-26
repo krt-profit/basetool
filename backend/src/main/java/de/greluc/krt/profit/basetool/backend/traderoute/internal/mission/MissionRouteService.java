@@ -98,8 +98,8 @@ public class MissionRouteService {
    * @return the new route's id
    * @throws org.springframework.security.access.AccessDeniedException when the caller may not
    *     manage the mission
-   * @throws TradeRouteProblemException when the mission holds too many routes already, the caller
-   *     has no such source or the fleet is not the one the route was computed for
+   * @throws TradeRouteProblemException when the mission is over or holds too many routes already,
+   *     the caller has no such source or the fleet is not the one the route was computed for
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
    *     stale
    */
@@ -109,7 +109,8 @@ public class MissionRouteService {
       @NotNull JobOwner owner,
       @NotNull UUID missionId,
       @NotNull MissionRouteCreateRequest request) {
-    final RouteMission mission = missions.changeOrder(missionId, request.routesVersion());
+    final RouteMission mission =
+        MissionRouteFreeze.requireOpen(missions.changeOrder(missionId, request.routesVersion()));
     List<MissionRoute> present = routes.findByMissionIdOrderByOrderIndexAscIdAsc(missionId);
     if (present.size() >= MAX_PER_MISSION) {
       throw new TradeRouteProblemException(
@@ -171,9 +172,9 @@ public class MissionRouteService {
    * @param missionId the mission
    * @param routeId the route
    * @param request the job's route, the fleet it was computed for and the counter
-   * @throws TradeRouteProblemException when the caller has no such computed route, a ship of the
-   *     fleet is not the one the route was computed for, or no unit of the stored fleet has a ship
-   *     any more
+   * @throws TradeRouteProblemException when the mission is over, the caller has no such computed
+   *     route, a ship of the fleet is not the one the route was computed for, or no unit of the
+   *     stored fleet has a ship any more
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
    *     stale
    */
@@ -183,7 +184,7 @@ public class MissionRouteService {
       @NotNull UUID missionId,
       @NotNull UUID routeId,
       @NotNull MissionRouteContentRequest request) {
-    final RouteMission mission = missions.manageable(missionId);
+    final RouteMission mission = MissionRouteFreeze.requireOpen(missions.holdManageable(missionId));
     MissionRoute route = lock(missionId, routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), MissionRoute.class, routeId);

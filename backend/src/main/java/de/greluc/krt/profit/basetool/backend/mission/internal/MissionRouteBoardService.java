@@ -79,14 +79,21 @@ class MissionRouteBoardService implements MissionRouteBoard {
   @Override
   @Transactional(readOnly = true)
   public RouteMission manageable(@NotNull UUID missionId) {
-    return described(loadManageable(missionId));
+    return described(managed(load(missionId)));
+  }
+
+  @NotNull
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public RouteMission holdManageable(@NotNull UUID missionId) {
+    return described(managed(hold(missionId)));
   }
 
   @NotNull
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public RouteMission changeOrder(@NotNull UUID missionId, long expectedVersion) {
-    Mission mission = loadManageable(missionId);
+    Mission mission = managed(hold(missionId));
     MissionSectionVersions.enforceSectionVersion(
         missions, mission, MissionSection.ROUTES, expectedVersion, missionId);
     return described(mission);
@@ -130,11 +137,16 @@ class MissionRouteBoardService implements MissionRouteBoard {
     return Entities.require(missions.findById(missionId), "Mission not found");
   }
 
+  /** Reads the mission after every writer before it, so that its status is the current one. */
   @NotNull
-  private Mission loadManageable(@NotNull UUID missionId) {
-    Mission mission = load(missionId);
+  private Mission hold(@NotNull UUID missionId) {
+    return Entities.require(missions.lockById(missionId), "Mission not found");
+  }
+
+  @NotNull
+  private Mission managed(@NotNull Mission mission) {
     if (!access.canManageLoadedMission(mission, callers.rawAuthentication())) {
-      throw new AccessDeniedException("Caller may not manage mission " + missionId);
+      throw new AccessDeniedException("Caller may not manage mission " + mission.getId());
     }
     return mission;
   }
@@ -142,13 +154,14 @@ class MissionRouteBoardService implements MissionRouteBoard {
   @NotNull
   private RouteMission described(@NotNull Mission mission) {
     boolean manages = access.canManageLoadedMission(mission, callers.rawAuthentication());
-    boolean inCircle =
-        !UnitShipRelease.isFinished(mission.getStatus()) && (manages || isRegistered(mission));
+    boolean finished = UnitShipRelease.isFinished(mission.getStatus());
+    boolean inCircle = !finished && (manages || isRegistered(mission));
     return new RouteMission(
         mission.getId(),
         mission.getName(),
         mission.getOperationId(),
         MissionSection.ROUTES.current(mission),
+        finished,
         manages,
         callers.isAdmin() || inCircle);
   }

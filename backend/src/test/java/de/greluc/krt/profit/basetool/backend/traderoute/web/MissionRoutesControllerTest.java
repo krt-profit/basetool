@@ -76,6 +76,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -437,6 +439,53 @@ class MissionRoutesControllerTest {
     assertThat(row(id)).isEqualTo(before);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"COMPLETED", "CANCELLED"})
+  void aMissionThatIsOverFreezesItsRoutesUntilItIsOpenedAgain(String over) throws Exception {
+    String first = added();
+    String second = JsonPath.read(body(add(1)), "$.routes[1].id");
+    MissionUnit alpha = unit("Alpha");
+    fly(first, 0, alpha).andExpect(status().isOk());
+    RouteBase before = computed(manager, List.of(entry(hauler.getId())));
+    turn(over);
+    jdbc.update("DELETE FROM mission_unit WHERE id = ?", alpha.getId());
+    entityManager.clear();
+    final String stored = row(first);
+
+    refused(add(2));
+    refused(
+        perform(
+            manager,
+            put(path("/" + first + "/content")),
+            "{\"source\":%s,\"contentVersion\":1}".formatted(json(before))));
+    refused(perform(manager, post(path("/" + first + "/open")), ""));
+    refused(perform(manager, post(path("/" + first + "/plan")), "{}"));
+    refused(perform(manager, post(path("/search")), fleet(alpha.getId())));
+    entityManager.flush();
+    assertThat(row(first)).isEqualTo(stored);
+
+    list(reader)
+        .andExpect(jsonPath("$.frozen").value(true))
+        .andExpect(jsonPath("$.routes[0].fleetChanged").value(false))
+        .andExpect(jsonPath("$.routes[0].ships[0].unitName").value("Alpha"))
+        .andExpect(jsonPath("$.routes[0].ships[0].changes", hasSize(0)));
+    perform(reader, get(path("/" + first)), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.plan.stops").isNotEmpty());
+    ended(perform(reader, post(path("/" + first + "/copy")), ""), reader);
+    perform(manager, put(path("/" + first + "/label")), label(0)).andExpect(status().isOk());
+    perform(manager, put(path("/order")), order(2, second, first)).andExpect(status().isOk());
+    perform(manager, delete(path("/" + second)).param("routesVersion", "3"), "")
+        .andExpect(status().isOk());
+
+    turn("PLANNED");
+    list(reader)
+        .andExpect(jsonPath("$.frozen").value(false))
+        .andExpect(jsonPath("$.routes[0].fleetChanged").value(true));
+    ended(perform(reader, post(path("/" + first + "/open")), ""), reader);
+    add(4).andExpect(status().isCreated());
+  }
+
   @Test
   void aChangedFleetIsToldToTheUnitsThatLeftAndToThoseThatJoined() throws Exception {
     String id = added();
@@ -617,6 +666,20 @@ class MissionRoutesControllerTest {
     planned.setIsInternal(false);
     planned.addManager(manager);
     return missions.saveAndFlush(planned);
+  }
+
+  /** Gives the mission another status. */
+  private void turn(String status) {
+    mission = missions.findById(mission.getId()).orElseThrow();
+    mission.setStatus(status);
+    missions.saveAndFlush(mission);
+    entityManager.clear();
+  }
+
+  private static void refused(ResultActions answer) throws Exception {
+    answer
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_MISSION_FINISHED"));
   }
 
   private MissionUnit unit(String name) {

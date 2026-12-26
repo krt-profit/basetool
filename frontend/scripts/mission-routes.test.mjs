@@ -299,6 +299,15 @@ test('a crew sees the chain of its own unit only', () => {
     assert.deepEqual(crewCards({ ...ROUTES, units: [unit('alpha')] }, new Map()), []);
 });
 
+test('the crew card names unit and ship as planned once the mission is over', () => {
+    const ship = { unitName: 'Then', shipTypeName: 'Caterpillar' };
+    const routes = [{ id: 'r1', name: 'First', ships: [{}, ship] }, ROUTES.routes[1]];
+    const title = (frozen) => String(crewCards({ ...ROUTES, routes, frozen }, new Map())[0]);
+
+    assert.ok(title(false).includes('mission.crew.title&lt;ALPHA|Hull C&gt;'));
+    assert.ok(title(true).includes('mission.crew.title&lt;Then|Caterpillar&gt;'));
+});
+
 test('the crew card lists the cargo of its ship and the empty flight between two routes', () => {
     const plan = route([
         stop('a', [trade('BUY', { scuPerShip: [40, 30] })]),

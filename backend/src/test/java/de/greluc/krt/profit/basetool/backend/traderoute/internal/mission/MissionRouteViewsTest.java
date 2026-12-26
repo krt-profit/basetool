@@ -20,7 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -44,14 +47,18 @@ import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** What a mission route's list line tells whom about its ships (REQ-TRADE-100, REQ-TRADE-105). */
 class MissionRouteViewsTest {
@@ -67,6 +74,8 @@ class MissionRouteViewsTest {
   private final MissionRouteBoard missions = mock(MissionRouteBoard.class);
   private final FleetBoards fleets = mock(FleetBoards.class);
   private final RouteDataSource source = mock(RouteDataSource.class);
+  private final RouteDeviations deviations =
+      spy(new RouteDeviations(BoundProperties.defaults(TradeRouteProperties.class)));
   private final MissionRouteViews views =
       new MissionRouteViews(
           routes,
@@ -74,7 +83,7 @@ class MissionRouteViewsTest {
           fleets,
           mock(ShipTypeRepository.class),
           source,
-          new RouteDeviations(BoundProperties.defaults(TradeRouteProperties.class)),
+          deviations,
           Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC));
 
   private final FleetShip stored = ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.TS_2);
@@ -219,19 +228,69 @@ class MissionRouteViewsTest {
         .containsExactly(DriveEstimate.FACTORY_DRIVE_ASSUMED);
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aMissionThatIsOverShowsOnlyWhatWasPlanned(boolean seesEquipment) {
+    doReturn(BigDecimal.TEN).when(deviations).largestPriceChange(any(), any());
+    FleetShip other = ship(UUID.randomUUID(), UUID.randomUUID(), 12, TestDrives.BEACON);
+    today(
+        new FleetShip(
+            new RouteUnit(
+                UNIT,
+                "Renamed",
+                other.unit().shipTypeId(),
+                other.hangarShipId(),
+                null,
+                true,
+                false,
+                false),
+            "Other",
+            null,
+            other.hangarShipId(),
+            other.values(),
+            12,
+            null));
+
+    MissionRoutesResponse open = listed(false, seesEquipment);
+    assertThat(open.frozen()).isFalse();
+    assertThat(open.routes().getFirst().fleetChanged()).isTrue();
+    assertThat(open.routes().getFirst().priceChangePercent()).isEqualTo(BigDecimal.TEN);
+    assertThat(open.routes().getFirst().ships().getFirst().unitName()).isEqualTo("Renamed");
+
+    MissionRoutesResponse over = listed(true, seesEquipment);
+    assertThat(over.frozen()).isTrue();
+    MissionRouteSummary summary = over.routes().getFirst();
+    assertThat(summary.fleetChanged()).isFalse();
+    assertThat(summary.priceChangePercent()).isNull();
+    MissionRouteShip planned = summary.ships().getFirst();
+    assertThat(planned.changes()).isEmpty();
+    assertThat(planned.shipTypeId()).isEqualTo(SHIP_TYPE);
+    assertThat(planned.unitName()).isEqualTo("Alpha");
+    assertThat(planned.plannedScu()).isEqualTo(74);
+    assertThat(planned.drive() != null).isEqualTo(seesEquipment);
+    assertThat(views.read(MISSION, route.getId()).summary()).isEqualTo(summary);
+  }
+
+  private MissionRoutesResponse listed(boolean finished, boolean seesEquipment) {
+    when(missions.readable(MISSION))
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, finished, false, seesEquipment));
+    when(routes.findByIdAndMissionId(route.getId(), MISSION)).thenReturn(Optional.of(route));
+    return views.list(MISSION);
+  }
+
   private void today(FleetShip ship) {
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(ship)));
   }
 
   private MissionRouteShip shipFor(boolean seesEquipment) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
     return views.list(MISSION).routes().getFirst().ships().getFirst();
   }
 
   private MissionFleetUnit unitFor(boolean seesEquipment) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
     return views.list(MISSION).units().getFirst();
   }
 

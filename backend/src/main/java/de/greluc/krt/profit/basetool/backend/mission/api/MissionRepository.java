@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.mission.api;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.inventory.api.MissionEarmark;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -34,6 +35,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -477,4 +479,14 @@ public interface MissionRepository
           """,
       nativeQuery = true)
   int clearExternalPartyLeadsEndedBefore(@Param("cutoff") Instant cutoff);
+
+  /**
+   * Finds a mission and locks its row until the transaction ends.
+   *
+   * @param id the mission
+   * @return the mission as it is stored now, or nothing when there is no such mission
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT m FROM Mission m WHERE m.id = :id")
+  Optional<Mission> lockById(@Param("id") UUID id);
 }

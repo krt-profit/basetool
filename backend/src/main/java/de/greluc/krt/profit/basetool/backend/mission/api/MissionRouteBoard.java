@@ -58,8 +58,23 @@ public interface MissionRouteBoard {
   RouteMission manageable(@NotNull UUID missionId);
 
   /**
+   * Reads a mission for a caller who may manage it. It joins the caller's transaction and holds the
+   * mission's row until that ends, so that the mission is not finished or opened again meanwhile.
+   *
+   * @param missionId the mission
+   * @return the mission with what the caller may do
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the mission is
+   *     unknown
+   * @throws org.springframework.security.access.AccessDeniedException when the caller may not
+   *     manage it
+   */
+  @NotNull
+  RouteMission holdManageable(@NotNull UUID missionId);
+
+  /**
    * Checks and moves the counter of the mission's route order. It joins the caller's transaction
-   * and holds the mission's row until that ends, so that two changes of the order never mix.
+   * and holds the mission's row until that ends, so that two changes of the order never mix and the
+   * mission is not finished or opened again meanwhile.
    *
    * @param missionId the mission
    * @param expectedVersion the counter the caller last saw
