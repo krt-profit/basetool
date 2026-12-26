@@ -45,14 +45,14 @@ public interface MissionRouteBoard {
   RouteMission readable(@NotNull UUID missionId);
 
   /**
-   * Reads a mission for a caller who may manage it.
+   * Reads a mission for a caller who may see and manage it.
    *
    * @param missionId the mission
    * @return the mission with what the caller may do
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the mission is
    *     unknown
-   * @throws org.springframework.security.access.AccessDeniedException when the caller may not
-   *     manage it
+   * @throws org.springframework.security.access.AccessDeniedException when the caller may not see
+   *     or not manage it
    */
   @NotNull
   RouteMission manageable(@NotNull UUID missionId);
@@ -66,8 +66,8 @@ public interface MissionRouteBoard {
    * @return the mission with the new counter
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
    *     stale
-   * @throws org.springframework.security.access.AccessDeniedException when the caller may not
-   *     manage the mission
+   * @throws org.springframework.security.access.AccessDeniedException when the caller may not see
+   *     or not manage the mission
    */
   @NotNull
   RouteMission changeOrder(@NotNull UUID missionId, long expectedVersion);

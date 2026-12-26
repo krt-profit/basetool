@@ -2277,7 +2277,9 @@ Recorded in
 - A mission holds up to **10 mission routes**, a named constant. Each is pulled in from a computed
   result, a saved or unit route, a share code, or a search for the fleet (REQ-TRADE-101), and is an
   independent copy whose source may change or vanish.
-- Read: whoever sees the mission (`canSeeMission`). Write: whoever manages it (`canManageMission`).
+- Read: whoever sees the mission (`canSeeMission`). Write, plan and search: whoever sees and manages it
+  (`canSeeMission` and `canManageMission`). An owner or co-manager who no longer sees an internal
+  mission is refused as in the reading, before anything is computed or stored.
 - Each mission route is its own row, deleted with its mission, with two counters: the **label**
   (name, note) and the **content** (request, stops, stop overheads and convoy surcharges, route
   fleet, plan).
@@ -2296,6 +2298,7 @@ Recorded in
 - [x] Deleting a mission deletes its routes.
 - [x] A route pulled in without a fleet shows no reader a starting capital.
 - [x] A reader who does not manage the mission is refused every write.
+- [x] A manager who no longer sees the mission is refused every write, plan and search.
 
 **Enforced by:** `MissionRoutesControllerTest`
 
@@ -2663,7 +2666,8 @@ in both message bundles. Phone means up to 768 px.
   the key figures, the per-ship table and the timeline with per-ship lists; for managers "Im Planer bearbeiten", "Für die Flotte
   optimieren" and "Aus dem Einsatz entfernen".
 - Besides the fleet table and the stop times the plan carries no edit control.
-- A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
+- Of several plans, searches or dialogs asked for while the page still reads, only the last one opens,
+  and that once. A plan that was closed meanwhile starts no job and opens no dialog.- A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
   When the page itself stores a plan, what the plan does not hold (stop times beside an adopted
   search, a value typed meanwhile, the chosen fixed stops) stays an unsaved change of the new plan.
   After a change by somebody else the unsaved changes stay too, but the form says that they are based
@@ -3532,7 +3536,8 @@ On top of REQ-TRADE-165:
 - **Unit routes:** a member of the unit saves into its list and edits or deletes their own entries;
   officer reach in the unit (`canActAsOfficerIn`) and its Mission Managers (`canManageMissionsOf`)
   manage every entry (REQ-TRADE-095).
-- **Mission routes:** read with `canSeeMission`, write with `canManageMission` (REQ-TRADE-097).
+- **Mission routes:** read with `canSeeMission`, write with `canSeeMission` and `canManageMission`
+  (REQ-TRADE-097).
 - **Mission flights:** the fleet crews fly and edit, `canManageMission` abandons and writes back,
   every reader with `canSeeMission` watches (REQ-TRADE-137).
 - **Personal flights and the history:** their member alone (REQ-TRADE-135, REQ-TRADE-150).

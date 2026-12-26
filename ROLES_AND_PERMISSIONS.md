@@ -1283,7 +1283,7 @@ data; stop ratings are anonymous to everyone, admins included.
 | Edit and delete every entry of a unit's list | — | — | ✅ | — | — | — | ✅ ¹ |
 | Read a mission's routes, watch a mission flight (`canSeeMission`) | — | — | — | ✅ | ✅ | ✅ | ✅ ¹ |
 | Read the routes of an operation's missions (`canSeeOperation`, and `canSeeMission` per mission) | — | — | — | ✅ | ✅ | ✅ | ✅ ¹ |
-| Add, edit, reorder, remove mission routes, set the fleet, adopt a plan (`canManageMission`) | — | — | — | — | ✅ | — | ✅ ¹ |
+| Add, edit, reorder, remove mission routes, set the fleet, adopt a plan (`canSeeMission` and `canManageMission`) | — | — | — | — | ✅ | — | ✅ ¹ |
 | Fly and edit a mission flight | — | — | — | — | ✅ | ✅ | ✅ ¹ |
 | Abandon a mission flight, write it back into the mission route | — | — | — | — | ✅ | — | ✅ ¹ |
 | Fly a personal flight, read and delete own flight history | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |

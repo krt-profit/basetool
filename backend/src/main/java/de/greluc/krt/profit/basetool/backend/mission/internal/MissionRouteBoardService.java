@@ -72,14 +72,14 @@ class MissionRouteBoardService implements MissionRouteBoard {
     if (!access.canSeeMission(mission)) {
       throw new AccessDeniedException("Caller may not see mission " + missionId);
     }
-    return described(mission);
+    return described(mission, access.canManageLoadedMission(mission, callers.rawAuthentication()));
   }
 
   @NotNull
   @Override
   @Transactional(readOnly = true)
   public RouteMission manageable(@NotNull UUID missionId) {
-    return described(loadManageable(missionId));
+    return described(loadManageable(missionId), true);
   }
 
   @NotNull
@@ -89,7 +89,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
     Mission mission = loadManageable(missionId);
     MissionSectionVersions.enforceSectionVersion(
         missions, mission, MissionSection.ROUTES, expectedVersion, missionId);
-    return described(mission);
+    return described(mission, true);
   }
 
   @NotNull
@@ -130,18 +130,19 @@ class MissionRouteBoardService implements MissionRouteBoard {
     return Entities.require(missions.findById(missionId), "Mission not found");
   }
 
+  /** Loads a mission the caller sees and manages; owning a mission does not make it visible. */
   @NotNull
   private Mission loadManageable(@NotNull UUID missionId) {
     Mission mission = load(missionId);
-    if (!access.canManageLoadedMission(mission, callers.rawAuthentication())) {
+    if (!access.canSeeMission(mission)
+        || !access.canManageLoadedMission(mission, callers.rawAuthentication())) {
       throw new AccessDeniedException("Caller may not manage mission " + missionId);
     }
     return mission;
   }
 
   @NotNull
-  private RouteMission described(@NotNull Mission mission) {
-    boolean manages = access.canManageLoadedMission(mission, callers.rawAuthentication());
+  private RouteMission described(@NotNull Mission mission, boolean manages) {
     boolean inCircle =
         !UnitShipRelease.isFinished(mission.getStatus()) && (manages || isRegistered(mission));
     return new RouteMission(
