@@ -2477,11 +2477,11 @@ This completes REQ-TRADE-067 with each target's update.
 
 - [x] An update on the working state's version succeeds, and the next update needs the new
   version.
-- [ ] A conflicting update keeps the working state; "Als neue speichern" adds a second route of the
+- [x] A conflicting update keeps the working state; "Als neue speichern" adds a second route of the
   same kind beside the changed one.
 - [x] An update of a deleted target offers only saving as new.
 
-**Enforced by:** `:frontend:testRouteSourceJs`
+**Enforced by:** `:frontend:testRouteSourceJs`, `:frontend:testRoutePlannerJs`
 
 ### Routes page and route pages
 

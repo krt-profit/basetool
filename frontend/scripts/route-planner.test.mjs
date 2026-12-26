@@ -64,6 +64,181 @@ test('a found route is shown again after a reload and can be saved', async () =>
     assert.equal(page.asked(`POST ${JOBS}/replan`).length, 0);
 });
 
+test('the save dialog says how many routes the member keeps', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }) },
+    });
+    await page.press('[data-route-action="save"]');
+
+    assert.equal(
+        page.document.getElementById('route-save-count').textContent,
+        'saved.places<2|50>',
+    );
+});
+
+test('the dialog of a unit says how many routes each unit keeps and closes a full one', async () => {
+    const target = (id, routes) => ({ unit: { id, name: id }, routes, limit: 100 });
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'GET /api/proxy/trade-routes/unit/targets': () => ({
+                body: [target('alpha', 100), target('beta', 7)],
+            }),
+        },
+    });
+    await page.press('[data-route-action="unit"]');
+
+    const options = page.document.querySelectorAll('#route-unit-unit option');
+    assert.deepEqual(
+        options.map((option) => [option.textContent, option.hasAttribute('disabled')]),
+        [
+            ['unit.option<alpha|100>', true],
+            ['unit.option<beta|7>', false],
+        ],
+    );
+    assert.equal(page.document.getElementById('route-unit-unit').value, 'beta');
+});
+
+test('a route with its start alone can be neither saved nor shared', async () => {
+    const built = { ...REQUEST, startTerminalId: 'a' };
+    const page = await planner({ work: { draft: built, built } });
+    const begun = page.document.getElementById('route-begin');
+
+    assert.equal(begun.hidden, false);
+    assert.ok(begun.querySelector('[aria-describedby="route-begin-hint"]').disabled);
+    assert.ok(page.document.querySelector('[data-route-action]') === null);
+});
+
+const IN_THE_MISSION = '/api/proxy/missions/m1/trade-routes';
+const MISSION_ROUTE = { id: 'r1', name: 'Convoy', contentVersion: 1 };
+
+/** Meets a changed route while updating it and asks for a new one beside it. */
+async function savedAnew(source, answers) {
+    const page = await planner({
+        around: '<h2 id="route-conflict-modal-title"></h2>',
+        work: kept({ source: { note: null, code: null, stored: 'before', ...source } }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }), ...answers },
+    });
+    await page.press('[data-route-action="update"]');
+    await page.press('#route-conflict-modal-save');
+    return page;
+}
+
+/** Updates the route of a mission that answers with these routes. */
+const savedAnewInMission = (mission, answers = {}) =>
+    savedAnew(
+        { ...MISSION_ROUTE, kind: 'mission', missionId: 'm1' },
+        {
+            [`PUT ${IN_THE_MISSION}/r1/content`]: () => ({ status: 409, body: {} }),
+            [`GET ${IN_THE_MISSION}`]: () => mission,
+            ...answers,
+        },
+    );
+
+/** Sends the form of an open dialog. */
+async function submit(page, id) {
+    page.document.getElementById(id).fire('submit', { submitter: null });
+    await settle();
+}
+
+test('a changed mission route gets a second one beside it, flown by the same units', async () => {
+    const routes = [
+        { ...MISSION_ROUTE, fleetSelected: true, ships: [{ unitId: 'u1' }, { unitId: 'u2' }] },
+    ];
+    const page = await savedAnewInMission(
+        { body: { routes, routesVersion: 4, limit: 10, manageable: true } },
+        {
+            [`POST ${IN_THE_MISSION}`]: ({ name }) => ({
+                body: { routes: [...routes, { id: 'r2', name, contentVersion: 0 }] },
+            }),
+        },
+    );
+
+    assert.equal(page.document.getElementById('route-save-name').value, 'Convoy');
+    assert.equal(
+        page.document.getElementById('route-save-count').textContent,
+        'mission.places<1|10>',
+    );
+    assert.equal(
+        page.document.getElementById('route-save-note-hint').textContent,
+        'note.mission<{0}|{1}>',
+    );
+    await submit(page, 'route-save-form');
+
+    assert.deepEqual(page.asked(`POST ${IN_THE_MISSION}`)[0].payload, {
+        routesVersion: 4,
+        source: { jobId: 'old', routeIndex: 0 },
+        fleet: ['u1', 'u2'],
+        name: 'Convoy',
+        note: null,
+    });
+    const { source } = page.kept();
+    assert.deepEqual([source.kind, source.id, source.missionId], ['mission', 'r2', 'm1']);
+});
+
+test('a mission that takes no further route leaves the own list to save it in', async () => {
+    const refusing = [
+        { body: { routes: [MISSION_ROUTE], limit: 1, manageable: true } },
+        { body: { routes: [MISSION_ROUTE], limit: 10, manageable: false } },
+        { status: 403, body: { code: 'FORBIDDEN' } },
+    ];
+    for (const mission of refusing) {
+        const page = await savedAnewInMission(mission);
+        await submit(page, 'route-save-form');
+
+        assert.equal(page.asked(`POST ${IN_THE_MISSION}`).length, 0);
+        assert.equal(page.asked('POST /api/proxy/trade-routes/saved').length, 1);
+    }
+});
+
+test('a changed unit route goes beside it while its unit has a place, else to the own ones', async () => {
+    const anew = (targets) =>
+        savedAnew(
+            {
+                kind: 'unit',
+                id: 'r1',
+                name: 'Ore',
+                contentVersion: 1,
+                unitId: 'alpha',
+                manageable: true,
+            },
+            {
+                'PUT /api/proxy/trade-routes/unit/r1/content': () => ({ status: 409, body: {} }),
+                'GET /api/proxy/trade-routes/unit/targets': () => ({ body: targets }),
+            },
+        );
+    const target = (id, routes) => ({ unit: { id, name: id }, routes, limit: 100 });
+
+    const beside = await anew([target('beta', 1), target('alpha', 7)]);
+    assert.equal(beside.did.opened.at(-1), 'route-unit-modal');
+    assert.equal(beside.document.getElementById('route-unit-unit').value, 'alpha');
+
+    const full = await anew([target('beta', 1), target('alpha', 100)]);
+    assert.equal(full.did.opened.at(-1), 'route-save-modal');
+});
+
+test('editing a route asks for computations only', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            [`POST ${JOBS}/replan`]: () => ({
+                status: 202,
+                body: found('new', { kind: 'REPLAN' }),
+            }),
+        },
+    });
+    await page.press('[data-route-edit="pin"]');
+    await page.press('[data-route-edit="down"]');
+    await page.press('[data-route-edit="undo"]');
+
+    const written = page.did.asked.filter(({ call }) => !call.startsWith('GET '));
+    assert.equal(written.length, 1);
+    assert.ok(written.every(({ call }) => call.startsWith(`POST ${JOBS}/`)));
+});
+
 for (const [action, modal] of [
     ['save', 'route-save-modal'],
     ['share', 'route-share-modal'],

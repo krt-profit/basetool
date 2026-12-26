@@ -75,6 +75,16 @@ export function readOwnReports() {
 }
 
 /**
+ * Reads the units a member can add a route to.
+ *
+ * @param {Pick<KrtFetchApi, 'getJson'>} fetch the requests
+ * @returns {Promise<Required<ApiDto<'UnitRouteTarget'>>[]>} the units with their taken places
+ */
+export function readUnitTargets(fetch) {
+    return fetch.getJson('/api/proxy/trade-routes/unit/targets');
+}
+
+/**
  * Reads the drives that fit a ship type.
  *
  * @param {string} shipTypeId the ship type
