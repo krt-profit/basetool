@@ -84,3 +84,21 @@ from then on, and any other link would move the place. So:
   place moves along or stays on its object without that station (REQ-P4K-117).
 - A link by which a place would take a city or station needs a confirmation that names the place
   (REQ-P4K-036).
+
+## Amendment 2 (2026-12-26) — an object that is gone leaves a doubt as well
+
+Decision 3 counted only the objects the catalogue lists. When two objects of one name vanished, the only
+new one took the place, though it may be the successor of the other. So:
+
+- Every other object of the name, a fitting type and the star system holds the place, whether the game
+  still has it, it left in this import or an earlier one, or an administrator hid it. Only the place's
+  own object is left out.
+- An object that left and has a successor already holds nothing: another object of the same kind was
+  first listed when it left or later. Each one that left needs a successor of its own, and the new object
+  is none, so two that vanished before one came back still leave the doubt.
+- An outpost or a point of interest that may be the new object holds the place too.
+
+The import keeps the objects of earlier GUIDs, so without the second rule a station that got a new GUID
+before a storage place was put on it would wait for an administrator at every later change. The rows say
+both times: `created_at` when an object was first listed, `p4k_deleted_at` when it left. When an
+administrator moves a place to another object, `created_at` therefore follows the object.

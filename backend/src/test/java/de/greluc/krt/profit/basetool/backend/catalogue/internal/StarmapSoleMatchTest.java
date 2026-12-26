@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapMatchFacts.Fact;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -33,6 +34,12 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /** What makes a starmap object a UEX location row's beyond doubt (REQ-P4K-116). */
 class StarmapSoleMatchTest {
+
+  /** The times of three imports. */
+  private static final Instant FIRST = Instant.parse("2954-01-01T00:00:00Z");
+
+  private static final Instant SECOND = Instant.parse("2954-02-01T00:00:00Z");
+  private static final Instant THIRD = Instant.parse("2954-03-01T00:00:00Z");
 
   private StarmapTreeBuilder builder;
   private UUID stanton;
@@ -177,6 +184,84 @@ class StarmapSoleMatchTest {
     assertThat(certain(lorville())).isNull();
   }
 
+  @Test
+  void aNamesakeThatLeftTheGame_isARival_unlessItIsTheRowsOwnObject() {
+    UUID old = retired("Lorville", "LandingZone", arcCorp);
+    assertThat(rivalled(old)).isFalse();
+
+    retired("Lorville", "LandingZone", crusader);
+
+    assertThat(rivalled(old)).isTrue();
+  }
+
+  @Test
+  void aRetiredObjectOfAnotherNameTypeOrStarSystem_isNoRival() {
+    UUID pyro = builder.add("Pyro", "Star", null);
+    retired("Lorville Port", "LandingZone", arcCorp);
+    retired("Lorville", "Moon", arcCorp);
+    retired("Lorville", "LandingZone", pyro);
+    builder.add("Lorville", "LandingZone", arcCorp);
+
+    assertThat(rivalled(null)).isFalse();
+  }
+
+  @Test
+  void aRetiredObjectOfAnUnknownTypeOrBelowNoStarSystem_isARival() {
+    UUID untyped = retired("Lorville", null, arcCorp);
+    assertThat(rivalled(null)).isTrue();
+    assertThat(rivalled(untyped)).isFalse();
+
+    retired("Lorville", "LandingZone", null);
+
+    assertThat(rivalled(untyped)).isTrue();
+  }
+
+  @Test
+  void aRetiredObjectBelowTheStarSystemsEarlierObject_isARival() {
+    UUID before = retired("Stanton", "Star", null);
+    retired("Lorville", "LandingZone", before);
+
+    assertThat(rivalled(null)).isTrue();
+  }
+
+  @Test
+  void aRetiredNamesakeThatHasASuccessor_isNoRival() {
+    UUID own = builder.add("Lorville", "LandingZone", arcCorp);
+    left(FIRST, SECOND);
+    assertThat(rivalled(own)).isTrue();
+
+    listedAt(own, SECOND);
+    assertThat(rivalled(own)).isFalse();
+
+    listedAt(own, SECOND.minusMillis(1));
+    assertThat(rivalled(own)).isTrue();
+  }
+
+  @Test
+  void eachRetiredNamesake_needsASuccessorOfItsOwn() {
+    UUID own = builder.add("Lorville", "LandingZone", arcCorp);
+    listedAt(own, THIRD);
+    left(FIRST, SECOND);
+    left(SECOND, THIRD);
+    assertThat(rivalled(own)).isFalse();
+
+    left(FIRST, THIRD);
+
+    assertThat(rivalled(own)).isTrue();
+  }
+
+  @Test
+  void aHiddenNamesakeTheGameStillHas_isARival_wheneverTheOwnObjectCame() {
+    UUID own = builder.add("Lorville", "LandingZone", arcCorp);
+    listedAt(own, THIRD);
+    StarmapObject hidden = builder.unplaced("Lorville", "LandingZone", arcCorp);
+    hidden.setCreatedAt(FIRST);
+    hidden.setP4kHiddenAt(SECOND);
+    builder.unlisted(hidden.getP4kUuid());
+
+    assertThat(rivalled(own)).isTrue();
+  }
+
   @NotNull
   private static StarmapPlaceRow lorville() {
     return StarmapPlaceRowBuilder.row(StarmapPlaceKind.CITY, "Lorville").build();
@@ -184,6 +269,29 @@ class StarmapSoleMatchTest {
 
   private void unread(@NotNull StarmapObject object, @NotNull Fact fact) {
     builder.unread(object.getP4kUuid(), fact);
+  }
+
+  @NotNull
+  private UUID retired(@Nullable String name, @Nullable String type, @Nullable UUID parent) {
+    StarmapObject object = builder.unplaced(name, type, parent);
+    object.setP4kDeletedAt(Instant.EPOCH);
+    builder.unlisted(object.getP4kUuid());
+    return object.getP4kUuid();
+  }
+
+  private boolean rivalled(@Nullable UUID own) {
+    return new StarmapSoleMatch(builder.build(), Set.of())
+        .hasUnsettledNamesake(lorville(), stanton, own);
+  }
+
+  private void listedAt(@NotNull UUID guid, @NotNull Instant time) {
+    builder.object(guid).setCreatedAt(time);
+  }
+
+  private void left(@NotNull Instant listed, @NotNull Instant left) {
+    UUID guid = retired("Lorville", "LandingZone", arcCorp);
+    listedAt(guid, listed);
+    builder.object(guid).setP4kDeletedAt(left);
   }
 
   @Nullable

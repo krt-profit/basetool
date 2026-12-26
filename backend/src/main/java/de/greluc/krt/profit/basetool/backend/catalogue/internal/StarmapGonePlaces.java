@@ -44,8 +44,8 @@ final class StarmapGonePlaces {
   /** The GUIDs of the objects that left the game, which no place follows its station to. */
   private final Set<UUID> gone;
 
-  /** The place of each city and space-station row whose place has lost its object. */
-  private final Map<UUID, StationStoragePlaceRow> placeByRow = new HashMap<>();
+  /** What each city and space-station row lost whose place has lost its object. */
+  private final Map<UUID, Lost> lostByRow = new HashMap<>();
 
   /** The places held back so far, in the order of their first row. */
   private final Map<UUID, Held> held = new LinkedHashMap<>();
@@ -65,7 +65,7 @@ final class StarmapGonePlaces {
     places.forEach((row, place) -> {
       UUID guid = guidById.get(place.getLocationId());
       if (guid != null && gone.contains(guid)) {
-        placeByRow.put(row, place);
+        lostByRow.put(row, new Lost(place, guid));
       }
     });
   }
@@ -78,26 +78,30 @@ final class StarmapGonePlaces {
    * @return whether the row is held back
    */
   boolean hold(@NotNull StarmapPlaceRow row, @NotNull StarmapLinkRun run) {
-    StationStoragePlaceRow place = placeByRow.get(row.id());
-    if (place == null) {
+    Lost lost = lostByRow.get(row.id());
+    if (lost == null) {
       return false;
     }
-    held.computeIfAbsent(place.getLocationId(), _ -> new Held(place, new ArrayList<>()))
+    held.computeIfAbsent(
+            lost.place().getLocationId(), _ -> new Held(lost.place(), new ArrayList<>()))
         .matches()
-        .add(match(row, run));
+        .add(match(row, lost.guid(), run));
     return true;
   }
 
   /**
    * Matches a row that is held back. An object is the row's beyond doubt when it is the only
-   * possible one and also the one the import would link the row to.
+   * possible one, no other object that left the game could be meant, and the import would link the
+   * row to it.
    *
    * @param row the row
+   * @param lost the GUID of the object its place has lost
    * @param run decides the objects the row matches
    * @return the match; the link of a row an admin linked stays the admin's
    */
   @NotNull
-  private Match match(@NotNull StarmapPlaceRow row, @NotNull StarmapLinkRun run) {
+  private Match match(
+      @NotNull StarmapPlaceRow row, @NotNull UUID lost, @NotNull StarmapLinkRun run) {
     if (row.manual()) {
       return new Match(row, Set.of(), null);
     }
@@ -107,8 +111,9 @@ final class StarmapGonePlaces {
             .filter(guid -> !gone.contains(guid))
             .collect(Collectors.toUnmodifiableSet());
     UUID certain = run.certain(row);
-    return new Match(
-        row, found, certain != null && certain.equals(decision.target()) ? certain : null);
+    boolean settled =
+        certain != null && certain.equals(decision.target()) && !run.isRivalled(row, lost);
+    return new Match(row, found, settled ? certain : null);
   }
 
   /**
@@ -129,6 +134,7 @@ final class StarmapGonePlaces {
    * @param justListed whether the APPLY directly before the run listed the object of a place
    * @param added whether the run adds an object
    * @param run the run, with every city and space station decided
+   * @param later the rows of the tables linked after them that an object may belong to as well
    * @return the object's GUID by place
    */
   @NotNull
@@ -136,19 +142,29 @@ final class StarmapGonePlaces {
   Map<UUID, UUID> successors(
       @NotNull Predicate<UUID> justListed,
       @NotNull Predicate<UUID> added,
-      @NotNull StarmapLinkRun run) {
+      @NotNull StarmapLinkRun run,
+      @NotNull List<StarmapPlaceRow> later) {
     Map<UUID, UUID> successors = new HashMap<>();
     held.forEach((place, entry) -> {
       UUID agreed = entry.agreed();
       if (agreed != null
           && justListed.test(place)
           && added.test(agreed)
-          && !run.isMatchedBeside(agreed, entry.rowIds())) {
+          && !run.isMatchedBeside(agreed, entry.rowIds())
+          && later.stream().noneMatch(row -> run.mayMatch(row, agreed))) {
         successors.put(place, agreed);
       }
     });
     return Map.copyOf(successors);
   }
+
+  /**
+   * A place that has lost its object.
+   *
+   * @param place the place
+   * @param guid the GUID of the object
+   */
+  private record Lost(@NotNull StationStoragePlaceRow place, @NotNull UUID guid) {}
 
   /**
    * What a row held back matches.

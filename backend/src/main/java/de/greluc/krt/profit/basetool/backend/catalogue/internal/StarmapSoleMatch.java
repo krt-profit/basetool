@@ -34,15 +34,18 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Finds the starmap object that is a UEX location row's beyond doubt, the conditions 1 and 2 of
  * REQ-P4K-116. Unlike {@link StarmapCandidates} it prefers none of several objects: it reads every
- * name of the row and the whole star system. An object that left the game or is hidden does not
- * count.
+ * name of the row and the whole star system. An object that left the game or is hidden is never the
+ * row's, but one of the row's name may leave a doubt ({@link #hasUnsettledNamesake}).
  */
 final class StarmapSoleMatch {
 
   private final P4kStarmapTree tree;
 
-  /** The objects by the compact form of their name, which equal normalised names share. */
+  /** The linkable objects by the compact form of their name, which equal normalised names share. */
   private final Map<String, List<StarmapMatchFacts>> byCompact = new HashMap<>();
+
+  /** The objects that left the game or are hidden, by the compact form of their name. */
+  private final Map<String, List<StarmapMatchFacts>> retiredByCompact = new HashMap<>();
 
   /** The objects whose name the catalogue does not confirm, so each may be of any name. */
   private final List<StarmapMatchFacts> anyNamed = new ArrayList<>();
@@ -55,12 +58,15 @@ final class StarmapSoleMatch {
    */
   StarmapSoleMatch(@NotNull P4kStarmapTree tree, @NotNull Set<UUID> gone) {
     this.tree = tree;
-    for (StarmapMatchFacts object : tree.linkable(gone)) {
+    for (StarmapMatchFacts object : tree.facts().values()) {
+      boolean linkable = !object.retired() && !gone.contains(object.guid());
       String compact = StarmapNames.compact(object.name());
       if (compact != null) {
-        byCompact.computeIfAbsent(compact, _ -> new ArrayList<>()).add(object);
+        (linkable ? byCompact : retiredByCompact)
+            .computeIfAbsent(compact, _ -> new ArrayList<>())
+            .add(object);
       }
-      if (object.lacks(Fact.NAME)) {
+      if (linkable && object.lacks(Fact.NAME)) {
         anyNamed.add(object);
       }
     }
@@ -99,8 +105,59 @@ final class StarmapSoleMatch {
    */
   @NotNull
   Stream<StarmapMatchFacts> namesakes(@NotNull StarmapPlaceRow row) {
+    return named(row, byCompact);
+  }
+
+  /**
+   * Whether an object that left the game or is hidden carries one of a row's names, with a fitting
+   * type and in the row's star system, and has no successor yet ({@link StarmapSuccession}), so the
+   * only object left may be that one's.
+   *
+   * @param row the row
+   * @param system the GUID of the row's star system
+   * @param own the GUID of the object the row's storage place stands for, which is no rival
+   * @return {@code true} for a doubt
+   */
+  boolean hasUnsettledNamesake(
+      @NotNull StarmapPlaceRow row, @NotNull UUID system, @Nullable UUID own) {
+    List<StarmapObject> rivals =
+        named(row, retiredByCompact)
+            .filter(object -> !object.guid().equals(own))
+            .filter(object -> object.type() == null || mayFit(row, object))
+            .map(StarmapMatchFacts::guid)
+            .filter(guid -> tree.mayHaveBeenIn(guid, system))
+            .map(tree.objects()::get)
+            .toList();
+    return !StarmapSuccession.isSettled(rivals, tree.object(own));
+  }
+
+  /**
+   * Whether an object carries one of a row's names, with a type and a place that allow it to be the
+   * row's.
+   *
+   * @param row the row
+   * @param system the GUID of the row's star system
+   * @param guid the object
+   * @return {@code true} also when another object may be the row's as well
+   */
+  boolean mayBe(@NotNull StarmapPlaceRow row, @NotNull UUID system, @NotNull UUID guid) {
+    return namesakes(row)
+        .filter(object -> object.guid().equals(guid))
+        .anyMatch(object -> mayFit(row, object) && tree.reach(guid, system) != Reach.ELSEWHERE);
+  }
+
+  /**
+   * Lists the objects of an index that carry one of a row's names.
+   *
+   * @param row the row
+   * @param index the objects by the compact form of their name
+   * @return the objects, each once
+   */
+  @NotNull
+  private static Stream<StarmapMatchFacts> named(
+      @NotNull StarmapPlaceRow row, @NotNull Map<String, List<StarmapMatchFacts>> index) {
     return StarmapNameKeys.compactNames(row).stream()
-        .flatMap(name -> byCompact.getOrDefault(name, List.of()).stream());
+        .flatMap(name -> index.getOrDefault(name, List.of()).stream());
   }
 
   /**

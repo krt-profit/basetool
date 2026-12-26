@@ -144,6 +144,32 @@ final class StarmapLinkRun {
   }
 
   /**
+   * Whether an object that left the game or is hidden may have been a row's as well ({@link
+   * StarmapSoleMatch#hasUnsettledNamesake}).
+   *
+   * @param row the row; the rows of the kinds before it must be recorded
+   * @param own the GUID of the object the row's storage place stands for
+   * @return {@code true} for a doubt, also for a row whose star system links to no object
+   */
+  boolean isRivalled(@NotNull StarmapPlaceRow row, @NotNull UUID own) {
+    UUID system = row.starSystemLink(linked.byKind());
+    return system == null || soleMatch.hasUnsettledNamesake(row, system, own);
+  }
+
+  /**
+   * Whether an object may be a row's by its names, its type and its star system, also for a row
+   * that is not decided yet.
+   *
+   * @param row the row; the star systems must be recorded
+   * @param guid the object
+   * @return {@code false} also for a row whose star system links to no object
+   */
+  boolean mayMatch(@NotNull StarmapPlaceRow row, @NotNull UUID guid) {
+    UUID system = row.starSystemLink(linked.byKind());
+    return system != null && soleMatch.mayBe(row, system, guid);
+  }
+
+  /**
    * Records a row's link after the run, so the rows of later kinds find it as their parent.
    *
    * @param row the row

@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -146,7 +147,7 @@ public class P4kStarmapLinker {
         }
       }
       if (kind == StarmapPlaceKind.SPACE_STATION) {
-        outcome = settle(gone, successors(gone, pass), pass);
+        outcome = settle(gone, successors(gone, claimants(rows), pass), pass);
       }
     }
     if (context.isApply()) {
@@ -164,17 +165,41 @@ public class P4kStarmapLinker {
    * Finds the new object each place without its object follows its station to.
    *
    * @param gone the places and their rows
+   * @param claimants the outposts and points of interest an object may belong to as well
    * @param pass the run's state, with every city and space station decided
    * @return the object's GUID by place, none unless the run marks the vanished objects
    */
   @NotNull
-  private Map<UUID, UUID> successors(@NotNull StarmapGonePlaces gone, @NotNull LinkPass pass) {
+  private Map<UUID, UUID> successors(
+      @NotNull StarmapGonePlaces gone,
+      @NotNull List<StarmapPlaceRow> claimants,
+      @NotNull LinkPass pass) {
     UUID preceding = runHistory.precedingComparison(pass.context().getRunId());
     if (preceding == null || !pass.absence().marked()) {
       return Map.of();
     }
     return gone.successors(
-        place -> pass.isLastListedBy(place, preceding), pass.tree()::isAdded, pass.run());
+        place -> pass.isLastListedBy(place, preceding),
+        pass.tree()::isAdded,
+        pass.run(),
+        claimants);
+  }
+
+  /**
+   * Lists the outposts and points of interest the import links, which it decides after the cities
+   * and space stations.
+   *
+   * @param rows the rows by table
+   * @return the rows without those an admin linked
+   */
+  @NotNull
+  @Unmodifiable
+  private static List<StarmapPlaceRow> claimants(
+      @NotNull Map<StarmapPlaceKind, List<StarmapPlaceRow>> rows) {
+    return Stream.of(StarmapPlaceKind.OUTPOST, StarmapPlaceKind.POI)
+        .flatMap(kind -> rows.getOrDefault(kind, List.of()).stream())
+        .filter(row -> !row.manual())
+        .toList();
   }
 
   /**

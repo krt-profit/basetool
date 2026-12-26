@@ -232,6 +232,35 @@ record P4kStarmapTree(
     return Reach.BELOW;
   }
 
+  /**
+   * Whether an object that left the game may have been in a star system by its stored parents. A
+   * star system of the same name counts as the same one, as it may have got a new GUID since.
+   *
+   * @param guid the object
+   * @param system the star system
+   * @return {@code false} only when its parents lead to star systems of other names alone
+   */
+  boolean mayHaveBeenIn(@NotNull UUID guid, @NotNull UUID system) {
+    StarmapMatchFacts wanted = facts.get(system);
+    String name = wanted == null ? null : StarmapNames.compact(wanted.name());
+    Set<UUID> visited = new HashSet<>();
+    boolean elsewhere = false;
+    for (UUID at = guid; at != null && visited.add(at); at = parents.get(at)) {
+      if (at.equals(system)) {
+        return true;
+      }
+      StarmapMatchFacts object = facts.get(at);
+      if (object != null && StarmapPlaceKind.STAR_SYSTEM.accepts(object.type())) {
+        String other = StarmapNames.compact(object.name());
+        if (other == null || other.equals(name)) {
+          return true;
+        }
+        elsewhere = true;
+      }
+    }
+    return !elsewhere;
+  }
+
   /** Where an object lies relative to a presumed ancestor. */
   enum Reach {
     /** Below the ancestor, or the ancestor itself. */

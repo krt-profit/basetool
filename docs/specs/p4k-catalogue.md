@@ -3867,8 +3867,13 @@ are about one row of the place, its city or its space station (`StarmapSoleMatch
    confirm; when the row's table accepts its type or the catalogue does not confirm the type; and when
    its parents lead to the star system or to an open end. An open end is a parent the catalogue cannot
    give, a link to a record the game does not have, an object the run does not list, or a circle. No
-   object is preferred: neither a nearer nor a placed one, nor one found by an earlier name. An object
-   that left the game or that an admin hid does not count.
+   object is preferred: neither a nearer nor a placed one, nor one found by an earlier name.
+   An object that left the game, in this run or an earlier one, or that an admin hid is never the row's,
+   but it holds the place when it carries one of the row's names, its stored type is unknown or accepted
+   by the row's table, and its stored parents do not lead to a star system of another name: the new object
+   may be its successor. The place's own object holds nothing, and neither do objects that left the game
+   when each has a successor of its own already: the place's object or another one of them, first listed
+   by the run that found it gone or by a later one (`StarmapSuccession`).
 2. **Confirmed.** The catalogue confirms its name, its type, its position and every parent up to the
    star system. A kept value is no confirmed value (REQ-P4K-003); that the object has no position is one.
 3. **Found by the import too.** The steps of REQ-P4K-035 find exactly this object for the row. They may
@@ -3879,10 +3884,13 @@ are about one row of the place, its city or its space station (`StarmapSoleMatch
    `SKIPPED_MASS_GUARD`, so it was complete and every record had a readable GUID) and listed the old
    object, and this run is the first that lists the other one: it had no row before. Everything else is
    not new: an object that returns, one a partial or held-back run added, and any object once the old
-   one was gone for longer than one run. A new object therefore carries no storage place and no link.
+   one was gone for longer than one run. A GUID a place gave up when it moved has no row any more, so an
+   object that returns under it is new. A new object therefore carries no storage place and no link.
 6. **No other claim.** The object is not found by the steps of REQ-P4K-035 for another row of a city, a
    space station or a table linked before them, nor is it the only object of such a row by condition 1
-   and 2, also when that row keeps another link because its own place protects it.
+   and 2, also when that row keeps another link because its own place protects it. An outpost or a point
+   of interest no admin linked claims it too when it has a name, a type and a star system of the object
+   by condition 1.
 
 Otherwise the place keeps its id, its stock and its mark „nicht mehr im Spiel" until an admin decides.
 While the old object stays away, no later run moves it either.
@@ -3932,6 +3940,11 @@ two rows and the feeds announce a place's entries once.
   nickname, moves nothing, and the only object of two stations moves neither place.
 - [x] An object of the name below another parent, an unplaced duplicate, an object of the nickname or one
   spelled without spaces beside the match moves nothing. The only object moves the place also when the
+- [x] A namesake below the same or another parent that vanished in the same run or an earlier one, or that
+  an admin hid, moves nothing.
+- [x] A station that got a new GUID before it had a place keeps its place at every later change.
+- [x] Two namesakes that left before one object came move nothing.
+- [x] An outpost or a point of interest of the name moves nothing.
   catalogue states that it has no position.
 - [x] Nothing moves when the APPLY directly before was partial, held an object without a readable GUID,
   or no longer listed the old object; after one the mass guard held back that listed it the place moves.
@@ -3963,8 +3976,8 @@ two rows and the feeds announce a place's entries once.
 Setting the link of a city or space station with a storage place from object A to object B asks what
 the place does, and names the place and both objects: **move along**, or **stay at A**.
 
-**The place moves along.** The rows of A and B swap GUID and
-game data: the place keeps its id and now stands for B, and every reference to one of the objects
+**The place moves along.** The rows of A and B swap GUID,
+game data and the time they were first listed: the place keeps its id and now stands for B, and every reference to one of the objects
 follows its GUID. The request is refused with `409` when B already carries a place or when the link
 changed meanwhile. The move is an audit event of its own (REQ-P4K-046) and announces the feeds'
 entries at the place (REQ-XCH-018).

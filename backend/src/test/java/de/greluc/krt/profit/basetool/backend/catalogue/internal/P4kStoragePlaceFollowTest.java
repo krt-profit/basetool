@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +54,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -421,6 +423,75 @@ class P4kStoragePlaceFollowTest {
     runs.apply(tree(lorville(OLD)), false);
 
     runs.apply(tree(lorville(TWIN)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aNamesakeThatVanishesWithTheOldObject_holdsThePlace_belowEitherParent(boolean samePlanet) {
+    UUID parent = samePlanet ? HURSTON : SYSTEM;
+    UUID placeId = placeOnCity();
+    runs.apply(tree(lorville(OLD), lorvilleBelow(TWIN, parent)), false);
+
+    runs.apply(tree(lorvilleBelow(NEXT, parent)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void aNamesakeThatVanishedOneRunBeforeTheOldObject_holdsThePlace() {
+    UUID placeId = placeOnCity();
+    runs.apply(tree(lorville(OLD), lorville(TWIN)), false);
+    runs.apply(tree(lorville(OLD)), false);
+
+    runs.apply(tree(lorville(NEXT)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @Test
+  void aStationThatChangedItsGuidBeforeItGotAPlace_keepsThePlaceAtEachLaterChange() {
+    runs.apply(tree(lorville(TWIN)), false);
+    UUID placeId = placeOf(city, TWIN);
+
+    runs.apply(tree(lorville(NEXT)), false);
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(NEXT);
+
+    runs.apply(tree(lorville(DISTRICT)), false);
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kUuid()).isEqualTo(DISTRICT);
+    assertThat(objectRepository.findByP4kUuid(OLD)).isPresent();
+    assertThat(cases()).isEmpty();
+  }
+
+  @Test
+  void aNamesakeAnAdminHid_holdsThePlace() {
+    UUID placeId = placeOnCity();
+    runs.apply(tree(lorville(OLD), lorville(TWIN)), false);
+    StarmapObject twin = objectRepository.findByP4kUuid(TWIN).orElseThrow();
+    twin.setP4kHiddenAt(Instant.now());
+    objectRepository.saveAndFlush(twin);
+
+    runs.apply(tree(lorville(NEXT), lorville(TWIN)), false);
+
+    assertHeldForReview(placeId);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = StarmapPlaceKind.class,
+      names = {"OUTPOST", "POI"})
+  void anOutpostOrPointOfInterestOfTheName_holdsThePlace(StarmapPlaceKind kind) {
+    UUID placeId = placeOnCity();
+    jdbc.update(
+        "INSERT INTO "
+            + kind.getTable()
+            + " (id, version, name, star_system_name, is_available_live)"
+            + " VALUES (gen_random_uuid(), 0, ?, ?, true)",
+        LORVILLE,
+        P4kStarmapFixtures.SYSTEM);
+
+    runs.apply(tree(P4kStarmapFixtures.object(NEXT, "Manmade", LORVILLE, HURSTON)), false);
 
     assertHeldForReview(placeId);
   }
@@ -1039,7 +1110,12 @@ class P4kStoragePlaceFollowTest {
 
   @NotNull
   private static ObjectNode lorville(@NotNull UUID guid) {
-    return P4kStarmapFixtures.object(guid, "LandingZone", LORVILLE, HURSTON);
+    return lorvilleBelow(guid, HURSTON);
+  }
+
+  @NotNull
+  private static ObjectNode lorvilleBelow(@NotNull UUID guid, @NotNull UUID parent) {
+    return P4kStarmapFixtures.object(guid, "LandingZone", LORVILLE, parent);
   }
 
   @NotNull
