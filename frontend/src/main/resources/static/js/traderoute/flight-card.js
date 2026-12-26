@@ -40,7 +40,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 export function replannedCard({ what, change, ticked, short }, scene) {
     const { flight } = scene;
     const source = routeOf(scene);
-    return krtHtml`<section class="card flight-card" aria-labelledby="flight-card" data-flight-card>
+    return krtHtml`<section class="card flight-card" id="flight-replanned" aria-labelledby="flight-card" data-flight-card>
         <h3 class="section-title" id="flight-card">${routeText('flight.card')}</h3>
         <p>${what}</p>
         ${unsoldOf(flight).map(

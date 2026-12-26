@@ -43,7 +43,7 @@ export function flightHints(scene) {
     const button = (/** @type {string} */ action, /** @type {string} */ text) =>
         rights.fly
             ? krtHtml`<button type="button" class="btn btn-outline" data-route-edit="${action}"${
-                  editing.pending ? krtHtml` disabled` : ''
+                  editing.busy ? krtHtml` disabled` : ''
               }>${routeText(text)}</button>`
             : '';
     const changed = named('valuesChanged');
@@ -51,14 +51,14 @@ export function flightHints(scene) {
     return [
         ...(pricesChanged
             ? [
-                  krtHtml`<div class="alert alert-info flight-hint" data-flight-hint="prices"><p>${routeText(
+                  krtHtml`<div class="alert alert-info flight-hint" id="flight-hint-prices" data-flight-hint="prices"><p>${routeText(
                       'flight.prices',
                   )}</p>${button('check', 'flight.prices.check')}</div>`,
               ]
             : []),
         ...(changed
             ? [
-                  krtHtml`<div class="alert alert-info flight-hint" data-flight-hint="ships"><p>${routeText(
+                  krtHtml`<div class="alert alert-info flight-hint" id="flight-hint-ships" data-flight-hint="ships"><p>${routeText(
                       'flight.ships.changed',
                       changed,
                   )}</p>${button('ships', 'flight.ships.take')}</div>`,
@@ -66,7 +66,7 @@ export function flightHints(scene) {
             : []),
         ...(gone
             ? [
-                  krtHtml`<div class="alert alert-info flight-hint" data-flight-hint="gone"><p>${routeText(
+                  krtHtml`<div class="alert alert-info flight-hint" id="flight-hint-gone" data-flight-hint="gone"><p>${routeText(
                       'flight.ships.gone',
                       gone,
                   )}</p></div>`,

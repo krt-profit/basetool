@@ -66,7 +66,7 @@ export function changesOf(before, now) {
  * @returns {KrtHtml} what changed and where, the edit, and the ways to run it again or to drop it
  */
 export function conflictBanner({ what, before }, flight) {
-    return krtHtml`<section class="alert alert-danger flight-conflict" role="alert" data-flight-conflict>
+    return krtHtml`<section class="alert alert-danger flight-conflict" id="flight-conflict" role="alert" data-flight-conflict>
         <strong>${routeText('flight.conflict')}</strong>
         <p>${routeText('flight.conflict.by', deviceName(flight))}</p>
         <ul>${changesOf(before, flight).map((text) => krtHtml`<li>${text}</li>`)}</ul>

@@ -24,7 +24,7 @@ import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
-/** @import { EditAsk, EditBody, Route } from '/js/traderoute/route-editor.js' */
+/** @import { EditBody, Route } from '/js/traderoute/route-editor.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 
@@ -44,7 +44,8 @@ import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
  * @property {(trade: TradeAtStop, remainingScu: number) => Promise<boolean>} mark marks a trade and
  *     tells whether the mark counts
  * @property {(action: string) => void} act does what an edit button asks for
- * @property {(ask: EditAsk) => unknown} ask edits the route
+ * @property {(taken: ApiDto<'RouteTakenTrade'>[], about: string) => unknown} addTrades adds alternatives, whose
+ *     commodities the text names, to the plan
  * @property {(position: number, terminal: { id: string, name: string }, what: 'inserted' | 'appended',
  *     hold: boolean) => unknown} insert adds a stop
  * @property {() => unknown} [renew] plans the cargo anew without a base that expired

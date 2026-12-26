@@ -63,11 +63,12 @@ export function routeOf(scene) {
  * Tells the controls of a flight's trades what they depend on.
  *
  * @param {FlightScene} scene the flight
- * @returns {Pick<EditState, 'locked' | 'nameOf'>} whether an edit runs, and what names a commodity
+ * @returns {Pick<EditState, 'locked' | 'nameOf'>} whether something changes the route already, and what names a
+ *     commodity
  */
 export function controlsOf({ choices, editing }) {
     return {
-        locked: editing.pending !== null,
+        locked: editing.busy,
         nameOf: (id) => choices.commodity(id)?.name ?? routeText('chip.gone'),
     };
 }

@@ -31,20 +31,32 @@ import { routeText } from '/js/traderoute/route-text.js';
  * The open form of a loading job. It ticks the job as it showed when the form opened.
  *
  * @typedef {object} ValuesForm
+ * @property {Flight} flight the flight
  * @property {LoadingJob} job the job
  * @property {string} scu the entered quantity
  * @property {string} price the entered price
  */
 
 /**
+ * Finds a loading job.
+ *
+ * @param {Flight | null} flight the flight
+ * @param {string | undefined} id the job
+ * @returns {LoadingJob | undefined} the job, undefined where the flight has none with the id
+ */
+const jobOf = (flight, id) => flight?.loadingJobs?.find((job) => job.id === id);
+
+/**
  * Opens the form of a loading job.
  *
+ * @param {Flight} flight the flight
  * @param {LoadingJob} job the job
  * @returns {ValuesForm} the form with what was traded, or what is planned
  */
-function formOf(job) {
+function formOf(flight, job) {
     const ticked = isTicked(job);
     return {
+        flight,
         job,
         scu: String((ticked ? job.actualScu : job.plannedScu) ?? 0),
         price: String((ticked ? job.actualPrice : job.plannedPrice) ?? 0),
@@ -85,39 +97,36 @@ export class FlightTicks {
     }
 
     /**
-     * Finds a loading job of the flight.
-     *
-     * @param {string | undefined} id its id
-     * @returns {LoadingJob | undefined} the job as it shows
-     */
-    job(id) {
-        return this.store.flight?.loadingJobs?.find((job) => job.id === id);
-    }
-
-    /**
      * Ticks a job with what is planned, or takes its tick back.
      *
-     * @param {string | undefined} id the job
+     * @param {Flight} flight the flight as the member saw it
+     * @param {string} id the job
+     * @param {boolean} ticked how the member left its box
      */
-    async toggle(id) {
-        const job = this.job(id);
-        if (!job) return;
+    async toggle(flight, id, ticked) {
+        const job = jobOf(flight, id);
+        if (!job || isTicked(job) === ticked) {
+            this.draw();
+            return;
+        }
         await this.send(
+            flight,
             job,
-            isTicked(job)
-                ? { ticked: false }
-                : { ticked: true, scu: job.plannedScu ?? 0, price: Number(job.plannedPrice) },
+            ticked
+                ? { ticked, scu: job.plannedScu ?? 0, price: Number(job.plannedPrice) }
+                : { ticked },
         );
     }
 
     /**
      * Sends a tick. A job whose last tick is still under way takes no further one.
      *
-     * @param {LoadingJob} job the job as the member saw it
+     * @param {Flight} seen the flight as the member saw it
+     * @param {LoadingJob} job the job as they saw it
      * @param {Tick} tick what they state
      * @returns {Promise<boolean>} whether it counts
      */
-    async send(job, tick) {
+    async send(seen, job, tick) {
         const { id = '' } = job;
         if (this.pending.has(id)) {
             this.draw();
@@ -125,7 +134,7 @@ export class FlightTicks {
         }
         this.pending.set(id, tick.ticked);
         this.draw();
-        const outcome = await this.store.tick(job, tick);
+        const outcome = await this.store.tick(seen, job, tick);
         this.pending.delete(id);
         /** @type {Flight | undefined} */
         const flight = outcome.body;
@@ -164,11 +173,12 @@ export class FlightTicks {
     /**
      * Opens the form of a job, or closes the open one.
      *
+     * @param {Flight} flight the flight as the member saw it
      * @param {string | undefined} id the job
      */
-    switchForm(id) {
-        const job = this.job(id);
-        this.form = !job || this.form?.job.id === id ? null : formOf(job);
+    switchForm(flight, id) {
+        const job = jobOf(flight, id);
+        this.form = !job || this.form?.job.id === id ? null : formOf(flight, job);
         this.draw();
     }
 
@@ -186,13 +196,17 @@ export class FlightTicks {
     async submit() {
         const { form } = this;
         if (!form || form.scu === '' || form.price === '') return;
-        const { job } = form;
-        const counts = await this.send(job, {
+        const { flight, job } = form;
+        const counts = await this.send(flight, job, {
             ticked: true,
             scu: Number(form.scu),
             price: Number(form.price),
         });
         // The member has seen the current state by now, so the next press is about that one.
-        if (!counts && this.form === form) form.job = this.job(job.id) ?? job;
+        const now = this.store.flight;
+        const current = jobOf(now, job.id);
+        if (counts || this.form !== form || !now || !current) return;
+        form.flight = now;
+        form.job = current;
     }
 }

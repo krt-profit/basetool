@@ -68,17 +68,28 @@ export function canInsert({ stops = [] }, limit) {
 }
 
 /**
+ * Finds where a further stop follows the last one.
+ *
+ * @param {Route} route the route
+ * @param {string | null} endTerminalId the asked end of the route
+ * @returns {number} the position behind the last stop, or right before it when it is the asked end
+ */
+export function appendPosition(route, endTerminalId) {
+    const stops = editStops(route);
+    const ended = endTerminalId !== null && stops.at(-1)?.terminalId === endTerminalId;
+    return stops.length - (ended ? 1 : 0);
+}
+
+/**
  * Whether a stop at a position follows the last one the route may still grow behind.
  *
  * @param {Route} route the route
  * @param {number} position the position of the new stop
  * @param {string | null} endTerminalId the asked end of the route
- * @returns {boolean} true behind the last stop, or right before it when it is the asked end
+ * @returns {boolean} true for the position of a further stop
  */
 export function isAppended(route, position, endTerminalId) {
-    const stops = editStops(route);
-    const ended = endTerminalId !== null && stops.at(-1)?.terminalId === endTerminalId;
-    return position === stops.length - (ended ? 1 : 0);
+    return position === appendPosition(route, endTerminalId);
 }
 
 /**

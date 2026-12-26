@@ -62,14 +62,14 @@ export async function fly(view) {
             routeText('flight.replace.not'),
         ));
     if (!sure) return false;
-    const { ok, reason, message } = await memberFlight.start({
-        ...route,
-        ...startedFrom(view.work.source),
-    });
+    const { ok, reason, message } = await memberFlight.start(
+        { ...route, ...startedFrom(view.work.source) },
+        flight?.id ?? null,
+    );
     if (ok) return true;
-    const known = reason === 'offline' || reason === 'changed';
+    const own = reason === 'offline' || reason === 'changed' || reason === 'unknown';
     showFrontendErrorToast(
-        (!known && message) || routeText(known ? `flight.start.${reason}` : 'flight.start.refused'),
+        (!own && message) || routeText(own ? `flight.start.${reason}` : 'flight.start.refused'),
     );
     return false;
 }

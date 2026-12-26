@@ -64,7 +64,7 @@ export function legStep({ flight, ship }) {
     const { seconds, metres, gap, estimates = [] } = leg;
     const reasons = estimates.map(estimateText).join(', ');
     const detour = detourText(leg);
-    return krtHtml`<section class="card flight-step" aria-labelledby="flight-step">
+    return krtHtml`<section class="card flight-step" id="flight-leg" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position.leg', target + 1, flight.route?.stops?.length ?? 0)}</p>
         <h3 class="flight-step__name" id="flight-step" tabindex="-1">${routeText('flight.leg.to', next.terminalName ?? '')}</h3>
         <p class="text-muted">${placeOfStop(next)}</p>
@@ -95,7 +95,7 @@ export function nextStops({ flight, ship }, all) {
     const stops = (flight.route?.stops ?? []).slice(first);
     if (stops.length === 0) return null;
     const hidden = stops.length - NEXT_STOPS;
-    return krtHtml`<section class="flight-next" aria-labelledby="flight-next"><h3 class="section-title" id="flight-next">${routeText(
+    return krtHtml`<section class="flight-next" id="flight-after" aria-labelledby="flight-next"><h3 class="section-title" id="flight-next">${routeText(
         'flight.next',
     )}</h3><ol class="flight-next__stops" start="${first + 1}">${(all
         ? stops

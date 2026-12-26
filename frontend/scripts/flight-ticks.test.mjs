@@ -251,6 +251,40 @@ test('a second tap waits for the first and does not turn the box around', async 
     assert.equal(page.view().querySelector('[data-flight-tick="buy"]').checked, true);
 });
 
+test('a tick under way shows that it is being saved', async () => {
+    const state = flight(['a', 'b']);
+    const stored = Promise.withResolvers();
+    const page = await openFlight(state, {
+        [TICK]: (tick) => ({ ...ticking(state)(tick), after: stored.promise }),
+    });
+    const row = () => page.view().querySelector('[data-flight-job="buy"]');
+    assert.equal(row().hasAttribute('aria-busy'), false);
+    await tap(page, 'buy');
+    assert.equal(row().getAttribute('aria-busy'), 'true');
+    assert.match(row().textContent, /flight\.job\.saving/);
+
+    stored.resolve();
+    await page.settle();
+    assert.equal(row().hasAttribute('aria-busy'), false);
+    assert.doesNotMatch(row().textContent, /flight\.job\.saving/);
+});
+
+test('the buttons of a loading job name its goods', async () => {
+    const state = flight(['a', 'b'], {
+        loadingJobs: [
+            job('one', 0, 'PURCHASE'),
+            job('two', 0, 'PURCHASE', { commodityId: 'spice', commodityName: 'Spice' }),
+        ],
+    });
+    const { view } = await openFlight(state);
+    const names = view()
+        .querySelectorAll('[data-flight-act="values"]')
+        .map((button) => button.getAttribute('aria-label'));
+    assert.equal(names.length, 2);
+    assert.match(names[0], /flight\.values.*side\.PURCHASE.*Gold/);
+    assert.match(names[1], /flight\.values.*side\.PURCHASE.*Spice/);
+});
+
 test('"Flug abbrechen" asks first and ends the flight', async () => {
     const state = flight(['a', 'b'], { routeCounter: 7 });
     const END = `POST ${FLIGHT}/flight-1/abandon`;

@@ -30,7 +30,7 @@ import {
     signed,
 } from '/js/traderoute/route-format.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { refusedText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
 
@@ -170,7 +170,7 @@ export function refusalBox({ refusal, deviations }) {
     if (!refusal && deviations?.computable !== false) return null;
     return krtHtml`<div class="alert alert-danger" role="alert"><p><strong>${routeText(
         'notComputable',
-    )}</strong>${refusal ? krtHtml` ${routeText(`refused.${refusal}`)}` : ''}</p></div>`;
+    )}</strong>${refusal ? krtHtml` ${refusedText(refusal)}` : ''}</p></div>`;
 }
 
 /**

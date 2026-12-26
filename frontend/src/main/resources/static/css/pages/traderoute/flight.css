@@ -243,6 +243,17 @@
         min-height: var(--touch-target);
     }
 
+    .flight-job__saving {
+        color: var(--color-gray-2-text);
+        animation: flight-saving 0s 400ms both;
+    }
+
+    @keyframes flight-saving {
+        from {
+            visibility: hidden;
+        }
+    }
+
     .flight-job__instead {
         color: var(--color-warning-text);
     }
@@ -337,6 +348,11 @@
         max-width: 20rem;
         min-height: var(--touch-target);
         margin-inline: 0;
+    }
+
+    .flight-foot > .btn[aria-disabled='true'] {
+        opacity: 0.45;
+        cursor: not-allowed;
     }
 
     @media (width <= 768px) {

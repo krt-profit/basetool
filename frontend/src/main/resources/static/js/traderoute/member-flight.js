@@ -33,6 +33,8 @@ export const FLIGHT_SECTION = 'flight';
 export const memberFlight = new FlightStore({
     fetch: flightFetch,
     online: () => window.navigator.onLine,
+    later: (run, delay) => window.setTimeout(run, delay),
+    cancel: (handle) => window.clearTimeout(handle),
 });
 
 /**

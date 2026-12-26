@@ -55,6 +55,15 @@ class InputElement {
     }
 }
 
+/** Counts everything of the document as a node, as the press handling asks a browser. */
+class PageNode {
+    static ELEMENT_NODE = 1;
+
+    static [Symbol.hasInstance](element) {
+        return element?.nodeType !== undefined;
+    }
+}
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -110,7 +119,8 @@ function storage() {
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
- * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it
+ * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it to
+ *     another answer or to the promise of one
  * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
  */
 export async function openPage({
@@ -241,7 +251,7 @@ export async function openPage({
         document,
         window,
         location: window.location,
-        Node: { ELEMENT_NODE: 1 },
+        Node: PageNode,
         HTMLInputElement: InputElement,
     });
     globalThis.MutationObserver = class {

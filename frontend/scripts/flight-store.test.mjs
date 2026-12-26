@@ -28,6 +28,9 @@ const { FlightStore } = load(['flight-store'], ['FlightStore']);
 
 const FLIGHT = '/api/proxy/trade-routes/flight';
 
+/** How long the store waits for an answer, in milliseconds. */
+const ANSWER_WITHIN = 10_000;
+
 /** Lets everything that is due run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -70,14 +73,32 @@ function server() {
 /** Opens a store that holds a flight already. */
 async function opened(state, online = () => true) {
     const backend = server();
-    const store = new FlightStore({ fetch: backend.fetch, online });
+    const timers = new Map();
+    const store = new FlightStore({
+        fetch: backend.fetch,
+        online,
+        later: (run, delay) => {
+            const handle = Symbol('timer');
+            timers.set(handle, { run, delay });
+            return handle;
+        },
+        cancel: (handle) => timers.delete(handle),
+    });
+    const giveUp = async () => {
+        await settle();
+        const [[handle, { run, delay }]] = timers;
+        assert.equal(delay, ANSWER_WITHIN);
+        timers.delete(handle);
+        run();
+        await settle();
+    };
     const heard = [];
     store.listen((shown, change) => heard.push({ shown, ...change }));
     const read = store.read();
     await backend.answer(state ? 200 : 204, state);
     await read;
     backend.sent.length = 0;
-    return { store, backend, heard };
+    return { store, backend, heard, timers, giveUp };
 }
 
 test('a member who flies nothing holds no flight, a read without an answer says nothing', async () => {
@@ -108,7 +129,7 @@ test('the echo of an own write and a state that stayed tell nobody', async () =>
     const before = flight(['a', 'b']);
     const { store, backend, heard } = await opened(before);
     const moved = later(before, { step: 1 });
-    const write = store.move(1);
+    const write = store.move(before, 1);
     await backend.answer(200, moved);
     assert.deepEqual(await write, { ok: true, body: moved });
     assert.equal(heard.at(-1).foreign, false);
@@ -146,7 +167,7 @@ test('a read that a write overtook is thrown away and repeated', async () => {
     const { store, backend } = await opened(before);
     const read = store.read();
     await settle();
-    const write = store.move(1);
+    const write = store.move(before, 1);
     await settle();
     assert.deepEqual(backend.calls(), [`GET ${FLIGHT}`, `POST ${FLIGHT}/flight-1/position`]);
 
@@ -167,8 +188,8 @@ test('writes go out one after the other', async () => {
     });
     const { store, backend } = await opened(before);
     const [one, two] = before.loadingJobs;
-    const first = store.tick(one, { ticked: true, scu: 10, price: 5 });
-    const second = store.tick(two, { ticked: true, scu: 10, price: 5 });
+    const first = store.tick(before, one, { ticked: true, scu: 10, price: 5 });
+    const second = store.tick(before, two, { ticked: true, scu: 10, price: 5 });
     await settle();
     assert.equal(backend.sent.length, 1);
     assert.deepEqual(backend.sent[0].payload, { ticked: true, scu: 10, price: 5, version: 0 });
@@ -184,7 +205,7 @@ test('a tick without an answer counts when the flight shows its values', async (
     const done = later(before, {
         loadingJobs: [{ ...buy, actualScu: 8, actualPrice: 5, version: 1 }, sell],
     });
-    const write = store.tick(buy, { ticked: true, scu: 8, price: 5 });
+    const write = store.tick(before, buy, { ticked: true, scu: 8, price: 5 });
     await backend.answer(0);
     await backend.answer(200, done);
     assert.deepEqual(await write, { ok: true });
@@ -203,7 +224,7 @@ test('a repeated tick that answers 409 counts, one with other values does not', 
         [9, { ok: false, reason: 'changed', message: 'stale' }],
     ]) {
         const { store, backend } = await opened(before);
-        const write = store.tick(buy, { ticked: true, scu, price: 5 });
+        const write = store.tick(before, buy, { ticked: true, scu, price: 5 });
         await backend.answer(409, { detail: 'stale' });
         await backend.answer(200, done);
         assert.deepEqual(await write, outcome);
@@ -218,18 +239,19 @@ test('a refusal of the state as it is names its reason and is no foreign change'
         'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE',
     ]) {
         const { store, backend } = await opened(flight(['a', 'b']));
-        const asked = backend.calls().length;
-        const write = store.writeRoute('POST', 'ships');
+        const write = store.takeShips(store.flight);
         await backend.answer(409, { code, detail: 'why' });
+        await backend.answer(200, store.flight);
         assert.deepEqual(await write, { ok: false, reason: 'refused', message: 'why' });
-        assert.equal(backend.calls().length, asked + 1);
+        assert.deepEqual(backend.calls(), [`POST ${FLIGHT}/flight-1/ships`, `GET ${FLIGHT}`]);
     }
 });
 
 test('without a connection nothing is sent and nothing is kept for later', async () => {
     let online = false;
     const { store, backend } = await opened(flight(['a', 'b']), () => online);
-    const refused = await store.tick(store.flight.loadingJobs[0], { ticked: false });
+    const { flight: seen } = store;
+    const refused = await store.tick(seen, seen.loadingJobs[0], { ticked: false });
     assert.deepEqual(refused, { ok: false, reason: 'offline' });
     online = true;
     await settle();
@@ -238,25 +260,152 @@ test('without a connection nothing is sent and nothing is kept for later', async
 
 test('a write nobody answers is not sent again, even when the flight cannot be read either', async () => {
     const { store, backend } = await opened(flight(['a', 'b']));
-    const write = store.move(1);
+    const write = store.move(store.flight, 1);
     await backend.answer(0);
     await backend.answer(503);
-    assert.deepEqual(await write, { ok: false, reason: 'offline' });
+    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
     assert.equal(store.flight.step, 0);
     assert.equal(backend.sent.length, 2);
 });
 
-test('a refused value names the reason of the server and changes nothing', async () => {
-    const { store, backend } = await opened(flight(['a', 'b']));
-    const write = store.tick(store.flight.loadingJobs[0], { ticked: true, scu: 999, price: 5 });
-    await backend.answer(400, { detail: 'too much' });
-    assert.deepEqual(await write, { ok: false, reason: 'refused', message: 'too much' });
+test('a write the server stored counts although it answered with an error', async () => {
+    const before = flight(['a', 'b']);
+    for (const status of [500, 503, 504]) {
+        const { store, backend, heard } = await opened(before);
+        const write = store.move(before, 1);
+        await backend.answer(status, { detail: 'broken' });
+        await backend.answer(200, later(before, { step: 1 }));
+        assert.deepEqual(await write, { ok: true });
+        assert.equal(store.flight.step, 1);
+        assert.equal(heard.at(-1).foreign, false);
+    }
+});
+
+test('a change of the route the server stored counts although it answered with an error', async () => {
+    const marks = [
+        { terminalId: 'a', commodityId: 'gold', side: 'PURCHASE', remainingScu: 3 },
+        { terminalId: 'b', commodityId: 'gold', side: 'SALE', remainingScu: 0 },
+    ];
+    const before = flight(['a', 'b'], {
+        undoSteps: 2,
+        redoSteps: 1,
+        shipStates: [{ aboard: [], valuesChanged: true }],
+    });
+    for (const [send, stored] of [
+        [
+            (store) => store.mark(before, marks),
+            { route: { ...before.route, marks: marks.toReversed() } },
+        ],
+        [
+            (store) => store.takeShips(before),
+            { shipStates: [{ aboard: [], valuesChanged: false }] },
+        ],
+        [(store) => store.walk(before, 'undo'), { undoSteps: 1, redoSteps: 2 }],
+        [(store) => store.walk(before, 'redo'), { undoSteps: 3, redoSteps: 0 }],
+    ]) {
+        for (const [shown, ok] of [
+            [later(before, { ...stored, routeCounter: 1 }), true],
+            [before, false],
+        ]) {
+            const { store, backend } = await opened(before);
+            const write = send(store);
+            await backend.answer(500, { detail: 'broken' });
+            await backend.answer(200, shown);
+            assert.equal((await write).ok, ok);
+        }
+    }
+});
+
+test('a write the server did not store after an error is refused', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const write = store.move(before, 1);
+    await backend.answer(500, { detail: 'broken' });
+    await backend.answer(200, before);
+    assert.deepEqual(await write, { ok: false, reason: 'refused', message: 'broken' });
+});
+
+test('a write that takes too long ends, and its late answer is read', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, timers, giveUp } = await opened(before);
+    const late = store.move(before, 1);
+    const next = store.move(before, 1);
+    await settle();
     assert.equal(backend.sent.length, 1);
+
+    await giveUp();
+    assert.deepEqual(backend.calls(), [`POST ${FLIGHT}/flight-1/position`, `GET ${FLIGHT}`]);
+    const moved = later(before, { step: 1 });
+    await backend.answer(200, moved);
+    assert.equal(backend.sent.length, 2, 'the answer given up is the one still open');
+    await backend.answer(200, before);
+    assert.deepEqual(await late, { ok: false, reason: 'offline', message: null });
+
+    await backend.answer(200, moved);
+    assert.equal((await next).ok, true);
+    await backend.answer(200, moved);
+    assert.equal(store.flight.step, 1);
+    assert.equal(timers.size, 0);
+});
+
+test('a refused value names the reason of the server and shows the flight as it is', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const write = store.tick(before, before.loadingJobs[0], { ticked: true, scu: 999, price: 5 });
+    await backend.answer(400, { detail: 'too much' });
+    await backend.answer(200, later(before, { step: 1 }));
+    assert.deepEqual(await write, { ok: false, reason: 'refused', message: 'too much' });
+    assert.equal(store.flight.step, 1);
+});
+
+test('a write is about the flight the member saw, whatever the page holds by now', async () => {
+    const before = flight(['a', 'b'], { routeCounter: 4 });
+    const other = { ...later(before, { routeCounter: 9 }), id: 'flight-2' };
+    const [buy] = before.loadingJobs;
+    for (const [send, call, payload] of [
+        [(store) => store.move(before, 1), 'POST /flight-1/position', { fromStep: 0, toStep: 1 }],
+        [
+            (store) => store.tick(before, buy, { ticked: false }),
+            'PUT /flight-1/loading-jobs/buy',
+            { ticked: false, version: 0 },
+        ],
+        [(store) => store.walk(before, 'undo'), 'POST /flight-1/undo', { routeCounter: 4 }],
+        [(store) => store.end(before, 'finish'), 'POST /flight-1/finish', { routeCounter: 4 }],
+    ]) {
+        const { store, backend } = await opened(other);
+        const write = send(store);
+        await backend.answer(404, { detail: 'gone' });
+        await backend.answer(200, other);
+        assert.deepEqual(await write, { ok: false, reason: 'changed', message: 'gone' });
+        const [method, path] = call.split(' ');
+        assert.deepEqual(backend.sent[0], { call: `${method} ${FLIGHT}${path}`, payload });
+        assert.equal(store.flight.id, 'flight-2');
+    }
+});
+
+test('a flight starts for the one the member was asked about, also when only the flight tells it', async () => {
+    const before = flight(['a', 'b']);
+    const started = { ...flight(['c', 'd']), id: 'flight-2' };
+    const request = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
+    for (const [shown, outcome] of [
+        [started, { ok: true }],
+        [before, { ok: false, reason: 'refused', message: 'broken' }],
+    ]) {
+        const { store, backend } = await opened(before);
+        const write = store.start(request, 'flight-1');
+        await backend.answer(504, { detail: 'broken' });
+        await backend.answer(200, shown);
+        assert.deepEqual(await write, outcome);
+        assert.deepEqual(backend.sent[0], {
+            call: `POST ${FLIGHT}`,
+            payload: { ...request, replacesFlightId: 'flight-1' },
+        });
+    }
 });
 
 test('an end nobody confirmed counts once the flight is gone', async () => {
     const { store, backend, heard } = await opened(flight(['a', 'b'], { routeCounter: 4 }));
-    const write = store.end('abandon');
+    const write = store.end(store.flight, 'abandon');
     await backend.answer(0);
     assert.deepEqual(backend.sent[0], {
         call: `POST ${FLIGHT}/flight-1/abandon`,
@@ -270,7 +419,7 @@ test('an end nobody confirmed counts once the flight is gone', async () => {
 
 test('a write to a flight that ended elsewhere says so', async () => {
     const { store, backend } = await opened(flight(['a', 'b']));
-    const write = store.writeRoute('POST', 'undo');
+    const write = store.walk(store.flight, 'undo');
     await backend.answer(404, { detail: 'gone' });
     await backend.answer(204);
     assert.deepEqual(await write, { ok: false, reason: 'ended', message: 'gone' });

@@ -47,7 +47,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @returns {KrtHtml} undo with its count, redo, the new plan and what ends the undo
  */
 function workBar({ flight: { undoSteps = 0, redoSteps = 0 }, editing }) {
-    const locked = editing.pending !== null;
+    const locked = editing.busy;
     return krtHtml`<div class="route-bar" role="group" aria-label="${routeText('edit')}">${editButton(
         'undo',
         routeText('flight.adjust.undo', undoSteps),
@@ -119,7 +119,7 @@ function storeBar({ stored, editing }) {
     )}</p><div class="route-actions" role="group" aria-labelledby="flight-store" aria-describedby="flight-store-hint">${ways.map(
         ({ way, key }) =>
             krtHtml`<button type="button" class="btn btn-ghost" data-flight-store="${way}"${
-                editing.pending || running ? krtHtml` disabled` : ''
+                editing.busy || running ? krtHtml` disabled` : ''
             }>${routeText(key)}</button>`,
     )}</div>${
         running
@@ -137,7 +137,7 @@ function storeBar({ stored, editing }) {
  */
 export function adjustStep(scene, news) {
     const editing = flightMarkup(scene);
-    return krtHtml`<section class="flight-adjust" aria-labelledby="flight-adjust"><h3 class="section-title" id="flight-adjust" tabindex="-1">${routeText(
+    return krtHtml`<section class="flight-adjust" id="flight-route" aria-labelledby="flight-adjust"><h3 class="section-title" id="flight-adjust" tabindex="-1">${routeText(
         'flight.adjust',
     )}</h3>${editing.bar}${news}${editing.pins}${stopIndex(
         scene.flight.route ?? {},

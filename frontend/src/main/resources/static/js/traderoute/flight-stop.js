@@ -41,7 +41,7 @@ const SIDES = ['PURCHASE', 'SALE'];
 function lastNote({ flight, choices }) {
     const { routeStops } = choices.limits;
     const barrier = appendBarrier(flight, routeStops);
-    return krtHtml`<p class="flight-last" data-flight-last>${routeText(
+    return krtHtml`<p class="flight-last" id="flight-last" data-flight-last>${routeText(
         barrier ? `flight.last.${barrier}` : 'flight.last',
         routeStops,
     )}</p>`;
@@ -60,7 +60,7 @@ export function stopStep(scene) {
     const here = flight.route?.stops?.[stop] ?? {};
     const jobs = jobsAt(flight, stop, ship);
     const marks = rights.fly ? markRows(flight.route ?? {}, stop, SIDES, controlsOf(scene)) : [];
-    return krtHtml`<section class="card flight-step" aria-labelledby="flight-step">
+    return krtHtml`<section class="card flight-step" id="flight-stop" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position', stop + 1, stops)}</p>
         <h3 class="flight-step__name" id="flight-step" tabindex="-1">${here.terminalName}</h3>
         <p class="text-muted">${placeOfStop(here)}</p>
@@ -69,10 +69,10 @@ export function stopStep(scene) {
         <h4 class="section-title">${routeText('flight.jobs')}</h4>
         ${
             jobs.length > 0
-                ? krtHtml`<ul class="flight-jobs">${jobs.map((job) => jobRow(job, scene))}</ul>`
+                ? krtHtml`<ul class="flight-jobs" id="flight-jobs">${jobs.map((job) => jobRow(job, scene))}</ul>`
                 : krtHtml`<p class="text-muted">${routeText('stop.empty')}</p>`
         }
-        ${marks.length > 0 ? krtHtml`<ul class="flight-jobs">${marks}</ul>` : ''}
+        ${marks.length > 0 ? krtHtml`<ul class="flight-jobs" id="flight-marks">${marks}</ul>` : ''}
         ${stopTime(here)}
     </section>${last && rights.fly ? lastNote(scene) : ''}`;
 }

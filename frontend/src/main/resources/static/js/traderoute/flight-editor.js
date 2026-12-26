@@ -22,32 +22,21 @@
  * the flight changed meanwhile (REQ-TRADE-141, REQ-TRADE-145, REQ-TRADE-146).
  */
 
-import { endAhead, placeOf } from '/js/traderoute/flight-state.js';
+import { basisOf } from '/js/traderoute/flight-request.js';
+import { SeenRoute } from '/js/traderoute/flight-seen-route.js';
 import { stepText } from '/js/traderoute/route-edit-controls.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
-import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
-import {
-    accepting,
-    editStops,
-    inserted,
-    moved,
-    pinSwitched,
-    releasing,
-    without,
-} from '/js/traderoute/route-stops.js';
-import { draftOf, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
 import { refusalText } from '/js/traderoute/route-status.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { refusedText, routeText } from '/js/traderoute/route-text.js';
 
+/** @import { Intent } from '/js/traderoute/flight-intents.js' */
 /** @import { FlightNews } from '/js/traderoute/flight-news.js' */
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { FlightOutcome, FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { DialogEditor } from '/js/traderoute/route-edit-dialogs.js' */
-/** @import { EditAsk, EditBody } from '/js/traderoute/route-editor.js' */
 /** @import { JobPorts, JobRefusal, RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
-/** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 
 /** The problem code of an edit whose flight changed meanwhile. */
 const FLIGHT_CHANGED = 'TRADE_ROUTE_FLIGHT_CHANGED';
@@ -63,8 +52,8 @@ const CONFLICT = 409;
  *
  * @typedef {object} FlightEdit
  * @property {string} what the text of the step
- * @property {Flight} before the flight it was asked on
- * @property {() => unknown} again asks for it once more on the flight as it is then
+ * @property {Flight} before the flight as the member saw it
+ * @property {(flight: Flight) => unknown} again asks for the same on another state of the flight
  */
 
 /**
@@ -85,11 +74,7 @@ const CONFLICT = 409;
  * @property {(text: string) => void} failed hears why an edit changed nothing
  */
 
-/**
- * Edits the route of a flight.
- *
- * @implements {DialogEditor}
- */
+/** Edits the route of a flight, one edit at a time. */
 export class FlightEditor {
     /**
      * @param {FlightStore} store holds the flight
@@ -102,8 +87,12 @@ export class FlightEditor {
         this.ports = ports;
         /** The edit whose job runs. */
         this.pending = /** @type {FlightEdit | null} */ (null);
+        /** Whether a write of the route is under way. */
+        this.writing = false;
         /** The edit that was not applied because the flight changed. */
         this.refused = /** @type {FlightEdit | null} */ (null);
+        /** Whether the view of the flight is gone. */
+        this.left = false;
         const { fetch, later, cancel } = ports;
         this.jobs = new RouteJobs({
             fetch,
@@ -117,118 +106,67 @@ export class FlightEditor {
         });
     }
 
-    /** @returns {Flight} the flight as it shows */
-    flight() {
-        return this.store.flight ?? {};
-    }
-
-    /** @returns {ApiDto<'TradeRoute'>} its route */
-    route() {
-        return this.flight().route ?? {};
-    }
-
-    /** @returns {ApiDto<'TradeRoute'>[]} the plans that tell where a sold commodity was bought */
-    earlier() {
-        return [this.route()];
-    }
-
-    /** @returns {RouteDraft} the request the flight was planned for */
-    planned() {
-        const { request } = this.flight();
-        return request ? draftOf(request) : freshDraft();
-    }
-
-    /** @returns {RouteDraft} the request for what follows, without an end the convoy has reached */
-    request() {
-        return { ...this.planned(), endTerminalId: endAhead(this.flight()) };
-    }
-
-    /** @returns {ApiDto<'RouteJobShip'>[]} its ships */
-    ships() {
-        return this.flight().ships ?? [];
-    }
-
-    /** @returns {number} the first stop whose cargo can still change */
-    openStop() {
-        return placeOf(this.flight()).target;
-    }
-
-    /**
-     * Names the terminal of a stop.
-     *
-     * @param {number} stop its position
-     * @returns {string} the name
-     */
-    nameOf(stop) {
-        return this.route().stops?.[stop]?.terminalName ?? '';
-    }
-
-    /** @returns {{ edit: EditBody }} the flight as a base */
-    basis() {
-        const { id, routeCounter } = this.flight();
-        return { edit: { base: { flightId: id, routeCounter }, request: this.changed() } };
+    /** @returns {boolean} whether something changes the route already, which every other edit waits for */
+    get busy() {
+        return this.pending !== null || this.writing;
     }
 
     /**
      * Does what an edit button asks for.
      *
+     * @param {Flight} flight the flight as the member saw it
      * @param {string} action the action
      * @param {{ stop?: string, commodity?: string, side?: string }} [about] the trade of an action that
      *     is about one
      */
-    act(action, { stop, commodity = '', side } = {}) {
-        /** @type {TradeAtStop} */
-        const trade = {
-            stop: Number(stop),
-            commodityId: commodity,
-            side: side === 'SALE' ? 'SALE' : 'PURCHASE',
-        };
-        const { dialogs } = this.ports;
-        /** @type {Record<string, () => unknown>} */
-        const actions = {
-            replan: () => this.ask({ what: 'replanned' }),
-            check: () => this.ask({ what: 'checked' }),
-            optimise: () => this.ask({ kind: 'optimise', what: 'optimised' }),
-            undo: () => this.walk('undo'),
-            redo: () => this.walk('redo'),
-            pin: () => this.pin(trade.stop),
-            up: () => this.move(trade.stop, -1),
-            down: () => this.move(trade.stop, 1),
-            remove: () => this.remove(trade.stop),
-            insert: () => dialogs.insertStop(this, trade.stop),
-            ships: () => this.takeShips(),
-            mark: () => dialogs.markTrade(this, trade),
-            alternatives: () => dialogs.otherWay(this, trade),
-            unmark: () => this.write(withoutMark(this.route(), trade)),
-        };
-        actions[action]?.();
+    act(flight, action, about) {
+        new SeenRoute(this, flight).act(action, about);
     }
 
     /**
-     * Marks what a terminal has no more of or does not want any more. The plan stays until the member
-     * asks for another one.
+     * Runs a write of the route and locks the controls meanwhile.
      *
-     * @param {TradeAtStop} trade the trade
-     * @param {number} remainingScu how much is left for all ships together
-     * @returns {Promise<boolean>} whether the mark counts
+     * @param {() => Promise<FlightOutcome>} send sends it
+     * @returns {Promise<FlightOutcome | null>} how it ended, null when something else changes the route
      */
-    mark(trade, remainingScu) {
-        return this.write(withMark(this.route(), trade, remainingScu));
+    async write(send) {
+        if (this.busy) return null;
+        this.writing = true;
+        this.ports.draw();
+        try {
+            return await send();
+        } finally {
+            this.writing = false;
+        }
     }
 
     /**
      * Writes the marks of the flight.
      *
-     * @param {ApiDto<'RouteMark'>[]} marks every mark
-     * @returns {Promise<boolean>} whether they count
+     * @param {Intent} intent what changes about them
+     * @param {Flight} flight the flight as the member saw it
+     * @returns {Promise<Flight | null>} the marked flight, or null when the marks stay
      */
-    async write(marks) {
-        return this.ports.settled(await this.store.writeRoute('PUT', 'marks', { marks }));
+    async mark(intent, flight) {
+        const { marks } = this.possible(intent, flight) ?? {};
+        if (!marks) return null;
+        const outcome = await this.write(() => this.store.mark(flight, marks));
+        if (outcome?.reason === 'changed') {
+            this.refused = this.editOf(intent, flight, (now) => this.mark(intent, now));
+            this.ports.draw();
+            return null;
+        }
+        return outcome && this.ports.settled(outcome) ? this.store.flight : null;
     }
 
-    /** Takes over what the ships can do today, which plans the rest anew (REQ-TRADE-133). */
-    async takeShips() {
-        const outcome = await this.store.writeRoute('POST', 'ships');
+    /**
+     * Takes over what the ships can do today, which plans the rest anew (REQ-TRADE-133).
+     *
+     * @param {Flight} flight the flight as the member saw it
+     */
+    async takeShips(flight) {
+        const outcome = await this.write(() => this.store.takeShips(flight));
+        if (!outcome) return;
         this.tell(outcome.body, routeText('flight.ships.taken'), outcome.body?.change);
         this.ports.settled(outcome);
     }
@@ -238,100 +176,56 @@ export class FlightEditor {
      * (REQ-TRADE-147).
      *
      * @param {'undo' | 'redo'} way which one
+     * @param {Flight} flight the flight as the member saw it
      */
-    async walk(way) {
-        this.ports.settled(await this.store.writeRoute('POST', way));
+    async walk(way, flight) {
+        const outcome = await this.write(() => this.store.walk(flight, way));
+        if (outcome) this.ports.settled(outcome);
     }
 
     /**
-     * Fixes a stop or frees it, which leaves the cargo as it is.
+     * Asks for an edit on a state of the flight and says so where it is not possible there.
      *
-     * @param {number} index its position
+     * @param {Intent} intent the edit
+     * @param {Flight} flight the state
+     * @returns {ReturnType<Intent['on']>} what to ask for, or null
      */
-    pin(index) {
-        const stops = pinSwitched(editStops(this.route()), index);
-        const what = stops[index].pinned ? 'pinned' : 'freed';
-        return this.ask({ stops, mode: 'KEEP', what, about: this.nameOf(index) });
+    possible(intent, flight) {
+        const ask = intent.on(flight);
+        if (!ask) this.ports.failed(routeText('flight.conflict.gone', stepText(intent)));
+        return ask;
     }
 
     /**
-     * Moves a stop and keeps what still works of the cargo.
+     * Describes an edit.
      *
-     * @param {number} index its position
-     * @param {-1 | 1} by the direction
+     * @param {Intent} intent the edit
+     * @param {Flight} before the flight as the member saw it
+     * @param {FlightEdit['again']} again asks for the same on another state of the flight
+     * @returns {FlightEdit} the edit
      */
-    move(index, by) {
-        const stops = moved(editStops(this.route()), index, by);
-        if (!stops) return;
-        void this.ask({ stops, mode: 'KEEP', what: 'moved', about: this.nameOf(index) });
+    editOf(intent, before, again) {
+        return { what: stepText(intent), before, again };
     }
 
     /**
-     * Takes a stop off and plans the rest anew.
+     * Runs an edit of the flight. While something changes the route already, no other starts.
      *
-     * @param {number} index its position
-     */
-    remove(index) {
-        const stops = editStops(this.route());
-        return this.ask({
-            request: this.changed((request) => releasing(request, stops[index].terminalId)),
-            stops: without(stops, index),
-            what: 'removed',
-            about: this.nameOf(index),
-        });
-    }
-
-    /**
-     * Changes what the flight asks for.
-     *
-     * @param {(request: RouteDraft) => RouteDraft} [change] the change
-     * @returns {RouteDraft | undefined} the request, or nothing when it stays the same
-     */
-    changed(change = (request) => request) {
-        const request = change(this.request());
-        return sameDraft(request, this.planned()) ? undefined : request;
-    }
-
-    /**
-     * Adds a stop and plans the rest anew.
-     *
-     * @param {number} position where it goes
-     * @param {{ id: string, name: string }} terminal its terminal
-     * @param {'inserted' | 'appended'} what whether it follows the last stop
-     * @param {boolean} hold whether the earlier cargo stays
-     * @returns {Promise<boolean>} settles once the edit ended: whether it was applied
-     */
-    insert(position, { id, name }, what, hold) {
-        return this.ask({
-            request: this.changed((request) => accepting(request, id)),
-            stops: inserted(editStops(this.route()), position, id),
-            mode: hold ? 'HOLD' : 'REPLAN',
-            what,
-            about: name,
-        });
-    }
-
-    /**
-     * Runs an edit of the flight. While one runs, no other starts.
-     *
-     * @param {EditAsk} ask the edit
-     * @param {() => unknown} [again] asks for it once more, the same way when left out
+     * @param {Intent} intent the edit
+     * @param {Flight} flight the flight as the member saw it
      * @returns {Promise<boolean>} settles once it ended: whether it was applied
      */
-    ask(ask, again = () => this.ask(ask)) {
-        if (this.pending || !this.store.flight) return Promise.resolve(false);
-        const { kind = 'replan', mode = 'REPLAN', taken = [], request, stops, marks } = ask;
-        const { edit: basis } = this.basis();
-        const edit = { ...basis, request: request ?? basis.request, stops, marks };
+    run(intent, flight) {
+        const ask = this.busy ? null : this.possible(intent, flight);
+        if (!ask) return Promise.resolve(false);
+        const { kind = 'replan', mode = 'REPLAN', taken = [], request, stops } = ask;
+        const basis = basisOf(flight);
+        const edit = { ...basis, request: request ?? basis.request, stops };
         /** @type {PromiseWithResolvers<boolean>} */
         const ended = Promise.withResolvers();
         this.done = ended.resolve;
         this.refused = null;
-        this.pending = {
-            what: stepText(ask),
-            before: this.flight(),
-            again,
-        };
+        this.pending = this.editOf(intent, flight, (now) => this.run(intent, now));
         this.store.awaited = true;
         this.ports.draw();
         void this.jobs.start(kind, kind === 'replan' ? { edit, mode, taken } : { edit });
@@ -362,7 +256,7 @@ export class FlightEditor {
         const { refusal } = result ?? {};
         if (refusal === FLIGHT_CHANGED) return this.conflict();
         const [route] = result?.routes ?? [];
-        if (!route) return this.fail(routeText(refusal ? `refused.${refusal}` : 'status.ABORTED'));
+        if (!route) return this.fail(refusal ? refusedText(refusal) : routeText('status.ABORTED'));
         return this.close(({ what }) => {
             this.tell(this.store.flight, what, route.change);
             return true;
@@ -381,10 +275,14 @@ export class FlightEditor {
         return this.fail(refusalText(refusal, this.choices.limits.shortSearchStops));
     }
 
-    /** Keeps the edit that was not applied, so the member can run it again or drop it. */
+    /**
+     * Keeps the edit that was not applied, so the member can run it again or drop it. Without the view
+     * of the flight it only says so.
+     */
     conflict() {
         return this.close((edit) => {
-            this.refused = edit;
+            if (this.left) this.ports.failed(routeText('flight.conflict.edit', edit.what));
+            else this.refused = edit;
             return false;
         });
     }
@@ -412,11 +310,15 @@ export class FlightEditor {
         this.ports.news.tell(flight && change ? { flight, what, change } : null);
     }
 
-    /** Runs the edit that was not applied on the flight as it is. */
-    again() {
+    /**
+     * Runs the edit that was not applied on the flight as the member sees it now.
+     *
+     * @param {Flight} flight the flight
+     */
+    again(flight) {
         const { refused } = this;
         this.drop();
-        void refused?.again();
+        void refused?.again(flight);
     }
 
     /** Drops the edit that was not applied. */
@@ -425,8 +327,11 @@ export class FlightEditor {
         this.ports.draw();
     }
 
-    /** Stops following the running edit, whose result the server applies all the same. */
+    /**
+     * Hears that the view is gone. The server applies the running edit all the same, so its end is still
+     * awaited: only then does another change of the route count as one of another device.
+     */
     leave() {
-        this.jobs.leave();
+        this.left = true;
     }
 }

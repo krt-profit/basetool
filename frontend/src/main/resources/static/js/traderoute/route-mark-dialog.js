@@ -302,16 +302,14 @@ export class MarkDialog {
      */
     apply(taken) {
         krtModal.close(OTHER_WAY);
-        this.editor.ask({
-            mode: 'ADD',
-            taken: taken.map(({ commodityId = '', buyStop = 0, sellStop = 0, scu = 0 }) => ({
+        this.editor.addTrades(
+            taken.map(({ commodityId = '', buyStop = 0, sellStop = 0, scu = 0 }) => ({
                 commodityId,
                 buyStop,
                 sellStop,
                 scu,
             })),
-            what: 'taken',
-            about: taken.map(({ commodityName }) => commodityName).join(', '),
-        });
+            taken.map(({ commodityName }) => commodityName).join(', '),
+        );
     }
 }

@@ -50,7 +50,7 @@ function valuesForm({ job, scu, price }) {
         krtHtml`<div class="form-group"><label for="flight-value-${name}">${routeText(
             `flight.values.${name}`,
         )}</label><input type="text" data-number-input inputmode="${mode}" id="flight-value-${name}" name="${name}" data-flight-value="${name}" min="${least}" step="${step}" value="${value}" required></div>`;
-    return krtHtml`<form class="flight-values" data-flight-values="${job.id}">${field(
+    return krtHtml`<form class="flight-values" id="flight-values" data-flight-values="${job.id}">${field(
         'scu',
         scu,
         '0',
@@ -65,19 +65,19 @@ function valuesForm({ job, scu, price }) {
  * Renders the buttons of a loading job.
  *
  * @param {LoadingJob} job the job
+ * @param {string} goods what the job loads
  * @param {FlightScene} scene the flight, which the member flies
  * @returns {KrtHtml} the traded values, and the mark of a job that is open and not marked
  */
-function jobButtons(job, scene) {
+function jobButtons(job, goods, scene) {
     const { desk } = scene;
     const route = scene.flight.route ?? {};
     const { id = '', stop = 0, commodityId = '' } = job;
     /** @type {TradeAtStop} */
     const trade = { stop, commodityId, side: job.side === 'SALE' ? 'SALE' : 'PURCHASE' };
     const marked = isMarked(route, trade);
-    return krtHtml`<div class="flight-job__acts"><button type="button" class="btn btn-ghost" data-flight-act="values" data-flight-about="${id}" aria-expanded="${desk.form?.job.id === id}">${routeText(
-        'flight.values',
-    )}</button>${isTicked(job) || marked ? '' : markButton(route, trade, controlsOf(scene))}</div>`;
+    const text = routeText('flight.values');
+    return krtHtml`<div class="flight-job__acts"><button type="button" class="btn btn-ghost" data-flight-act="values" data-flight-about="${id}" aria-expanded="${desk.form?.job.id === id}" aria-label="${text}: ${goods}">${text}</button>${isTicked(job) || marked ? '' : markButton(route, trade, controlsOf(scene))}</div>`;
 }
 
 /**
@@ -92,13 +92,24 @@ export function jobRow(job, scene) {
     const { flight, choices, rights, desk } = scene;
     const convoy = (flight.ships ?? []).length > 1 && scene.ship === null;
     const form = desk.form?.job.id === id ? desk.form : null;
-    return krtHtml`<li class="flight-job" data-side="${side}" data-flight-job="${id}"><div class="flight-job__line"><label class="flight-job__tick"><input type="checkbox" class="flight-job__box" data-flight-tick="${id}"${
+    const ofShip = convoy ? shipLabel(routeOf(scene), ship) : '';
+    const goods = [`${routeText(`side.${side}`)} ${commodityName}`, ofShip]
+        .filter(Boolean)
+        .join(', ');
+    const saving = desk.pending.has(id);
+    return krtHtml`<li class="flight-job" id="flight-job-${id}" data-side="${side}" data-flight-job="${id}"${
+        saving ? krtHtml` aria-busy="true"` : ''
+    }><div class="flight-job__line"><label class="flight-job__tick"><input type="checkbox" class="flight-job__box" data-flight-tick="${id}"${
         (desk.pending.get(id) ?? isTicked(job)) ? krtHtml` checked` : ''
     }${rights.fly ? '' : krtHtml` disabled`}><span class="flight-job__what"><span><span class="route-cargo__side">${routeText(
         `side.${side}`,
     )}</span> <strong>${commodityName}</strong> ${commodityMarkers(choices.commodity(commodityId))}${
-        convoy ? krtHtml` <span class="text-muted">${shipLabel(routeOf(scene), ship)}</span>` : ''
-    }</span><span class="flight-job__sum">${amounts(job)}</span></span></label>${
-        rights.fly ? jobButtons(job, scene) : ''
+        ofShip ? krtHtml` <span class="text-muted">${ofShip}</span>` : ''
+    }</span><span class="flight-job__sum">${
+        saving
+            ? krtHtml`<span class="flight-job__saving">${routeText('flight.job.saving')}</span> `
+            : ''
+    }${amounts(job)}</span></span></label>${
+        rights.fly ? jobButtons(job, goods, scene) : ''
     }</div>${form && rights.fly ? valuesForm(form) : ''}</li>`;
 }

@@ -65,6 +65,14 @@ function storedFrom({ sourceKind, savedRouteId, unitRouteId }) {
     return null;
 }
 
+/**
+ * Names the route of a flight for a request.
+ *
+ * @param {Flight} flight the flight
+ * @returns {FlownRoute} its id with the counter of the route
+ */
+const flown = ({ id = '', routeCounter = 0 }) => ({ flightId: id, routeCounter });
+
 /** The text of saving the route as an own one, by the source of the flight. */
 const SAVE_KEYS = /** @type {Record<string, string>} */ ({
     SAVED: 'flight.store.new',
@@ -89,20 +97,13 @@ export class FlightWriteBack {
         this.storing = false;
     }
 
-    /** @returns {Flight} the flight */
-    flight() {
-        return this.store.flight ?? {};
-    }
-
-    /** @returns {FlownRoute} the route as the page shows it */
-    flown() {
-        const { id = '', routeCounter = 0 } = this.flight();
-        return { flightId: id, routeCounter };
-    }
-
-    /** Reads the source with the member's right on it. */
-    async find() {
-        const from = storedFrom(this.flight());
+    /**
+     * Reads the source with the member's right on it.
+     *
+     * @param {Flight} flight the flight
+     */
+    async find(flight) {
+        const from = storedFrom(flight);
         if (!from) return;
         try {
             /** @type {StoredSource[]} */
@@ -115,41 +116,67 @@ export class FlightWriteBack {
     }
 
     /**
+     * Names the source of a flight.
+     *
+     * @param {Flight} flight the flight
+     * @returns {StoredSource | null} the source as it was last read, null when it is gone, unknown or the
+     *     one of another flight
+     */
+    sourceOf(flight) {
+        return this.source?.id === storedFrom(flight)?.id ? this.source : null;
+    }
+
+    /**
      * Names the ways the member's right allows.
      *
+     * @param {Flight} flight the flight
      * @returns {StoreWay[]} the ways, the source first
      */
-    ways() {
-        const { sourceKind = '' } = this.flight();
+    ways(flight) {
+        const { sourceKind } = flight;
+        const source = this.sourceOf(flight);
         const unit = sourceKind === 'UNIT';
         /** @type {StoreWay[]} */
-        const ways = [{ way: 'save', key: SAVE_KEYS[sourceKind] ?? 'action.save' }];
+        const ways = [{ way: 'save', key: SAVE_KEYS[sourceKind ?? ''] ?? 'action.save' }];
         if (unit) ways.unshift({ way: 'unit', key: 'action.unitNew' });
-        if (this.source && (!unit || this.source.manageable === true)) {
+        if (source && (!unit || source.manageable === true)) {
             ways.unshift({ way: 'update', key: unit ? 'action.updateUnit' : 'action.update' });
         }
         return ways;
     }
 
     /**
-     * Stores the route as it is now.
+     * Stores the route. A dialog keeps to the state the member saw, until it was refused and showed why.
      *
+     * @param {Flight} flight the flight as the member saw it
      * @param {string} way the way
      */
-    act(way) {
+    act(flight, way) {
+        let seen = flight;
         /** @type {LiveRoute} */
-        const live = { current: () => this.flown(), refresh: () => this.store.read() };
-        const title = this.source?.name ?? this.flight().route?.title ?? '';
+        const live = {
+            current: () => flown(seen),
+            refresh: async () => {
+                await this.store.read();
+                seen = this.store.flight ?? seen;
+            },
+        };
+        const source = this.sourceOf(flight);
+        const title = source?.name ?? flight.route?.title ?? '';
         if (way === 'save') this.ports.save(live, title);
-        if (way === 'unit') this.ports.toUnit(live, title, this.source?.unit?.id ?? null);
-        if (way === 'update') return this.update();
+        if (way === 'unit') this.ports.toUnit(live, title, source?.unit?.id ?? null);
+        if (way === 'update') return this.update(flight);
         return undefined;
     }
 
-    /** Replaces the content of the source once the member confirms it. */
-    async update() {
-        const from = storedFrom(this.flight());
-        const { source } = this;
+    /**
+     * Replaces the content of the source once the member confirms it.
+     *
+     * @param {Flight} flight the flight as the member saw it
+     */
+    async update(flight) {
+        const from = storedFrom(flight);
+        const source = this.sourceOf(flight);
         if (!from || !source) return;
         const sure = await showKrtConfirm(
             routeText('flight.store.title'),
@@ -161,13 +188,13 @@ export class FlightWriteBack {
         this.draw();
         await writeBack(
             storedRouteUrl(from.kind, from),
-            { source: this.flown(), contentVersion: source.contentVersion },
+            { source: flown(flight), contentVersion: source.contentVersion },
             {
                 fetch: this.ports.fetch,
                 onStored: (route) => {
                     this.source = route;
                 },
-                onConflict: (conflict) => this.settle(conflict),
+                onConflict: (conflict) => void this.settle(conflict),
             },
         );
         this.storing = false;
@@ -179,11 +206,11 @@ export class FlightWriteBack {
      *
      * @param {Conflict} conflict what the update met
      */
-    settle(conflict) {
+    async settle(conflict) {
         showFrontendErrorToast(
             routeText(conflict === 'deleted' ? 'conflict.deleted' : 'flight.store.changed'),
         );
-        void this.store.read();
-        void this.find();
+        await this.store.read();
+        if (this.store.flight) await this.find(this.store.flight);
     }
 }

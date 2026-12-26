@@ -231,8 +231,8 @@ export function unsoldOf(flight) {
  * @property {FlightRights} rights what the member may do
  * @property {{ pending: ReadonlyMap<string, boolean>, form: ValuesForm | null }} desk the jobs whose
  *     tick is under way, with the state the member wants, and the open form
- * @property {{ pending: FlightEdit | null, refused: FlightEdit | null }} editing the edit that runs and
- *     the one that was not applied
+ * @property {{ busy: boolean, pending: FlightEdit | null, refused: FlightEdit | null }} editing whether
+ *     something changes the route already, the edit that runs and the one that was not applied
  * @property {number | null} ship the ship whose share shows, null for the whole convoy
  * @property {boolean} adjusting whether the timeline shows in the place of the step
  * @property {{ ways: StoreWay[], running: boolean }} [stored] the ways to store its route and whether that

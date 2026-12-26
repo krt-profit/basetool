@@ -27,6 +27,41 @@ export const FLIGHT = '/api/proxy/trade-routes/flight';
 /** The member's live-sync room. */
 const TOPIC = 'traderoutes:member';
 
+/** How long the buttons that move the convoy rest after a step, in milliseconds. */
+const REST = 500;
+
+/** Runs the timers of a page that wait for some milliseconds. */
+async function elapse({ did }, wanted) {
+    did.timers.forEach((timer, index) => {
+        if (timer?.delay !== wanted) return;
+        delete did.timers[index];
+        timer.run();
+    });
+    await settle();
+}
+
+/**
+ * Holds the pointer down on an element.
+ *
+ * @returns {{ release: () => Promise<void> }} lifts it, which clicks the element
+ */
+function hold({ did }, element) {
+    const hear = (type) => {
+        for (const run of did.heard[type] ?? []) {
+            run({ type, isPrimary: true, button: 0, target: element });
+        }
+    };
+    hear('pointerdown');
+    return {
+        release: async (click = () => element.click()) => {
+            hear('pointerup');
+            click();
+            hear('click');
+            await elapse({ did }, 0);
+        },
+    };
+}
+
 /**
  * Opens the planner on a running flight.
  *
@@ -63,6 +98,12 @@ export async function openFlight(state, answers = {}, page = {}) {
         held,
         settle,
         view,
+        elapse: (wanted) => elapse(opened, wanted),
+        hold: (selector) => hold(opened, view().querySelector(selector)),
+        press: async (selector) => {
+            await elapse(opened, REST);
+            await opened.press(selector);
+        },
         text: () => view().textContent.replace(/\s+/g, ' '),
         signal: async () => {
             opened.did.topics[TOPIC].onChanged(['flight']);

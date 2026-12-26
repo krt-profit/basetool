@@ -30,9 +30,17 @@ const FLIGHT = '/api/proxy/trade-routes/flight';
 /** The HTTP status of a write to a flight that is over. */
 const NONE = 404;
 
-/** The statuses after which only the server knows whether a write counts: no answer, no flight, an
- * older state. */
-const UNSETTLED = [0, NONE, 409];
+/** The HTTP status of a write on an older state. */
+const CONFLICT = 409;
+
+/** The first HTTP status of a request the server refused, and the first one of a server that failed. */
+const [REFUSED, FAILED] = [400, 500];
+
+/**
+ * How long a request may take in milliseconds: longer than the frontend waits for the backend, so its
+ * own answer comes first.
+ */
+const ANSWER_WITHIN = 10_000;
 
 /** The refusals of the flight as it is, which share the HTTP status of an older state. */
 const REFUSALS = [
@@ -42,11 +50,27 @@ const REFUSALS = [
 ];
 
 /**
+ * Whether the server says for certain that a write does not count.
+ *
+ * @param {number} status the HTTP status, 0 without an answer
+ * @param {string | undefined} code the problem code
+ * @returns {boolean} false where only the flight itself tells: without an answer, after a failure of the
+ *     server, on an older state and for a flight that is over
+ */
+function isRefused(status, code) {
+    return (
+        REFUSALS.includes(code ?? '') ||
+        (status >= REFUSED && status < FAILED && status !== NONE && status !== CONFLICT)
+    );
+}
+
+/**
  * How a write ended.
  *
  * @typedef {object} FlightOutcome
  * @property {boolean} ok whether the flight is as the member wanted it
- * @property {'offline' | 'changed' | 'ended' | 'refused'} [reason] why it is not
+ * @property {'offline' | 'changed' | 'ended' | 'refused' | 'unknown'} [reason] why it is not, or that
+ *     nobody knows whether it is
  * @property {string | null} [message] the localized reason of the server
  * @property {any} [body] what the server answered
  */
@@ -58,6 +82,8 @@ const REFUSALS = [
  * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests; a read without a body says
  *     that the member flies nothing
  * @property {() => boolean} online whether the browser has a connection
+ * @property {(run: () => void, delay: number) => number} later runs something after a delay
+ * @property {(handle: number) => void} cancel takes that back
  */
 
 /**
@@ -99,6 +125,20 @@ function isAs(job, tick) {
 }
 
 /**
+ * Writes marks so that two lists of the same ones are equal.
+ *
+ * @param {ApiDto<'RouteMark'>[]} marks the marks
+ * @returns {string} what they are about and what is left, in one order
+ */
+const marksText = (marks) =>
+    marks
+        .map(({ terminalId, commodityId, side, remainingScu }) =>
+            [terminalId, commodityId, side, remainingScu].join(' '),
+        )
+        .toSorted()
+        .join();
+
+/**
  * Whether two states of the flight show the same.
  *
  * @param {Flight | null} one a state
@@ -110,6 +150,16 @@ function alike(one, other) {
         JSON.stringify(flight && { ...flight, change: null });
     return seen(one) === seen(other);
 }
+
+/**
+ * Tells whether a write to one flight counts, which no other flight can show.
+ *
+ * @param {string | undefined} id the flight the write was about
+ * @param {(flight: Flight, status: number) => boolean} as whether that flight is as the write wants it
+ * @returns {Reached} the check
+ */
+const reachedOn = (id, as) => (flight, status) =>
+    flight !== null && flight.id === id && as(flight, status);
 
 /** The flight of the member. */
 export class FlightStore {
@@ -189,15 +239,34 @@ export class FlightStore {
     /** @returns {Promise<Flight | null | undefined>} the flight, undefined when nobody answers */
     async ask() {
         try {
-            return await this.ports.fetch.getJson(FLIGHT);
+            return await this.within(this.ports.fetch.getJson(FLIGHT), undefined);
         } catch (_ignored) {
             return undefined;
         }
     }
 
     /**
-     * Sends a write after the ones before it. When nobody knows whether it counts, the flight is read
-     * and compared; nothing is sent twice and nothing is kept for later.
+     * Waits for an answer for a limited time.
+     *
+     * @template T
+     * @param {Promise<T>} answer the answer
+     * @param {T} late what stands for it once the time is up
+     * @returns {Promise<T>} the answer or its stand-in
+     */
+    async within(answer, late) {
+        /** @type {PromiseWithResolvers<T>} */
+        const { promise, resolve } = Promise.withResolvers();
+        const timer = this.ports.later(() => resolve(late), ANSWER_WITHIN);
+        try {
+            return await Promise.race([answer, promise]);
+        } finally {
+            this.ports.cancel(timer);
+        }
+    }
+
+    /**
+     * Sends a write after the ones before it. When it is not confirmed, the flight is read and compared;
+     * nothing is sent twice and nothing is kept for later.
      *
      * @param {'POST' | 'PUT'} method how
      * @param {string} path what of the flight, empty for the flight itself
@@ -216,28 +285,29 @@ export class FlightStore {
             /** @type {string | null} */
             let message = null;
             let refused = false;
-            const { ok, status, body } = await this.ports.fetch.write({
+            const answer = this.ports.fetch.write({
                 method,
                 url: `${FLIGHT}${path}`,
                 payload,
                 toast: false,
                 submitter: false,
-                onError: (_status, problem) => {
+                onError: (status, problem) => {
                     message = problem?.detail ?? null;
-                    refused = REFUSALS.includes(problem?.code);
+                    refused = isRefused(status, problem?.code);
                     return true;
                 },
                 onNetworkError: () => true,
             });
+            const late = { ok: false, status: 0, body: null };
+            const settled = await this.within(answer, late);
+            if (settled === late) void answer.then(() => this.read());
+            const { ok, status, body } = settled;
             this.overtaken = true;
             if (ok) {
                 this.take(flightOf(body), false);
                 return { ok, body };
             }
-            if (refused || !UNSETTLED.includes(status)) {
-                return { ok: false, reason: 'refused', message };
-            }
-            return this.settle(status, message, reached);
+            return this.settle(status, refused, message, reached);
         };
         const outcome = this.line.then(run);
         this.line = outcome.catch(() => {});
@@ -245,113 +315,169 @@ export class FlightStore {
     }
 
     /**
-     * Finds out what became of a write that was not confirmed.
+     * Shows the flight as it is after a write that was not confirmed, and finds out what became of it.
      *
      * @param {number} status the HTTP status, 0 without an answer
+     * @param {boolean} refused whether the server says that it does not count
      * @param {string | null} message the reason of the server
      * @param {Reached} reached whether a flight is as the write wants it
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    async settle(status, message, reached) {
+    async settle(status, refused, message, reached) {
         const flight = await this.ask();
-        if (flight === undefined) return { ok: false, reason: 'offline' };
-        this.take(flight, false);
-        if (reached(flight, status)) return { ok: true };
+        if (flight !== undefined) {
+            this.take(flight, false);
+            if (reached(flight, status)) return { ok: true };
+        }
+        if (refused) return { ok: false, reason: 'refused', message };
+        if (flight === undefined) return { ok: false, reason: 'unknown' };
         if (flight === null) return { ok: false, reason: 'ended', message };
-        return { ok: false, reason: status === 0 ? 'offline' : 'changed', message };
+        if (status === 0) return { ok: false, reason: 'offline', message };
+        return { ok: false, reason: status < FAILED ? 'changed' : 'refused', message };
     }
 
     /**
-     * Starts a flight in the place of the shown one, which ends as abandoned.
+     * Starts a flight.
      *
      * @param {{ jobId: string, routeIndex: number, sourceKind: string, savedRouteId?: string | null,
      *     unitRouteId?: string | null }} request the computed route and what it was opened from
+     * @param {string | null} replacesFlightId the flight that ends as abandoned for it, null for none
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    start(request) {
-        const replacesFlightId = this.flight?.id ?? null;
+    start(request, replacesFlightId) {
         return this.write(
             'POST',
             '',
             { ...request, replacesFlightId },
             {
                 reached: (flight, status) =>
-                    status === 0 && flight !== null && flight.id !== replacesFlightId,
+                    (status === 0 || status >= FAILED) &&
+                    flight !== null &&
+                    flight.id !== replacesFlightId,
             },
         );
-    }
-
-    /** @returns {string} the path of the shown flight */
-    path() {
-        return `/${this.flight?.id}`;
     }
 
     /**
      * Moves the convoy one step.
      *
+     * @param {Flight} seen the flight as the member saw it
      * @param {1 | -1} by on, or back from a leg
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    move(by) {
-        const fromStep = this.flight?.step ?? 0;
+    move({ id, step: fromStep = 0 }, by) {
         const toStep = fromStep + by;
         return this.write(
             'POST',
-            `${this.path()}/position`,
+            `/${id}/position`,
             { fromStep, toStep },
-            { reached: (flight) => flight?.step === toStep },
+            { reached: reachedOn(id, ({ step }) => step === toStep) },
         );
     }
 
     /**
      * Ticks or unticks a loading job.
      *
-     * @param {LoadingJob} job the job as it shows
+     * @param {Flight} seen the flight as the member saw it
+     * @param {LoadingJob} job the job as they saw it
      * @param {Tick} tick what was traded
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    tick({ id, version }, tick) {
+    tick({ id: flightId }, { id, version }, tick) {
         return this.write(
             'PUT',
-            `${this.path()}/loading-jobs/${id}`,
+            `/${flightId}/loading-jobs/${id}`,
             { ...tick, version },
             {
-                reached: (flight) =>
+                reached: reachedOn(flightId, ({ loadingJobs }) =>
                     isAs(
-                        flight?.loadingJobs?.find((job) => job.id === id),
+                        loadingJobs?.find((job) => job.id === id),
                         tick,
                     ),
+                ),
             },
         );
     }
 
     /**
-     * Sends a write that echoes the counter of the route.
+     * Writes the marks of the route.
      *
-     * @param {'POST' | 'PUT'} method how
-     * @param {string} what the last part of the address
-     * @param {object} [payload] what else the body holds
-     * @param {Parameters<FlightStore['write']>[3]} [how] reads the answer
+     * @param {Flight} seen the flight as the member saw it
+     * @param {ApiDto<'RouteMark'>[]} marks all of its marks
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    writeRoute(method, what, payload = {}, how = {}) {
-        const { routeCounter } = this.flight ?? {};
-        return this.write(method, `${this.path()}/${what}`, { ...payload, routeCounter }, how);
+    mark({ id, routeCounter }, marks) {
+        return this.write(
+            'PUT',
+            `/${id}/marks`,
+            { marks, routeCounter },
+            {
+                reached: reachedOn(
+                    id,
+                    ({ route }) => marksText(route?.marks ?? []) === marksText(marks),
+                ),
+            },
+        );
     }
 
     /**
-     * Ends the flight.
+     * Takes over what the ships can do today.
      *
+     * @param {Flight} seen the flight as the member saw it
+     * @returns {Promise<FlightOutcome>} how it ended
+     */
+    takeShips({ id, routeCounter }) {
+        return this.write(
+            'POST',
+            `/${id}/ships`,
+            { routeCounter },
+            {
+                reached: reachedOn(
+                    id,
+                    ({ shipStates }, status) =>
+                        status !== CONFLICT &&
+                        !shipStates?.some(({ valuesChanged }) => valuesChanged),
+                ),
+            },
+        );
+    }
+
+    /**
+     * Takes an edit back or repeats it.
+     *
+     * @param {Flight} seen the flight as the member saw it
+     * @param {'undo' | 'redo'} way which one
+     * @returns {Promise<FlightOutcome>} how it ended
+     */
+    walk({ id, routeCounter, undoSteps = 0, redoSteps = 0 }, way) {
+        const by = way === 'undo' ? 1 : -1;
+        return this.write(
+            'POST',
+            `/${id}/${way}`,
+            { routeCounter },
+            {
+                reached: reachedOn(
+                    id,
+                    (flight) =>
+                        flight.undoSteps === undoSteps - by && flight.redoSteps === redoSteps + by,
+                ),
+            },
+        );
+    }
+
+    /**
+     * Ends a flight.
+     *
+     * @param {Flight} seen the flight as the member saw it
      * @param {'finish' | 'abandon'} how at its last stop, or before
      * @returns {Promise<FlightOutcome>} how it ended
      */
-    end(how) {
-        const { id } = this.flight ?? {};
-        return this.writeRoute(
+    end({ id, routeCounter }, how) {
+        return this.write(
             'POST',
-            how,
-            {},
-            { flightOf: () => null, reached: (flight) => flight?.id !== id },
+            `/${id}/${how}`,
+            { routeCounter },
+            { flightOf: () => null, reached: (flight) => flight === null },
         );
     }
 }

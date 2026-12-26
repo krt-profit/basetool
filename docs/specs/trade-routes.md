@@ -3467,18 +3467,25 @@ label is in both message bundles. Phone means up to 768 px.
   ticked job reads "Ist n SCU à p · abgehakt von <who>", a deviation in the warning tint ("statt
   …"). In a personal flight, which one member ticks, the name is left out.
 - The server is the truth: without a connection a tick is refused with "Nicht gespeichert, keine
-  Verbindung", and nothing is queued for later.
+  Verbindung", and nothing is queued for later. A write that is not confirmed, whether refused, failed
+  or without an answer within 10 seconds, is followed by a read: it counts when the flight is as the
+  member wanted it, else the view says why. While a tick is under way its row says so.
 - "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
   offer (REQ-TRADE-059, REQ-TRADE-130). The stop time shows.
 - Opened from the starmap for its open loading jobs (REQ-TRADE-194), the flight view lies over the map
   and closes back to it.
 - Footer CTA "Stopp erledigt (n offen)"; "Flug abbrechen" as quiet danger with a confirmation, for a
-  mission flight only for managers.
+  mission flight only for managers. While a step is under way and for half a second after the convoy
+  stands elsewhere, the footer takes no tap, so a double tap takes one step.
 
 **Acceptance**
 
 - [x] One tap ticks a loading job with the planned quantity and price.
   *`flight-ticks.test.mjs`.*
+- [x] A double tap on "Stopp erledigt" takes one step.
+  *`flight-seen.test.mjs`.*
+- [x] A tick the server stored counts although its answer was an error or got lost.
+  *`flight-store.test.mjs`, `flight-seen.test.mjs`.*
 
 #### REQ-TRADE-157 — On a leg the flight view shows the way and what follows
 
@@ -3505,6 +3512,12 @@ label is in both message bundles. Phone means up to 768 px.
   REQ-TRADE-144.
 - Every write to a flight names the kind of device by its width class, up to 768 px `PHONE`, else
   `DESKTOP`, in the header `X-Flight-Device`; the browser tells nothing else about the device.
+- **Every control and every dialog writes what the member saw:** the flight, the step, the loading job
+  with its version, the terminal and the route counter they were drawn with. What another device
+  changed since refuses the write and is never aimed at something else.
+- **"Erneut ausführen" repeats what was asked for,** not the old list of stops: moving, removing,
+  fixing, inserting, marking or taking an alternative is about its terminals and runs on the route as
+  it is now. Where the terminal is gone or already reached the view says so and asks for nothing.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows
@@ -3514,6 +3527,12 @@ label is in both message bundles. Phone means up to 768 px.
 
 - [x] A conflicting edit job shows the banner and leaves the flight unchanged.
   *`flight-edits.test.mjs`, `FlightEditApplyTest`.*
+- [x] "Erneut ausführen" keeps the stops another device added, and says when its own stop is gone.
+  *`flight-seen.test.mjs`.*
+- [x] A step, a tick, a mark and the end of a flight are about what was drawn, whatever changed since.
+  *`flight-seen.test.mjs`, `flight-store.test.mjs`.*
+- [x] Every write to a flight and every edit of it tells the backend the kind of device.
+  *`flight-edits.test.mjs`, `FlightDeviceRelayTest`.*
 
 #### REQ-TRADE-159 — "Route anpassen" opens the flight's timeline with the server-held undo
 
@@ -3526,7 +3545,9 @@ label is in both message bundles. Phone means up to 768 px.
 **Acceptance**
 
 - [x] The undo count equals the server's edit steps since the last tick on every device.
-  *`flight-adjust.test.mjs`, `FlightsTest`.*
+  *`flight-adjust.test.mjs`, `flight-focus.test.mjs`, `FlightsTest`.*
+- [x] A redraw keeps the focus and what is typed; the button of an edit has the focus again after it.
+  *`flight-focus.test.mjs`, `krt-patch.test.mjs`.*
 
 #### REQ-TRADE-160 — The last stop offers the next stop, finishing and building on
 
@@ -3585,7 +3606,8 @@ speichern" and "Löschen"; a row opens the entry's detail.
 **Acceptance**
 
 - [x] Deleting an entry removes the row in place on every open device.
-  *`flight-entry.test.mjs`; the backend's signal: `TradeRouteLiveSyncTest`.*
+  *`flight-entry.test.mjs`, `route-lists-page.test.mjs`; the backend's signal:
+  `TradeRouteLiveSyncTest`.*
 
 #### REQ-TRADE-164 — The flight surfaces fit a phone
 

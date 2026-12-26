@@ -35,7 +35,7 @@ import {
     releasing,
     without,
 } from '/js/traderoute/route-stops.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { refusedText, routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -431,6 +431,16 @@ export class RouteEditor {
     }
 
     /**
+     * Adds alternatives to the plan (REQ-TRADE-060).
+     *
+     * @param {ApiDto<'RouteTakenTrade'>[]} taken the alternatives
+     * @param {string} about the names of their commodities
+     */
+    addTrades(taken, about) {
+        this.ask({ mode: 'ADD', taken, what: 'taken', about });
+    }
+
+    /**
      * Makes the first route of a build from its start and a second stop (REQ-TRADE-069).
      *
      * @param {{ id: string, name: string }} terminal the second stop
@@ -609,7 +619,7 @@ export class RouteEditor {
         const [route] = job.result?.routes ?? [];
         if (!route) {
             const refusal = job.result?.refusal;
-            this.fail(routeText(refusal ? `refused.${refusal}` : 'status.ABORTED'));
+            this.fail(refusal ? refusedText(refusal) : routeText('status.ABORTED'));
             return;
         }
         this.history(pending.tab).add({

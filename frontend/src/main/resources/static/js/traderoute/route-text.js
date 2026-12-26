@@ -61,6 +61,17 @@ export function estimateText(reason) {
 }
 
 /**
+ * Says why a route cannot be planned.
+ *
+ * @param {string} code the problem code of the server
+ * @returns {string} its text, or that of any other reason when the page has none for it
+ */
+export function refusedText(code) {
+    const key = `refused.${code}`;
+    return routeText(provided(key) ? key : 'refused.other');
+}
+
+/**
  * Reads the text for a count, which has a form of its own for one.
  *
  * @param {string} key the text's name; the form for one ends in `.one`
