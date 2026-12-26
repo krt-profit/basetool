@@ -27,7 +27,8 @@ import { mapText } from '/js/starmap/starmap-text.js';
 export class MapMessage {
     /**
      * @param {HTMLElement} region the live region it stands in
-     * @param {HTMLElement} map the map area, which takes the keyboard focus of a button that is gone
+     * @param {HTMLElement} map the area of the map, which takes the keyboard focus of a button that is
+     *     gone
      */
     constructor(region, map) {
         this.region = region;

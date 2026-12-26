@@ -108,7 +108,7 @@ function initStarmap() {
     const regions = {
         status: pageElement('starmap-status'),
         alerts: pageElement('starmap-alerts'),
-        map: pageElement('starmap-canvas'),
+        map: pageElement('starmap-stage'),
     };
 
     const storage = () => window.localStorage;
@@ -117,7 +117,7 @@ function initStarmap() {
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
-    const message = new MapMessage(pageElement('starmap-message'), pageElement('starmap-canvas'));
+    const message = new MapMessage(pageElement('starmap-message'), regions.map);
     const filtering = new MapFiltering(
         {
             menu: pageElement('starmap-filter'),
@@ -321,7 +321,7 @@ function initStarmap() {
         look: (id) => map.look(id),
         show: (text) => message.show(text),
         say: (text) => map.say(text),
-        focus: () => pageElement('starmap-canvas').focus(),
+        focus: () => regions.map.focus(),
         render,
         write: updateRegion,
         join: joinRoom,
@@ -333,7 +333,7 @@ function initStarmap() {
     });
     const panels = new SidePanels({
         page: pageElement('starmap'),
-        stage: pageElement('starmap-stage'),
+        stage: regions.map,
         canvas: pageElement('starmap-canvas'),
         list: panel,
         details: detailsPanel,
@@ -694,7 +694,6 @@ function initStarmap() {
         else if (what === RETRY_TARGET) target.again();
         else if (what === RETRY_UPDATES) updates.apply();
         else if (!filtering.retry(what) && !extensions.retry(what)) loader.retry(what);
-        /** @type {HTMLElement | null} */ (crumbs.querySelector('[aria-current]'))?.focus();
     });
     bindMenu(menu, {
         onView: (id) => {
@@ -710,7 +709,7 @@ function initStarmap() {
     });
     hint.addEventListener('click', () => {
         updates.apply();
-        pageElement('starmap-canvas').focus();
+        regions.map.focus();
     });
     if (linked.object !== null) target.seek(linked.object, linked.tab);
     filtering.arrive(linked);

@@ -24,6 +24,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 import { miniDocument } from './mini-dom.mjs';
@@ -150,6 +151,18 @@ test('taking a step back on the map hands the focus to the map', () => {
     page.getElementById('region').blur?.();
     message.clear();
     assert.equal(page.activeElement, map, 'a message without the focus moves none');
+});
+
+test('the area of the map takes a focus, and the next Tab leads to the map', () => {
+    const template = readFileSync(
+        new URL('../src/main/resources/templates/starmap/starmap.html', import.meta.url),
+        'utf8',
+    );
+    const [, area, rest] = template.match(/<section ([^>]*id="starmap-stage"[^>]*)>([^]*)/);
+    assert.match(area, /tabindex="-1"/);
+    assert.match(area, /th:aria-label="#\{starmap\.page\.map\}"/, 'it says what it is');
+    const [first] = rest.match(/<(?:a|button|input|select)\b[^>]*>|<[^>]*tabindex="0"[^>]*>/);
+    assert.match(first, /id="starmap-canvas"/);
 });
 
 test('trying a system again hands the focus to the map', () => {

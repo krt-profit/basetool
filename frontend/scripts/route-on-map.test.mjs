@@ -339,7 +339,8 @@ const listOf = (page) =>
     assert.match(page.visited.at(-1), /object=lorville/, 'the choice stays');
     assert.deepEqual(page.remembered(), before, 'so do filters and layers');
     assert.doesNotMatch(page.drawing.markup, /map-badge/);
-    assert.equal(page.element('starmap-canvas').focused, 1);
+    assert.equal(page.element('starmap-stage').focused, 1, 'where Enter chooses nothing');
+    assert.equal(page.element('starmap-canvas').focused, 0);
 }
 
 {
@@ -805,7 +806,8 @@ test('a route that is gone hands the focus to the map', async () => {
     page.element(ROUTE).contains = () => true;
     answer = refused(404, 'NOT_FOUND');
     await page.changed('traderoutes-unit:alpha', ['list']);
-    assert.equal(page.element('starmap-canvas').focused, 1);
+    assert.equal(page.element('starmap-stage').focused, 1, 'where Enter chooses nothing');
+    assert.equal(page.element('starmap-canvas').focused, 0);
 });
 
 /** Opens the first of two mission routes; `second` answers for the other one, `list` for both. */

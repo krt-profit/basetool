@@ -92,6 +92,32 @@ class StarmapFocusFrameE2eTest {
     }
   }
 
+  /** The area around the map shows the same frame to the keyboard, and Tab leads on to the map. */
+  @Test
+  void theAreaAroundTheMapLeadsToTheMap() throws IOException {
+    String html =
+        PAGE.formatted(
+            StaticFixtureServer.cut(
+                    "templates/starmap/starmap.html", "<section class=\"map-page__stage\"", "</svg>")
+                + "</section>");
+    try (Playwright playwright = Playwright.create();
+        Browser browser = E2eSupport.launchBrowser(playwright, false);
+        BrowserContext context = browser.newContext()) {
+      context.route(ORIGIN + "/**", route -> StaticFixtureServer.serve(route, html));
+      Page page = context.newPage();
+      page.navigate(ORIGIN + "/");
+
+      page.locator("button").press("Enter");
+      page.evaluate("() => document.getElementById('starmap-stage').focus()");
+      assertThat(page.evaluate(OUTLINE)).as("on the area").isEqualTo(KEYBOARD_FRAME);
+
+      page.keyboard().press("Tab");
+      assertThat(page.evaluate("() => document.activeElement.id"))
+          .as("after the next Tab")
+          .isEqualTo("starmap-canvas");
+    }
+  }
+
   private static void drag(@NotNull Page page) {
     BoundingBox drawing = page.locator("#starmap-canvas").boundingBox();
     double x = drawing.x + drawing.width / 2;

@@ -49,7 +49,7 @@ import { mapStarters } from '/js/kernel/krt-map-extensions.js';
  * @property {(id: string) => void} look brings an object into view without choosing it
  * @property {(text: string) => void} show shows a message until the member's next step
  * @property {(text: string) => void} say says something to a screen reader
- * @property {() => void} focus gives the map the keyboard focus
+ * @property {() => void} focus gives the area of the map the keyboard focus, where Enter does nothing
  * @property {() => void} render renders the page
  * @property {typeof updateRegion} write writes a part of the page that follows its state
  * @property {typeof joinRoom} join joins a live-sync room

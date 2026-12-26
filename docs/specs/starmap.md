@@ -562,7 +562,8 @@ accepted this.
 - When a part of the page changes, the keyboard focus stays on the same entry; of several same ones it
   is the one in the same place among them. The focus of an entry that is gone goes to the current entry
   or the part itself, never to a button that does something else, so a second Enter does nothing. A part
-  that becomes empty hands it to the map or the next control.
+  that becomes empty hands it to the next control or to the area around the map. There Enter does
+  nothing, and the next Tab leads to the map.
 
 **Acceptance**
 
@@ -571,6 +572,8 @@ accepted this.
 - [x] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
   alone (`StarmapMeasuringE2eTest`).
 - [x] A change of a part of the page puts the focus on no other button (`starmap-region.test.mjs`).
+- [x] Trying something again hands the focus to the area around the map (`starmap-steps.test.mjs`,
+  `starmap-focus.test.mjs`).
 
 ### Views and drawing
 

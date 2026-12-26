@@ -18,7 +18,7 @@
             </nav>
         </div>
         <div class="map-page__grid">
-            <section class="map-page__stage" id="starmap-stage" th:aria-label="#{starmap.page.map}">
+            <section class="map-page__stage" id="starmap-stage" tabindex="-1" th:aria-label="#{starmap.page.map}">
                 <canvas class="map-page__canvas map-page__canvas--globe" id="starmap-globe" aria-hidden="true" hidden></canvas>
                 <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="application" th:aria-label="#{starmap.page.map}"><defs data-map-surfaces></defs><g class="map-starfield" aria-hidden="true"></g><g data-map-scene></g></svg>
                 <div class="map-top">

@@ -33,6 +33,7 @@ import {
     open,
     openIn,
 } from './starmap-page-harness.mjs';
+import { miniDocument } from './mini-dom.mjs';
 
 {
     const page = await open();
@@ -1372,6 +1373,39 @@ const loadGlobe = () =>
     assert.match(page.element('starmap-details-head').markup, /lorville/, 'a moved id redirects');
     assert.deepEqual(page.visited, ['?object=lorville&tab=overview'], 'under its present id');
 
+    const real = miniDocument(
+        '<ol id="starmap-crumbs"></ol><section id="starmap-stage" tabindex="-1"><div id="starmap-alerts"></div></section>',
+    );
+    answer = () => Promise.reject(new Error('down'));
+    const held = await open({
+        address: '?object=old-id',
+        readObject: () => answer(),
+        parts: Object.fromEntries(
+            ['starmap-crumbs', 'starmap-stage', 'starmap-alerts'].map((id) => [
+                id,
+                real.getElementById(id),
+            ]),
+        ),
+        scripts: [
+            (window) => {
+                window.focusOf = () => real.activeElement;
+            },
+            "Object.defineProperty(document, 'activeElement', { get: () => window.focusOf() });",
+            'HTMLElement = class { static [Symbol.hasInstance](node) { return Boolean(node?.dataset); } };',
+        ],
+    });
+    answer = () => Promise.resolve(found);
+    real.querySelector('[data-map-retry]').focus();
+    real.activeElement.click();
+    await held.rest();
+    assert.equal(
+        real.activeElement.id,
+        'starmap-stage',
+        'a note that is gone hands the focus to the area of the map, where Enter chooses nothing',
+    );
+    assert.equal(real.querySelector('[data-map-retry]'), null);
+    assert.equal(held.element('starmap-canvas').focused, 0);
+
     const missing = await open({ address: '?object=nowhere' });
     assert.match(missing.element('starmap-message').markup, /notFound/);
     assert.deepEqual(missing.visited, ['']);
@@ -1490,6 +1524,7 @@ const loadGlobe = () =>
     assert.match(page.list(), /Renamed/);
     assert.equal(alerts.markup, '');
     assert.equal(hint.hidden, true);
+    assert.equal(page.element('starmap-stage').focused, 1, 'the hint hands its focus on');
     assert.equal(page.visited.at(-1), place, 'selection, tab and filters stay');
     assert.match(page.element('starmap-details-head').markup, /lorville/);
 

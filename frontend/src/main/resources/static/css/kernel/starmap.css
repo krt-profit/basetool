@@ -511,10 +511,12 @@
             display: none;
         }
     }
-    .map-page__canvas:focus-visible {
+    .map-page__canvas:focus-visible,
+    .map-page__stage:focus-visible > .map-page__canvas {
         outline: 2px solid var(--color-primary);
         outline-offset: -2px;
     }
+    .map-page__stage:focus,
     .map-page__canvas:focus:not(:focus-visible) {
         outline: none;
     }
