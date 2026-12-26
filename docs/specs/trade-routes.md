@@ -2676,6 +2676,8 @@ highlighted in the plans.
 - [x] A crew member in two fleets sees both routes in order with the transfer leg between them.
 - [x] The own ship is the same for the card and for the write, with and without a responsible
   member. *`MissionFlyersTest`.*
+- [x] The card offers the flight action of its route and opens the flight on the ship of its unit.
+  *`mission-flight.test.mjs`.*
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `RouteChainsTest`, `MissionFlyersTest`
 
@@ -3238,8 +3240,12 @@ and channel shows the same state. The decision is recorded in
 - [x] The end of a mission never deadlocks beside the merge or deletion of an account that ticked in
   its flights, also when that member owns or leads the mission, nor beside a new order of its routes.
   *`MissionEndLocksTest`.*
+- [x] The page draws the rights of each viewer from the flight: a reader gets no control, only a
+  manager gets to abandon it and to write it back, and a change of the crew takes effect in the open view.
+  *`mission-flight.test.mjs`.*
+- [x] A ticked loading job names who ticked it. *`mission-flight.test.mjs`.*
 
-**Enforced by:** `MissionFlightsTest`
+**Enforced by:** `MissionFlightsTest`, `:frontend:testMissionFlightJs`
 
 ### Flight progress
 
@@ -3578,7 +3584,7 @@ names no drive that came from a loadout, since every reader sees it (REQ-TRADE-1
 **Acceptance**
 
 - [x] An ended mission flight shows on its mission route and in no member's "Meine Flüge".
-  *`MissionFlightsTest`.*
+  *`MissionFlightsTest`; its line and its details: `mission-flight.test.mjs`.*
 
 #### REQ-TRADE-153 — Flights go with the account and hide while the switch is off
 
@@ -3840,7 +3846,8 @@ label is in both message bundles. Phone means up to 768 px.
   such an end as well. With open loading jobs "Route abschließen" names their number and asks first.
 - The **end screen** shows the outcome, earned beside planned at the start, the hint on "Meine
   Flüge" (or the mission route), "Nochmal fliegen", "Als Route speichern" and "Schließen"; after a
-  finished personal flight the card "Weiterfliegen?" with "Ab hier weiterbauen" (REQ-TRADE-071).
+  finished personal flight the card "Weiterfliegen?" with "Ab hier weiterbauen" (REQ-TRADE-071). After a
+  mission flight, which stays with its mission route, only "Schließen" is offered.
 
 **Acceptance**
 
@@ -3882,7 +3889,10 @@ a reconnect; it hears the member's room while a flight runs.
 
 **Acceptance**
 
-- [ ] Each viewer sees the flight action that matches their part in the mission.
+- [x] Each viewer sees the flight action that matches their part in the mission, and none starts or joins
+  one once the mission is over. *`mission-flight.test.mjs`.*
+- [x] The opened plan shows where the convoy is and how far each ship is, and follows the flight without a
+  reload. *`mission-flight.test.mjs`.*
 - [x] `flies` equals what the write allows for every kind of viewer, also after units joined and
   left the fleet during the flight. *`MissionFlyersTest`.*
 

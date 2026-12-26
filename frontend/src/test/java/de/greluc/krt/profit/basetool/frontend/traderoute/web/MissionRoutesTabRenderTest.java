@@ -100,6 +100,9 @@ class MissionRoutesTabRenderTest {
         .contains("id=\"mission-route-add-modal\"")
         .contains("id=\"route-save-modal\"", "id=\"route-share-modal\"")
         .contains("id=\"route-rename-modal\"", "id=\"route-unit-modal\"")
+        .contains("id=\"route-stop-modal\"", "id=\"route-mark-modal\"")
+        .contains("id=\"flight-layer\"", "id=\"flight-entry-modal\"", "krtFlightI18n")
+        .contains("data-mission-name=\"Frachtlauf\"")
         .containsOnlyOnce("/css/pages/traderoute/routes")
         .doesNotContain("??");
   }

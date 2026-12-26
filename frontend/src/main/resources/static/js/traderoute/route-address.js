@@ -25,6 +25,9 @@ export const FLIGHT_HASH = '#flight';
 /** The page that shows the member's flight. */
 export const FLIGHT_PAGE = `/trade-routes${FLIGHT_HASH}`;
 
+/** The address of the member's own flight, below which every flight is written to. */
+export const FLIGHT_URL = '/api/proxy/trade-routes/flight';
+
 /** The page that lists the member's ended flights. */
 export const FLIGHTS_PAGE = '/trade-routes/routes?tab=flights';
 

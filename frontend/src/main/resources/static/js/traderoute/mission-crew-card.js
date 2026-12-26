@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
 import { decimal, distance, estimatedDuration } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -93,9 +94,11 @@ function transferLine(transfer) {
  * @param {MissionRoutes} routes the mission's routes
  * @param {Map<string, Plan>} plans the plans that are read, by their route
  * @param {Set<string>} [lost] the routes whose plan could not be read
+ * @param {(routeId: string, unitId: string | undefined) => KrtHtml | null} [noticeAt] renders why the last
+ *     press on the button of a route did nothing
  * @returns {KrtHtml[]} the cards
  */
-export function crewCards(routes, plans, lost = new Set()) {
+export function crewCards(routes, plans, lost = new Set(), noticeAt = () => null) {
     return ownChains(routes).map(({ unitId, links = [], transfers = [], seconds }) => {
         const unit = routes.units?.find(({ id }) => id === unitId);
         const type = unit?.shipTypeName
@@ -105,9 +108,10 @@ export function crewCards(routes, plans, lost = new Set()) {
             <h3 class="card-title">${routeText('mission.crew.title', unit?.name ?? '', type)}</h3>
             <ol class="mission-crew__routes">${links.map(({ routeId = '', ship = 0 }, index) => {
                 const route = routes.routes?.find(({ id }) => id === routeId);
-                return krtHtml`<li><strong>${route?.name}</strong>${crewTrades(plans.get(routeId), ship, lost.has(routeId))}</li>${transferLine(
-                    transfers[index],
-                )}`;
+                const [action] = flightActions(route ?? {}, routes.frozen === true);
+                return krtHtml`<li><strong>${route?.name}</strong>${crewTrades(plans.get(routeId), ship, lost.has(routeId))}${
+                    route && flightButton(action, route, 'btn-outline')
+                }${noticeAt(routeId, unitId)}</li>${transferLine(transfers[index])}`;
             })}</ol>
             <p>${routeText('mission.crew.total', estimatedDuration(seconds))}</p>
             <p class="form-hint">${routeText('mission.crew.hint')}</p>

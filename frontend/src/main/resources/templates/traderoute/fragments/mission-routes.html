@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<th:block th:fragment="missionRoutesPane(missionId, liveSyncTopic)">
+<th:block th:fragment="missionRoutesPane(missionId, missionName, liveSyncTopic)">
 <section id="pane-routes" class="tab-pane" role="tabpanel" aria-labelledby="tab-routes">
-    <div id="mission-routes-tab" class="mission-routes" th:data-mission-id="${missionId}" th:data-live-sync-topic="${liveSyncTopic}">
+    <div id="mission-routes-tab" class="mission-routes" th:data-mission-id="${missionId}" th:data-mission-name="${missionName}" th:data-live-sync-topic="${liveSyncTopic}">
         <div class="card-head">
             <div>
                 <h2 class="card-title" th:text="#{traderoute.mission.title}">Routen des Einsatzes</h2>
@@ -76,10 +76,16 @@
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: renameDialog}"></th:block>
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: shareDialog}"></th:block>
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: unitDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: stopDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: markDialogs}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: conflictDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/flight-layer :: flightLayer}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/flight-entry :: entryDialog}"></th:block>
     <th:block th:replace="~{traderoute/fragments/rating-dialog :: reportDialog}"></th:block>
 </th:block>
 <th:block th:fragment="missionRouteScripts">
 <th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<th:block th:replace="~{traderoute/fragments/flight-layer :: flightI18n}"></th:block>
 <script type="module" th:src="@{/js/traderoute/mission-routes.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 </body>

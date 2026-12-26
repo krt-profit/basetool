@@ -15,3 +15,6 @@
   zeigt den Verdienst neben dem Plan vom Start, und „Ab hier weiterbauen“ beginnt dort die nächste Route.
 - **Handelsrouten: Geflogene Route speichern.** Unter „Route anpassen“ lässt sich die Route des Flugs in die
   gespeicherte oder die Einheitsroute zurückschreiben, aus der er gestartet ist, oder als neue speichern.
+- **Handelsrouten: Einsatzflug.** Im Tab „Routen“ eines Einsatzes fliegt die Flotte ihre Route gemeinsam: Jeder
+  hakt seine Ladeaufträge ab, alle sehen denselben Stand, und wer den Einsatz sehen darf, schaut live zu oder
+  fliegt die Route als eigene Kopie.

@@ -63,8 +63,9 @@ export function plannedShips({ ships = [] }) {
  * @param {MissionRoute} route the mission route
  * @returns {KrtHtml[]} the markers
  */
-function tileMarks({ priceChangePercent, fleetSelected, fleetChanged }) {
+function tileMarks({ flown, priceChangePercent, fleetSelected, fleetChanged }) {
     return [
+        flown === true && label(routeText('mission.flight.running'), 'info'),
         typeof priceChangePercent === 'number' &&
             label(
                 routeText(

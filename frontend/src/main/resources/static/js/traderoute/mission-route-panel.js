@@ -24,6 +24,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
@@ -45,6 +46,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
+/** @import { MissionFlight } from '/js/traderoute/mission-flight.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
@@ -61,6 +63,7 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
  * @property {string} missionId the mission
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
  * @property {() => MissionRoutes} routes the mission's routes as last read
+ * @property {MissionFlight} flight the flight of the route
  * @property {(answer?: MissionRoutes) => Promise<void>} onChanged reads the routes anew after one
  *     changed or was out of date; a write that answered with them hands them over
  */
@@ -114,6 +117,7 @@ export class MissionRoutePanel {
         krtHtml.set(
             this.box,
             krtHtml`<div class="route-actions" data-panel-actions></div>
+            <div data-panel-flight></div>
             <div class="alert alert-info route-status" role="status" hidden></div>
             <div class="tab-nav" role="tablist" aria-label="${routeText('mission.tabs')}" data-panel-tabs></div>
             <div data-panel-shown></div>
@@ -156,9 +160,10 @@ export class MissionRoutePanel {
     bind() {
         this.box.addEventListener('click', (event) => {
             const button = /** @type {HTMLElement} */ (event.target).closest('button');
-            const { missionTab, missionAction } = button?.dataset ?? {};
+            const { missionTab, missionAction, missionFlight } = button?.dataset ?? {};
             if (missionTab) this.show(missionTab === 'today' ? 'today' : 'plan');
             if (missionAction) void this.act(missionAction);
+            if (missionFlight) void this.ports.flight.act(missionFlight);
         });
         this.form.element.addEventListener('submit', (event) => {
             event.preventDefault();
@@ -228,6 +233,7 @@ export class MissionRoutePanel {
     /** Reads the stored plan and lets a job plan its cargo on today's data. */
     async open() {
         this.searched = null;
+        void this.ports.flight.read();
         if (!(await this.read())) return;
         this.based = this.route().contentVersion;
         await showComputed(this.view, `${this.url}/open`, undefined, this.source(null));
@@ -282,7 +288,14 @@ export class MissionRoutePanel {
         const bar = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-actions]'));
         patchHtml(
             bar,
-            krtHtml`${Object.entries(actions).map(
+            krtHtml`${flightActions(this.route(), this.ports.routes().frozen === true).map(
+                (action) =>
+                    flightButton(
+                        action,
+                        this.route(),
+                        action === 'start' || action === 'join' ? 'btn--cta' : 'btn-outline',
+                    ),
+            )}${Object.entries(actions).map(
                 ([action, key]) =>
                     krtHtml`<button type="button" class="btn ${
                         action === 'remove' ? 'btn-quiet-danger' : 'btn-ghost'
@@ -292,6 +305,10 @@ export class MissionRoutePanel {
                     ? ''
                     : krtHtml`<p class="form-hint">${routeText('mission.managerDecides')}</p>`
             }`,
+        );
+        patchHtml(
+            /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-flight]')),
+            krtHtml`${this.ports.flight.markup(this.ports.choices)}`,
         );
         this.renderPlan();
         this.show(this.shown);
@@ -352,6 +369,7 @@ export class MissionRoutePanel {
         if (this.route().contentVersion === this.readVersion) this.draw();
         else await this.read();
     }
+
     /**
      * Names the mission route as the source of a computed one.
      *

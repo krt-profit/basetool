@@ -80,16 +80,17 @@ export function flownAgain(id) {
 
 /**
  * Finds the entry of a flight whose end was not answered. A member flies one flight after the other, so it is
- * the first one that ended after the flight was last seen.
+ * the first one that ended after the flight was last seen, and so do the crews of a mission route.
  *
  * @param {ApiDto<'MemberFlight'>} flight the flight as it was last seen
+ * @param {string} [url] where the ended flights are read, the member's own ones when left out
  * @returns {Promise<string | null>} the entry, or null when none can be read
  */
-export async function entryOf({ lastWriteAt = '' }) {
+export async function entryOf({ lastWriteAt = '' }, url = ENTRIES) {
     const since = Date.parse(lastWriteAt);
     try {
         /** @type {ApiDto<'FlightHistoryLine'>[]} */
-        const entries = await krtFetch.getJson(ENTRIES);
+        const entries = await krtFetch.getJson(url);
         return entries.filter(({ endedAt = '' }) => Date.parse(endedAt) > since).at(-1)?.id ?? null;
     } catch (_ignored) {
         return null;
@@ -97,14 +98,24 @@ export async function entryOf({ lastWriteAt = '' }) {
 }
 
 /**
- * Reads an ended flight.
+ * Names the address of an own ended flight.
  *
  * @param {string} id the entry
+ * @returns {string} the address
+ */
+export function ownEntryUrl(id) {
+    return `${ENTRIES}/${id}`;
+}
+
+/**
+ * Reads an ended flight.
+ *
+ * @param {string} url the address of the entry
  * @returns {Promise<EndedFlight | null>} the flight, or null when it cannot be read
  */
-export async function readEntry(id) {
+export async function readEntry(url) {
     try {
-        return await krtFetch.getJson(`${ENTRIES}/${id}`);
+        return await krtFetch.getJson(url);
     } catch (_ignored) {
         return null;
     }
@@ -113,11 +124,12 @@ export async function readEntry(id) {
 /**
  * Opens the detail of an ended flight.
  *
- * @param {string} id the entry
- * @param {(title: string) => void} save saves its route
+ * @param {string} url the address of the entry
+ * @param {{ again: string, save: (title: string) => void } | null} own the page that plans an own flight
+ *     anew and what saves its route, null for the flight of a mission
  */
-export async function openEntry(id, save) {
-    const entry = await readEntry(id);
+export async function openEntry(url, own) {
+    const entry = await readEntry(url);
     if (!entry) {
         showFrontendErrorToast(routeText('entry.lost'));
         return;
@@ -129,11 +141,14 @@ export async function openEntry(id, save) {
     part('outcome').textContent = routeText(`entry.outcome.${outcome}`, stopReached);
     part('money').textContent = routeText('entry.money', money(earned), money(planned));
     krtHtml.set(part('stops'), entryStops(entry));
-    /** @type {HTMLAnchorElement} */ (part('again')).href = flownAgain(id);
-    part('save').onclick = () => {
-        krtModal.close(DIALOG);
-        save(title);
-    };
+    part('acts').hidden = own === null;
+    if (own) {
+        /** @type {HTMLAnchorElement} */ (part('again')).href = own.again;
+        part('save').onclick = () => {
+            krtModal.close(DIALOG);
+            own.save(title);
+        };
+    }
     krtModal.open(DIALOG);
 }
 
@@ -159,7 +174,7 @@ export async function deleteEntry(id, title, onDone, onLost) {
     };
     await krtFetch.write({
         method: 'DELETE',
-        url: `${ENTRIES}/${id}`,
+        url: ownEntryUrl(id),
         successMessage: routeText('entry.delete.done'),
         errorMessage: routeText('entry.delete.failed'),
         submitter: false,

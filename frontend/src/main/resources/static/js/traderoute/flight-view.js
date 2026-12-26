@@ -75,7 +75,7 @@ const REST = 500;
  * @typedef {object} FlightViewPorts
  * @property {FlightStore} store holds the flight
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
- * @property {FlightRights} rights what the member may do
+ * @property {(flight: Flight) => FlightRights} rights tells what the member may do with a flight
  * @property {RouteRatingPorts} ratings reads and takes the member's reports
  * @property {Pick<FlightEditorPorts, 'fetch' | 'later' | 'cancel' | 'dialogs'>} edit what an edit of
  *     the route works with
@@ -381,8 +381,10 @@ export class FlightView {
      * @returns {FlightScene} the flight with what the view knows
      */
     scene(flight) {
-        const { choices, rights, fleet } = this.ports;
-        const { ship, ratings, adjusting } = this;
+        const { choices, fleet } = this.ports;
+        const { ship, ratings } = this;
+        const rights = this.ports.rights(flight);
+        const adjusting = this.adjusting && rights.fly;
         const { ticks: desk, editor: editing } = this;
         const { writeBack } = this;
         const stored = writeBack && { ways: writeBack.ways(flight), running: writeBack.storing };
@@ -422,7 +424,7 @@ export class FlightView {
         keepFocus(
             this.host,
             () => this.patch(scene, buttons),
-            this.adjusting ? '#flight-adjust' : '#flight-step',
+            scene.adjusting ? '#flight-adjust' : '#flight-step',
         );
         this.ratings.follow(flight.route?.stops ?? []);
         this.follow();

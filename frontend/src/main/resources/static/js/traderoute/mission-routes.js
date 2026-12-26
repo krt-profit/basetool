@@ -26,6 +26,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
+import { MissionFlight } from '/js/traderoute/mission-flight.js';
 import { openAddDialog } from '/js/traderoute/mission-route-add.js';
 import { MissionRouteList } from '/js/traderoute/mission-route-list.js';
 import { MissionRoutePanel } from '/js/traderoute/mission-route-panel.js';
@@ -43,8 +44,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 /** @typedef {ApiDto<'TradeRoute'>} Plan */
 
-/** The sections of the mission's room a change of the routes or of their fleets arrives in. */
-const SECTIONS = ['routes', 'crew'];
+/** The sections of the mission's room a change of the routes, their fleets or their flights arrives in. */
+const SECTIONS = ['routes', 'crew', 'flight'];
 
 /** The crew board, whose redraw follows a change of its units on this page. */
 const CREW_BOARD = 'crew-board-results';
@@ -61,9 +62,13 @@ function tabPart(name) {
 
 /** The tab with its tiles, the opened one and the search for a new route. */
 class MissionRoutesTab {
-    /** @param {string} missionId the mission */
-    constructor(missionId) {
+    /**
+     * @param {string} missionId the mission
+     * @param {string} missionName what it is called
+     */
+    constructor(missionId, missionName) {
         this.missionId = missionId;
+        this.missionName = missionName;
         this.url = missionRoutesUrl(missionId);
         /** @type {MissionRoutes} */
         this.routes = {};
@@ -73,6 +78,8 @@ class MissionRoutesTab {
         this.planVersions = new Map();
         /** The routes whose plan could not be read. */
         this.lostPlans = /** @type {Set<string>} */ (new Set());
+        /** The flights the member opened or that show in an opened plan, by their route. */
+        this.flights = /** @type {Map<string, MissionFlight>} */ (new Map());
         this.alone = oneAtATime();
         this.list = new MissionRouteList(tabPart('list'));
         /** Draws the tab, after a press on it ended. */
@@ -113,7 +120,40 @@ class MissionRoutesTab {
         tabPart('lost').hidden = true;
         this.take(routes);
         await this.panel?.refresh();
-        await this.readPlans();
+        await Promise.all([this.readPlans(), this.readFlights()]);
+    }
+
+    /** Reads the flights that show. */
+    async readFlights() {
+        const showing = [...this.flights.values()].filter(
+            ({ shown, routeId }) => shown || routeId === this.panel?.routeId,
+        );
+        await Promise.all(showing.map((flight) => flight.read()));
+    }
+
+    /**
+     * Finds the flight of a route.
+     *
+     * @param {string} routeId the route
+     * @returns {MissionFlight} the flight, which reads itself when it shows
+     */
+    flight(routeId) {
+        const known = this.flights.get(routeId);
+        if (known) return known;
+        const { missionId, missionName } = this;
+        const flight = new MissionFlight(routeId, {
+            missionId,
+            missionName,
+            routes: () => this.routes,
+            choices: () => this.readChoices(),
+            draw: () => {
+                this.panel?.draw();
+                this.draw();
+            },
+            onChanged: () => void this.refresh(),
+        });
+        this.flights.set(routeId, flight);
+        return flight;
     }
 
     /**
@@ -160,7 +200,10 @@ class MissionRoutesTab {
 
     /** Draws the cards of the member's own units. */
     renderCrew() {
-        patchHtml(tabPart('crew'), krtHtml`${crewCards(this.routes, this.plans, this.lostPlans)}`);
+        patchHtml(
+            tabPart('crew'),
+            krtHtml`${crewCards(this.routes, this.plans, this.lostPlans, (routeId, unitId) => this.flights.get(routeId)?.noticeAt(unitId) ?? null)}`,
+        );
     }
 
     /** Reads the plans the member's own units fly and draws their cards with them. */
@@ -213,6 +256,7 @@ class MissionRoutesTab {
                 missionId: this.missionId,
                 choices,
                 routes: () => this.routes,
+                flight: this.flight(routeId),
                 onChanged: (answer) => this.changed(answer),
             });
         }
@@ -318,10 +362,15 @@ class MissionRoutesTab {
             if (missionMove) void this.alone(() => this.move(missionRoute, missionMove));
         });
         tabPart('crew').addEventListener('click', (event) => {
-            const retry = /** @type {HTMLElement} */ (event.target).closest(
-                '[data-mission-crew-retry]',
+            const button = /** @type {HTMLElement} */ (event.target).closest('button');
+            if (button?.hasAttribute('data-mission-crew-retry')) void this.readPlans();
+            const { missionFlight, missionFlown } = button?.dataset ?? {};
+            const card = /** @type {HTMLElement | null | undefined} */ (
+                button?.closest('[data-mission-crew]')
             );
-            if (retry) void this.readPlans();
+            if (missionFlight && missionFlown) {
+                void this.flight(missionFlown).act(missionFlight, card?.dataset.missionCrew);
+            }
         });
         tabPart('retry').addEventListener('click', () => void this.refresh());
         document
@@ -362,6 +411,7 @@ class MissionRoutesTab {
     }
 }
 
-const tab = new MissionRoutesTab(/** @type {string} */ (tabPart('tab').dataset.missionId));
+const { missionId = '', missionName = '' } = tabPart('tab').dataset;
+const tab = new MissionRoutesTab(missionId, missionName);
 tab.bind();
 void tab.refresh();
