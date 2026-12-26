@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Tells whether an import did with bad values what it may do with them (REQ-P4K-003). */
 final class P4kFaultVerdict {
@@ -331,6 +332,7 @@ final class P4kFaultVerdict {
   /**
    * Lists the changes of the stored rows the bad values do not allow.
    *
+   * @param root the valid catalogue
    * @param cases the bad values, which may all do the same
    * @param reported what only this import reports
    * @param differences what the import changed
@@ -338,6 +340,7 @@ final class P4kFaultVerdict {
    */
   @NotNull
   static List<String> forbidden(
+      @NotNull ObjectNode root,
       @NotNull List<Case> cases,
       @NotNull Collection<P4kImportChange> reported,
       @NotNull List<Difference> differences) {
@@ -346,10 +349,10 @@ final class P4kFaultVerdict {
             switch (cases.getFirst().effect()) {
               case KEEPS, KEEPS_UNTOLD -> true;
               case MAY_RENAME -> false;
-              case MAY_REPLACE -> statesOther(difference, cases, true);
+              case MAY_REPLACE -> statesOther(root, difference, cases, true);
               case MAY_BE_UNKNOWN ->
                   difference.gone() > difference.come()
-                      || statesOther(difference, cases, false)
+                      || statesOther(root, difference, cases, false)
                       || !difference.emptied().stream()
                           .allMatch(column -> isToldEmpty(column, difference, cases, reported));
             })
@@ -381,14 +384,22 @@ final class P4kFaultVerdict {
   }
 
   /**
-   * Whether an import may try a fault with no other one: it allows any return of a dismantle or any
-   * amount of one, which must not cover for another fault.
+   * Whether an import may try a fault with no other one: it allows a value the fault does not
+   * state, which must not cover for another fault. Such are the returns of a dismantle, a
+   * substitute and a sum without one of its parts.
    *
    * @param one the fault
-   * @return {@code true} when it may change the returns
+   * @return {@code true} when it allows such a value
    */
   static boolean standsAlone(@NotNull Case one) {
-    return !one.keeps() && isDerived(RETURNS, RETURNED_AMOUNT, one);
+    return !one.keeps()
+        && (isDerived(RETURNS, RETURNED_AMOUNT, one)
+            || isSummandLeftOut(one)
+            || SUBSTITUTES.stream().anyMatch(it -> it.isFor(one)));
+  }
+
+  private static boolean isSummandLeftOut(@NotNull Case one) {
+    return SUMMAND.equals(one.place()) && one.fault().states().isEmpty();
   }
 
   /** Whether the import derives a column, or a place within one, from what a fault changes. */
@@ -399,9 +410,6 @@ final class P4kFaultVerdict {
           || RETURNED_AMOUNT.equals(place) && FACTORS.matcher(one.place()).matches();
     }
     String column = table + "." + place;
-    if (SUM.equals(column)) {
-      return SUMMAND.equals(one.place());
-    }
     return DERIVED.stream()
         .anyMatch(derived -> column.equals(derived) || column.startsWith(derived + "."));
   }
@@ -455,10 +463,16 @@ final class P4kFaultVerdict {
   /**
    * Whether a table holds a new value that none of the faults states and none derives from.
    *
+   * @param root the valid catalogue
+   * @param difference what the import changed of the table
+   * @param cases the faults
    * @param hides whether an item may be hidden by them
    */
   private static boolean statesOther(
-      @NotNull Difference difference, @NotNull List<Case> cases, boolean hides) {
+      @NotNull ObjectNode root,
+      @NotNull Difference difference,
+      @NotNull List<Case> cases,
+      boolean hides) {
     Set<String> states =
         cases.stream()
             .flatMap(one -> one.fault().states().stream())
@@ -469,7 +483,8 @@ final class P4kFaultVerdict {
             cases.stream().noneMatch(one -> isDerived(difference.table(), column.getKey(), one)))
         .filter(column -> !hides || !HIDDEN.equals(difference.table() + "." + column.getKey()))
         .anyMatch(column -> {
-          Set<String> substitutes = substitutes(difference.table() + "." + column.getKey(), cases);
+          Set<String> substitutes =
+              substitutes(root, difference.table() + "." + column.getKey(), cases);
           return column.getValue().stream()
               .filter(value -> !substitutes.contains(value))
               .map(value -> value.toLowerCase(Locale.ROOT))
@@ -488,7 +503,14 @@ final class P4kFaultVerdict {
 
   /** What a column may hold for the values the faults state. */
   @NotNull
-  private static Set<String> substitutes(@NotNull String column, @NotNull List<Case> cases) {
+  private static Set<String> substitutes(
+      @NotNull ObjectNode root, @NotNull String column, @NotNull List<Case> cases) {
+    if (SUM.equals(column)) {
+      return cases.stream()
+          .filter(P4kFaultVerdict::isSummandLeftOut)
+          .map(one -> P4kMountSum.without(root, one.pointer()))
+          .collect(Collectors.toSet());
+    }
     return SUBSTITUTES.stream()
         .filter(it -> it.column().equals(column))
         .filter(it -> cases.stream().anyMatch(it::isFor))

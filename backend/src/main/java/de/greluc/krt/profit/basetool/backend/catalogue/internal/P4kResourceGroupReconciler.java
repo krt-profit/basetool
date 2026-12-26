@@ -127,14 +127,13 @@ public class P4kResourceGroupReconciler {
             if (created == null) {
               context.getReport().unmatched(P4kKind.RESOURCE_GROUP, group);
             } else {
-              if (context.isApply()) {
-                stored.add(created);
-              }
+              stored.add(created);
               rows.put(group, created);
             }
           });
     }
-    rows.forEach((group, row) -> linkParent(group, row, rows.size(), context));
+    P4kResourceGroupParents parents = new P4kResourceGroupParents(context, rows.size());
+    rows.forEach((group, row) -> linkParent(group, row, parents, context));
     if (context.isApply()) {
       rows.forEach((group, row) -> attest(group, row, names, context));
       resolvedCases.settleRun(
@@ -213,8 +212,8 @@ public class P4kResourceGroupReconciler {
     if (!P4kNewRows.admit(P4kKind.RESOURCE_GROUP, group, row, context)) {
       return null;
     }
+    context.stamp(P4kKind.RESOURCE_GROUP, group, row, guid);
     if (context.isApply()) {
-      context.stamp(P4kKind.RESOURCE_GROUP, group, row, guid);
       repository.save(row);
     }
     context.indexResourceGroup(guid, row);
@@ -232,13 +231,13 @@ public class P4kResourceGroupReconciler {
    *
    * @param group the record
    * @param row the group's row
-   * @param maxDepth an upper bound of the ancestor chain, the number of groups of the run
+   * @param parents the parent links of the run
    * @param context the run
    */
   private static void linkParent(
       @NotNull P4kResourceGroupDto group,
       @NotNull MaterialCategory row,
-      int maxDepth,
+      @NotNull P4kResourceGroupParents parents,
       @NotNull P4kImportContext context) {
     P4kSourced<String> stated = group.parentGuid();
     if (stated.keepsStored()) {
@@ -248,24 +247,31 @@ public class P4kResourceGroupReconciler {
       return;
     }
     MaterialCategory parent = context.resourceGroup(stated.value());
-    if (parent != null && isAncestorOrSelf(row, parent, maxDepth)) {
+    if (parent != null && parents.isAncestorOrSelf(row, parent)) {
       return;
     }
-    MaterialCategory current = row.getParent();
+    MaterialCategory current = parents.of(row);
     if (Objects.equals(parent, current)) {
       return;
     }
-    if (context.isApply()) {
-      row.setParent(parent);
-    }
+    parents.link(row, parent);
     context
         .getReport()
         .changed(
             P4kKind.RESOURCE_GROUP,
             group,
             P4kReportColumns.PARENT_ID,
-            current == null ? null : current.getName(),
-            parent == null ? null : parent.getName());
+            nameOf(current, context),
+            nameOf(parent, context));
+  }
+
+  /** Returns the name a group holds within the run, {@code null} for no group. */
+  @Nullable
+  private static String nameOf(
+      @Nullable MaterialCategory group, @NotNull P4kImportContext context) {
+    return group == null
+        ? null
+        : context.key(P4kKind.RESOURCE_GROUP, group, P4kRowKey.NAME, MaterialCategory::getName);
   }
 
   /**
@@ -299,26 +305,6 @@ public class P4kResourceGroupReconciler {
                 row.getParent(),
                 context.resourceGroup(parent.value()),
                 parent.origin()));
-  }
-
-  /**
-   * Whether a group is the candidate itself or one of the candidate's ancestors.
-   *
-   * @param group the group
-   * @param candidate the would-be parent
-   * @param maxDepth the most links to follow
-   * @return {@code true} when linking would form a cycle
-   */
-  private static boolean isAncestorOrSelf(
-      @NotNull MaterialCategory group, @NotNull MaterialCategory candidate, int maxDepth) {
-    MaterialCategory step = candidate;
-    for (int depth = 0; step != null && depth <= maxDepth; depth++) {
-      if (group.equals(step)) {
-        return true;
-      }
-      step = step.getParent();
-    }
-    return false;
   }
 
   /**

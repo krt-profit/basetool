@@ -122,7 +122,7 @@ public class P4kBlueprintReconciler {
                   new P4kBlueprintRecipeReader(blueprint, catalogue.crafting(), links, context),
                   covering == null ? producedItem(produced, items, context) : null,
                   covering,
-                  storedRow(blueprint, stored, wikiKey));
+                  place(blueprint, stored, wikiKey, context));
             })
             .toList();
     P4kCoveredBlueprints covered = P4kCoveredBlueprints.of(listed, kept(rows, catalogue, context));
@@ -168,29 +168,41 @@ public class P4kBlueprintReconciler {
   }
 
   /**
-   * Finds the stored blueprint a record matches, without claiming it: by P4K GUID, SC Wiki UUID,
-   * else the only row of its key.
+   * Foresees, without claiming a row, what the matcher finds for a record: the stored blueprint of
+   * its P4K GUID or SC Wiki UUID, else the only one of its key. A row that holds the GUID of
+   * another record and several rows of the key hold the record for review.
    *
    * @param blueprint the record
    * @param stored the blueprint rows of the run
    * @param wikiKey reads the SC Wiki key a blueprint holds within the run
-   * @return the row, or {@code null}
+   * @param context the run
+   * @return the record's place among the stored blueprints
    */
-  @Nullable
-  private static Blueprint storedRow(
+  @NotNull
+  private static P4kCoveredBlueprints.Place place(
       @NotNull P4kBlueprintDto blueprint,
       @NotNull P4kRowIndex<Blueprint> stored,
-      @NotNull Function<Blueprint, String> wikiKey) {
+      @NotNull Function<Blueprint, String> wikiKey,
+      @NotNull P4kImportContext context) {
     UUID guid = blueprint.parsedGuid();
     if (guid == null) {
-      return null;
+      return P4kCoveredBlueprints.Place.FREE;
     }
-    List<Blueprint> sameKey =
-        blueprint.key() == null ? List.of() : ofKey(stored, wikiKey, blueprint.key());
-    return stored
-        .byP4kUuid(guid)
-        .or(() -> stored.byWikiUuid(guid))
-        .orElse(sameKey.size() == 1 ? sameKey.getFirst() : null);
+    List<Blueprint> found =
+        stored
+            .byP4kUuid(guid)
+            .or(() -> stored.byWikiUuid(guid))
+            .map(List::of)
+            .orElseGet(() ->
+                blueprint.key() == null ? List.of() : ofKey(stored, wikiKey, blueprint.key()));
+    if (found.isEmpty()) {
+      return P4kCoveredBlueprints.Place.FREE;
+    }
+    Blueprint row = found.getFirst();
+    UUID held = context.p4kUuid(P4kKind.BLUEPRINT, row);
+    return found.size() == 1 && (held == null || held.equals(guid))
+        ? new P4kCoveredBlueprints.Place(row, false)
+        : P4kCoveredBlueprints.Place.HELD;
   }
 
   /**
@@ -502,9 +514,9 @@ public class P4kBlueprintReconciler {
     }
     if (context.isApply()) {
       values.attestOn(row, blueprint);
-      context.stamp(P4kKind.BLUEPRINT, blueprint, row, guid);
-      stored.add(blueprintRepository.save(row));
     }
+    context.stamp(P4kKind.BLUEPRINT, blueprint, row, guid);
+    stored.add(context.isApply() ? blueprintRepository.save(row) : row);
     context.getReport().added(P4kKind.BLUEPRINT, blueprint);
     values
         .unreadable()

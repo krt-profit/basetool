@@ -41,10 +41,11 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Decides, before the run writes a blueprint, which blueprints naming an item another item's row
  * covers (REQ-P4K-054) are linked to that row (REQ-P4K-028). An item without a blueprint of its own
- * takes the one its covered records name, of several identical ones a stored one before a new one;
- * a blueprint already linked to it or made for it keeps its place, an identical one is left out as
- * a duplicate, and one with another recipe or craft time is a conflict, as is every other blueprint
- * beside a linked one. The outcome does not depend on the order of the catalogue.
+ * takes the one its covered records name, of several identical ones a stored one before a new one
+ * and one held for review last; a blueprint already linked to it or made for it keeps its place, an
+ * identical one is left out as a duplicate, and one with another recipe or craft time is a
+ * conflict, as is every other blueprint beside a linked one. The outcome does not depend on the
+ * order of the catalogue.
  */
 final class P4kCoveredBlueprints {
 
@@ -84,20 +85,44 @@ final class P4kCoveredBlueprints {
   }
 
   /**
+   * The place of a listed blueprint among the stored ones.
+   *
+   * @param row the stored blueprint the record matches, or {@code null}
+   * @param held whether the record is held for review, so that the run neither matches nor creates
+   *     a row for it
+   */
+  record Place(@Nullable Blueprint row, boolean held) {
+
+    /** The place of a record no stored blueprint matches. */
+    static final Place FREE = new Place(null, false);
+
+    /** The place of a record held for review. */
+    static final Place HELD = new Place(null, true);
+
+    /** Ranks the places by how surely the run keeps the record as a blueprint. */
+    private int rank() {
+      if (row != null) {
+        return 0;
+      }
+      return held ? 2 : 1;
+    }
+  }
+
+  /**
    * One blueprint of the catalogue as the run sees it.
    *
    * @param blueprint the record
    * @param reader the record's recipe reader
    * @param item the item the run resolves the record's produced item to, or {@code null}
    * @param covering the item whose row covers the produced item, or {@code null}
-   * @param row the stored blueprint the record matches, or {@code null}
+   * @param place the record's place among the stored blueprints
    */
   record Listed(
       @NotNull P4kBlueprintDto blueprint,
       @NotNull P4kBlueprintRecipeReader reader,
       @Nullable GameItem item,
       @Nullable P4kSourced<GameItem> covering,
-      @Nullable Blueprint row) {
+      @NotNull Place place) {
 
     /**
      * Reads what the blueprint is compared by.
@@ -116,6 +141,7 @@ final class P4kCoveredBlueprints {
      * @return {@code true} when its output item is the covering one
      */
     private boolean isLinked() {
+      Blueprint row = place.row();
       return row != null
           && covering != null
           && row.getOutputItem() != null
@@ -181,8 +207,9 @@ final class P4kCoveredBlueprints {
             .candidates()
             .add(candidate);
       }
-      if (candidate.row() != null && (candidate.covering() != null || candidate.item() != null)) {
-        matched.add(candidate.row());
+      Blueprint row = candidate.place().row();
+      if (row != null && (candidate.covering() != null || candidate.item() != null)) {
+        matched.add(row);
       }
     }
     for (Listed other : listed) {
@@ -224,7 +251,7 @@ final class P4kCoveredBlueprints {
     List<Listed> candidates =
         family.candidates().stream()
             .sorted(
-                Comparator.<Listed, Boolean>comparing(candidate -> candidate.row() == null)
+                Comparator.<Listed>comparingInt(candidate -> candidate.place().rank())
                     .thenComparing(
                         candidate -> candidate.blueprint().parsedGuid(),
                         Comparator.nullsLast(Comparator.<UUID>naturalOrder())))

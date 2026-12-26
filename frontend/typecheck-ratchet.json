@@ -63,6 +63,7 @@
       "catalogue/mission-data.js",
       "catalogue/p4k-corrections-link.js",
       "catalogue/p4k-corrections.js",
+      "catalogue/p4k-counts.js",
       "catalogue/p4k-due.js",
       "catalogue/p4k-import.js",
       "catalogue/p4k-job-poll.js",

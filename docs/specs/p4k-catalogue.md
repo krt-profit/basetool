@@ -900,7 +900,8 @@ name or name either, so the class-name and name steps, the kinds' rules and a bl
 name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
 (`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
 earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A preview keeps
-each manufacturer, item, ship and commodity it would create as an unsaved row for the rest of its run, so the
+each manufacturer, item, ship, commodity, resource group, blueprint category and blueprint it would
+create as an unsaved row for the rest of its run, and judges a group's parent by the links of its run, so the
 later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one, and every
 reference to a listed record, as a paint's ship, a perk's reward, a shop's item or a loadout's owner,
 resolves to it (`P4kRowIds`). The steps after the match read a row the same way: the pledge dataset
@@ -952,6 +953,9 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
   name its item takes, as the APPLY does, and reports the same rows.
 - [x] A preview reports the perk list whose reward is an item it would create as changed, as the
   APPLY does.
+- [x] Of two new blueprints or resource groups with one key, a preview adds the first and lists the
+  other as a GUID conflict, and it adds a new blueprint, category or group listed twice once, as the
+  APPLY does. Of two groups naming each other as parent, both link the first only.
 - [x] Over a catalogue with a changed manufacturer code, a ship twin, a departed twin, a moved GUID, a
   forced concept override and a pledge entry, a preview reports the rows of its APPLY with the same
   GUIDs, old and new values, and the same counts.
@@ -2579,7 +2583,8 @@ that this run does not retire, and a blueprint an earlier import linked. A run w
 is held back (REQ-P4K-011) retires none. A link once made therefore stays, also when the item later
 gets a blueprint of its own; the report then lists the conflict, whether the two differ or not. When
 several blueprints of covered items compete for an item without one, they must all be identical; a
-stored one is linked before a new one, then the one with the smallest GUID. The origin of the link is the strictest
+stored one is linked before a new one, one a GUID conflict holds for review (REQ-P4K-007) after all
+others, then the one with the smallest GUID. The origin of the link is the strictest
 one of the produced item's GUID and of the name, type, sub-type and size of both items
 (REQ-P4K-085).
 

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.STRING;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
@@ -47,6 +48,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -78,6 +80,11 @@ class P4kPreviewParityImportTest {
   /** The fixture's blueprint of a piece of light armour. */
   private static final UUID ARMS_BLUEPRINT =
       UUID.fromString("0037f308-adfc-4c4e-994f-cd477e895aab");
+
+  private static final UUID NEW_BLUEPRINT = UUID.fromString("0f000000-0000-4000-8000-0000000fa0e3");
+  private static final UUID OTHER_BLUEPRINT =
+      UUID.fromString("0f000000-0000-4000-8000-0000000fa0e4");
+  private static final String NEW_KEY = "BP_CRAFT_parity";
 
   private static final UUID FORMER_GROUP = UUID.fromString("0f000000-0000-4000-8000-0000000fa0e1");
   private static final UUID GROUP = UUID.fromString("0f000000-0000-4000-8000-0000000fa0e2");
@@ -390,10 +397,7 @@ class P4kPreviewParityImportTest {
 
   @Test
   void aMaterialMovingToAnotherGroup_namesTheFormerOneAsTheRunLeavesIt() {
-    MaterialCategory former = new MaterialCategory();
-    former.setName("Altmetall");
-    former.setP4kUuid(FORMER_GROUP);
-    categories.saveAndFlush(former);
+    MaterialCategory former = group("Altmetall", FORMER_GROUP);
     Material borase = new Material();
     borase.setName("Borase");
     borase.setType(MaterialType.RAW);
@@ -436,6 +440,92 @@ class P4kPreviewParityImportTest {
             row.startsWith("SHOP CHANGED")
                 && row.contains("starmap_object_id")
                 && row.endsWith("-> " + NEW_BABBAGE));
+  }
+
+  @Test
+  void twoNewBlueprintsOfOneKey_areAConflict() {
+    ObjectNode root = catalogue();
+    P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, NEW_BLUEPRINT, NEW_KEY);
+    P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, OTHER_BLUEPRINT, NEW_KEY);
+
+    assertThat(assertPreviewAgrees(root))
+        .filteredOn(row -> row.contains(NEW_KEY))
+        .hasSize(2)
+        .anyMatch(row -> row.startsWith("BLUEPRINT ADDED"))
+        .anyMatch(row -> row.startsWith("BLUEPRINT REVIEW") && row.contains("GUID_CONFLICT"));
+  }
+
+  @Test
+  void aNewBlueprintListedTwice_isAddedOnce() {
+    ObjectNode root = catalogue();
+    P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, NEW_BLUEPRINT, NEW_KEY);
+    P4kReducedRecords.copyBlueprint(root, NEW_BLUEPRINT, NEW_BLUEPRINT, NEW_KEY);
+
+    assertThat(assertPreviewAgrees(root))
+        .filteredOn(row -> row.contains(NEW_KEY))
+        .singleElement(STRING)
+        .startsWith("BLUEPRINT ADDED");
+  }
+
+  @Test
+  void aNewCategoryListedTwice_isAddedOnce() {
+    ObjectNode root = catalogue();
+    P4kReducedRecords.rows(root, "definitions.blueprintCategories")
+        .valueStream()
+        .map(JsonNode::deepCopy)
+        .toList()
+        .forEach(P4kReducedRecords.rows(root, "definitions.blueprintCategories")::add);
+
+    assertThat(assertPreviewAgrees(root))
+        .filteredOn(row -> row.startsWith("BLUEPRINT_CATEGORY ADDED"))
+        .isNotEmpty()
+        .doesNotHaveDuplicates();
+  }
+
+  @Test
+  void aNewGroupListedTwice_isAddedAndLinkedOnce() {
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.resourceGroup(root, FORMER_GROUP, "Metal", "Metal", null, null);
+    P4kCommodityFixtures.resourceGroup(root, GROUP, "ParityGroup", "Parity", null, FORMER_GROUP);
+    P4kReducedRecords.copy(
+        root, P4kReducedRecords.RESOURCE_GROUPS, "guid", GROUP.toString(), GROUP.toString());
+    P4kReducedRecords.commodityPresentation(root, P4kCommodityFixtures.BORASE)
+        .put("typeGuid", GROUP.toString());
+
+    assertThat(assertPreviewAgrees(root))
+        .filteredOn(row -> row.startsWith("RESOURCE_GROUP") && row.contains("ParityGroup"))
+        .hasSize(2)
+        .anyMatch(row -> row.startsWith("RESOURCE_GROUP ADDED"))
+        .anyMatch(row -> row.contains(" parent_id "));
+  }
+
+  @Test
+  void twoNewGroupsOfOneClassName_areAConflict() {
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.resourceGroup(root, FORMER_GROUP, "ParityGroup", "Parity", null, null);
+    P4kCommodityFixtures.resourceGroup(root, GROUP, "ParityGroup", "Other", null, FORMER_GROUP);
+    P4kReducedRecords.commodityPresentation(root, P4kCommodityFixtures.BORASE)
+        .put("typeGuid", GROUP.toString());
+
+    assertThat(assertPreviewAgrees(root))
+        .filteredOn(row -> row.startsWith("RESOURCE_GROUP") && row.contains("ParityGroup"))
+        .anyMatch(row -> row.startsWith("RESOURCE_GROUP ADDED"))
+        .anyMatch(row -> row.contains(" GUID_CONFLICT"));
+  }
+
+  @Test
+  void twoGroupsNamingEachOtherAsParent_areLinkedOnce_underTheNamesOfTheRun() {
+    group("Altmetall", FORMER_GROUP);
+    group("Altgruppe", GROUP);
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.resourceGroup(root, FORMER_GROUP, "Metal", "Metal", null, GROUP);
+    P4kCommodityFixtures.resourceGroup(root, GROUP, "ParityGroup", "Parity", null, FORMER_GROUP);
+
+    assertThat(assertPreviewAgrees(root))
+        .filteredOn(row -> row.contains(" parent_id "))
+        .singleElement(STRING)
+        .startsWith("RESOURCE_GROUP CHANGED Metal")
+        .endsWith("-> Parity");
   }
 
   /**
@@ -497,6 +587,14 @@ class P4kPreviewParityImportTest {
     item.setSourceSystems(GameItemSourceSystem.BOTH);
     setup.accept(item);
     return items.saveAndFlush(item);
+  }
+
+  @NotNull
+  private MaterialCategory group(@NotNull String name, @NotNull UUID guid) {
+    MaterialCategory group = new MaterialCategory();
+    group.setName(name);
+    group.setP4kUuid(guid);
+    return categories.saveAndFlush(group);
   }
 
   private void override(@NotNull ShipType ship, @NotNull ConceptOverride override) {
