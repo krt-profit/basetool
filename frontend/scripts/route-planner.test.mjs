@@ -1177,6 +1177,22 @@ test('a page that gets narrow closes the request a search was started from', asy
     assert.equal(isClosed(), false);
 });
 
+for (const type of ['input', 'focusin']) {
+    test(`the request the member works in again on a wide page stays open: ${type}`, async () => {
+        const page = await planner({
+            form: REQUEST,
+            answers: {
+                [`POST ${JOBS}/search`]: () => ({ body: found('new', { status: 'RUNNING' }) }),
+            },
+        });
+        const box = page.document.getElementById('route-request');
+        await page.press('#route-search');
+        box.fire(type);
+        page.resize(false);
+        assert.equal(box.hasAttribute('data-collapsed'), false);
+    });
+}
+
 test('saving waits for a running edit of an expired route instead of giving it up', async () => {
     const edited = later();
     const page = await planner({

@@ -98,7 +98,7 @@ async function showSavedCount() {
 
 /**
  * Lets the request box open and close on narrow pages. What a wide page would have closed is closed
- * once the page gets narrow.
+ * once the page gets narrow, unless the member works in it again.
  *
  * @param {boolean} collapsed whether it starts closed
  * @returns {{ open: () => void, close: () => void }} opens it, and closes it as long as
@@ -121,6 +121,11 @@ function bindRequestBox(collapsed) {
         isClosed = button.getAttribute('data-route-box') !== 'open';
         show(!isClosed);
     });
+    for (const type of ['input', 'focusin']) {
+        box.addEventListener(type, () => {
+            if (wide.matches) isClosed = false;
+        });
+    }
     const follow = () => {
         const isOpen = wide.matches || !isClosed;
         const focused = box.contains(document.activeElement);
