@@ -131,7 +131,8 @@ repositories that produce them, the catalogue's `ShipTypeMapper` maps ship types
 directly.
 
 The former `support` package is gone (plan §7.3, P1-9). Its domain-free helpers are kernel
-types (`OptimisticLock`, `StringNormalization`, `LikePatterns`, `Quality`, `RequestMemo`, `Roles`,
+types (`OptimisticLock`, `StringNormalization`, `LikePatterns`, `Quality`, `RequestMemo`,
+`FirstAtCommit`, which retires in-memory state ahead of every other step of a commit, `Roles`,
 `Permissions`, `ProblemResponseFactory` and its `AppProblemProperties`); the access core and the
 request settings form the `platform` module (`platform.api`: `AuthenticatedSubject`,
 `SubjectAuthentication`, `OrgUnitContextualAuthority`, `ClientAttribution`, the refused-subject

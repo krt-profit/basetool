@@ -172,6 +172,7 @@ final class P4kFaultVerdict {
           kindOfMode("fireActions=[]"),
           kindOfMode("actionNodes[].kind"),
           kindOfMode("actionNodes[].kind="),
+          kindOfMode("actionNodes[].kind=.type"),
           new Substitute(
               "blueprint_requirement_modifier.quality_min",
               "configurations.blueprintTiers.rows[].costs[].context.modifiers[].ranges[].startQuality",
