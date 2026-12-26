@@ -32,6 +32,9 @@ export const LEAST_STOPS_OF_INDEX = 6;
 /** The tile a chip jumps to and the chip that follows the scrolling. */
 const TILE = '[data-route-stop-tile]';
 
+/** How far a tile may lie off the place of a jump, in pixels: browsers scroll to whole ones. */
+const ROUNDING = 1;
+
 /** @typedef {'mark' | 'warning' | 'change'} Signal */
 
 /**
@@ -82,13 +85,27 @@ export function stopIndex(route) {
 /**
  * Finds the stop at the top of the visible timeline.
  *
- * @param {number[]} tops the distance of each tile's top edge from the bar's lower edge
- * @returns {number} the last tile that reached the bar, or the first one
+ * @param {number[]} tops the distance of each tile's top edge from the place a jump brings it to
+ * @returns {number} the last tile that reached this place, or the first one
  */
 export function currentStop(tops) {
-    const below = tops.findIndex((top) => top > 1);
+    const below = tops.findIndex((top) => top > ROUNDING);
     if (below < 0) return Math.max(0, tops.length - 1);
     return Math.max(0, below - 1);
+}
+
+/**
+ * Measures how far a tile lies below the place a jump brings it to, which its scroll margin and the
+ * scroll padding of the page set.
+ *
+ * @param {Element} tile the tile
+ * @returns {number} the distance in pixels, negative above it
+ */
+function belowJump(tile) {
+    const { scrollMarginTop } = window.getComputedStyle(tile);
+    const { scrollPaddingTop } = window.getComputedStyle(document.documentElement);
+    const place = (parseFloat(scrollMarginTop) || 0) + (parseFloat(scrollPaddingTop) || 0);
+    return tile.getBoundingClientRect().top - place;
 }
 
 /**
@@ -103,8 +120,7 @@ export function bindStopIndex(result) {
     const follow = () => {
         const nav = bar();
         if (!nav || nav.offsetParent === null) return;
-        const edge = nav.getBoundingClientRect().bottom;
-        const current = currentStop(tiles().map((tile) => tile.getBoundingClientRect().top - edge));
+        const current = currentStop(tiles().map(belowJump));
         nav.querySelectorAll('[data-route-jump]').forEach((chip, index) => {
             if (index === current) chip.setAttribute('aria-current', 'true');
             else chip.removeAttribute('aria-current');

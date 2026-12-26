@@ -308,6 +308,7 @@ test('the stop at the top of the timeline is the current one', () => {
     assert.equal(currentStop([50, 400, 800]), 0);
     assert.equal(currentStop([-300, 0, 400]), 1);
     assert.equal(currentStop([-900, -500, -100]), 2);
+    assert.equal(currentStop([-300, 0.4, 400]), 1);
 });
 
 /** A saved route opened on today's data. */
