@@ -81,6 +81,17 @@ class PartDetailsTest {
   }
 
   @Test
+  void everyDamageType_isWrittenWithItsOwnAmount() {
+    LoadoutValuesDto values =
+        weapons(weapon("nose", new DamageByType(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)));
+
+    assertThat(details.of(values, Locale.GERMAN).getFirst().lines().getLast().text())
+        .isEqualTo(
+            "Physisch 1 m \u00b7 Energie 2 m \u00b7 Distortion 3 m \u00b7 Thermisch 4 m"
+                + " \u00b7 Biochemisch 5 m \u00b7 Bet\u00e4ubung 6 m");
+  }
+
+  @Test
   void unequalOnesOfOnePart_haveKeysOfTheirOwn() {
     LoadoutValuesDto values =
         new LoadoutValuesDto(
@@ -220,6 +231,10 @@ class PartDetailsTest {
   }
 
   private static LoadoutWeaponDto weapon(String slot) {
+    return weapon(slot, new DamageByType(1_200.0, 0.0, null, null, null, null));
+  }
+
+  private static LoadoutWeaponDto weapon(String slot, DamageByType fallsOffFrom) {
     return new LoadoutWeaponDto(
         new SlotPartDto(slot, GUN),
         "RAPID",
@@ -236,6 +251,6 @@ class PartDetailsTest {
         null,
         new WeaponHeat(1.5, null, null, false),
         null,
-        new WeaponFalloff(new DamageByType(1_200.0, 0.0, null, null, null, null), null, null));
+        new WeaponFalloff(fallsOffFrom, null, null));
   }
 }

@@ -31,7 +31,9 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.Channels;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDamageDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFlightDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSumDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutTravelDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValueKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponGroupDto;
@@ -75,6 +77,30 @@ class ValuePanelTest {
     assertThat(dps.estimated()).isTrue();
     assertThat(dps.types()).containsExactly("Physisch");
     assertThat(groups.getFirst().assumptions()).containsExactly(ValueAssumption.SEQUENCE_TIMING);
+  }
+
+  @Test
+  void theFlightLimits_eachStandAtTheirOwnName() {
+    LoadoutValuesDto still = values("nose");
+    LoadoutFlightDto flight =
+        new LoadoutFlightDto(new SlotPartDto("controller", GUN), 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0);
+    LoadoutValuesDto flying =
+        new LoadoutValuesDto(
+            still.damage(),
+            still.defence(),
+            still.resources(),
+            new LoadoutTravelDto(List.of(flight), List.of(), List.of()));
+
+    assertThat(lines(view(flying, null, Locale.GERMAN)))
+        .extracting(ValueLine::labelKey, ValueLine::text)
+        .contains(
+            tuple("loadout.value.scmSpeed", "1 m/s"),
+            tuple("loadout.value.navSpeed", "2 m/s"),
+            tuple("loadout.value.boostForward", "3 m/s"),
+            tuple("loadout.value.boostBackward", "4 m/s"),
+            tuple("loadout.value.pitch", "5 \u00b0/s"),
+            tuple("loadout.value.yaw", "6 \u00b0/s"),
+            tuple("loadout.value.roll", "7 \u00b0/s"));
   }
 
   @Test

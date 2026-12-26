@@ -222,6 +222,11 @@ class MissionLoadoutReadsTest {
 
   @Test
   void aParticipantWhoLeftTheRoster_readsNothing_andAnOwnerWhoLeftShowsNothing() throws Exception {
+    choose(
+        alpha,
+        loadouts
+            .create(owner.getId(), ship.getId(), new LoadoutCreateRequest("Chosen", null))
+            .id());
     jdbc.update(
         "DELETE FROM mission_participant WHERE mission_id = ? AND user_id = ?",
         missionId,

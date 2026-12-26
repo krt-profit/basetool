@@ -143,6 +143,16 @@ class UnitLoadoutReadsTest {
   }
 
   @Test
+  void aLoadoutWithAPartThatHasNoSlotLeft_isMarkedInTheLine() throws Exception {
+    fly(ship, 900);
+    parts.dropPort(SHIELD);
+    entityManager.flush();
+    entityManager.clear();
+
+    as(officer, linesOf(parts.type.getId())).andExpect(jsonPath("$[0].stale").value(true));
+  }
+
+  @Test
   void withoutAnActiveLoadout_theDefaultOneIsRead() throws Exception {
     as(officer, linesOf(parts.type.getId())).andExpect(jsonPath("$[0].standard").value(true));
     as(officer, get(LOADOUT, ship.getId()))
