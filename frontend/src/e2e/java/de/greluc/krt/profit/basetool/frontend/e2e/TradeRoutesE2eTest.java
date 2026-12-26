@@ -23,6 +23,8 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
@@ -30,6 +32,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
+import java.net.HttpURLConnection;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -47,7 +50,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 /**
  * Searches, saves, shares and opens a trade route between two seeded terminals and pulls it into a
  * mission (REQ-TRADE-072 to REQ-TRADE-078, REQ-TRADE-088, REQ-TRADE-104, REQ-TRADE-107,
- * REQ-TRADE-112, REQ-TRADE-183, REQ-TRADE-185).
+ * REQ-TRADE-112, REQ-TRADE-183, REQ-TRADE-185, REQ-TRADE-194).
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -63,6 +66,18 @@ class TradeRoutesE2eTest {
   private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
   private static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
   private static final String HAULER = "0e2e0000-0000-4000-8000-000000009250";
+  private static final String FLIGHT_API = "/api/v1/trade-routes/flight";
+  private static final String FLIGHT_STEP = "[data-testid='flight-layer'] #flight-step";
+  private static final String CURRENT_ENTRY = "#starmap-route-body .is-current";
+  private static final String ENTRY_IS_CLEAR =
+      """
+      () => {
+        const box = part => document.querySelector(part).getBoundingClientRect();
+        const entry = box('#starmap-route-body .is-current');
+        return entry.top >= box('#starmap-route').top - 1
+          && entry.bottom <= box('[data-map-flight-buttons]').top + 1;
+      }
+      """;
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
   private static final int WINDOW_HEIGHT = 800;
@@ -366,6 +381,94 @@ class TradeRoutesE2eTest {
         throw failure;
       }
     }
+  }
+
+  /**
+   * Flies a route on the starmap of two devices: a double tap takes one step, a step reaches the
+   * other device without a reload, and the end leaves the route without its buttons
+   * (REQ-TRADE-194).
+   */
+  @Test
+  void aFlightIsSteppedOnTheStarmapOfTwoDevices() {
+    try (BrowserContext first = signedIn(new Browser.NewContextOptions());
+        BrowserContext second =
+            signedIn(new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = first.newPage();
+      Page other = second.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        page.locator("[data-route-action='fly']").click();
+        assertThat(page.locator(FLIGHT_STEP)).isVisible();
+        page.locator(".flight-map > a").click();
+        Locator view = page.locator("[data-map-flight='view']");
+        assertThat(view).hasAttribute("data-map-flight-step", "0");
+        E2eSupport.navigate(other, page.url());
+        assertThat(other.locator("[data-map-flight='view']")).isVisible();
+
+        view.click();
+        tickEveryJob(page);
+        page.keyboard().press("Escape");
+        page.locator("[data-map-flight='on']").dblclick();
+        assertThat(other.locator("[data-map-flight='back']"))
+            .hasAttribute("data-map-flight-step", "1");
+        assertThat(page.locator("[data-map-flight='back']")).isVisible();
+        assertCurrentEntryIsClear(other);
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+
+        other.locator("[data-map-flight='on']").click();
+        assertThat(view).hasAttribute("data-map-flight-step", "2");
+        assertCurrentEntryIsClear(page);
+        assertCurrentEntryIsClear(other);
+        view.click();
+        tickEveryJob(page);
+        page.locator("[data-flight-act='finish']").click();
+        assertThat(page.locator("#flight-end")).isVisible();
+        assertThat(other.locator("[data-map-flight]")).hasCount(0);
+        assertThat(other.locator("[data-testid='starmap-route'] [data-map-route-stop]"))
+            .hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-flight");
+        E2eSupport.dump(other, "starmap-flight-second");
+        throw failure;
+      } finally {
+        endFlight();
+      }
+    }
+  }
+
+  /**
+   * Waits until the current stop or leg stands in the list and clear of the buttons of the flight.
+   */
+  private static void assertCurrentEntryIsClear(Page page) {
+    assertThat(page.locator(CURRENT_ENTRY)).hasCount(1);
+    page.waitForFunction(ENTRY_IS_CLEAR);
+  }
+
+  /** Ticks what is loaded at the stop the open flight view shows. */
+  private static void tickEveryJob(Page page) {
+    assertThat(page.locator(FLIGHT_STEP)).isVisible();
+    Locator open = page.locator("[data-flight-tick]:not(:checked)");
+    for (int left = open.count(); left > 0; left--) {
+      open.first().click();
+      assertThat(open).hasCount(left - 1);
+      assertThat(page.locator(".flight-job[aria-busy]")).hasCount(0);
+    }
+  }
+
+  /** Gives up a flight a failed test left behind, which every page of the member would show. */
+  private static void endFlight() {
+    BackendSeeder seeder = new BackendSeeder();
+    if (seeder.attemptGetStatus(USERNAME, PASSWORD, FLIGHT_API) != HttpURLConnection.HTTP_OK) {
+      return;
+    }
+    JsonObject flight =
+        JsonParser.parseString(seeder.getBody(USERNAME, PASSWORD, FLIGHT_API)).getAsJsonObject();
+    seeder.postBody(
+        USERNAME,
+        PASSWORD,
+        FLIGHT_API + "/" + flight.get("id").getAsString() + "/abandon",
+        "{\"routeCounter\":" + flight.get("routeCounter").getAsLong() + "}");
   }
 
   /** Reports from the place details of the starmap in a dialog that fits a phone. */
