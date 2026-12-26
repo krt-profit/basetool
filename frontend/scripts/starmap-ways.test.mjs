@@ -50,9 +50,10 @@ const {
     exitAt,
     placeLabels,
     placeWays,
+    placeBadges,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry, exitAt,
-    placeLabels, placeWays }; })()`);
+    placeLabels, placeWays, placeBadges }; })()`);
 
 const SIZE = { width: 1000, height: 800, touch: false };
 const PHONE = { width: 360, height: 640, touch: true };
@@ -763,13 +764,31 @@ for (const [name, View] of Object.entries(VIEWS)) {
     }
 }
 
+/** The two systems with further places on Hurston, seen from above beside its middle. */
+function placesAround(places) {
+    const model = twoSystems();
+    const { objects } = model;
+    model.setSystem({
+        id: 'stanton',
+        checksum: 'm',
+        tones: {},
+        objects: [...objects.values()]
+            .filter(({ systemId }) => systemId === 'stanton')
+            .concat(
+                places.map(([right, up], index) =>
+                    onHurston(`near-${index}`, 'OUTPOST', [right, up, 990]),
+                ),
+            ),
+    });
+    return model;
+}
+
 /** How far a box lies from a point. */
 const apartFrom = ([left, top, right, bottom], [x, y]) =>
     Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
 
 for (const [name, View] of Object.entries({ top: TopView, globe: GlobeView })) {
     for (const size of [SIZE, PHONE]) {
-        const { objects } = twoSystems();
         const plain = draw(twoSystems(), 'hurston', {}, { view: new View(), size }).scene;
         const [x, y] = spotOf(plain, 'hurston');
         for (const beside of [
@@ -782,21 +801,9 @@ for (const [name, View] of Object.entries({ top: TopView, globe: GlobeView })) {
         ]) {
             const about = `${name} at ${size.width} with ${beside.length} beside the middle`;
             const view = new View();
-            const markers = beside.map(([right, up], index) =>
-                onHurston(`near-${index}`, 'OUTPOST', [right, up, 990]),
-            );
-            const full = twoSystems();
-            full.setSystem({
-                id: 'stanton',
-                checksum: 'm',
-                tones: {},
-                objects: [...objects.values()]
-                    .filter(({ systemId }) => systemId === 'stanton')
-                    .concat(markers),
-            });
             const ends = ['west', 'hurston'];
             const drawn = draw(
-                full,
+                placesAround(beside),
                 'hurston',
                 { paths: [way(ends)], badges: [badge('hurston', 'B')] },
                 { view, size },
@@ -808,6 +815,100 @@ for (const [name, View] of Object.entries({ top: TopView, globe: GlobeView })) {
             );
             badgesAreFree(drawn, ['hurston'], about);
         }
+    }
+}
+
+for (const size of [SIZE, PHONE]) {
+    for (const moving of [false, true]) {
+        for (const step of [
+            [10, 0],
+            [-10, 0],
+            [0, 10],
+            [0, -10],
+        ]) {
+            const about = `at ${size.width}, dragged by ${step}, moving ${moving}`;
+            const view = new TopView();
+            const model = twoSystems();
+            const data = { paths: [way(['west', 'hurston'])], badges: [badge('hurston', 'B')] };
+            let { scene } = draw(model, 'hurston', data, { view, size });
+            view.zoom(4, spotOf(scene, 'hurston'), size, 'hurston');
+            const offsets = [];
+            let left = 0;
+            for (let frame = 0; frame < 140; frame += 1) {
+                view.pan(...step, size, 'hurston');
+                const names = { kept: scene.kept, moving, now: frame * 16 };
+                const drawn = draw(model, 'hurston', data, { view, size, names });
+                ({ scene } = drawn);
+                const [x, y] = spotOf(scene, 'hurston');
+                const onMap = x >= 0 && y >= 0 && x <= size.width && y <= size.height;
+                const { badges } = drawn.overlay;
+                assert.equal(badges.length, onMap ? 1 : 0, `${about}: middle at ${x} ${y}`);
+                if (onMap) offsets.push([badges[0].box[0] - x, badges[0].box[1] - y]);
+                else left += 1;
+            }
+            const jumps = offsets.slice(1).filter((at, index) => !same(at, offsets[index]));
+            assert.ok(jumps.length <= 1, `${about}: the letter jumps ${jumps.length} times`);
+            assert.ok(left > 5, `${about}: the middle has left the map`);
+        }
+    }
+}
+
+{
+    const node = (id, x, y, r, own = false) => ({ id, type: 'place', x, y, r, own, members: [] });
+    const body = node('body', 200, 130, 60, true);
+    const place = (markers, entries, ways = []) => {
+        const nodes = [
+            body,
+            ...markers.map(([x, y], index) => node(`${index}`, 200 + x, 130 + y, 11)),
+        ];
+        const badges = entries.map(([on, text]) => {
+            const at = nodes.find(({ id }) => id === on);
+            return { anchor: { ...at, through: false, dot: false, seen: true, node: at }, text };
+        });
+        const ground = { nodes, size: { width: 464, height: 269 }, ways, arranged: false };
+        const placed = placeBadges(badges, ground, { selected: null, cursor: null });
+        return new Map(placed.map(({ text, box }) => [text, [...box]]));
+    };
+    const spotBeside = (markers, ways) => place(markers, [['body', 'B']], ways).get('B');
+    const [left, , , bottom] = spotBeside([]);
+    assert.ok(left > 200 && bottom < 130, 'the letter stands above right of the end of the way');
+    const crowd = [
+        [-12, 0],
+        [0, 19],
+        [-18, 37],
+        [21, 54],
+        [33, 0],
+    ];
+    assert.ok(
+        apartFrom(spotBeside(crowd), [200, 130]) < 24,
+        'between markers the letter takes the nearest of its spots',
+    );
+    const both = [
+        ['body', '1'],
+        ['body', 'A'],
+        ['0', 'C'],
+    ];
+    const neighbour = [[14, 10]];
+    const together = place(neighbour, both);
+    assert.deepEqual(
+        together.get('C'),
+        place(neighbour, both.slice(2)).get('C'),
+        'the badge of a place keeps its spot beside two of the body',
+    );
+    const [one, two, three] = together.values();
+    assert.ok(!covers(one, two) && !covers(one, three) && !covers(two, three), 'and none overlap');
+    for (const turn of [0, 45, 90, 135, 200, 315]) {
+        const angle = (turn * Math.PI) / 180;
+        const line = [
+            [200, 130],
+            [200 + 60 * Math.cos(angle), 130 + 60 * Math.sin(angle)],
+        ];
+        const box = spotBeside([], [line]);
+        assert.ok(
+            !runsThrough(line, box),
+            `the letter lies off a way that ends at ${turn} degrees`,
+        );
+        assert.ok(apartFrom(box, [200, 130]) < 8, `and beside its end at ${turn} degrees`);
     }
 }
 

@@ -96,10 +96,10 @@ export function composeScene(
         frame.nameWidth !== null ? seen : pushApart(groupPlaces(seen, size, single), size);
     const state = { selected, cursor, front, named };
     const level = { frame, nodes, model, size };
-    const { marks, boxes } = placeMarks(layers, level, { selected, cursor });
     const all = leadOverlay(layers, level);
     const led = still ? { ...all, crossings: [] } : all;
     const ways = led.drawn.flatMap(({ runs }) => runs.map(({ points }) => points));
+    const { marks, boxes } = placeMarks(layers, level, ways, { selected, cursor });
     const { labels, kept } =
         frame.nameWidth === null
             ? placeLabels(nodes, size, { ...state, single }, { marks: boxes, ways }, names)

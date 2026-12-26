@@ -338,8 +338,10 @@ test('the stored plan and the route of today carry the map symbols, and a redraw
     assert.equal(symbol.getAttribute('href'), '/starmap?object=here&tab=trade');
     assert.equal(others.length, 0, 'the map does not show the other one');
 
+    symbol.focus();
     await signal({ routes: [summary(4)] });
     assert.ok(symbols()[0] === symbol);
+    assert.ok(page.document.activeElement === symbol, 'nor does the focus leave it');
 
     await page.press('[data-mission-tab="today"]');
     assert.equal(symbols().length, 1);

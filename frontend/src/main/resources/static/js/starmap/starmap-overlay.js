@@ -30,7 +30,7 @@ import { markerBoxes } from '/js/starmap/starmap-rings.js';
 import { leadWays, placeWays } from '/js/starmap/starmap-ways.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
-/** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapFrame, MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
 /** @import { LayerPath, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -128,10 +128,11 @@ function byAnchor(entries, anchor) {
  *
  * @param {LayerView} layers the data
  * @param {ComposedLevel} level the level
+ * @param {ScreenPoint[][]} ways the lines of the ways
  * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
  * @returns {{ marks: PlacedMarks, boxes: MarkBox[] }} the placed marks, and the room they take
  */
-export function placeMarks(layers, level, state) {
+export function placeMarks(layers, level, ways, state) {
     const { frame, nodes, size } = level;
     const arranged = frame.nameWidth !== null;
     const anchor = anchorsOf(level);
@@ -149,7 +150,7 @@ export function placeMarks(layers, level, state) {
             look,
         })),
     );
-    const badges = placeBadges(texts, nodes, size, state, arranged);
+    const badges = placeBadges(texts, { nodes, size, ways, arranged }, state);
     const standing = layers.signs.flatMap(({ on, sign }) =>
         typeof on === 'string' ? [{ on, sign }] : [],
     );
