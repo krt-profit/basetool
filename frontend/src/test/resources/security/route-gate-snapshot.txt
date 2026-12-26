@@ -267,6 +267,10 @@
 /api/proxy/missions/{missionId}/trade-routes/{routeId} GET -> MissionRouteProxyController#read gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/content PUT -> MissionRouteProxyController#replaceContent gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/copy POST -> MissionRouteProxyController#copy gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flight GET -> MissionFlightProxyController#running gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flight POST -> MissionFlightProxyController#start gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flights GET -> MissionFlightProxyController#ended gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flights/{entryId} GET -> MissionFlightProxyController#ended gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/label PUT -> MissionRouteProxyController#relabel gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/open POST -> MissionRouteProxyController#open gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/plan POST -> MissionRouteProxyController#plan gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no

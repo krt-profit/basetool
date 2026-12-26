@@ -35,7 +35,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -69,16 +68,7 @@ public class FlightProxyController {
   @GetMapping("/flight")
   @NotNull
   public ResponseEntity<Object> current() {
-    return relay(
-        log,
-        "Reading the flight",
-        () ->
-            flights
-                .current()
-                .<ResponseEntity<Object>>map(
-                    flight -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(flight))
-                .orElseGet(
-                    () -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()));
+    return relay(log, "Reading the flight", () -> FlightAnswers.running(flights.current()));
   }
 
   /**
@@ -309,10 +299,7 @@ public class FlightProxyController {
   @NotNull
   private static ResponseEntity<Object> answer(
       @NotNull String operation, @NotNull Supplier<Object> call) {
-    return relay(
-        log,
-        operation,
-        () -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(call.get()));
+    return relay(log, operation, () -> FlightAnswers.fresh(call.get()));
   }
 
   @NotNull
