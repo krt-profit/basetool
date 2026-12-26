@@ -52,16 +52,15 @@ const HEAD = 'starmap-details-head';
 const DANGER = { scale: 'DANGER', placeId: 'market' };
 const BUGS = { scale: 'BUGS', terminalId: 'tdd' };
 const GOLD = { scale: 'AVAILABILITY', terminalId: 'tdd', commodityId: 'gold', side: 'PURCHASE' };
-const aggregate = (rated, value, conclusive = true) => ({
+const aggregate = (rated, value) => ({
     object: rated,
     value,
     members: 4,
     ageDays: 2,
-    conclusive,
 });
 
 const ANSWER = {
-    ratings: [aggregate(DANGER, 3.5), aggregate(BUGS, 2, false), aggregate(GOLD, 85)],
+    ratings: [aggregate(DANGER, 3.5), aggregate(BUGS, 2), aggregate(GOLD, 85)],
     own: [{ object: BUGS, value: 4, reportedAt: new Date().toISOString() }],
     reportable: [GOLD, { ...GOLD, commodityId: 'untraded' }],
     rules: [],
@@ -120,7 +119,7 @@ const reads = (page) => page.asked.filter((url) => url.startsWith(RATINGS));
         /href="&#x2F;trade-routes&#x2F;ratings&#x2F;places&#x2F;market"/,
     );
     const { markup } = page.element(BODY);
-    assert.match(markup, /rating\.bugs[^]*<strong>2<[^]*marker\.fewReports/);
+    assert.match(markup, /rating\.bugs[^]*<strong>2</);
     assert.match(markup, /marker\.own/, 'the own report stands beside them');
     assert.match(markup, /report\.side\.PURCHASE[^]*85.%/);
     assert.match(markup, /report\.side\.SALE[^]*rating\.none/, 'a side without a report says so');

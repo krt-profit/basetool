@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flight, later, load as loading } from './flight-harness.mjs';
+import { combined, flight, later, load as loading, ratedFlight } from './flight-harness.mjs';
 import { FLIGHT, openFlight } from './flight-page.mjs';
 import { job } from './route-harness.mjs';
 
@@ -66,6 +66,16 @@ test('only what follows the current stop can change', async () => {
     assert.deepEqual(edits('up'), [4]);
     assert.deepEqual(edits('down'), [3]);
     assert.deepEqual(edits('insert'), [3, 4, 5]);
+});
+
+test('the timeline drops a combined rating too few members stand for by now', async () => {
+    const state = flight(['a', 'b']);
+    const { tile, held, signal } = await adjust(ratedFlight(state, combined(4.25)));
+    assert.match(tile(0).textContent, /rating\.availability<4\|/);
+    held.state = ratedFlight(state, null);
+    await signal();
+    assert.doesNotMatch(tile(0).textContent, /rating\.availability|rating\.members/);
+    assert.match(tile(0).textContent, /rating\.none/);
 });
 
 test('on a leg the stop it leads to is fixed as well', async () => {

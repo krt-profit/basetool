@@ -654,12 +654,8 @@
         },
         "members": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 2,
           "description": "How many members rated."
-        },
-        "conclusive": {
-          "type": "boolean",
-          "description": "Whether enough members rated for the filters to use it."
         },
         "ageDays": {
           "type": "integer",
@@ -695,7 +691,6 @@
       "required": [
         "value",
         "members",
-        "conclusive",
         "ageDays",
         "distribution"
       ]

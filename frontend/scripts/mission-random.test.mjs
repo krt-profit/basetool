@@ -55,6 +55,10 @@ const WRITES = [
 const LOST = { status: 503 };
 const DENIED = { status: 403, body: { code: 'ACCESS_DENIED', detail: 'denied' } };
 const OVER = { status: 404, body: { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' } };
+
+/** The refusals that leave it to a read what became of the flight. */
+const NEEDS_READ = [OVER.body.code, 'TRADE_ROUTE_FLIGHT_CHANGED'];
+
 const OFF = { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } };
 
 /** What the page says while nobody knows what became of a write, and what ends that. */
@@ -206,7 +210,7 @@ async function open(luck, met) {
         const allowed = () => {
             const answer = server.refusal(about) ?? run();
             lost.arrived = answer.status < 300;
-            const isUnclear = about.isEdit || answer.body?.code === OVER.body.code;
+            const isUnclear = about.isEdit || NEEDS_READ.includes(answer.body?.code);
             if (isUnclear && !held.lostWrites.includes(lost)) held.lostWrites.push(lost);
             if (answer.status >= 300) held.refusals += 1;
             return answer;

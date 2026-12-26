@@ -159,8 +159,7 @@ function trustMarks({ stop, pricesExpired }) {
         ...trades.flatMap(({ availability, commodityName = '' }) => {
             const percent = Math.round(availability?.value ?? 0);
             if (!availability || percent >= DOUBTFUL_AVAILABILITY) return [];
-            const mark = label(routeText('marker.availability', percent, commodityName), 'warning');
-            return availability.conclusive ? [mark] : [mark, marker('fewReports')];
+            return [label(routeText('marker.availability', percent, commodityName), 'warning')];
         }),
     ];
 }
@@ -187,8 +186,14 @@ function candidateLine(candidate, { now }, view, forced) {
     const { terminalId = '', terminalName, locationKind, bodyName, starSystemName } = stop;
     const { value, unit } = rankValue(candidate, key, request.objective ?? 'PROFIT_PER_HOUR');
     const onRoute = taken.has(terminalId);
-    const rating = (/** @type {'danger' | 'bugs'} */ scale) =>
-        `${routeText(`rating.${scale}`)} ${stop[scale]?.conclusive ? decimal(stop[scale]?.value ?? 0, 1) : '?'}`;
+    const rating = (/** @type {'danger' | 'bugs'} */ scale) => {
+        const mean = stop[scale]?.value;
+        return krtHtml`${routeText(`rating.${scale}`)} ${
+            mean === undefined
+                ? krtHtml`<span aria-hidden="true">?</span><span class="visually-hidden">${routeText('rating.none')}</span>`
+                : decimal(mean, 1)
+        }`;
+    };
     const gains = [
         typeof now?.profit === 'number' &&
             signed((figures.profit ?? 0) - now.profit, (by) => money(by)),
@@ -231,7 +236,9 @@ function candidateLine(candidate, { now }, view, forced) {
             unit === 'perHour'
                 ? estimatedRate(value)
                 : `${key === 'withOnwardFlight' ? '≈ ' : ''}${money(value)}`
-        }</strong> <span>${gains.join(' · ')}</span></div>
+        }</strong> <span>${gains.map(
+            (gain, position) => krtHtml`${position > 0 ? ' · ' : ''}${gain}`,
+        )}</span></div>
         <button type="button" class="btn btn-outline" data-route-take="${terminalId}" aria-label="${routeText(onRoute ? 'candidate.taken' : verb)}: ${terminalName}"${
             onRoute ? krtHtml` disabled title="${routeText('candidate.taken')}"` : ''
         }>${routeText(onRoute ? 'candidate.taken' : verb)}</button>

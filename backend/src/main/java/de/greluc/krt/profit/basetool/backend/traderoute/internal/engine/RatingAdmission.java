@@ -30,8 +30,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Applies the rating thresholds of a request (REQ-TRADE-026, REQ-TRADE-128). An object without
- * reports, or with too few, passes every threshold.
+ * Applies the rating thresholds of a request (REQ-TRADE-026, REQ-TRADE-128). An object without an
+ * aggregate, since too few members or none reported on it, passes every threshold.
  *
  * @param filters the request's thresholds
  */
@@ -64,7 +64,7 @@ public record RatingAdmission(@NotNull RouteOfferFilters filters) {
   /**
    * Whether a place's danger is acceptable.
    *
-   * @param danger the place's aggregate, or {@code null} without reports
+   * @param danger the place's aggregate, or {@code null} with too few reports
    * @return {@code false} when the mean exceeds the threshold
    */
   public boolean admitsDanger(@Nullable RatingAggregate danger) {
@@ -74,7 +74,7 @@ public record RatingAdmission(@NotNull RouteOfferFilters filters) {
   /**
    * Whether a terminal's bugs are acceptable.
    *
-   * @param bugs the terminal's aggregate, or {@code null} without reports
+   * @param bugs the terminal's aggregate, or {@code null} with too few reports
    * @return {@code false} when the mean exceeds the threshold
    */
   public boolean admitsBugs(@Nullable RatingAggregate bugs) {
@@ -84,22 +84,18 @@ public record RatingAdmission(@NotNull RouteOfferFilters filters) {
   /**
    * Whether a commodity's availability on one side of a terminal is acceptable.
    *
-   * @param availability the aggregate in percent, or {@code null} without reports
+   * @param availability the aggregate in percent, or {@code null} with too few reports
    * @return {@code false} when the availability lies below the threshold
    */
   public boolean admitsAvailability(@Nullable RatingAggregate availability) {
     Integer threshold = filters.minAvailabilityPercent();
     return threshold == null
         || availability == null
-        || !availability.conclusive()
         || availability.value().compareTo(BigDecimal.valueOf(threshold)) >= 0;
   }
 
   private static boolean isAtMost(
       @Nullable RatingAggregate aggregate, @Nullable BigDecimal threshold) {
-    return threshold == null
-        || aggregate == null
-        || !aggregate.conclusive()
-        || aggregate.value().compareTo(threshold) <= 0;
+    return threshold == null || aggregate == null || aggregate.value().compareTo(threshold) <= 0;
   }
 }

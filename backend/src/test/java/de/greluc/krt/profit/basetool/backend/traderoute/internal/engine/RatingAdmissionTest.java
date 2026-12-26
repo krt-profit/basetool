@@ -49,13 +49,8 @@ class RatingAdmissionTest {
   }
 
   @Test
-  @DisplayName("a threshold leaves an object with too few ratings, or none, alone")
-  void aThresholdNeedsEnoughMembers() {
-    RatingAggregate thin = rated("5", false);
-
-    assertThat(limited.admitsDanger(thin)).isTrue();
-    assertThat(limited.admitsBugs(thin)).isTrue();
-    assertThat(limited.admitsAvailability(thin)).isTrue();
+  @DisplayName("a threshold leaves an object without an aggregate alone")
+  void aThresholdNeedsAnAggregate() {
     assertThat(limited.admitsDanger(null)).isTrue();
     assertThat(limited.admitsBugs(null)).isTrue();
     assertThat(limited.admitsAvailability(null)).isTrue();
@@ -72,11 +67,7 @@ class RatingAdmissionTest {
   }
 
   private static RatingAggregate rated(String value) {
-    return rated(value, true);
-  }
-
-  private static RatingAggregate rated(String value, boolean conclusive) {
     return new RatingAggregate(
-        RatingObject.bugs(new UUID(0, 1)), new BigDecimal(value), 2, conclusive, 0, List.of());
+        RatingObject.bugs(new UUID(0, 1)), new BigDecimal(value), 3, 0, List.of());
   }
 }

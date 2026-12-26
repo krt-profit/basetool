@@ -100,6 +100,21 @@ const WORK_KEY = 'trade_route_work';
 /** The key of the form's last values in the browser. */
 const FORM_KEY = 'trade_route_request';
 
+/** The fields of a stop, a trade and a suggestion that hold what all members say. */
+const RATED = ['danger', 'bugs', 'availability'];
+
+/**
+ * Leaves the combined ratings out of what a tab stores: fewer members may stand for one by the time
+ * it is read again (REQ-TRADE-125).
+ *
+ * @param {string} name the name of a field
+ * @param {unknown} value its value
+ * @returns {unknown} the value, or undefined for a combined rating
+ */
+function withoutRatings(name, value) {
+    return RATED.includes(name) ? undefined : value;
+}
+
 /**
  * Starts a working state.
  *
@@ -227,13 +242,13 @@ export function readWork(storage, steps) {
 }
 
 /**
- * Stores the working state of the tab.
+ * Stores the working state of the tab without the combined ratings of its routes.
  *
  * @param {() => Pick<Storage, 'setItem'>} storage opens the tab's storage
  * @param {RouteWork} work the state
  */
 export function storeWork(storage, work) {
-    keep(storage, WORK_KEY, work);
+    keep(storage, WORK_KEY, work, withoutRatings);
 }
 
 /**

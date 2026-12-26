@@ -47,7 +47,7 @@ export function whereabouts({ kind, bodyName, systemName }) {
 }
 
 /**
- * Renders an aggregate, or that nobody reported.
+ * Renders an aggregate, or that too few members reported.
  *
  * @param {StopRatings} ratings the aggregates
  * @param {RatingObject} object what they rate
@@ -172,7 +172,7 @@ function ratedObject(object, name, { ratings, admin }) {
 
 /**
  * Renders what is known about the availability of a terminal's commodities. The lines that carry a
- * report stand first; the fold keeps the others.
+ * value or a report of the member stand first; the fold keeps the others.
  *
  * @param {string} terminalId the terminal
  * @param {PlaceView} view what it is drawn from
@@ -192,7 +192,7 @@ function availabilities(terminalId, view) {
     return krtHtml`<div class="rating-object">${
         reported.length > 0
             ? goodsList(reported, view)
-            : krtHtml`<p class="text-muted">${routeText('rating.noReports')}</p>`
+            : krtHtml`<p class="text-muted" data-testid="rating-few">${routeText('rating.none')}</p>`
     }</div>${
         others.length > 0
             ? krtHtml`<details class="route-group" data-testid="rating-fold"><summary><span class="route-group__name">${routeText(

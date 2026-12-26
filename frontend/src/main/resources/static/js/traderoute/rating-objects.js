@@ -119,7 +119,8 @@ export class StopRatings {
      * Finds what all members say about an object.
      *
      * @param {RatingObject} object the object
-     * @returns {RatingAggregate | null} the aggregate, or null without a counting report
+     * @returns {RatingAggregate | null} the aggregate, or null below the minimum of members, which
+     *     holds for no report at all as well (REQ-TRADE-125)
      */
     of(object) {
         return this.byKey.get(objectKey(object)) ?? null;
@@ -225,7 +226,7 @@ export function placeAddress(terminal) {
  * @param {string} column the column
  * @param {StopRatings} ratings the aggregates
  * @returns {string | number | null} the name, the danger or the worst bug rating of its terminals;
- *     null without a counting report
+ *     null where too few members reported, or nobody
  */
 export function sortValue({ name, placeId, terminals }, column, ratings) {
     if (column === 'danger') {

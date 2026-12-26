@@ -21,6 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { combined, ratedFlight } from './flight-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
 import { job, route, stop } from './route-harness.mjs';
 import { laterEach, openPage, READS, settle } from './route-page.mjs';
@@ -114,6 +115,24 @@ test('an entry another device deleted already leaves the list without an error',
     await page.press('[data-route-row="delete-flight"]');
     assert.deepEqual(page.did.swapped, ['#route-lists']);
     assert.deepEqual(page.did.errors, []);
+});
+
+test('a deletion while the route tool is switched off says that nothing was deleted', async () => {
+    const off = { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } };
+    const page = await openList({ [`DELETE ${ENTRY}`]: () => off });
+    await page.press('[data-route-row="delete-flight"]');
+    assert.deepEqual([page.did.swapped, page.did.errors], [[], ['off']]);
+});
+
+test('an ended flight shows no rating, whoever stands for one', async () => {
+    const { route: flown } = ratedFlight(
+        { route: route([stop('a', []), stop('b', [])]) },
+        combined(4.25),
+    );
+    const page = await openList({ [`GET ${ENTRY}`]: () => ({ body: ended({ route: flown }) }) });
+    await page.press('[data-testid="row-link"]');
+    assert.match(page.part('stops').textContent, /Terminal a/);
+    assert.doesNotMatch(page.part('stops').textContent, /rating\.|4,3/);
 });
 
 test('a row opens what was traded at each stop', async () => {

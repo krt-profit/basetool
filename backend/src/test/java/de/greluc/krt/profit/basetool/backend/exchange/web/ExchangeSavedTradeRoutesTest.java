@@ -205,15 +205,23 @@ class ExchangeSavedTradeRoutesTest {
   void aDeletedRouteIsGone_andEveryWriteIsAuditedWithTheClient() throws Exception {
     String id = saved(job(made.route()));
     assertAnswers(change(id, "label", "{\"name\":\"Slow\",\"labelVersion\":0}"), 200);
+    assertAnswers(change(id, "content", content(job(made.route()), 0)), 200);
 
-    JsonNode deleted = assertAnswers(change(id, "delete", "{\"contentVersion\":0}"), 200);
+    JsonNode deleted = assertAnswers(change(id, "delete", "{\"contentVersion\":1}"), 200);
 
     assertThat(deleted.path("id").asString()).isEqualTo(id);
     assertRefused(world.read(SAVED + "/" + id, READ), 404, "TRADE_ROUTE_NOT_FOUND");
     List<Map<String, Object>> trail =
         jdbc.queryForList(
-            "SELECT client_id, details FROM audit_event WHERE actor_user_id = ?", world.member());
-    assertThat(trail).hasSize(3);
+            "SELECT event_type, client_id, details FROM audit_event WHERE actor_user_id = ?",
+            world.member());
+    assertThat(trail)
+        .extracting(row -> row.get("event_type"))
+        .containsExactlyInAnyOrder(
+            "SAVED_ROUTE_CREATED",
+            "SAVED_ROUTE_LABEL_CHANGED",
+            "SAVED_ROUTE_CONTENT_REPLACED",
+            "SAVED_ROUTE_DELETED");
     assertThat(trail)
         .allSatisfy(row -> {
           assertThat(row.get("client_id")).isEqualTo(world.client());

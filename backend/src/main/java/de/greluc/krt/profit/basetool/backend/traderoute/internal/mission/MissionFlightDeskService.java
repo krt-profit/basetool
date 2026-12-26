@@ -34,7 +34,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.MissionF
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
@@ -141,11 +140,11 @@ class MissionFlightDeskService implements MissionFlightDesk {
   @NotNull
   private static ShipToday today(
       @NotNull FlownUnit unit, @NotNull RouteJobShip frozen, @NotNull FleetBoard board) {
-    if (unit.hangarShipId() == null) {
+    if (!unit.withLoadout()) {
       return new ShipToday(false, false, null);
     }
     FleetShip ship = board.find(unit.unitId()).orElse(null);
-    if (ship == null || !Objects.equals(unit.hangarShipId(), ship.hangarShipId())) {
+    if (ship == null || !unit.flies(ship.hangarShipId())) {
       return new ShipToday(true, false, null);
     }
     RouteShipValues now = ship.values();

@@ -1668,6 +1668,8 @@
       "note" : "Saved note",
       "title" : "A → B",
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{\"stops\": [{\"trades\": [{\"scu\": 5}], \"violations\": [\"EXCLUDED\"]}]}",
       "stop_count" : 2,
       "ship_count" : 1,
       "profit" : 1500,
@@ -1689,6 +1691,8 @@
       "name" : "Shared run",
       "title" : "A → B",
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{}",
       "stop_count" : 2,
       "ship_count" : 1,
       "profit" : 1500,
@@ -1709,6 +1713,8 @@
       "note" : "Unit note",
       "title" : "A → B",
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{}",
       "stop_count" : 2,
       "ship_count" : 1,
       "profit" : 1500,
@@ -1746,8 +1752,15 @@
     "sources" : [ "MEMBER" ],
     "rows" : [ {
       "source_kind" : "SAVED",
+      "source_id" : "<uuid>",
       "source_name" : "Own run",
+      "start_id" : "<uuid>",
+      "start_job_id" : "<uuid>",
+      "start_route_index" : 0,
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{\"marks\": []}",
+      "full_plan" : null,
       "position_step" : 1,
       "planned_profit" : 1500,
       "started_at" : "<instant>",
@@ -1803,7 +1816,9 @@
     "rows" : [ {
       "edit_step" : 0,
       "route_counter" : 1,
-      "request" : "{}"
+      "request" : "{}",
+      "route" : "{}",
+      "full_plan" : null
     } ],
     "truncated" : false
   }, {
@@ -1814,6 +1829,7 @@
     "sources" : [ "MEMBER" ],
     "rows" : [ {
       "source_kind" : "COMPUTED",
+      "start_id" : "<uuid>",
       "outcome" : "FINISHED",
       "title" : "A → B",
       "stop_reached" : 2,
@@ -1823,6 +1839,8 @@
       "planned_profit" : 1500,
       "ended_at" : "<instant>",
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{}",
       "loading_jobs" : "[]"
     } ],
     "truncated" : false

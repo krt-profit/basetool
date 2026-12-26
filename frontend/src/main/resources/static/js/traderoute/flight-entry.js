@@ -26,7 +26,7 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
-import { NOT_THERE } from '/js/traderoute/lost-answer.js';
+import { lossOf } from '/js/traderoute/lost-answer.js';
 import { openDialog } from '/js/traderoute/own-dialog.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -188,9 +188,10 @@ export async function deleteEntry(id, title, onDone) {
         submitter: false,
         onSuccess: onDone,
         reread: () => goneEntry(id),
-        onError: (status) => {
-            if (status === NOT_THERE) onDone();
-            return status === NOT_THERE;
+        onError: (status, problem) => {
+            const isGone = lossOf({ status, problem }) === 'gone';
+            if (isGone) onDone();
+            return isGone;
         },
     });
 }

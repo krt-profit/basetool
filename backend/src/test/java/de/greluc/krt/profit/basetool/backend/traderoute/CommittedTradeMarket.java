@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.math.BigDecimal;
@@ -46,6 +47,7 @@ public final class CommittedTradeMarket {
   private final JdbcTemplate jdbc;
   private final CommittedRows committed;
   private final String system = "Trade exchange system " + UUID.randomUUID();
+  private final UUID systemId;
   public final String stationName = "Trade exchange station " + UUID.randomUUID();
 
   public final UUID a;
@@ -69,9 +71,10 @@ public final class CommittedTradeMarket {
     this.context = context;
     this.committed = committed;
     jdbc = context.getBean(JdbcTemplate.class);
+    systemId = committed.starSystem(UUID.randomUUID());
     jdbc.update(
         "INSERT INTO star_system (id, version, name, is_available_live) VALUES (?, 0, ?, true)",
-        committed.starSystem(UUID.randomUUID()),
+        systemId,
         system);
     station = station();
     a = terminal();
@@ -143,9 +146,51 @@ public final class CommittedTradeMarket {
     publish();
   }
 
+  /**
+   * Puts two terminals into orbits of their own, so that a flight between them has a duration.
+   *
+   * @param from one terminal
+   * @param to the other terminal
+   * @param gigametres how far the orbits are apart
+   */
+  public void apart(@NotNull UUID from, @NotNull UUID to, int gigametres) {
+    UUID origin = orbitOf(from);
+    UUID destination = orbitOf(to);
+    distance(origin, destination, gigametres);
+    distance(destination, origin, gigametres);
+    context.publishEvent(new TravelDataChangedEvent());
+  }
+
   /** Lets the route tool read the catalogue again. */
   public void publish() {
     context.publishEvent(new TradeCatalogueChangedEvent());
+  }
+
+  @NotNull
+  private UUID orbitOf(@NotNull UUID terminal) {
+    UUID orbit = committed.orbit(UUID.randomUUID());
+    String name = "Trade exchange orbit " + orbit;
+    jdbc.update(
+        "INSERT INTO orbit (id, version, name, star_system_name, is_available_live)"
+            + " VALUES (?, 0, ?, ?, true)",
+        orbit,
+        name,
+        system);
+    jdbc.update("UPDATE terminal SET orbit_name = ? WHERE id = ?", name, terminal);
+    return orbit;
+  }
+
+  private void distance(@NotNull UUID origin, @NotNull UUID destination, int gigametres) {
+    jdbc.update(
+        "INSERT INTO orbit_distance (id, version, origin_star_system_id, origin_orbit_id,"
+            + " destination_star_system_id, destination_orbit_id, distance_gm)"
+            + " VALUES (?, 0, ?, ?, ?, ?, ?)",
+        UUID.randomUUID(),
+        systemId,
+        origin,
+        systemId,
+        destination,
+        gigametres);
   }
 
   @NotNull

@@ -719,7 +719,8 @@ export class RouteView {
             this.ports.onDrawn?.();
             return;
         }
-        const route = routes[shown];
+        this.ratings.follow(routes[shown].stops ?? []);
+        const route = this.ratings.complete(routes[shown]);
         const { editor } = this.ports;
         const tabs = routeTabs(routes, shown, editor?.edited(), this.work.built !== null);
         keepFocus(
@@ -745,7 +746,6 @@ export class RouteView {
         );
         this.maps?.show(route);
         showPlaceSymbols(result);
-        this.ratings.follow(route.stops ?? []);
         this.ports.follow();
         this.ports.onDrawn?.();
     }

@@ -22,11 +22,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -35,18 +33,12 @@ import org.jetbrains.annotations.Unmodifiable;
  * (REQ-TRADE-104).
  *
  * @param kind the kind of the job
- * @param concealed the positions of the ships whose loadout the member may not see; each of them is
- *     an entry of one ship
+ * @param concealed the ships whose loadout the member may not see
  */
-public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<Integer> concealed) {
+public record RouteEcho(@NotNull RouteJobKind kind, @NotNull ConcealedDrives concealed) {
 
   /** Tells everything, and the next edit can start from the job. */
-  public static final RouteEcho FULL = new RouteEcho(RouteJobKind.REPLAN, Set.of());
-
-  /** Copies the positions. */
-  public RouteEcho {
-    concealed = Set.copyOf(concealed);
-  }
+  public static final RouteEcho FULL = new RouteEcho(RouteJobKind.REPLAN, ConcealedDrives.NONE);
 
   /**
    * Hides the concealed drives in what a job answers with; the computation keeps them.
@@ -61,7 +53,7 @@ public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<I
             task.stops(),
             task.fingerprint(),
             task.currentUntil(),
-            requestOf(task.request()),
+            concealed.without(task.request()),
             shipsOf(task.request(), task.ships()),
             task.vanished(),
             task.work())
@@ -79,23 +71,6 @@ public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<I
   @NotNull
   @Unmodifiable
   List<RouteJobShip> shipsOf(@NotNull RouteRequest request, @NotNull List<RouteJobShip> ships) {
-    return IntStream.range(0, ships.size())
-        .mapToObj(position ->
-            concealed.contains(position) && request.ships().get(position).quantumDriveId() == null
-                ? ships.get(position).withoutDrive()
-                : ships.get(position))
-        .toList();
-  }
-
-  @NotNull
-  private RouteRequest requestOf(@NotNull RouteRequest request) {
-    List<RouteShipEntry> entries = request.ships();
-    return request.withShips(
-        IntStream.range(0, entries.size())
-            .mapToObj(position ->
-                concealed.contains(position)
-                    ? entries.get(position).withoutOwnDrive()
-                    : entries.get(position))
-            .toList());
+    return concealed.without(request, ships);
   }
 }

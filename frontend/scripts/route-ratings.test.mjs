@@ -87,7 +87,6 @@ const aggregate = (object, value, extra = {}) => ({
     object,
     value,
     members: 4,
-    conclusive: true,
     ageDays: 2,
     distribution: [],
     ...extra,
@@ -174,12 +173,11 @@ test('a place sorts by the worst terminal, and the toggles pick by system and ki
     assert.deepEqual(keys(['pyro'], ['CITY']), []);
 });
 
-test('an aggregate shows its members, its age in days and whether they are few', () => {
-    const text = String(rated('danger', aggregate(DANGER_A, 3.25, { conclusive: false })));
+test('an aggregate shows its members and its age in days, a missing one that the reports are too few', () => {
+    const text = String(rated('danger', aggregate(DANGER_A, 3.25)));
 
     assert.match(text, /3,3|3,2/);
     assert.match(text, /rating\.members&lt;4\||rating\.members<4\|/);
-    assert.match(text, /marker\.fewReports/);
     assert.match(String(rated('bugs', null)), /rating\.none/);
     assert.match(String(rated('danger', aggregate(DANGER_A, 3, { ageDays: 0 }))), /rating\.today/);
 });

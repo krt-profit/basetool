@@ -98,8 +98,8 @@ public enum ScheduledJob {
   STOP_RATING_CLEANUP("stop_rating_cleanup"),
 
   /**
-   * The daily cleanup of trade flights (REQ-TRADE-154); its items are the ended flights plus the
-   * deleted history entries.
+   * The daily cleanup of trade flights (REQ-TRADE-154); its items are the ended flights, the
+   * deleted history entries and the mission routes that forgot a ship.
    */
   TRADEROUTE_FLIGHT_CLEANUP("traderoute_flight_cleanup"),
 

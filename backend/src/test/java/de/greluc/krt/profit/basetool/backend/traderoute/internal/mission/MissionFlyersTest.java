@@ -185,7 +185,7 @@ class MissionFlyersTest {
 
   @NotNull
   private List<String> whoMayWrite(@NotNull UUID unitId) {
-    List<FlownUnit> fleet = List.of(new FlownUnit(unitId, null, false));
+    List<FlownUnit> fleet = List.of(new FlownUnit(unitId, null, false, false));
     return those(viewer ->
         as(
             viewer,

@@ -277,12 +277,15 @@ function open(seed) {
 
 /**
  * Checks that the page only drops a flight that is over or hidden. The writes to a hidden one are forgotten, so
- * nothing the page says later is about them.
+ * nothing the page says later is about them, and it comes back without a word about what others changed.
  */
-function checkDrop({ store, server, asked, seen, faults }) {
+function checkDrop(page) {
+    const { store, server, asked, seen, faults } = page;
     const { flight, hidden } = store;
-    if (hidden) asked.forEach((act) => Object.assign(act, { forgotten: true, heard: true }));
-    else if (flight === null && seen.flight && server.runs(seen.flight.id)) {
+    if (hidden) {
+        page.expected = null;
+        asked.forEach((act) => Object.assign(act, { forgotten: true, heard: true }));
+    } else if (flight === null && seen.flight && server.runs(seen.flight.id)) {
         faults.push('a flight that runs is dropped');
     }
 }

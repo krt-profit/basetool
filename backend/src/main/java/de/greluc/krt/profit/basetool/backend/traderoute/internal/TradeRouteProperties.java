@@ -166,7 +166,7 @@ public record TradeRouteProperties(
    *
    * @param halfLife after which time a report weighs half
    * @param lifetimeHalfLives after how many half-lives a report stops counting
-   * @param minMembers from how many members on a threshold applies
+   * @param minMembers from how many members on an aggregate is shown and counts
    * @param reportBudget how many reports a member may make within an hour on the web
    */
   public record Ratings(
@@ -214,16 +214,19 @@ public record TradeRouteProperties(
   }
 
   /**
-   * From how many members on an aggregate of each scale moves a threshold.
+   * From how many members on an aggregate of each scale is shown and moves a threshold. One member
+   * alone would show what that member reported.
    *
    * @param danger for the danger of a place
    * @param bugs for the bugs of a terminal
    * @param availability for the availability of a commodity
    */
   public record MinMembers(
-      @DefaultValue("3") @Min(1) int danger,
-      @DefaultValue("3") @Min(1) int bugs,
-      @DefaultValue("2") @Min(1) int availability) {
+      @DefaultValue("3") @Min(FEWEST_MEMBERS) int danger,
+      @DefaultValue("3") @Min(FEWEST_MEMBERS) int bugs,
+      @DefaultValue("2") @Min(FEWEST_MEMBERS) int availability) {
+
+    private static final int FEWEST_MEMBERS = 2;
 
     /**
      * Picks the count of a scale.

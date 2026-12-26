@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { flight, later, load } from './flight-harness.mjs';
+import { combined, flight, later, load, ratedFlight } from './flight-harness.mjs';
 import { elapse, stopClock } from './flight-page.mjs';
 import { ONE, PLAN, ROUTES, summary, tab, unit } from './mission-page.mjs';
 import { job, load as loadModules } from './route-harness.mjs';
@@ -266,6 +266,18 @@ test('a reader watches without a single control, live', async () => {
     await page.refresh();
     assert.match(page.view().textContent, /flight\.leg\.to/);
     assert.match(page.did.successes.at(-1), /^mission\.flight\.foreign/);
+});
+
+test('a mission flight drops a combined rating too few members stand for by now', async () => {
+    const running = shared();
+    const page = await opened({ flown: ratedFlight(running, combined(4.25)) });
+    await page.act('join');
+    const said = () => page.view().querySelector('#flight-stop .route-ratings').textContent;
+    assert.match(said(), /4,3/);
+    page.held.flown = ratedFlight(running, null);
+    await page.refresh();
+    assert.match(said(), /rating\.none/);
+    assert.doesNotMatch(said(), /4,3|rating\.members/);
 });
 
 test('the rights of a watcher follow the flight', async () => {

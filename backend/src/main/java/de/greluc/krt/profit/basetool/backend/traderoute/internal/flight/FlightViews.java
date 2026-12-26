@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
@@ -81,7 +82,7 @@ class FlightViews {
     MissionFlightDesk.Seat seat =
         flight.isOfMission() ? missions.seatOf(flight.flownRouteId(), flight.getFleet()) : null;
     boolean isOpen = seat == null || seat.seesEquipment();
-    List<FlownUnit> concealed = isOpen ? List.of() : flight.getFleet();
+    ConcealedDrives concealed = isOpen ? ConcealedDrives.NONE : flight.loadoutDrives();
     Map<UUID, UserReferenceDto> tickers = tickersOf(loaded);
     return new MemberFlight(
         flight.getId(),
@@ -98,8 +99,8 @@ class FlightViews {
         flight.getPositionStep(),
         flight.getStepCounter(),
         flight.getRouteCounter(),
-        LoadoutDrives.without(plan.getRequest(), concealed),
-        LoadoutDrives.without(flight.getShips(), concealed),
+        concealed.without(plan.getRequest()),
+        concealed.without(plan.getRequest(), flight.getShips()),
         plan.getRoute(),
         plan.getDataVersion(),
         !data.current().version().equals(plan.getDataVersion()),

@@ -169,6 +169,19 @@ class UnitRoutesControllerTest {
   }
 
   @Test
+  void theToolSwitchedOffHidesTheRoutesAndKeepsThem() throws Exception {
+    String id = id(add(contributor, unit).andExpect(status().isCreated()));
+    settings.putSettingValue("traderoutes.enabled", "false");
+
+    perform(as(contributor), get(PATH), "")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTES_DISABLED"));
+
+    settings.putSettingValue("traderoutes.enabled", "true");
+    perform(as(contributor), get(PATH), "").andExpect(jsonPath("$[*].id").value(contains(id)));
+  }
+
+  @Test
   void theHundredAndFirstRouteOfAUnitIsRefusedAndAnotherUnitsNot() throws Exception {
     memberships.saveAndFlush(membership(contributor, sibling, MembershipRole.MEMBER));
     String first = id(add(contributor, unit).andExpect(status().isCreated()));

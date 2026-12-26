@@ -46,7 +46,7 @@ const HIGH_DANGER = 3.5;
  * @returns {boolean} true once enough members rate it so
  */
 export function isDangerous({ danger }) {
-    return danger?.conclusive === true && (danger.value ?? 0) >= HIGH_DANGER;
+    return (danger?.value ?? 0) >= HIGH_DANGER;
 }
 
 /**

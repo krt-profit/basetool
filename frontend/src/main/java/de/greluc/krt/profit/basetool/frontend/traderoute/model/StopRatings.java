@@ -29,7 +29,8 @@ import java.util.UUID;
  * @param dataVersion the version they belong to
  * @param own the member's newest counting report on each shown object, the newest first
  * @param places the starmap objects whose danger can be reported, in a fixed order
- * @param ratings the aggregates in a fixed order; an object without one has no counting report
+ * @param ratings the aggregates in a fixed order; an object without one has too few reports, or
+ *     none
  * @param reportable the commodity sides the asked terminals trade, whose availability can be
  *     reported
  * @param rules how the reports of each scale count

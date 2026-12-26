@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberStopRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingAggregates;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;
 import java.util.List;
 import java.util.UUID;
@@ -39,11 +40,14 @@ import org.springframework.validation.annotation.Validated;
 class ChannelStopRatings implements MemberStopRatings {
 
   private final StopRatingService ratings;
+  private final RatingDisclosure disclosure;
 
   @NotNull
   @Override
   public StopRatingAggregates aggregates() {
-    return ratings.aggregates();
+    return disclosure.of(
+        ratings.aggregates(),
+        (all, shown) -> all.withRatings(all.ratings().stream().filter(shown).toList()));
   }
 
   @NotNull

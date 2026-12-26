@@ -24,6 +24,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -62,7 +63,7 @@ public record RouteJob(
     int vanished,
     int ahead,
     int improvements,
-    @Nullable TradeRouteResult result,
+    @With @Nullable TradeRouteResult result,
     @JsonIgnore @Schema(hidden = true) @NotNull MemberHoldings holdings,
     @JsonIgnore @Schema(hidden = true) boolean ofFlight) {
 

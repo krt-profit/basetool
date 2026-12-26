@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -148,6 +149,39 @@ public class FleetFlights {
     }
     flights.requireCurrent(flight, Objects.requireNonNull(source.routeCounter()));
     return List.copyOf(flight.getFleet());
+  }
+
+  /**
+   * Tells who flies, for every running mission flight.
+   *
+   * @return one entry for each flown mission route
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<FlownFleet> fleets() {
+    return List.copyOf(repository.findAllFlown());
+  }
+
+  /**
+   * Forgets hangar ships in the flight of a mission route the caller has locked. The flight goes on
+   * unchanged and does not count as written to.
+   *
+   * @param routeId the mission route
+   * @param gone the ships that left the hangar
+   * @return whether the flight named one of them
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean forgetShips(@NotNull UUID routeId, @NotNull Set<UUID> gone) {
+    return repository.lockAllOfRoutes(List.of(routeId)).stream()
+            .filter(flight -> {
+              List<FlownUnit> kept =
+                  flight.getFleet().stream().map(unit -> unit.without(gone)).toList();
+              return !kept.equals(flight.getFleet())
+                  && repository.replaceFleet(flight.getId(), kept) > 0;
+            })
+            .count()
+        > 0;
   }
 
   /**

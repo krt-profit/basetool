@@ -20,6 +20,9 @@
   and more cargo.
 - **Exchange API: stop ratings.** A connected application can read what members report about stops
   and, with `exchange.stopratings.write`, report and delete the member's own ratings.
+- **Trade routes: ratings need several members.** A combined rating of a stop shows only once three
+  members (availability: two) reported it, and goes again when one of them withdraws. Below that
+  nobody sees it, admins included, and no rating limit uses it.
 - **Exchange API: flying a trade route.** With `exchange.traderoutes.fly` a connected application can
   start, tick, mark, edit and end the route the member flies, and read their flight history. It is the
   same flight as on the website, and a running one is never replaced.

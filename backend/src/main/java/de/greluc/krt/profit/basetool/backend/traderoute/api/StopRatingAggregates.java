@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -27,10 +28,12 @@ import org.jetbrains.annotations.Unmodifiable;
  * Every aggregate of one data version.
  *
  * @param dataVersion the version they belong to
- * @param ratings the aggregates in a fixed order; an object without one has no counting report
+ * @param ratings the aggregates in a fixed order; an object without one has too few reports, or
+ *     none
  */
 public record StopRatingAggregates(
-    @NotNull String dataVersion, @NotNull @Unmodifiable List<@NotNull RatingAggregate> ratings) {
+    @NotNull String dataVersion,
+    @With @NotNull @Unmodifiable List<@NotNull RatingAggregate> ratings) {
 
   /** Copies the list. */
   public StopRatingAggregates {

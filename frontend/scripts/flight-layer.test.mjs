@@ -135,6 +135,7 @@ test('a view that is closed waits for nothing', async () => {
 test('opening another flight replaces the opening that is under way', async () => {
     const source = flattenModule(['traderoute/flight-layer.js', 'traderoute/last-wish.js'], {
         ...UI_STUBS,
+        '/js/kernel/krt-html.js': '',
         '/js/traderoute/flight-view.js': 'class FlightView { leave() {} }',
         '/js/traderoute/route-text.js': 'const routeText = (key) => key;',
     });

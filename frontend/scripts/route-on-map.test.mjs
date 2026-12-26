@@ -105,7 +105,7 @@ const at = (id, placeId, extra = {}) => stop(id, [], { placeId, ...extra });
         at('b', 'hidden', { bodyId: 'moon', bodyName: 'Moon' }),
         at('c', 'lost'),
         at('d', 'mine'),
-        at('e', 'base', { danger: { value: 3.5, conclusive: true } }),
+        at('e', 'base', { danger: { value: 3.5 } }),
     ];
     const broken = route(stops, {
         legs: [
@@ -144,13 +144,10 @@ const at = (id, placeId, extra = {}) => stop(id, [], { placeId, ...extra });
 {
     const old = route([at('a', 'base'), at('b', null, { bodyName: 'Moon' })]);
     assert.equal(spotsOf(old, mapOf(['base', 'moon']))[1], null, 'an old state names no body');
-    const unrated = route([
-        at('a', 'base', { danger: { value: 5, conclusive: false } }),
-        at('b', 'mine'),
-    ]);
+    const unrated = route([at('a', 'base', { danger: null }), at('b', 'mine')]);
     unrated.legs = [over([], [], { gap: 'NO_PATH', seconds: null, metres: null })];
     const { paths, signs } = plain(routeLayer(unrated, mapOf(['base', 'mine']), false));
-    assert.deepEqual(signs, [], 'a few reports make no warning');
+    assert.deepEqual(signs, [], 'too few reports make no warning');
     assert.deepEqual(
         paths.map(({ points, state }) => `${points.join('-')} ${state}`),
         ['base-mine unknown'],

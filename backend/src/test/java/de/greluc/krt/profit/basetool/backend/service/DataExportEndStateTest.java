@@ -104,6 +104,11 @@ class DataExportEndStateTest {
   @Autowired private OrgUnitRepository orgUnitRepository;
 
   private static final String GOLDEN = "/privacy/personal-data-export-end-state.json";
+  private static final String RATED_ROUTE =
+      """
+      {"stops": [{"danger": {"members": 3}, "bugs": null, "violations": ["DANGER", "EXCLUDED"],
+        "trades": [{"scu": 5, "availability": {"members": 2}}]}]}
+      """;
 
   private static final String SUBJECT = "ZzzExportSubjectZzz";
   private static final String OTHER = "ZzzExportOtherZzz";
@@ -361,10 +366,11 @@ class DataExportEndStateTest {
       jdbc.update(
           "INSERT INTO trade_route_saved (id, user_id, name, note, last_opened_at, snapshot_at,"
               + " request, ships, route, data_version, title, stop_count, ship_count, profit)"
-              + " VALUES (?, ?, 'Saved run', 'Saved note', now(), now(), '{}', '[]', '{}', 'v1', 'A"
-              + " → B', 2, 1, 1500)",
+              + " VALUES (?, ?, 'Saved run', 'Saved note', now(), now(), '{}', '[]', CAST(? AS"
+              + " jsonb), 'v1', 'A → B', 2, 1, 1500)",
           UUID.randomUUID(),
-          keeper);
+          keeper,
+          RATED_ROUTE);
       jdbc.update(
           "INSERT INTO trade_route_shared (id, user_id, name, request, ships, route,"
               + " data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"
@@ -390,10 +396,13 @@ class DataExportEndStateTest {
       jdbc.update(
           "INSERT INTO trade_route_flight (id, user_id, source_kind, source_id, source_name,"
               + " started_at, last_write_at, last_device, position_step, request, ships, route,"
-              + " data_version, planned_profit) VALUES (?, ?, 'SAVED', ?, 'Own run', now(), now(),"
-              + " 'PHONE', 1, '{}', '[]', '{}', 'v1', 1500)",
+              + " data_version, planned_profit, start_id, start_job_id, start_route_index)"
+              + " VALUES (?, ?, 'SAVED', ?, 'Own run', now(), now(), 'PHONE', 1, '{}', '[]',"
+              + " '{\"marks\": []}', 'v1', 1500, ?, ?, 0)",
           flight,
           keeper,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
           UUID.randomUUID());
       jdbc.update(
           "INSERT INTO trade_route_flight_loading (id, flight_id, stop_index, ship_index,"
@@ -410,11 +419,12 @@ class DataExportEndStateTest {
       jdbc.update(
           "INSERT INTO trade_route_flight_history (id, user_id, source_kind, outcome,"
               + " stop_reached, stop_count, ship_count, title, earned_profit, planned_profit,"
-              + " ended_at, request, ships, route, loading_jobs, data_version) VALUES (?, ?,"
-              + " 'COMPUTED', 'FINISHED', 2, 2, 1, 'A → B', 1400, 1500, now(), '{}', '[]', '{}',"
-              + " '[]', 'v1')",
+              + " ended_at, request, ships, route, loading_jobs, data_version, start_id) VALUES"
+              + " (?, ?, 'COMPUTED', 'FINISHED', 2, 2, 1, 'A → B', 1400, 1500, now(), '{}', '[]',"
+              + " '{}', '[]', 'v1', ?)",
           UUID.randomUUID(),
-          keeper);
+          keeper,
+          UUID.randomUUID());
       seedMissionFlightTick(keeper);
     }
 

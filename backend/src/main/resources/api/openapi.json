@@ -131656,9 +131656,6 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "conclusive" : {
-            "type" : "boolean"
-          },
           "distribution" : {
             "type" : "array",
             "items" : {

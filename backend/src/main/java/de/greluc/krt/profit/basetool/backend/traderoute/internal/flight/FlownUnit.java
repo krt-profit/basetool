@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,7 +30,38 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param unitId the mission unit
  * @param hangarShipId the hangar ship whose loadout the flight counts with, or {@code null} when it
- *     counts with a ship type
+ *     counts with a ship type or the ship has left the hangar
+ * @param withLoadout whether the flight counts with a loadout, also after its ship left the hangar
  * @param loadoutDrive whether the drive comes from that loadout and not from the mission manager
  */
-public record FlownUnit(@NotNull UUID unitId, @Nullable UUID hangarShipId, boolean loadoutDrive) {}
+public record FlownUnit(
+    @NotNull UUID unitId, @Nullable UUID hangarShipId, boolean withLoadout, boolean loadoutDrive) {
+
+  /** A named hangar ship always counts with its loadout. */
+  public FlownUnit {
+    withLoadout = withLoadout || hangarShipId != null;
+  }
+
+  /**
+   * Whether the unit still brings what the flight counts with.
+   *
+   * @param shipToday the hangar ship whose loadout counts today, or {@code null} for a ship type
+   * @return {@code false} for another ship and once the ship has left the hangar
+   */
+  public boolean flies(@Nullable UUID shipToday) {
+    return Objects.equals(hangarShipId, shipToday) && withLoadout == (shipToday != null);
+  }
+
+  /**
+   * Forgets the hangar ship when it is one of some ships.
+   *
+   * @param gone the ships that left the hangar
+   * @return the unit, which still counts with a loadout
+   */
+  @NotNull
+  FlownUnit without(@NotNull Set<UUID> gone) {
+    return hangarShipId != null && gone.contains(hangarShipId)
+        ? new FlownUnit(unitId, null, withLoadout, loadoutDrive)
+        : this;
+  }
+}

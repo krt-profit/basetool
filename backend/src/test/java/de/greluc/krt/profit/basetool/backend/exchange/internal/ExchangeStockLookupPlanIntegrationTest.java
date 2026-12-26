@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItem;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemRepository;
+import de.greluc.krt.profit.basetool.backend.support.RecordingInspector;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -36,8 +37,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
-import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,11 +54,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The two lookups every op of a stock change set runs stay index lookups however long the member's
  * history grows: the latest change of a lot key and the lock of a lot's rows (REQ-XCH-016).
  */
-@SpringBootTest(
-    properties =
-        "spring.jpa.properties.hibernate.session_factory.statement_inspector="
-            + "de.greluc.krt.profit.basetool.backend.exchange.internal"
-            + ".ExchangeStockLookupPlanIntegrationTest$RecordingInspector")
+@SpringBootTest(properties = RecordingInspector.PROPERTY)
 class ExchangeStockLookupPlanIntegrationTest {
 
   @Autowired private JdbcTemplate jdbc;
@@ -195,11 +190,12 @@ class ExchangeStockLookupPlanIntegrationTest {
    * @return the statement, with its parameters as {@code ?}
    */
   private @NotNull String lockStatement(int quality) {
-    RecordingInspector.STATEMENTS.clear();
-    new TransactionTemplate(transactionManager)
-        .executeWithoutResult(status ->
-            inventoryRepository.lockMaterialLot(member, material, location, quality, false));
-    return RecordingInspector.STATEMENTS.stream()
+    return RecordingInspector.during(() ->
+            new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status ->
+                    inventoryRepository.lockMaterialLot(
+                        member, material, location, quality, false)))
+        .stream()
         .filter(s -> s.contains("inventory_item") && s.contains("for no key update"))
         .findFirst()
         .orElseThrow();
@@ -289,24 +285,5 @@ class ExchangeStockLookupPlanIntegrationTest {
    */
   private static @NotNull String literal(@NotNull UUID id) {
     return "'" + id + "'";
-  }
-
-  /** Records every statement Hibernate prepares, so a test can plan the one a query sent. */
-  public static final class RecordingInspector implements StatementInspector {
-
-    /** The statements recorded since the last clear. */
-    static final List<String> STATEMENTS = new CopyOnWriteArrayList<>();
-
-    /**
-     * Records a statement and passes it on unchanged.
-     *
-     * @param sql the statement
-     * @return the same statement
-     */
-    @Override
-    public String inspect(String sql) {
-      STATEMENTS.add(sql);
-      return sql;
-    }
   }
 }

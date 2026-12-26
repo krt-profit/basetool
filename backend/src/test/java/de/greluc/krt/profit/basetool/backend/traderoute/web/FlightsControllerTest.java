@@ -219,6 +219,16 @@ class FlightsControllerTest {
 
   @Test
   void theSwitchClosesTheFlightAndItsHistory_andTheDataStays() throws Exception {
+    String ended =
+        JsonPath.read(
+            start("")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+    perform(post(FLIGHT + "/" + ended + "/abandon"), "{\"routeCounter\":0}")
+        .andExpect(status().isOk());
     start("").andExpect(status().isCreated());
     settings.putSettingValue("traderoutes.enabled", "false");
 
@@ -230,6 +240,7 @@ class FlightsControllerTest {
 
     settings.putSettingValue("traderoutes.enabled", "true");
     perform(get(FLIGHT), "").andExpect(status().isOk());
+    perform(get(HISTORY), "").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
   }
 
   private ResultActions start(String more) throws Exception {
