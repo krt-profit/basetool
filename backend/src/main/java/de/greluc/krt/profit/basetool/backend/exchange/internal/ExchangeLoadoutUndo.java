@@ -22,9 +22,9 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeEntryRestorer.UndoScope;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Changed;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Link;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Mark;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Marked;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Writes;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutWrites.FormerMark;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutWrites.ShipWrites;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.Recreated;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.SetBack;
@@ -311,7 +311,7 @@ class ExchangeLoadoutUndo {
      */
     private void restoreMark(
         @NotNull Target target, @NotNull ShipWrites writes, @NotNull Map<UUID, UUID> now) {
-      Mark former = writes.formerMark(target.setBack());
+      FormerMark former = writes.formerMark(target.setBack());
       if (former == null) {
         return;
       }

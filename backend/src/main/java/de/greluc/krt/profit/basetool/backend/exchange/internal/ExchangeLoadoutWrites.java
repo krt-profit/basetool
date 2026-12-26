@@ -21,9 +21,9 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Changed;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Linked;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Mark;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.MarkMove;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Marked;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -115,16 +115,19 @@ record ExchangeLoadoutWrites(
     }
 
     /**
-     * Tells the mark before the client's first move of it.
+     * Tells which loadout was active before the client's first move of the mark. A delete of the
+     * active loadout that came earlier moved it as well.
      *
      * @param withRetypes whether the undo takes the client's retypes back as well
-     * @return the mark, or {@code null} when the undo takes no move of it back
+     * @return the mark, or {@code null} when the undo takes no journaled move of it back
      */
     @Nullable
-    Mark formerMark(boolean withRetypes) {
+    FormerMark formerMark(boolean withRetypes) {
       return Stream.concat(moves(), withRetypes ? retypes.stream() : Stream.empty())
-          .min(Comparator.comparingLong(MarkMove::first))
-          .map(MarkMove::before)
+          .map(move -> new FormerMark(move.first(), move.before().loadoutId()))
+          .min(FormerMark.EARLIEST)
+          .map(moved ->
+              Stream.concat(Stream.of(moved), releases()).min(FormerMark.EARLIEST).orElse(moved))
           .orElse(null);
     }
 
@@ -148,10 +151,30 @@ record ExchangeLoadoutWrites(
     }
 
     private long releasesAfter(long write) {
-      return loadouts.stream()
-          .filter(loadout -> loadout.deleted() != null && loadout.deleted().activeSince() != null)
-          .filter(loadout -> loadout.lastWrite() > write)
-          .count();
+      return releases().filter(release -> release.write() > write).count();
     }
+
+    private @NotNull Stream<FormerMark> releases() {
+      return loadouts.stream().flatMap(ShipWrites::releaseBy);
+    }
+
+    private static @NotNull Stream<FormerMark> releaseBy(@NotNull Changed loadout) {
+      LoadoutState deleted = loadout.deleted();
+      return deleted == null || deleted.activeSince() == null
+          ? Stream.empty()
+          : Stream.of(new FormerMark(loadout.lastWrite(), deleted.id()));
+    }
+  }
+
+  /**
+   * The mark as one write of the client found it.
+   *
+   * @param write the place of that write in the journal
+   * @param loadoutId the active loadout, or {@code null} for none
+   */
+  record FormerMark(long write, @Nullable UUID loadoutId) {
+
+    private static final Comparator<FormerMark> EARLIEST =
+        Comparator.comparingLong(FormerMark::write);
   }
 }
