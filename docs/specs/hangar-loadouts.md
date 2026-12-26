@@ -817,7 +817,7 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 | Circle | Where | Which loadout | Until |
 | --- | --- | --- | --- |
 | Owner | „Meine Schiffe", own connected applications | all, every field | – |
-| Managers (whoever may edit the mission) and registered participants of a mission | the unit the ship is assigned to | the owner's choice for this mission (REQ-MISSION-040), else the active one | the mission is `COMPLETED` or `CANCELLED` |
+| Managers (whoever may edit the mission) and registered participants of a mission, as far as they can see it | the unit the ship is assigned to | the owner's choice for this mission (REQ-MISSION-040), else the active one | the mission is `COMPLETED` or `CANCELLED` |
 | Officer reach in the ship's owning unit (REQ-SEC-015) | the owner rows of the unit tab (REQ-HANGAR-003) | the active one | – |
 | Admin | the member hangar, missions, the unit tab | all of them in the member hangar | – |
 
@@ -833,6 +833,9 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - A dormant loadout is not shown to either circle.
 
 **Acceptance**
+- **Whoever is refused the mission is refused its loadouts**, with the answer of an unknown mission. That
+  holds for its owner and co-managers too, for example of an internal mission of a unit they left, and
+  for the owner's choice (REQ-MISSION-040).
 
 - [x] Each circle reads what the table says, and every other caller is refused by the backend.
 - [x] After the owner leaves the roster, and after the mission is completed, the read is refused.

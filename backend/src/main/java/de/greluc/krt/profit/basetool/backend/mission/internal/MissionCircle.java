@@ -33,7 +33,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The managers and registered participants of an open mission. */
+/** The managers and registered participants of an open mission, as far as they can see it. */
 @Component
 @RequiredArgsConstructor
 class MissionCircle implements MissionCircleShips {
@@ -61,8 +61,9 @@ class MissionCircle implements MissionCircleShips {
 
   private boolean reads(@NotNull Mission mission) {
     return !UnitShipRelease.isFinished(mission.getStatus())
+        && access.canSeeMission(mission)
         && (access.canManageLoadedMission(mission, authHelper.rawAuthentication())
-            || (access.canSeeMission(mission) && participates(mission.getId())));
+            || participates(mission.getId()));
   }
 
   private boolean participates(@NotNull UUID missionId) {

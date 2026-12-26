@@ -184,6 +184,27 @@ class MissionLoadoutReadsTest {
         .isEqualTo(refusal(outsider, get(LOADOUT, UUID.randomUUID(), alpha)));
   }
 
+  @Test
+  void anInternalMissionOfAUnitTheOwnerLeft_isAnsweredAsAnUnknownOne() throws Exception {
+    fly(ship, 900);
+    jdbc.update("UPDATE mission SET is_internal = true WHERE id = ?", missionId);
+    jdbc.update(
+        "INSERT INTO mission_managers (mission_id, user_id) VALUES (?, ?)",
+        missionId,
+        outsider.getId());
+    renew();
+
+    for (User reader : List.of(manager, outsider, comrade)) {
+      as(reader, get("/api/v1/missions/{mission}", missionId)).andExpect(status().isForbidden());
+      for (String path : List.of(ACCESS, LINES)) {
+        assertThat(refusal(reader, get(path, missionId)))
+            .isEqualTo(refusal(reader, get(path, UUID.randomUUID())));
+      }
+      assertThat(refusal(reader, get(LOADOUT, missionId, alpha)))
+          .isEqualTo(refusal(reader, get(LOADOUT, UUID.randomUUID(), alpha)));
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"COMPLETED", "CANCELLED"})
   void theEndOfTheMission_closesTheCircle_forParticipantsAndManagers(String finished)
