@@ -376,7 +376,7 @@ class HangarIntegrationTest {
 
     assertTrue(response.contains("\"count\":2"));
     assertTrue(response.contains("\"fittedCount\":1"));
-    assertFalse(response.contains("\"details\":[{\"ownerName\""));
+    assertFalse(response.contains("\"ownerName\""));
   }
 
   @Test
@@ -407,7 +407,7 @@ class HangarIntegrationTest {
 
     assertTrue(response.contains("\"count\":1"));
     assertTrue(response.contains("\"fittedCount\":1"));
-    assertTrue(response.contains("\"details\":[{\"ownerName\":\"user1\""));
+    assertTrue(response.contains("\"ownerName\":\"user1\""));
   }
 
   @Test
