@@ -48,9 +48,12 @@ class FlightExportSections implements PersonalDataExportSection {
                 FLIGHT_POSITION,
                 "tradeRouteFlight",
                 ART_15_20,
-                "The route the member flies: its request, how far it got and the last write.",
+                "The route the member flies: its request, the ships and the marked route, how far"
+                    + " it got, how it started and the last write.",
                 """
-                SELECT f.source_kind, f.source_name, f.request::text AS request, f.position_step,
+                SELECT f.source_kind, f.source_id, f.source_name, f.start_id, f.start_job_id,
+                       f.start_route_index, f.request::text AS request, f.ships::text AS ships,
+                       f.route::text AS route, f.full_plan::text AS full_plan, f.position_step,
                        f.planned_profit, f.started_at, f.last_write_at, f.last_client, f.last_device,
                        f.created_at, f.updated_at
                 FROM trade_route_flight f
@@ -92,9 +95,11 @@ class FlightExportSections implements PersonalDataExportSection {
                 EARLIER_PLANS_POSITION,
                 "tradeRouteFlightEarlierPlans",
                 ART_15_20,
-                "The requests of the running flight before its edits and deviating trades.",
+                "The requests and routes of the running flight before its edits and deviating"
+                    + " trades.",
                 """
-                SELECT p.edit_step, p.route_counter, p.request::text AS request
+                SELECT p.edit_step, p.route_counter, p.request::text AS request,
+                       p.route::text AS route, p.full_plan::text AS full_plan
                 FROM trade_route_flight_plan p
                 JOIN trade_route_flight f ON f.id = p.flight_id
                 WHERE f.user_id = :userId
@@ -105,11 +110,13 @@ class FlightExportSections implements PersonalDataExportSection {
                 HISTORY_POSITION,
                 "tradeRouteFlightHistory",
                 ART_15_20,
-                "The flights the member ended, with what was planned and what was traded.",
+                "The flights the member ended, with the ships, the route and what was planned and"
+                    + " traded.",
                 """
-                SELECT h.source_kind, h.outcome, h.title, h.stop_reached, h.stop_count,
+                SELECT h.source_kind, h.start_id, h.outcome, h.title, h.stop_reached, h.stop_count,
                        h.ship_count, h.earned_profit, h.planned_profit, h.ended_at,
-                       h.request::text AS request, h.loading_jobs::text AS loading_jobs
+                       h.request::text AS request, h.ships::text AS ships,
+                       h.route::text AS route, h.loading_jobs::text AS loading_jobs
                 FROM trade_route_flight_history h
                 WHERE h.user_id = :userId
                 ORDER BY h.ended_at, h.id

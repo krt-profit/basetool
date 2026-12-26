@@ -63,12 +63,12 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 SAVED_POSITION,
                 "tradeRoutesSaved",
                 ART_15_20,
-                "Saved by the member: name, note and request; the stops come from the computed"
-                    + " route.",
+                "Saved by the member: name, note and request; the ships' values and the route were"
+                    + " computed from it.",
                 """
-                SELECT r.name, r.note, r.title, r.request::text AS request, r.stop_count,
-                       r.ship_count, r.profit, r.seconds, r.profit_per_hour, r.created_at,
-                       r.updated_at, r.last_opened_at
+                SELECT r.name, r.note, r.title, r.request::text AS request, r.ships::text AS ships,
+                       r.route::text AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
+                       r.profit_per_hour, r.created_at, r.updated_at, r.last_opened_at
                 FROM trade_route_saved r
                 WHERE r.user_id = :userId
                 ORDER BY r.created_at, r.id
@@ -80,10 +80,12 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 SHARED_POSITION,
                 "tradeRoutesShared",
                 ART_15_20,
-                "Shared by the member: name and request; the stops come from the computed route.",
+                "Shared by the member: name and request; the ships' values and the route were"
+                    + " computed from it.",
                 """
-                SELECT r.name, r.title, r.request::text AS request, r.stop_count, r.ship_count,
-                       r.profit, r.seconds, r.profit_per_hour, r.created_at
+                SELECT r.name, r.title, r.request::text AS request, r.ships::text AS ships,
+                       r.route::text AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
+                       r.profit_per_hour, r.created_at
                 FROM trade_route_shared r
                 WHERE r.user_id = :userId
                 ORDER BY r.created_at, r.id
@@ -95,12 +97,13 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 UNIT_POSITION,
                 "tradeRoutesUnit",
                 ART_15_20,
-                "Added by the member to an org unit's list: name, note and request; the stops come"
-                    + " from the computed route.",
+                "Added by the member to an org unit's list: name, note and request; the ships'"
+                    + " values and the route were computed from it.",
                 """
                 SELECT o.name AS org_unit, r.name, r.note, r.title, r.request::text AS request,
-                       r.stop_count, r.ship_count, r.profit, r.seconds, r.profit_per_hour,
-                       r.created_at, r.updated_at, r.snapshot_at
+                       r.ships::text AS ships, r.route::text AS route, r.stop_count, r.ship_count,
+                       r.profit, r.seconds, r.profit_per_hour, r.created_at, r.updated_at,
+                       r.snapshot_at
                 FROM trade_route_unit r
                 JOIN org_unit o ON o.id = r.owning_org_unit_id
                 WHERE r.contributor_id = :userId
