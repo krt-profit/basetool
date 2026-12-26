@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { EDGE, later, openPage, READS, settle } from './route-page.mjs';
+import { EDGE, later, laterEach, openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const SHOWN = route([stop('a', []), stop('b', [])]);
@@ -1175,6 +1175,76 @@ test('a page that gets narrow closes the request a search was started from', asy
     assert.equal(isClosed(), true);
     page.resize(true);
     assert.equal(isClosed(), false);
+});
+
+test('saving waits for a running edit of an expired route instead of giving it up', async () => {
+    const edited = later();
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => EXPIRED,
+            [`POST ${JOBS}/replan`]: () => edited.answer,
+        },
+    });
+    await page.press('[data-route-edit="replan"]');
+    await page.press('[data-route-action="save"]');
+    assert.deepEqual(page.did.opened, []);
+    await edited.arrive({ status: 202, body: found('new') });
+
+    assert.equal(page.asked(`POST ${JOBS}/replan`).length, 1);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
+test('a press on a route opens nothing once another route of the result shows', async () => {
+    const held = later();
+    const page = await planner({
+        work: kept({ job: found('old', { result: { routes: [SHOWN, TWO_BUYS] } }) }),
+        answers: { [`GET ${JOBS}/old`]: () => held.answer },
+    });
+    await page.press('[data-route-action="save"]');
+    await page.press('[data-route-tab="1"]');
+    await held.arrive(EXPIRED);
+
+    assert.deepEqual([page.did.opened, page.asked(`POST ${JOBS}/replan`)], [[], []]);
+});
+
+test('an expired route the member steps back to after its renewal is renewed again', async () => {
+    let count = 0;
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => EXPIRED,
+            [`POST ${JOBS}/replan`]: () => {
+                count += 1;
+                return { status: 202, body: found(`new${count}`, { kind: 'REPLAN' }) };
+            },
+        },
+    });
+    await page.press('[data-route-action="save"]');
+    page.dismiss('route-save-modal');
+    await page.press('[data-route-edit="undo"]');
+    await page.press('[data-route-action="save"]');
+
+    assert.equal(page.asked(`POST ${JOBS}/replan`).length, 2);
+    assert.deepEqual(page.did.opened, ['route-save-modal', 'route-save-modal']);
+});
+
+test('saving during an update of an expired route shares its renewal and opens its dialog', async () => {
+    const held = laterEach();
+    const page = await planner({
+        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+        answers: {
+            [`GET ${JOBS}/old`]: held.next,
+            [`POST ${JOBS}/replan`]: () => ({ status: 202, body: found('new') }),
+        },
+    });
+    await page.press('[data-route-action="update"]');
+    await page.press('[data-route-action="save"]');
+    await held.arrive(0, EXPIRED);
+    await held.arrive(1, EXPIRED);
+
+    assert.equal(page.asked(`POST ${JOBS}/replan`).length, 1);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
 });
 
 test('a missing start opens the request, and a reset takes the message back', async () => {

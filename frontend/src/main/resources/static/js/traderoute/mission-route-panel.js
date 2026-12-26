@@ -24,7 +24,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { lastWish } from '/js/traderoute/last-wish.js';
+import { askLast, dropWish, tellFailure } from '/js/traderoute/last-wish.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
@@ -38,6 +38,7 @@ import {
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
+    readUnits,
 } from '/js/traderoute/route-dialogs.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { unitsOf } from '/js/traderoute/mission-plan.js';
@@ -119,8 +120,7 @@ export class MissionRoutePanel {
         /** The content version the route computed on today's data started from. */
         this.based = /** @type {number | undefined} */ (undefined);
         this.alone = oneAtATime();
-        /** The action that goes on once the route is computed for it. */
-        this.wanted = lastWish(); /** Whether the tile was closed, after which it starts no job. */
+        /** Whether the tile was closed, after which it starts no job. */
         this.left = false;
         this.box = document.createElement('div');
         this.box.className = 'mission-route__plan';
@@ -248,7 +248,7 @@ export class MissionRoutePanel {
     /** Closes the tile, which follows its job and goes on with an action no more. */
     leave() {
         this.left = true;
-        this.wanted.drop(() => true);
+        dropWish((of) => of === this.routeId);
         this.view.jobs.leave();
     }
 
@@ -279,7 +279,7 @@ export class MissionRoutePanel {
         try {
             detail = await krtFetch.getJson(this.url);
         } catch (_ignored) {
-            showFrontendErrorToast(routeText('mission.failed'));
+            if (!this.left) showFrontendErrorToast(routeText('mission.failed'));
             return false;
         }
         const { contentVersion: version = 0 } = detail.summary ?? {};
@@ -406,21 +406,55 @@ export class MissionRoutePanel {
         if (action === 'rename') return this.rename();
         if (action === 'remove') return this.alone(() => this.remove());
         if (action === 'edit') return this.edit();
-        const found = await this.wanted.ask(action, () => computeRoute(`${this.url}/copy`));
-        if (!found) return;
-        const { job, route } = found;
-        const storable = { route, content: contentOf(job, route.routeIndex) };
-        if (action === 'share') openShareDialog({ source: route }, name, storable.content);
-        if (action === 'unit') await openUnitDialog(storable, name, null, () => {});
+        if (action === 'unit') return this.toUnit(name);
+        const storable = await askLast(this.wish(action), () => this.copy());
+        if (!storable) return;
+        if (action === 'share') {
+            openShareDialog({ source: storable.route }, name, storable.content);
+        }
         if (action === 'save') {
             openSaveDialog(storable, name, this.ports.choices.limits.savedRoutes, () => {});
         }
     }
 
+    /**
+     * Names what an action of this tile waits for.
+     *
+     * @param {string} what the action
+     * @returns {import('/js/traderoute/last-wish.js').Wish} the wish
+     */
+    wish(what) {
+        return { what, of: this.routeId };
+    }
+
+    /**
+     * Computes a copy of the stored plan that can be stored elsewhere.
+     *
+     * @returns {Promise<StorableRoute>} the copy
+     */
+    async copy() {
+        const { job, route } = await computeRoute(`${this.url}/copy`);
+        return { route, content: contentOf(job, route.routeIndex) };
+    }
+
+    /**
+     * Asks for the unit that gets a copy of the route.
+     *
+     * @param {string} name the name of the route
+     */
+    async toUnit(name) {
+        const found = await askLast(this.wish('unit'), () =>
+            Promise.all([this.copy(), readUnits()]),
+        );
+        if (!found) return;
+        const [storable, targets] = found;
+        openUnitDialog(storable, name, { targets }, () => {});
+    }
+
     /** Opens the route in the planner, which writes it back to the mission. */
     async edit() {
         const before = this.route();
-        const found = await this.wanted.ask('edit', () => computeRoute(`${this.url}/open`));
+        const found = await askLast(this.wish('edit'), () => computeRoute(`${this.url}/open`));
         if (!found) return;
         const { job, route } = found;
         const draft = draftOf(job.request);
@@ -447,6 +481,7 @@ export class MissionRoutePanel {
 
     /** Asks whether to take the route out of the mission and does so. */
     async remove() {
+        dropWish();
         const { routesVersion } = this.ports.routes();
         const sure = await showKrtConfirm(
             routeText('mission.remove.title'),
@@ -466,6 +501,7 @@ export class MissionRoutePanel {
 
     /** Searches the best routes for the chosen fleet around the fixed stops. */
     async optimise() {
+        dropWish();
         if (this.form.refuseOutdated()) return;
         const fleet = this.chosenFleet();
         if (!fleet) return;
@@ -512,7 +548,7 @@ export class MissionRoutePanel {
         const found = await computeRoute(`${this.url}/plan`, {
             fleet,
             stopTimes: form.stopTimes(),
-        });
+        }).catch(tellFailure);
         submitter.disabled = false;
         if (!found) return;
         const { job, route } = found;
@@ -524,13 +560,14 @@ export class MissionRoutePanel {
     }
 
     /**
-     * Stores the shown route as the mission's plan. A route that had to be computed anew only shows,
-     * so that the manager sees it before it replaces the plan.
+     * Stores the shown route as the mission's plan, unless the tile was closed before it could be. A
+     * route that had to be computed anew only shows, so that the manager sees it before it replaces
+     * the plan.
      */
     async adopt() {
         const { based, searched } = this;
-        const storable = await this.view.storable();
-        if (!storable || storable.renewed) return;
+        const storable = await this.view.writable(() => !this.left);
+        if (!storable) return;
         await this.store(storable, searched?.units ?? null, based, searched?.held ?? {});
     }
 

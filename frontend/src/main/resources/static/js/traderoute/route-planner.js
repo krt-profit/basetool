@@ -25,6 +25,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
+import { askLast, dropWish } from '/js/traderoute/last-wish.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
@@ -289,7 +290,10 @@ export class RoutePlanner {
         if (action === 'share') this.ports.share(this.view);
         if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
-        if (action === 'optimise') this.editor.act(action);
+        if (action === 'optimise') {
+            dropWish();
+            this.editor.act(action);
+        }
     }
 
     /**
@@ -335,8 +339,8 @@ export class RoutePlanner {
      * planned anew only shows, so that the member sees its deviations before they replace the source.
      */
     async update() {
-        const storable = await this.view.storable();
-        if (!storable || storable.renewed) return;
+        const storable = await this.view.writable();
+        if (!storable) return;
         await updateSource(this.work, storable, {
             fetch: this.ports.fetch,
             onStored: () => {
@@ -356,7 +360,12 @@ export class RoutePlanner {
     async settle(conflict) {
         const { source } = this.work;
         const way = await this.ports.conflicted(conflict);
-        if (way === 'save') this.saveBeside(await placeBeside(source, this.ports.fetch));
+        if (way === 'save') {
+            const beside = await askLast({ what: 'beside' }, () =>
+                placeBeside(source, this.ports.fetch),
+            );
+            if (beside) this.saveBeside(beside);
+        }
         if (way === 'reload' && source && source.kind !== 'shared') {
             if (source.kind === 'mission') window.location.assign(missionPage(source));
             else if (source.id) await this.openStored(source.kind, source.id);
@@ -425,6 +434,7 @@ export class RoutePlanner {
      * @returns {Promise<boolean>} whether the search runs
      */
     async search() {
+        dropWish();
         if (this.showGap() || !(await this.mayDiscard())) return false;
         return this.find(structuredClone(this.work.draft));
     }
@@ -459,6 +469,7 @@ export class RoutePlanner {
      * @returns {Promise<boolean>} whether the route is started
      */
     async build() {
+        dropWish();
         const { work } = this;
         const { startTerminalId } = work.draft;
         if (!startTerminalId) {

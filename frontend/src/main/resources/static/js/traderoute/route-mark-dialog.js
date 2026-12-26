@@ -22,6 +22,8 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { askLast } from '/js/traderoute/last-wish.js';
+import { openDialog } from '/js/traderoute/own-dialog.js';
 import { availabilityOf } from '/js/traderoute/rating-objects.js';
 import { sendReports } from '/js/traderoute/rating-report.js';
 import { decimal, money } from '/js/traderoute/route-format.js';
@@ -145,9 +147,12 @@ export class MarkDialog {
             event.preventDefault();
             krtModal.close(MARK);
             const remaining = Math.max(0, Math.trunc(Number(left.value) || 0));
-            if (await this.editor.mark(trade, remaining)) this.offer(trade);
+            const isMarked = await askLast({ what: 'otherWay' }, () =>
+                this.editor.mark(trade, remaining),
+            );
+            if (isMarked) this.offer(trade);
         };
-        krtModal.open(MARK, { focus: left });
+        openDialog(MARK, { focus: left });
     }
 
     /**
@@ -177,7 +182,7 @@ export class MarkDialog {
             this.jobs.start('alternatives', { edit: this.editor.basis().edit, stop });
         }
         this.renderChoice();
-        krtModal.open(OTHER_WAY, { focus: markPart('route-other-way-replan') });
+        openDialog(OTHER_WAY, { focus: markPart('route-other-way-replan') });
     }
 
     /**

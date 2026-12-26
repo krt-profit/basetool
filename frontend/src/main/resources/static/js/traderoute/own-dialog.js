@@ -20,6 +20,7 @@
 /** Tells the openings of a dialog apart, for an answer that comes when another use has it open. */
 
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { dropWish } from '/js/traderoute/last-wish.js';
 import { fillNotice, sayOnPage } from '/js/traderoute/page-notice.js';
 
 /**
@@ -31,6 +32,17 @@ import { fillNotice, sayOnPage } from '/js/traderoute/page-notice.js';
  * @property {(message: string) => void} say writes a message into the line of the dialog, or into the
  *     one of the page once this opening is gone; an empty one empties the line
  */
+
+/**
+ * Opens a dialog in place of whatever the page waits to open.
+ *
+ * @param {string} id the dialog
+ * @param {{ focus?: Element | null }} [options] the element that gets the focus
+ */
+export function openDialog(id, options) {
+    dropWish();
+    krtModal.open(id, options);
+}
 
 /** How often each dialog was opened, by its id. */
 const openings = new Map();
@@ -49,7 +61,7 @@ export function openOwnDialog(id, options) {
         document.getElementById(id)?.querySelector('[data-dialog-notice]')
     );
     fillNotice(line, '');
-    krtModal.open(id, options);
+    openDialog(id, options);
     const isShown = () => openings.get(id) === opening && krtModal.isOpen(id);
     return {
         isShown,

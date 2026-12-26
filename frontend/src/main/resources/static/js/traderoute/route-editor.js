@@ -93,6 +93,7 @@ const HOW_OF_MODE = /** @type {const} */ ({
  *     before: Route | null,
  *     again: () => void,
  *     done: (stepped: boolean) => void,
+ *     ended: Promise<boolean>,
  * }} PendingEdit
  */
 
@@ -507,11 +508,12 @@ export class RouteEditor {
 
     /**
      * Plans the cargo of the shown stops anew without the job of the route, which cannot be read any
-     * more (REQ-TRADE-050).
+     * more (REQ-TRADE-050). A running edit does that itself and is not given up.
      *
      * @returns {Promise<boolean>} settles once it ended: whether it became a step
      */
     renew() {
+        if (this.pending) return this.pending.ended;
         return this.run({ what: 'renewed' }, withoutBase(this.state()), {
             before: this.route(),
             again: () => this.renew(),
@@ -540,6 +542,7 @@ export class RouteEditor {
             asked: edit.request ?? stateOf(this.work)?.asked ?? null,
             job: null,
             done: ended.resolve,
+            ended: ended.promise,
         };
         this.ports.onWaiting();
         this.jobs.start(kind, kind === 'replan' ? { edit, mode, taken } : { edit });

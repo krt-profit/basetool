@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { later, openPage, READS, settle } from './route-page.mjs';
+import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/trade-routes';
 const OPEN = `POST ${ROUTES}/shared/open`;
@@ -109,6 +109,48 @@ test('of two actions that wait for the route, only the later one opens its dialo
     }
     await held.arrive({ body: {} });
     assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
+test('the dialog of a unit opens once for two presses and keeps what was typed', async () => {
+    const targets = laterEach();
+    const units = { body: [{ unit: { id: 'alpha', name: 'Alpha' }, routes: 1, limit: 100 }] };
+    const page = await sharedPage({
+        [`GET ${ROUTES}/jobs/open1`]: () => ({ body: {} }),
+        [`GET ${ROUTES}/unit/targets`]: targets.next,
+    });
+    await page.press('[data-route-action="unit"]');
+    await page.press('[data-route-action="unit"]');
+    await targets.arrive(0, units);
+    page.document.getElementById('route-unit-name').value = 'Typed';
+    if (targets.count() > 1) await targets.arrive(1, units);
+
+    assert.deepEqual(page.did.opened, ['route-unit-modal']);
+    assert.equal(page.document.getElementById('route-unit-name').value, 'Typed');
+});
+
+test('two actions on an expired route share one renewal, whichever read answers first', async () => {
+    const held = laterEach();
+    const renewal = later();
+    const open = opening();
+    const page = await sharedPage({ [`GET ${ROUTES}/jobs/open1`]: held.next, [OPEN]: open });
+    page.answers[OPEN] = () => renewal.answer;
+    await page.press('[data-route-action="unit"]');
+    await page.press('[data-route-action="save"]');
+    await held.arrive(1, EXPIRED);
+    await held.arrive(0, EXPIRED);
+    await renewal.arrive(open());
+
+    assert.equal(page.asked(OPEN).length, 2);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
+test('going to the planner takes a waiting dialog back', async () => {
+    const held = later();
+    const page = await sharedPage({ [`GET ${ROUTES}/jobs/open1`]: () => held.answer });
+    await page.press('[data-route-action="save"]');
+    await page.press('[data-route-action="edit"]');
+    await held.arrive({ body: {} });
+    assert.deepEqual([page.did.opened, page.did.addresses], [[], ['/trade-routes']]);
 });
 
 test('a route revoked while it shows stays on the page', async () => {

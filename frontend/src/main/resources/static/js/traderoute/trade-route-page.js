@@ -25,7 +25,9 @@ import {
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
+    readUnits,
 } from '/js/traderoute/route-dialogs.js';
+import { dropWish } from '/js/traderoute/last-wish.js';
 import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
 import { isEnded } from '/js/traderoute/route-job.js';
@@ -42,7 +44,6 @@ import { storeWork, workOf } from '/js/traderoute/route-work.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
-/** @import { StorableRoute } from '/js/traderoute/route-content.js' */
 /** @import { RouteSource } from '/js/traderoute/route-work.js' */
 
 /**
@@ -142,27 +143,30 @@ async function start() {
     const work = workOf(draftOf(null));
     const result = part('route-result');
     const toPlanner = (/** @type {string} */ address) => {
+        dropWish();
         storeWork(() => window.sessionStorage, work);
         window.location.assign(address);
     };
     const name = () => work.source?.name ?? '';
-    const withRoute = async (/** @type {(storable: StorableRoute) => void} */ use) => {
-        const storable = await view.storable();
-        if (storable) use(storable);
-    };
     /** @type {Record<string, () => void>} */
     const actions = {
-        save: () =>
-            withRoute((storable) =>
-                openSaveDialog(storable, name(), choices.limits.savedRoutes, () =>
-                    view.markSaved(storable.route),
-                ),
-            ),
+        save: async () => {
+            const storable = await view.storable({ what: 'save' });
+            if (!storable) return;
+            openSaveDialog(storable, name(), choices.limits.savedRoutes, () =>
+                view.markSaved(storable.route),
+            );
+        },
         edit: () => toPlanner(PLANNER),
         ship: () => toPlanner(`${PLANNER}#ships`),
-        share: () =>
-            withRoute(({ route: source, content }) => openShareDialog({ source }, name(), content)),
-        unit: () => withRoute((storable) => openUnitDialog(storable, name(), null, () => {})),
+        share: async () => {
+            const storable = await view.storable({ what: 'share' });
+            if (storable) openShareDialog({ source: storable.route }, name(), storable.content);
+        },
+        unit: async () => {
+            const storable = await view.storable({ what: 'unit' }, readUnits);
+            if (storable) openUnitDialog(storable, name(), { targets: storable.more }, () => {});
+        },
     };
     let opened = false;
     let asked = window.location.hash.slice(1);

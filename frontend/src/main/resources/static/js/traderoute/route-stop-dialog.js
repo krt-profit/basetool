@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { openDialog } from '/js/traderoute/own-dialog.js';
 import { CandidatePanel } from '/js/traderoute/route-candidate-panel.js';
 import { editStops, isAppended } from '/js/traderoute/route-stops.js';
 import { terminalList, terminalsFor } from '/js/traderoute/route-terminal-search.js';
@@ -108,7 +109,7 @@ export class StopDialog {
             ships: (job.ships ?? []).length,
             verb,
         });
-        krtModal.open(DIALOG, { focus: dialogPart('route-stop-panel') });
+        openDialog(DIALOG, { focus: dialogPart('route-stop-panel') });
     }
 
     /** Draws what the search for a terminal finds. */

@@ -20,6 +20,7 @@
 /** The dialog about an update whose route changed or is gone meanwhile (REQ-TRADE-067, REQ-TRADE-106). */
 
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { openDialog } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
@@ -52,6 +53,6 @@ export function askAboutConflict(conflict) {
             krtModal.close(DIALOG);
         };
         modal.addEventListener('close', () => resolve(null), { once: true });
-        krtModal.open(DIALOG, { focus: part('save') });
+        openDialog(DIALOG, { focus: part('save') });
     });
 }

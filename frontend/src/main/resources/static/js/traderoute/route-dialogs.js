@@ -20,7 +20,6 @@
 /** The dialogs that save, rename and share a route, add it to a unit and open a code (REQ-TRADE-111). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
 import { groupedCode, lookUpShareCode, NOT_FOUND, shareLink } from '/js/kernel/krt-share-code.js';
 import {
     showFrontendErrorToast,
@@ -28,9 +27,10 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { KnownRoutes } from '/js/traderoute/known-routes.js';
+import { ReadFailure } from '/js/traderoute/last-wish.js';
 import { missionList } from '/js/traderoute/mission-list.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
-import { openOwnDialog } from '/js/traderoute/own-dialog.js';
+import { openDialog, openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { savedList, sharedList, unitList } from '/js/traderoute/personal-lists.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { goneRoute, renamedRoute } from '/js/traderoute/route-outcomes.js';
@@ -218,25 +218,45 @@ export function openMissionDialog(
 }
 
 /**
+ * The units the dialog of a unit offers, and the one it starts with.
+ *
+ * @typedef {object} UnitChoice
+ * @property {Awaited<ReturnType<typeof readUnitTargets>>} targets the units with their taken places
+ * @property {string | null} [unitId] the unit to start with, the first one with a free place when
+ *     left out or null
+ */
+
+/**
+ * Reads the units a route can be added to.
+ *
+ * @returns {ReturnType<typeof readUnitTargets>} the units with their taken places
+ */
+export async function readUnits() {
+    try {
+        return await readUnitTargets(routeFetch);
+    } catch (_ignored) {
+        throw new ReadFailure(routeText('unit.failed'));
+    }
+}
+
+/**
  * Asks for a unit, a name and a note and adds a copy of a computed route to the unit's list
  * (REQ-TRADE-093).
  *
  * @param {StorableRoute} storable the route
  * @param {string} title the suggested name
- * @param {string | null} unitId the unit to start with, null for the first one with a free place
+ * @param {UnitChoice} choice the units
  * @param {(route: UnitRoute) => void} onAdded hears of the unit route
  */
-export async function openUnitDialog({ route: source, content }, title, unitId, onAdded) {
+export function openUnitDialog(
+    { route: source, content },
+    title,
+    { targets, unitId = null },
+    onAdded,
+) {
     const units = /** @type {HTMLSelectElement} */ (element('route-unit-unit'));
     const name = /** @type {HTMLInputElement} */ (element('route-unit-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-unit-note'));
-    let targets;
-    try {
-        targets = await readUnitTargets(routeFetch);
-    } catch (_ignored) {
-        showFrontendErrorToast(routeText('unit.failed'));
-        return;
-    }
     const isFull = (/** @type {{ routes: number, limit: number }} */ { routes, limit }) =>
         routes >= limit;
     const free = targets.filter((target) => !isFull(target));
@@ -496,5 +516,5 @@ export function openCodeDialog() {
     field.value = '';
     element('route-open-problem').hidden = true;
     bindCodeForm('route-open');
-    krtModal.open('route-open-modal', { focus: field });
+    openDialog('route-open-modal', { focus: field });
 }

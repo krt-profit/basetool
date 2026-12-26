@@ -28,6 +28,7 @@ import {
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
+    readUnits,
 } from '/js/traderoute/route-dialogs.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
@@ -149,7 +150,7 @@ function bindRequestBox(collapsed) {
  * @param {SavedAs} onSaved hears of the saved route
  */
 async function save(view, onSaved) {
-    const storable = await view.storable();
+    const storable = await view.storable({ what: 'save' });
     if (!storable) return;
     openSaveDialog(storable, view.title(), view.choices.limits.savedRoutes, (stored) => {
         onSaved(stored, storable.route);
@@ -163,7 +164,7 @@ async function save(view, onSaved) {
  * @param {RouteView} view the result
  */
 async function share(view) {
-    const { route, content = null } = (await view.storable()) ?? {};
+    const { route, content = null } = (await view.storable({ what: 'share' })) ?? {};
     if (route) openShareDialog({ source: route }, view.work.source?.name ?? view.title(), content);
 }
 
@@ -174,10 +175,11 @@ async function share(view) {
  * @param {AddedToUnit} onAdded hears of the unit route
  */
 async function toUnit(view, onAdded) {
-    const storable = await view.storable();
+    const storable = await view.storable({ what: 'unit' }, readUnits);
     if (!storable) return;
     const { source } = view.work;
-    await openUnitDialog(storable, source?.name ?? view.title(), source?.unitId ?? null, (added) =>
+    const choice = { targets: storable.more, unitId: source?.unitId };
+    openUnitDialog(storable, source?.name ?? view.title(), choice, (added) =>
         onAdded(added, storable.route),
     );
 }
@@ -190,7 +192,7 @@ async function toUnit(view, onAdded) {
  * @param {AddedToMission} onAdded hears of the mission route
  */
 async function toMission(view, beside, onAdded) {
-    const storable = await view.storable();
+    const storable = await view.storable({ what: 'mission' });
     if (!storable) return;
     openMissionDialog(storable, view.work.source?.name ?? view.title(), beside, (added) =>
         onAdded(added, storable.route),

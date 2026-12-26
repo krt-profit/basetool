@@ -17,35 +17,69 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Keeps a press that a later one replaced from opening anything. */
-
 /**
- * Lets a page answer only the last of several presses that wait for a read, and that one once.
- *
- * @typedef {object} LastWish
- * @property {<T>(wish: unknown, read: () => Promise<T>) => Promise<T | null>} ask reads what a wish
- *     needs; null when a later wish came meanwhile, or when the same one waits already
- * @property {(isGone: (wish: unknown) => boolean) => void} drop takes the waiting wish back when it
- *     cannot be answered any more
+ * Lets the page answer only the last of the presses that wait for a read, and that one once. A press
+ * that opens or closes something at once takes the waiting one back.
  */
 
-/** @returns {LastWish} a gate without a wish */
-export function lastWish() {
-    let waiting = /** @type {{ wish: unknown } | null} */ (null);
-    return {
-        ask: async (wish, read) => {
-            if (waiting?.wish === wish) return null;
-            const own = { wish };
-            waiting = own;
-            try {
-                const found = await read();
-                return waiting === own ? found : null;
-            } finally {
-                if (waiting === own) waiting = null;
-            }
-        },
-        drop: (isGone) => {
-            if (waiting && isGone(waiting.wish)) waiting = null;
-        },
-    };
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
+
+/**
+ * What a press waits for. The same wish does not wait twice.
+ *
+ * @typedef {object} Wish
+ * @property {string} what what it opens
+ * @property {string} [of] what it belongs to, where that can leave the page
+ */
+
+/** Why a read failed, in the words the member reads. */
+export class ReadFailure extends Error {}
+
+/** The press of this page that waits. */
+let waiting = /** @type {Wish | null} */ (null);
+
+/**
+ * Tells the member why a read failed.
+ *
+ * @param {unknown} error the failure
+ * @returns {null} nothing was read
+ * @throws an error that is no {@link ReadFailure}
+ */
+export function tellFailure(error) {
+    if (!(error instanceof ReadFailure)) throw error;
+    showFrontendErrorToast(error.message);
+    return null;
+}
+
+/**
+ * Reads what a wish needs and tells the member when that fails.
+ *
+ * @template T
+ * @param {Wish} wish the wish
+ * @param {() => Promise<T>} read reads it
+ * @returns {Promise<T | null>} null when the read failed, when the page took another press meanwhile,
+ *     or when the same wish waits already
+ */
+export async function askLast(wish, read) {
+    if (waiting?.what === wish.what && waiting.of === wish.of) return null;
+    waiting = wish;
+    try {
+        const found = await read();
+        return waiting === wish ? found : null;
+    } catch (error) {
+        const isMuted = waiting !== wish && error instanceof ReadFailure;
+        return isMuted ? null : tellFailure(error);
+    } finally {
+        if (waiting === wish) waiting = null;
+    }
+}
+
+/**
+ * Takes the waiting wish back.
+ *
+ * @param {(of: string | undefined) => boolean} [isMeant] whether that is the one, by what it belongs
+ *     to; every one when left out
+ */
+export function dropWish(isMeant = () => true) {
+    if (waiting && isMeant(waiting.of)) waiting = null;
 }

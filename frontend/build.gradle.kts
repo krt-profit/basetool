@@ -1895,6 +1895,23 @@ val testRouteStoredPageJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testRouteLastPressJs =
+  registerNodeScriptTest(
+    "testRouteLastPressJs",
+    "Runs random presses on the route pages while their reads answer late (REQ-TRADE-112)",
+    "scripts/route-last-press.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testMissionRoutesPageJs =
   registerNodeScriptTest(
     "testMissionRoutesPageJs",
@@ -2627,6 +2644,7 @@ tasks.named("check").configure {
     testRouteFormJs,
     testRoutePlannerJs,
     testRouteStoredPageJs,
+    testRouteLastPressJs,
     testMissionRoutesPageJs,
     testRouteListPagesJs,
     testMissionRoutesJs,

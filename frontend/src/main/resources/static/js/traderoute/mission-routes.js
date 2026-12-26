@@ -24,7 +24,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { lastWish } from '/js/traderoute/last-wish.js';
+import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { openAddDialog } from '/js/traderoute/mission-route-add.js';
@@ -52,7 +52,7 @@ const SECTIONS = ['routes', 'crew'];
 /** The crew board, whose redraw follows a change of its units on this page. */
 const CREW_BOARD = 'crew-board-results';
 
-/** What the tab opens next when that is the search and no route. */
+/** What the wishes of the search belong to. */
 const SEARCH = 'search';
 
 /**
@@ -86,14 +86,13 @@ class MissionRoutesTab {
         this.panel = /** @type {MissionRoutePanel | null} */ (null);
         this.search = /** @type {{ view: RouteView, fleet: string[] } | null} */ (null);
         this.choices = /** @type {Promise<RouteChoices> | null} */ (null);
-        /** The route or the search that opens once the choices are read. */
-        this.wanted = lastWish();
     }
+
     /**
      * Reads what a route can name, once.
      *
-     * @returns {Promise<RouteChoices | null>} the choices, or null after the member was told that
-     *     they cannot be read
+     * @returns {Promise<RouteChoices>} the choices
+     * @throws {ReadFailure} when they cannot be read
      */
     async readChoices() {
         this.choices ??= readRouteChoices();
@@ -101,8 +100,7 @@ class MissionRoutesTab {
             return await this.choices;
         } catch (_ignored) {
             this.choices = null;
-            showFrontendErrorToast(routeText('mission.failed'));
-            return null;
+            throw new ReadFailure(routeText('mission.failed'));
         }
     }
 
@@ -137,10 +135,10 @@ class MissionRoutesTab {
     take(routes) {
         if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
         this.routes = routes;
-        const isGone = (/** @type {string} */ routeId) =>
-            !routes.routes?.some(({ id }) => id === routeId);
+        const isGone = (/** @type {string | undefined} */ of) =>
+            of !== SEARCH && !routes.routes?.some(({ id }) => id === of);
         if (this.panel && isGone(this.panel.routeId)) this.closePanel();
-        this.wanted.drop((wish) => wish !== SEARCH && isGone(/** @type {string} */ (wish)));
+        dropWish(isGone);
         this.draw();
     }
 
@@ -219,7 +217,7 @@ class MissionRoutesTab {
         this.closePanel();
         this.closeSearch();
         if (!closing) {
-            const choices = await this.wanted.ask(routeId, () => this.readChoices());
+            const choices = await askLast({ what: 'plan', of: routeId }, () => this.readChoices());
             if (!choices) return;
             this.panel = new MissionRoutePanel(routeId, {
                 missionId: this.missionId,
@@ -268,7 +266,7 @@ class MissionRoutesTab {
             showFrontendErrorToast(routeText('mission.fleet.none'));
             return;
         }
-        const choices = await this.wanted.ask(SEARCH, () => this.readChoices());
+        const choices = await askLast({ what: 'routes', of: SEARCH }, () => this.readChoices());
         if (!choices) return;
         if (this.panel) await this.toggle(this.panel.routeId);
         tabPart('found').hidden = false;
@@ -305,7 +303,7 @@ class MissionRoutesTab {
         const { search } = this;
         if (!search) return;
         const { view, fleet } = search;
-        const storable = await view.storable();
+        const storable = await view.storable({ what: 'adopt', of: SEARCH });
         if (!storable || storable.renewed) return;
         openAddDialog(
             this.missionId,
@@ -320,8 +318,9 @@ class MissionRoutesTab {
         );
     }
 
-    /** Takes the search and its result off the page. */
+    /** Takes the search and its result off the page, and with them what waits for its route. */
     closeSearch() {
+        dropWish((of) => of === SEARCH);
         this.search?.view.jobs.leave();
         tabPart('result').replaceChildren();
         tabPart('found').hidden = true;

@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { later, openPage, READS, settle } from './route-page.mjs';
+import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/missions/m/trade-routes';
 const ONE = `${ROUTES}/m1`;
@@ -382,6 +382,120 @@ test('a copy that arrives after its plan was closed opens no dialog', async () =
     await open('m1');
     await copy.arrive({ body: job([PLAN]) });
     assert.deepEqual(page.did.opened, []);
+});
+
+const TARGETS = 'GET /api/proxy/trade-routes/unit/targets';
+const UNITS = { body: [{ unit: { id: 'alpha', name: 'Alpha' }, routes: 1, limit: 100 }] };
+const COPIED = { body: job([PLAN]) };
+const JOB_GONE = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED' } };
+const does = (page, action) => page.press(`[data-mission-action="${action}"]`);
+
+/** Presses on one plan while the units or the copy are read, and what shows in the end. */
+const PRESSES_ON_A_PLAN = {
+    'the unit twice': [['unit', 'unit'], ['route-unit-modal']],
+    'the unit and saving': [['unit', 'save'], ['route-save-modal']],
+    'saving and renaming': [['save', 'rename'], ['route-rename-modal']],
+    'saving and removing': [['save', 'remove'], []],
+    'editing and renaming': [['edit', 'rename'], ['route-rename-modal']],
+    'saving and searching for the fleet': [['save', 'optimise'], []],
+};
+
+for (const [name, [presses, shown]] of Object.entries(PRESSES_ON_A_PLAN)) {
+    test(`${name}: only the last press opens something`, async () => {
+        const [targets, copy, draft] = [later(), later(), later()];
+        const { page, open } = await waitingTab({
+            [TARGETS]: () => targets.answer,
+            [`POST ${ONE}/copy`]: () => copy.answer,
+        });
+        await open('m1');
+        page.answers[`POST ${ONE}/open`] = () => draft.answer;
+        for (const press of presses) await does(page, press);
+        await targets.arrive(UNITS);
+        await copy.arrive(COPIED);
+        await draft.arrive(COPIED);
+        assert.deepEqual([page.did.opened, page.did.addresses], [shown, []]);
+    });
+}
+
+test('the units that arrive after another action opened its dialog open no second one', async () => {
+    const targets = later();
+    const { page, open } = await waitingTab({
+        [TARGETS]: () => targets.answer,
+        [`POST ${ONE}/copy`]: () => COPIED,
+    });
+    await open('m1');
+    await does(page, 'unit');
+    await does(page, 'save');
+    await targets.arrive(UNITS);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
+test('the units that arrive after their plan was closed open no dialog', async () => {
+    const targets = later();
+    const { page, open } = await waitingTab({
+        [TARGETS]: () => targets.answer,
+        [`POST ${ONE}/copy`]: () => COPIED,
+    });
+    await open('m1');
+    await does(page, 'unit');
+    await does(page, 'unit');
+    await open('m1');
+    await targets.arrive(UNITS);
+    assert.deepEqual(page.did.opened, []);
+});
+
+for (const [name, held] of [
+    ['held', { body: {} }],
+    ['expired', JOB_GONE],
+]) {
+    test(`a search that was closed adds no route, its job ${name}`, async () => {
+        const read = later();
+        const { page, started, open, search } = await waitingTab({
+            [`GET ${JOB}`]: () => read.answer,
+        });
+        await search();
+        await page.press('[data-route-action="adopt"]');
+        await open('m1');
+        await read.arrive(held);
+        assert.deepEqual([page.did.opened, started()], [[], ['search', 'm1/open']]);
+    });
+
+    test(`a plan that was closed stores nothing and starts no job, its job ${name}`, async () => {
+        const read = later();
+        const { page, started, open } = await waitingTab({ [`GET ${JOB}`]: () => read.answer });
+        await open('m1');
+        await page.press('[data-mission-tab="today"]');
+        await page.press('[data-route-action="adopt"]');
+        await open('m1');
+        await read.arrive(held);
+        assert.deepEqual([started(), page.asked(`PUT ${ONE}/content`)], [['m1/open'], []]);
+    });
+}
+
+test('choices that two presses wait for fail with one message', async () => {
+    const choices = later();
+    const { page, open } = await waitingTab({ [CHOICES_READ]: () => choices.answer });
+    await open('m1');
+    await open('m2');
+    await choices.arrive({ status: 500 });
+    assert.deepEqual(page.did.errors, ['mission.failed<{0}|{1}>']);
+});
+
+test('a replaced copy and the read of a closed plan fail without a message', async () => {
+    const copies = laterEach();
+    const plans = laterEach();
+    const { page, open } = await waitingTab({ [`POST ${ONE}/copy`]: copies.next });
+    await open('m1');
+    await does(page, 'save');
+    await does(page, 'share');
+    await copies.arrive(1, COPIED);
+    await copies.arrive(0, { status: 409, body: {} });
+    page.answers[`GET ${ONE}`] = plans.next;
+    await open('m1');
+    await open('m1');
+    await open('m1');
+    await plans.arrive(0, { status: 500 });
+    assert.deepEqual([page.did.opened, page.did.errors], [['route-share-modal'], []]);
 });
 
 test('the crew card says when a plan cannot be read and reads it again', async () => {

@@ -99,6 +99,24 @@ export function later() {
     };
 }
 
+/**
+ * Makes the answers of one address, each of which arrives when the test says so.
+ *
+ * @returns {{ next: () => Promise<any>, arrive: (nth: number, value: any) => Promise<void>, count: () => number }}
+ *     answers the next request, lets the answer to one arrive, and counts the requests
+ */
+export function laterEach() {
+    const answers = [];
+    return {
+        next: () => {
+            answers.push(later());
+            return answers.at(-1).answer;
+        },
+        arrive: (nth, value) => answers[nth].arrive(value),
+        count: () => answers.length,
+    };
+}
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -136,8 +154,8 @@ function storage() {
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
  * @param {boolean} [page.agrees] what the member answers when the page asks
- * @returns {Promise<any>} the document, what was asked and shown, the messages of the lines the member sees of the page and of a dialog,
- *     and the exports of the scripts
+ * @returns {Promise<any>} the document, what was asked and shown, the messages the member sees in the
+ *     lines of the page and of a dialog, and the exports of the scripts
  */
 export async function openPage({
     templates,

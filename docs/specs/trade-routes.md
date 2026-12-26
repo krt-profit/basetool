@@ -2666,8 +2666,13 @@ in both message bundles. Phone means up to 768 px.
   the key figures, the per-ship table and the timeline with per-ship lists; for managers "Im Planer bearbeiten", "Für die Flotte
   optimieren" and "Aus dem Einsatz entfernen".
 - Besides the fleet table and the stop times the plan carries no edit control.
-- Of several plans, searches or dialogs asked for while the page still reads, only the last one opens,
-  and that once. A plan that was closed meanwhile starts no job and opens no dialog.- A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
+- Of several plans, searches, dialogs or pages asked for while the page still reads, only the last one
+  opens, and that once; a dialog that needs no read and a removal count as the later press as well. A
+  plan or a search that was closed meanwhile starts no job and opens no dialog, and a read whose press
+  no longer counts fails without a message. Two presses on an expired route share one renewal. The
+  planner and the page of a stored route do the same. Writing back ("Aktualisieren", "Übernehmen") is
+  no such press: it runs beside them, but not once its plan was closed.
+- A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
   When the page itself stores a plan, what the plan does not hold (stop times beside an adopted
   search, a value typed meanwhile, the chosen fixed stops) stays an unsaved change of the new plan.
   After a change by somebody else the unsaved changes stay too, but the form says that they are based
@@ -2679,9 +2684,10 @@ in both message bundles. Phone means up to 768 px.
 - [x] A price sync or a peer's reorder takes neither the focus nor a typed value from the opened plan.
 - [x] Storing the route of today or a fleet loses nothing the manager typed and did not store.
 - [x] Two presses before the page has read open one plan, one search or one dialog.
+- [x] However presses and answers follow each other, only the last press opens something, and once.
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,
-`MissionRoutesTabRenderTest`
+`:frontend:testRouteLastPressJs`, `MissionRoutesTabRenderTest`
 
 #### REQ-TRADE-113 — A crew's part is a card above the mission's routes
 
