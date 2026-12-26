@@ -69,18 +69,18 @@ public class HangarFittedResetService {
   @Transactional
   public void resetAllFittedStatus() {
     ScopePredicate scope = officerResetScope(requestScopeResolver.currentScopePredicate());
-    List<ShipRepository.OwnerShipCount> fittedOwners = countFitted(scope, LockedShips.NONE);
     LockedShips locked =
         relocationGuard.lockedFor(
-            fittedOwners.stream().map(ShipRepository.OwnerShipCount::getOwnerId).toList());
+            countFitted(scope, LockedShips.NONE).stream()
+                .map(ShipRepository.OwnerShipCount::getOwnerId)
+                .toList());
     shipRepository.lockFittedScoped(
         scope.adminAllScope(),
         scope.activeOrgUnitId(),
         scope.memberOrgUnitIds(),
         locked.owners(),
         locked.before());
-    List<ShipRepository.OwnerShipCount> perOwner =
-        locked.owners().isEmpty() ? fittedOwners : countFitted(scope, locked);
+    List<ShipRepository.OwnerShipCount> perOwner = countFitted(scope, locked);
     List<UUID> units =
         shipRepository.findFittedOrgUnitIdsScoped(
             scope.adminAllScope(),

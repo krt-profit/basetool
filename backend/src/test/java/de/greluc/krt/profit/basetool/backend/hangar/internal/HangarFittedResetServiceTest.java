@@ -128,6 +128,32 @@ class HangarFittedResetServiceTest {
   }
 
   @Test
+  void theNoticesCountTheShipsAsTheLockFoundThem() {
+    UUID owner = UUID.randomUUID();
+    ShipRepository.OwnerShipCount before = mock(ShipRepository.OwnerShipCount.class);
+    ShipRepository.OwnerShipCount locked = mock(ShipRepository.OwnerShipCount.class);
+    when(before.getOwnerId()).thenReturn(owner);
+    when(locked.getOwnerId()).thenReturn(owner);
+    when(locked.getShipCount()).thenReturn(1L);
+    when(requestScopeResolver.currentScopePredicate())
+        .thenReturn(new ScopePredicate(false, null, Set.of()));
+    when(shipRepository.countFittedByOwnerScoped(false, null, Set.of(), Set.of(), null))
+        .thenReturn(List.of(before));
+    when(shipRepository.lockFittedScoped(false, null, Set.of(), Set.of(), null))
+        .thenAnswer(_ -> {
+          when(shipRepository.countFittedByOwnerScoped(false, null, Set.of(), Set.of(), null))
+              .thenReturn(List.of(locked));
+          return List.of();
+        });
+    when(shipRepository.resetAllFittedScoped(false, null, Set.of(), Set.of(), null)).thenReturn(1);
+    when(userService.currentActor()).thenReturn(ACTOR);
+
+    service.resetAllFittedStatus();
+
+    assertEquals("1", published(1).getFirst().renderParams().get("count"));
+  }
+
+  @Test
   void resetAllFittedStatus_unpinnedOfficer_resetsOnlyTheUnitsInReach() {
     UUID reachedUnit = UUID.randomUUID();
     UUID foreignUnit = UUID.randomUUID();
