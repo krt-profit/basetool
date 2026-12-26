@@ -20,27 +20,32 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -77,8 +82,13 @@ class P4kTableHoldImportTest {
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShopRepository shopRepository;
+  @Autowired private EntityManager entityManager;
+  @Autowired private JdbcTemplate jdbc;
 
   private P4kImportRuns runs;
+
+  /** The held run the checks of a table start from. */
+  private P4kImportSavepoint savepoint;
 
   /** The bases of the holds on the table the last run left standing. */
   private List<Integer> standing = List.of();
@@ -228,6 +238,9 @@ class P4kTableHoldImportTest {
       List.of(
           Gap.PARTIAL_LOADOUTS, Gap.NO_LOADOUTS, Gap.NAMELESS_LOADOUT, Gap.MALFORMED_LOADOUT_ITEM);
 
+  /** The gaps that leave out the owner of rows which outlive it. */
+  private static final Set<Gap> OUTLIVING = Set.of(Gap.UNLISTED_ITEM, Gap.UNLISTED_SHOP);
+
   /** The Avenger paint of the fixture. */
   private static final UUID PAINT = UUID.fromString("05694347-4761-446b-8305-78e8af4b911a");
 
@@ -237,6 +250,7 @@ class P4kTableHoldImportTest {
   @BeforeEach
   void setUp() {
     runs = new P4kImportRuns(service, jobRepository);
+    savepoint = new P4kImportSavepoint(jdbc, entityManager);
     P4kSweepFixtures fixtures = new P4kSweepFixtures(gameItemRepository, shipTypeRepository);
     fixtures.knownItem(PAINT);
     fixtures.knownShips(ENTRIES);
@@ -306,22 +320,44 @@ class P4kTableHoldImportTest {
             P4kKind.ITEM, "itemLoadouts", P4kTableHoldImportTest::itemsWithLoadouts, LOADOUT_GAPS));
   }
 
-  /**
-   * Pairs each table with each of its gaps.
-   *
-   * @return the pairs
-   */
-  @NotNull
-  static Stream<Arguments> tablesWithGaps() {
-    return tables().flatMap(table -> table.gaps().stream().map(gap -> Arguments.of(table, gap)));
+  @ParameterizedTest
+  @MethodSource("tables")
+  void aHold_endsOnlyWithTheBox_orARunThatJudgesEveryRow(@NotNull Table table) {
+    Hold held = hold(table);
+    savepoint.set();
+
+    assertAll(
+        Stream.concat(
+            Stream.of(fromTheHold("every row judged", () -> assertJudgedRunEndsTheHold(table))),
+            table.gaps().stream().flatMap(gap -> ofGap(table, gap, held))));
   }
 
-  @ParameterizedTest
-  @MethodSource("tablesWithGaps")
-  void aRunThatDoesNotJudgeEveryRow_leavesTheHoldAndItsBase(
-      @NotNull Table table, @NotNull Gap gap) {
-    Hold held = hold(table);
+  @NotNull
+  private Stream<Executable> ofGap(@NotNull Table table, @NotNull Gap gap, @NotNull Hold held) {
+    Stream<Executable> any =
+        Stream.of(
+            fromTheHold(gap + " without the box", () -> assertHoldStands(table, gap, held)),
+            fromTheHold(gap + " with the box", () -> assertBoxEndsTheHold(table, gap)));
+    return OUTLIVING.contains(gap)
+        ? Stream.concat(
+            any,
+            Stream.of(
+                fromTheHold(
+                    gap + " of a stamped owner",
+                    () -> assertStampedOwnersRowsDoNotKeepTheHold(table, gap))))
+        : any;
+  }
 
+  /** Makes a check start from the held run, whatever the checks before it stored. */
+  @NotNull
+  private Executable fromTheHold(@NotNull String name, @NotNull Executable check) {
+    return () -> {
+      savepoint.rollBack();
+      assertAll(name, check);
+    };
+  }
+
+  private void assertHoldStands(@NotNull Table table, @NotNull Gap gap, @NotNull Hold held) {
     List<String> between = rows(table, withGap(table, gap), false);
 
     assertThat(between).contains(HOLD_STANDS + " " + held.base() + " 0");
@@ -330,11 +366,7 @@ class P4kTableHoldImportTest {
         .containsExactly(HELD_BASE + " " + held.base() + " " + held.gone());
   }
 
-  @ParameterizedTest
-  @MethodSource("tablesWithGaps")
-  void theBox_endsTheHold_whateverTheRunJudged(@NotNull Table table, @NotNull Gap gap) {
-    hold(table);
-
+  private void assertBoxEndsTheHold(@NotNull Table table, @NotNull Gap gap) {
     assertThat(rows(table, withGap(table, gap), true))
         .noneMatch(row -> row.startsWith(HOLD_STANDS));
     assertThat(standing).isEmpty();
@@ -342,14 +374,18 @@ class P4kTableHoldImportTest {
     assertSwept(table);
   }
 
-  @ParameterizedTest
-  @MethodSource("tables")
-  void aRunThatJudgesEveryRow_andRemovesWithinTheGuard_endsTheHold(@NotNull Table table) {
-    hold(table);
-
+  private void assertJudgedRunEndsTheHold(@NotNull Table table) {
     assertThat(rows(table, P4kTestCatalogues.bytes(table.file().apply(ENTRIES)), false)).isEmpty();
 
     assertSwept(table);
+  }
+
+  private void assertStampedOwnersRowsDoNotKeepTheHold(@NotNull Table table, @NotNull Gap gap) {
+    assertThat(rows(table, withGap(table, gap), false)).isNotEmpty();
+    stampOwner(gap);
+
+    assertThat(rows(table, withGap(table, gap), false)).isEmpty();
+    assertThat(standing).isEmpty();
   }
 
   /**
@@ -361,20 +397,7 @@ class P4kTableHoldImportTest {
   static Stream<Arguments> tablesOutlivingTheirOwner() {
     return tables()
         .flatMap(table ->
-            table.gaps().stream()
-                .filter(gap -> gap == Gap.UNLISTED_ITEM || gap == Gap.UNLISTED_SHOP)
-                .map(gap -> Arguments.of(table, gap)));
-  }
-
-  @ParameterizedTest
-  @MethodSource("tablesOutlivingTheirOwner")
-  void theRowsOfAStampedOwner_doNotKeepTheHold(@NotNull Table table, @NotNull Gap gap) {
-    hold(table);
-    assertThat(rows(table, withGap(table, gap), false)).isNotEmpty();
-    stampOwner(gap);
-
-    assertThat(rows(table, withGap(table, gap), false)).isEmpty();
-    assertThat(standing).isEmpty();
+            table.gaps().stream().filter(OUTLIVING::contains).map(gap -> Arguments.of(table, gap)));
   }
 
   @ParameterizedTest
@@ -452,7 +475,7 @@ class P4kTableHoldImportTest {
    */
   @NotNull
   private List<String> rows(@NotNull Table table, byte @NotNull [] file, boolean box) {
-    List<String> preview = rows(table, runs.previewWithReport(file).changes());
+    List<String> preview = box ? List.of() : rows(table, runs.previewWithReport(file).changes());
     P4kImportResultDto result = runs.apply(file, true, box);
     standing =
         Objects.requireNonNull(result.standingHolds()).stream()
