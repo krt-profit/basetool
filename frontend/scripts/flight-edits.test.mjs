@@ -128,6 +128,33 @@ test('new prices change nothing until the member checks the route', async () => 
     assert.deepEqual(page.did.successes, []);
 });
 
+test('a further edit and storing the route start from the flight, never from the job before', async () => {
+    const SAVE = 'POST /api/proxy/trade-routes/saved';
+    const state = flight(['a', 'b'], { routeCounter: 4 });
+    const page = await openFlight(state, {
+        [REPLAN]: ({ edit }) => {
+            page.held.state = later(state, { routeCounter: edit.base.routeCounter + 1 });
+            return ended({ routes: [{ ...state.route, change: CHANGE }] });
+        },
+        [SAVE]: () => ({ status: 201, body: { id: 's1' } }),
+    });
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="replan"]');
+    await page.press('[data-route-edit="replan"]');
+    assert.deepEqual(
+        page.asked(REPLAN).map(({ payload }) => payload.edit.base),
+        [4, 5].map((routeCounter) => ({ flightId: 'flight-1', routeCounter })),
+    );
+
+    await page.press('[data-flight-store="save"]');
+    page.document.getElementById('route-save-form').onsubmit({ preventDefault() {} });
+    await page.settle();
+    assert.deepEqual(page.asked(SAVE).at(-1).payload.source, {
+        flightId: 'flight-1',
+        routeCounter: 6,
+    });
+});
+
 test('every write to the flight and every edit of it names the kind of device', async () => {
     const state = flight(['a', 'b'], { pricesChanged: true });
     const page = await openFlight(state, {
