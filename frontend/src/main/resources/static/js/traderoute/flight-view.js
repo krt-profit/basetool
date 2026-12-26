@@ -253,19 +253,19 @@ export class FlightView {
     }
 
     /**
-     * Says why a write did not count and draws the flight as it is: in a toast once its flight is over. What
-     * became of one whose answer got lost the store knows.
+     * Says why a write did not count and draws the flight as it is: in a toast once its flight is over, unless
+     * the page told that already. What became of one whose answer got lost the store knows.
      *
      * @param {FlightOutcome} outcome how the write ended
      * @returns {boolean} whether it counts
      */
     settled(outcome) {
-        const { ok, reason } = outcome;
+        const { ok, reason, isTold } = outcome;
         if (ok || reason === 'unknown') {
             this.notices.forget('flight');
             this.draw();
-        } else if (reason === 'ended') showFrontendErrorToast(outcomeText(outcome));
-        else this.say(outcomeText(outcome));
+        } else if (reason !== 'ended') this.say(outcomeText(outcome));
+        else if (!isTold) showFrontendErrorToast(outcomeText(outcome));
         return ok;
     }
 

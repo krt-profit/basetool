@@ -41,6 +41,7 @@ export function flightAt(home) {
         home,
         fetch: flightFetch,
         online: () => window.navigator.onLine,
+        visible: () => document.visibilityState !== 'hidden',
         now: () => Date.now(),
         attempt: new StartAttempt(
             home,

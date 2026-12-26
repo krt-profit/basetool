@@ -3353,8 +3353,9 @@ Einkaufswert" beside it.
 #### REQ-TRADE-144 — A flight's change reaches every viewing device in place
 
 - A personal flight publishes to the live-sync room `traderoutes:{userId}`, sections `flight` and
-  `flight-history`; a mission flight to `mission:{id}`, section `flight`. A page replaces the changed
-  part in place (REQ-FE-001…010) and shows a toast for another device's change.
+  `flight-history`; a mission flight to `mission:{id}`, section `flight`, and for its start and its end
+  the section `routes` as well (REQ-TRADE-185). A page replaces the changed part in place
+  (REQ-FE-001…010) and shows a toast for another device's change.
 - A page that holds a flight reads it again when the member returns to the tab and once the browser has a
   connection again, a mission flight like a personal one.
 - Exchange clients poll the flight.
@@ -3675,8 +3676,8 @@ label is in both message bundles. Phone means up to 768 px.
   | --- | --- |
   | It is as the write wants it. For an end another flight tells the same, as an ended one never comes back. | "Doch gespeichert", no toast about another device; the end screen for an end |
   | It changed otherwise, or the write was refused late. | The flight has changed, and its current state shows whether the change still counts; another device's change is told as such |
-  | Its flight is over, whether another one runs or none. | A toast that this flight is over |
-  | Nothing new at the first successful read a minute after the write was sent; the page asks for that read itself. | It has not arrived so far: the current state does not show the change |
+  | Its flight is over, whether another one runs or none. | One toast that this flight is over, however many writes to it were under way |
+  | Nothing new at the first successful read a minute after the write was sent; the page asks for that read itself, and again while nobody answers. | It has not arrived so far: the current state does not show the change |
 
   **A write that has not arrived so far is not over.** Nothing bounds how long a request or the job of an
   edit takes, so every later state of the flight and a late answer still tell its end by the same rules:
@@ -3684,15 +3685,21 @@ label is in both message bundles. Phone means up to 768 px.
   counted. That it can no longer count is told only while the word stands.
 
   **"Doch gespeichert" is said only where the flight tells whose write it was,** or shows the concrete state
-  the write asked for. "Optimieren" leaves the stops to the server, so any change of the route looks like it:
-  the page says "Die Route wurde geändert". A mission flight somebody else started reads "Es läuft jetzt ein
-  Flug".
+  the write asked for. "Optimieren" leaves the stops to the server and an added alternative leaves them as
+  they are, so another change of the route looks like such an edit: the page says "Die Route wurde
+  geändert". A mission flight somebody else started reads "Es läuft jetzt ein Flug".
 
   A step names the step counter it was made on (REQ-TRADE-138), so a step that lands after the convoy moved
   on and back is refused, and the page tells it like every write a change overtook.
 
   Of two writes to one address the page speaks about the later one. The earlier one is told only when it
   counts.
+
+  **While a write is unclear and its read fails, the page asks again,** after 5 seconds and then after twice
+  as long each time, at most a minute apart. It stops while nobody can see the page, whose return reads
+  anyway. The same holds after the answer that a flight is over whose read failed, so a flight another
+  device started meanwhile shows by itself. That answer is about its own flight alone: another one the page
+  shows already stays.
 
   "Nicht gespeichert" is said only of a write the server refused and one that was not sent. After a lost
   answer the page cannot know whether a write counted before the flight changed
@@ -3723,8 +3730,8 @@ label is in both message bundles. Phone means up to 768 px.
   "Meine Flüge". No connection, a 5xx and the maintenance answer of the edge are a lost answer, never a
   refusal; an edit of the route whose job got lost counts among them.
 - **A flight the server no longer shows the member** is none for the page, and its view closes. After a 403,
-  as when they lost the right to see its mission, the page says "Du kannst diesen Flug nicht mehr sehen" and
-  waits for no write to it any more. A 404 reads like the answer that no flight runs, whether the flight, its
+  as when they lost the right to see its mission, the page says "Du kannst diesen Flug nicht mehr sehen"
+  where it shows the flight or waits for the end of a write to it, and waits for none any more. A 404 reads like the answer that no flight runs, whether the flight, its
   route or its mission is gone (REQ-TRADE-137). While the route tool is switched off, and after a 5xx, the
   page keeps what it knows. A write the server refused keeps the server's reason, and the refusal of a write to
   a flight that is over holds whatever the read after it says.
@@ -3765,7 +3772,7 @@ label is in both message bundles. Phone means up to 768 px.
   *`flight-start.test.mjs`.*
 - [x] A flight another device started is not taken for the start that is open.
   *`flight-start.test.mjs`, `mission-flight.test.mjs`, `flight-random.test.mjs`.*
-- [x] A lost optimisation is told as a changed route, not as the member's own change.
+- [x] A lost edit that asks for no other stops is told as a changed route, not as the member's own change.
   *`flight-store.test.mjs`.*
 - [x] A step without an answer is over once the convoy moved on and came back.
   *`flight-store.test.mjs`, `flight-random.test.mjs`.*
@@ -3776,6 +3783,11 @@ label is in both message bundles. Phone means up to 768 px.
   *`flight-store.test.mjs`, `flight-outage.test.mjs`.*
 - [x] An edit whose closing read fails stays open and is told as the member's own once the flight shows it.
   *`flight-outage.test.mjs`.*
+- [x] While nobody answers, the page asks again in growing pauses and not while it is hidden; a flight that
+  runs after an unreadable end shows by itself, and one that shows already is not dropped.
+  *`flight-store.test.mjs`, `flight-random.test.mjs`.*
+- [x] Every toast about a write or the flight is true and comes once.
+  *`mission-flight.test.mjs`, `flight-random.test.mjs`, `mission-random.test.mjs`.*
 - [x] The next flight shows no notice, banner, new plan or chosen ship of the one before.
   *`flight-outage.test.mjs`, `flight-start.test.mjs`, `flight-seen.test.mjs`.*
 - [x] In random sequences of writes over a net that loses them and delays them by up to five minutes,
@@ -3913,13 +3925,14 @@ a reconnect; it hears the member's room while a flight runs.
   watching a running flight and flying an own copy stay.
 - Every rule for the writes to a personal flight holds for a mission flight (REQ-TRADE-144, REQ-TRADE-156):
   the page follows the flight while its view or its plan is open and while a write to it may still count.
-  With the view closed the plan and the crew card say what became of that write.
+  With the view closed the plan says what became of that write, with the plan closed the crew card or, for
+  a member without one, the tile of the route.
 - The texts of a mission flight speak of the fleet, never of the member's own flight, hangar or "Meine
   Flüge". Abandoning it says that it ends for the whole fleet and that the entry stays with the mission
   route (REQ-TRADE-152).
 - A signal of the flight reads the flights that show or are waited for, also while the list of the routes
-  cannot be read. As it does not tell a start or an end from a tick, it has the list read as well, at most
-  once in 30 seconds.
+  cannot be read, and leaves that list alone. The list shows only the start and the end of a flight, which
+  the server announces to it (REQ-TRADE-185), so every open page shows them at once.
 - An ended mission flight: "Letzter Einsatzflug: <outcome> <date> · verdient n von geplant m aUEC"
   with "Details" (stop, side, commodity, planned and actual quantity, actual price).
 
@@ -3932,6 +3945,8 @@ a reconnect; it hears the member's room while a flight runs.
 - [x] The running mission flight opens on the starmap from its card and its flight view.
   *`mission-flight.test.mjs`, `mission-flight-on-map.test.mjs`.*
 - [x] A start nobody confirmed opens no flight that ended before it. *`mission-flight.test.mjs`.*
+- [x] A start and an end by others show at once on every open page, and a tick reads no list.
+  *`mission-flight.test.mjs`, `MissionFlightAuditTest`, `TradeRouteLiveSyncTest`.*
 - [x] A write without an answer is told with the view and the plan closed, and a flight the member may no
   longer see closes. *`mission-flight.test.mjs`, `mission-random.test.mjs`.*
 - [x] A mission flight shows no text that speaks of the member's own flight. *`mission-flight.test.mjs`.*
@@ -4419,6 +4434,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - `routes`: a mission's routes, their order and fleets (REQ-TRADE-112); `flight`: its mission
   flights (REQ-TRADE-144). Authorized as the room is.
+- The start and the end of a mission flight announce both sections to the mission's room, as the list of the
+  routes shows whether a route is flown. Every other change of a flight announces `flight` alone.
 - A change of `routes` also reaches `operation:{id}` with its section `missions` when the mission
   belongs to an operation, so the operation's list follows (REQ-TRADE-104).
 
@@ -4426,7 +4443,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [x] A reorder by one manager reorders the open "Routen" tab of every viewer in place.
 
-**Enforced by:** `TradeRouteLiveSyncTest`, `:frontend:testMissionRoutesPageJs`
+**Enforced by:** `TradeRouteLiveSyncTest`, `MissionFlightAuditTest`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-186 — `traderoutes-data` announces a new data version
 

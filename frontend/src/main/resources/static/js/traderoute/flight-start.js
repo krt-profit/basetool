@@ -20,7 +20,7 @@
 /** "Losfliegen": starts a flight on the shown route (REQ-TRADE-134, REQ-TRADE-135). */
 
 import { showKrtConfirm } from '/js/kernel/toast.js';
-import { flightKey } from '/js/traderoute/flight-text.js';
+import { flightKey, hiddenText } from '/js/traderoute/flight-text.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -76,7 +76,7 @@ export function sayNotStarted(store, outcome, tell, whose = {}) {
     const stop = store.listen(() => {
         if (!store.awaits(start)) stop();
         if (store.hidden) {
-            if (lastStarts.get(store) === outcome) tell(routeText('flight.not.hidden'));
+            if (lastStarts.get(store) === outcome) tell(hiddenText());
             return;
         }
         const now = standing(store, start);
@@ -109,7 +109,7 @@ function standing({ flight }, { state, aim }) {
  * @returns {string} the reason of the server, or what the page knows itself
  */
 function notStarted({ reason, message }, whose) {
-    if (reason === 'hidden') return routeText('flight.not.hidden');
+    if (reason === 'hidden') return hiddenText();
     const isOwn = OWN_WORDS.includes(reason ?? '');
     return isOwn
         ? routeText(flightKey(whose, `flight.start.${reason}`))

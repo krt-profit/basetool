@@ -328,13 +328,16 @@ export class FlightEditor {
     /**
      * Says why an edit was not applied, or that its flight is over.
      *
-     * @param {FlightEdit} edit the edit
+     * @param {RunningEdit} edit the edit
      * @param {() => void} say says why
      * @returns {false} as it was not applied
      */
     deny(edit, say) {
         if (this.store.flight?.id === edit.before.id) say();
-        else this.ports.settled({ ok: false, reason: 'ended' });
+        else {
+            const isTold = this.store.toldEnd(edit.sent);
+            this.ports.settled({ ok: false, reason: 'ended', isTold });
+        }
         return false;
     }
 
@@ -342,7 +345,7 @@ export class FlightEditor {
      * Keeps an edit that met a changed flight, so the member can run it again or drop it. Without the view
      * of the flight it only says so.
      *
-     * @param {FlightEdit} edit the edit
+     * @param {RunningEdit} edit the edit
      * @returns {false} as it was not applied
      */
     keep(edit) {

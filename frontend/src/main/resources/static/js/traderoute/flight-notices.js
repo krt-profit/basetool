@@ -23,6 +23,7 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { wordText } from '/js/traderoute/flight-text.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { FlightStore } from '/js/traderoute/flight-store.js' */
@@ -74,9 +75,9 @@ export class FlightNotices {
      * @returns {KrtHtml[]} each with a button that takes it away
      */
     render() {
-        const { word } = this.store;
+        const unsure = wordText(this.store);
         const all = [...this.all];
-        if (word) all.unshift(['write', routeText(`flight.not.${word}`)]);
+        if (unsure) all.unshift(['write', unsure]);
         return all.map(
             ([about, text]) =>
                 krtHtml`<div class="alert alert-warning route-status"><span>${text}</span><button type="button" class="btn btn-ghost" data-flight-act="noted" data-flight-about="${about}">${routeText(

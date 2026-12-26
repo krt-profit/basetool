@@ -58,8 +58,10 @@ export class MissionRouteList {
      * @param {MissionRoute[]} routes the routes
      * @param {boolean} manageable whether the member may move them
      * @param {{ routeId: string, box: HTMLElement } | null} opened the opened route with its plan
+     * @param {(routeId: string) => KrtHtml | null} noticeOf renders what the page has to say about the flight of
+     *     a route whose plan is closed
      */
-    draw(routes, manageable, opened) {
+    draw(routes, manageable, opened, noticeOf) {
         const held = /** @type {HTMLButtonElement | null} */ (document.activeElement);
         const used = this.element.contains(held) ? held : null;
         const { tiles } = this;
@@ -70,8 +72,9 @@ export class MissionRouteList {
             const tile = /** @type {HTMLElement} */ (this.tiles.get(id));
             const open = id === opened?.routeId;
             const { missionId } = this;
-            const count = routes.length;
-            patchHtml(tile, routeTile(route, { index, count, manageable, open, missionId }));
+            const notice = open ? null : noticeOf(id);
+            const shown = { index, count: routes.length, manageable, open, missionId, notice };
+            patchHtml(tile, routeTile(route, shown));
             const place = tile.querySelector('[data-mission-plan]');
             if (open && !place?.contains(opened.box)) place?.append(opened.box);
         }

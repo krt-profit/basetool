@@ -710,3 +710,46 @@ test('going back to where no route was closes the flight view with the route', a
     await page.signal();
     assert.equal(page.said().match(/flight\.not\.hidden/g)?.length, 1);
 });
+
+test('a refusal that arrives after the route was closed says nothing', async () => {
+    const page = await openMission();
+    const { backend } = page;
+    const serve = backend.serve.bind(backend);
+    let answer;
+    backend.serve = (...asked) =>
+        new Promise((resolve) => {
+            answer = () => resolve(serve(...asked));
+        });
+    await page.signal();
+    await page.click(BODY, { mapRouteClose: '' });
+    backend.refusal = HIDDEN;
+    answer();
+    await settle();
+    assert.deepEqual(page.toasts(), []);
+});
+
+test('a refusal is told after the route was closed while a step has no answer', async () => {
+    const page = await openMission();
+    loseAnswers(page);
+    page.backend.fails = true;
+    await page.press('on');
+    await page.click(BODY, { mapRouteClose: '' });
+    page.backend.fails = false;
+    page.backend.refusal = HIDDEN;
+    await page.pass(5);
+    assert.equal(page.toasts().length, 1);
+    assert.match(page.toasts()[0], /^flight\.not\.hidden/);
+});
+
+test('the map asks again by itself while a step has no answer', async () => {
+    const page = await openMission();
+    loseAnswers(page);
+    page.backend.fails = true;
+    await page.press('on');
+    assert.equal(notice(page), 'flight.not.unknown');
+    page.backend.fails = false;
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.pass(5);
+    assert.match(page.list(), /data-map-flight-step="1"/);
+    assert.equal(notice(page), null);
+});

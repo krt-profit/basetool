@@ -82,6 +82,7 @@ export const flightAt = (home) => new FlightStore({
     attempt: { meet: () => false },
     fetch: window.flightFetch,
     online: () => window.connected,
+    visible: () => document.visibilityState !== 'hidden',
     now: () => window.now(),
     ...timers,
 });

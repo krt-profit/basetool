@@ -41,7 +41,6 @@ import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes, MISSION_SECTIONS } from '/js/traderoute/route-live.js';
 import { readRouteChoices } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { spaced } from '/js/traderoute/spaced-runs.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
@@ -49,14 +48,11 @@ import { spaced } from '/js/traderoute/spaced-runs.js';
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 /** @typedef {ApiDto<'TradeRoute'>} Plan */
 
-/** The section of the mission's room that announces every write to a flight. */
-const FLIGHT_SECTION = 'flight';
-
 /**
- * How long the list of the routes rests after a signal of a flight had it read, in milliseconds. Such a signal
- * does not tell a start or an end, which the list shows, from a tick, which it does not.
+ * The section of the mission's room that announces every write to a flight. The list of the routes shows only its start and its
+ * end, which `routes` announces as well.
  */
-const LIST_REST = 30_000;
+const FLIGHT_SECTION = 'flight';
 
 /** The crew board, whose redraw follows a change of its units on this page. */
 const CREW_BOARD = 'crew-board-results';
@@ -128,11 +124,6 @@ class MissionRoutesTab {
         if (await this.readRoutes()) await this.readFlights();
     }
 
-    /** Reads the mission's routes and those flights that started or ended by what they say. */
-    async refreshRoutes() {
-        if (await this.readRoutes()) await this.readFlights(({ isOutdated }) => isOutdated);
-    }
-
     /**
      * Reads the mission's routes and draws them in place.
      *
@@ -155,16 +146,12 @@ class MissionRoutesTab {
         return true;
     }
 
-    /**
-     * Reads the flights that show or whose writes the page waits for.
-     *
-     * @param {(flight: MissionFlight) => boolean} [which] which of them
-     */
-    async readFlights(which = () => true) {
+    /** Reads the flights that show or whose writes the page waits for. */
+    async readFlights() {
         const showing = [...this.flights.values()].filter(
             ({ follows, routeId }) => follows || routeId === this.panel?.routeId,
         );
-        await Promise.all(showing.filter(which).map((flight) => flight.read()));
+        await Promise.all(showing.map((flight) => flight.read()));
     }
 
     /**
@@ -227,7 +214,13 @@ class MissionRoutesTab {
             button.hidden = !manageable;
             /** @type {HTMLButtonElement} */ (button).disabled = routes.length >= limit;
         }
-        this.list.draw(routes, manageable, this.panel);
+        const carded = new Set(this.crewedRoutes());
+        this.list.draw(
+            routes,
+            manageable,
+            this.panel,
+            (id) => this.flights.get(id)?.noticeAt(undefined, !carded.has(id)) ?? null,
+        );
         this.renderCrew();
     }
 
@@ -239,11 +232,16 @@ class MissionRoutesTab {
         );
     }
 
+    /** @returns {string[]} the routes the member's own units fly, which their cards name */
+    crewedRoutes() {
+        return ownChains(this.routes).flatMap(({ links = [] }) =>
+            links.map(({ routeId = '' }) => routeId),
+        );
+    }
+
     /** Reads the plans the member's own units fly and draws their cards with them. */
     async readPlans() {
-        const flown = new Set(
-            ownChains(this.routes).flatMap(({ links = [] }) => links.map(({ routeId }) => routeId)),
-        );
+        const flown = new Set(this.crewedRoutes());
         const outdated = (this.routes.routes ?? []).filter(
             ({ id = '', contentVersion }) =>
                 flown.has(id) && this.planVersions.get(id) !== contentVersion,
@@ -427,15 +425,11 @@ class MissionRoutesTab {
             .getElementById('mission-routes-search')
             ?.addEventListener('click', () => void this.searchFleet());
         const refresh = () => void this.refresh();
-        const refreshSeldom = spaced(() => void this.refreshRoutes(), LIST_REST);
         document.addEventListener('krt:mission-changed', (event) => {
             const { sections } = /** @type {CustomEvent<{ sections: string[] }>} */ (event).detail;
             const heard = sections.filter((section) => MISSION_SECTIONS.includes(section));
             if (heard.some((section) => section !== FLIGHT_SECTION)) refresh();
-            else if (heard.length > 0) {
-                void this.readFlights();
-                refreshSeldom();
-            }
+            else if (heard.length > 0) void this.readFlights();
         });
         readOnReturn(() => void this.readFlights());
         document.addEventListener('krt:mission-resync', refresh);

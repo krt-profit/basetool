@@ -125,6 +125,15 @@ const stopsText = (stops, ahead) =>
         .join();
 
 /**
+ * Whether the route of a flight has given stops, fixed or not as given.
+ *
+ * @param {Flight} flight the flight
+ * @param {EditStop[]} stops the stops
+ * @returns {boolean} true where all of them are the same
+ */
+const hasStops = ({ route = {} }, stops) => stopsText(editStops(route), 0) === stopsText(stops, 0);
+
+/**
  * Describes a start.
  *
  * @param {string | null} replacesFlightId the flight that ends for it, null for none
@@ -242,8 +251,8 @@ export const endAim = (seen) => ({
  *
  * @param {Flight} seen the flight as the member saw it
  * @param {EditStop[] | null} stops the stops it asks for, null where the server chooses them
- * @returns {Aim} the route changed and has these stops and marks. Without stops of its own every change of
- *     the route looks like the edit
+ * @returns {Aim} the route changed and has these stops and marks. Every change that leaves the stops looks
+ *     like an edit that asks for no other ones
  */
 export const editAim = (seen, stops) => ({
     ...aimAt(seen, routeOf, (flight) => {
@@ -258,5 +267,5 @@ export const editAim = (seen, stops) => ({
             marksText(route.marks) === marksText(kept)
         );
     }),
-    vague: () => (stops === null ? 'route' : null),
+    vague: () => (stops === null || hasStops(seen, stops) ? 'route' : null),
 });

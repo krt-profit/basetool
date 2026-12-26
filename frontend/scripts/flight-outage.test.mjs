@@ -638,6 +638,23 @@ test('an edit refused as its flight is over is no matter of the next flight', as
     assert.match(page.toasts().at(-1), /^flight\.not\.ended/);
 });
 
+test('a lost tick and an edit whose flight ended meanwhile are told once', async () => {
+    const page = await opened(undefined, {
+        [REPLAN]: () => {
+            page.held.state = null;
+            return { status: 409 };
+        },
+    });
+    page.net.out = OUTAGES['no connection'];
+    await page.tick();
+    page.net.out = null;
+    await page.press('[data-flight-act="adjust"]');
+    await page.press('[data-route-edit="remove"]');
+    await page.settle();
+    const ends = page.toasts().filter((text) => text.startsWith('flight.not.ended'));
+    assert.equal(ends.length, 1);
+});
+
 test('a lost tick the flight does not show is not said to be unsaved', async () => {
     const page = await opened(undefined, {
         [TICK]: () => {

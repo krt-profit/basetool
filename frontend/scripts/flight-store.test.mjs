@@ -96,6 +96,7 @@ async function opened(state, online = () => true, held = new Map()) {
     const backend = server();
     const timers = new Map();
     const clock = { now: 0 };
+    const tab = { visible: true };
     const store = new FlightStore({
         home: FLIGHT,
         fetch: backend.fetch,
@@ -106,6 +107,7 @@ async function opened(state, online = () => true, held = new Map()) {
             return handle;
         },
         cancel: (handle) => timers.delete(handle),
+        visible: () => tab.visible,
         now: () => clock.now,
         attempt: attemptIn(held),
     });
@@ -123,7 +125,14 @@ async function opened(state, online = () => true, held = new Map()) {
     await backend.answer(state ? 200 : 204, state);
     await read;
     backend.sent.length = 0;
-    return { store, backend, heard, timers, clock, giveUp };
+    const wait = async (delay) => {
+        const [[handle, { run }] = []] = [...timers].filter(([, timer]) => timer.delay === delay);
+        assert.ok(handle, `nothing waits for ${delay} ms`);
+        timers.delete(handle);
+        run();
+        await settle();
+    };
+    return { store, backend, heard, timers, clock, tab, giveUp, wait };
 }
 
 test('a member who flies nothing holds no flight, a read without an answer says nothing', async () => {
@@ -666,7 +675,12 @@ test('a write is about the flight the member saw, whatever the page holds by now
         const write = send(store);
         await backend.answer(404, { detail: 'gone' });
         await backend.answer(200, other);
-        assert.deepEqual(await write, { ok: false, reason: 'ended', message: 'gone' });
+        assert.deepEqual(await write, {
+            ok: false,
+            reason: 'ended',
+            message: 'gone',
+            isTold: false,
+        });
         const [method, path] = call.split(' ');
         assert.deepEqual(backend.sent[0], { call: `${method} ${FLIGHT}${path}`, payload });
         assert.equal(store.flight.id, 'flight-2');
@@ -712,7 +726,7 @@ test('a write to a flight that ended elsewhere says so', async () => {
     const write = store.walk(store.flight, 'undo');
     await backend.answer(404, { detail: 'gone' });
     await backend.answer(204);
-    assert.deepEqual(await write, { ok: false, reason: 'ended', message: 'gone' });
+    assert.deepEqual(await write, { ok: false, reason: 'ended', message: 'gone', isTold: false });
 });
 
 test('a listener that left hears nothing more', async () => {
@@ -846,13 +860,15 @@ test('a storage that refuses keeps the attempt on the page', async () => {
     assert.equal(attempt.meet(null), false);
 });
 
-test('a lost optimisation tells of a changed route, not of the own one', async () => {
+test('a lost edit that asks for no other stops tells of a changed route, not of the own one', async () => {
     const before = flight(['a', 'b', 'c']);
-    const { store, heard } = await opened(before);
-    store.conclude(store.follow(editAim(before, null)), before);
-    store.take(later(before, { routeCounter: 1 }), true);
-    const { late, vague, foreign } = heard.at(-1);
-    assert.deepEqual([late, vague, foreign], [false, 'route', false]);
+    for (const stops of [null, editStops(before.route)]) {
+        const { store, heard } = await opened(before);
+        store.conclude(store.follow(editAim(before, stops)), before);
+        store.take(later(before, { routeCounter: 1 }), true);
+        const { late, vague, foreign } = heard.at(-1);
+        assert.deepEqual([late, vague, foreign], [false, 'route', false]);
+    }
 });
 
 test('of two writes to one address the page speaks about the later one, and both may count', async () => {
@@ -1051,4 +1067,200 @@ test('the answer that a flight is over holds although nobody can read it', async
         assert.equal((await tick).reason, reason, code);
         assert.equal(store.flight === null, reason === 'ended');
     }
+});
+
+/** The answer to a write to a flight that is over. */
+const OVER = { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' };
+
+/** The pauses between two reads nobody answers, in milliseconds. */
+const PAUSES = [5_000, 10_000, 20_000, 40_000, 60_000, 60_000];
+
+/** What a start needs beside the flight it replaces. */
+const ROUTE = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
+
+test('a late refusal about the flight before leaves the one that runs alone', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, timers } = await opened(before);
+    const start = store.start(ROUTE, before.id);
+    const step = store.move(before, 1);
+    const next = flight(['a', 'b'], {
+        id: 'next',
+        startId: 'attempt-1',
+        startedFrom: { jobId: 'job', routeIndex: 0 },
+    });
+    await backend.answer(201, next);
+    assert.equal((await start).ok, true);
+    await backend.answer(404, OVER);
+    await backend.answer(503);
+    assert.equal((await step).reason, 'ended');
+    assert.equal(store.flight?.id, 'next');
+    assert.equal(timers.size, 0);
+});
+
+test('after a flight that is over the page finds the one another device started by itself', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard, wait, timers } = await opened(before);
+    const step = store.move(before, 1);
+    await backend.answer(404, OVER);
+    await backend.answer(503);
+    assert.equal((await step).reason, 'ended');
+    assert.equal(store.flight, null);
+
+    await wait(PAUSES[0]);
+    await backend.answer(503);
+    await wait(PAUSES[1]);
+    await backend.answer(200, flight(['a', 'b'], { id: 'next' }));
+    assert.equal(store.flight.id, 'next');
+    assert.equal(heard.at(-1).foreign, true);
+    assert.equal(timers.size, 0, 'and rests then');
+});
+
+test('a write without an end is asked for again in growing pauses until somebody answers', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard, clock, wait, timers } = await opened(before);
+    const step = store.move(before, 1);
+    await settle();
+    clock.now = 500;
+    await backend.answer(503);
+    await backend.answer(503);
+    assert.equal((await step).reason, 'unknown');
+    for (const pause of PAUSES) {
+        await wait(pause);
+        await backend.answer(503);
+        assert.equal(store.word, 'unknown');
+    }
+    await wait(PAUSES.at(-1));
+    await backend.answer(200, later(before, { step: 1 }));
+    assert.equal(heard.at(-1).late, true);
+    assert.equal(store.waits, false);
+    assert.ok([...timers.values()].every(({ delay }) => !PAUSES.includes(delay)));
+
+    void store.move(store.flight, 1);
+    await backend.answer(503);
+    await backend.answer(503);
+    await wait(PAUSES[0]);
+    assert.equal(backend.waiting(), 1, 'the next one begins anew');
+});
+
+test('a page that waits for nothing does not repeat a read that failed', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, timers } = await opened(before);
+    void store.read();
+    await backend.answer(503);
+    assert.equal(timers.size, 0);
+
+    void store.move(before, 1);
+    await backend.answer(404, OVER);
+    await backend.answer(503);
+    assert.deepEqual(
+        [...timers.values()].map(({ delay }) => delay),
+        PAUSES.slice(0, 1),
+    );
+    void store.read();
+    await backend.answer(200, flight(['a', 'b'], { id: 'next' }));
+    assert.equal(timers.size, 0, 'somebody answered before the pause was over');
+    void store.read();
+    await backend.answer(503);
+    assert.equal(timers.size, 0, 'and the page knows what runs');
+});
+
+test('a write confirmed after its time is read again until somebody shows it', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard, clock, giveUp, wait } = await opened(before);
+    const step = store.move(before, 1);
+    await giveUp();
+    const [hung, read] = [backend.take(), backend.take()];
+    read.resolve({ status: 200, body: before });
+    await step;
+    clock.now = OPEN_FOR;
+    store.take(before, true);
+    assert.equal(store.word, 'missed');
+
+    const moved = later(before, { step: 1 });
+    hung.resolve({ status: 200, body: moved });
+    await backend.answer(503);
+    await wait(PAUSES[0]);
+    await backend.answer(200, moved);
+    assert.deepEqual([heard.at(-1).late, store.word], [true, null]);
+});
+
+test('a write after the end of its flight knows whether the page told that end', async () => {
+    const before = flight(['a', 'b']);
+    for (const [isEnded, isTold] of [
+        [false, true],
+        [true, false],
+    ]) {
+        const { store, backend } = await opened(before);
+        if (isEnded) {
+            void store.end(before, 'abandon');
+            await backend.answer(503);
+            await backend.answer(503);
+        }
+        void store.move(before, 1);
+        await backend.answer(503);
+        await backend.answer(503);
+        const tick = store.tick(before, before.loadingJobs[0], TICK);
+        await backend.answer(404, OVER);
+        await backend.answer(204);
+        assert.deepEqual(await tick, { ok: false, reason: 'ended', message: 'over', isTold });
+    }
+});
+
+test('a page nobody looks at asks for nothing again', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, clock, tab, wait, timers } = await opened(before);
+    void store.move(before, 1);
+    await settle();
+    clock.now = 500;
+    await backend.answer(503);
+    await backend.answer(503);
+    await wait(PAUSES[0]);
+    await backend.answer(503);
+    tab.visible = false;
+    await wait(PAUSES[1]);
+    assert.equal(backend.waiting(), 0);
+    assert.ok([...timers.values()].every(({ delay }) => !PAUSES.includes(delay)));
+
+    tab.visible = true;
+    void store.read();
+    await backend.answer(503);
+    await wait(PAUSES[0]);
+    assert.equal(backend.waiting(), 1, 'the return begins anew');
+});
+
+test('a start whose flight is over takes its word along although nobody can read', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const told = [];
+    store.listen(() => told.push(store.word));
+    const start = store.start(ROUTE, before.id);
+    await backend.answer(503);
+    await backend.answer(503);
+    assert.equal((await start).reason, 'unknown');
+    assert.equal(told.at(-1), 'unknown');
+    const again = store.start(ROUTE, before.id);
+    await backend.answer(409, { code: 'TRADE_ROUTE_FLIGHT_START_USED' });
+    await backend.answer(503);
+    assert.equal((await again).reason, 'used');
+    assert.deepEqual([store.word, told.at(-1)], [null, null]);
+});
+
+test('a start refused for want of a flight says nothing about the one that shows', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const start = store.startShared();
+    await backend.answer(404, OVER);
+    await backend.answer(503);
+    assert.deepEqual(await start, { ok: false, reason: 'refused', message: 'over' });
+    assert.deepEqual([store.flight?.id, store.waits], [before.id, false]);
+});
+
+test('a change that shows once the member may see the flight again is not told as another device', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard } = await opened(before);
+    store.read();
+    await backend.answer(403);
+    store.read();
+    await backend.answer(200, before);
+    assert.deepEqual([store.flight?.id, heard.at(-1).foreign], [before.id, false]);
 });

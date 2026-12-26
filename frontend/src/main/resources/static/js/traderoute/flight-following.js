@@ -24,15 +24,16 @@
 
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { deviceName } from '/js/traderoute/flight-device.js';
-import { flightKey } from '/js/traderoute/flight-text.js';
+import { flightKey, hiddenText } from '/js/traderoute/flight-text.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { FlightStore } from '/js/traderoute/flight-store.js' */
 
 /**
  * Says what the flight tells: that a write of this page counts after all, that the flight is as one wants it,
- * whoever did that, that a write did not make it before its flight was over, that the member may no longer see
- * the flight, and what others changed.
+ * whoever did that, and that a write did not make it before its flight was over. Where the page shows the
+ * flight it also says what others changed and that the member may no longer see it, which it says everywhere
+ * while a write waits for its end.
  *
  * @param {FlightStore} store holds the flight
  * @param {{ mission?: unknown }} whose tells whether it is the flight of a mission
@@ -40,19 +41,18 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @returns {() => void} stops saying it
  */
 export function sayChanges(store, whose, shows = () => true) {
-    return store.listen((flight, { foreign, late, vague, gone }) => {
+    return store.listen((flight, { foreign, late, vague, gone, waited }) => {
         if (late) showFrontendSuccessToast(routeText('flight.late'));
         if (vague) showFrontendSuccessToast(routeText(`flight.vague.${vague}`));
         if (gone && !late) {
             showFrontendErrorToast(routeText('flight.not.ended'));
             return;
         }
-        if (!foreign) return;
+        if (!foreign || !(waited || shows())) return;
         if (store.hidden) {
-            showFrontendErrorToast(routeText('flight.not.hidden'));
+            showFrontendErrorToast(hiddenText());
             return;
         }
-        if (!shows()) return;
         const text = flight
             ? routeText(flightKey(whose, 'flight.foreign'), deviceName(flight))
             : routeText(flightKey(whose, 'flight.over'));

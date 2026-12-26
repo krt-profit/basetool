@@ -27,18 +27,25 @@ import test from 'node:test';
 import { clock, dice, net, SECOND, Server } from './flight-model.mjs';
 import { load } from './route-harness.mjs';
 
-const { FlightStore, FlightEditor, StartAttempt, ...intents } = load(
-    ['flight-editor', 'flight-store', 'flight-intents', 'start-attempt'],
+/** Notes the toasts of the page in the order they come. */
+const TOASTS = ['Error', 'Success']
+    .map((kind) => `function showFrontend${kind}Toast(text) { globalThis.toasts.push(text); }`)
+    .join('\n');
+
+const { FlightStore, FlightEditor, StartAttempt, sayChanges, ...intents } = load(
+    ['flight-editor', 'flight-following', 'flight-store', 'flight-intents', 'start-attempt'],
     [
         'FlightStore',
         'FlightEditor',
         'StartAttempt',
+        'sayChanges',
         'inserting',
         'moving',
         'pinning',
         'removing',
         'replanning',
     ],
+    { '/js/kernel/toast.js': TOASTS },
 );
 
 const SEQUENCES = 2_500;
@@ -184,7 +191,19 @@ function open(seed) {
     const server = new Server();
     /** The writes to the flight in the order the store sends them, and the edit whose job starts. */
     const line = [];
-    const page = { luck, time, server, line, alone: luck.chance(0.5), asked: [], faults: [] };
+    const page = {
+        luck,
+        time,
+        server,
+        line,
+        alone: luck.chance(0.5),
+        asked: [],
+        faults: [],
+        /** When others changed the flight, as it names its last write. */
+        others: new Set(),
+        /** Whether the page has to find a flight that runs although it was told that another one is over. */
+        hasToFind: false,
+    };
     const { fetch, state } = net({
         luck,
         time,
@@ -195,6 +214,10 @@ function open(seed) {
             Object.assign(mine, { applied: true, was: now });
         },
         changed: () => page.signal(),
+        told: (status, body) => {
+            if (body?.code === 'TRADE_ROUTE_NO_FLIGHT') page.hasToFind = server.flight !== null;
+            else if (status === 200) page.hasToFind = false;
+        },
     });
     page.net = state;
     page.signal = () => {
@@ -213,6 +236,7 @@ function open(seed) {
         later,
         cancel,
         online: () => true,
+        visible: () => true,
         now: () => time.now,
         attempt: new StartAttempt(
             '',
@@ -234,20 +258,81 @@ function open(seed) {
             failed: () => {},
         },
     );
+    page.said = globalThis.toasts = [];
+    sayChanges(page.store, {});
     page.store.listen((_flight, { foreign }) => {
-        if (foreign && page.alone) page.faults.push('an own change is told as a foreign one');
+        checkToasts(page, page.said.splice(0));
+        checkDrop(page);
         if (!foreign && page.expected && page.store.flight?.lastWriteAt === page.expected) {
             page.faults.push('the change of another device is told as none');
         }
         if (page.store.flight?.lastWriteAt === page.expected) page.expected = null;
         page.asked.forEach((act) => hear(page, act));
+        const { flight, hidden } = page.store;
+        page.seen = { flight, hidden };
     });
+    page.seen = { flight: null, hidden: false };
     return page;
+}
+
+/**
+ * Checks that the page only drops a flight that is over or hidden. The writes to a hidden one are forgotten, so
+ * nothing the page says later is about them.
+ */
+function checkDrop({ store, server, asked, seen, faults }) {
+    const { flight, hidden } = store;
+    if (hidden) asked.forEach((act) => Object.assign(act, { forgotten: true, heard: true }));
+    else if (flight === null && seen.flight && server.runs(seen.flight.id)) {
+        faults.push('a flight that runs is dropped');
+    }
+}
+
+/** Whether the flight shows a write or the flight of its start. */
+const isArrived = ({ write, name, like }, { flight }) =>
+    write?.state === 'arrived' || (name === 'start' && like(flight));
+
+/** Whether the change of others would look like a write of which the server told nothing. */
+const isVague = ({ write }, { flight }) => !write?.told && Boolean(write?.aim.vague?.(flight));
+
+/** The writes a toast can be about, by its text. */
+const MEANT = {
+    'flight.late': (act, { store }) => isArrived(act, store) && !isVague(act, store),
+    'flight.vague.route': (act, { store }) => isArrived(act, store) && isVague(act, store),
+    'flight.not.ended': ({ write, name, on }, { server }) =>
+        write?.state === 'lost' && name !== 'start' && !server.runs(on),
+};
+
+/** Checks that every toast of one state of the flight is true and that no write gets a second one. */
+function checkToasts(page, toasts) {
+    const { store, server, asked, seen, others, alone, faults } = page;
+    for (const toast of toasts) {
+        const text = toast.replace(/<.*/, '');
+        if (text in MEANT) {
+            const meant = asked.filter((act) => !act.isTold && MEANT[text](act, page));
+            if (meant.length === 0) faults.push(`"${text}" is about no write or told twice`);
+            meant.forEach((act) => Object.assign(act, { isTold: true }));
+        } else if (text === 'flight.foreign') {
+            const isNew = (at) =>
+                at > (seen.flight?.lastWriteAt ?? '') && at <= store.flight.lastWriteAt;
+            const isOwn = asked.some(
+                ({ forgotten, was }) => forgotten && was && isNew(was.lastWriteAt),
+            );
+            if (alone && !isOwn) faults.push('an own change is told as a foreign one');
+            if (![...others].some(isNew) && !isOwn) faults.push('nobody else changed the flight');
+        } else if (text === 'flight.over') {
+            if (server.runs(seen.flight?.id ?? null))
+                faults.push('a flight that runs is told as over');
+        } else if (text === 'flight.not.hidden') {
+            if (!store.hidden || seen.hidden)
+                faults.push('a flight is not hidden or told so twice');
+        } else faults.push(`nobody knows "${text}"`);
+    }
 }
 
 /** Takes a state of the flight and checks what the page says about a write once it knows its end. */
 function hear(page, act) {
     const { store, faults } = page;
+    if (act.forgotten) return;
     act.liked ||= act.like(store.flight);
     const { heard, write, name, applied, was, still } = act;
     if (write?.state === 'missed' && store.awaits(write) && applied && still(store.flight, was)) {
@@ -298,16 +383,17 @@ function act(page) {
     void mine.send().then(({ ok, reason, write }) => {
         mine.write ??= write;
         mine.ended = true;
+        if (mine.forgotten) return;
         if (ok) counts(page, mine);
-        else if (reason === 'changed' || reason === 'ended') deny(page, mine);
+        else if (['changed', 'ended', 'refused'].includes(reason)) deny(page, mine);
     });
     if (mine.isEdit) mine.write = editor.pending?.sent;
 }
 
 /** Checks that a write whose answer got lost ends with a word, unless a later one took its place. */
 function checkEnds({ store, asked, faults }) {
-    asked.forEach(({ name, on, write }, index) => {
-        if (write?.state !== 'unknown' || store.awaits(write)) return;
+    asked.forEach(({ name, on, write, forgotten }, index) => {
+        if (forgotten || write?.state !== 'unknown' || store.awaits(write)) return;
         const isOver = name !== 'start' && on !== store.flight?.id;
         const isReplaced = asked.slice(index + 1).some((other) => other.name === name);
         if (!isOver && !isReplaced) faults.push(`${name} stays unclear without a word`);
@@ -339,8 +425,19 @@ function interfere(page) {
     ]);
     if (luck.chance(0.1)) start();
     else if (flight) change();
-    if (isQuiet && server.flight !== flight) page.expected = server.flight.lastWriteAt;
+    if (server.flight !== flight) page.others.add(server.flight.lastWriteAt);
+    const isShown = server.access === 'open' && !store.hidden;
+    if (isQuiet && isShown && server.flight !== flight) {
+        page.expected = server.flight.lastWriteAt;
+    }
     signal();
+}
+
+/** Takes the flight or the whole tool from the member for a while, or gives it back. */
+function bar({ luck, server }) {
+    if (server.access !== 'open') {
+        if (luck.chance(0.5)) server.access = 'open';
+    } else if (luck.chance(0.1)) server.access = luck.oneOf(['hidden', 'off']);
 }
 
 /** Runs one sequence. */
@@ -351,7 +448,9 @@ async function run(seed) {
     void store.read();
     await time.pass(5 * SECOND);
     page.net.good = false;
+    const isBarred = luck.chance(0.3);
     for (let count = 0; count < ACTIONS; count += 1) {
+        if (isBarred) bar(page);
         act(page);
         if (!alone && luck.chance(0.3)) interfere(page);
         await time.pass(luck.upTo(PAUSE));
@@ -359,11 +458,14 @@ async function run(seed) {
         checkEnds(page);
     }
     page.net.good = true;
+    server.access = 'open';
     await time.pass(REST);
+    assert.equal(store.unsure, false, 'something stays unclear');
+    if (page.hasToFind)
+        assert.ok(store.flight || store.hidden, 'the page finds no flight that runs');
     void store.read();
     await time.pass(5 * SECOND);
     assert.deepEqual(store.flight, server.flight);
-    assert.equal(store.unsure, false, 'something stays unclear');
     assert.equal(editor.busy, false, 'an edit never ends');
     assert.ok(
         asked.every(({ ended }) => ended),

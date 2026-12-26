@@ -23,6 +23,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { outcomeText } from '/js/traderoute/flight-outcome.js';
 import { FlightPace } from '/js/traderoute/flight-pace.js';
+import { hiddenText, wordText } from '/js/traderoute/flight-text.js';
 import { flightSteps, PUT_AWAY, stepNotice, stepsOf } from '/js/traderoute/map-flight-steps.js';
 import { isRouteAddress, routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { lostText, RETRY_ROUTE } from '/js/traderoute/map-route-stored.js';
@@ -110,7 +111,7 @@ export class FlightOnMap {
             if (ports.store.hidden && !this.ended) {
                 // Only a step of the map that met this is not told elsewhere.
                 const isTold = this.pace.sending === null;
-                events.onLost(isTold ? null : routeText('flight.not.hidden'));
+                events.onLost(isTold ? null : hiddenText());
             } else this.take(flight);
             this.events.onState();
         });
@@ -161,9 +162,9 @@ export class FlightOnMap {
     /** @returns {KrtHtml[]} what became of a write without an answer, and why the last step does not count */
     get news() {
         const { store, tellsUnclear } = this.ports;
-        const { word } = store;
+        const unsure = tellsUnclear ? wordText(store) : null;
         return [
-            ...(tellsUnclear && word ? [stepNotice(routeText(`flight.not.${word}`), true)] : []),
+            ...(unsure === null ? [] : [stepNotice(unsure, true)]),
             ...(this.notice === null ? [] : [stepNotice(this.notice, false)]),
         ];
     }
