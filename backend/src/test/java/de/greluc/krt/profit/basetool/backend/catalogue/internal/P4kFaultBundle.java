@@ -29,6 +29,7 @@ import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -50,6 +51,9 @@ final class P4kFaultBundle {
 
   /** The characters a path goes on with into a part of what it leads to. */
   private static final String STEPS = "./[=";
+
+  /** The number of a record, by which the rows of other datasets name it. */
+  private static final Pattern RECORD_NUMBER = Pattern.compile(".*[rR]ecordIndex(\\W.*)?");
 
   /** Which faults must not be tried together. */
   private final P4kFaultDoubts doubts;
@@ -151,7 +155,15 @@ final class P4kFaultBundle {
         || P4kFaultVerdict.standsAlone(one)
         || P4kFaultVerdict.standsAlone(first.fault())
         || candidate.paths().stream().anyMatch(this::overlaps)
-        || members.stream().anyMatch(member -> doubts.isBetween(member.fault(), one));
+        || members.stream()
+            .map(Candidate::fault)
+            .anyMatch(member -> doubts.isBetween(member, one) || linksRows(member, one));
+  }
+
+  /** Whether two faults give two rows the same record number, so that one names the other. */
+  private static boolean linksRows(@NotNull Case one, @NotNull Case other) {
+    return Stream.of(one, other).allMatch(it -> RECORD_NUMBER.matcher(it.place()).matches())
+        && !Collections.disjoint(one.fault().states(), other.fault().states());
   }
 
   /** Whether a path is one of the bundle's, leads into one or has one lead into it. */
