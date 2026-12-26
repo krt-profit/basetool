@@ -4640,8 +4640,9 @@ backend's registry where the backend publishes, under the section-map parity of 
   flight view. The map follows it through the room of the mission and tells changes of others, both from
   when the route shows until the flight ends or the route is closed, and as long as the flight view over
   the map shows a flight, not its end page. When the room lets a member go who lost access, the map reads
-  the flight once more. A step without an answer is followed to its end also after the route was closed: the
-  return to the page reads its flight as well.
+  the flight once more. After the route was closed the map still says when a step without an answer counts
+  after all, or when its flight is over or no longer visible to the member; the return to the page reads
+  that flight as well. That such a step did not arrive shows only while the route is open.
 - The flight view over the map closes with its route, as when the member goes back in the browser. After an
   ended flight it stays with the end page or turns to the next flight.
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
