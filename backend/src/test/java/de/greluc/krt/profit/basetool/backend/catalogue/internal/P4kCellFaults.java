@@ -90,9 +90,14 @@ final class P4kCellFaults {
   /** The ids of the texts. */
   private static final Pattern TEXT_ID = Pattern.compile("texts\\.\\w+\\[]\\.id");
 
-  /** The words that name another entry of the same row, whose values then count instead. */
+  /**
+   * The words that tell which values of a row count: the name of another entry, and the type of an
+   * item, which decides which of its values are stats.
+   */
   private static final Pattern ENTRY_NAME =
-      Pattern.compile(".*\\.actionSourceValueOrdinal|.*\\.states=?\\[]=?\\.name");
+      Pattern.compile(
+          ".*\\.actionSourceValueOrdinal|.*\\.states=?\\[]=?\\.name"
+              + "|definitions\\.items\\.rows\\[]\\.components=\\[]\\.value=\\.itemType");
 
   /** The numbers the import only calculates with. */
   private static final Pattern FACTOR =

@@ -22,7 +22,8 @@
   bricht den Import nicht mehr ab und ersetzt nichts: Der gespeicherte Wert bleibt, und der Bericht
   nennt das Feld. Fehlt ein Feld tief in einem Wert ganz, gilt es weiter als leer.
 - **P4K-Import.** Kann der Import einen Namen, eine Beschreibung oder ein Kürzel nicht lesen, nennt der
-  Bericht auch das, bei Schiffen, Items, Materialien, Herstellern und Himmelskörpern gleichermaßen.
+  Bericht auch das, bei Schiffen, Items und ihren Anschlüssen, Materialien, Herstellern und
+  Himmelskörpern gleichermaßen.
   Bisher blieb der gespeicherte Text ohne Hinweis stehen.
 - **P4K-Import.** Ist der Name eines neuen Datensatzes länger als erlaubt oder der eines neuen
   Schiffs, Items oder Herstellers unlesbar, legt der Import ihn nicht an und meldet ihn. Ein anderer

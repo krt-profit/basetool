@@ -105,6 +105,10 @@ final class P4kFaultVerdict {
    */
   private static final Set<String> DERIVED =
       Set.of(
+          "blueprint_dismantle_return.blueprint_id",
+          "blueprint_dismantle_return.material_id",
+          "blueprint_dismantle_return.order_index",
+          "blueprint_dismantle_return.p4k_resource_guid",
           "blueprint_dismantle_return.quantity_scu",
           "blueprint_ingredient.min_quality",
           "blueprint_ingredient.quantity_scu",
