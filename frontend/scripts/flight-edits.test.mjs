@@ -262,6 +262,38 @@ test('new ship values are only offered, and taking them over shows the new plan'
     assert.match(page.view().querySelector('[data-flight-card]').textContent, /ships\.taken/);
 });
 
+test('new ship values the cargo aboard does not fit are refused with the reason, and stay offered', async () => {
+    const state = flight(['a', 'b'], {
+        shipStates: [{ aboard: [], gone: false, valuesChanged: true }],
+    });
+    const page = await openFlight(state, {
+        [`POST ${FLIGHT}/flight-1/ships`]: () => ({
+            status: 409,
+            body: { code: 'TRADE_ROUTE_FLIGHT_CARGO_ABOARD', detail: 'does not fit' },
+        }),
+    });
+    await page.press('[data-route-edit="ships"]');
+    assert.equal(page.did.errors.at(-1), 'does not fit');
+    assert.ok(page.view().querySelector('[data-route-edit="ships"]'));
+});
+
+test('a ship that is gone shows as its type, marked, and offers nothing', async () => {
+    const state = flight(['a', 'b'], {
+        ships: [{ shipTypeId: 'cutlass' }, { hangarShipId: 'sold', shipTypeId: 'cutlass' }],
+        shipStates: [{ aboard: [] }, { aboard: [], gone: true, valuesChanged: false }],
+    });
+    const page = await openFlight(state);
+    const names = page
+        .view()
+        .querySelectorAll('[data-flight-ship] option')
+        .map((option) => option.textContent);
+    assert.match(names[2], /^2 · flight\.ship\.gone<Cutlass\|/);
+    assert.doesNotMatch(names[1], /gone/);
+    const hint = page.view().querySelector('[data-flight-hint="gone"]');
+    assert.match(hint.textContent, /flight\.ships\.gone<2 · Cutlass\|/);
+    assert.equal(hint.querySelectorAll('button').length, 0);
+});
+
 test('a purchase below the plan offers to mark it as sold out', async () => {
     const state = flight(['a', 'b']);
     const page = await openFlight(state, {

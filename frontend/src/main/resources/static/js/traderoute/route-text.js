@@ -50,6 +50,17 @@ export function routeText(key, ...values) {
 }
 
 /**
+ * Says why a value is an estimate.
+ *
+ * @param {string} reason the reason the server names
+ * @returns {string} its text, or that of any other reason when the page has none for it
+ */
+export function estimateText(reason) {
+    const key = `estimate.${reason}`;
+    return routeText(provided(key) ? key : 'estimate.other');
+}
+
+/**
  * Reads the text for a count, which has a form of its own for one.
  *
  * @param {string} key the text's name; the form for one ends in `.one`

@@ -2,6 +2,7 @@
 - **Handelsrouten: Flugansicht.** Eine laufende Route lässt sich auf der Routenseite als Vollbild öffnen: Stopp
   oder Weg, Umwege und die nächsten Stopps, auf jedem deiner Geräte auf demselben Stand. Ladeaufträge hakst du
   mit einem Tipp ab; weichen Menge oder Preis ab, plant das Basetool den Rest neu und zeigt, was sich ändert.
+  Hat sich die Ausrüstung eines Schiffs geändert, übernimmst du die neuen Werte auf Wunsch.
 - **Handelsrouten: Losfliegen.** Jede gezeigte Route – gerechnet, gespeichert, geteilt oder aus der Einheit –
   startet mit „Losfliegen“ einen Flug. Solange er läuft, steht er auf jeder Seite unter der Kopfzeile, mit
   „Fortsetzen“ zurück in die Flugansicht.

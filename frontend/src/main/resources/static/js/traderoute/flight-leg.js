@@ -24,7 +24,7 @@ import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { loadsAt, placeOf, scuAboard } from '/js/traderoute/flight-state.js';
 import { decimal, distance, duration } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 import { crossings, detourText, placeOfStop } from '/js/traderoute/route-way.js';
 
 /** @import { Flight, FlightScene } from '/js/traderoute/flight-state.js' */
@@ -62,7 +62,7 @@ export function legStep({ flight, ship }) {
     /** @type {Leg} */
     const leg = flight.route?.legs?.[stop] ?? {};
     const { seconds, metres, gap, estimates = [] } = leg;
-    const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
+    const reasons = estimates.map(estimateText).join(', ');
     const detour = detourText(leg);
     return krtHtml`<section class="card flight-step" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position.leg', target + 1, flight.route?.stops?.length ?? 0)}</p>

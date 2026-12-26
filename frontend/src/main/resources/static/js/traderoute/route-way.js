@@ -22,7 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { distance, duration, money } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { estimateText, routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'TradeRouteStop'>} Stop */
 /** @typedef {ApiDto<'TradeRouteLeg'>} Leg */
@@ -94,7 +94,7 @@ export function stopTime({
         loadingSeconds > 0 && routeText('time.loading', duration(loadingSeconds), modes),
         surchargeSeconds > 0 && routeText('time.surcharge', duration(surchargeSeconds)),
     ].filter(Boolean);
-    const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
+    const reasons = estimates.map(estimateText).join(', ');
     return krtHtml`<p class="route-stop__time">${routeText(
         'time.stop',
         duration(overheadSeconds + surchargeSeconds + loadingSeconds),

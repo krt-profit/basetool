@@ -26,7 +26,7 @@ import { canInsert } from '/js/traderoute/route-stops.js';
 /** @import { FlightEdit } from '/js/traderoute/flight-editor.js' */
 /** @import { ValuesForm } from '/js/traderoute/flight-ticks.js' */
 /** @import { StoreWay } from '/js/traderoute/flight-write-back.js' */
-/** @import { PlannedShip, TimelineSource } from '/js/traderoute/route-timeline.js' */
+/** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
 /**
  * The flight of a member, with the kind of device that changed it last.
@@ -239,19 +239,3 @@ export function unsoldOf(flight) {
  *     is under way, left out where it cannot be stored
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */
-
-/**
- * Hands a flight to what draws a route.
- *
- * @param {FlightScene} scene the flight
- * @returns {TimelineSource} its route with its ships
- */
-export function routeOf({ flight, choices, ratings, fleet }) {
-    return {
-        route: flight.route ?? {},
-        job: { request: flight.request, ships: flight.ships },
-        choices,
-        ratings,
-        fleet,
-    };
-}

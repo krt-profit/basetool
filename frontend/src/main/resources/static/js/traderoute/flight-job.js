@@ -21,7 +21,8 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
-import { isTicked, routeOf } from '/js/traderoute/flight-state.js';
+import { routeOf } from '/js/traderoute/flight-source.js';
+import { isTicked } from '/js/traderoute/flight-state.js';
 import { markButton } from '/js/traderoute/route-edit-controls.js';
 import { commodityMarkers } from '/js/traderoute/route-markers.js';
 import { isMarked } from '/js/traderoute/route-marks.js';

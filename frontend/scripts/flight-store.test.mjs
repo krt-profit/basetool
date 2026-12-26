@@ -211,6 +211,21 @@ test('a repeated tick that answers 409 counts, one with other values does not', 
     }
 });
 
+test('a refusal of the state as it is names its reason and is no foreign change', async () => {
+    for (const code of [
+        'TRADE_ROUTE_FLIGHT_CARGO_ABOARD',
+        'TRADE_ROUTE_BASE_NOT_USABLE',
+        'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE',
+    ]) {
+        const { store, backend } = await opened(flight(['a', 'b']));
+        const asked = backend.calls().length;
+        const write = store.writeRoute('POST', 'ships');
+        await backend.answer(409, { code, detail: 'why' });
+        assert.deepEqual(await write, { ok: false, reason: 'refused', message: 'why' });
+        assert.equal(backend.calls().length, asked + 1);
+    }
+});
+
 test('without a connection nothing is sent and nothing is kept for later', async () => {
     let online = false;
     const { store, backend } = await opened(flight(['a', 'b']), () => online);

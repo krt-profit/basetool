@@ -23,7 +23,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 import {
     crossings,
     detourText,
@@ -85,14 +85,28 @@ import {
 /**
  * Names a ship of a route.
  *
+ * @param {Pick<TimelineSource, 'job' | 'choices' | 'fleet'>} source what the route is drawn from
+ * @param {number} index its position among the ships of the route
+ * @returns {string} its name
+ */
+export function shipName({ job, choices, fleet }, index) {
+    return (
+        fleet?.[index]?.name ??
+        choices.shipName(job.ships?.[index] ?? {}) ??
+        routeText('ship.unknown')
+    );
+}
+
+/**
+ * Names a ship of a route by its place in the convoy.
+ *
  * @param {TimelineSource} source what the route is drawn from
  * @param {number} index its position among the ships of the route
  * @returns {string} its name, numbered in a convoy
  */
-export function shipLabel({ job, choices, fleet }, index) {
-    const ships = job.ships ?? [];
-    const name =
-        fleet?.[index]?.name ?? choices.shipName(ships[index] ?? {}) ?? routeText('ship.unknown');
+export function shipLabel(source, index) {
+    const ships = source.job.ships ?? [];
+    const name = shipName(source, index);
     return ships.length > 1 ? `${index + 1} · ${name}` : name;
 }
 
@@ -382,7 +396,7 @@ function detourBox(leg) {
  */
 function legLine(leg, loaded, hold) {
     const { seconds, metres, gap, estimates = [], points = [] } = leg;
-    const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
+    const reasons = estimates.map(estimateText).join(', ');
     const jumps = crossings(leg);
     const crossing = (leg.sections ?? []).some(({ kind }) => kind === 'CROSSING');
     const gateways = [jumps[0]?.from, ...jumps.map(({ to }) => to)].filter(Boolean).join(' → ');

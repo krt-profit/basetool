@@ -341,7 +341,8 @@ a row cost their loading only, no second overhead.
   orbit distance, the position of the body around a place, the arc over a surface (REQ-TRADE-010),
   substitute drive, default loading values, missing box-size list, a factory part
   standing in for a stale loadout entry (names the slot), no drive in the loadout, a cargo grid
-  without a readable capacity.
+  without a readable capacity. A page shows a reason it has no words for as "anderer Grund", never as
+  its code.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
   driveSpeed`, an acceleration of 0), is replaced by the **median of the complete drives of the same
   size**, each value by its own median. Only a drive a new reference may take counts for it.
@@ -2942,7 +2943,8 @@ and channel shows the same state. The decision is recorded in
   marked.
 - **Drive, capacity and container sizes are frozen at the start** and stay when the loadout or the ship
   changes or is deleted. When the loadout changed, a hint offers to take over the new values and
-  re-plan the rest; it is refused when the cargo aboard no longer fits. In a mission flight REQ-TRADE-104
+  re-plan the rest; it is refused when the cargo aboard no longer fits. A refusal names its reason and
+  leaves flight and hint as they are. In a mission flight REQ-TRADE-104
   decides who sees the drive and the hint.
 - The flown route stays within the route limit, done stops counted (REQ-TRADE-033, REQ-TRADE-064).
 
@@ -2955,9 +2957,9 @@ and channel shows the same state. The decision is recorded in
   *`UnitRoutesControllerTest`.*
 - [x] Deleting a hangar ship of a running flight shows its type, marked, in the flight, with the
   frozen values.
-  *`FlightsTest`.*
+  *`FlightsTest`; the view: `flight-edits.test.mjs`.*
 - [x] Taking over a smaller capacity than the cargo aboard is refused and changes nothing.
-  *`FlightsTest`.*
+  *`FlightsTest`; the reason in the view: `flight-edits.test.mjs`, `flight-store.test.mjs`.*
 
 #### REQ-TRADE-134 — "Losfliegen" starts a flight from a job result or a mission route's plan
 

@@ -20,7 +20,7 @@
 /** The hints on a flight whose prices or ships changed since its plan (REQ-TRADE-133, REQ-TRADE-141). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { routeOf } from '/js/traderoute/flight-state.js';
+import { routeOf } from '/js/traderoute/flight-source.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -35,9 +35,10 @@ import { routeText } from '/js/traderoute/route-text.js';
 export function flightHints(scene) {
     const { flight, rights, editing } = scene;
     const { pricesChanged, shipStates = [] } = flight;
+    const source = { ...routeOf(scene), fleet: scene.fleet };
     const named = (/** @type {'gone' | 'valuesChanged'} */ state) =>
         shipStates
-            .flatMap((ship, index) => (ship[state] ? [shipLabel(routeOf(scene), index)] : []))
+            .flatMap((ship, index) => (ship[state] ? [shipLabel(source, index)] : []))
             .join(', ');
     const button = (/** @type {string} */ action, /** @type {string} */ text) =>
         rights.fly

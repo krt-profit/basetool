@@ -458,6 +458,7 @@
       "traderoute/flight-leg.js",
       "traderoute/flight-news.js",
       "traderoute/flight-opening.js",
+      "traderoute/flight-source.js",
       "traderoute/flight-start.js",
       "traderoute/flight-state.js",
       "traderoute/flight-stop.js",

@@ -20,7 +20,8 @@
 /** "Route anpassen": the timeline of a flight, whose part after the current stop can change (REQ-TRADE-159). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { endAhead, isTicked, jobsAt, placeOf, routeOf } from '/js/traderoute/flight-state.js';
+import { routeOf } from '/js/traderoute/flight-source.js';
+import { endAhead, isTicked, jobsAt, placeOf } from '/js/traderoute/flight-state.js';
 import {
     editButton,
     gapButton,

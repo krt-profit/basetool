@@ -104,6 +104,25 @@ test('the leg names its target, the figures, the cargo aboard and the gateways a
     assert.match(warning, /flight\.detour\.game/);
 });
 
+test('a reason for an estimate the page has no words for stands as another reason', async () => {
+    const state = flight(['a', 'b'], { step: 1 });
+    state.route.legs = [leg({ estimates: ['SUBSTITUTE_VALUES'] })];
+    const { view, window, held, signal } = await openFlight(state);
+    const reason = () =>
+        view().querySelector('.flight-step__figures .route-mark').getAttribute('title');
+    assert.match(reason(), /^estimate\.SUBSTITUTE_VALUES</);
+    const texts = window.krtRouteI18n;
+    window.krtRouteI18n = new Proxy(
+        {},
+        { get: (_none, key) => (key === 'estimate.BRAND_NEW' ? undefined : texts[key]) },
+    );
+    held.state = later(state, {
+        route: { ...state.route, legs: [leg({ estimates: ['BRAND_NEW'] })] },
+    });
+    await signal();
+    assert.match(reason(), /^estimate\.other</);
+});
+
 test('"Angekommen", "Zurück" and "Stopp erledigt" move the convoy one step from where it shows', async () => {
     const state = flight(['a', 'b', 'c'], { step: 1 });
     const { press, asked, view } = await openFlight(state, moving(state));

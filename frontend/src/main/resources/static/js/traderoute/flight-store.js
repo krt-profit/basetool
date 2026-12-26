@@ -34,6 +34,13 @@ const NONE = 404;
  * older state. */
 const UNSETTLED = [0, NONE, 409];
 
+/** The refusals of the flight as it is, which share the HTTP status of an older state. */
+const REFUSALS = [
+    'TRADE_ROUTE_FLIGHT_CARGO_ABOARD',
+    'TRADE_ROUTE_BASE_NOT_USABLE',
+    'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE',
+];
+
 /**
  * How a write ended.
  *
@@ -200,13 +207,15 @@ export class FlightStore {
      * @returns {Promise<FlightOutcome>} how it ended
      */
     write(method, path, payload, { flightOf = (body) => body, reached = () => false } = {}) {
+        /** @returns {Promise<FlightOutcome>} */
         const run = async () => {
             if (!this.ports.online()) {
-                return /** @type {FlightOutcome} */ ({ ok: false, reason: 'offline' });
+                return { ok: false, reason: 'offline' };
             }
             this.overtaken = true;
             /** @type {string | null} */
             let message = null;
+            let refused = false;
             const { ok, status, body } = await this.ports.fetch.write({
                 method,
                 url: `${FLIGHT}${path}`,
@@ -215,6 +224,7 @@ export class FlightStore {
                 submitter: false,
                 onError: (_status, problem) => {
                     message = problem?.detail ?? null;
+                    refused = REFUSALS.includes(problem?.code);
                     return true;
                 },
                 onNetworkError: () => true,
@@ -223,6 +233,9 @@ export class FlightStore {
             if (ok) {
                 this.take(flightOf(body), false);
                 return { ok, body };
+            }
+            if (refused || !UNSETTLED.includes(status)) {
+                return { ok: false, reason: 'refused', message };
             }
             return this.settle(status, message, reached);
         };
@@ -240,7 +253,6 @@ export class FlightStore {
      * @returns {Promise<FlightOutcome>} how it ended
      */
     async settle(status, message, reached) {
-        if (!UNSETTLED.includes(status)) return { ok: false, reason: 'refused', message };
         const flight = await this.ask();
         if (flight === undefined) return { ok: false, reason: 'offline' };
         this.take(flight, false);

@@ -20,7 +20,8 @@
 /** The card that tells what a new plan of the rest changed (REQ-TRADE-158). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { routeOf, unsoldOf } from '/js/traderoute/flight-state.js';
+import { routeOf } from '/js/traderoute/flight-source.js';
+import { unsoldOf } from '/js/traderoute/flight-state.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
 import { markButton } from '/js/traderoute/route-edit-controls.js';
 import { decimal } from '/js/traderoute/route-format.js';

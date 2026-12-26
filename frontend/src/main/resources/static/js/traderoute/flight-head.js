@@ -21,7 +21,8 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { money, time } from '/js/traderoute/route-format.js';
-import { placeOf, routeOf } from '/js/traderoute/flight-state.js';
+import { routeOf } from '/js/traderoute/flight-source.js';
+import { placeOf } from '/js/traderoute/flight-state.js';
 import { label } from '/js/traderoute/route-markers.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
 import { routeText } from '/js/traderoute/route-text.js';
