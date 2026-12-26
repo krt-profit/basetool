@@ -341,7 +341,8 @@ a row cost their loading only, no second overhead.
   orbit distance, the position of the body around a place, the arc over a surface (REQ-TRADE-010),
   substitute drive, default loading values, missing box-size list, a factory part
   standing in for a stale loadout entry (names the slot), no drive in the loadout, a cargo grid
-  without a readable capacity.
+  without a readable capacity. The reasons of a ship, its drive and its hold, stand with the ships of
+  the answer and not in the shared route (REQ-TRADE-040); who shows the route counts them in.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
   driveSpeed`, an acceleration of 0), is replaced by the **median of the complete drives of the same
   size**, each value by its own median. Only a drive a new reference may take counts for it.
@@ -358,11 +359,12 @@ a row cost their loading only, no second overhead.
 
 **Acceptance**
 
-- [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
+- [x] Each gap reason sets the marker; an implausible drive is replaced by the size median.
 - [x] A route names the game version of its drive data, and a new version with the same values
   changes no fleet.
 
-**Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
+**Enforced by (the marker):** `RouteDescriberTest`, `:frontend:testRouteResultJs`; **(the median):**
+`DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
 loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the version):**
 `EffectiveShipDrivesTest`, `FleetBoardsTest`, `:frontend:testRouteResultJs`
 

@@ -39,9 +39,11 @@ import {
 const {
     RouteChoices,
     aboard,
+    commodityMarkers,
     currentStop,
     deviationGroups,
     keyFigures,
+    marker,
     routeCard,
     routeTabs,
     signalOf,
@@ -53,9 +55,11 @@ const {
     [
         'RouteChoices',
         'aboard',
+        'commodityMarkers',
         'currentStop',
         'deviationGroups',
         'keyFigures',
+        'marker',
         'routeCard',
         'routeTabs',
         'signalOf',
@@ -78,6 +82,29 @@ test('a single route has no tabs, several name the best and number the others', 
     assert.match(tabs, /tab\.best/);
     assert.match(tabs, /tab\.other&lt;1/);
     assert.match(tabs, /aria-selected="true"[^>]*data-route-tab="1"/);
+});
+
+test('each marker is a label with the tint of its meaning', () => {
+    const tints = {
+        info: ['estimated', 'demandUnknown', 'own', 'changed', 'inserted', 'appended'],
+        warning: ['stale', 'violates', 'reduced'],
+        danger: ['expired', 'illegal', 'soldOut', 'noDemand'],
+        primary: ['forced', 'edited', 'start', 'end'],
+        muted: ['fewReports'],
+        success: ['new'],
+    };
+    for (const [tint, meanings] of Object.entries(tints)) {
+        for (const meaning of meanings) {
+            assert.equal(
+                String(marker(meaning)),
+                `<span class="chip chip--${tint}">marker.${meaning}&lt;{0}|{1}&gt;</span>`,
+            );
+        }
+    }
+    assert.deepEqual(commodityMarkers({ illegal: true, warnings: ['EXPLOSIVE'] }).map(String), [
+        '<span class="chip chip--danger">marker.illegal&lt;{0}|{1}&gt;</span>',
+        '<span class="chip chip--warning">⚠ warning.EXPLOSIVE&lt;{0}|{1}&gt;</span>',
+    ]);
 });
 
 test('a plain route has no warning', () => {
@@ -112,6 +139,32 @@ test('each warning appears exactly when its condition holds', () => {
     assert.deepEqual(kinds(withStops(buy, danger(5, false))), []);
     assert.deepEqual(kinds(plain(), { status: 'DEADLINE' }), ['cut']);
     assert.deepEqual(kinds(plain(), { status: 'STOPPED' }), ['cut']);
+});
+
+test('every reason for an estimate marks the route, whichever leg, stop or ship has it', () => {
+    const buy = stop('a', [trade('PURCHASE')]);
+    const sell = stop('b', [trade('SALE')]);
+    const reasonOf = (shown, ships = []) =>
+        warningsOf(shown, job([shown], { ships }), choices).map(({ kind, text }) => [
+            kind,
+            /estimate\.([A-Z_]+)/.exec(text)?.[1],
+        ]);
+    const marked = (reason) => [['estimated', reason]];
+
+    for (const reason of ['ORBIT_DISTANCE', 'SURROUNDING_POSITION', 'BODY_CENTRE', 'SURFACE_ARC']) {
+        const shown = route([buy, sell], { legs: [leg({ estimates: [reason] })] });
+        assert.deepEqual(reasonOf(shown), marked(reason));
+    }
+    for (const reason of ['DEFAULT_LOADING_VALUES', 'MISSING_BOX_SIZES']) {
+        const shown = route([{ ...buy, estimates: [reason] }, sell]);
+        assert.deepEqual(reasonOf(shown), marked(reason));
+    }
+    for (const reason of ['SUBSTITUTE_VALUES', 'STALE_LOADOUT_ENTRY', 'EMPTY_LOADOUT_SLOT']) {
+        const ships = [{ values: { scuEstimated: false, drive: { estimates: [reason] } } }];
+        assert.deepEqual(reasonOf(plain(), ships), marked(reason));
+    }
+    const holdGuessed = [{ values: { scuEstimated: true, drive: { estimates: [] } } }];
+    assert.deepEqual(reasonOf(plain(), holdGuessed), marked('HOLD'));
 });
 
 test('a route names each game version of its drive data once, and none that nothing states', () => {

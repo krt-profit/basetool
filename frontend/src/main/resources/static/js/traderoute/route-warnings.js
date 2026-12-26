@@ -66,7 +66,7 @@ function detours({ legs = [] }) {
 }
 
 /**
- * Names why the duration of a route is an estimate.
+ * Names why the duration or the cargo of a route is an estimate.
  *
  * @param {Route} route the route
  * @param {RouteJob} job its job, which names the ships
@@ -77,6 +77,7 @@ function estimates({ legs = [], stops = [] }, { ships = [] }) {
         ...legs.flatMap((leg) => leg.estimates ?? []),
         ...stops.flatMap((stop) => stop.estimates ?? []),
         ...ships.flatMap((ship) => ship.values?.drive?.estimates ?? []),
+        ...ships.flatMap((ship) => (ship.values?.scuEstimated ? ['HOLD'] : [])),
     ];
     return names(reasons.map((reason) => routeText(`estimate.${reason}`)));
 }
