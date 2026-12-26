@@ -25,7 +25,10 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { askLast } from '/js/kernel/last-wish.js';
+import { isCovered } from '/js/kernel/own-dialog.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { choose } from '/js/loadout/loadout-choice.js';
 import { initReading } from '/js/loadout/loadout-reading.js';
 import { initValuesBar } from '/js/loadout/loadout-values-bar.js';
 
@@ -111,8 +114,10 @@ export function initLoadoutWindow() {
         if (line instanceof HTMLElement) line.focus({ preventScroll: true });
     });
 
-    container.addEventListener('change', (event) => {
-        if (event.target instanceof HTMLSelectElement) show(chosen()).then(restoreFocus);
+    container.addEventListener('change', async ({ target }) => {
+        if (!(target instanceof HTMLSelectElement)) return;
+        await choose(target, () => show(chosen()));
+        restoreFocus();
     });
 
     return {
@@ -120,7 +125,8 @@ export function initLoadoutWindow() {
             address = url;
             focused = '';
             reading.reset();
-            if (await show('')) krtModal.open(DIALOG);
+            const isLast = await askLast({ what: DIALOG, of: url }, () => show(''));
+            if (isLast && !isCovered()) krtModal.open(DIALOG);
         },
         async refresh() {
             if (krtModal.isOpen(DIALOG) && (await show(chosen()))) restoreFocus();

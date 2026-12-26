@@ -1,0 +1,608 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Regression tests for a member who types, presses and opens dialogs on the loadout page while
+ * answers are under way, late or lost (REQ-LOADOUT-032). The page's scripts are the real ones; the
+ * browser and the server are modelled.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { openLoadoutPage } from './loadout-page.mjs';
+
+/** Answers slowly to what matches and at once to the rest. */
+const slow = (method, end, delay = 1000) => {
+    return (request) => ({
+        delay: request.method === method && request.url.split('?')[0].endsWith(end) ? delay : 20,
+    });
+};
+
+/** Checks what holds on the page at any time. */
+function sound({ page, dialogs }) {
+    assert.deepEqual(page.failures, []);
+    assert.ok(dialogs().length <= 1, 'two dialogs lie over each other');
+}
+
+for (const reportsRemoval of [true, false]) {
+    const browser = reportsRemoval ? 'Chromium' : 'Firefox';
+    for (const delay of [60, 120, 180, 240, 300, 400]) {
+        test(`a quality typed while the last answer arrives after ${delay} ms stays (${browser})`, async () => {
+            const it = openLoadoutPage({ reportsRemoval, net: () => ({ delay }) });
+            await it.type(it.quality('nose'), '700', 120);
+            await it.type(it.quality('wing'), '850', 120);
+            assert.equal(it.quality('wing').value, '850');
+            await it.page.tabTo(it.tab('l2'));
+            await it.idle();
+            await it.page.click(it.save());
+            await it.idle();
+            assert.equal(it.server.quality('l1', 'nose'), 700);
+            assert.equal(it.server.quality('l1', 'wing'), 850);
+            assert.deepEqual(it.errors(), []);
+        });
+    }
+}
+
+test('an answer leaves the caret in the middle of a note', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft') });
+    await it.type(it.quality('nose'), '700');
+    await it.type(it.note('wing'), 'ab');
+    it.page.active.setSelectionRange(1, 1);
+    await it.idle();
+    await it.page.key('x');
+    assert.equal(it.note('wing').value, 'axb');
+});
+
+test('leaving asks while a save waits for an edit', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft') });
+    await it.type(it.quality('nose'), '700');
+    await it.page.click(it.quality('wing'));
+    await it.idle();
+    await it.type(it.quality('wing'), '800');
+    await it.page.click(it.save());
+    assert.equal(it.asksToLeave(), true);
+    await it.page.click(it.find('#elsewhere'));
+    assert.equal(it.page.left, null);
+    assert.equal(it.dialogs()[0]?.id, 'unsaved-changes-modal');
+});
+
+test('leaving asks while a save is under way and after it got lost', async () => {
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: method === 'PUT' ? 1000 : 20, lost: method === 'PUT' }),
+    });
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    await it.page.click(it.save());
+    assert.equal(it.asksToLeave(), true);
+    await it.idle();
+    assert.equal(it.asksToLeave(), true);
+    assert.equal(it.state().entries[0].quality, 700);
+});
+
+test('leaving asks while a dialog saves beside an unsaved edit', async () => {
+    const it = openLoadoutPage({ net: slow('PUT', '/label') });
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    await it.page.click(it.action('label'));
+    await it.type(it.find('#loadout-name'), 'x');
+    await it.page.click(it.submit('loadout-label-form'));
+    assert.equal(it.asksToLeave(), true);
+    await it.idle();
+    assert.equal(it.asksToLeave(), true);
+    assert.equal(it.shown(), 'l1');
+});
+
+test('a move goes to the loadout its dialog was opened for', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/copies') });
+    await it.page.click(it.action('copy'));
+    await it.type(it.find('#loadout-name'), 'Kopie');
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.page.escape();
+    await it.page.click(it.moveOpen('nose'));
+    await it.page.choose(it.find('#loadout-move-target'), 'wing');
+    await it.idle();
+    sound(it);
+    assert.equal(it.dialogs()[0]?.id, 'loadout-move-modal');
+    await it.page.click(it.submit('loadout-move-form'));
+    await it.idle();
+    assert.deepEqual(
+        it.requests.filter(({ url }) => url.endsWith('/moves')).map(({ url }) => url),
+        ['/l1/moves'],
+    );
+});
+
+test('a part goes to the loadout its dialog was opened for', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/copies') });
+    await it.page.click(it.action('copy'));
+    await it.type(it.find('#loadout-name'), 'Kopie');
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.page.escape();
+    await it.page.click(it.partOpen('nose'));
+    await it.idle();
+    await it.page.click(it.find('[data-item-id="part-b"]'));
+    await it.idle();
+    assert.equal(it.shown(), 'l1');
+    assert.equal(it.state().entries[0].itemId, 'part-b');
+});
+
+test('a late answer to a deletion keeps the work in another loadout', async () => {
+    const it = openLoadoutPage({ loadout: 'l2', net: slow('DELETE', '/l2') });
+    await it.page.click(it.action('delete'));
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.page.escape();
+    await it.page.click(it.tab('l1'));
+    await it.page.clock.pass(500);
+    if (it.shown() !== 'l1') await it.idle();
+    await it.type(it.quality('nose'), '700');
+    await it.type(it.note('wing'), 'Notiz');
+    await it.idle();
+    sound(it);
+    assert.equal(it.shown(), 'l1');
+    assert.equal(it.quality('nose').value, '700');
+    assert.equal(it.note('wing').value, 'Notiz');
+    assert.equal(it.server.loadouts.has('l2'), false);
+});
+
+test('a late answer leaves a dialog that was opened again', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/copies') });
+    await it.page.click(it.action('copy'));
+    await it.type(it.find('#loadout-name'), 'Kopie');
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.page.escape();
+    await it.page.click(it.action('label'));
+    await it.type(it.find('#loadout-name'), 'neu');
+    await it.idle();
+    assert.equal(it.dialogs()[0]?.id, 'loadout-label-modal');
+    assert.ok(it.find('#loadout-name').value.includes('neu'));
+    await it.page.click(it.submit('loadout-label-form'));
+    await it.idle();
+    assert.ok(it.server.loadouts.get('l1').name.includes('neu'));
+    assert.deepEqual(it.dialogs(), []);
+});
+
+test('a second report outlives the answer to the first', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/value-reports') });
+    const report = async (shown) => {
+        await it.page.click(it.action('value-report-open'));
+        await it.type(it.find('#loadout-value-report-shown'), shown);
+    };
+    await report('11');
+    await it.page.click(it.submit('loadout-value-report-form'));
+    await it.page.escape();
+    await report('22');
+    await it.idle();
+    assert.equal(it.find('#loadout-value-report-shown').value, '22');
+    assert.equal(it.dialogs().length, 1);
+    await it.page.click(it.submit('loadout-value-report-form'));
+    await it.idle();
+    assert.deepEqual(
+        it.server.reports.map(({ shown }) => shown),
+        [11, 22],
+    );
+});
+
+test('a late answer to a move leaves the next move open', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/moves') });
+    await it.page.click(it.moveOpen('nose'));
+    await it.page.choose(it.find('#loadout-move-target'), 'wing');
+    await it.page.click(it.submit('loadout-move-form'));
+    await it.page.escape();
+    await it.page.click(it.moveOpen('wing'));
+    await it.idle();
+    assert.equal(it.dialogs()[0]?.id, 'loadout-move-modal');
+    await it.page.choose(it.find('#loadout-move-target'), 'nose');
+    await it.page.click(it.submit('loadout-move-form'));
+    await it.idle();
+    assert.deepEqual(it.dialogs(), []);
+    assert.deepEqual(it.errors(), []);
+});
+
+test('a press on Save counts when an answer arrives before the pointer lifts', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft', 600) });
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    await it.type(it.quality('wing'), '800');
+    await it.page.tabTo(it.tab('l2'));
+    await it.page.press(it.save());
+    await it.page.clock.pass(800);
+    await it.page.release();
+    await it.idle();
+    assert.equal(it.server.quality('l1', 'nose'), 700);
+    assert.equal(it.server.quality('l1', 'wing'), 800);
+});
+
+test('a tab that waits for an answer gives way to a dialog', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft') });
+    await it.type(it.quality('nose'), '700');
+    await it.page.click(it.tab('l2'));
+    await it.page.click(it.action('value-report-open'));
+    await it.idle();
+    sound(it);
+    assert.equal(it.dialogs()[0]?.id, 'loadout-value-report-modal');
+    assert.equal(it.shown(), 'l1');
+});
+
+test('the answer to the active mark leaves the focus in the field', async () => {
+    const it = openLoadoutPage({ loadout: 'l2', net: () => ({ delay: 100 }) });
+    await it.page.click(it.action('activate'));
+    await it.type(it.quality('nose'), '750', 120);
+    await it.page.tabTo(it.tab('l1'));
+    await it.idle();
+    assert.equal(it.state().entries[0].quality, 750);
+    assert.equal(it.server.active.loadoutId, 'l2');
+});
+
+test('a second press on the active mark finds it done', async () => {
+    const it = openLoadoutPage({ loadout: 'l2', net: slow('GET', '', 300) });
+    await it.type(it.note('nose'), 'Notiz');
+    await it.page.click(it.action('activate'));
+    await it.page.clock.pass(100);
+    await it.page.click(it.action('activate'));
+    await it.idle();
+    assert.equal(it.writes('PUT', '/active').length, 1);
+    assert.deepEqual(it.errors(), []);
+});
+
+test('two loadouts marked active in a row end at the last one', async () => {
+    const it = openLoadoutPage({
+        loadout: 'l2',
+        net: slow('PUT', '/active', 300),
+        stored: (server) => (server.active = { loadoutId: '', version: 4 }),
+    });
+    await it.page.click(it.action('activate'));
+    await it.page.click(it.tab('l1'));
+    await it.page.clock.pass(100);
+    await it.page.click(it.action('activate'));
+    await it.idle();
+    assert.equal(it.server.active.loadoutId, 'l1');
+    assert.deepEqual(it.errors(), []);
+});
+
+test('a second press on the note finds it saved', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft', 300) });
+    await it.type(it.note('nose'), 'Notiz');
+    await it.page.click(it.noteSave('nose'));
+    await it.page.clock.pass(100);
+    await it.page.click(it.noteSave('nose'));
+    await it.idle();
+    assert.equal(it.server.note('l1', 'nose'), 'Notiz');
+    assert.equal(it.find('#loadout-slot-nose [data-note-stored]').hidden, true);
+    assert.deepEqual(
+        it.requests.filter(({ status }) => status >= 400),
+        [],
+    );
+});
+
+test('text added to a note while it saves is saved by the next press', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/notes', 300) });
+    await it.type(it.note('nose'), 'eins');
+    await it.page.click(it.noteSave('nose'));
+    await it.type(it.note('nose'), '');
+    it.page.active.setSelectionRange(4, 4);
+    for (const char of ' zwei') await it.page.key(char);
+    await it.page.click(it.noteSave('nose'));
+    await it.idle();
+    assert.equal(it.server.note('l1', 'nose'), 'eins zwei');
+    assert.deepEqual(
+        it.requests.filter(({ status }) => status >= 400),
+        [],
+    );
+    assert.equal(it.asksToLeave(), false);
+});
+
+test('two presses on Save store one version', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft', 300) });
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    await it.type(it.quality('wing'), '800');
+    await it.page.click(it.save());
+    await it.page.clock.pass(305);
+    await it.page.click(it.save());
+    await it.idle();
+    assert.equal(it.writes('PUT', '/equipment').length, 1);
+    assert.equal(it.said.filter(({ text }) => text === 'saved').length, 1);
+});
+
+for (const [name, select, choice] of [
+    ['paint', '#loadout-paint-select', 'red'],
+    ['origin', '#loadout-acquisition-nose', 'LOOTED'],
+]) {
+    test(`a choice of the ${name} that got lost goes back`, async () => {
+        const it = openLoadoutPage({
+            net: ({ url }) => ({ delay: 20, lost: url.endsWith('/draft') }),
+        });
+        const before = it.find(select).value;
+        await it.page.choose(it.find(select), choice);
+        await it.idle();
+        assert.equal(it.find(select).value, before);
+        assert.equal(it.asksToLeave(), false);
+    });
+}
+
+test('a save whose answer got lost is not reported as a change made elsewhere', async () => {
+    let lost = true;
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: 20, lost: method === 'PUT' && lost && 'answer' }),
+    });
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.idle();
+    lost = false;
+    await it.page.click(it.save());
+    await it.idle();
+    assert.equal(it.find('#loadout-conflict').textContent, '');
+    assert.equal(it.asksToLeave(), false);
+    assert.equal(it.server.quality('l1', 'nose'), 700);
+    assert.equal(it.said.at(-1).text, 'saved');
+});
+
+test('a save that another page overtook is still told', async () => {
+    const it = openLoadoutPage();
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    it.server.change('l1', ({ entries }) => (entries[1].quality = 5));
+    await it.page.click(it.save());
+    await it.idle();
+    assert.notEqual(it.find('#loadout-conflict').textContent, '');
+    await it.page.click(it.action('draft-rebase'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.idle();
+    assert.equal(it.server.quality('l1', 'nose'), 700);
+    assert.equal(it.server.quality('l1', 'wing'), 5);
+});
+
+test('typed text whose field is gone is told', async () => {
+    const it = openLoadoutPage();
+    await it.type(it.quality('nose'), '70');
+    it.server.change('l1', ({ entries }) => (entries[0].itemId = null));
+    it.page.window.peerChanged(['loadouts']);
+    await it.idle();
+    assert.equal(it.quality('nose'), null);
+    assert.deepEqual(it.errors(), ['input-dropped 70']);
+    assert.equal(it.asksToLeave(), false);
+});
+
+/** A repeatable source of numbers from 0 up to, not including, a bound. */
+function randomOf(seed) {
+    let state = seed;
+    return (bound) => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return Math.floor((state / 2 ** 32) * bound);
+    };
+}
+
+/** The digit that marks what was typed for a loadout; copies take the digits of their source. */
+const digitOf = (id) => Number(id.slice(1)) % 10;
+
+/**
+ * Lets a member do random things in random order and checks the rules after each of them and at the
+ * end.
+ *
+ * @param {number} seed the run
+ * @param {number} lossRate how many of a hundred requests or answers get lost
+ */
+async function randomRun(seed, lossRate) {
+    const random = randomOf(seed);
+    const it = openLoadoutPage({
+        reportsRemoval: seed % 2 === 0,
+        net: () => {
+            const roll = random(100);
+            const lost = roll < lossRate / 2 ? true : roll < lossRate && 'answer';
+            return { delay: random(4) === 0 ? 600 + random(1500) : 20 + random(400), lost };
+        },
+    });
+    const { page, server } = it;
+    const run = `run ${seed} with ${lossRate} % lost`;
+    const typed = new Map();
+    let number = 0;
+    let peers = 0;
+    let named = null;
+    const words = () => it.said.length;
+
+    /** Remembers what a member put into a field, and what was said until then. */
+    const keep = (kind, slot, value) => {
+        const id = it.shown();
+        typed.set(`${id} ${kind} ${slot}`, { id, kind, slot, value, words: words() });
+    };
+    const quality = async () => {
+        const slot = ['nose', 'wing'][random(2)];
+        const id = it.shown();
+        const field = it.quality(slot);
+        if (!field || !page.reaches(field)) return;
+        number = (number + 1) % 90;
+        const text = String((number + 10) * 10 + digitOf(id));
+        await page.click(field);
+        if (page.active !== it.quality(slot)) return;
+        page.active.select();
+        for (const char of text) {
+            await page.key(char);
+            await page.clock.pass([0, 60, 120][random(3)]);
+        }
+        if (!it.quality(slot) || it.shown() !== id || !server.loadouts.has(id)) return;
+        assert.equal(it.quality(slot).value, text, `${run}: ${text} was typed`);
+        keep('quality', slot, Number(text));
+    };
+    const note = async () => {
+        const slot = ['nose', 'wing'][random(2)];
+        const id = it.shown();
+        const field = it.note(slot);
+        if (!field || !page.reaches(field)) return;
+        number = (number + 1) % 90;
+        const text = `${it.shown()}n${number}`;
+        await page.click(field);
+        if (page.active !== it.note(slot)) return;
+        page.active.select();
+        for (const char of text) {
+            await page.key(char);
+            await page.clock.pass([0, 60][random(2)]);
+        }
+        if (!it.note(slot) || it.shown() !== id || !server.loadouts.has(id)) return;
+        assert.equal(it.note(slot).value, text, `${run}: ${text} was typed`);
+        keep('note', slot, text);
+    };
+    const press = async (element) => {
+        if (random(3) > 0) return page.click(element);
+        const reached = await page.press(element);
+        await page.clock.pass(random(700));
+        await page.release();
+        return reached;
+    };
+    const twice = async (find) => {
+        await press(find());
+        if (random(3) === 0) {
+            await page.clock.pass(random(250));
+            await press(find());
+        }
+    };
+    const name = async (action) => {
+        if (!(await page.click(it.action(action)))) return;
+        const field = it.find('#loadout-name');
+        if (!page.reaches(field)) return;
+        number += 1;
+        const text = `name${number}`;
+        await page.click(field);
+        page.active.select();
+        for (const char of text) await page.key(char);
+        named = { text };
+        await page.clock.pass(random(500));
+        if (named?.text === text && page.reaches(field)) {
+            assert.equal(field.value, text, `${run}: the dialog lost ${text}`);
+        }
+        if (random(4) > 0) await twice(() => it.submit('loadout-label-form'));
+        if (random(3) === 0) await page.escape();
+        named = null;
+    };
+    const acts = [
+        quality,
+        quality,
+        quality,
+        note,
+        () => twice(() => it.noteSave(['nose', 'wing'][random(2)])),
+        () => twice(it.save),
+        () => twice(it.save),
+        () => twice(() => it.action('activate')),
+        () => press(it.tab(['', 'l1', 'l2', 'l3'][random(4)])),
+        () => press(it.tab(['l1', 'l2'][random(2)])),
+        () => page.choose(it.find('#loadout-paint-select'), ['', 'red', 'blue'][random(3)]),
+        () => page.escape(),
+        () => page.click(it.find('#unsaved-stay-btn')),
+        () => name('label'),
+        () => (random(2) === 0 ? name('copy') : undefined),
+        async () => {
+            if (!(await page.click(it.moveOpen(['nose', 'wing'][random(2)])))) return;
+            await page.choose(it.find('#loadout-move-target'), ['nose', 'wing'][random(2)]);
+            await page.clock.pass(random(300));
+            const id = it.shown();
+            const before = it.requests.length;
+            await press(it.submit('loadout-move-form'));
+            it.requests.slice(before).forEach((request) => {
+                if (request.url.endsWith('/moves')) {
+                    assert.equal(request.url, `/${id}/moves`, `${run}: the move went elsewhere`);
+                }
+            });
+            typed.forEach((one, key) => one.kind === 'quality' && typed.delete(key));
+        },
+        async () => {
+            const slot = ['nose', 'wing'][random(2)];
+            const id = it.shown();
+            if (!(await page.click(it.partOpen(slot)))) return;
+            await page.clock.pass(random(900));
+            if (await press(it.find('[data-item-id="part-b"]'))) {
+                typed.delete(`${id} quality ${slot}`);
+            }
+        },
+        async () => {
+            if (!(await page.click(it.action('value-report-open')))) return;
+            await it.type(it.find('#loadout-value-report-shown'), '5');
+            await press(it.submit('loadout-value-report-form'));
+        },
+        async () => {
+            const id = it.shown();
+            if (random(4) > 0 || !(await page.click(it.action('delete')))) return;
+            if (random(2) === 0 && (await press(it.submit('loadout-delete-form')))) {
+                typed.forEach((one, key) => one.id === id && typed.delete(key));
+            }
+        },
+        () => {
+            if (random(3) > 0) return;
+            peers += 1;
+            const [stored] = [...server.loadouts.values()].slice(random(2));
+            if (!stored) return;
+            stored.version += 1;
+            page.window.peerChanged(['loadouts']);
+        },
+    ];
+    for (let step = 0; step < 26; step += 1) {
+        await acts[random(acts.length)]();
+        assert.ok(it.dialogs().length <= 1, `${run}: two dialogs`);
+        await page.clock.pass([0, 30, 200, 900][random(4)]);
+        assert.ok(it.dialogs().length <= 1, `${run}: two dialogs`);
+        assert.deepEqual(page.failures, [], run);
+    }
+    while (it.dialogs().length > 0) await page.escape();
+    await page.tabTo(it.tab(''));
+    await it.idle();
+    assert.deepEqual(page.failures, [], run);
+    assert.equal(it.find('#loadout-editor').inert, false, `${run}: the editor stays closed`);
+    assert.ok(!it.requests.some(({ url }) => url.startsWith('//')), `${run}: a request names none`);
+    if (lossRate === 0 && peers === 0) {
+        // An edit made while a move of the same loadout is under way starts from the state before it.
+        const moved = it.writes('POST', '/moves').length > 0;
+        const own = it.requests.filter(
+            ({ status, url }) =>
+                (status === 409 && !(moved && url.endsWith('/equipment'))) ||
+                (status === 404 && server.loadouts.has(url.split('/')[1])),
+        );
+        assert.deepEqual(own, [], `${run}: the member's own success was refused`);
+    }
+    server.loadouts.forEach(({ id, holds, notes }) => {
+        if (digitOf(id) > 2) return;
+        holds.entries.forEach(({ quality: stored }) => {
+            const own = stored === null || stored % 10 === digitOf(id);
+            assert.ok(own, `${run}: ${stored} is stored in ${id}`);
+        });
+        notes.forEach(({ text }) =>
+            assert.ok(text.startsWith(id), `${run}: ${text} is stored in ${id}`),
+        );
+    });
+    typed.forEach(({ id, kind, slot, value, words: until }) => {
+        const stored = kind === 'quality' ? server.quality(id, slot) : server.note(id, slot);
+        if (stored === value || !server.loadouts.has(id)) return;
+        const field = kind === 'quality' ? it.quality(slot) : it.note(slot);
+        const held = it.shown() === id && field?.value === String(value);
+        const told = it.said.slice(until).some(({ error }) => error);
+        assert.ok(held || told, `${run}: ${value} of ${id} is lost`);
+        if (held) assert.ok(it.asksToLeave(), `${run}: leaving loses ${value} unasked`);
+    });
+}
+
+for (const lossRate of [0, 8]) {
+    test(`random work keeps the rules with ${lossRate} % of the answers lost`, async () => {
+        const [first, last] = (process.env.LOADOUT_SEEDS || '1-150').split('-').map(Number);
+        for (let seed = first; seed <= last; seed += 1) await randomRun(seed, lossRate);
+    });
+}

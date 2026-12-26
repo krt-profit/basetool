@@ -168,6 +168,9 @@
         .hangar-tree__meter {
             max-width: none;
         }
+        .hangar-tree__owner td {
+            height: auto;
+        }
         .hangar-tree__owner td.hangar-tree__owner-gap {
             display: none;
         }

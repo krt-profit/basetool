@@ -30,7 +30,7 @@ const STUBS = {
     '/js/kernel/event-delegation.js':
         'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
     '/js/kernel/krt-modal.js':
-        'const krtModal = { open(id) { __page.modals.push(`open ${id}`); }, close(id) { __page.modals.push(`close ${id}`); } };',
+        'const krtModal = { open(id) { __page.shownModal = id; __page.modals.push(`open ${id}`); }, close(id) { __page.shownModal = null; __page.modals.push(`close ${id}`); }, isOpen(id) { return __page.shownModal === id; } };',
     '/js/kernel/toast.js': 'function showFrontendErrorToast(m) { __page.errors.push(m); }',
 };
 
@@ -40,7 +40,7 @@ class HTMLTemplateElement {}
 
 /** Loads a module of the page into a context of its own. */
 function load(entry, document) {
-    const page = { handlers: {}, modals: [], errors: [], writes: [], guarded: 0 };
+    const page = { handlers: {}, modals: [], errors: [], writes: [], kinds: [] };
     const context = vm.createContext({
         __page: page,
         HTMLFormElement,
@@ -96,7 +96,7 @@ function report(typed, answer) {
             loadoutUrl: () => '/page/one',
             entries: () => [{ slot: 'nose', itemId: 'gun' }],
             assignments: () => [{ slot: 'turret', assignment: 'PILOT' }],
-            guard: () => (page.guarded += 1),
+            writes: { run: (kind, task) => (page.kinds.push(kind), task()) },
         },
         sections: {
             async write(opts) {
@@ -152,17 +152,18 @@ const cases = {
             'open loadout-value-report-modal',
             'close loadout-value-report-modal',
         ]);
-        assert.equal(page.guarded, 1);
+        assert.deepEqual(Array.from(page.kinds), ['other']);
     },
     async 'a refused report says why and keeps the dialog open'() {
         const { page, submit } = report(
             { shown: '1' },
             { ok: false, status: 400, body: { detail: 'Kein Text' } },
         );
+        page.handlers['loadout-value-report-open']();
         await submit();
         assert.deepEqual(Array.from(page.errors), ['Kein Text']);
         assert.equal(page.handled, true);
-        assert.equal(page.modals.length, 0);
+        assert.deepEqual(Array.from(page.modals), ['open loadout-value-report-modal']);
     },
 };
 

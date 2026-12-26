@@ -106,3 +106,40 @@ export function flattenModule(entry, stubs = {}) {
     [entry].flat().forEach((path) => visit(`/js/${path}`));
     return parts.join('\n');
 }
+
+/**
+ * Links a module, or several, and their imports into one classic script that keeps every module in a
+ * scope of its own, for a graph whose modules share top-level names.
+ *
+ * @param {string | string[]} entry the entry module, relative to `static/js`
+ * @param {Record<string, string>} [stubs] module text to use instead of a module, keyed by its path
+ * @returns {string} the script text, dependencies first
+ */
+export function linkModules(entry, stubs = {}) {
+    const seen = new Set();
+    const parts = ['const __modules = {};'];
+    const visit = (path) => {
+        if (seen.has(path)) return;
+        seen.add(path);
+        const source = path in stubs ? stubs[path] : read(path);
+        importsOf(source).forEach(visit);
+        const names = Array.from(
+            source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)/gm),
+            (match) => match[1],
+        );
+        parts.push(
+            `__modules['${path}'] = (() => {`,
+            source
+                .replace(FROM_IMPORT, (statement, _quote, from) => {
+                    const list = /\{([^}]*)\}/.exec(statement)?.[1].replace(/\bas\b/g, ':');
+                    return `const {${list}} = __modules['${from}'];\n`;
+                })
+                .replace(BARE_IMPORT, '')
+                .replace(EXPORT_DECLARATION, '$1'),
+            `return { ${names.map((name) => `get ${name}() { return ${name}; }`).join(', ')} };`,
+            '})();',
+        );
+    };
+    [entry].flat().forEach((path) => visit(`/js/${path}`));
+    return parts.join('\n');
+}

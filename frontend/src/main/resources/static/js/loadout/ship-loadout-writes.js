@@ -1,0 +1,109 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The requests of the loadout page that hold work of the member until they are answered
+ * (REQ-LOADOUT-032): leaving the page asks meanwhile, and what builds on them waits.
+ */
+
+import { askLast } from '/js/kernel/last-wish.js';
+import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
+
+/**
+ * What a request does: an edit of the unsaved state, a change of what the loadout stores, or
+ * anything else the member entered.
+ *
+ * @typedef {'edit' | 'stored' | 'other'} WriteKind
+ */
+
+/**
+ * @typedef {object} Writes
+ * @property {<T>(kind: WriteKind, task: () => Promise<T>) => Promise<T>} run runs a request and what
+ *     shows its outcome
+ * @property {(kind?: WriteKind) => boolean} any whether one of the kind, or one at all, is under way
+ * @property {(kind?: WriteKind) => Promise<void>} settled waits until none of the kind, or none at
+ *     all, is under way
+ * @property {(button: HTMLElement, open: (button: HTMLElement) => void) => Promise<void>} afterStored
+ *     opens what a button opens once the loadout stores every change before, unless the member went on
+ *     to something else
+ */
+
+/**
+ * Keeps the running requests of a page.
+ *
+ * @param {import('/js/loadout/ship-loadout-hands.js').Hands} hands tells what the member is at
+ * @param {() => void} changed hears that a request started or ended
+ * @returns {Writes} the requests
+ */
+export function trackWrites(hands, changed) {
+    /** @type {Map<Promise<unknown>, WriteKind>} */
+    const running = new Map();
+
+    /**
+     * Lists the running requests.
+     *
+     * @param {WriteKind} [kind] the kind, every one when left out
+     * @returns {Promise<unknown>[]} the requests
+     */
+    function runningOf(kind) {
+        return [...running].filter(([, it]) => !kind || it === kind).map(([run]) => run);
+    }
+
+    /**
+     * Waits until no request is under way, those included that start meanwhile.
+     *
+     * @param {WriteKind} [kind] the kind, every one when left out
+     */
+    async function settled(kind) {
+        while (runningOf(kind).length > 0) await Promise.allSettled(runningOf(kind));
+    }
+
+    return {
+        async run(kind, task) {
+            const run = task();
+            running.set(run, kind);
+            changed();
+            try {
+                return await run;
+            } finally {
+                running.delete(run);
+                changed();
+            }
+        },
+        any: (kind) => runningOf(kind).length > 0,
+        settled,
+        async afterStored(button, open) {
+            if (runningOf('stored').length === 0) {
+                open(button);
+                return;
+            }
+            const place = placeOf(button);
+            const isLast = await askLast(
+                { what: button.dataset.trigger || '', of: place },
+                async () => {
+                    await settled('stored');
+                    return true;
+                },
+            );
+            if (!isLast || hands.busy()) return;
+            const present = button.isConnected ? button : twinOf(button, place);
+            if (present) open(present);
+        },
+    };
+}

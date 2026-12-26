@@ -21,8 +21,9 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
+import { askLast } from '/js/kernel/last-wish.js';
+import { isCovered, openOwnDialog } from '/js/kernel/own-dialog.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { createModerator, initModeration } from '/js/loadout/loadout-moderation.js';
 
@@ -85,13 +86,16 @@ krtEvents.on('click', 'value-reports-close', (button) => {
 });
 
 krtEvents.on('click', 'value-reports-open', async (button) => {
-    const shown = await krtFetch.swap({
-        url: button.dataset.url || '',
-        container: '#value-reports',
-        history: false,
-        errorMessage: pageText('loadError'),
-    });
-    if (shown) krtModal.open(REPORTS_MODAL);
+    const url = button.dataset.url || '';
+    const isLast = await askLast({ what: REPORTS_MODAL, of: url }, () =>
+        krtFetch.swap({
+            url,
+            container: '#value-reports',
+            history: false,
+            errorMessage: pageText('loadError'),
+        }),
+    );
+    if (isLast && !isCovered()) openOwnDialog(REPORTS_MODAL);
 });
 
 container?.addEventListener('submit', async (event) => {

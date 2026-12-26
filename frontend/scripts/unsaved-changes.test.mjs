@@ -131,6 +131,8 @@ function harness(forms) {
         isDirty: () => context.hasUnsavedChanges(),
         reset: () => context.resetUnsavedChanges(),
         release: (form) => context.releaseUnsavedChanges(form),
+        watch: (holds) => context.watchUnsavedWork(holds),
+        leave: () => context.leaveUnasked(),
     };
 }
 
@@ -221,6 +223,28 @@ test('releasing a closed dialog form that keeps no draft clears its marks', () =
     assert.equal(form.hasAttribute(MARK), false);
     assert.equal(form.hasAttribute('data-krt-draft-edited'), false);
     assert.equal(h.details[0].draftKept, undefined);
+});
+
+test('work the page watches keeps the guard armed through a submit and a reset', () => {
+    const form = new FakeForm();
+    const h = harness([form]);
+    let holds = true;
+    h.watch(() => false);
+    h.watch(() => holds);
+    h.fire('submit', form);
+    h.reset();
+    assert.equal(h.isDirty(), true);
+    holds = false;
+    assert.equal(h.isDirty(), false);
+});
+
+test('a member who chose to leave is not asked for the watched work', () => {
+    const form = new FakeForm();
+    const h = harness([form]);
+    h.watch(() => true);
+    h.fire('input', new FakeElement(form));
+    h.leave();
+    assert.equal(h.isDirty(), false);
 });
 
 if (failures > 0) {

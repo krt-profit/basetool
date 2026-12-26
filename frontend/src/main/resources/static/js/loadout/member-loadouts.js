@@ -25,6 +25,7 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { runOnce } from '/js/kernel/run-once.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { createModerator, initModeration } from '/js/loadout/loadout-moderation.js';
 import { initLoadoutWindow } from '/js/loadout/loadout-window.js';
@@ -53,17 +54,27 @@ initModeration(createModerator({ refresh, text: pageText }), pageText);
 
 document.addEventListener('krt:loadouts-changed', () => view?.refresh());
 
-krtEvents.on('click', 'member-loadouts-open', (button) => view?.open(button.dataset.url || ''));
-krtEvents.on('click', 'member-loadout-delete', async (button) => {
-    const title = `${pageText('loadoutDeleteTitle')}: ${button.dataset.name || ''}`;
-    const question = pageText('loadoutDeleteQuestion');
-    if (!(await showKrtConfirm(title, question, pageText('loadoutDeleteTitle')))) return;
+/**
+ * Deletes a loadout and shows the list and the window without it.
+ *
+ * @param {string} url the loadout
+ */
+async function deleteLoadout(url) {
     const result = await krtFetch.write({
         method: 'DELETE',
-        url: button.dataset.url || '',
+        url,
         successMessage: pageText('loadoutDeleted'),
     });
     if (!result.ok) return;
     view?.close();
     await refresh();
+}
+
+krtEvents.on('click', 'member-loadouts-open', (button) => view?.open(button.dataset.url || ''));
+krtEvents.on('click', 'member-loadout-delete', async (button) => {
+    const title = `${pageText('loadoutDeleteTitle')}: ${button.dataset.name || ''}`;
+    const question = pageText('loadoutDeleteQuestion');
+    if (!(await showKrtConfirm(title, question, pageText('loadoutDeleteTitle')))) return;
+    const url = button.dataset.url || '';
+    await runOnce(`delete ${url}`, () => deleteLoadout(url));
 });

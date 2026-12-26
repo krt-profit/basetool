@@ -18,15 +18,22 @@
  */
 
 /**
- * What is typed into a quality and not sent yet (REQ-LOADOUT-032). A field that is rendered anew
- * keeps it, and leaving the field sends it even when the browser reports no change for it.
+ * What is typed into a quality and not stored in the unsaved state yet (REQ-LOADOUT-032). A field
+ * that is rendered anew keeps it, and leaving the field sends it even when the browser reports no
+ * change for it.
+ */
+
+/**
+ * The text of a field: typed, refused by its field, or sent and not answered.
+ *
+ * @typedef {{ value: string, state: 'typed' | 'refused' | 'sending' }} TypedText
  */
 
 /**
  * @typedef {object} TypedFields
- * @property {() => boolean} any whether a field holds text that is not sent
- * @property {(field: HTMLInputElement) => () => void} take notes that a field's text is being sent;
- *     the returned function puts it back when no answer came, unless the field was used since
+ * @property {() => boolean} any whether a field holds text that is not in the unsaved state
+ * @property {(field: HTMLInputElement) => (answered: boolean) => void} send notes that a field's
+ *     text is being sent; the returned function takes the outcome
  * @property {(field: HTMLInputElement) => void} refuse notes that a field did not accept its text
  * @property {() => void} clear forgets everything typed
  */
@@ -36,87 +43,110 @@
  *
  * @param {object} page the page
  * @param {HTMLElement} page.editor the container the editor renders into
+ * @param {import('/js/loadout/ship-loadout-hands.js').Hands} page.hands follows the renderings
  * @param {() => string} page.loadoutId the loadout on view
  * @param {(field: HTMLInputElement) => unknown} page.offer sends what a field holds
- * @param {() => void} page.changed hears that text was typed
+ * @param {() => void} page.changed hears that text was typed or sent
+ * @param {(text: string) => void} page.dropped tells the member that the field of a text is gone
  * @returns {TypedFields} what the unsaved state asks
  */
-export function followTypedQualities({ editor, loadoutId, offer, changed }) {
-    /**
-     * The typed text by the field's id, and whether its field refused it.
-     *
-     * @type {Map<string, { value: string, refused: boolean }>}
-     */
+export function followTypedQualities({ editor, hands, loadoutId, offer, changed, dropped }) {
+    /** @type {Map<string, TypedText>} */
     const typed = new Map();
-    /**
-     * The last sending of each field, by the field's id.
-     *
-     * @type {Map<string, object>}
-     */
-    const sent = new Map();
     let shown = loadoutId();
-
-    /** Forgets everything typed and sent. */
-    function clear() {
-        typed.clear();
-        sent.clear();
-    }
 
     /** Puts what is typed into the fields on the page. */
     function show() {
-        typed.forEach(({ value }, id) => {
-            const field = document.getElementById(id);
-            if (field instanceof HTMLInputElement) field.value = value;
-            else typed.delete(id);
+        if (loadoutId() !== shown) {
+            shown = loadoutId();
+            typed.clear();
+        }
+        typed.forEach((text, id) => {
+            const field = fieldWith(id);
+            const isTyped = text.state === 'typed';
+            if (field && !(isTyped && text.value === field.defaultValue)) write(field, text.value);
+            else if (field) typed.delete(id);
+            else if (text.state !== 'sending') drop(id, text);
         });
     }
 
     /**
-     * Finds the quality field an event came from.
+     * Forgets a text whose field is gone and tells the member.
      *
-     * @param {Event} event the event
-     * @returns {HTMLInputElement | null} the field, null for another control
+     * @param {string} id the field's id
+     * @param {TypedText} text the text
      */
-    function fieldOf(event) {
-        const field = event.target;
-        return field instanceof HTMLInputElement && field.dataset.trigger === 'loadout-quality'
-            ? field
-            : null;
+    function drop(id, { value }) {
+        typed.delete(id);
+        if (value) dropped(value);
     }
 
     editor.addEventListener('input', (event) => {
-        const field = fieldOf(event);
+        const field = qualityOf(event);
         if (!field) return;
-        if (field.value === field.defaultValue) typed.delete(field.id);
-        else typed.set(field.id, { value: field.value, refused: false });
+        const isStored = field.value === field.defaultValue;
+        if (isStored && typed.get(field.id)?.state !== 'sending') typed.delete(field.id);
+        else typed.set(field.id, { value: field.value, state: 'typed' });
         changed();
     });
     editor.addEventListener('focusout', (event) => {
-        const field = fieldOf(event);
-        if (field?.isConnected && typed.get(field.id)?.refused === false) offer(field);
+        const field = qualityOf(event);
+        if (!field || hands.replacing()) return;
+        if (typed.get(field.id)?.state === 'typed') offer(field);
     });
-    document.addEventListener('krt:swapped', () => {
-        if (loadoutId() !== shown) {
-            shown = loadoutId();
-            clear();
-        }
-        show();
-    });
+    hands.onReplaced(show);
 
     return {
         any: () => typed.size > 0,
-        take({ id, value }) {
-            const sending = {};
-            sent.set(id, sending);
-            typed.delete(id);
-            return () => {
-                if (sent.get(id) !== sending || typed.has(id)) return;
-                typed.set(id, { value, refused: false });
-                show();
+        send({ id, value }) {
+            const text = /** @type {TypedText} */ ({ value, state: 'sending' });
+            typed.set(id, text);
+            return (answered) => {
+                if (typed.get(id) !== text) return;
+                const field = fieldWith(id);
+                if (!answered) text.state = 'typed';
+                else if (!field) drop(id, text);
+                else {
+                    typed.delete(id);
+                    write(field, field.defaultValue);
+                }
                 changed();
             };
         },
-        refuse: (field) => void typed.set(field.id, { value: field.value, refused: true }),
-        clear,
+        refuse: (field) => void typed.set(field.id, { value: field.value, state: 'refused' }),
+        clear: () => typed.clear(),
     };
+}
+
+/**
+ * Finds a quality field.
+ *
+ * @param {string} id the field's id
+ * @returns {HTMLInputElement | null} the field, null while it is not on the page
+ */
+function fieldWith(id) {
+    const field = document.getElementById(id);
+    return field instanceof HTMLInputElement ? field : null;
+}
+
+/**
+ * Writes a text into a field that shows another one, since writing moves the caret.
+ *
+ * @param {HTMLInputElement} field the field
+ * @param {string} text the text
+ */
+function write(field, text) {
+    if (field.value !== text) field.value = text;
+}
+
+/**
+ * Finds the quality field an event came from.
+ *
+ * @param {Event} event the event
+ * @returns {HTMLInputElement | null} the field, null for another control
+ */
+function qualityOf({ target }) {
+    return target instanceof HTMLInputElement && target.dataset.trigger === 'loadout-quality'
+        ? target
+        : null;
 }

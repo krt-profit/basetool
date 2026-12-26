@@ -367,16 +367,6 @@ public interface ShipRepository
       @Param("owner") UUID owner, @Param("locationId") @Nullable UUID locationId);
 
   /**
-   * Flips the {@code fitted} flag back to {@code false} on every ship; used by the fleet-import
-   * flow as the first step before re-applying the freshly imported fitted set. {@code
-   * clearAutomatically = true} flushes the persistence context so subsequent saves in the same
-   * transaction do not collide with stale {@code @Version} state.
-   */
-  @Modifying(clearAutomatically = true)
-  @Query("UPDATE Ship s SET s.fitted = false")
-  void resetAllFitted();
-
-  /**
    * Sets a ship's owning org unit and bumps its unit counter in one conditional statement, leaving
    * the row {@code @Version} untouched (ADR-0258). Zero rows means the counter moved on, a
    * conflict.
@@ -397,9 +387,9 @@ public interface ShipRepository
       @Param("expectedVersion") long expectedVersion);
 
   /**
-   * OrgUnit-scoped variant of {@link #resetAllFitted()}: clears the {@code fitted} flag only on
-   * ships within the caller's scope triple, leaving out the ships the relocation lock keeps from
-   * the caller (REQ-PATCH-023).
+   * Clears the {@code fitted} flag on the ships within the caller's scope triple, leaving out the
+   * ships the relocation lock keeps from the caller (REQ-PATCH-023). It takes the ships in no
+   * order; the caller locks them first through {@link #lockFittedScoped}.
    *
    * @param isAdminAllScope {@code true} iff the caller is admin without an active selection
    * @param activeOrgUnitId pinned OrgUnit id, or {@code null}

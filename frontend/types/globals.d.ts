@@ -422,6 +422,11 @@ interface KrtFetchApi {
      * when the swap happened, false otherwise.
      */
     swap(opts: KrtSwapOpts): Promise<boolean>;
+    /**
+     * Writes a rendered fragment the page already holds into a container the way `swap` writes a
+     * fetched one, once no press holds the container.
+     */
+    place(container: Element, html: string): Promise<void>;
     /** Binds in-container pagination/sort anchor interception without an initial fetch. */
     bindSwap(opts: KrtSwapOpts): void;
     /**
@@ -857,6 +862,8 @@ interface KrtComboboxI18n extends Partial<Record<string, unknown>> {
 interface DocumentEventMap {
     /** Fired for every notification the notification stream delivers. */
     'krt:notification': CustomEvent<null>;
+    /** Fired right before a container's content is replaced, while the old markup still stands. */
+    'krt:swapping': CustomEvent<{ container: Element | null }>;
     /**
      * Fired after `krtFetch.swap` replaced a container's content, so progressive enhancement can
      * re-run on the new markup.

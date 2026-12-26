@@ -46,6 +46,7 @@ const STUBS = {
         '  open() { __page.open = true; },',
         '  close() { __page.open = false; },',
         '  isOpen() { return __page.open; },',
+        '  topmost() { return __page.covered || null; },',
         '};',
     ].join('\n'),
     '/js/kernel/toast.js': [
@@ -192,6 +193,35 @@ const cases = {
         container.fire('change', elements['loadout-window-choice']);
         await settled();
         assert.equal(page.swaps[1].url, '/ship?loadout=two');
+    },
+    async 'the window stays away from a dialog that opened meanwhile'() {
+        const { page, press } = open();
+        const pressed = press('member-loadouts-open', { url: '/ship' });
+        page.covered = {};
+        await pressed;
+        assert.equal(page.open, false);
+    },
+    async 'only the last of two pressed loadouts opens'() {
+        const { page, press } = open();
+        const { answer } = page;
+        page.answer = (opts) => settled().then(() => answer(opts));
+        const first = press('member-loadouts-open', { url: '/first' });
+        await press('member-loadouts-open', { url: '/second' });
+        await first;
+        assert.equal(page.open, true);
+        assert.deepEqual(
+            page.swaps.map(({ url }) => url),
+            ['/first', '/second'],
+        );
+    },
+    async 'a second press on deleting sends one deletion'() {
+        const { page, press } = open();
+        const dataset = { url: '/loadouts/one', name: 'Eskorte' };
+        await Promise.all([
+            press('member-loadout-delete', dataset),
+            press('member-loadout-delete', dataset),
+        ]);
+        assert.equal(page.writes.length, 1);
     },
     async 'a change shows the loadout anew and keeps the switch and the focus'() {
         const { page, container, elements, loadouts, press } = open();

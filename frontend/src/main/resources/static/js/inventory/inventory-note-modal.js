@@ -181,14 +181,9 @@ function runNoteUpdate(btn, id, noteValue) {
                 inventoryHooks.notifyChanged();
             }
         },
-        onError(status) {
-            if (status === 403) {
-                showInventoryToast('error', noteI18n.forbidden);
-            } else if (status === 400 || status === 422) {
-                showInventoryToast('error', noteI18n.tooLong);
-            } else {
-                showInventoryToast('error', noteI18n.generic);
-            }
+        onError(status, body) {
+            const reason = status === 403 ? noteI18n.forbidden : body?.detail;
+            showInventoryToast('error', reason || noteI18n.generic);
             return true;
         },
     });

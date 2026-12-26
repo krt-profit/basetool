@@ -170,6 +170,7 @@ function harness(status = 200) {
             await idle();
         },
         swap: () => context.krtFetch.swap({ url: '/page', container: '#section', indicator }),
+        place: (html) => context.krtFetch.place(container, html),
         indicator,
         press: (target = inside, extra = {}) =>
             fire('pointerdown', { isPrimary: true, button: 0, target, ...extra }),
@@ -198,8 +199,22 @@ await test('a swap during a press inside its container writes only after the cli
 
     await h.runTimers();
     assert.deepEqual(h.writes, ['fragment 1']);
-    assert.deepEqual(h.swapped, ['krt:swapped']);
+    assert.deepEqual(h.swapped, ['krt:swapping', 'krt:swapped']);
     assert.equal(await swap, true);
+});
+
+await test('a fragment the page holds waits for the press as well', async () => {
+    const h = harness();
+    h.press();
+    const placed = h.place('answer');
+    await idle();
+    assert.deepEqual(h.writes, []);
+    h.release();
+    h.click();
+    await h.runTimers();
+    await placed;
+    assert.deepEqual(h.writes, ['answer']);
+    assert.deepEqual(h.swapped, ['krt:swapping', 'krt:swapped']);
 });
 
 await test('an ended press settles in the macrotask after its click', async () => {
@@ -298,7 +313,7 @@ await test('a newer swap during the hold wins and the held one writes nothing', 
     assert.equal(await older, false);
     assert.equal(await newer, true);
     assert.deepEqual(h.writes, ['fragment 2']);
-    assert.deepEqual(h.swapped, ['krt:swapped']);
+    assert.deepEqual(h.swapped, ['krt:swapping', 'krt:swapped']);
 });
 
 await test('a new press inside the container keeps holding a swap the last press ended', async () => {

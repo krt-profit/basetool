@@ -42,7 +42,7 @@ const STUBS = {
         '};',
     ].join('\n'),
     '/js/kernel/krt-modal.js':
-        'const krtModal = { open(id) { __page.modals.push(id); }, close() {} };',
+        'const krtModal = { open(id) { __page.modals.push(id); }, close() {}, topmost() { return __page.covered || null; } };',
     '/js/kernel/krt-page-sections.js': [
         'const krtPageSections = { create() { return {',
         '  refresh(section, opts) { __page.refreshes.push(`${section} ${opts.broadcast}`); return Promise.resolve([true]); },',
@@ -89,7 +89,7 @@ function open(entry) {
         successes: [],
         questions: [],
         copied: [],
-        shown: [],
+        shown: 0,
         confirmed: true,
         writeAnswer: { ok: true },
     };
@@ -111,7 +111,7 @@ function open(entry) {
         HTMLAnchorElement: class extends HTMLElement {},
         Element: HTMLElement,
         URL,
-        document: { getElementById: () => container },
+        document: { getElementById: () => container, querySelector: () => null },
         location: { pathname: '/page', search: '', origin: 'https://basetool.test' },
         navigator: {
             clipboard: {
@@ -133,7 +133,7 @@ function openOwner() {
         sections: krtPageSections.create(),
         text: (name) => name,
         pageUrl: '/page',
-        showOutcome: (id) => { __page.shown.push(id); return Promise.resolve(); },
+        showStored: () => { __page.shown += 1; return Promise.resolve(); },
     })`);
     return it;
 }
@@ -151,7 +151,7 @@ const cases = {
         await page.handlers['loadout-share'](new HTMLElement(ROW));
         assert.equal(page.writes[0].method, 'PUT');
         assert.equal(page.writes[0].url, '/page/one/share');
-        assert.deepEqual(page.shown, ['one']);
+        assert.equal(page.shown, 1);
     },
     async 'ending a share asks first and deletes it'() {
         const { page } = openOwner();
@@ -165,7 +165,7 @@ const cases = {
         await page.handlers['loadout-share'](new HTMLElement(ROW));
         assert.equal(page.writes[0].onConflict({ detail: 'banned by an admin' }), true);
         assert.deepEqual(page.errors, ['banned by an admin']);
-        assert.deepEqual(page.shown, []);
+        assert.equal(page.shown, 0);
     },
     async 'the copied link is absolute, and a refused clipboard is reported'() {
         const { page } = openOwner();
@@ -244,7 +244,31 @@ const cases = {
         assert.equal(page.swaps[0].url, '/reports');
         assert.deepEqual(page.modals, ['value-reports-modal']);
     },
+    async 'the reports of a value stay away from a dialog that opened meanwhile'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        const pressed = page.handlers['value-reports-open'](new HTMLElement({ url: '/reports' }));
+        page.covered = {};
+        await pressed;
+        assert.deepEqual(page.modals, []);
+    },
+    async 'a second press sends nothing until the list is loaded anew'() {
+        const { page } = open('loadout/admin-loadout-reports.js');
+        const press = () =>
+            page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'm' }));
+        await Promise.all([press(), press()]);
+        assert.equal(page.writes.length, 1);
+        await press();
+        assert.equal(page.writes.length, 2);
+    },
+    async 'a second press on sharing asks and sends once'() {
+        const { page } = openOwner();
+        const press = () => page.handlers['loadout-share'](new HTMLElement(ROW));
+        await Promise.all([press(), press()]);
+        assert.equal(page.questions.length, 1);
+        assert.equal(page.writes.length, 1);
+    },
 };
+
 let failures = 0;
 for (const [name, run] of Object.entries(cases)) {
     try {

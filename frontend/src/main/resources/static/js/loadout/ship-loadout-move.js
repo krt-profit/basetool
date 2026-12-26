@@ -20,23 +20,35 @@
 /** The dialog that moves an entry or a note to another slot (REQ-LOADOUT-018). */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { STALE_WRITE } from '/js/loadout/ship-loadout-draft.js';
 
 const MOVE_MODAL = 'loadout-move-modal';
 
-/** @typedef {{ from: string, noteId: string, noteVersion: number }} Moving */
+/**
+ * What one opening of the dialog moves, and the slots, entries and counters it was opened with.
+ *
+ * @typedef {object} Moving
+ * @property {import('/js/kernel/own-dialog.js').OwnDialog} dialog the opening
+ * @property {string} url the loadout
+ * @property {string} from the slot
+ * @property {string} noteId the note, empty for an entry
+ * @property {number} noteVersion the counter of the note
+ * @property {number} equipmentVersion the counter of slots and paint
+ * @property {string[]} taken the slots with an entry
+ * @property {HTMLOptionElement[]} slots an option for each slot
+ * @property {Map<string, string>} orphans the parts of the entries without a slot, by {@link slotKey}
+ */
 
 /**
  * Wires the move dialog. A move works on what is saved, so it waits for unsaved changes.
  *
  * @param {{ sections: KrtPageSections, text: (name: string) => string,
- *     draft: import('/js/loadout/ship-loadout-draft.js').LoadoutDraft,
- *     showOutcome: (loadoutId: string) => Promise<void> }} page the page, its unsaved state and
- *     what shows a write
+ *     draft: import('/js/loadout/ship-loadout-draft.js').LoadoutDraft }} page the page and its
+ *     unsaved state
  */
-export function initMoveDialog({ sections, text, draft, showOutcome }) {
+export function initMoveDialog({ sections, text, draft }) {
     const form = document.getElementById('loadout-move-form');
     const chooser = document.getElementById('loadout-move-target');
     if (!(form instanceof HTMLFormElement) || !(chooser instanceof HTMLSelectElement)) return;
@@ -45,8 +57,8 @@ export function initMoveDialog({ sections, text, draft, showOutcome }) {
     const notice = form.querySelector('[data-move-replaced]');
     const submit = form.querySelector('[type="submit"]');
 
-    /** @type {Moving} */
-    let moving = { from: '', noteId: '', noteVersion: 0 };
+    /** @type {Moving | null} */
+    let opened = null;
 
     /**
      * Opens the dialog for the slot a button belongs to.
@@ -59,26 +71,35 @@ export function initMoveDialog({ sections, text, draft, showOutcome }) {
             return;
         }
         const place = button.closest('details, [data-slot]');
-        moving = {
-            from: place?.getAttribute('data-slot') || '',
+        const from = place?.getAttribute('data-slot') || '';
+        const moving = {
+            dialog: openOwnDialog(MOVE_MODAL, { focus: target }),
+            url: draft.loadoutUrl(),
+            from,
             noteId: button.dataset.noteId || '',
             noteVersion: Number(button.dataset.noteVersion || 0),
+            equipmentVersion: draft.equipmentVersion(),
+            taken: draft.entries().map((entry) => /** @type {{ slot: string }} */ (entry).slot),
+            slots: slotOptions(),
+            orphans: orphanParts(),
         };
+        opened = moving;
         if (subject) {
             subject.textContent =
-                place?.getAttribute('data-slot-name') ||
-                place?.getAttribute('data-part') ||
-                moving.from;
+                place?.getAttribute('data-slot-name') || place?.getAttribute('data-part') || from;
         }
-        fillTargets();
+        fillTargets(moving);
         showReplaced();
-        krtModal.open(MOVE_MODAL, { focus: target });
     }
 
-    /** Offers every slot but the own one, for a note only those without a note. */
-    function fillTargets() {
+    /**
+     * Offers every slot but the own one, for a note only those without a note.
+     *
+     * @param {Moving} moving what moves
+     */
+    function fillTargets(moving) {
         const [choose] = target.options;
-        const offered = slotOptions().filter(
+        const offered = moving.slots.filter(
             (option) =>
                 slotKey(option.value) !== slotKey(moving.from) &&
                 !(moving.noteId && option.dataset.noted === 'true'),
@@ -93,29 +114,23 @@ export function initMoveDialog({ sections, text, draft, showOutcome }) {
     /**
      * Names the entries that go when the entry moves to the chosen slot.
      *
+     * @param {Moving} moving what moves
      * @returns {string[]} the slots with their parts
      */
-    function replaced() {
-        if (moving.noteId || !target.value) return [];
-        const options = slotOptions();
-        const orphans = Array.from(document.querySelectorAll('[data-orphan-entry]'));
-        return draft
-            .entries()
-            .map((entry) => /** @type {{ slot: string }} */ (entry).slot)
-            .filter((slot) => standsWithin(slot, target.value) && !standsWithin(slot, moving.from))
+    function replaced({ from, noteId, taken, slots, orphans }) {
+        if (noteId || !target.value) return [];
+        return taken
+            .filter((slot) => standsWithin(slot, target.value) && !standsWithin(slot, from))
             .map((slot) => {
-                const option = options.find((it) => slotKey(it.value) === slotKey(slot));
-                const orphan = orphans.find(
-                    (it) => slotKey(it.getAttribute('data-slot') || '') === slotKey(slot),
-                );
-                const part = option?.dataset.part || orphan?.getAttribute('data-part');
+                const option = slots.find((it) => slotKey(it.value) === slotKey(slot));
+                const part = option?.dataset.part || orphans.get(slotKey(slot));
                 return part ? `${option?.text || slot}: ${part}` : option?.text || slot;
             });
     }
 
     /** Shows which entries go and words the button after it. */
     function showReplaced() {
-        const going = replaced();
+        const going = opened ? replaced(opened) : [];
         const list = notice?.querySelector('ul');
         if (!(notice instanceof HTMLElement) || !list || !submit) return;
         list.replaceChildren(
@@ -132,43 +147,47 @@ export function initMoveDialog({ sections, text, draft, showOutcome }) {
     /**
      * Builds the write of the dialog.
      *
+     * @param {Moving} moving what moves
      * @returns {{ method: string, url: string, payload: object }} the request
      */
-    function request() {
+    function request(moving) {
         const to = target.value;
         if (moving.noteId) {
             return {
                 method: 'PUT',
-                url: `${draft.loadoutUrl()}/notes/${encodeURIComponent(moving.noteId)}/slot`,
+                url: `${moving.url}/notes/${encodeURIComponent(moving.noteId)}/slot`,
                 payload: { slot: to, version: moving.noteVersion },
             };
         }
         return {
             method: 'POST',
-            url: `${draft.loadoutUrl()}/moves`,
+            url: `${moving.url}/moves`,
             payload: {
-                equipmentVersion: draft.equipmentVersion(),
+                equipmentVersion: moving.equipmentVersion,
                 from: moving.from,
                 to,
-                replace: replaced().length > 0,
+                replace: replaced(moving).length > 0,
             },
         };
     }
 
-    target.addEventListener('change', showReplaced);
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const loadoutId = draft.loadoutId();
+    /**
+     * Moves what the dialog was opened for and shows the outcome.
+     *
+     * @param {Moving} moving what moves
+     * @param {HTMLElement | null} submitter the pressed button
+     */
+    async function move(moving, submitter) {
         const result = await sections.write({
-            ...request(),
-            submitter: event.submitter,
+            ...request(moving),
+            submitter,
             toast: false,
             async onConflict(/** @type {any} */ body) {
                 if (body?.code !== STALE_WRITE) {
                     showFrontendErrorToast(body?.detail || text('conflict'));
                     return true;
                 }
-                krtModal.close(MOVE_MODAL);
+                moving.dialog.close();
                 if (await draft.refresh({ broadcast: false })) {
                     showFrontendErrorToast(text('conflict'));
                 }
@@ -180,20 +199,39 @@ export function initMoveDialog({ sections, text, draft, showOutcome }) {
                 return true;
             },
         });
-        if (result.ok) {
-            const stayed = /** @type {{ stayed?: string[] }} */ (result.body || {}).stayed || [];
-            showFrontendSuccessToast(
-                stayed.length === 0
-                    ? text('moved')
-                    : `${text('moved')} ${text('moveStayed')} ${stayed.join(', ')}`,
-            );
-            krtModal.close(MOVE_MODAL);
-            await showOutcome(loadoutId);
-        }
-        draft.guard();
+        if (!result.ok) return;
+        const stayed = /** @type {{ stayed?: string[] }} */ (result.body || {}).stayed || [];
+        showFrontendSuccessToast(
+            stayed.length === 0
+                ? text('moved')
+                : `${text('moved')} ${text('moveStayed')} ${stayed.join(', ')}`,
+        );
+        moving.dialog.close();
+        await draft.refresh();
+    }
+
+    target.addEventListener('change', showReplaced);
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const moving = opened;
+        if (moving) void draft.writes.run('stored', () => move(moving, event.submitter));
     });
-    krtEvents.on('click', 'loadout-entry-move', open);
-    krtEvents.on('click', 'loadout-note-move', open);
+    krtEvents.on('click', 'loadout-entry-move', (button) => draft.writes.afterStored(button, open));
+    krtEvents.on('click', 'loadout-note-move', (button) => draft.writes.afterStored(button, open));
+}
+
+/**
+ * Reads the parts of the entries without a slot.
+ *
+ * @returns {Map<string, string>} the parts by {@link slotKey}
+ */
+function orphanParts() {
+    return new Map(
+        Array.from(document.querySelectorAll('[data-orphan-entry]'), (entry) => [
+            slotKey(entry.getAttribute('data-slot') || ''),
+            entry.getAttribute('data-part') || '',
+        ]),
+    );
 }
 
 /**

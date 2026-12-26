@@ -2503,8 +2503,12 @@ public final class BackendSeeder {
       ps.setString(4, portName);
       ps.setString(5, portType);
       ps.setObject(6, UUID.fromString(gameItemId));
-      ps.executeUpdate();
+      if (ps.executeUpdate() != 1) {
+        throw new IllegalStateException("No loadout part " + gameItemId);
+      }
       return id.toString();
+    } catch (IllegalStateException e) {
+      throw e;
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.seedLoadoutPort failed", e);
     }
@@ -2530,7 +2534,7 @@ public final class BackendSeeder {
       ps.setObject(4, UUID.fromString(gameItemId));
       ps.setObject(5, UUID.fromString(portId));
       if (ps.executeUpdate() != 1) {
-        throw new IllegalStateException("No loadout port " + portId);
+        throw new IllegalStateException("No loadout port " + portId + " or no part " + gameItemId);
       }
     } catch (IllegalStateException e) {
       throw e;
