@@ -213,13 +213,10 @@ export function renderMapRoute(view) {
             krtHtml`<li${currentStep(stepOfStop(index), view.step)}>${stopMarkup(stop, index, view)}${
                 legs[index] ? legMarkup(legs[index], stepOfLeg(index), view.step) : ''
             }</li>`,
-    )}</ol><div class="map-section__actions${
-        view.controls ? ' map-section__actions--flight' : ''
-    }"${
-        view.controls
-            ? krtHtml` role="group" aria-label="${routeText('map.flight')}" tabindex="-1" data-map-flight-buttons`
-            : ''
-    }>${view.controls ?? ''}${
+    )}</ol>${
+        view.controls &&
+        krtHtml`<div class="map-section__actions map-section__actions--flight" role="group" aria-label="${routeText('map.flight')}" tabindex="-1" data-map-flight-buttons>${view.controls}</div>`
+    }<div class="map-section__actions">${
         view.page &&
         krtHtml`<a class="btn btn-ghost" href="${view.page}" data-map-route-page>${routeText('map.page')}</a>`
     }<button type="button" class="btn btn-ghost" data-map-route-close>${routeText(

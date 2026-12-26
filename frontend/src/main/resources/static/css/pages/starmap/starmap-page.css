@@ -43,7 +43,7 @@
         flex: none;
         max-height: 60%;
         overflow-y: auto;
-        scroll-padding-bottom: var(--map-actions-height, 0px);
+        scroll-padding-bottom: var(--map-actions-height, 0);
         border-bottom: var(--border-hairline);
     }
     .measure__fields {
@@ -107,6 +107,11 @@
         position: sticky;
         bottom: 0;
         background-color: var(--surface-panel);
+    }
+    @container map-page (height < 520px) {
+        .map-section:has(.map-section__actions--flight) {
+            max-height: 100%;
+        }
     }
     .map-section__notice {
         flex: 1 0 100%;
@@ -174,6 +179,9 @@
             position: sticky;
             bottom: 0;
             background-color: var(--surface-panel);
+        }
+        .map-page__panel[data-sheet='half'] .map-section__actions--flight + .map-section__actions {
+            position: static;
         }
         .map-page__panel[data-sheet='half']:not([data-searching='true'])
             > :is(.measure, .map-section):has(.route-list)

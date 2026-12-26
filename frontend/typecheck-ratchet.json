@@ -471,6 +471,7 @@
       "starmap/starmap-view-schema.js",
       "starmap/starmap-view-top.js",
       "starmap/starmap-voice.js",
+      "starmap/starmap-way-signs.js",
       "starmap/starmap-ways.js",
       "starmap/starmap.js"
     ],
@@ -530,6 +531,7 @@
       "traderoute/map-route-layer.js",
       "traderoute/map-route-list.js",
       "traderoute/map-route-live.js",
+      "traderoute/map-route-room.js",
       "traderoute/map-route-stored.js",
       "traderoute/map-route-tab.js",
       "traderoute/map-route.js",

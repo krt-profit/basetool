@@ -285,7 +285,7 @@ export class MapRoute {
         );
         const covered = this.room.fit();
         if (step !== null && (covered || step !== this.step)) {
-            body.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
+            body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
         }
         this.step = step;
         this.drawn = opened.flight ?? null;

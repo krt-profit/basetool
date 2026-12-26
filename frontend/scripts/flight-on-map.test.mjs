@@ -243,7 +243,7 @@ test('a step moves the flight in place and keeps level and choice', async () => 
 test('the current step stays in sight, and only a step moves the list', async () => {
     const page = await openFlight(ticked(flying()));
     const seen = [];
-    page.element(BODY).parts['[aria-current="step"]'] = {
+    page.element(BODY).parts['.is-current'] = {
         scrollIntoView: (where) => seen.push({ ...where }),
     };
     await page.click('starmap-crumbs', { mapLevel: '' });
@@ -265,7 +265,7 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     const row = { offsetHeight: 110 };
     page.element(BODY).parts = {
         '[data-map-flight-buttons]': row,
-        '[aria-current="step"]': { scrollIntoView: () => seen.push(room[ROOM]) },
+        '.is-current': { scrollIntoView: () => seen.push(room[ROOM]) },
     };
     await page.click('starmap-crumbs', { mapLevel: '' });
     assert.equal(room[ROOM], '110px');
@@ -281,10 +281,16 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     assert.deepEqual(room, {});
 });
 
-test('the buttons stand beside the ways out', async () => {
+test('the row that stays in view holds the steps alone, the ways out follow it', async () => {
     const page = await openFlight(ticked(flying({ step: 1 })));
     const [, row] = page.list().split('map-section__actions map-section__actions--flight');
-    assert.match(row, /data-map-flight="back"[^]*data-map-flight="on"[^]*data-map-route-close/);
+    const [steps, out] = row.split('</div>');
+    assert.match(steps, /data-map-flight="back"[^]*data-map-flight="on"/);
+    assert.doesNotMatch(steps, /data-map-route-(page|close)/);
+    assert.match(
+        out,
+        /class="map-section__actions"[^]*data-map-route-page[^]*data-map-route-close/,
+    );
 });
 
 test('two devices that take the same step move the flight once', async () => {
