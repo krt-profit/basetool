@@ -4194,8 +4194,8 @@ a reconnect; it hears the member's room while a flight runs.
 
 The tab "Meine Flüge n" (REQ-TRADE-107) lists the member's history entries, newest first: stop
 sequence and source kind, outcome, ships, earned with "geplant", ended; "n von 100", the hint on 90
-days, on no times kept and that only the member sees it. Row actions "Nochmal fliegen", "Als Route
-speichern" and "Löschen"; a row opens the entry's detail.
+days, on no times kept except the end and that only the member sees it. Row actions "Nochmal
+fliegen", "Als Route speichern" and "Löschen"; a row opens the entry's detail.
 
 **Acceptance**
 
