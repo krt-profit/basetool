@@ -47,7 +47,7 @@ const summary = (contentVersion, id = 'm1', reservedScu = 0) => ({
 });
 
 /** Opens the tab on a mission whose stored state the test may change. */
-async function tab({ answers: own = {}, state = {} } = {}) {
+async function tab({ answers: own = {}, state = {}, slow = {} } = {}) {
     const mission = {
         routesVersion: 1,
         limit: 10,
@@ -89,6 +89,7 @@ async function tab({ answers: own = {}, state = {} } = {}) {
         around: '<span id="mission-routes-count"></span>',
         data: { missionId: 'm', liveSyncTopic: 'own' },
         answers,
+        slow,
     });
     const signal = async (next) => {
         Object.assign(mission, next);
@@ -661,4 +662,73 @@ test('a plan refused because the mission ended shows the frozen routes', async (
 
     assert.equal(page.document.getElementById('mission-routes-frozen').hidden, false);
     assert.ok(page.document.querySelector('[data-route-action="adopt"]') === null);
+});
+
+const ADD_MODAL = 'mission-route-add-modal';
+const tabsOf = (page) => page.document.querySelectorAll('[data-mission-tab]').length;
+const planOf = (page) => page.document.getElementById('route-card')?.textContent ?? '';
+
+test('a plan that changed as its mission ended shows without tabs before the new one is read', async () => {
+    const slow = {};
+    const { page, told } = await tab({ slow });
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    const reading = Promise.withResolvers();
+    slow[ONE] = reading.promise;
+    const changed = summary(4);
+    changed.ships[0].unitName = 'bravo';
+    await told({ frozen: true, routes: [changed] });
+
+    assert.equal(tabsOf(page), 0);
+    assert.match(planOf(page), /alpha/);
+    assert.doesNotMatch(planOf(page), /bravo/);
+    reading.reject(new Error('read'));
+    await settle();
+    assert.equal(tabsOf(page), 0);
+    assert.match(planOf(page), /Terminal a/);
+});
+
+test('a tab pressed as the mission ends opens nothing beside the frozen plan', async () => {
+    const { page, told } = await tab();
+    await page.press('[data-mission-open]');
+    const today = page.document.querySelector('[data-mission-tab="today"]');
+    const tabs = page.document.querySelector('[data-panel-tabs]');
+    await told({ frozen: true });
+    page.document.querySelector('[data-panel-shown]').before(tabs);
+    today.click();
+    await settle();
+
+    assert.match(planOf(page), /Terminal a/);
+    assert.equal(tabsOf(page), 0);
+});
+
+test('a reopened mission shows its tabs at once and computes with the next signal at the latest', async () => {
+    const { page, answers, told } = await tab({ state: { frozen: true } });
+    await page.press('[data-mission-open]');
+    const read = answers[`GET ${ONE}`];
+    answers[`GET ${ONE}`] = () => ({ status: 503 });
+    await told({ frozen: false });
+    assert.equal(tabsOf(page), 2);
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 0);
+
+    answers[`GET ${ONE}`] = read;
+    await told({});
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+    await told({});
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+});
+
+test('a mission that ends and reopens during the first reading computes its route once', async () => {
+    const slow = {};
+    const { page, mission, told } = await tab({ slow });
+    const reading = Promise.withResolvers();
+    slow[ONE] = reading.promise;
+    await page.press('[data-mission-open]');
+    await told({ frozen: true });
+    await told({ frozen: false });
+    delete slow[ONE];
+    reading.resolve({ summary: mission.routes[0], plan: PLAN });
+    await settle();
+
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
 });

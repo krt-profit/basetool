@@ -123,6 +123,10 @@ export class MissionRoutePanel {
         this.based = /** @type {number | undefined} */ (undefined);
         /** Whether the plan was frozen when the routes were read last. */
         this.wasFrozen = this.isFrozen();
+        /** Whether the plan is being read to compute it on today's data next. */
+        this.isOpening = false;
+        /** Whether the route on today's data was asked for since the plan was frozen last. */
+        this.isAsked = false;
         this.alone = oneAtATime();
         this.box = document.createElement('div');
         this.box.className = 'mission-route__plan';
@@ -257,7 +261,11 @@ export class MissionRoutePanel {
      */
     async open() {
         this.searched = null;
-        if (!(await this.read()) || this.isFrozen()) return;
+        this.isOpening = true;
+        const isRead = await this.read();
+        this.isOpening = false;
+        if (!isRead || this.isFrozen()) return;
+        this.isAsked = true;
         this.based = this.route().contentVersion;
         await showComputed(this.view, `${this.url}/open`, undefined, this.source(null));
     }
@@ -332,11 +340,13 @@ export class MissionRoutePanel {
         this.form.draw();
     }
 
-    /** Draws the stored plan. */
+    /** Draws the stored plan with the ships it was read with, unless the known ones are its own. */
     renderPlan() {
-        const route = this.detail?.plan;
+        const { plan: route, summary } = this.detail ?? {};
         if (!route) return;
-        const { ships = [] } = this.route();
+        const known = this.route();
+        const planned = known.contentVersion === this.readVersion ? known : (summary ?? known);
+        const { ships = [] } = planned;
         patchHtml(
             this.plan,
             krtHtml`${stopIndex(route)}${routeCard(
@@ -345,7 +355,7 @@ export class MissionRoutePanel {
                     job: { ships: ships.map(plannedShip) },
                     choices: this.ports.choices,
                     ratings: { at: () => krtHtml`` },
-                    fleet: this.ships(),
+                    fleet: plannedShips(planned),
                 },
                 [],
             )}`,
@@ -356,9 +366,10 @@ export class MissionRoutePanel {
      * Shows the stored plan or the route computed on today's data. Only one is part of the page, for
      * both use the same ids. A frozen plan has no other one beside it.
      *
-     * @param {'plan' | 'today'} shown what to show
+     * @param {'plan' | 'today'} wanted what to show
      */
-    show(shown) {
+    show(wanted) {
+        const shown = this.isFrozen() ? 'plan' : wanted;
         this.shown = shown;
         patchHtml(
             this.tabs,
@@ -387,20 +398,20 @@ export class MissionRoutePanel {
      * data.
      */
     async refresh() {
-        const turned = this.isFrozen() !== this.wasFrozen;
-        this.wasFrozen = this.isFrozen();
-        if (turned && !this.wasFrozen) {
-            void this.open();
-            return;
-        }
-        if (turned) this.freeze();
-        if (this.route().contentVersion === this.readVersion) this.draw();
-        else await this.read();
+        const isFrozen = this.isFrozen();
+        const isTurned = isFrozen !== this.wasFrozen;
+        const isRead = this.route().contentVersion === this.readVersion;
+        this.wasFrozen = isFrozen;
+        if (isTurned && isFrozen) this.freeze();
+        if (isTurned || isRead) this.draw();
+        if (!isFrozen && !this.isAsked && !this.isOpening) void this.open();
+        else if (!isRead) await this.read();
     }
 
     /** Drops what was computed or changed beside the stored plan. */
     freeze() {
         this.view.forget();
+        this.isAsked = false;
         this.searched = null;
         this.shown = 'plan';
         this.form.discard();
