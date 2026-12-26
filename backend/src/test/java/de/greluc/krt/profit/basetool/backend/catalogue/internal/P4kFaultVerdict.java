@@ -159,13 +159,21 @@ final class P4kFaultVerdict {
    *
    * @param column the table and the column
    * @param place the place of the value in the export
+   * @param forNone whether it stands for no value there, not for one the export states
    * @param value what is stored for it, as the database prints it
    */
-  private record Substitute(@NotNull String column, @NotNull String place, @NotNull String value) {}
+  private record Substitute(
+      @NotNull String column, @NotNull String place, boolean forNone, @NotNull String value) {
+
+    private boolean isFor(@NotNull Case one) {
+      return place.equals(one.place()) && forNone == one.fault().states().isEmpty();
+    }
+  }
 
   /**
-   * The substitutes: a weapon's mode whose fire action or action node states no kind is one of no
-   * known kind (REQ-P4K-030), and a quality beyond the range is cut to it (REQ-DATA-023).
+   * The substitutes: a weapon's mode that names no node, or one without a kind or whose kind names
+   * no type, is one of no known kind (REQ-P4K-030), and a quality beyond the range is cut to it
+   * (REQ-DATA-023).
    */
   private static final List<Substitute> SUBSTITUTES =
       List.of(
@@ -176,6 +184,7 @@ final class P4kFaultVerdict {
           new Substitute(
               "blueprint_requirement_modifier.quality_min",
               "configurations.blueprintTiers.rows[].costs[].context.modifiers[].ranges[].startQuality",
+              false,
               "1000.0"));
 
   /** The freight of a ship, which is read of a complete one only. */
@@ -473,6 +482,7 @@ final class P4kFaultVerdict {
     return new Substitute(
         "game_item_weapon_mode.mode_kind",
         "configurations.weaponActions.rows[]." + place,
+        true,
         WeaponFireModeKind.OTHER.name());
   }
 
@@ -481,7 +491,7 @@ final class P4kFaultVerdict {
   private static Set<String> substitutes(@NotNull String column, @NotNull List<Case> cases) {
     return SUBSTITUTES.stream()
         .filter(it -> it.column().equals(column))
-        .filter(it -> cases.stream().anyMatch(one -> it.place().equals(one.place())))
+        .filter(it -> cases.stream().anyMatch(it::isFor))
         .map(Substitute::value)
         .collect(Collectors.toSet());
   }
