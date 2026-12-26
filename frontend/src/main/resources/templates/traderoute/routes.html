@@ -48,7 +48,7 @@
                                 <span class="chip chip--warning" th:if="${route.lastOpen() != null and route.lastOpen() != 'COMPUTABLE'}" th:text="#{${'traderoute.routes.lastOpen.' + route.lastOpen()}}">zuletzt nicht berechenbar</span>
                             </td>
                             <td class="num" th:attr="data-label=#{traderoute.routes.ships}" th:text="${route.ships()}">1</td>
-                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">250.000</td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? '&asymp; ' + ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">&asymp; 250.000</td>
                             <td th:attr="data-label=#{traderoute.routes.opened}"><span class="utc-time" th:text="${route.lastOpenedAt()}"></span></td>
                             <td class="cell-actions">
                                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'saved-route-' + route.id()}, items=~{::saved-route-items})}">
@@ -97,7 +97,7 @@
                                 <span class="cell-sub" th:with="who=${route.contributorName() == null} ? #{traderoute.page.facts.former} : (${route.own()} ? #{traderoute.page.facts.you(${route.contributorName()})} : ${route.contributorName()})" th:text="#{traderoute.routes.unit.by(${who})}">eingetragen von Ada</span>
                             </td>
                             <td class="num" th:attr="data-label=#{traderoute.routes.ships}" th:text="${route.ships()}">1</td>
-                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">250.000</td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? '&asymp; ' + ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">&asymp; 250.000</td>
                             <td th:attr="data-label=#{traderoute.routes.snapshot}"><time th:datetime="${route.snapshotAt()}" th:text="${route.snapshotAt()}" data-route-age></time></td>
                             <td class="cell-actions">
                                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'unit-route-' + route.id()}, items=~{::unit-route-items})}">

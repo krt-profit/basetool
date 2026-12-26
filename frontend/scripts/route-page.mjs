@@ -49,6 +49,13 @@ const template = (name) =>
         '<th:block id="$1" ',
     );
 
+/** Tells an input from another field, as the scripts ask a browser. */
+class InputElement {
+    static [Symbol.hasInstance](element) {
+        return element?.tagName === 'INPUT';
+    }
+}
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -82,6 +89,7 @@ function storage() {
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {boolean} [page.agrees] what the member answers when the page asks
  * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
  */
 export async function openPage({
@@ -95,6 +103,7 @@ export async function openPage({
     form,
     narrow = false,
     slow = {},
+    agrees = true,
     around = '',
 }) {
     const document = miniDocument(around + templates.map(template).join(''));
@@ -110,7 +119,10 @@ export async function openPage({
         addresses: [],
         timers: [],
         topics: {},
+        receivers: {},
+        swapped: [],
         observed: [],
+        questions: [],
     };
     const answer = (method, url, payload) => {
         did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
@@ -136,6 +148,7 @@ export async function openPage({
             hash,
             origin: 'https://basetool.test',
             pathname: '/trade-routes',
+            search: '',
             assign: (address) => did.addresses.push(address),
         },
         history: {
@@ -152,6 +165,10 @@ export async function openPage({
                     did.errors.push(body?.detail ?? errorMessage);
                 return { ok, status, body };
             },
+            swap: async ({ container }) => {
+                did.swapped.push(container);
+                return true;
+            },
             getJson: async (url) => {
                 if (slow[url]) return slow[url];
                 const { ok, status, body } = answer('GET', url);
@@ -161,7 +178,10 @@ export async function openPage({
         },
         krtLiveSync: {
             subscribe: (topic, hear) => (did.topics[topic] = hear),
-            createReceiver: () => ({ apply() {}, retarget() {} }),
+            createReceiver: (receiver) => {
+                did.receivers[receiver.topic] = receiver;
+                return { apply() {}, retarget() {} };
+            },
         },
         krtModal: {
             open: (id) => did.opened.push(id),
@@ -170,10 +190,19 @@ export async function openPage({
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
             showFrontendSuccessToast: (text) => did.successes.push(text),
-            showKrtConfirm: async () => true,
+            showKrtConfirm: async (_title, text) => {
+                did.questions.push(text);
+                return agrees;
+            },
         },
     };
-    Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
+    Object.assign(globalThis, {
+        document,
+        window,
+        location: window.location,
+        Node: { ELEMENT_NODE: 1 },
+        HTMLInputElement: InputElement,
+    });
     globalThis.MutationObserver = class {
         constructor(changed) {
             did.observed.push(changed);

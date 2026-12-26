@@ -24,6 +24,7 @@
 
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
+import { searchObstacle } from '/js/traderoute/route-edit-controls.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
@@ -56,6 +57,17 @@ const FLEET_CHANGED = 'TRADE_ROUTE_FLEET_CHANGED';
 const NOT_FOUND = 404;
 
 /**
+ * Finds the shown route.
+ *
+ * @param {RouteWork} work the working state
+ * @returns {ApiDto<'TradeRoute'>} the route, an empty one before a result
+ */
+function shownRoute(work) {
+    const state = stateOf(work);
+    return state?.job.result?.routes?.[state.index] ?? {};
+}
+
+/**
  * Whether the working state shows its source as it was opened or last stored.
  *
  * @param {RouteWork} work the working state
@@ -85,16 +97,23 @@ function buttonsWhile(running) {
  *
  * @param {RouteWork} work the working state
  * @param {boolean} running whether its job still runs
+ * @param {number} searchStops the most stops a search plans
  * @returns {RouteButton[]} the actions, the main one first
  */
-function savedButtons(work, running) {
+function savedButtons(work, running, searchStops) {
     const { main, more } = buttonsWhile(running);
     const passOn = [more('share', 'action.share'), more('unit', 'action.unit')];
     if (showsSource(work)) {
+        const reason = searchObstacle(shownRoute(work), searchStops);
         return [
             { id: 'save', key: 'action.saved', kind: 'btn--cta', disabled: true },
             ...passOn,
             { id: 'search', key: 'action.searchAgain', kind: 'btn-ghost' },
+            {
+                ...more('optimise', 'action.optimise'),
+                disabled: running || reason !== undefined,
+                reason,
+            },
         ];
     }
     return [main('update', 'action.update'), more('save', 'action.saveNew'), ...passOn];
@@ -135,14 +154,15 @@ function unitButtons(work, running) {
  * Names the actions of the planner's result (REQ-TRADE-075, REQ-TRADE-110).
  *
  * @param {RouteWork} work the working state
+ * @param {number} searchStops the most stops a search plans
  * @returns {RouteButton[]} the actions, the main one first
  */
-export function plannerButtons(work) {
+export function plannerButtons(work, searchStops) {
     const { job } = stateOf(work) ?? {};
     const running = !job || !isEnded(job);
     const { more } = buttonsWhile(running);
     const kind = work.source?.kind;
-    if (kind === 'saved') return savedButtons(work, running);
+    if (kind === 'saved') return savedButtons(work, running, searchStops);
     if (kind === 'unit') return unitButtons(work, running);
     if (kind === 'mission') {
         return [

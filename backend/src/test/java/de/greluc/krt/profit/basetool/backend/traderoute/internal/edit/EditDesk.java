@@ -50,12 +50,15 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
 
@@ -87,7 +90,8 @@ final class EditDesk {
                 new RouteComputation(properties),
                 describer,
                 differ,
-                new StopChoices(describer, differ, world)),
+                new StopChoices(
+                    describer, differ, world, Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC))),
             jobs);
   }
 
@@ -119,6 +123,12 @@ final class EditDesk {
             outcome.result());
     readable.put(job.id(), job);
     return job;
+  }
+
+  /** Searches around some stops of a stored route with another request. */
+  RouteJob optimise(RouteRequest request, TradeRoute stored, String... pinned) {
+    return edits.optimise(
+        request, stored, Stream.of(pinned).map(RouteWorld::id).collect(Collectors.toSet()), OWNER);
   }
 
   /** Lets every later job find itself stopped. */

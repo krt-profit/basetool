@@ -195,7 +195,8 @@ class RouteReopeningTest {
             DriveSource.FACTORY,
             false,
             Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT),
-            TestDrives.TS_2);
+            TestDrives.TS_2,
+            null);
     RouteJobShip ship =
         new RouteJobShip(
             SHIP_TYPE, HANGAR_SHIP, 100, new RouteShipValues(104, List.of(), true, guessed), null);
@@ -413,6 +414,7 @@ class RouteReopeningTest {
     when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
     RouteDescriber describer = new RouteDescriber(today);
     RouteDiffer differ = new RouteDiffer(market(1));
+    Clock clock = Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC);
     return new RouteReopening(
         budget,
         fleet,
@@ -421,11 +423,11 @@ class RouteReopeningTest {
             new RouteComputation(properties),
             describer,
             differ,
-            new StopChoices(describer, differ, today)),
+            new StopChoices(describer, differ, today, clock)),
         new RouteDeviations(properties),
         today::data,
         jobs,
-        Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC));
+        clock);
   }
 
   private RouteJob run(RouteTask task) {

@@ -27,9 +27,13 @@ import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.AccessLevel;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -42,13 +46,18 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param crafted whether crafting changed its speed
  * @param estimates why the values are an estimate, empty when they are the drive's own
  * @param values the values the flight times follow from
+ * @param gameVersion the game version of the drive data, or {@code null} when nothing states it
  */
 public record RouteShipDrive(
     @Nullable UUID itemId,
     @NotNull DriveSource source,
     boolean crafted,
-    @NotNull @Unmodifiable Set<@NotNull DriveEstimate> estimates,
-    @NotNull QuantumDrive values) {
+    @With(AccessLevel.PRIVATE) @NotNull @Unmodifiable Set<@NotNull DriveEstimate> estimates,
+    @NotNull QuantumDrive values,
+    @With @Nullable @Size(max = RouteShipDrive.MAX_VERSION_LENGTH) String gameVersion) {
+
+  /** The longest name of a game version. */
+  static final int MAX_VERSION_LENGTH = 32;
 
   /** The slowest speed in m/s a flight time is computed with. */
   private static final double SLOWEST = 1e3;
@@ -75,7 +84,12 @@ public record RouteShipDrive(
    */
   public static RouteShipDrive of(ShipDrive.Known drive) {
     return new RouteShipDrive(
-        drive.gameItemId(), drive.source(), drive.crafted(), drive.estimates(), drive.values());
+        drive.gameItemId(),
+        drive.source(),
+        drive.crafted(),
+        drive.estimates(),
+        drive.values(),
+        drive.gameVersion());
   }
 
   /**
@@ -84,7 +98,22 @@ public record RouteShipDrive(
    * @return the same drive
    */
   public ShipDrive.Known known() {
-    return new ShipDrive.Known(values, itemId, source, crafted, estimates);
+    return new ShipDrive.Known(values, itemId, source, crafted, estimates, gameVersion);
+  }
+
+  /**
+   * Whether two ships fly with the same drive and values, whatever game version stated them.
+   *
+   * @param one a drive, or {@code null} for an unknown one
+   * @param other another drive, or {@code null} for an unknown one
+   * @return {@code false} when the drive, its origin or its values differ
+   */
+  public static boolean flySame(@Nullable RouteShipDrive one, @Nullable RouteShipDrive other) {
+    return Objects.equals(unversioned(one), unversioned(other));
+  }
+
+  private static @Nullable RouteShipDrive unversioned(@Nullable RouteShipDrive drive) {
+    return drive == null ? null : drive.withGameVersion(null);
   }
 
   /**
@@ -93,14 +122,10 @@ public record RouteShipDrive(
    * @return the same drive, still marked as an estimate
    */
   RouteShipDrive withoutLoadoutReasons() {
-    return new RouteShipDrive(
-        itemId,
-        source,
-        crafted,
+    return withEstimates(
         estimates.stream()
             .map(DriveEstimate::withoutLoadout)
-            .collect(Collectors.toUnmodifiableSet()),
-        values);
+            .collect(Collectors.toUnmodifiableSet()));
   }
 
   /**

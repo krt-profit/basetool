@@ -21,7 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { decimal, distance, duration } from '/js/traderoute/route-format.js';
+import { decimal, distance, estimatedDuration } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
@@ -80,7 +80,7 @@ function transferLine(transfer) {
     const way = routeText('mission.crew.transfer', fromTerminalName, toTerminalName);
     return krtHtml`<li class="mission-crew__transfer text-muted">${[
         way,
-        `≈ ${duration(seconds)}`,
+        estimatedDuration(seconds),
         typeof metres === 'number' ? distance(metres) : '',
     ]
         .filter(Boolean)
@@ -109,7 +109,7 @@ export function crewCards(routes, plans, lost = new Set()) {
                     transfers[index],
                 )}`;
             })}</ol>
-            <p>${routeText('mission.crew.total', duration(seconds))}</p>
+            <p>${routeText('mission.crew.total', estimatedDuration(seconds))}</p>
             <p class="form-hint">${routeText('mission.crew.hint')}</p>
         </section>`;
     });

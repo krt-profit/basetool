@@ -165,7 +165,8 @@ class MissionRouteViewsTest {
             DriveSource.FACTORY,
             false,
             Set.of(DriveEstimate.STALE_LOADOUT_ENTRY),
-            TestDrives.TS_2);
+            TestDrives.TS_2,
+            null);
     RouteShipValues values = new RouteShipValues(74, List.of(1, 8), false, guessed);
     RouteContent found =
         new RouteContent(

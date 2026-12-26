@@ -121714,6 +121714,16 @@
             "maxItems" : 10,
             "minItems" : 1
           },
+          "pinnedTerminalIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
           "routeId" : {
             "type" : "string",
             "format" : "uuid"
@@ -130702,6 +130712,11 @@
             },
             "uniqueItems" : true
           },
+          "gameVersion" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
           "itemId" : {
             "type" : "string",
             "format" : "uuid"
@@ -134334,6 +134349,9 @@
             "$ref" : "#/components/schemas/TradeRouteOnwardHop"
           },
           "overTimeLimit" : {
+            "type" : "boolean"
+          },
+          "pricesExpired" : {
             "type" : "boolean"
           },
           "rank" : {

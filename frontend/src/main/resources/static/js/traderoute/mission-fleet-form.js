@@ -233,7 +233,7 @@ export function stopTimes(times, editable) {
                 }</td>`;
             })}</tr>`;
         },
-    )}</tbody></table></details>`;
+    )}</tbody></table>${editable ? krtHtml`<p class="form-hint">${routeText('mission.times.hint')}</p>` : ''}</details>`;
 }
 
 /**

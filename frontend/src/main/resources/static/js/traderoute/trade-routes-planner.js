@@ -25,6 +25,7 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
 import {
     openCodeDialog,
+    openMissionDialog,
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
@@ -45,7 +46,8 @@ import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
-/** @import { AddedToUnit, SavedAs } from '/js/traderoute/route-planner.js' */
+/** @import { Beside } from '/js/traderoute/route-beside.js' */
+/** @import { AddedToMission, AddedToUnit, SavedAs } from '/js/traderoute/route-planner.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { RouteWork } from '/js/traderoute/route-work.js' */
 
@@ -169,6 +171,21 @@ async function toUnit(view, onAdded) {
     );
 }
 
+/**
+ * Opens the dialog that adds the shown route to the mission it came from.
+ *
+ * @param {RouteView} view the result
+ * @param {Extract<Beside, { kind: 'mission' }>} beside the mission's list
+ * @param {AddedToMission} onAdded hears of the mission route
+ */
+async function toMission(view, beside, onAdded) {
+    const { route } = (await view.storable()) ?? {};
+    if (!route) return;
+    openMissionDialog(route, view.work.source?.name ?? view.title(), beside, (added) =>
+        onAdded(added, route),
+    );
+}
+
 /** The dialogs of the editor, once one was asked for. */
 let dialogs = /** @type {{ stop: StopDialog, mark: MarkDialog } | null} */ (null);
 
@@ -253,6 +270,7 @@ async function start() {
             conflicted: askAboutConflict,
             share,
             toUnit,
+            toMission,
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
         },

@@ -67,7 +67,7 @@ function detours({ legs = [] }) {
 }
 
 /**
- * Names why the duration of a route is an estimate.
+ * Names why the duration or the cargo of a route is an estimate.
  *
  * @param {Route} route the route
  * @param {RouteJob} job its job, which names the ships

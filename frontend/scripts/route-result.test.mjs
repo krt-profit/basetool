@@ -39,9 +39,11 @@ import {
 const {
     RouteChoices,
     aboard,
+    commodityMarkers,
     currentStop,
     deviationGroups,
     keyFigures,
+    marker,
     routeCard,
     routeTabs,
     signalOf,
@@ -53,9 +55,11 @@ const {
     [
         'RouteChoices',
         'aboard',
+        'commodityMarkers',
         'currentStop',
         'deviationGroups',
         'keyFigures',
+        'marker',
         'routeCard',
         'routeTabs',
         'signalOf',
@@ -79,6 +83,29 @@ test('a single route has no tabs, several name the best and number the others', 
     assert.match(tabs, /tab\.best/);
     assert.match(tabs, /tab\.other&lt;1/);
     assert.match(tabs, /aria-selected="true"[^>]*data-route-tab="1"/);
+});
+
+test('each marker is a label with the tint of its meaning', () => {
+    const tints = {
+        info: ['estimated', 'demandUnknown', 'own', 'changed', 'inserted', 'appended'],
+        warning: ['stale', 'violates', 'reduced'],
+        danger: ['expired', 'illegal', 'soldOut', 'noDemand'],
+        primary: ['forced', 'edited', 'start', 'end'],
+        muted: ['fewReports'],
+        success: ['new'],
+    };
+    for (const [tint, meanings] of Object.entries(tints)) {
+        for (const meaning of meanings) {
+            assert.equal(
+                String(marker(meaning)),
+                `<span class="chip chip--${tint}">marker.${meaning}&lt;{0}|{1}&gt;</span>`,
+            );
+        }
+    }
+    assert.deepEqual(commodityMarkers({ illegal: true, warnings: ['EXPLOSIVE'] }).map(String), [
+        '<span class="chip chip--danger">marker.illegal&lt;{0}|{1}&gt;</span>',
+        '<span class="chip chip--warning">⚠ warning.EXPLOSIVE&lt;{0}|{1}&gt;</span>',
+    ]);
 });
 
 test('a plain route has no warning', () => {
@@ -203,32 +230,6 @@ test('an estimated drive explains the duration once for a whole convoy', () => {
     assert.equal(String(timeline(drawn)).match(/estimate\.SUBSTITUTE_VALUES/g).length, 1);
 });
 
-test('every place that shows an estimated duration marks it', () => {
-    const shown = plain();
-    const ships = flying({}, { drive: { estimates: ['SUBSTITUTE_VALUES'] } });
-    const figure = (now) => ({ before: 100, now, difference: 0, percent: 0 });
-    const deviations = { profit: figure(1), seconds: figure(900), profitPerHour: figure(4) };
-    const compared = (extra) => {
-        const source = {
-            route: shown,
-            job: job([shown], { ...extra, result: { routes: [shown], deviations } }),
-            choices,
-            ratings: NO_RATINGS,
-        };
-        return String(routeCard(source, [])).split('route-deviations')[0].split('</h3>')[1];
-    };
-    const tabs = (extra) =>
-        String(routeTabs([shown, shown], 0, [], false, job([shown, shown], extra)));
-
-    assert.match(compared(ships), /≈ 15 min/);
-    assert.match(compared(ships), /≈ 4 aUEC/);
-    assert.doesNotMatch(compared(flying({})), /≈/);
-    assert.equal(tabs(ships).match(/≈ 15 min/g).length, 2);
-    assert.doesNotMatch(tabs(flying({})), /≈/);
-    const second = String(routeTabs([shown, { ...shown, estimated: true }], 0));
-    assert.equal(second.match(/≈ 15 min/g).length, 1);
-});
-
 test('a hold nobody can read names its ship', () => {
     assert.deepEqual(warned(plain(), flying({}, { scuEstimated: true })), [
         { kind: 'hold', text: 'warn.hold<Rosi (Hull C)|{1}>' },
@@ -254,7 +255,7 @@ test('the head of the route marks an estimated drive and an estimated hold', () 
     );
 });
 
-test('an estimated drive marks the duration and every leg with a time', () => {
+test('an estimated drive marks every leg with a time', () => {
     const shown = route(plain().stops, { legs: [leg()] });
     const drawn = (estimates) => {
         const ships = flying({}, { drive: { estimates } });
@@ -264,11 +265,7 @@ test('an estimated drive marks the duration and every leg with a time', () => {
         String(timeline(drawn(estimates)))
             .split('trade-leg"')
             .slice(1);
-    const known = drawn([]);
-    const guessed = drawn(['SUBSTITUTE_VALUES']);
 
-    assert.doesNotMatch(String(keyFigures(known)), /≈/);
-    assert.match(String(keyFigures(guessed)), /≈ 15 min/);
     assert.doesNotMatch(legs([]).join(), /marker\.estimated/);
     assert.match(legs(['SUBSTITUTE_VALUES'])[0], /≈ 5 min.*estimate\.SUBSTITUTE_VALUES/);
 });
@@ -298,7 +295,51 @@ test('a leg of unknown time is no estimate of a drive', () => {
     assert.doesNotMatch(String(timeline(drawn)), /marker\.estimated/);
 });
 
-test('the tile of the objective is accented and an estimate is marked', () => {
+test('every reason for an estimate marks the route, whichever leg, stop or ship has it', () => {
+    const buy = stop('a', [trade('PURCHASE')]);
+    const sell = stop('b', [trade('SALE')]);
+    const reasonOf = (shown, ships = []) =>
+        warned(shown, { ships }).map(({ kind, text }) => [
+            kind,
+            /estimate\.([A-Z_]+)/.exec(text)?.[1],
+        ]);
+    const marked = (reason) => [['estimated', reason]];
+
+    for (const reason of ['ORBIT_DISTANCE', 'SURROUNDING_POSITION', 'BODY_CENTRE', 'SURFACE_ARC']) {
+        const shown = route([buy, sell], { legs: [leg({ estimates: [reason] })] });
+        assert.deepEqual(reasonOf(shown), marked(reason));
+    }
+    for (const reason of ['DEFAULT_LOADING_VALUES', 'MISSING_BOX_SIZES']) {
+        const shown = route([{ ...buy, estimates: [reason] }, sell]);
+        assert.deepEqual(reasonOf(shown), marked(reason));
+    }
+    for (const reason of [
+        'SUBSTITUTE_VALUES',
+        'STALE_LOADOUT_ENTRY',
+        'EMPTY_LOADOUT_SLOT',
+        'FACTORY_DRIVE_ASSUMED',
+    ]) {
+        const ships = [{ values: { scuEstimated: false, drive: { estimates: [reason] } } }];
+        assert.deepEqual(reasonOf(plain(), ships), marked(reason));
+    }
+});
+
+test('a route names each game version of its drive data once, and none that nothing states', () => {
+    const headOf = (...versions) => {
+        const ships = versions.map((gameVersion) => ({ values: { drive: { gameVersion } } }));
+        return String(
+            routeCard(
+                { route: plain(), job: job([plain()], { ships }), choices, ratings: NO_RATINGS },
+                [],
+            ),
+        );
+    };
+
+    assert.match(headOf('4.10.0', '4.10.0', '4.9.0'), /driveVersion&lt;4\.10\.0, 4\.9\.0\|/);
+    assert.doesNotMatch(headOf(null), /driveVersion/);
+});
+
+test('the tile of the objective is accented and every duration is marked as an estimate', () => {
     const figures = (objective, extra = {}) =>
         String(
             keyFigures({
@@ -310,8 +351,9 @@ test('the tile of the objective is accented and an estimate is marked', () => {
 
     assert.match(figures('MAX_PROFIT'), /route-figure--about" data-figure="profit"/);
     assert.match(figures('FASTEST'), /route-figure--about" data-figure="duration"/);
-    assert.match(figures('FASTEST', { estimated: true }), /≈ 15 min/);
-    assert.match(figures('FASTEST', { seconds: null }), /duration\.unknown/);
+    assert.match(figures('FASTEST'), /≈ 15 min/);
+    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈ 4\.000 aUEC/);
+    assert.match(figures('FASTEST', { seconds: null }), /value">duration\.unknown/);
 });
 
 test('a convoy adds a table per ship with its total, a single ship none', () => {

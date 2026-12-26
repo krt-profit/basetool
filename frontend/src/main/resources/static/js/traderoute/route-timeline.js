@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
+import { availabilityText } from '/js/traderoute/rating-markup.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -95,18 +96,6 @@ export function shipLabel({ job, choices, fleet }, index) {
  */
 export function driveEstimates({ ships = [] }) {
     return [...new Set(ships.flatMap(({ values }) => values?.drive?.estimates ?? []))];
-}
-
-/**
- * Marks a duration, or a figure that follows from it, as an estimate.
- *
- * @param {Route} route the route it belongs to
- * @param {RouteJob} job its job, which names the ships
- * @returns {string} what stands before the figure, empty for a known or an unknown duration
- */
-export function guessMark({ estimated, seconds }, job) {
-    const guessed = estimated || driveEstimates(job).length > 0;
-    return guessed && typeof seconds === 'number' ? '≈ ' : '';
 }
 
 /**
@@ -283,16 +272,7 @@ function cargo(trade, { index, terminalId }, deviation, source) {
         }</span>
         <span class="route-cargo__trust text-muted"><span>${routeText('price.age', age(reportedAt))}</span><span>${
             open ? '' : routeText(`offered.${side}`, decimal(offeredScu))
-        }</span>${
-            availability
-                ? krtHtml`<span>${routeText(
-                      'rating.availability',
-                      decimal(availability.value ?? 0),
-                  )} (${countText('rating.members', availability.members ?? 0)})</span>${
-                      availability.conclusive ? '' : marker('fewReports')
-                  }`
-                : ''
-        }</span>
+        }</span>${availabilityText(availability)}</span>
         ${scuPerShip.length > 1 ? krtHtml`<span class="route-cargo__split text-muted">${split}</span>` : ''}
         ${source.editing && side && commodityId ? source.editing.trade({ stop: index, commodityId, side }) : ''}
     </li>`;

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.travel.internal.drive;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kPatchVersionReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
@@ -54,6 +55,7 @@ class EffectiveShipDrives implements ShipDrives {
 
   private final QuantumDriveCatalogue catalogue;
   private final StoredShipDrives storedDrives;
+  private final P4kPatchVersionReader gameVersions;
 
   @NotNull
   @Override
@@ -61,7 +63,7 @@ class EffectiveShipDrives implements ShipDrives {
     if (ships.isEmpty()) {
       return List.of();
     }
-    DriveTable drives = new DriveTable(catalogue.drives());
+    DriveTable drives = driveTable();
     Map<UUID, QuantumDrivePort> ports =
         catalogue.portsOf(
             ships.stream().map(ShipDriveQuery::shipTypeId).collect(Collectors.toSet()));
@@ -87,7 +89,7 @@ class EffectiveShipDrives implements ShipDrives {
     if (ships.isEmpty()) {
       return List.of();
     }
-    DriveTable drives = new DriveTable(catalogue.drives());
+    DriveTable drives = driveTable();
     Map<UUID, QuantumDrivePort> ports =
         catalogue.portsOf(ships.stream().map(EquippedShip::shipTypeId).collect(Collectors.toSet()));
     return ships.stream()
@@ -106,6 +108,12 @@ class EffectiveShipDrives implements ShipDrives {
             .map(QuantumDriveFacts::gameItemId)
             .toList();
     return new DriveChoices(port != null, port == null ? null : port.factoryDriveId(), offered);
+  }
+
+  /** Only the import of the game files states every value of a drive, so its version is theirs. */
+  @NotNull
+  private DriveTable driveTable() {
+    return new DriveTable(catalogue.drives(), gameVersions.latestPatchVersion().orElse(null));
   }
 
   @Nullable
@@ -200,7 +208,7 @@ class EffectiveShipDrives implements ShipDrives {
       @NotNull Set<DriveEstimate> estimates,
       @NotNull DriveTable drives) {
     if (own != null) {
-      return new ShipDrive.Known(own, gameItemId, source, crafted, estimates);
+      return new ShipDrive.Known(own, gameItemId, source, crafted, estimates, drives.gameVersion());
     }
     QuantumDrive median = drives.medianOfSize(size);
     if (median == null) {
@@ -208,6 +216,6 @@ class EffectiveShipDrives implements ShipDrives {
     }
     Set<DriveEstimate> all = EnumSet.of(DriveEstimate.SUBSTITUTE_VALUES);
     all.addAll(estimates);
-    return new ShipDrive.Known(median, gameItemId, source, false, all);
+    return new ShipDrive.Known(median, gameItemId, source, false, all, drives.gameVersion());
   }
 }

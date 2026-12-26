@@ -293,7 +293,7 @@ class RouteProxyControllerTest {
     assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/copy");
     missions.plan(OTHER, ID, new MissionRoutePlanRequest(List.of(), null));
     assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/plan");
-    missions.search(OTHER, new MissionRouteSearchRequest(List.of(), null));
+    missions.search(OTHER, new MissionRouteSearchRequest(List.of(), null, Set.of()));
     assertThat(asked()).isEqualTo("POST " + list + "/search");
   }
 

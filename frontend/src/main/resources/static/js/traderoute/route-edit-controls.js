@@ -20,8 +20,8 @@
 /** The controls that edit a route: the work bar, the pins and the buttons of a stop (REQ-TRADE-049). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { decimal, time } from '/js/traderoute/route-format.js';
-import { secondsOf } from '/js/traderoute/route-status.js';
+import { decimal } from '/js/traderoute/route-format.js';
+import { dataTime, secondsOf } from '/js/traderoute/route-status.js';
 import { canInsert, canRemove, editStops, isAppended } from '/js/traderoute/route-stops.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -100,7 +100,7 @@ export function editedStatus(history, { job }) {
         markup: krtHtml`<span>${[
             routeText('edit.step', history.at, history.length, stepText(step)),
             step && howText(step),
-            routeText('status.data', time(job.createdAt)),
+            routeText('status.data', dataTime(job.result)),
             routeText('edit.tabOnly'),
         ]
             .filter(Boolean)
@@ -110,6 +110,18 @@ export function editedStatus(history, { job }) {
                 : ''
         }`,
     };
+}
+
+/**
+ * Tells why the free stops of a route cannot be searched (REQ-TRADE-058).
+ *
+ * @param {Route} route the route
+ * @param {number} searchStops the most stops a search plans
+ * @returns {string | undefined} the reason, or undefined when they can
+ */
+export function searchObstacle(route, searchStops) {
+    if ((route.stops ?? []).length > searchStops) return routeText('optimise.long', searchStops);
+    return editStops(route).every(({ pinned }) => pinned) ? routeText('optimise.fixed') : undefined;
 }
 
 /**
@@ -123,11 +135,7 @@ function pinBar(route, { locked, searchStops }) {
     const stops = editStops(route);
     const fixed = stops.filter(({ pinned }) => pinned).length;
     const long = (route.stops ?? []).length > searchStops;
-    const reason = long
-        ? routeText('optimise.long', searchStops)
-        : fixed === stops.length
-          ? routeText('optimise.fixed')
-          : undefined;
+    const reason = searchObstacle(route, searchStops);
     return krtHtml`<div class="route-bar" data-testid="route-pins"><span>${routeText(
         'pins',
         fixed,

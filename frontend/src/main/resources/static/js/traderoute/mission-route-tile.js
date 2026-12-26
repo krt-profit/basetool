@@ -21,7 +21,13 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
+import {
+    decimal,
+    estimatedDuration,
+    estimatedRate,
+    money,
+    signed,
+} from '/js/traderoute/route-format.js';
 import { label } from '/js/traderoute/route-markers.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -88,17 +94,16 @@ function mover(way, icon, { name }, possible) {
 }
 
 /**
- * Renders the tile of a mission route.
+ * Renders the content of a mission route's tile.
  *
  * @param {MissionRoute} route the mission route
  * @param {{ index: number, count: number, manageable: boolean, open: boolean }} place its position
  *     among the routes, whether the member may move it and whether its plan shows
- * @returns {KrtHtml} the tile with an empty place for its plan
+ * @returns {KrtHtml} the content with an empty place for its plan
  */
 export function routeTile(route, { index, count, manageable, open }) {
-    const { id, name, note, title, ships = [], profit, seconds, profitPerHour } = route;
-    return krtHtml`<li class="card mission-route" data-mission-route="${id}">
-        <div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
+    const { name, note, title, ships = [], profit, seconds, profitPerHour } = route;
+    return krtHtml`<div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
         <div class="mission-route__what"><h3 class="card-title">${name}</h3><p>${title}</p>${
             note ? krtHtml`<p class="text-muted">${note}</p>` : ''
         }</div>${
@@ -111,11 +116,10 @@ export function routeTile(route, { index, count, manageable, open }) {
                 krtHtml`<li class="chip${ship.aboard ? ' chip--data' : ''}">${unitShipName(ship)}</li>`,
         )}</ul>
         <div class="route-marks">${tileMarks(route)}</div>
-        <div class="route-bar"><strong>${money(profit)}</strong><span>${duration(seconds)}</span><span>${rate(
+        <div class="route-bar"><strong>${money(profit)}</strong><span>${estimatedDuration(seconds)}</span><span>${estimatedRate(
             profitPerHour,
         )}</span><button type="button" class="btn btn-outline mission-route__open" data-mission-open aria-expanded="${open}">${routeText(
             open ? 'mission.close' : 'mission.open',
         )}</button></div>
-        <div data-mission-plan${open ? '' : krtHtml` hidden`}></div>
-    </li>`;
+        <div data-mission-plan${open ? '' : krtHtml` hidden`}></div>`;
 }

@@ -113,7 +113,9 @@ async function start() {
         }
         lost.hidden = true;
     } catch (_ignored) {
-        if (asked === turn) lost.hidden = false;
+        if (asked !== turn) return;
+        reported = null;
+        lost.hidden = false;
     } finally {
         if (asked === turn) placePart('loading').hidden = true;
     }

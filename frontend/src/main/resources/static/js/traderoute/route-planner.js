@@ -23,12 +23,14 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import {
+    missionSource,
     plannerButtons,
     savedSource,
     SOURCE_OF,
@@ -39,6 +41,7 @@ import { StartScreen } from '/js/traderoute/route-start.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
 
+/** @import { Beside } from '/js/traderoute/route-beside.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
@@ -90,6 +93,12 @@ function pageOf(source) {
  */
 
 /**
+ * Hears of a new mission route.
+ *
+ * @typedef {(route: ApiDto<'MissionRouteSummary'>, computed: ComputedRoute) => void} AddedToMission
+ */
+
+/**
  * What the planner works with.
  *
  * @typedef {object} PlannerPorts
@@ -106,6 +115,8 @@ function pageOf(source) {
  *     of an update whose route changed or is gone
  * @property {(view: RouteView) => Promise<void>} share shares the shown route
  * @property {(view: RouteView, onAdded: AddedToUnit) => Promise<void>} toUnit adds the shown route to a unit
+ * @property {(view: RouteView, beside: Extract<Beside, { kind: 'mission' }>, onAdded: AddedToMission)
+ *     => Promise<void>} toMission adds the shown route to a mission
  * @property {(editor: RouteEditor, position: number) => void} insertStop lets the member choose a
  *     terminal for a further stop
  * @property {(editor: RouteEditor, trade: TradeAtStop) => void} markTrade asks how much of a trade
@@ -158,7 +169,7 @@ export class RoutePlanner {
         this.view = new RouteView(parts, choices, work, {
             fetch: ports.fetch,
             keepWork: ports.keepWork,
-            buttons: plannerButtons,
+            buttons: (shown) => plannerButtons(shown, choices.limits.searchStops),
             onAction: (action) => this.act(action),
             follow: ports.follow,
             ratings: ports.ratings,
@@ -277,6 +288,7 @@ export class RoutePlanner {
         if (action === 'share') this.ports.share(this.view);
         if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
+        if (action === 'optimise') this.editor.act(action);
     }
 
     /**
@@ -332,10 +344,28 @@ export class RoutePlanner {
     async settle(conflict) {
         const { source } = this.work;
         const way = await this.ports.conflicted(conflict);
-        if (way === 'save') this.act(source?.kind === 'unit' ? 'unit' : 'save');
+        if (way === 'save') this.saveBeside(await placeBeside(source, this.ports.fetch));
         if (way === 'reload' && source && source.kind !== 'shared') {
             if (source.kind === 'mission') window.location.assign(missionPage(source));
             else if (source.id) await this.openStored(source.kind, source.id);
+        }
+    }
+
+    /**
+     * Saves the shown route as a new one beside its source.
+     *
+     * @param {Beside} beside the list that takes it
+     */
+    saveBeside(beside) {
+        if (beside.kind === 'saved') this.save();
+        if (beside.kind === 'unit') this.toUnit();
+        if (beside.kind === 'mission') {
+            this.ports.toMission(this.view, beside, (route, computed) => {
+                this.work.source = missionSource(beside.missionId, route, computed);
+                this.renderSource();
+                this.view.keep();
+                this.view.renderResult();
+            });
         }
     }
 

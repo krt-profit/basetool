@@ -134,7 +134,8 @@ class SavedRouteServiceTest {
         96,
         List.of(),
         false,
-        new RouteShipDrive(null, DriveSource.FACTORY, false, Set.of(reason), TestDrives.TS_2));
+        new RouteShipDrive(
+            null, DriveSource.FACTORY, false, Set.of(reason), TestDrives.TS_2, null));
   }
 
   @Test
