@@ -2904,7 +2904,8 @@ that has no entry at all, before it is used.
   image build does not fail the release; `./gradlew wrapper` keeps both values.
 - **Checksums only.** Gradle does not verify PGP signatures (ADR-0208 says why and when to revisit).
 - **CI installs one JDK archive, pinned by version and SHA-256.** Only the composite action
-  [`setup-jdk`](../../.github/actions/setup-jdk/action.yml) sets up Java. It downloads the archive
+  [`setup-jdk`](../../.github/actions/setup-jdk/action.yml) installs a JDK on a runner; the check of
+  REQ-OPS-065 uses the JDK 17 the runner brings along. The action downloads the archive
   of the named Temurin release from GitHub, ends the job when the SHA-256 differs from the committed
   one, and hands the file to `actions/setup-java` as `jdkfile`. No vendor API chooses a version, a
   JDK in the runner's tool cache is not taken (`force-download: true`), and a new release or an
@@ -2917,7 +2918,7 @@ that has no entry at all, before it is used.
   version-pinned only. Each requirement file is compiled from the `<name>.in` beside it and keeps
   uv's header, from which Dependabot's `uv` entry takes `--universal` and the Python version when
   it recompiles the file; Dependabot's npm entry covers the markdownlint lockfile. The pins it
-  cannot see (tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
+  cannot see (the JDK, tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
   lokitool archive and its runner image, the collections) are listed in [`dependency-pins.md`](../dependency-pins.md)
   with how each one moves.
 - **`-sources.jar`, `-javadoc.jar` and the Gradle distribution's `gradle-<version>-src.zip` are

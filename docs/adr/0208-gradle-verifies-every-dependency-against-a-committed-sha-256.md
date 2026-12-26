@@ -149,11 +149,11 @@ still offer an older, genuinely signed JDK.
 
 ## Amendment 3 (2026-12-26) — CI installs one JDK archive, pinned by SHA-256
 
-This replaces Amendment 2. Accounts that can publish Adoptium's releases were taken over on
-2026-12-24, and Adoptium has not said whether the key that signs the archives was read. That is the
-first limit Amendment 2 names: a signature proves nothing once the key may be out. CI would also have
-taken any newer release the API named, without a commit. The provider JAR of a release is compiled with this JDK, so
-the exposure is not limited to test runs.
+This replaces Amendment 2. Bot accounts of Adoptium's build and release automation were taken over
+on 2026-12-24, and Adoptium has not said whether the key that signs the archives was read. That is
+the first limit Amendment 2 names: a signature proves nothing once the key may be out. CI would also
+have taken any newer release the API named, without a commit. The provider JAR of a release is
+compiled with this JDK, so the exposure is not limited to test runs.
 
 CI therefore treats the JDK like every other tool outside Gradle: `setup-jdk` names one release and
 the SHA-256 of its archive, downloads it from the GitHub release and hands the checked file to

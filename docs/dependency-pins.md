@@ -89,15 +89,21 @@ Use this record to decide whether to move a dependency or drop an override. The 
 
 ### Moving the JDK of CI
 
-The JDK of CI has the same release as the `eclipse-temurin:27-*-alpine` images; when Dependabot moves
-those digests to a new release, move `TEMURIN_VERSION` and `TEMURIN_LINUX_X64_SHA256` in the same pull
-request.
+The JDK of CI has the same release as the `eclipse-temurin:27-*-alpine` images. Nothing checks that,
+and the images move in two Dependabot pull requests, one for `docker/app` and one for
+`docker/keycloak-server`. So a new release goes into one pull request made by hand that moves all of
+them, `TEMURIN_VERSION` and `TEMURIN_LINUX_X64_SHA256` included; close the two of Dependabot. A new
+digest can also be a rebuild with the same JDK, which leaves the pin as it is.
 
-1. **Compare the SHA-256 from two sources**: the `.sha256.txt` asset beside the archive, and the hash of
-   the archive you downloaded yourself.
+1. **Read the release from the image**, `JAVA_VERSION` in its configuration:
+   `docker buildx imagetools inspect <image>@<digest> --format '{{json .Image}}'`. A new major version
+   also changes the repository and the file name in the action.
 2. **Check the archive's `.sig` with the Adoptium key**, fingerprint
    `3B04D753C9050D9A5D343F39843C48A565F8F04B`
-   ([Adoptium's own publication](https://adoptium.net/installation/gpg-verification/)).
+   ([Adoptium's own publication](https://adoptium.net/installation/gpg-verification/)), and take the
+   SHA-256 of that checked file. The `.sha256.txt` beside the archive shows only a damaged download,
+   because whoever can replace one asset can replace the other. The `digest` and `updated_at` GitHub's
+   API names for the asset show whether it was replaced after the release.
 3. **Take no release published after 2026-12-24 until Adoptium has said whether that key leaked** in the
    incident of that day; this holds for the image digests too. The owner decides about an exception.
 4. **A different fingerprint without an announcement means stop.** Confirm a new key with a second source
