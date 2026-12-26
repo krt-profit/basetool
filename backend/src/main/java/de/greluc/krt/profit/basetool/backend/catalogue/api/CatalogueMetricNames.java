@@ -63,6 +63,14 @@ public final class CatalogueMetricNames {
       "basetool.catalogue.weapons.with.fire.modes";
 
   /**
+   * Untagged gauge {@code basetool_catalogue_weapons_several_fire_modes}: the ship guns with more
+   * than one fire mode, of which the loadout calculator counts the first (REQ-LCALC-004,
+   * REQ-OBS-030).
+   */
+  public static final String CATALOGUE_WEAPONS_SEVERAL_FIRE_MODES =
+      "basetool.catalogue.weapons.several.fire.modes";
+
+  /**
    * Untagged gauge {@code basetool_catalogue_items_with_facts}: the game items with a stored item
    * fact (REQ-P4K-111, REQ-OBS-023).
    */

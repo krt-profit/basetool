@@ -10,6 +10,7 @@ GAUGE|basetool.catalogue.items.with.stats|{source=SCWIKI}|null
 GAUGE|basetool.catalogue.port.types.unknown|{}|null
 GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=stated}|null
 GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=unstated}|null
+GAUGE|basetool.catalogue.weapons.several.fire.modes|{}|null
 GAUGE|basetool.catalogue.weapons.with.fire.modes|{}|null
 GAUGE|basetool.deletion.request.pending.count|{}|null
 GAUGE|basetool.deletion.request.pending.oldest.age|{}|seconds

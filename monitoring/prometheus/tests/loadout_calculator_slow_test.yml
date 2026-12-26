@@ -1,0 +1,113 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - six percent of the calculations take longer than 300 ms
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.2"}'
+        values: "0+94x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.3"}'
+        values: "0+94x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.5"}'
+        values: "0+100x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="+Inf"}'
+        values: "0+100x60"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+100x60"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LoadoutCalculatorSlow
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: LoadoutCalculatorSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Loadout calculator p95 >300ms"
+              description: "The loadout calculator answered slower than 300 ms at the 95th percentile for 15 minutes, with at least 20 calculations in 15 minutes (REQ-LCALC-007, REQ-LOADOUT-054). The loadout page shows its values late after every change. Compare the durations and the number of calculations on the dashboard Loadouts with the CPU and the database of the backend."
+
+  - name: silent - four percent take longer, so the 95th percentile keeps the target
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.2"}'
+        values: "0+96x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.3"}'
+        values: "0+96x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.5"}'
+        values: "0+100x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="+Inf"}'
+        values: "0+100x60"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+100x60"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: LoadoutCalculatorSlow
+        exp_alerts: []
+
+  - name: silent - every calculation is slow, but one a minute is too few to judge
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.2"}'
+        values: "0+0x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.3"}'
+        values: "0+0x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.5"}'
+        values: "0+1x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="+Inf"}'
+        values: "0+1x60"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+1x60"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: LoadoutCalculatorSlow
+        exp_alerts: []
+
+  - name: silent - only refused requests take long
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.2"}'
+        values: "0+10x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.3"}'
+        values: "0+10x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.5"}'
+        values: "0+10x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="+Inf"}'
+        values: "0+10x60"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+10x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="refused",le="0.2"}'
+        values: "0+0x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="refused",le="0.3"}'
+        values: "0+0x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="refused",le="0.5"}'
+        values: "0+10x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="refused",le="+Inf"}'
+        values: "0+10x60"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="refused"}'
+        values: "0+10x60"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: LoadoutCalculatorSlow
+        exp_alerts: []
+
+  - name: silent - nobody opens a loadout
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.2"}'
+        values: "7x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.3"}'
+        values: "7x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.5"}'
+        values: "7x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="+Inf"}'
+        values: "7x60"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "7x60"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: LoadoutCalculatorSlow
+        exp_alerts: []

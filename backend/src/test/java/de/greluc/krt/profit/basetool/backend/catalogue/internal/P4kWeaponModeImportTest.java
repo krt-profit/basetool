@@ -82,6 +82,9 @@ class P4kWeaponModeImportTest {
   /** The damage of one bullet of the SMG's charged burst at full charge: 13 energy times 1.2. */
   private static final double SMG_FULL_CHARGE_DAMAGE = 13 * 1.2;
 
+  /** The item type of a ship's gun. */
+  private static final String GUN = "WeaponGun";
+
   /** The combat bases, keyed by owner GUID. */
   private static final String COMBAT_BASES = "projections.weaponCombatBases";
 
@@ -328,6 +331,37 @@ class P4kWeaponModeImportTest {
     entityManager.flush();
 
     assertThat(modeRepository.countWeapons()).isEqualTo(before + 1);
+  }
+
+  @Test
+  void onlyAWeaponOfTheTypeWithTwoFireModes_isCountedAsHavingSeveral() {
+    GameItem twoModes = ofType(other("Two-mode gun"), GUN);
+    GameItem twoAmmunitions = ofType(other("Two-ammunition gun"), GUN);
+    GameItem miningLaser = ofType(other("Two-mode mining laser"), "WeaponMining");
+    modeRepository.saveAll(
+        List.of(
+            modeAt(twoModes, 0, 0),
+            modeAt(twoModes, 1, 1),
+            modeAt(twoAmmunitions, 0, 0),
+            modeAt(twoAmmunitions, 1, 0),
+            modeAt(miningLaser, 0, 0),
+            modeAt(miningLaser, 1, 1)));
+    entityManager.flush();
+
+    assertThat(modeRepository.countWeaponsWithSeveralFireModes(GUN)).isEqualTo(1);
+  }
+
+  private static @NotNull GameItem ofType(@NotNull GameItem item, @NotNull String type) {
+    item.setP4kType(type);
+    return item;
+  }
+
+  private static @NotNull GameItemWeaponMode modeAt(
+      @NotNull GameItem weapon, int position, int modeIndex) {
+    GameItemWeaponMode mode = mode(weapon, RAPID);
+    mode.setPosition(position);
+    mode.setModeIndex(modeIndex);
+    return mode;
   }
 
   @Test

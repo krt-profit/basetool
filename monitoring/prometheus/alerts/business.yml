@@ -251,6 +251,15 @@ groups:
           summary: "No weapon carries its values per fire mode"
           description: "For two days game items carry P4K stat base values but no weapon has a row in game_item_weapon_mode, so the blueprint recipe view falls back to one damage and one fire rate per weapon (REQ-P4K-030, REQ-OBS-023, ADR-0449). The P4K import writes the rows from the reduced catalogue's projections.weaponCombatBases. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export's weaponCombatBases rows of model nominalBullet carry values and that P4kReducedWeaponModes reads them."
 
+      - alert: WeaponWithSeveralFireModes
+        expr: max(basetool_catalogue_weapons_several_fire_modes) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ship guns with several fire modes ({{ $value }})"
+          description: "The catalogue holds ship guns with more than one fire mode (REQ-LOADOUT-054). The loadout calculator counts the first mode only and names the gun, so its sums leave the other modes out (REQ-LCALC-004). Check the guns' entries in game_item_weapon_mode after the last P4K import, and decide whether the calculator needs a choice of the fire mode."
+
       - alert: P4kItemFactsMissing
         expr: max(basetool_catalogue_items_with_facts) == 0 and on() max(basetool_catalogue_items_with_stats{source="P4K"}) > 0
         for: 48h
@@ -950,6 +959,15 @@ groups:
           summary: "Last P4K import read unknown grades or classes ({{ $value }})"
           description: "The last P4K APPLY read item grade or itemClass values the Basetool does not know and stored them as no value. Check the run's change report (UNKNOWN_VALUE rows) and extend the mapping (REQ-OBS-022, REQ-P4K-018, REQ-P4K-019)."
 
+      - alert: PortTypeUnknown
+        expr: max(basetool_catalogue_port_types_unknown) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P4K import brought unknown port types ({{ $value }})"
+          description: "The last P4K APPLY brought port types on neither list of REQ-LOADOUT-029, so ports of these types are no slot on the loadout page (REQ-LOADOUT-054). The UNKNOWN_VALUE rows with the field types in the run's change report name them. Put each type on the list of slots or on the list of the types left out."
+
       - alert: P4kImportItemClassNullShareRose
         expr: max(basetool_p4k_import_last_run_item_class_null_ratio_change{job="basetool-backend"}) > 0.05
         for: 10m
@@ -1009,6 +1027,24 @@ groups:
         annotations:
           summary: "scmdb list not the imported build's for >7d"
           description: "For more than 7 days the scmdb list in force has not been the one for the imported P4K build: scmdb published no list for that build, or the reads failed. The last list stays in force and an APPLY maps it onto the new build, so a correction can name a value CIG has moved. Check the scmdb panel on the P4K import page and https://github.com/KrovaxCode/SCMDB_DATA, read the list again there, and disable a correction that no longer fits (REQ-OBS-022, REQ-P4K-097)."
+
+      - alert: LoadoutCalculatorSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(basetool_loadout_calculation_seconds_bucket{outcome="succeeded"}[15m]))) > 0.3 and on() sum(increase(basetool_loadout_calculation_seconds_count{outcome="succeeded"}[15m])) >= 20
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loadout calculator p95 >300ms"
+          description: "The loadout calculator answered slower than 300 ms at the 95th percentile for 15 minutes, with at least 20 calculations in 15 minutes (REQ-LCALC-007, REQ-LOADOUT-054). The loadout page shows its values late after every change. Compare the durations and the number of calculations on the dashboard Loadouts with the CPU and the database of the backend."
+
+      - alert: LoadoutCalculatorFailures
+        expr: sum(increase(basetool_loadout_calculation_seconds_count{outcome="failed"}[30m])) / sum(increase(basetool_loadout_calculation_seconds_count[30m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loadout calculations failing (>5%)"
+          description: "More than 5 % of the loadout calculations of the last 30 minutes broke off with an error (REQ-LOADOUT-054). Requests the calculator refuses do not count as errors. The members see no values for their loadout. Look for the exception of /api/v1/loadouts in the backend log."
 
       - alert: StoragePlaceUnconfirmed
         expr: max(basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds{job="basetool-backend"}) > 604800

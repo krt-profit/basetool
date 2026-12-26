@@ -5494,17 +5494,10 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
 
-> [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `shared`, `stale` and
-> `dormant` is sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
-> `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
-> `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`, and `basetool_sharing_bans` is
-> sampled by `SharingBusinessGauges`. `LoadoutBusinessGauges` also samples `basetool_loadout_reports` of
-> the kinds `share` and `value` with the states `open` and `closed`, the disputed values and the age of the
-> oldest open report;
-> `LoadoutReportWaiting` watches it. The operations dashboard shows the loadouts, the lookups, the bans
-> and the reports. The other states and metrics, the alerts and the dashboard of their
-> own are specified, not implemented. The rules are in
-> [`hangar-loadouts.md`](hangar-loadouts.md)
+> [!note] `LoadoutBusinessGauges` samples the loadouts, the reports, the age of the oldest open report and
+> the disputed values, and counts the states `stale` and `dormant` anew every 15 minutes at most.
+> `LoadoutCalculationMetrics` times the calculations, `ShareLookupMetrics` counts the lookups and
+> `SharingBusinessGauges` samples the bans. The rules are in [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.
 
 Every label is a fixed enumeration (REQ-OBS-006).
@@ -5512,23 +5505,29 @@ Every label is a fixed enumeration (REQ-OBS-006).
 - `basetool_loadout_calculation_seconds{outcome}`, a histogram with a bucket at 300 ms. The outcomes
   are `succeeded`, `refused` (the request named a ship, item or slot it may not) and `failed`.
 - `basetool_loadouts{state}` with `total`, `active`, `shared`, `stale`, `dormant`.
-- `basetool_loadout_reports{kind,state}`, `basetool_loadout_report_oldest_open_seconds` and
-  `basetool_loadout_disputed_values`.
+- `basetool_loadout_reports{kind,state}` with the kinds `share` and `value` and the states `open` and
+  `closed`, `basetool_loadout_report_oldest_open_seconds` and `basetool_loadout_disputed_values`.
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
-- `basetool_catalogue_weapons_several_fire_modes`.
-- `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
-  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`. Its alert
-  `PortTypeUnknown` and its panel come with #4479.
+- `basetool_catalogue_weapons_several_fire_modes` (`CatalogueStatBusinessGauges`): the items of the
+  type `WeaponGun` with entries of more than one fire mode in `game_item_weapon_mode`, the guns the
+  calculator counts with their first mode. Several entries of one mode count as one, and mining
+  lasers and salvage heads, which do have two modes, are no guns.
+- `basetool_catalogue_port_types_unknown` (`P4kCatalogueBusinessGauges`): the distinct
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
 **`WeaponWithSeveralFireModes`**, **`LoadoutReportWaiting`** and **`PortTypeUnknown`**, with the
-conditions of REQ-LOADOUT-054. The dashboard „Loadouts" shows every metric listed here.
+conditions of REQ-LOADOUT-054; all in `monitoring/prometheus/alerts/business.yml`.
+`LoadoutCalculatorSlow` judges the calculations that succeeded, from 20 of them in 15 minutes on, and
+`LoadoutCalculatorFailures` counts `failed` alone against all outcomes, since a refusal is the right
+answer to a wrong request. The dashboard „Loadouts" (`monitoring/grafana/dashboards/18-loadouts.json`)
+shows every metric listed here.
 
 **Acceptance**
 
-- [ ] Every alert has a promtool rule test that fires and stays silent.
-- [ ] The dashboard renders each panel from a metric listed here.
+- [x] Every alert has a promtool rule test that fires and stays silent.
+- [x] The dashboard renders each panel from a metric listed here.
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-LOADOUT-053, REQ-LOADOUT-054

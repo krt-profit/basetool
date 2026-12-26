@@ -1324,4 +1324,4 @@ metric names and the monitoring's view are in REQ-OBS-030.
 
 **Acceptance**
 
-- [ ] Every alert has a promtool rule test that fires and stays silent.
+- [x] Every alert has a promtool rule test that fires and stays silent.

@@ -1,0 +1,43 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - an import brings two port types on neither list
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_port_types_unknown{job="basetool-backend"}'
+        values: "0x20 2x40"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: PortTypeUnknown
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: PortTypeUnknown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "P4K import brought unknown port types (2)"
+              description: "The last P4K APPLY brought port types on neither list of REQ-LOADOUT-029, so ports of these types are no slot on the loadout page (REQ-LOADOUT-054). The UNKNOWN_VALUE rows with the field types in the run's change report name them. Put each type on the list of slots or on the list of the types left out."
+
+  - name: silent - every port type is on a list
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_port_types_unknown{job="basetool-backend"}'
+        values: "0x60"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: PortTypeUnknown
+        exp_alerts: []
+
+  - name: silent - the next import settled it
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_port_types_unknown{job="basetool-backend"}'
+        values: "0x5 2x5 0x50"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: PortTypeUnknown
+        exp_alerts: []
