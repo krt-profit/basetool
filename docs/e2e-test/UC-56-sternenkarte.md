@@ -8,7 +8,7 @@
 
 ## Actor and preconditions
 
-Use the isolated E2E stack and a seeded member of an org unit. The class seeds one star system with a planet and an outpost over JDBC, so it runs only on a stack it manages.
+Use the isolated E2E stack and a seeded member of an org unit. The class seeds one star system with a planet and an outpost over JDBC, so it runs only on a stack it manages. It then shows the outpost over the API, so that the frontend reads a map it already keeps again.
 
 ## Flow and expected result
 
