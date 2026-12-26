@@ -25,12 +25,14 @@
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 
 /**
- * What a press waits for. The same wish does not wait twice.
+ * What a press waits for. The same wish does not wait twice; a repeated one takes over where it is asked
+ * from.
  *
  * @typedef {object} Wish
  * @property {string} what what it opens
  * @property {string} [of] what it belongs to, where that can leave the page
  * @property {string} [from] the part of the page it was asked from, where another part shows the same
+ * @property {string} [unitId] the unit whose share it shows first
  */
 
 /** Why a read failed, in the words the member reads. */
@@ -62,7 +64,11 @@ export function tellFailure(error) {
  *     or when the same wish waits already
  */
 export async function askLast(wish, read) {
-    if (waiting?.what === wish.what && waiting.of === wish.of) return null;
+    if (waiting?.what === wish.what && waiting.of === wish.of) {
+        waiting.from = wish.from;
+        waiting.unitId = wish.unitId;
+        return null;
+    }
     waiting = wish;
     const isDue = () => waiting === wish;
     try {

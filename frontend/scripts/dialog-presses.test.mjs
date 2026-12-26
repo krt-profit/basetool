@@ -113,6 +113,21 @@ test('the same press does not wait twice', async () => {
     assert.equal(await askLast({ what: 'tab' }, async () => 'again'), 'again');
 });
 
+test('a repeated press takes over where it was asked from', async () => {
+    const { askLast, dropWish } = load();
+    const read = later();
+    const wish = { what: 'tab', of: 'one', from: 'panel', unitId: 'alpha' };
+    const waiting = askLast(wish, () => read.answer);
+    await askLast({ what: 'tab', of: 'one', from: 'card', unitId: 'beta' }, () =>
+        assert.fail('read twice'),
+    );
+    dropWish(({ from }) => from === 'panel');
+    read.resolve('found');
+
+    assert.equal(await waiting, 'found');
+    assert.deepEqual([wish.from, wish.unitId], ['card', 'beta']);
+});
+
 test('a dialog that opens takes the waiting press back', async () => {
     const { askLast, openOwnDialog } = load();
     const read = later();
