@@ -23,7 +23,7 @@
  */
 
 import { isMarker } from '/js/starmap/starmap-crowding.js';
-import { leadsHome } from '/js/starmap/starmap-leaders.js';
+import { leadsHome, standsByAnother } from '/js/starmap/starmap-leaders.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
 import { nodeBox } from '/js/starmap/starmap-rings.js';
 import { clearance, isCut, overlap, roomCost } from '/js/starmap/starmap-room.js';
@@ -140,6 +140,17 @@ export class NameRoom {
             this.isOffLines(spot) &&
             (!leader || leadsHome(leader, node, letters, this.aboveMarks))
         );
+    }
+
+    /**
+     * Whether a name with a line stands where it reads as that of another body.
+     *
+     * @param {MapNode} node the node of the name
+     * @param {LabelSpot} spot the spot
+     * @returns {boolean} false for a name without a line
+     */
+    misleads(node, { leader, letters }) {
+        return leader !== null && standsByAnother(node, letters, this.around.nodes);
     }
 
     /**

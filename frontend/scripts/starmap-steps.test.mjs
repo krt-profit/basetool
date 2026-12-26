@@ -536,6 +536,10 @@ async function open({
             canvas.fire('keydown', { key, repeat: false });
             for (const step of waiting.frames.splice(0)) step(clock.now);
         },
+        /** Moves the clock on while no timer runs out. */
+        moveClock: (milliseconds) => {
+            clock.now += milliseconds;
+        },
         /** Lets the member have smooth movements. */
         allowMovement: () => {
             motion.reduced = false;
@@ -2216,6 +2220,9 @@ for (const view of ['top', 'schema', 'globe']) {
 /** How long the map rests before its names look for new spots, in milliseconds. */
 const SETTLE = 200;
 
+/** How long a name stays shown or away at least while the map moves, in milliseconds. */
+const HOLD = 300;
+
 /** Matches the name of the planet on the map. */
 const HURSTON_NAME = /text-anchor="\w+">hurston/;
 
@@ -2272,4 +2279,25 @@ const HURSTON_NAME = /text-anchor="\w+">hurston/;
     assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'its name is left out');
     page.showView('globe');
     assert.match(page.drawing.markup, HURSTON_NAME, 'another view has its names at once');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.haul(230, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'its name is left out');
+    page.moveClock(HOLD - 1);
+    page.haul(-230, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'it stays away for a moment');
+    page.moveClock(1);
+    page.haul(5, 0);
+    assert.match(page.drawing.markup, HURSTON_NAME, 'then it is back while the map still moves');
+    assert.equal(page.timersOf(SETTLE), 1, 'the map does not rest yet');
+
+    page.moveClock(HOLD - 1);
+    page.haul(225, 0);
+    assert.match(page.drawing.markup, HURSTON_NAME, 'one that has just come back stays');
+    page.moveClock(1);
+    page.haul(5, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'until its moment is over');
 }

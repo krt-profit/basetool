@@ -390,7 +390,8 @@ const marksOf = ({ nodes }, without) =>
 
 /**
  * Checks the names of a map that moves: a place's keeps clear of everything; a body's may lie over
- * marks, but not over a name, and only a held one under a button.
+ * marks, but not over a name, and only a held one under a button. One with a line stands beside no other
+ * body.
  */
 function assertNamesMayPass(scene, { covered }, isHeld, at) {
     for (const label of scene.labels) {
@@ -404,6 +405,11 @@ function assertNamesMayPass(scene, { covered }, isHeld, at) {
                 const away = toBox(point, letters(other));
                 assert.ok(away > 0, `${at}: the line of ${label.text} over ${other.text}`);
             }
+        }
+        for (const other of label.leader ? scene.nodes : []) {
+            if (!isBody(other) || other.own || other.id === label.id) continue;
+            const away = toBox([other.x, other.y], box) - other.r;
+            assert.ok(away > BESIDE, `${at}: ${label.text} stands beside ${other.id}`);
         }
         const kept = [
             ...(label.body ? [] : marksOf(scene, label.id)),
@@ -440,8 +446,13 @@ class NameWatch {
             const passed = now - name.since;
             if (name.shown && passed < HOLD) {
                 const box = lettersAt(last.get(id), id, scene);
-                const names = scene.labels.map(letters);
-                assert.ok(!box || isNear(box, names), `${at}: ${id} goes after ${passed} ms`);
+                const others = scene.nodes.filter((node) => isBody(node) && node.id !== id);
+                const misleads =
+                    box &&
+                    last.get(id).place === null &&
+                    others.some(({ x, y, r }) => toBox([x, y], box) - r <= BESIDE + KEPT_FREE);
+                const mayGo = !box || misleads || isNear(box, scene.labels.map(letters));
+                assert.ok(mayGo, `${at}: ${id} goes after ${passed} ms`);
             } else if (!name.shown && id !== selected) {
                 assert.ok(name.body, `${at}: the place ${id} comes back`);
                 assert.ok(passed >= HOLD - 1e-6, `${at}: ${id} is back after ${passed} ms`);
@@ -499,6 +510,9 @@ const MOVEMENTS = [
         })),
     })),
 ];
+
+/** The movements after which a name that keeps its spot leaves no room for two others. */
+const twoMissing = [];
 
 for (const { window, size } of SIZES) {
     for (const { named, View, steps } of MOVEMENTS) {
@@ -567,10 +581,14 @@ for (const { window, size } of SIZES) {
             );
             const bodiesOf = ({ labels }) => labels.filter(({ body }) => body).length;
             const opened = bodiesOf(draw(view, pyro, 'pyro', size, chosen));
-            assert.ok(bodiesOf(rest) >= opened - 2, `${window}, ${named}: names are back at rest`);
+            const missing = opened - bodiesOf(rest);
+            assert.ok(missing <= 2, `${window}, ${named}: ${missing} names are not back at rest`);
+            if (missing === 2) twoMissing.push(`${window}, ${named}, ${selected}`);
         }
     }
 }
+
+assert.ok(twoMissing.length <= 1, `two names are missing after ${twoMissing.join('; ')}`);
 
 /** Draws Pyro with signs at every object. */
 function drawSigned(view, size, signs, names) {

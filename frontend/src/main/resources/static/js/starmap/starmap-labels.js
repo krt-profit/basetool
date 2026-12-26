@@ -303,8 +303,9 @@ function lastingSpot({ node, beside, apart }, room) {
 
 /**
  * Finds the spot of a name while the level is moved: the one it has, or none. The name of a body may
- * lie over marks there, and one that has just come back goes only for another name. The chosen object's
- * name always shows, and looks for another spot once it is out of sight.
+ * lie over marks there, and one that has just come back goes only for another name or when it would read
+ * as that of another body. The chosen object's name always shows, and looks for another spot once it is
+ * out of sight.
  *
  * @param {NameChoice} choice what it may choose from
  * @param {NameRoom} room what lies on the map
@@ -317,6 +318,7 @@ function movingSpot(choice, room, { isChosen, now }) {
     const body = !isMarker(node);
     if (!same || !last || !mayShow(last, body, now)) return null;
     if (!body) return room.isGood(node, same) ? same : null;
+    if (room.misleads(node, same)) return null;
     const stands = isHeld(last, now) ? !room.isOnName(same) : room.isGoodAboveMarks(node, same);
     return stands ? same : null;
 }

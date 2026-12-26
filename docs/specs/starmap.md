@@ -119,10 +119,12 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   turned, a name keeps its place beside its object or is left out; none but the chosen object's moves
   elsewhere:
   - The name of a celestial body and its line may pass over markers, signs and other bodies, but not
-    over another name, a name's line, a button or the edge of the map.
+    over another name, a name's line, a button or the edge of the map. Only in the first 300 ms after
+    its return a name may still lie over a line, a button or the edge.
+  - A name with a line that stands within 10 px of another body is left out, as at rest.
   - The name of a place is left out as soon as something is in its way, and comes back at rest.
   - The name of a body that was left out comes back at its own place, after 300 ms at the earliest, and
-    then stays at least as long, unless it would lie on another name.
+    then stays at least as long, unless it would lie on another name or read as that of another body.
   - The name of the chosen object shows as long as the object is on the map. When it would leave
     the map or come under a button, it moves at once to the free place farthest from both, one beside the
     object first.
@@ -152,9 +154,10 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   drawing tries at most one place per name (`starmap-names.test.mjs`). Wheel, drag and smooth movement
   wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
 - [x] In the same movements no name of a body comes back within 300 ms, and one that has come back goes
-  sooner only for another name; no name of a place comes back; no name lies on another. In a full turn a
-  name comes or goes twice at most on average, and on a desktop five of the seven bodies of Pyro have
-  their name on average (`starmap-names.test.mjs`).
+  sooner only for another name or beside another body; no name of a place comes back; no name lies on
+  another, and none with a line stands within 10 px of another body. In a full turn a name comes or goes
+  twice at most on average, and on a desktop five of the seven bodies of Pyro have their name on average
+  (`starmap-names.test.mjs`).
 - [x] While the map is dragged, the name of the chosen object lies on the map and clear of the buttons
   as long as the middle of the object is on the map. It moves only when it would not, and not in two
   steps running (`starmap-names.test.mjs`).

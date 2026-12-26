@@ -130,6 +130,24 @@ export function leaderTo(node, outer, letters) {
 }
 
 /**
+ * Whether a name stands beside another body than its own.
+ *
+ * @param {MapNode} node the node of the name
+ * @param {ScreenBox} letters the box of the letters
+ * @param {MapNode[]} nodes the nodes on screen
+ * @returns {boolean} true when it reads as the name of that body
+ */
+export function standsByAnother(node, letters, nodes) {
+    return nodes.some(
+        (other) =>
+            other !== node &&
+            !other.own &&
+            !isMarker(other) &&
+            nearestOf(other, letters).distance <= other.r + BESIDE_BODY,
+    );
+}
+
+/**
  * Whether nobody takes a name for that of a neighbour: it stands beside no other body, and its line
  * begins on the map and keeps clear of everything else there. The line of a place may run over the
  * level's own body, on which the place stands.
@@ -142,15 +160,9 @@ export function leaderTo(node, outer, letters) {
  */
 export function leadsHome(leader, node, letters, { nodes, boxes, lines, state, size }) {
     const others = nodes.filter((other) => other !== node);
-    const isBeside = others.some(
-        (other) =>
-            !other.own &&
-            !isMarker(other) &&
-            nearestOf(other, letters).distance <= other.r + BESIDE_BODY,
-    );
     const [[x, y]] = leader;
     return (
-        !isBeside &&
+        !standsByAnother(node, letters, nodes) &&
         x >= 0 &&
         y >= 0 &&
         x <= size.width &&
