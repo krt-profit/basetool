@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.list;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.sharing.client.ShareCodeBackendClient;
@@ -41,9 +42,11 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteBase;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteContentRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteOpenRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingResetResult;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -212,6 +215,20 @@ class RouteProxyControllerTest {
   }
 
   @Test
+  void theSharesAreReadWithTheirCodes() throws Exception {
+    server.enqueue(json(200, "[{\"id\":\"" + ID + "\",\"code\":\"" + CODE + "\"}]"));
+
+    ResponseEntity<Object> shares = stored.shared();
+
+    assertThat(shares.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(shares.getBody())
+        .asInstanceOf(list(SharedRouteSummary.class))
+        .singleElement()
+        .satisfies(share -> assertThat(share.code()).isEqualTo(CODE));
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/shared");
+  }
+
+  @Test
   void aRouteReachesItsUnitAsACopyOfTheJobsResult() throws Exception {
     server.enqueue(json(201, "{\"id\":\"" + ID + "\"}"));
 
@@ -224,6 +241,32 @@ class RouteProxyControllerTest {
     assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/unit");
     assertThat(request.getBody().readUtf8())
         .contains("\"owningOrgUnitId\":\"" + OTHER, "\"jobId\":\"" + ID);
+  }
+
+  @Test
+  void theUnitRoutesAreReadForTheActiveContextOrForOneUnit() throws Exception {
+    server.enqueue(json(200, "[{\"id\":\"" + ID + "\",\"name\":\"Gold\",\"own\":true}]"));
+    server.enqueue(json(200, "[]"));
+
+    ResponseEntity<Object> all = units.list(null);
+
+    assertThat(all.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(all.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(all.getBody())
+        .asInstanceOf(list(UnitRouteSummary.class))
+        .singleElement()
+        .satisfies(route -> assertThat(route.id()).isEqualTo(ID))
+        .satisfies(route -> assertThat(route.own()).isTrue());
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/unit");
+    units.list(OTHER);
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/unit?orgUnitId=" + OTHER);
+  }
+
+  @Test
+  void theRoutesOfAnotherUnitAreRefusedAsTheBackendRefusesThem() {
+    server.enqueue(json(403, "{\"status\":403}"));
+
+    assertThat(units.list(OTHER).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
   }
 
   @Test
