@@ -46,6 +46,9 @@ final class P4kCellFaults {
   /** The id no text of the catalogue has. */
   private static final String UNKNOWN_TEXT = "krtUnknownText";
 
+  /** The field of a cell that tells whether its value comes from an encrypted source. */
+  private static final String MARKER = "containsEncryptedSource";
+
   /** The name of the fault that marks a value as encrypted. */
   private static final String ENCRYPTED = "encrypted";
 
@@ -185,11 +188,15 @@ final class P4kCellFaults {
       return effect == Effect.MAY_BE_UNKNOWN ? word(name, UNKNOWN_TEXT) : this;
     }
 
-    /** The same fault in the key of a port's name, of which a word is none. */
+    /**
+     * The same fault in the key of a port's name: a word is no key, which an encrypted source may
+     * state.
+     */
     @NotNull
-    private Fault ofPortName() {
+    private Fault ofPortName(boolean encrypted) {
       return switch (effect) {
-        case MAY_BE_UNKNOWN -> new Fault(name, Effect.KEEPS, change);
+        case MAY_BE_UNKNOWN ->
+            new Fault(name, encrypted ? Effect.KEEPS_UNTOLD : Effect.KEEPS, change);
         case KEEPS_UNTOLD -> ENCRYPTED.equals(name) ? replacing() : this;
         case KEEPS, MAY_REPLACE, MAY_RENAME -> this;
       };
@@ -314,12 +321,13 @@ final class P4kCellFaults {
       faults.add(new Fault("missing", Effect.KEEPS_UNTOLD, _ -> null));
     }
     faults.addAll(ofNode(node));
-    return faults.stream().map(fault -> at(path, fault)).toList();
+    boolean encrypted = node.path(MARKER).booleanValue(false);
+    return faults.stream().map(fault -> at(path, fault, encrypted)).toList();
   }
 
   /** What a fault does at a place where it does more than its value tells. */
   @NotNull
-  private static Fault at(@NotNull String path, @NotNull Fault fault) {
+  private static Fault at(@NotNull String path, @NotNull Fault fault, boolean encrypted) {
     if (NAMING.matcher(path).matches()) {
       return fault.renaming();
     }
@@ -327,7 +335,7 @@ final class P4kCellFaults {
       return fault.ofText();
     }
     if (PORT_NAME.matcher(path).matches()) {
-      return fault.ofPortName();
+      return fault.ofPortName(encrypted);
     }
     boolean replaces =
         LINKED.matcher(path).matches()
@@ -345,10 +353,7 @@ final class P4kCellFaults {
       faults.add(state("unreadable", Effect.KEEPS));
       faults.add(state("absent", Effect.MAY_REPLACE));
       faults.add(
-          new Fault(
-              ENCRYPTED,
-              Effect.KEEPS_UNTOLD,
-              cell -> ((ObjectNode) cell).put("containsEncryptedSource", true)));
+          new Fault(ENCRYPTED, Effect.KEEPS_UNTOLD, cell -> ((ObjectNode) cell).put(MARKER, true)));
       for (Fault fault : ofValue(node.get("value"))) {
         faults.add(
             new Fault(
