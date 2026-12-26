@@ -445,7 +445,8 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > with fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
 > „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY and a booking out
 > of stock, which is preset to the whole entry. Whenever the focus goes to a button of the foot, the
-> dialog is described by its text. The confirmations inside a page (lifting a P4K correction, the
+> dialog is described by its text. An Enter or Escape held down since any dialog opened or closed is
+> ignored until it is released. The confirmations inside a page (lifting a P4K correction, the
 > preview of a P4K review) put the focus on „Abbrechen" too. A dialog that is filled in and sent
 > with Enter keeps the focus on its first field.
 >
@@ -549,8 +550,9 @@ the frame.
 - [x] A question opens with the focus on „Abbrechen": a second Enter cancels it, and Tab and Enter
   confirm it. A held Enter neither answers one nor opens it again.
 - [x] A dialog that only asks opens on „Abbrechen", and one whose required field is empty on its
-  first field. No template sets `autofocus` on a submit, danger or primary button, every dialog
+  first field. Templates set `autofocus` only on a safe button, every dialog
   that asks names its cancel button, and no script gives the focus to a button that confirms.
+- [x] An Enter held down opens a dialog once and leaves it open.
 - [x] Escape on the question of a stale save leaves the dialog and what was typed in it, and the
   save button has the focus again.
 - [x] A dialog that opens takes the toasts and the maintenance banner with it and hands them back.

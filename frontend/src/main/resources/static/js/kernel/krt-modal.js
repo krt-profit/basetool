@@ -13,6 +13,12 @@ const shownAs = new WeakMap();
 
 let showings = 0;
 
+/**
+ * Whether an Enter or Escape held down since a dialog opened or closed is still to be ignored. Its
+ * repeats would answer the dialog, close the one under it or open it again.
+ */
+let ignoresHeldKey = false;
+
 const FIELDS =
     'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
 
@@ -113,6 +119,7 @@ function showOnTop(dialog) {
  * @param {HTMLElement} dialog the dialog
  */
 function announceClosing(dialog) {
+    ignoresHeldKey = true;
     dialog.dispatchEvent(new CustomEvent('krt:modal-closing'));
 }
 
@@ -136,16 +143,21 @@ function cancelOfQuestion(overlay, hasField) {
 }
 
 /**
- * Describes a dialog by its text, which a screen reader does not read out by itself when the focus
- * goes to a button below it.
+ * Describes a dialog by its text while it opens on a button of its foot, because a screen reader
+ * does not read the text above that button out by itself.
  *
  * @param {HTMLElement} overlay the dialog
+ * @param {boolean} isOnFoot whether the focus goes to a button of the foot
  */
-function describeByText(overlay) {
+function describeByText(overlay, isOnFoot) {
     const body = overlay.querySelector('.krt-modal-body');
     if (!body) return;
     body.id ||= `${overlay.id}-body`;
-    overlay.setAttribute('aria-describedby', body.id);
+    if (isOnFoot) {
+        overlay.setAttribute('aria-describedby', body.id);
+    } else if (overlay.getAttribute('aria-describedby') === body.id) {
+        overlay.removeAttribute('aria-describedby');
+    }
 }
 
 /**
@@ -171,7 +183,7 @@ function focusInside(overlay, explicit) {
         if (target.classList.contains('krt-modal') && !target.hasAttribute('tabindex')) {
             target.setAttribute('tabindex', '-1');
         }
-        if (target.closest('.krt-modal-foot')) describeByText(overlay);
+        describeByText(overlay, !!target.closest('.krt-modal-foot'));
         target.focus({ preventScroll: true });
     }
 }
@@ -189,6 +201,7 @@ function open(ref, options) {
     if (!overlay) {
         return null;
     }
+    ignoresHeldKey = true;
     if (!returnFocus.has(overlay) || !isOpen(overlay)) {
         returnFocus.set(overlay, document.activeElement);
     }
@@ -251,6 +264,18 @@ function layerRoot() {
     const top = topmost();
     return top && top.matches(':modal') ? top : document.body;
 }
+
+document.addEventListener(
+    'keydown',
+    (event) => {
+        if (event.key !== 'Enter' && event.key !== 'Escape') return;
+        ignoresHeldKey &&= event.repeat;
+        if (!ignoresHeldKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+    },
+    true,
+);
 
 document.addEventListener(
     'cancel',

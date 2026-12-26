@@ -212,7 +212,8 @@ page behind it.
 - **`topmost()` follows the order of opening.** With questions in the body, the document order no
   longer tells which dialog lies on top.
 - **The cancel button has the first focus** (owner decision, 2026-12-26), in every question, so two
-  quick presses of Enter delete nothing. An Enter held down since the question opened is ignored.
+  quick presses of Enter delete nothing. An Enter or Escape held down since any dialog opened or
+  closed is ignored, by one listener in `krt-modal.js`.
 - **The same holds for a dialog of the wrapper that only asks.** `krtModal` recognises one by its
   foot and its fields instead of a mark in some forty dialogs, so a new dialog has it without a
   line of its own: no field, or a red action and no empty `required` field. A template names the

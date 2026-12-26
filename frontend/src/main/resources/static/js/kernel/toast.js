@@ -97,26 +97,14 @@ export function showFrontendSuccessToast(message) {
 
 document.addEventListener('DOMContentLoaded', initToasts);
 
-/** The keys that answer a question. */
-const ANSWER_KEYS = ['Enter', 'Escape'];
-
-/**
- * Whether an answer key held down since a question opened or closed is still to be ignored. Its
- * repeats would answer the next question or close the dialog under this one.
- */
-let ignoresHeldKey = false;
-
 // A page may close its dialog on Escape by a listener on the document, so a question's Escape must
 // not get there. The browser still cancels the question, unless the event is prevented.
 document.addEventListener(
     'keydown',
     (event) => {
-        if (!ANSWER_KEYS.includes(event.key)) return;
-        ignoresHeldKey &&= event.repeat;
-        if (ignoresHeldKey) event.preventDefault();
-        const isForQuestion =
-            event.key === 'Escape' && krtModal.topmost()?.matches('.krt-confirm-overlay');
-        if (ignoresHeldKey || isForQuestion) event.stopPropagation();
+        if (event.key === 'Escape' && krtModal.topmost()?.matches('.krt-confirm-overlay')) {
+            event.stopPropagation();
+        }
     },
     true,
 );
@@ -190,9 +178,6 @@ export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
     question.addEventListener('click', (event) => {
         if (event.target === question) close();
     });
-    question.addEventListener('krt:modal-closing', () => {
-        ignoresHeldKey = true;
-    });
     below?.addEventListener('krt:modal-closing', close);
     return new Promise((resolve) => {
         question.addEventListener('close', () => {
@@ -203,7 +188,6 @@ export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
             resolve(isConfirmed);
         });
         document.body.appendChild(question);
-        ignoresHeldKey = true;
         krtModal.open(question, { focus: cancel });
     });
 }

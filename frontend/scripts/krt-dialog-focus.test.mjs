@@ -32,6 +32,8 @@ import { flattenModule } from './flatten-module.mjs';
 const RESOURCES = fileURLToPath(new URL('../src/main/resources/', import.meta.url));
 
 const CANCEL = '<button type="button" class="btn btn-ghost" id="cancel">Abbrechen</button>';
+const SAFE_CANCEL =
+    '<button type="button" class="btn btn-ghost" id="cancel" autofocus>Abbrechen</button>';
 const DELETE = '<button type="submit" class="btn btn-danger" id="act">Löschen</button>';
 const SAVE = '<button type="submit" class="btn btn--cta" id="act">Speichern</button>';
 
@@ -56,9 +58,19 @@ function openPage(body, foot) {
         event.preventDefault();
         submits += 1;
     });
-    byId('opener').addEventListener('click', () => window.krtModal.open('dialog'));
+    let openings = 0;
+    byId('opener').addEventListener('click', () => {
+        openings += 1;
+        window.krtModal.open('dialog');
+    });
     byId('cancel').addEventListener('click', () => window.krtModal.close('dialog'));
-    return { page, byId, submits: () => submits, isOpen: () => window.krtModal.isOpen('dialog') };
+    return {
+        page,
+        byId,
+        openings: () => openings,
+        submits: () => submits,
+        isOpen: () => window.krtModal.isOpen('dialog'),
+    };
 }
 
 for (const [what, body, foot, expected] of [
@@ -72,15 +84,16 @@ for (const [what, body, foot, expected] of [
         'cancel',
     ],
     ['deletes once its reason is given', '<input id="field" required>', CANCEL + DELETE, 'field'],
+    [
+        'deletes and has a required field that is off',
+        '<input id="field"><input required disabled>',
+        CANCEL + DELETE,
+        'cancel',
+    ],
     ['is filled in', '<input id="field" value="Alt">', CANCEL + SAVE, 'field'],
     ['hides its fields', '<div hidden><input id="field"></div>', CANCEL + SAVE, 'cancel'],
     ['only closes', '', CANCEL, 'frame'],
-    [
-        'names its first button',
-        '<input id="field">',
-        CANCEL.replace('>', ' autofocus>') + SAVE,
-        'cancel',
-    ],
+    ['names its first button', '<input id="field">', SAFE_CANCEL + SAVE, 'cancel'],
     ['deletes and names its field', '<input id="field" autofocus>', CANCEL + DELETE, 'field'],
 ]) {
     test(`a dialog that ${what} opens on its ${expected}`, async () => {
@@ -105,13 +118,21 @@ for (const [what, body] of [
     });
 }
 
-test('a held Enter does not confirm', async () => {
-    const it = openPage('', CANCEL + DELETE);
-    await it.page.tabTo(it.byId('opener'));
-    await it.page.enter();
-    for (let press = 0; press < 5; press += 1) await it.page.enter(true);
-    assert.equal(it.submits(), 0);
-});
+for (const repeats of [5, 6]) {
+    test(`an Enter held for ${repeats} repeats opens a dialog once and leaves it open`, async () => {
+        const it = openPage('', CANCEL + DELETE);
+        await it.page.tabTo(it.byId('opener'));
+        await it.page.enter();
+        for (let press = 0; press < repeats; press += 1) await it.page.enter(true);
+        assert.equal(it.openings(), 1);
+        assert.ok(it.isOpen());
+        assert.equal(it.submits(), 0);
+        await it.page.enter();
+        assert.equal(it.isOpen(), false);
+        await it.page.enter(true);
+        assert.equal(it.openings(), 1);
+    });
+}
 
 test('a screen reader is told what a dialog on its cancel button asks', async () => {
     const it = openPage('', CANCEL + DELETE);
@@ -121,9 +142,18 @@ test('a screen reader is told what a dialog on its cancel button asks', async ()
 });
 
 test('a dialog that opens on its field is not described by its whole form', async () => {
-    const it = openPage('<input id="field">', CANCEL + SAVE);
+    const it = openPage('<input id="field" required>', CANCEL + DELETE);
+    const described = () => it.byId('dialog').hasAttribute('aria-describedby');
     await it.page.click(it.byId('opener'));
-    assert.equal(it.byId('dialog').getAttribute('aria-describedby'), null);
+    assert.ok(!described());
+    await it.page.click(it.byId('cancel'));
+    it.byId('field').value = 'Grund';
+    await it.page.click(it.byId('opener'));
+    assert.ok(described());
+    await it.page.click(it.byId('cancel'));
+    it.byId('field').value = '';
+    await it.page.click(it.byId('opener'));
+    assert.ok(!described());
 });
 
 /** Reads the files of a directory below `src/main/resources` by their path in it. */
@@ -157,11 +187,11 @@ test('a dialog that asks names its cancel button', () => {
     assert.deepEqual(nameless, []);
 });
 
-/** Dialogs that open ready to send although they have fields and no red button. */
+/** Dialogs that open ready to send although no field of the template tells it. */
 const READY = {
-    bookOutModal: 2,
     'bank-confirm-request-modal': 1,
     'krt-p4k-apply-modal': 1,
+    bookOutModal: 2,
 };
 
 for (const [id, templates] of Object.entries(READY)) {
@@ -177,18 +207,18 @@ for (const [id, templates] of Object.entries(READY)) {
     });
 }
 
-test('no template gives the first focus to a button that acts', () => {
-    const acting = TEMPLATES.flatMap(([file, text]) =>
+test('a template gives the first focus only to a button that keeps everything as it is', () => {
+    const others = TEMPLATES.flatMap(([, text]) =>
         [...text.matchAll(/<button\b[^>]*\sautofocus\b[^>]*>/g)]
-            .filter(([button]) => /type="submit"|btn-danger|btn--cta/.test(button))
-            .map(([button]) => `${file}: ${button}`),
+            .filter(([button]) => !/type="button" (id="[^"]*" )?class="btn btn-ghost"/.test(button))
+            .map(([button]) => /\s(?:id|data-modal-id)="([^"]*)"/.exec(button)?.[1]),
     );
-    assert.deepEqual(acting, []);
+    assert.deepEqual(others.sort(), ['org-unit-changed-modal', 'unsaved-stay-btn']);
 });
 
 test('no script gives the focus to a button that confirms', () => {
     const pattern =
-        /\bfocus:[^}\n]*(submit|confirm|primary)\w*|\b\w*(confirm|submit|primary)\w*\??\.focus\(/gi;
+        /\bfocus:[^}\n]*(submit|confirm|primary)|(submit|confirm|primary)(\w*|[^)\n]*\))\??\.focus\(/gi;
     const found = filesOf('static/js', '**/*.js').flatMap(([file, text]) =>
         [...text.matchAll(pattern)].map(([match]) => `${file}: ${match}`),
     );
