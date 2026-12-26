@@ -19,7 +19,8 @@
 
 /**
  * Writes the parts of the starmap page that follow its state. A part is written only when it
- * changed, so a screen reader hears a note once, and the keyboard focus stays on the same entry.
+ * changed, so a screen reader hears a note once, and the keyboard focus stays on the same entry. A
+ * redraw never puts it on a button that does something else than the one it was on.
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
@@ -36,32 +37,45 @@ const shownMarkup = new WeakMap();
  */
 
 /**
- * Finds the entry of a region that takes the focus of an entry it replaced. A button that waited for
- * more rows hands it to the first of them, which carries `data-first-new` with the button's
- * `data-more`; one that is gone when its answer is there, to the region.
+ * Lets a region take the focus without being a stop of the Tab key.
+ *
+ * @param {HTMLElement} region the region
+ * @returns {HTMLElement} the region
+ */
+function focusable(region) {
+    if (!region.hasAttribute('tabindex')) region.setAttribute('tabindex', '-1');
+    return region;
+}
+
+/**
+ * Finds what takes the focus of an entry a region replaced. The same entry is the one whose data values
+ * were all on the replaced one, so the way back out of an entry leads to it. A button that waited for
+ * more rows hands the focus to the first of them, which carries `data-first-new` with the button's
+ * `data-more`. The region itself takes the focus of an entry that is gone, as Enter does nothing there.
  *
  * @param {HTMLElement} region the region after the change
  * @param {HeldEntry} held the replaced entry
- * @param {(() => HTMLElement) | undefined} nameHeir names the element that takes the focus of an entry
- *     that is gone
- * @returns {HTMLElement | undefined} the same entry, else the named one, else the current one, else
- *     the first
+ * @param {(() => HTMLElement | null) | undefined} nameHeir names the element that takes the focus of an
+ *     entry that is gone
+ * @returns {HTMLElement | null} the same entry, else the named one, else the current one, else the
+ *     region, or null for an empty one
  */
 function heirOf(region, { data, waited }, nameHeir) {
     const entries = /** @type {HTMLElement[]} */ ([
-        ...region.querySelectorAll('button, a[href], [tabindex]'),
+        ...region.querySelectorAll('button, input, a[href], [tabindex]'),
     ]);
-    const same = (/** @type {HTMLElement} */ entry) =>
-        Object.entries(data).some(([key, value]) => entry.dataset[key] === value);
+    const isSame = (/** @type {HTMLElement} */ { dataset }) => {
+        const own = Object.entries(dataset);
+        return own.length > 0 && own.every(([key, value]) => data[key] === value);
+    };
     const isNew = (/** @type {HTMLElement} */ { dataset }) =>
         data.more !== undefined && dataset.firstNew === data.more;
     return (
         (waited && entries.find(isNew)) ||
-        entries.find(same) ||
-        (waited && region.hasAttribute('tabindex') && region) ||
+        entries.find(isSame) ||
         nameHeir?.() ||
         entries.find((entry) => entry.hasAttribute('aria-current')) ||
-        entries[0]
+        (region.hasChildNodes() ? focusable(region) : null)
     );
 }
 
@@ -91,8 +105,8 @@ function restoreFields(region) {
  *
  * @param {HTMLElement} region the region
  * @param {KrtHtml} markup the markup
- * @param {() => HTMLElement} [nameHeir] names, after the change, the element that takes the focus of an
- *     entry that is gone
+ * @param {() => HTMLElement | null} [nameHeir] names, after the change, the element that takes the focus
+ *     of an entry that is gone, or null for none
  * @returns {boolean} whether the region changed
  */
 export function updateRegion(region, markup, nameHeir) {
@@ -103,7 +117,7 @@ export function updateRegion(region, markup, nameHeir) {
     }
     const active = /** @type {HTMLElement | null} */ (document.activeElement);
     const held =
-        active && region.contains(active)
+        active && active !== region && region.contains(active)
             ? {
                   data: { ...active.dataset },
                   waited: active.getAttribute('aria-disabled') === 'true',

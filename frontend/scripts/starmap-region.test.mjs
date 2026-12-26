@@ -19,17 +19,21 @@
 
 /**
  * Tests of the parts of the starmap page that follow its state (REQ-MAP-028): a part is written only
- * when it changed, and its fields show what the state says even when the markup stays.
+ * when it changed, its fields show what the state says even when the markup stays, and a redraw never
+ * puts the keyboard focus on a button that does something else than the one it was on.
  */
 
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { miniDocument } from './mini-dom.mjs';
 
 const source = flattenModule('starmap/starmap-region.js');
 globalThis.window = globalThis;
 globalThis.document = { activeElement: null };
-const { updateRegion } = vm.runInThisContext(`(() => { ${source}\nreturn { updateRegion }; })()`);
+const { updateRegion, krtHtml } = vm.runInThisContext(
+    `(() => { ${source}\nreturn { updateRegion, krtHtml }; })()`,
+);
 
 /** A region with fields, which its markup would make. */
 function regionOf(fields) {
@@ -70,6 +74,135 @@ function regionOf(fields) {
         [false, true],
         'so does a list of options',
     );
+}
+
+/** Shows markup in a region, sets the focus on an entry and tells who has it after the next markup. */
+function heirAfter(before, focused, after, { attributes = '', nameHeir = undefined } = {}) {
+    const page = miniDocument(`<div id="region"${attributes}></div><button id="other">x</button>`);
+    globalThis.document = page;
+    const region = page.getElementById('region');
+    updateRegion(region, before);
+    (focused === null ? page.getElementById('other') : page.querySelector(focused)).focus();
+    updateRegion(region, after, nameHeir && (() => page.querySelector(nameHeir)));
+    const { activeElement } = page;
+    return activeElement === region ? 'region' : activeElement;
+}
+
+/** Names an entry by its data values. */
+const dataOf = (entry) => ({ ...entry.dataset });
+
+const BACK = krtHtml`<button data-act="back" data-step="1">Back</button>`;
+const ON = krtHtml`<button data-act="on" data-step="1">On</button>`;
+
+{
+    const list = krtHtml`<button data-map-id="sun">s</button><button data-map-id="hurston">h</button>`;
+    const heir = heirAfter(list, '[data-map-id="hurston"]', krtHtml`<p>a</p>${list}`);
+    assert.deepEqual(dataOf(heir), { mapId: 'hurston' }, 'the focus stays on the same entry');
+}
+
+{
+    const heir = heirAfter(krtHtml`${BACK}${ON}`, '[data-act="on"]', krtHtml`<i>x</i>${BACK}${ON}`);
+    assert.deepEqual(dataOf(heir), { act: 'on', step: '1' }, 'not on one that shares a value');
+}
+
+{
+    const other = krtHtml`<button data-act="on" data-step="2">On</button>`;
+    assert.equal(
+        heirAfter(ON, '[data-act="on"]', krtHtml`${BACK}${other}`),
+        'region',
+        'an entry that is gone hands it to the region, where Enter does nothing',
+    );
+    const heir = heirAfter(ON, '[data-act="on"]', krtHtml`${BACK}<p tabindex="-1">x</p>`, {
+        nameHeir: 'p',
+    });
+    assert.equal(heir.nodeName, 'P', 'else to the one its owner names');
+}
+
+{
+    const link = krtHtml`<a href="/x">x</a>`;
+    assert.equal(
+        heirAfter(link, 'a', krtHtml`<p>a</p>${BACK}${link}`),
+        'region',
+        'an entry without data is no other one without data',
+    );
+}
+
+{
+    const heir = heirAfter(
+        krtHtml`<button data-map-id="a">a</button>`,
+        'button',
+        krtHtml`<button data-map-id="b">b</button><button data-map-id="c" aria-current="true">c</button>`,
+    );
+    assert.deepEqual(
+        dataOf(heir),
+        { mapId: 'c' },
+        'the current entry stands in for one that is gone',
+    );
+}
+
+{
+    const heir = heirAfter(
+        krtHtml`<button data-shop-back="" data-shop-id="a">x</button>`,
+        'button',
+        krtHtml`<button data-shop-id="b">b</button><button data-shop-id="a">a</button>`,
+    );
+    assert.deepEqual(dataOf(heir), { shopId: 'a' }, 'the way back leads to the entry it is about');
+    assert.equal(
+        heirAfter(
+            krtHtml`<button data-shop-id="a">a</button>`,
+            'button',
+            krtHtml`<button data-shop-back="" data-shop-id="a">x</button>`,
+        ),
+        'region',
+        'opening an entry does not stand on the button that closes it',
+    );
+}
+
+{
+    const box = (checked) =>
+        krtHtml`<input type="checkbox" data-map-layer="a"${checked ? krtHtml` checked` : ''}>`;
+    const heir = heirAfter(box(false), 'input', box(true));
+    assert.deepEqual(dataOf(heir), { mapLayer: 'a' }, 'a switch keeps it like a button');
+}
+
+{
+    const title = krtHtml`<button data-close="">x</button><h2 tabindex="-1" data-title="">a</h2>`;
+    const heir = heirAfter(title, 'h2', krtHtml`<p>a</p>${title}`);
+    assert.equal(heir.nodeName, 'H2', 'so does a heading');
+}
+
+{
+    const more = (waits) =>
+        krtHtml`<button data-more="items"${waits ? krtHtml` aria-disabled="true"` : ''}>m</button>`;
+    const first = (what) => krtHtml`<div tabindex="-1" data-first-new="${what}">r</div>`;
+    const heirOf = (waits, after) => heirAfter(more(waits), 'button', after);
+    assert.deepEqual(
+        dataOf(heirOf(false, krtHtml`${first('items')}${more(false)}`)),
+        { more: 'items' },
+        'a button nobody pressed keeps the focus',
+    );
+    assert.deepEqual(
+        dataOf(heirOf(true, krtHtml`${first('items')}${more(false)}`)),
+        { firstNew: 'items' },
+        'one that waited hands it to the first new row',
+    );
+    assert.deepEqual(
+        dataOf(heirOf(true, krtHtml`${first('other')}${more(false)}`)),
+        { more: 'items' },
+        'or keeps it when the reading failed',
+    );
+    assert.equal(heirOf(true, krtHtml`<button data-map-id="a">a</button>`), 'region');
+}
+
+{
+    const [before, after] = [BACK, krtHtml`${ON}`];
+    assert.equal(heirAfter(before, null, after).id, 'other', 'a focus elsewhere is left alone');
+    assert.equal(
+        heirAfter(before, '#region', after, { attributes: ' tabindex="-1"' }),
+        'region',
+        'and one on the region itself stays there',
+    );
+    assert.equal(heirAfter(before, 'button', krtHtml``).nodeName, 'BODY', 'nothing holds none');
 }
 
 console.log('ok - the parts of the starmap page');

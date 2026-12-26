@@ -34,6 +34,8 @@ const SIMPLE =
 const decode = (text) => text.replace(/&(\w+|#\w+);/g, (whole, name) => ENTITIES[name] ?? whole);
 const attributeOf = (name) =>
     `data-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+const dataNameOf = (attribute) =>
+    attribute.slice('data-'.length).replace(/-([a-z])/g, (_whole, letter) => letter.toUpperCase());
 
 /** Splits a selector at a separator outside of brackets. */
 function split(selector, separator) {
@@ -103,6 +105,17 @@ class MiniElement {
                 set: (_target, name, value) => {
                     this.setAttribute(attributeOf(String(name)), value);
                     return true;
+                },
+                has: (_target, name) => this.hasAttribute(attributeOf(String(name))),
+                ownKeys: () =>
+                    this.getAttributeNames()
+                        .filter((name) => name.startsWith('data-'))
+                        .map(dataNameOf),
+                getOwnPropertyDescriptor: (_target, name) => {
+                    const value = this.getAttribute(attributeOf(String(name)));
+                    return value === null
+                        ? undefined
+                        : { value, writable: true, enumerable: true, configurable: true };
                 },
             },
         );

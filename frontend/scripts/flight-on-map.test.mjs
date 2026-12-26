@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule } from './flatten-module.mjs';
 import { flight, later, load as job } from './flight-harness.mjs';
+import { miniDocument } from './mini-dom.mjs';
 import { load, stop } from './route-harness.mjs';
 import { open } from './starmap-page-harness.mjs';
 
@@ -161,15 +162,18 @@ class Backend {
 }
 
 /** Opens the starmap on a flight. */
-async function openFlight(state, { backend = new Backend(state), ...options } = {}) {
+async function openFlight(state, { backend = new Backend(state), real = null, ...options } = {}) {
     const page = await open({
+        parts: real ? { [BODY]: real.getElementById(BODY) } : {},
         address: `?flight=${ID}`,
         ...options,
         scripts: [
             TEXTS,
             (window) => {
                 window.serve = (method, request) => backend.serve(method, request);
+                window.focusOf = real && (() => real.activeElement);
             },
+            "if (window.focusOf) Object.defineProperty(document, 'activeElement', { get: () => window.focusOf() });",
             VIEW,
         ],
     });
@@ -484,4 +488,78 @@ test('the end is said once, whatever the member flies next', () => {
     watched.take({ ...flying(), id: 'another' });
     watched.take(null);
     assert.deepEqual(said, ['ended']);
+});
+
+/** Opens the starmap on a flight whose section holds real elements, which take the keyboard focus. */
+async function openWithFocus(state) {
+    const real = miniDocument(`<div id="${BODY}"></div>`);
+    const page = await openFlight(state, { real });
+    return {
+        ...page,
+        focus: (selector) => real.querySelector(selector).focus(),
+        focused: () => ({ ...real.activeElement.dataset }),
+        /** Presses Enter, which does nothing outside of a button. */
+        enter: async () => {
+            const { activeElement } = real;
+            if (activeElement.nodeName === 'BUTTON') activeElement.click();
+            await page.rest();
+        },
+    };
+}
+
+test('a second Enter after a step does nothing', async () => {
+    for (const [step, what, taken] of [
+        [0, 'on', '0>1'],
+        [1, 'on', '1>2'],
+        [1, 'back', '1>0'],
+    ]) {
+        const page = await openWithFocus(ticked(flying({ step })));
+        page.focus(`[data-map-flight="${what}"]`);
+        await page.enter();
+        assert.deepEqual(
+            page.focused(),
+            { mapFlightButtons: '' },
+            'the next Tab finds the buttons',
+        );
+        page.backend.state = later(page.backend.state, { step: page.backend.state.step }, 5);
+        await page.signal();
+        await page.enter();
+        assert.deepEqual(page.backend.steps, [taken]);
+    }
+});
+
+test('a step whose answer is lost leaves the focus on its button', async () => {
+    const page = await openWithFocus(ticked(flying({ step: 1 })));
+    page.window.serve = async (method, request) => {
+        if (method === 'GET') throw Object.assign(new Error('gone'), { status: 503 });
+        request.onError(503, null);
+        return { ok: false, status: 503, body: null };
+    };
+    page.focus('[data-map-flight="on"]');
+    await page.enter();
+    assert.deepEqual(page.focused(), { mapFlight: 'on', mapFlightStep: '1' });
+});
+
+test('a step of another device takes the focus from no other control', async () => {
+    const page = await openWithFocus(ticked(flying()));
+    for (const [control, step] of [
+        ['[data-map-route-page]', 1],
+        ['[data-map-route-close]', 2],
+        ['[data-map-route-stop="1"]', 3],
+    ]) {
+        page.focus(control);
+        const before = page.focused();
+        page.backend.state = later(page.backend.state, { step }, step);
+        await page.signal();
+        assert.deepEqual(page.focused(), before);
+    }
+});
+
+test('the end of a flight takes the focus from its buttons to its route', async () => {
+    const page = await openWithFocus(ticked(flying({ step: 1 })));
+    page.focus('[data-map-flight="on"]');
+    page.backend.state = null;
+    await page.signal();
+    await page.enter();
+    assert.equal(page.document.activeElement.id, BODY);
 });

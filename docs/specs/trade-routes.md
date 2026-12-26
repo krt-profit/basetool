@@ -4348,6 +4348,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   the flight's own audit rules; the map adds no event. A reader watches without buttons.
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
+- After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
+  Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
   answered. That a step is unclear stands in the bar of the running flight (REQ-TRADE-161).
 - When the flight ends, the route stays with "Flug beendet" and no buttons. Another flight of the member
@@ -4357,6 +4359,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [ ] A step on the map reaches the open flight view of another crew member in place, and the reverse.
 - [x] Two devices that take the same step move the flight once (`flight-on-map.test.mjs`).
+- [x] A second Enter after a step does nothing (`flight-on-map.test.mjs`).
 - [ ] A reader's map carries no step button.
 
 #### REQ-TRADE-195 — A small map accompanies each route

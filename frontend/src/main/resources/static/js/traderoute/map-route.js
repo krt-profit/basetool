@@ -273,7 +273,8 @@ export class MapRoute {
                 step,
                 controls,
             }),
-            () => /** @type {HTMLElement} */ (body.querySelector('[data-map-flight]')),
+            () =>
+                /** @type {HTMLElement | null} */ (body.querySelector('[data-map-flight-buttons]')),
         );
         if (step !== null && step !== this.step) {
             body.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });

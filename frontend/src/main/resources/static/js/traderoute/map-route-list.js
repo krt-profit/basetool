@@ -215,7 +215,11 @@ export function renderMapRoute(view) {
             }</li>`,
     )}</ol><div class="map-section__actions${
         view.controls ? ' map-section__actions--flight' : ''
-    }">${view.controls ?? ''}<a class="btn btn-ghost" href="${view.page}">${routeText(
+    }"${
+        view.controls
+            ? krtHtml` role="group" aria-label="${routeText('map.flight')}" tabindex="-1" data-map-flight-buttons`
+            : ''
+    }>${view.controls ?? ''}<a class="btn btn-ghost" href="${view.page}" data-map-route-page>${routeText(
         'map.page',
     )}</a><button type="button" class="btn btn-ghost" data-map-route-close>${routeText(
         'map.close',

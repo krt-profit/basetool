@@ -27,7 +27,11 @@ import { FakeElement, fakePage } from './fake-page.mjs';
 import { flattenModule } from './flatten-module.mjs';
 import { TEXTS } from './starmap-dictionary.mjs';
 
+/** The builder of markup, which an extension of the page shares with it. */
+const MARKUP_SCRIPT = `(() => { ${flattenModule('kernel/krt-html.js')} })()`;
+
 const source = flattenModule('starmap/starmap.js', {
+    '/js/kernel/krt-html.js': 'const krtHtml = window.krtHtml;',
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
     '/js/kernel/krt-catalog-search.js': '',
     '/js/kernel/krt-live-sync.js': 'const krtLiveSync = window.liveSync;',
@@ -331,6 +335,7 @@ export async function open({
     overview = () => OVERVIEW,
     extensions = [],
     scripts = [],
+    parts = {},
     readRoute = () => Promise.reject(new Error('no route')),
 } = {}) {
     const { document, globals } = fakePage({ path: '/starmap', search: address });
@@ -387,6 +392,7 @@ export async function open({
             '[data-map-surfaces]': new PagePart('surfaces'),
             '[data-map-scene]': drawing,
         }),
+        ...parts,
     };
     const element = (id) => (elements[id] ??= new PagePart(id));
     document.getElementById = element;
@@ -543,6 +549,7 @@ export async function open({
         },
     });
     prepare(element);
+    vm.runInContext(MARKUP_SCRIPT, context);
     for (const script of scripts) {
         if (typeof script === 'function') script(globals.window);
         else vm.runInContext(script, context);
