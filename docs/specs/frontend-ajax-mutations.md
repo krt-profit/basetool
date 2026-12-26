@@ -2928,11 +2928,11 @@ what it needs; the parameters start with `page` so that they cannot collide with
 - **The order is content, toast, tail**, as the pages had it: `toast.js` still loads after the page's
   content and before its tail scripts, and a page whose toast stood at the very end keeps its
   scripts in the content.
-- **The header names no domain.** Below its navigation it draws the registered `HeaderSlot`
+- **The header names no domain's fragment.** Below its navigation it draws the registered `HeaderSlot`
   beans (`kernel.layout`) in their order. A slot names a fragment of its own domain, which brings
   its stylesheet and scripts, and decides from the page's model whether the page shows it. Each
-  slot renders apart from the page: one that fails is logged and left out whole, and a page that
-  shows none gets no byte. The import map covers the slots' modules (REQ-FE-035).
+  slot renders apart from the page: one that fails is left out whole and logged once, as is one
+  whose fragment has no markup, and a page that shows none gets no byte. The import map covers the slots' modules (REQ-FE-035).
 - **Controllers are unaffected.** A page fragment a controller returns (`view :: fragment`) never
   includes the root `th:replace`, and no route, gate, model attribute or message changes.
 - **The rendered chrome is pinned per page** (`PageChromeSnapshotTest`, golden file
@@ -2951,7 +2951,7 @@ what it needs; the parameters start with `page` so that they cannot collide with
   ignores the bare shell each make the snapshot comparison fail.
 - [x] A page that copies the chrome again, or has a head without the layout call, is reported.
 - [x] A header slot that throws, or whose fragment is missing or fails half-way, leaves the page
-  and the other slots as they are.
+  and the other slots as they are and one line in the log.
 - [x] A kernel template that names a domain's fragment is reported.
 
 **Enforced by:** `PageChromeSnapshotTest`, `ChromeNeutraliserTest`, `PageLayoutCompositionTest`,

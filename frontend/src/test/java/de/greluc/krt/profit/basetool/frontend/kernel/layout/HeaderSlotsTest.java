@@ -20,18 +20,28 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.layout;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
 import org.thymeleaf.IEngineConfiguration;
+import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.WebContext;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.AbstractConfigurableTemplateResolver;
@@ -63,8 +73,27 @@ class HeaderSlotsTest {
 
   private final SpringTemplateEngine engine = new SpringTemplateEngine();
 
+  /** What the slots and the engine log. */
+  private final ListAppender<ILoggingEvent> log = new ListAppender<>();
+
   HeaderSlotsTest() {
     engine.setTemplateResolver(new KnownTemplates());
+  }
+
+  @BeforeEach
+  void listen() {
+    log.start();
+    loggers().forEach(logger -> logger.addAppender(log));
+  }
+
+  @AfterEach
+  void stopListening() {
+    loggers().forEach(logger -> logger.detachAppender(log));
+  }
+
+  private static @NotNull Stream<Logger> loggers() {
+    return Stream.of(HeaderSlots.class, TemplateEngine.class)
+        .map(type -> (Logger) LoggerFactory.getLogger(type));
   }
 
   @Test
@@ -108,6 +137,25 @@ class HeaderSlotsTest {
             new Slot("b/second :: part", 4, ALWAYS));
 
     assertThat(page(slots)).isEqualTo("<nav></nav><a href=\"/second\">2</a><p>Ada</p>");
+    assertThat(log.list)
+        .as("one line for each slot that fails, from the engine or from the slots")
+        .extracting(ILoggingEvent::getLoggerName, ILoggingEvent::getLevel)
+        .containsExactly(
+            tuple(TemplateEngine.class.getName(), Level.ERROR),
+            tuple(TemplateEngine.class.getName(), Level.ERROR),
+            tuple(HeaderSlots.class.getName(), Level.WARN));
+  }
+
+  @Test
+  void aSlotWhoseFragmentDoesNotExistIsLogged() {
+    assertThat(page(slots(new Slot("a/first :: prat", 1, ALWAYS))))
+        .isEqualTo("<nav></nav><p>Ada</p>");
+    assertThat(log.list)
+        .singleElement()
+        .satisfies(line -> {
+          assertThat(line.getLevel()).isEqualTo(Level.WARN);
+          assertThat(line.getFormattedMessage()).contains("a/first :: prat");
+        });
   }
 
   private @NotNull HeaderSlots slots(@NotNull HeaderSlot... registered) {

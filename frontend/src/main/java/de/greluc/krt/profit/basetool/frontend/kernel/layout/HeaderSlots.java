@@ -30,6 +30,7 @@ import org.springframework.stereotype.Component;
 import org.thymeleaf.ITemplateEngine;
 import org.thymeleaf.context.IWebContext;
 import org.thymeleaf.context.WebContext;
+import org.thymeleaf.exceptions.TemplateEngineException;
 
 /**
  * Draws the registered {@link HeaderSlot}s into the page header (REQ-FE-033). Each one renders
@@ -77,18 +78,32 @@ public class HeaderSlots {
   }
 
   private @NotNull String render(@NotNull HeaderSlot slot, @NotNull IWebContext page) {
-    try {
-      if (!slot.shownOn(page::getVariable)) {
-        return "";
-      }
-      // A web context keeps its variables as request attributes, so the page's model is visible.
-      return templateEngine.process(
-          template(slot),
-          Set.of(slot.fragment().substring(selectorAt(slot) + SELECTOR.length()).strip()),
-          new WebContext(page.getExchange(), page.getLocale()));
-    } catch (RuntimeException ex) {
-      log.warn("Header slot {} failed and is left out of the page", slot.fragment(), ex);
+    if (!isShown(slot, page)) {
       return "";
+    }
+    try {
+      // A web context keeps its variables as request attributes, so the page's model is visible.
+      String markup =
+          templateEngine.process(
+              template(slot),
+              Set.of(slot.fragment().substring(selectorAt(slot) + SELECTOR.length()).strip()),
+              new WebContext(page.getExchange(), page.getLocale()));
+      if (markup.isBlank()) {
+        log.warn("Header slot {} has no markup; does the fragment exist?", slot.fragment());
+      }
+      return markup;
+    } catch (TemplateEngineException _) {
+      // The engine logs the failure itself.
+      return "";
+    }
+  }
+
+  private static boolean isShown(@NotNull HeaderSlot slot, @NotNull IWebContext page) {
+    try {
+      return slot.shownOn(page::getVariable);
+    } catch (RuntimeException ex) {
+      log.warn("Header slot {} cannot tell whether it shows", slot.fragment(), ex);
+      return false;
     }
   }
 

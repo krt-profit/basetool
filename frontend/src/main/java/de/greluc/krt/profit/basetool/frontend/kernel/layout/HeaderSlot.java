@@ -30,7 +30,9 @@ import org.springframework.core.Ordered;
 public interface HeaderSlot extends Ordered {
 
   /**
-   * The fragment, which brings its own stylesheet and scripts.
+   * The fragment, which brings its own stylesheet and scripts. It names no local variable like one
+   * of the page's model: a fragment that fails inside a block leaves the block's variables to the
+   * rest of the page.
    *
    * @return its view name, {@code template :: fragment}
    */

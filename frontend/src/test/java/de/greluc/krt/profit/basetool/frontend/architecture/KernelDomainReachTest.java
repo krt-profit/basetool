@@ -54,9 +54,13 @@ class KernelDomainReachTest {
 
   private static final Path TEMPLATES = Path.of("src", "main", "resources", "templates");
 
-  /** A fragment expression that names a template outside {@code kernel/}; group 1 is its name. */
+  /**
+   * A fragment expression, or the bare form an attribute takes as well, that names a template
+   * outside {@code kernel/}; group 1 is its name.
+   */
   private static final Pattern DOMAIN_FRAGMENT =
-      Pattern.compile("~\\{\\s*(?!kernel/)([A-Za-z][\\w/-]*)");
+      Pattern.compile(
+          "(?:~\\{|th:(?:replace|insert)=\")\\s*(?!kernel/)([A-Za-z][\\w/-]*)(?=\\s*(?:::|[}\"]))");
 
   private static final JavaClasses MAIN =
       new ClassFileImporter()
@@ -126,9 +130,13 @@ class KernelDomainReachTest {
                 """
                 <i th:replace="~{kernel/fragments/toast :: toast}"></i>
                 <i th:replace="~{::title}"></i>
+                <i th:replace="${body}"></i>
+                <i th:insert="kernel/fragments/toast :: toast"></i>
                 <i th:replace="~{ bank/fragments/planted :: part(~{::body})}"></i>
+                <i th:replace="hangar/fragments/planted :: part"></i>
+                <i th:insert="orgunit/planted"></i>
                 """))
-        .containsExactly("bank/fragments/planted");
+        .containsExactly("bank/fragments/planted", "hangar/fragments/planted", "orgunit/planted");
   }
 
   private static List<String> domainFragments(String template) {
