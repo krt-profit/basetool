@@ -276,6 +276,8 @@ class LoadoutDraftMvcTest {
         .contains("Vorher &lt;tauschen&gt;</textarea>")
         .contains("data-note-id=\"" + NOTE + "\"")
         .contains("data-note-version=\"7\"")
+        .contains("id=\"loadout-note-save-missile_1\"")
+        .contains("id=\"loadout-note-save-missile_2\"")
         .contains("data-testid=\"loadout-noted\"")
         .contains("Notizen ohne Slot")
         .contains("data-testid=\"loadout-note-move\"")

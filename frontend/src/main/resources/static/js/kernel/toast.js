@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { giveFocusBack } from '/js/kernel/focus-return.js';
 import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 
@@ -98,7 +99,8 @@ export function showFrontendSuccessToast(message) {
 document.addEventListener('DOMContentLoaded', initToasts);
 
 /**
- * Shows the KRT confirmation dialog in place of the native confirm.
+ * Shows the KRT confirmation dialog in place of the native confirm. The focus returns to where it was
+ * before the promise settles.
  *
  * @param {string | null} [title] the heading; the localized default when empty
  * @param {string} [message] the question
@@ -108,6 +110,7 @@ document.addEventListener('DOMContentLoaded', initToasts);
  */
 export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
     return new Promise((resolve) => {
+        const opener = document.activeElement;
         const overlay = document.createElement('div');
         overlay.className = 'krt-confirm-overlay';
         overlay.setAttribute('role', 'dialog');
@@ -145,19 +148,19 @@ export function showKrtConfirm(title, message, confirmLabel, cancelLabel) {
         function close(result) {
             document.removeEventListener('keydown', onKey, true);
             overlay.remove();
+            giveFocusBack(opener);
             resolve(result);
         }
         /**
-         * Escape cancels, Enter confirms.
+         * Escape cancels, Enter confirms. Neither key reaches the control that gets the focus back.
          *
          * @param {KeyboardEvent} e the key event
          */
         function onKey(e) {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                close(false);
-            } else if (e.key === 'Enter') close(true);
+            if (e.key !== 'Escape' && e.key !== 'Enter') return;
+            e.preventDefault();
+            if (e.key === 'Escape') e.stopPropagation();
+            close(e.key === 'Enter');
         }
 
         btnCancel.addEventListener('click', () => close(false));

@@ -22,8 +22,15 @@
  * keeps two loadouts, their notes and their counters as the relays do (REQ-LOADOUT-032).
  */
 
+import assert from 'node:assert/strict';
 import { BrowserPage } from './browser-page.mjs';
 import { linkModules } from './flatten-module.mjs';
+/** Names an element for a message; the page itself is too large to print. */
+export const named = (element) =>
+    element ? `${element.localName} ${element.id || element.dataset.trigger || ''}` : 'nothing';
+/** Checks that the focus is on a control. */
+export const focused = ({ page }, control, when = '') =>
+    assert.ok(control && page.active === control, `${when} the focus is on ${named(page.active)}`);
 
 const ORIGIN = 'http://localhost';
 const PAGE = '/hangar/ships/ship/loadouts';
@@ -67,6 +74,13 @@ function answer(status, body, type = 'application/json') {
 const html = (markup) => answer(200, markup, 'text/html');
 const stale = () => answer(409, { code: 'OPTIMISTIC_LOCK', detail: 'stale' });
 const refused = (status, detail) => answer(status, { code: 'REFUSED', detail });
+
+/** The slots whose entry differs between what is stored and what is not saved. */
+function changedSlots({ saved, current }) {
+    const entry = (holds, slot) => holds.entries.find((it) => it.slot === slot);
+    const slots = [...saved.entries, ...current.entries].map(({ slot }) => slot);
+    return new Set(slots.filter((slot) => !same(entry(saved, slot), entry(current, slot))));
+}
 
 /** The stored loadouts of the ship and the answers of the page's endpoints. */
 export class LoadoutServer {
@@ -122,11 +136,22 @@ export class LoadoutServer {
         notes.set(slot, { id: noteId, text, version: version + 1 });
     }
 
+    /** Stores a part for a slot the ship does not have. */
+    setLooseEntry(id, slot) {
+        this.loadouts.get(id).holds.entries.push({
+            slot,
+            itemId: 'part-a',
+            acquisition: 'UNKNOWN',
+            quality: null,
+        });
+    }
+
     #store(id, name, holds) {
         const loadout = {
             id,
             name,
             link: '',
+            code: '',
             labelVersion: 1,
             version: 1,
             holds,
@@ -159,10 +184,18 @@ export class LoadoutServer {
                   active
                       ? ''
                       : `<button type="button" data-trigger="loadout-activate" data-loadout-id="${id}" data-active-version="${this.active.version}">Aktiv</button>`
-              }<button type="button" data-trigger="loadout-label" ${data(shown)} data-label-version="${shown.labelVersion}" data-erkul-url="${escape(shown.link)}">Name</button>
-              <button type="button" data-trigger="loadout-copy" ${data(shown)}>Kopieren</button>
-              <button type="button" data-trigger="loadout-delete" ${data(shown)} data-active="${active}">Löschen</button>`
+              }<div class="overflow-menu" data-overflow-menu><button type="button" class="overflow-menu__toggle" id="loadout-more-toggle" aria-controls="loadout-more" aria-expanded="false">Mehr</button>
+              <div class="overflow-menu__panel" id="loadout-more" hidden>
+              <button type="button" class="overflow-menu__item" data-trigger="loadout-label" ${data(shown)} data-label-version="${shown.labelVersion}" data-erkul-url="${escape(shown.link)}">Name</button>
+              <button type="button" class="overflow-menu__item" data-trigger="loadout-copy" ${data(shown)}>Kopieren</button>
+              ${shown.code ? '' : `<button type="button" class="overflow-menu__item" data-trigger="loadout-share" data-loadout-id="${id}">Teilen</button>`}
+              <button type="button" class="overflow-menu__item" data-trigger="loadout-delete" ${data(shown)} data-active="${active}">Löschen</button></div></div>`
             : '<button type="button" data-trigger="loadout-create">Neu</button>';
+        const share = shown?.code
+            ? `<div class="lo-share"><a href="/loadouts/code/${shown.code}">Ansicht</a>
+              <button type="button" data-trigger="loadout-share-copy" data-link="/loadouts/code/${shown.code}">Link kopieren</button>
+              <button type="button" data-trigger="loadout-share-end" data-loadout-id="${id}">Freigabe beenden</button></div>`
+            : '';
         const draft = shown && {
             equipmentVersion: shown.version,
             saved: shown.holds,
@@ -170,16 +203,26 @@ export class LoadoutServer {
         };
         return `<p data-page-heading="${this.heading}"></p>
             <nav>${tab('', 'Standard')}${[...this.loadouts.values()].map((it) => tab(it.id, it.name)).join('')}</nav>
-            <div class="lo-actions">${actions}</div>
+            <div class="lo-actions">${actions}</div>${share}
             <div id="loadout-workspace">${draft ? this.workspace(shown, draft, basis) : '<p>Standard</p>'}</div>`;
     }
 
     workspace(loadout, draft, basis = PRESET_BASIS) {
-        const changes = [...this.slots.keys()].filter(
-            (at) => !same(draft.saved.entries[at], draft.current.entries[at]),
-        ).length;
-        const count = changes + (draft.saved.paint === draft.current.paint ? 0 : 1);
-        const slots = draft.current.entries.map((entry) => this.#slot(loadout, entry)).join('');
+        const count =
+            changedSlots(draft).size + (draft.saved.paint === draft.current.paint ? 0 : 1);
+        const isLoose = ({ slot }) => !this.slots.includes(slot);
+        const slots = draft.current.entries
+            .filter((entry) => !isLoose(entry))
+            .map((entry) => this.#slot(loadout, entry))
+            .join('');
+        const loose = draft.current.entries
+            .filter(isLoose)
+            .map(
+                ({ slot, itemId }) =>
+                    `<li data-orphan-entry data-slot="${slot}" data-part="${itemId}"><button type="button" data-trigger="loadout-entry-move">Übertragen</button>
+                    <button type="button" data-trigger="loadout-slot-reset">Entfernen</button></li>`,
+            )
+            .join('');
         const rows = this.isRun
             ? `<li><details data-preserve-open id="loadout-run-${this.slots[0]}"><summary>Reihe</summary>
                 <button type="button" data-trigger="loadout-slot-reset">Zurücksetzen</button>
@@ -202,12 +245,14 @@ export class LoadoutServer {
             (paint) =>
                 `<option value="${paint}"${paint === draft.current.paint ? ' selected' : ''}>${paint}</option>`,
         ).join('');
-        const targets = draft.current.entries.map(
-            ({ slot, itemId }) =>
-                `<option value="${slot}"${itemId ? ` data-part="${itemId}"` : ''}${loadout.notes.has(slot) ? ' data-noted="true"' : ''}>${slot}</option>`,
-        );
+        const targets = draft.current.entries
+            .filter((entry) => !isLoose(entry))
+            .map(
+                ({ slot, itemId }) =>
+                    `<option value="${slot}"${itemId ? ` data-part="${itemId}"` : ''}${loadout.notes.has(slot) ? ' data-noted="true"' : ''}>${slot}</option>`,
+            );
         return `<template id="loadout-move-targets">${targets.join('')}</template>
-            <ul>${rows}</ul><ul>${orphans}</ul>
+            <ul id="loadout-loose-entries">${loose}</ul><ul id="loadout-loose-notes">${orphans}</ul><ul>${rows}</ul>
             <select id="loadout-paint-select">${paints}</select>
             <div id="loadout-conflict"></div>
             <aside><button type="button" data-trigger="loadout-values-toggle" aria-expanded="false">Werte</button>
@@ -232,14 +277,14 @@ export class LoadoutServer {
             .join('');
         const crafted =
             acquisition === 'CRAFTED'
-                ? `<input type="text" data-number-input min="0" max="1000" step="1" id="loadout-quality-${slot}" data-trigger="loadout-quality" data-blueprint="b" data-position="1"${quality === null ? '' : ` value="${quality}"`}>`
+                ? `<input type="text" data-number-input min="0" max="1000" step="1" id="loadout-quality-${slot}" data-trigger="loadout-quality" data-blueprint="of-${itemId}" data-position="1"${quality === null ? '' : ` value="${quality}"`}>`
                 : '';
         const form = !this.showsNotes
             ? '<p>Notizen fehlen</p>'
             : `<form class="lo-note" data-note-form data-slot="${slot}"${note ? ` data-note-id="${note.id}" data-note-version="${note.version}"` : ''}>
             <div data-note-stored hidden><p data-note-gone hidden>weg</p><div data-note-changed><p data-note-stored-text></p></div></div>
             <textarea id="loadout-note-${slot}" name="text">${escape(note?.text ?? '')}</textarea>
-            <button type="submit">Notiz speichern</button>${note ? `<button type="button" data-trigger="loadout-note-delete" data-note-id="${note.id}" data-note-version="${note.version}">Notiz löschen</button>` : ''}</form>`;
+            <button type="submit" id="loadout-note-save-${slot}">Notiz speichern</button>${note ? `<button type="button" data-trigger="loadout-note-delete" data-note-id="${note.id}" data-note-version="${note.version}">Notiz löschen</button>` : ''}</form>`;
         return `<li><details${this.isUnfolded ? ' open' : ''} data-preserve-open id="loadout-slot-${slot}" data-slot="${slot}" data-slot-name="${slot}" data-item-id="${itemId ?? ''}">
             <summary>${slot} ${itemId ?? 'leer'}</summary>
             <button type="button" data-trigger="loadout-part-open">Teil wählen</button>
@@ -251,6 +296,11 @@ export class LoadoutServer {
 
     #edited(current, edit) {
         const next = copyOf(current);
+        if (edit.kind === 'RESET') {
+            next.entries = next.entries.filter(
+                ({ slot }) => this.slots.includes(slot) || !edit.slots.includes(slot),
+            );
+        }
         if (edit.kind === 'PAINT') next.paint = edit.itemId ?? '';
         next.entries
             .filter((entry) => edit.slots?.includes(entry.slot))
@@ -268,11 +318,18 @@ export class LoadoutServer {
 
     /** Puts the changes of a draft onto what is stored now. */
     #rebased({ saved, current }, now) {
-        const entries = now.entries.map((entry, at) =>
-            same(saved.entries[at], current.entries[at]) ? entry : current.entries[at],
-        );
+        const own = changedSlots({ saved, current });
+        const kept = now.entries.filter(({ slot }) => !own.has(slot));
+        const entries = [...kept, ...current.entries.filter(({ slot }) => own.has(slot))];
+        entries.sort((a, b) => this.#order(a) - this.#order(b));
         const paint = saved.paint === current.paint ? now.paint : current.paint;
         return { ...now, entries, paint };
+    }
+
+    /** Where an entry stands: in the order of the ship's slots, those without one at the end. */
+    #order({ slot }) {
+        const at = this.slots.indexOf(slot);
+        return at < 0 ? this.slots.length : at;
     }
 
     handle(method, url, body) {
@@ -321,7 +378,7 @@ export class LoadoutServer {
                 );
             case 'POST /draft/conflict':
                 return html(
-                    '<p>woanders geändert</p><button type="button" data-trigger="loadout-draft-rebase">Anwenden</button>',
+                    '<p>woanders geändert</p><button type="button" data-trigger="loadout-draft-rebase" data-next="loadout-draft-save">Anwenden</button><button type="button" data-trigger="loadout-draft-drop">Verwerfen</button>',
                 );
             case 'PUT /equipment': {
                 const { equipmentVersion, ...holds } = body;
@@ -335,6 +392,12 @@ export class LoadoutServer {
                 loadout.link = stripped(body.erkulUrl ?? '');
                 loadout.labelVersion += 1;
                 return answer(200, { id, name: loadout.name });
+            case 'PUT /share':
+                loadout.code ||= `code-${(this.#ids += 1)}`;
+                return answer(200, { code: loadout.code });
+            case 'DELETE /share':
+                loadout.code = '';
+                return answer(204, '');
             case 'POST /copies':
                 return this.#created(body.name, copyOf(loadout.holds));
             case 'POST /parts':
@@ -351,7 +414,13 @@ export class LoadoutServer {
                 const at = (slot) => loadout.holds.entries.find((it) => it.slot === slot);
                 const { itemId, quality } = at(body.from);
                 Object.assign(at(body.to), { itemId, quality });
-                Object.assign(at(body.from), { itemId: null, quality: null });
+                if (this.slots.includes(body.from)) {
+                    Object.assign(at(body.from), { itemId: null, quality: null });
+                } else {
+                    loadout.holds.entries = loadout.holds.entries.filter(
+                        ({ slot }) => slot !== body.from,
+                    );
+                }
                 loadout.version += 1;
                 return answer(200, { stayed: this.stayed });
             }
@@ -385,6 +454,7 @@ export class LoadoutServer {
         }
         const [slot, note] = [...loadout.notes].find(([, it]) => it.id === noteId) || [];
         if (!note) return refused(404, 'gone');
+        if (tail === 'slot' && loadout.notes.has(body.slot)) return refused(409, 'taken');
         const version =
             method === 'DELETE' ? Number(url.searchParams.get('version')) : body.version;
         if (version !== note.version) return stale();
@@ -454,6 +524,18 @@ const TEXTS = [
     'activated',
     'value-reported',
     'input-dropped',
+    'change-lost',
+    'note-title',
+    'note-question',
+    'share-title',
+    'share-question',
+    'share-confirm',
+    'shared',
+    'end-question',
+    'end-confirm',
+    'share-ended',
+    'link-copied',
+    'link-error',
 ]
     .map((name) => `data-${name}="${name}"`)
     .join(' ');
@@ -461,7 +543,7 @@ const TEXTS = [
 /** The page's scripts, linked once for every run. */
 const script = () =>
     (script.linked ??= `${linkModules(
-        ['kernel/krt-number-input.js', 'loadout/ship-loadouts.js'],
+        ['kernel/krt-number-input.js', 'kernel/krt-overflow-menu.js', 'loadout/ship-loadouts.js'],
         STUBS,
     )}
     __modules['/js/kernel/event-delegation.js'].krtEvents.on('click', 'close-modal-display', (el) =>
@@ -472,8 +554,8 @@ const script = () =>
  *
  * @param {object} [options] the run
  * @param {(request: { method: string, url: string, at: number }) =>
- *     { delay: number, lost?: boolean | 'answer' }} [options.net] how long an answer takes, and
- *     whether the request or its answer gets lost
+ *     { delay: number, lost?: boolean | 'answer', fails?: boolean }} [options.net] how long an answer
+ *     takes, and whether the request or its answer gets lost or the server fails to handle it
  * @param {string} [options.loadout] the loadout on view
  * @param {string[]} [options.slots] the slots of the ship
  * @param {boolean} [options.reportsRemoval] see {@link BrowserPage}
@@ -501,6 +583,10 @@ export function openLoadoutPage({
             isPhone &&
             element.id === 'loadout-values-all' &&
             !element.parentNode.classList.contains('is-open'),
+        covers(element) {
+            const question = find('.krt-confirm-overlay');
+            return !!question && !question.contains(element);
+        },
         markup: `<meta name="krt-live-sync-sections" content="loadouts">
             <main><div class="page-title"><h1>Schiff</h1></div>${AROUND}
             <div id="loadout-editor" data-live-sync-topic="topic" data-page-url="${PAGE}" ${TEXTS}>${server.editor(loadout)}</div></main>`,
@@ -519,13 +605,15 @@ export function openLoadoutPage({
             };
             requests.push(request);
             const probe = method === 'HEAD';
-            const { delay, lost = false } = probe ? { delay: 1 } : net(request);
+            const { delay, lost = false, fails = false } = probe ? { delay: 1 } : net(request);
             if (!probe) pending += 1;
             const wait = (ms) => new Promise((resolve) => page.clock.set(resolve, ms));
             try {
                 await wait(delay / 2);
                 if (lost === true) throw new TypeError('lost');
-                const found = server.handle(method, url, request.body);
+                const found = fails
+                    ? refused(500, 'broken')
+                    : server.handle(method, url, request.body);
                 request.status = found.status;
                 await wait(delay / 2);
                 if (lost === 'answer') throw new TypeError('lost');
@@ -575,7 +663,14 @@ export function openLoadoutPage({
         partOpen: button('loadout-part-open'),
         moveOpen: button('loadout-entry-move'),
         empty: button('loadout-slot-empty'),
+        noteDelete: button('loadout-note-delete'),
         action: (name) => find(`[data-trigger="loadout-${name}"]`),
+        /** Presses an entry of the menu; answers whether the press reached it. */
+        async menu(name) {
+            const toggle = find('#loadout-more-toggle');
+            if (toggle?.getAttribute('aria-expanded') === 'false') await page.click(toggle);
+            return page.click(it.action(name));
+        },
         tab: (id) => find(`[data-loadout-tab][href="${PAGE}${id ? `?loadout=${id}` : ''}"]`),
         save: () => find('#loadout-draft [type="submit"]'),
         submit: (id) => find(`#${id} [type="submit"]`),

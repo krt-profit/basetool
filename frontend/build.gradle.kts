@@ -983,6 +983,7 @@ val testMaintenanceJs =
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-maintenance.js"),
     )
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/focus-return.js"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/toast.js"))
   }
 
@@ -1462,12 +1463,13 @@ val testShipLoadoutHandsJs =
 val testDialogPressesJs =
   registerNodeScriptTest(
     "testDialogPressesJs",
-    "Regression tests for the openings of a dialog, the last press that waits and the run that happens once.",
+    "Regression tests for the openings of a dialog, the last press that waits, the run that happens once and the focus after a dialog or a question.",
     "scripts/dialog-presses.test.mjs",
     "npmSetup",
   ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testShipLoadoutNotesJs =

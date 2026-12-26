@@ -434,6 +434,13 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > confirm and a programmatic download link are appended to `krtModal.layerRoot()` — the open dialog —
 > and a toast is handed back to the body when its dialog closes.
 >
+> **The focus returns also from a question, and also to a control rendered anew.** The KRT confirm gives
+> the focus back like a dialog, before its promise settles, and Enter and Escape in it do not reach the
+> control that gets it. When that control left the page meanwhile, the one with the same `id` takes the
+> focus. Without one, or when it is disabled or hidden, `krt:focus-lost` names the control on the
+> document, so a page that renders its controls anew can choose another (REQ-LOADOUT-032). A control
+> whose dialog can outlive a refresh therefore has an `id`. Code: `kernel/focus-return.js`.
+>
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
 >

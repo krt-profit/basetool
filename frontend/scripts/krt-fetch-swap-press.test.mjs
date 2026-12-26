@@ -58,7 +58,9 @@ function idle() {
  * @param {number} [status] the status every request answers with
  */
 function harness(status = 200) {
-    class FakeNode {}
+    class FakeNode {
+        isConnected = true;
+    }
     class FakeSelect extends FakeNode {}
     const inside = new FakeNode();
     const select = new FakeSelect();
@@ -181,6 +183,8 @@ function harness(status = 200) {
         change: (target) => fire('change', { target }),
         compose: (target = inside) => fire('compositionstart', { target }),
         confirm: () => fire('compositionend'),
+        /** Takes the focus from a field; the browser may tell no end of its composition. */
+        leave: (target = inside) => fire('focusout', { target }),
         inside,
         select,
         outside,
@@ -364,6 +368,34 @@ await test('a composition that starts right after another one keeps holding', as
     h.confirm();
     await h.runTimers();
     assert.deepEqual(h.writes, ['fragment 1']);
+});
+
+await test('a composition also ends when its field loses the focus', async () => {
+    const h = harness();
+    h.compose();
+    h.swap();
+    await idle();
+    h.leave(h.outside);
+    await h.runTimers();
+    assert.deepEqual(h.writes, [], 'another field says nothing about this one');
+    h.leave();
+    await idle();
+    assert.deepEqual(h.writes, [], 'the change the field reports comes first');
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+});
+
+await test('a composition whose field a script removed holds nothing any longer', async () => {
+    const h = harness();
+    h.compose();
+    const swap = h.swap();
+    await idle();
+    h.inside.isConnected = false;
+    h.press(h.outside);
+    h.release();
+    await h.runTimers();
+    assert.equal(await swap, true);
+    assert.equal(await h.swap(), true);
 });
 
 await test('a composition outside the container holds nothing', async () => {

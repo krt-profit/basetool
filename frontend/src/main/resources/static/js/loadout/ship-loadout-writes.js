@@ -22,7 +22,8 @@
  * (REQ-LOADOUT-032): leaving the page asks meanwhile, and what builds on them waits.
  */
 
-import { askLast } from '/js/kernel/last-wish.js';
+import { giveFocusBack } from '/js/kernel/focus-return.js';
+import { askLast, isAwaited } from '/js/kernel/last-wish.js';
 import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
 
 /**
@@ -34,8 +35,9 @@ import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
 
 /**
  * @typedef {object} Writes
- * @property {<T>(kind: WriteKind, task: () => Promise<T>) => Promise<T>} run runs a request and what
- *     shows its outcome
+ * @property {<T>(kind: WriteKind, task: () => Promise<T>,
+ *     dialog?: import('/js/kernel/own-dialog.js').OwnDialog) => Promise<T>} run runs a request and
+ *     what shows its outcome; a dialog that stays open gets back the focus its disabled button lost
  * @property {(dialog: import('/js/kernel/own-dialog.js').OwnDialog, kind: WriteKind,
  *     task: () => Promise<boolean>) => Promise<void>} send runs a request with what was typed into a
  *     dialog; the task answers whether it is stored
@@ -46,6 +48,7 @@ import { placeOf, twinOf } from '/js/loadout/ship-loadout-hands.js';
  * @property {(button: HTMLElement, open: (button: HTMLElement) => void) => Promise<void>} afterStored
  *     opens what a button opens once the loadout stores every change before, unless the member went on
  *     to something else
+ * @property {() => boolean} isAsked whether a press waits in `afterStored`
  */
 
 /**
@@ -64,6 +67,12 @@ export function trackWrites(hands, changed) {
      * @type {import('/js/kernel/own-dialog.js').OwnDialog | null}
      */
     let unsent = null;
+    /**
+     * The last press that had to wait for the loadout to be stored.
+     *
+     * @type {import('/js/kernel/last-wish.js').Wish | null}
+     */
+    let asked = null;
 
     /**
      * Lists the running requests.
@@ -90,9 +99,11 @@ export function trackWrites(hands, changed) {
      * @template T
      * @param {WriteKind} kind what the request does
      * @param {() => Promise<T>} task sends it
+     * @param {import('/js/kernel/own-dialog.js').OwnDialog} [dialog] the dialog whose button sent it
      * @returns {Promise<T>} its outcome
      */
-    async function run(kind, task) {
+    async function run(kind, task, dialog) {
+        const focused = document.activeElement;
         const started = task();
         running.set(started, kind);
         changed();
@@ -101,13 +112,16 @@ export function trackWrites(hands, changed) {
         } finally {
             running.delete(started);
             changed();
+            if (dialog?.isShown() && document.activeElement === document.body) {
+                giveFocusBack(focused);
+            }
         }
     }
 
     return {
         run,
         async send(dialog, kind, task) {
-            const isStored = await run(kind, task);
+            const isStored = await run(kind, task, dialog);
             if (!isStored && dialog.isShown()) unsent = dialog;
         },
         holdsText: () => !!unsent?.isShown(),
@@ -118,17 +132,15 @@ export function trackWrites(hands, changed) {
                 open(button);
                 return;
             }
-            const place = placeOf(button);
-            const isLast = await askLast(
-                { what: button.dataset.trigger || '', of: place },
-                async () => {
-                    await settled('stored');
-                    return true;
-                },
-            );
-            if (!isLast || hands.busy()) return;
-            const present = button.isConnected ? button : twinOf(button, place);
-            if (present) open(present);
+            const wish = { what: button.dataset.trigger || '', of: placeOf(button) };
+            await askLast(wish, async () => {
+                asked = wish;
+                await settled('stored');
+                if (!isAwaited(wish) || hands.busy()) return;
+                const present = twinOf(button);
+                if (present) open(present);
+            });
         },
+        isAsked: () => !!asked && isAwaited(asked),
     };
 }

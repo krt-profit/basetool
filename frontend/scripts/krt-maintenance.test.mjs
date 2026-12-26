@@ -125,13 +125,16 @@ function page(answers = [], options = {}) {
     const fetches = [];
     const math = Object.create(Math);
     math.random = () => 0.5;
+    const events = [];
     const context = {
         console,
         Math: math,
         Promise,
         Response,
         Headers,
+        CustomEvent,
         document: {
+            dispatchEvent: ({ type }) => events.push(type),
             getElementById: (id) => elements.get(id) || null,
             createElement,
             querySelector: (selector) =>
@@ -178,6 +181,7 @@ function page(answers = [], options = {}) {
         live: () => timers.filter((t) => t.live),
         fetches,
         reloads: () => context.location.reloads,
+        events,
         /** Fires a timer and waits for the work it started. */
         async fire(timer) {
             timer.live = false;
@@ -286,6 +290,18 @@ await test('any regular answer of the transport ends the mode at once', () => {
     assert.equal(p.banner().dataset.state, 'back');
     assert.equal(p.live().length, 1, 'only the hide timer is left, the probe is cancelled');
     assert.equal(p.live()[0].ms, 8000);
+});
+
+await test('the end of the mode is announced once errors show again', () => {
+    for (const pageBuild of [undefined, 'old']) {
+        const { maintenance, events } = page([], { pageBuild });
+        maintenance.observe(reply(200));
+        maintenance.enter();
+        assert.deepEqual(events, []);
+        maintenance.observe(reply(200));
+        assert.deepEqual(events, ['krt:reachable']);
+        assert.equal(maintenance.isActive(), false);
+    }
 });
 
 await test('a maintenance answer of the transport enters the mode', () => {

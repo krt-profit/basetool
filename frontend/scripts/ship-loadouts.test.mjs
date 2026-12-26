@@ -25,12 +25,12 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openLoadoutPage } from './loadout-page.mjs';
+import { focused, openLoadoutPage } from './loadout-page.mjs';
 
 /** Opens the name dialog on the loadout and types a name. */
 async function openNaming(options) {
     const it = openLoadoutPage(options);
-    await it.page.click(it.action('label'));
+    await it.menu('label');
     it.page.active.select();
     for (const char of 'Neu') await it.page.key(char);
     return it;
@@ -52,13 +52,13 @@ test('the delete dialog names the missions with that choice, and none without', 
     const it = openLoadoutPage({
         stored: (server) => (server.loadouts.get('l1').missions = 'Aurora, Borealis'),
     });
-    await it.page.click(it.action('delete'));
+    await it.menu('delete');
     assert.equal(it.find('[data-delete-missions]').hidden, false);
     assert.equal(it.find('[data-delete-mission-names]').textContent, 'Aurora, Borealis');
     await it.page.escape();
     await it.page.click(it.tab('l2'));
     await it.idle();
-    await it.page.click(it.action('delete'));
+    await it.menu('delete');
     assert.equal(it.find('[data-delete-missions]').hidden, true);
 });
 
@@ -131,19 +131,19 @@ test('the focus moves above the editor only when another loadout is shown', asyn
     await it.page.click(it.tab('l2'));
     await it.idle();
     assert.equal(it.shown(), 'l1');
-    assert.equal(it.page.active, it.tab('l2'));
+    focused(it, it.tab('l2'));
     lost = false;
     await it.page.click(it.tab('l2'));
     await it.idle();
     assert.equal(it.shown(), 'l2');
-    assert.equal(it.page.active, it.find('#loadout-shown'));
+    focused(it, it.find('#loadout-shown'));
     assert.equal(it.page.active.textContent, 'Name l2');
 });
 
 test('a loadout that cannot be shown after a copy leaves the address', async () => {
     const it = openLoadoutPage({ net: ({ method }) => ({ delay: 20, lost: method === 'GET' }) });
     const before = it.page.location.href;
-    await it.page.click(it.action('copy'));
+    await it.menu('copy');
     await it.type(it.find('#loadout-name'), 'Kopie');
     await save(it);
     assert.equal(it.shown(), 'l1');

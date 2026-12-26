@@ -23,10 +23,13 @@
  * change for it.
  */
 
+import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
+
 /**
- * The text of a field: typed, refused by its field, or sent and not answered.
+ * The text of a field: typed, refused by its field, or sent and not answered. It belongs to the
+ * blueprint its field stood for.
  *
- * @typedef {{ value: string, state: 'typed' | 'refused' | 'sending' }} TypedText
+ * @typedef {{ value: string, blueprint?: string, state: 'typed' | 'refused' | 'sending' }} TypedText
  */
 
 /**
@@ -62,7 +65,7 @@ export function followTypedQualities({ editor, hands, loadoutId, offer, changed,
             typed.forEach((text, id) => drop(id, text));
         }
         typed.forEach((text, id) => {
-            const field = fieldWith(id);
+            const field = fieldOf(id, text);
             const isTyped = text.state === 'typed';
             if (field && !(isTyped && text.value === field.defaultValue)) write(field, text.value);
             else if (field) typed.delete(id);
@@ -86,7 +89,7 @@ export function followTypedQualities({ editor, hands, loadoutId, offer, changed,
         if (!field) return;
         const isStored = field.value === field.defaultValue;
         if (isStored && typed.get(field.id)?.state !== 'sending') typed.delete(field.id);
-        else typed.set(field.id, { value: field.value, state: 'typed' });
+        else typed.set(field.id, textOf(field, 'typed'));
         changed();
     });
     editor.addEventListener('focusout', (event) => {
@@ -95,38 +98,59 @@ export function followTypedQualities({ editor, hands, loadoutId, offer, changed,
         if (typed.get(field.id)?.state === 'typed') offer(field);
     });
     hands.onReplaced(show);
+    document.addEventListener('krt:reachable', () => {
+        show();
+        changed();
+    });
 
     return {
         texts: () => Array.from(typed.values(), ({ value }) => value),
-        send({ id, value }) {
-            const text = /** @type {TypedText} */ ({ value, state: 'sending' });
+        send(sent) {
+            const { id } = sent;
+            const text = textOf(sent, 'sending');
             typed.set(id, text);
             return (answered) => {
                 if (typed.get(id) !== text) return;
-                const field = fieldWith(id);
-                if (!answered) text.state = 'typed';
-                else if (!field) drop(id, text);
-                else {
+                const field = fieldOf(id, text);
+                // No message shows while the tool is away; `krt:reachable` tells the text then.
+                const isToldLater = !answered && krtMaintenance.isActive();
+                if (!field && !isToldLater) drop(id, text);
+                else if (field && answered) {
                     typed.delete(id);
                     write(field, field.defaultValue);
-                }
+                } else text.state = 'typed';
                 changed();
             };
         },
-        refuse: (field) => void typed.set(field.id, { value: field.value, state: 'refused' }),
+        refuse: (field) => void typed.set(field.id, textOf(field, 'refused')),
         clear: () => typed.clear(),
     };
 }
 
 /**
- * Finds a quality field.
+ * Reads the text of a field.
+ *
+ * @param {HTMLInputElement} field the field
+ * @param {TypedText['state']} state what became of the text
+ * @returns {TypedText} the text
+ */
+function textOf({ value, dataset: { blueprint } }, state) {
+    return { value, blueprint, state };
+}
+
+/**
+ * Finds the field a text belongs to.
  *
  * @param {string} id the field's id
- * @returns {HTMLInputElement | null} the field, null while it is not on the page
+ * @param {TypedText} text the text
+ * @returns {HTMLInputElement | null} the field, null while it is not on the page or stands for
+ *     another blueprint
  */
-function fieldWith(id) {
+function fieldOf(id, { blueprint }) {
     const field = document.getElementById(id);
-    return field instanceof HTMLInputElement ? field : null;
+    return field instanceof HTMLInputElement && field.dataset.blueprint === blueprint
+        ? field
+        : null;
 }
 
 /**

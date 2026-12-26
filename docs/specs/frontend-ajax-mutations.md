@@ -1314,8 +1314,8 @@ progress**, and writes once the press has ended:
 - a press outside the container holds nothing.
 
 **Text an input method composes inside the container holds the write in the same way**, from
-`compositionstart` until the macrotask after `compositionend`: replacing the field would break the
-composition off.
+`compositionstart` until the macrotask after `compositionend` or after the field lost the focus, and no
+longer than the field is on the page: replacing the field would break the composition off.
 
 `krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
 under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
@@ -1332,6 +1332,8 @@ after it, so a page can carry the focus and the caret over.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
 - [x] A swap that arrives while an input method composes inside the container writes after the text is
   confirmed; a composition elsewhere holds nothing.
+- [x] A composition whose field lost the focus or was removed holds nothing, also without a
+  `compositionend`.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
 `FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
@@ -3287,7 +3289,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
   static file the frontend serves itself, so the probe neither creates nor refreshes a session
   (ADR-0088) and opens no new public path. The first regular answer — of the probe or of any
   `krtFetch` request — switches the banner to "saving works again" and hides it after 8 s. The
-  member can close the banner; the next failure shows it again.
+  member can close the banner; the next failure shows it again. The end of the mode raises
+  `krt:reachable` on the document, so a page can then tell what it had to keep to itself.
 - **Nothing is resent.** A write that met the window is not repeated automatically: a `502` or `504`
   can hit a request the server already processed. The member saves again once the banner says so.
   A page whose repeated write would do harm says so in the page itself, not as a toast, for as long
@@ -3305,7 +3308,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
 - [x] The banner shows the localized text on the topmost layer, error toasts stay silent while it
   is on, and a dialog that closes hands it back to the body.
 - [x] The probe asks the favicon without a cookie, keeps waiting on a maintenance answer or a
-  failure, and the first regular answer switches the banner to "back" and hides it after 8 s.
+  failure, and the first regular answer switches the banner to "back", raises `krt:reachable` and
+  hides the banner after 8 s.
 - [x] `krtFetch` hands each answer of a write and a read to the check and enters the mode on a
   transport failure; no write is resent.
 - [x] The frontend closes every live-sync socket with `1012` ahead of the graceful shutdown and

@@ -47,6 +47,14 @@ class Clock {
     now = 0;
     #timers = new Map();
     #next = 1;
+    #render;
+
+    /**
+     * @param {() => void} render does what the browser does between two tasks when it renders the page
+     */
+    constructor(render) {
+        this.#render = render;
+    }
 
     set(run, delay = 0) {
         const id = this.#next++;
@@ -63,6 +71,7 @@ class Clock {
         const until = this.now + ms;
         for (;;) {
             await settle();
+            this.#render();
             const due = [...this.#timers.values()]
                 .filter((timer) => timer.at <= until)
                 .sort((a, b) => a.at - b.at || a.id - b.id)[0];
@@ -445,6 +454,10 @@ class Element extends Node {
 
     getClientRects() {
         return isShown(this) ? [{}] : [];
+    }
+
+    getBoundingClientRect() {
+        return { left: 0, right: 0, top: 0, bottom: 0, height: 0 };
     }
 
     scrollIntoView() {}
@@ -851,6 +864,8 @@ export class BrowserPage {
      * @param {Record<string, unknown>} [options.globals] what else its scripts find on the window
      * @param {(element: Element) => boolean} [options.conceals] whether its style sheets hide an
      *     element
+     * @param {(element: Element) => boolean} [options.covers] whether something lies over an element
+     *     that leaves it no press
      */
     constructor({
         url,
@@ -859,9 +874,11 @@ export class BrowserPage {
         reportsRemoval = true,
         globals = {},
         conceals = () => false,
+        covers = () => false,
     }) {
-        this.clock = new Clock();
+        this.clock = new Clock(() => this.#dropFocus());
         this.conceals = conceals;
+        this.covers = covers;
         this.reportsRemoval = reportsRemoval;
         this.location = new URL(url);
         this.document = new Document(this);
@@ -942,7 +959,10 @@ export class BrowserPage {
             setTimeout: (run, delay) => clock.set(run, delay),
             clearTimeout: (id) => clock.clear(id),
             requestAnimationFrame: (run) => clock.set(run, 16),
+            navigator: { clipboard: { writeText: async () => {} } },
             getComputedStyle: (el) => ({
+                overflowX: 'visible',
+                overflowY: 'visible',
                 display:
                     el.classList.contains('krt-modal-overlay') && !el.classList.contains('is-open')
                         ? 'none'
@@ -1034,21 +1054,34 @@ export class BrowserPage {
         yield* this.deliver(element, new PageEvent('focusin'));
     }
 
+    /** Takes the focus from an element that is disabled or hidden by now, as a browser does. */
+    #dropFocus() {
+        if (this.active && !this.takesFocus(this.active)) finish(this.moveFocus(null));
+    }
+
     takesFocus(element) {
-        return element.matches(FOCUSABLE) && !element.disabled && this.reaches(element);
+        const modal = this.modals.at(-1);
+        if (!element.matches(FOCUSABLE) || element.disabled) return false;
+        if (!isShown(element) || element.closest('[inert]')) return false;
+        return !modal || modal.contains(element);
     }
 
     /** Whether the member's pointer and keys reach an element. */
     reaches(element) {
         const modal = this.modals.at(-1);
-        if (!isShown(element) || element.closest('[inert]')) return false;
+        if (!isShown(element) || element.closest('[inert]') || this.covers(element)) return false;
         return !modal || modal.contains(element);
     }
 
-    /** Clicks an element and does what the browser does when no listener prevents it. */
-    *clickSteps(element) {
+    /**
+     * Clicks an element and does what the browser does when no listener prevents it.
+     *
+     * @param {Element} element the element
+     * @param {number} [detail] how often the pointer was pressed, 0 for a key or a script
+     */
+    *clickSteps(element, detail = 0) {
         if (element.disabled || element.closest('button')?.disabled) return;
-        const event = new PageEvent('click', { button: 0 });
+        const event = new PageEvent('click', { button: 0, detail });
         yield* this.deliver(element, event);
         if (event.defaultPrevented) return;
         const summary = element.closest('summary');
@@ -1106,7 +1139,7 @@ export class BrowserPage {
         const place = stands ? element : this.document.body;
         const at = { isPrimary: true, button: 0 };
         await this.#act(this.deliver(place, new PageEvent('pointerup', at)));
-        if (stands) await this.#act(this.clickSteps(element));
+        if (stands) await this.#act(this.clickSteps(element, 1));
     }
 
     /** Clicks an element; answers whether the click reached it. */
@@ -1121,9 +1154,32 @@ export class BrowserPage {
         await this.#act(this.moveFocus(element));
     }
 
-    /** Presses the enter key on the focused element. */
-    async enter() {
-        if (this.active) await this.#act(this.clickSteps(this.active));
+    /**
+     * Presses the tab key; the focus goes to the next control in the order of the document unless a
+     * script takes the key.
+     *
+     * @param {boolean} [isBack] whether Shift is held
+     */
+    async tab(isBack = false) {
+        const event = new PageEvent('keydown', { key: 'Tab', shiftKey: isBack });
+        await this.#act(this.deliver(this.document.activeElement, event));
+        if (event.defaultPrevented) return;
+        const stops = this.document
+            .querySelectorAll(FOCUSABLE)
+            .filter((element) => this.takesFocus(element));
+        const at = stops.indexOf(this.active);
+        await this.tabTo(stops.at(isBack ? Math.max(at, 0) - 1 : (at + 1) % stops.length));
+    }
+
+    /**
+     * Presses the enter key; the focused element is clicked unless a script takes the key.
+     *
+     * @param {boolean} [repeat] whether the key was held down before
+     */
+    async enter(repeat = false) {
+        const event = new PageEvent('keydown', { key: 'Enter', repeat });
+        await this.#act(this.deliver(this.document.activeElement, event));
+        if (!event.defaultPrevented && this.active) await this.#act(this.clickSteps(this.active));
     }
 
     /** Ends the composition in the focused field and keeps its text. */

@@ -298,10 +298,11 @@ await test('the reload-loop guard lives only for the page that reload rendered',
 /**
  * Opens a page with a form that keeps drafts, with the real guard, drafts and dialog.
  *
+ * @param {string} [extra] what the page's own script does
  * @returns {{ page: BrowserPage, drafts: Map<string, string>, announce: (data: object) => void }} the
  *     page, the drafts of its tab and what another tab announces
  */
-function openDraftedPage() {
+function openDraftedPage(extra = '') {
     const drafts = new Map();
     const channels = [];
     const page = new BrowserPage({
@@ -336,7 +337,7 @@ function openDraftedPage() {
             'kernel/unsaved-changes.js',
             'kernel/krt-drafts.js',
             'kernel/org-unit-context-sync.js',
-        ]),
+        ]) + extra,
     );
     return { page, drafts, announce: (data) => channels.forEach((hear) => hear({ data })) };
 }
@@ -357,6 +358,16 @@ await test('the reload of the dialog drops the draft of the typed text', async (
     assert.equal(page.left, 'http://localhost/refinery-orders/create');
     assert.deepEqual(formsIn(drafts), []);
     assert.deepEqual(page.failures, []);
+});
+
+await test('the reload of the dialog goes without a question while the page watches work of its own', async () => {
+    const { page, announce } = openDraftedPage(
+        "__modules['/js/kernel/unsaved-changes.js'].watchUnsavedWork(() => true);",
+    );
+    announce(announced(ARGON));
+    await page.click(page.document.getElementById('org-unit-changed-reload-btn'));
+    assert.equal(page.asked, 0);
+    assert.equal(page.left, 'http://localhost/refinery-orders/create');
 });
 
 if (failures) {
