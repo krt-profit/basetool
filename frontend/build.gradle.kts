@@ -1419,8 +1419,26 @@ val testShipLoadoutDraftJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
+    inputs.files(
       layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-draft.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-typed.js"),
+    )
+  }
+
+val testShipLoadoutRacesJs =
+  registerNodeScriptTest(
+    "testShipLoadoutRacesJs",
+    "Regression tests for work under way on the loadout page: edits, tabs and saves in any order, late and lost answers.",
+    "scripts/ship-loadout-races.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-draft.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadout-typed.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadouts.js"),
     )
   }
 
@@ -2451,6 +2469,7 @@ tasks.named("check").configure {
     testTabStripsJs,
     testShipLoadoutsJs,
     testShipLoadoutDraftJs,
+    testShipLoadoutRacesJs,
     testShipLoadoutNotesJs,
     testShipLoadoutValuesJs,
     testLoadoutSharingJs,

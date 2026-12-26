@@ -237,7 +237,11 @@ function open(layout = []) {
             page.refreshes += 1;
             await page.reading;
             if (page.rendered) {
-                Object.assign(page.bar.dataset, barOf(SAVED, 0));
+                page.bar = {
+                    ...page.bar,
+                    dataset: { ...page.bar.dataset, ...barOf(SAVED, 0) },
+                };
+                elements['loadout-draft'] = page.bar;
                 listeners['krt:swapped']({ detail: { container: editor } });
             }
             return [page.rendered];

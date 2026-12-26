@@ -25,7 +25,9 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { armUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { followTypedQualities } from '/js/loadout/ship-loadout-typed.js';
 
 /** The queue every request that replaces or saves the unsaved state runs in. */
 const QUEUE = 'loadout-draft';
@@ -40,7 +42,7 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
  *     quality?: number | null }} DraftEdit
  */
 /**
- * @typedef {{ place: string, trigger: string, assignment: string, id: string, typed: string | null }} FocusKey
+ * @typedef {{ place: string, trigger: string, assignment: string, id: string }} FocusKey
  */
 
 /**
@@ -55,12 +57,18 @@ export const STALE_WRITE = 'OPTIMISTIC_LOCK';
 
 /**
  * @typedef {object} LoadoutDraft
- * @property {() => boolean} holdsChanges whether something is not saved
+ * @property {() => boolean} holdsChanges whether something is not saved, edits under way included
+ * @property {() => boolean} underWay whether an edit is not answered yet
+ * @property {() => Promise<void>} settled waits until every edit is answered
  * @property {() => object[]} entries what the slots hold, saved or not
  * @property {() => object[]} assignments who fires the assigned mounts, saved or not
- * @property {(edit: DraftEdit) => Promise<void>} edit makes one edit
+ * @property {(edit: DraftEdit) => Promise<boolean>} edit makes one edit; false without an answer
  * @property {(opts?: KrtSectionRefreshOpts) => Promise<boolean>} refresh renders the editor anew and
  *     keeps what is not saved; answers whether the editor was rendered
+ * @property {(load: () => Promise<boolean>) => Promise<boolean>} replace loads another loadout into
+ *     the editor, which takes no input meanwhile; for a caller that asked about unsaved changes
+ * @property {(load: () => Promise<boolean>) => Promise<boolean>} follow does what `replace` does once
+ *     every edit is answered, or renders the editor anew when something is not saved then
  * @property {() => void} guard makes leaving the page ask first exactly while something is not
  *     saved; for a caller whose form submit cleared that
  * @property {() => string} loadoutUrl the address of the loadout on view
@@ -82,6 +90,10 @@ export function createLoadoutDraft(page) {
     let basis = PRESET_BASIS;
     /** Whether {@link refresh} is under way, which renders the unsaved state itself. */
     let refreshing = false;
+    /** How many tasks hold unsaved work that the save bar does not show yet. */
+    let carried = 0;
+    /** How many tasks load another loadout or wait to do so. */
+    let loading = 0;
 
     /** @returns {HTMLFormElement | null} the save bar, null while the loadout cannot be edited */
     function bar() {
@@ -93,9 +105,19 @@ export function createLoadoutDraft(page) {
         return JSON.parse(bar()?.dataset.state || 'null');
     }
 
-    /** @returns {boolean} whether something is not saved */
-    function holdsChanges() {
+    /** @returns {boolean} whether the save bar shows something that is not saved */
+    function showsChanges() {
         return Number(bar()?.dataset.changes || 0) > 0;
+    }
+
+    /** @returns {boolean} whether something is not saved, edits under way included */
+    function holdsChanges() {
+        return carried > 0 || showsChanges();
+    }
+
+    /** @returns {boolean} whether rendering another loadout would lose something */
+    function holdsWork() {
+        return holdsChanges() || typed.any() || !!page.unsavedNote();
     }
 
     /** @returns {string} the loadout on view */
@@ -110,9 +132,32 @@ export function createLoadoutDraft(page) {
 
     /** Makes leaving the page ask first exactly while something is not saved. */
     function guard() {
-        const form = holdsChanges() ? bar() : page.unsavedNote();
+        const form = holdsChanges() || typed.any() ? bar() : page.unsavedNote();
         if (form) armUnsavedChanges(form);
         else resetUnsavedChanges();
+    }
+
+    /**
+     * Runs a task with unsaved work the save bar does not show until the task is done.
+     *
+     * @template T
+     * @param {() => Promise<T>} task the task
+     * @returns {Promise<T>} its outcome
+     */
+    async function carry(task) {
+        carried += 1;
+        guard();
+        try {
+            return await task();
+        } finally {
+            carried -= 1;
+            guard();
+        }
+    }
+
+    /** Tells that the loadout an edit was made on is no longer on view. */
+    function tellGone() {
+        showFrontendErrorToast(page.text('conflict'));
     }
 
     /**
@@ -145,38 +190,76 @@ export function createLoadoutDraft(page) {
      * @param {string} path the endpoint below the loadout
      * @param {any} draft the unsaved state
      * @param {DraftEdit | null} edit what to change about it
+     * @returns {Promise<boolean>} whether the answer is shown
      */
     async function send(path, draft, edit) {
         const asked = basis;
-        await sections.write({
+        const before = loadoutId();
+        const result = await sections.write({
             method: 'POST',
             url: loadoutUrl() + path,
             payload: { draft, edit, basis: asked || null },
             accept: 'text/html',
             toast: false,
             errorMessage: page.text('loadError'),
-            onSuccess: (html) => place(html, asked),
+            onSuccess: (html) => (loadoutId() === before ? place(html, asked) : tellGone()),
         });
+        return result.ok;
     }
 
     /**
      * Renders the workspace from the state that stands when its turn in the queue comes.
      *
      * @param {string} path the endpoint below the loadout
-     * @param {DraftEdit | null} [edit] what to change about it
-     * @returns {Promise<void>} when the answer is shown
      */
-    function render(path, edit = null) {
-        return krtFetch.serialize(QUEUE, () => send(path, state(), edit));
+    async function render(path) {
+        await krtFetch.serialize(QUEUE, () => send(path, state(), null));
     }
 
     /**
-     * Makes one edit.
+     * Makes one edit of the loadout on view.
      *
      * @param {DraftEdit} edit the edit
+     * @returns {Promise<boolean>} false when no answer came, so the edit can be made again
      */
     function makeEdit(edit) {
-        return render('/draft', edit);
+        const edited = loadoutId();
+        return carry(() =>
+            krtFetch.serialize(QUEUE, async () => {
+                if (loadoutId() === edited) return send('/draft', state(), edit);
+                tellGone();
+                return true;
+            }),
+        );
+    }
+
+    /**
+     * Sends a quality when its field accepts it, and keeps it as typed when no answer comes.
+     *
+     * @param {HTMLInputElement} field the field
+     */
+    async function setQuality(field) {
+        if (!field.reportValidity()) {
+            typed.refuse(field);
+            return;
+        }
+        const putBack = typed.take(field);
+        const answered = await makeEdit({
+            kind: 'QUALITY',
+            slots: slotsOf(field),
+            blueprintGuid: field.dataset.blueprint,
+            position: JSON.parse(field.dataset.position || 'null'),
+            quality: field.value === '' ? null : Number(field.value),
+        });
+        if (!answered) putBack();
+    }
+
+    const typed = followTypedQualities({ editor, loadoutId, offer: setQuality, changed: guard });
+
+    /** Waits until every edit is answered. */
+    async function settled() {
+        do await krtFetch.serialize(QUEUE, async () => {});
+        while (carried > 0);
     }
 
     /**
@@ -190,26 +273,105 @@ export function createLoadoutDraft(page) {
     }
 
     /**
-     * Does what {@link refresh} promises, for a task that holds the queue.
+     * Does what {@link refresh} promises, for a task that holds the queue. Work on a loadout that is
+     * gone cannot be kept, which is told.
      *
      * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
      * @returns {Promise<boolean>} whether the editor was rendered
      */
     async function refreshNow(opts) {
-        const kept = holdsChanges() ? state() : null;
         const before = loadoutId();
+        const worked = holdsWork();
+        const kept = showsChanges() ? bar() : null;
+        const shown = await (kept ? carry(() => refreshAround(kept, opts)) : renderAnew(opts));
+        guard();
+        if (worked && loadoutId() !== before) tellGone();
+        return shown;
+    }
+
+    /**
+     * Renders the editor anew with the chosen comparison.
+     *
+     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @returns {Promise<boolean>} whether the editor was rendered
+     */
+    async function renderAnew(opts) {
+        const shown = await renderStored(opts);
+        if (shown && comparesOtherwise()) await send('/draft', state(), null);
+        return shown;
+    }
+
+    /**
+     * Renders the editor from what is stored.
+     *
+     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @returns {Promise<boolean>} whether the editor was rendered
+     */
+    async function renderStored(opts) {
         refreshing = true;
         const [shown] = await sections.refresh('loadouts', opts).finally(() => {
             refreshing = false;
         });
-        const same = shown && loadoutId() === before;
-        if (same && kept) {
-            await send('/draft', kept, null);
-        } else {
-            guard();
-            if (shown && comparesOtherwise()) await send('/draft', state(), null);
-        }
         return shown;
+    }
+
+    /**
+     * Renders the editor anew and puts the unsaved state back. When the server does not answer to
+     * it, the save bar that holds the state returns, so the next edit or save still carries it.
+     *
+     * @param {HTMLFormElement} kept the save bar with the unsaved state
+     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @returns {Promise<boolean>} whether the editor was rendered
+     */
+    async function refreshAround(kept, opts) {
+        const before = loadoutId();
+        const shown = await renderStored(opts);
+        if (!shown) return false;
+        if (loadoutId() !== before) {
+            if (comparesOtherwise()) await send('/draft', state(), null);
+        } else if (!(await send('/draft', JSON.parse(kept.dataset.state || 'null'), null))) {
+            bar()?.replaceWith(kept);
+        }
+        return true;
+    }
+
+    /**
+     * Runs a task that loads another loadout; the editor takes no input until it is done.
+     *
+     * @param {() => Promise<boolean>} task the task
+     * @returns {Promise<boolean>} its outcome
+     */
+    async function closed(task) {
+        loading += 1;
+        editor.inert = true;
+        try {
+            return await task();
+        } finally {
+            loading -= 1;
+            editor.inert = loading > 0;
+            guard();
+        }
+    }
+
+    /**
+     * Loads another loadout into the editor, which takes no input from now on.
+     *
+     * @param {() => Promise<boolean>} load loads it
+     * @returns {Promise<boolean>} whether it is shown
+     */
+    function replace(load) {
+        return closed(() => krtFetch.serialize(QUEUE, load));
+    }
+
+    /**
+     * Loads another loadout once every edit before is answered, or renders the editor anew when
+     * something is not saved then.
+     *
+     * @param {() => Promise<boolean>} load loads it
+     * @returns {Promise<boolean>} whether the editor was rendered
+     */
+    function follow(load) {
+        return krtFetch.serialize(QUEUE, () => (holdsWork() ? refreshNow() : closed(load)));
     }
 
     /** @returns {boolean} whether a new rendering of the whole editor lacks the chosen comparison */
@@ -224,6 +386,7 @@ export function createLoadoutDraft(page) {
 
     /** Drops what is not saved, edits under way included, and shows the stored loadout. */
     async function drop() {
+        typed.clear();
         const [shown] = await krtFetch.serialize(QUEUE, () =>
             sections.refresh('loadouts', { broadcast: false }),
         );
@@ -330,25 +493,22 @@ export function createLoadoutDraft(page) {
             blueprintGuid: select.value || null,
         });
     });
-    krtEvents.on('change', 'loadout-quality', (field) => {
-        if (!(field instanceof HTMLInputElement) || !field.reportValidity()) return undefined;
-        return makeEdit({
-            kind: 'QUALITY',
-            slots: slotsOf(field),
-            blueprintGuid: field.dataset.blueprint,
-            position: JSON.parse(field.dataset.position || 'null'),
-            quality: field.value === '' ? null : Number(field.value),
-        });
-    });
+    krtEvents.on('change', 'loadout-quality', (field) =>
+        field instanceof HTMLInputElement ? setQuality(field) : undefined,
+    );
     krtEvents.on('click', 'loadout-draft-rebase', () => render('/draft/rebase'));
     krtEvents.on('click', 'loadout-draft-drop', drop);
 
     return {
         holdsChanges,
+        underWay: () => carried > 0,
+        settled,
         entries: () => state()?.current.entries || [],
         assignments: () => state()?.current.assignments || [],
         edit: makeEdit,
         refresh,
+        replace,
+        follow,
         guard,
         loadoutUrl,
         loadoutId,
@@ -417,16 +577,11 @@ function focusKey(workspace) {
         trigger: active.dataset.trigger || '',
         assignment: active.dataset.assignment || '',
         id: active.id,
-        typed:
-            active instanceof HTMLInputElement && active.value !== active.defaultValue
-                ? active.value
-                : null,
     };
 }
 
 /**
  * Focuses the control that had the focus, or its disclosure when the control is gone or disabled.
- * What was typed and not sent yet stays in the field.
  *
  * @param {FocusKey} key the control
  * @returns {boolean} whether something has the focus
@@ -435,7 +590,7 @@ function focusAgain(key) {
     const same = key.id ? document.getElementById(key.id) : null;
     if (same) {
         same.focus({ preventScroll: true });
-        if (key.typed !== null && same instanceof HTMLInputElement) same.value = key.typed;
+
         return true;
     }
     const place = document.getElementById(key.place);

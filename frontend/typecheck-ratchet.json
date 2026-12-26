@@ -283,6 +283,7 @@
       "loadout/ship-loadout-notes.js",
       "loadout/ship-loadout-parts.js",
       "loadout/ship-loadout-share.js",
+      "loadout/ship-loadout-typed.js",
       "loadout/ship-loadout-value-report.js",
       "loadout/ship-loadouts.js"
     ],

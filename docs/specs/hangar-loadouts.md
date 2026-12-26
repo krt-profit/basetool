@@ -800,7 +800,12 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 - A save bar appears with the first change and counts the changes of slots, paint and weapon
   assignment. A note saves on its own (REQ-LOADOUT-015).
-- Leaving with unsaved changes asks first.
+- Leaving with unsaved changes asks first. An edit whose answer is still under way and a quality that is
+  typed and not sent count as unsaved: another tab waits for them and then asks, and marking, naming,
+  copying or sharing a loadout leaves the loadout on view.
+- **Nothing typed is lost without a word, and nothing is saved to another loadout**, however late the
+  answers come or whether they come at all. An answer is shown only while its loadout is on view; a
+  quality without an answer stays in its field.
 - **On a conflict** nothing is saved and the member's changes stay. The notice names what changed
   elsewhere and offers two ways: apply the own changes to the new state, check and save; or drop them.
   Where both changed the same slot, the own change wins.
@@ -810,6 +815,10 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - [ ] After a conflict, applying the own changes keeps the other tab's change to another slot.
 - [ ] Dropping them shows the new state, and nothing was written.
 
+- [x] An edit right before another tab or another active loadout is kept or asked about, and never
+  reaches the other loadout, also in random order and with lost answers.
+
+**Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-races.test.mjs`
 ### Who sees a loadout
 
 #### REQ-LOADOUT-033 — Beside owner and admins, two circles read a loadout

@@ -75,7 +75,7 @@ const sections = krtPageSections.create({
     topic: editor?.dataset.liveSyncTopic || null,
     dict: () => ({ refreshError: pageText('loadError') }),
     keys: { refreshErrorKey: 'refreshError' },
-    receiver: { coalesceMs: 1500 },
+    receiver: { coalesceMs: 1500, refresh: () => void showStoredState() },
 });
 
 /**
@@ -126,23 +126,23 @@ async function showStoredState() {
  * @param {string} loadoutId the loadout to show otherwise
  */
 async function showOutcome(loadoutId) {
-    if (!draft?.holdsChanges()) {
-        await show(loadoutId);
-    } else if (await draft.refresh()) {
-        focusShown();
-    }
+    if (await draft?.follow(() => load(loadoutId))) focusShown();
 }
 
 /**
- * Shows a loadout, keeps its address and tells the member's other pages.
+ * Loads a loadout and tells the member's other pages. The page's address names it, unless it could
+ * not be loaded.
  *
  * @param {string} loadoutId the loadout, empty for the default loadout
+ * @returns {Promise<boolean>} whether it is shown
  */
-async function show(loadoutId) {
+async function load(loadoutId) {
     const query = loadoutId ? `?loadout=${encodeURIComponent(loadoutId)}` : '';
+    const before = location.href;
     history.replaceState(history.state, '', pageUrl + query);
     const [shown] = await sections.refresh('loadouts');
-    if (shown) focusShown();
+    if (!shown) history.replaceState(history.state, '', before);
+    return shown;
 }
 
 /**
@@ -297,7 +297,7 @@ deleteForm?.addEventListener('submit', async (event) => {
     }
     resetUnsavedChanges();
     krtModal.close(DELETE_MODAL);
-    await show('');
+    if (await draft?.replace(() => load(''))) focusShown();
 });
 
 krtEvents.on('click', 'loadout-create', (button) => openNaming('create', button.dataset));
@@ -336,17 +336,40 @@ editor?.addEventListener('click', async (event) => {
     const tab = target instanceof Element ? target.closest('a[data-loadout-tab]') : null;
     if (!(tab instanceof HTMLAnchorElement)) return;
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const { href } = tab;
+    if (draft?.underWay()) {
+        event.preventDefault();
+        event.stopPropagation();
+        await draft.settled();
+        tabOf(href)?.click();
+        return;
+    }
+    draft?.guard();
     if (hasUnsavedChanges()) return;
     event.preventDefault();
-    const shown = await krtFetch.swap({
-        url: tab.href,
-        container: editor,
-        fragmentValue: 'editor',
-        history: true,
-        errorMessage: pageText('loadError'),
-    });
+    const shown = await draft?.replace(() =>
+        krtFetch.swap({
+            url: href,
+            container: editor,
+            fragmentValue: 'editor',
+            history: true,
+            errorMessage: pageText('loadError'),
+        }),
+    );
     if (shown) focusShown();
+    else tabOf(href)?.focus();
 });
+
+/**
+ * Finds the tab of an address in the present rendering.
+ *
+ * @param {string} href the tab's address
+ * @returns {HTMLAnchorElement | undefined} the tab
+ */
+function tabOf(href) {
+    const tabs = editor?.querySelectorAll('a[data-loadout-tab]') || [];
+    return /** @type {HTMLAnchorElement[]} */ (Array.from(tabs)).find((it) => it.href === href);
+}
 
 document.addEventListener('krt:swapped', (event) => {
     if (event.detail.container !== editor) return;
