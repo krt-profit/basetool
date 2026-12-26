@@ -823,7 +823,13 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
   so it can be copied. Only what the member gives up is not: the changes they discard, and what they typed
   before confirming the deletion of its loadout. While the tool is being updated, the page shows no error
   messages, these included ([REQ-FE-040](frontend-ajax-mutations.md)). A quality whose request got lost
-  after its field was gone is told when the tool answers again, and leaving asks until then.
+  after its field was gone is told when the tool answers again, and leaving asks until then; one the
+  server failed to handle is told at once. No text moves into the field of another part: it is told, and
+  the focus goes to the line of the slot.
+- **A deletion ends on the default loadout.** When that cannot be loaded, it comes once the tool answers
+  again. A change made after confirming the deletion is told as lost with the loadout, not as a change
+  made elsewhere.
+- **A held Enter presses one button of the editor once**, also when the focus goes on to the next one.
 - **The focus is never lost.** It stays on the control in use, also after its write, its dialog or its
   question. When that control is gone or cannot be used any more, the focus goes to the line of its slot
   or to the button of its menu. From an entry or a note without a slot it goes to the same button of the

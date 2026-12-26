@@ -354,8 +354,22 @@ async function deleteLoadout(loadoutId, dialog) {
     if (!ok && status !== HTTP_NOT_FOUND) return false;
     showFrontendSuccessToast(pageText('deleted'));
     dialog.close();
-    if (given) await draft?.leave(loadoutId, await given, () => load(''));
+    if (given) await showDefault(loadoutId, await given);
     return true;
+}
+
+/**
+ * Shows the default loadout in place of a deleted one, once the tool answers again when it does not
+ * now.
+ *
+ * @param {string} loadoutId the deleted loadout
+ * @param {import('/js/loadout/ship-loadout-draft.js').Work} given the work the member gave up with it
+ */
+async function showDefault(loadoutId, given) {
+    if (await draft?.leave(loadoutId, given, () => load(''))) return;
+    document.addEventListener('krt:reachable', () => void showDefault(loadoutId, given), {
+        once: true,
+    });
 }
 
 labelForm?.addEventListener('submit', (event) => {

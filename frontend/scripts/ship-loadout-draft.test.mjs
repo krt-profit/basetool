@@ -92,7 +92,7 @@ test('a quality is sent as a number, an emptied one as none and a wrong one not 
     assert.deepEqual(bodies(it)[0].edit, {
         kind: 'QUALITY',
         slots: ['nose'],
-        blueprintGuid: 'b',
+        blueprintGuid: 'of-part-a',
         position: 1,
         quality: 900,
     });

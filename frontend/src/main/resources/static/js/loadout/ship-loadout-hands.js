@@ -71,6 +71,11 @@ export function keepHands({ editor, loadoutId, focusShown }) {
         if (held && !(held.loadoutId === loadoutId() && takeAgain(held))) focusShown();
         held = null;
     });
+    editor.addEventListener('keydown', (event) => {
+        // The focus may go on to another button with the answer, which a held key would press too.
+        const isHeldPress = event.key === 'Enter' && event.repeat;
+        if (isHeldPress && event.target instanceof HTMLButtonElement) event.preventDefault();
+    });
     document.addEventListener('krt:focus-lost', ({ detail: { control } }) => {
         // While another loadout loads, the editor takes no focus; the one who loads it sets it then.
         if (!editor.inert && !takeAgain({ element: control })) focusShown();
@@ -172,13 +177,16 @@ export function placeOf(control) {
  *
  * @param {HTMLElement} element the control
  * @returns {HTMLElement | null} the control itself while it is on the page, else the one with the
- *     same id, else the link to the same address or the button that does the same for the same thing
- *     in the same place
+ *     same id, unless it stands for another blueprint; without an id the link to the same address or
+ *     the button that does the same for the same thing in the same place
  */
 export function twinOf(element) {
     if (element.isConnected) return element;
-    if (element.id) return document.getElementById(element.id);
-    const { trigger, assignment, loadoutId, noteId } = element.dataset;
+    const { trigger, assignment, loadoutId, noteId, blueprint } = element.dataset;
+    if (element.id) {
+        const same = document.getElementById(element.id);
+        return same?.dataset.blueprint === blueprint ? same : null;
+    }
     const href = element.getAttribute('href');
     if (!href && !trigger) return null;
     const kind = href

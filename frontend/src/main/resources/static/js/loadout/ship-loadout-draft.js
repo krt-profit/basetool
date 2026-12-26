@@ -134,6 +134,8 @@ export function createLoadoutDraft(page) {
      * @type {string[]}
      */
     let givenUp = [];
+    /** The loadout this page deleted last. */
+    let deleted = '';
     /**
      * The slots and values that return after the next rendering of the same loadout.
      *
@@ -194,9 +196,13 @@ export function createLoadoutDraft(page) {
         else resetUnsavedChanges();
     }
 
-    /** Tells that the loadout an edit was made on is no longer on view. */
-    function tellGone() {
-        showFrontendErrorToast(page.text('conflict'));
+    /**
+     * Tells that the loadout an edit was made on is no longer on view.
+     *
+     * @param {string} loadoutId the loadout
+     */
+    function tellGone(loadoutId) {
+        showFrontendErrorToast(page.text(loadoutId === deleted ? 'changeLost' : 'conflict'));
     }
 
     /**
@@ -245,7 +251,8 @@ export function createLoadoutDraft(page) {
             accept: 'text/html',
             toast: false,
             errorMessage: page.text('loadError'),
-            onSuccess: (html) => (loadoutOnView() === before ? place(html, asked) : tellGone()),
+            onSuccess: (html) =>
+                loadoutOnView() === before ? place(html, asked) : tellGone(before),
         });
         return result.ok;
     }
@@ -272,7 +279,8 @@ export function createLoadoutDraft(page) {
         return writes.run('edit', () =>
             krtFetch.serialize(QUEUE, async () => {
                 if (loadoutOnView() === edited) return send('/draft', state(), edit);
-                tellGone();
+                // A quality typed into a loadout deleted here is told with its text.
+                if (edit.kind !== 'QUALITY' || edited !== deleted) tellGone(edited);
                 return true;
             }),
         );
@@ -342,7 +350,7 @@ export function createLoadoutDraft(page) {
             ? writes.run('edit', () => renderAnew(true, opts))
             : renderAnew(false, opts));
         guard();
-        if (worked && loadoutOnView() !== loadoutId) tellGone();
+        if (worked && loadoutOnView() !== loadoutId) tellGone(loadoutId);
         return shown;
     }
 
@@ -427,12 +435,13 @@ export function createLoadoutDraft(page) {
      * @returns {Promise<boolean>} whether the editor was rendered
      */
     function leave(loadoutId, given, load) {
+        deleted = loadoutId;
         return krtFetch.serialize(QUEUE, async () => {
             if (loadoutOnView() !== loadoutId) return refreshNow();
             const last = unsaved();
             givenUp = given.texts;
             const shown = await closed(load).finally(() => (givenUp = []));
-            if (shown && last && last !== given.state) tellGone();
+            if (shown && last && last !== given.state) tellGone(loadoutId);
             return shown;
         });
     }

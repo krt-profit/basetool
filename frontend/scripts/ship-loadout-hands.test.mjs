@@ -506,7 +506,31 @@ test('an own deletion tells of an edit made after its confirmation', async () =>
     await it.page.click(it.empty('nose'));
     await it.idle();
     assert.equal(it.shown(), '');
-    assert.deepEqual(it.errors(), ['conflict']);
+    assert.deepEqual(it.errors(), ['change-lost']);
+});
+
+test('an own deletion names a quality typed after its confirmation once', async () => {
+    const it = openLoadoutPage({ net: slow('DELETE', '/l1', 400) });
+    await it.menu('delete');
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.page.escape();
+    await it.type(it.quality('nose'), '987', 60);
+    await it.idle();
+    assert.equal(it.shown(), '');
+    assert.deepEqual(it.errors(), ['input-dropped 987']);
+});
+
+test('the default loadout comes later when it got lost after an own deletion', async () => {
+    const it = openLoadoutPage({
+        net: ({ method, at }) => ({ delay: 20, lost: method === 'GET' && at < PROBE_MS }),
+    });
+    await it.menu('delete');
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.idle();
+    assert.equal(it.shown(), 'l1');
+    await it.page.clock.pass(2 * PROBE_MS);
+    assert.equal(it.shown(), '');
+    assert.equal(it.asksToLeave(), false);
 });
 
 test('an own deletion says nothing of an edit made before its confirmation', async () => {
@@ -911,6 +935,95 @@ test('a quality whose request and field are gone is told once the tool answers a
     assert.deepEqual(it.errors(), ['input-dropped 153']);
 });
 
+/** Mounts a part into the empty nose, empties it again and types a quality whose request fails. */
+async function typeIntoGoneField(failure, prepare = () => {}) {
+    let isBroken = false;
+    const it = openLoadoutPage({
+        stored: (server) => server.change('l1', ({ entries }) => (entries[0].itemId = null)),
+        net: () => ({ delay: 100, ...(isBroken && failure) }),
+    });
+    prepare(it);
+    const mount = async () => {
+        await it.page.click(it.partOpen('nose'));
+        await it.idle();
+        await it.page.click(it.action('part-pick'));
+        await it.idle();
+    };
+    await mount();
+    await it.page.click(it.empty('nose'));
+    await it.type(it.quality('nose'), '153');
+    await it.page.tabTo(it.partOpen('wing'));
+    isBroken = true;
+    await it.idle();
+    isBroken = false;
+    assert.equal(it.quality('nose'), null);
+    return { it, mount };
+}
+
+test('leaving asks no more once a lost quality is told', async () => {
+    const { it } = await typeIntoGoneField({ lost: true });
+    assert.ok(it.asksToLeave());
+    await it.page.clock.pass(PROBE_MS);
+    assert.deepEqual(it.errors(), ['input-dropped 153']);
+    assert.equal(it.asksToLeave(), false);
+});
+
+test('a refused quality whose field is gone is told at once and fills no other part', async () => {
+    const { it, mount } = await typeIntoGoneField({ fails: true });
+    assert.ok(it.errors().includes('input-dropped 153'), `the messages are ${it.errors()}`);
+    assert.equal(it.asksToLeave(), false);
+    await mount();
+    assert.equal(it.quality('nose').value, '');
+});
+
+test('a lost quality is told at once when another answer came right after the loss', async () => {
+    const { it } = await typeIntoGoneField({ lost: true }, ({ page }) =>
+        page.observers.add({
+            records: [],
+            takeRecords() {
+                return this.records.splice(0);
+            },
+            report(records) {
+                const added = records.flatMap((record) => record.addedNodes || []);
+                if (!added.some((node) => node.dataset?.state === 'down')) return;
+                page.run(`__modules['/js/kernel/krt-maintenance.js'].krtMaintenance.observe({
+                    status: 200, headers: { get: () => null } });`);
+            },
+        }),
+    );
+    assert.deepEqual(it.errors(), ['input-dropped 153']);
+    assert.equal(it.asksToLeave(), false);
+});
+test('typed text does not move into the field of another part', async () => {
+    const it = openLoadoutPage();
+    await it.type(it.quality('nose'), '70');
+    it.server.change('l1', ({ entries }) => (entries[0].itemId = 'part-c'));
+    it.page.window.peerChanged(['loadouts']);
+    await it.idle();
+    assert.deepEqual(it.errors(), ['input-dropped 70']);
+    focused(it, it.find('#loadout-slot-nose > summary'));
+    await it.page.key('5');
+    assert.equal(it.quality('nose').value, '');
+});
+
+test('a held Enter removes one entry without a slot and saves nothing', async () => {
+    const it = openLoadoutPage({
+        stored: (server) => ['a', 'b', 'c'].forEach((slot) => server.setLooseEntry('l1', slot)),
+    });
+    const left = () => it.page.document.querySelectorAll('[data-trigger="loadout-slot-reset"]');
+    await it.page.tabTo(left()[0]);
+    await it.page.enter();
+    await it.idle();
+    for (let repeat = 0; repeat < 3; repeat += 1) {
+        await it.page.enter(true);
+        await it.idle();
+    }
+    assert.equal(left().length, 2);
+    await it.page.enter();
+    await it.idle();
+    assert.equal(left().length, 1);
+});
+
 for (const [what, list, action] of [
     ['note', 'loadout-loose-notes', 'note-delete'],
     ['entry', 'loadout-loose-entries', 'slot-reset'],
@@ -1129,7 +1242,8 @@ async function randomRun(seed, lossRate) {
         net: () => {
             const roll = random(100);
             const lost = roll < lossRate / 2 ? true : roll < lossRate && 'answer';
-            return { delay: random(4) === 0 ? 600 + random(1500) : 20 + random(400), lost };
+            const fails = !lost && roll < 1.5 * lossRate;
+            return { delay: random(4) === 0 ? 600 + random(1500) : 20 + random(400), lost, fails };
         },
     });
     const { page, server } = it;
@@ -1164,9 +1278,17 @@ async function randomRun(seed, lossRate) {
         });
         return remove.call(server.loadouts, id);
     };
-    /** Whether another loadout is on view, or loads in place of a deleted one. */
-    const isLeft = (id) =>
-        it.shown() !== id || (it.find('#loadout-editor').inert && !server.loadouts.has(id));
+    /**
+     * Remembers what a field holds after a member typed into it, which is all of it unless another
+     * loadout loads in place of a deleted one by now.
+     */
+    const keepTyped = (kind, slot, id, text) => {
+        const field = kind === 'quality' ? it.quality(slot) : it.note(slot);
+        if (!field || it.shown() !== id) return;
+        const isClosed = it.find('#loadout-editor').inert && !server.loadouts.has(id);
+        if (!isClosed) assert.equal(field.value, text, `${run}: ${text} was typed`);
+        if (field.value) keep(kind, slot, kind === 'quality' ? Number(field.value) : field.value);
+    };
     const quality = async () => {
         const slot = ['nose', 'wing'][random(2)];
         const id = it.shown();
@@ -1178,13 +1300,21 @@ async function randomRun(seed, lossRate) {
         if (page.active !== it.quality(slot)) return;
         typed.delete(`${id} quality ${slot}`);
         page.active.select();
+        const { blueprint } = page.active.dataset;
+        const isSame = () => it.quality(slot)?.dataset.blueprint === blueprint;
+        const before = words();
+        let entered = '';
         for (const char of text) {
+            if (!isSame()) break;
             await page.key(char);
+            entered += char;
             await page.clock.pass([0, 60, 120][random(3)]);
         }
-        if (!it.quality(slot) || isLeft(id)) return;
-        assert.equal(it.quality(slot).value, text, `${run}: ${text} was typed`);
-        keep('quality', slot, Number(text));
+        if (isSame()) keepTyped('quality', slot, id, text);
+        else if (it.shown() === id && it.quality(slot)) {
+            const isTold = it.said.slice(before).some(({ text }) => text.endsWith(` ${entered}`));
+            assert.ok(isTold, `${run}: ${entered} went with its part`);
+        }
     };
     /** Types a text with an input method, which shows it before the member confirms it. */
     const compose = async (text) => {
@@ -1222,9 +1352,7 @@ async function randomRun(seed, lossRate) {
                 await page.clock.pass([0, 60][random(2)]);
             }
         }
-        if (!it.note(slot) || isLeft(id)) return;
-        assert.equal(it.note(slot).value, text, `${run}: ${text} was typed`);
-        keep('note', slot, text);
+        keepTyped('note', slot, id, text);
     };
     const press = async (element) => {
         const way = random(4);
@@ -1449,7 +1577,11 @@ async function randomRun(seed, lossRate) {
         const isState = kind === 'quality' && isSent && !server.loadouts.has(id);
         const told = it.said
             .slice(until)
-            .some(({ text }) => text.includes(String(value)) || (isState && text === 'conflict'));
+            .some(
+                ({ text }) =>
+                    text.includes(String(value)) ||
+                    (isState && ['conflict', 'change-lost'].includes(text)),
+            );
         assert.ok(held || told, `${run}: ${value} of ${id} is lost`);
         if (held) assert.ok(it.asksToLeave(), `${run}: leaving loses ${value} unasked`);
     });

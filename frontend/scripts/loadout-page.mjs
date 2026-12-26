@@ -277,7 +277,7 @@ export class LoadoutServer {
             .join('');
         const crafted =
             acquisition === 'CRAFTED'
-                ? `<input type="text" data-number-input min="0" max="1000" step="1" id="loadout-quality-${slot}" data-trigger="loadout-quality" data-blueprint="b" data-position="1"${quality === null ? '' : ` value="${quality}"`}>`
+                ? `<input type="text" data-number-input min="0" max="1000" step="1" id="loadout-quality-${slot}" data-trigger="loadout-quality" data-blueprint="of-${itemId}" data-position="1"${quality === null ? '' : ` value="${quality}"`}>`
                 : '';
         const form = !this.showsNotes
             ? '<p>Notizen fehlen</p>'
@@ -524,6 +524,7 @@ const TEXTS = [
     'activated',
     'value-reported',
     'input-dropped',
+    'change-lost',
     'note-title',
     'note-question',
     'share-title',
@@ -553,8 +554,8 @@ const script = () =>
  *
  * @param {object} [options] the run
  * @param {(request: { method: string, url: string, at: number }) =>
- *     { delay: number, lost?: boolean | 'answer' }} [options.net] how long an answer takes, and
- *     whether the request or its answer gets lost
+ *     { delay: number, lost?: boolean | 'answer', fails?: boolean }} [options.net] how long an answer
+ *     takes, and whether the request or its answer gets lost or the server fails to handle it
  * @param {string} [options.loadout] the loadout on view
  * @param {string[]} [options.slots] the slots of the ship
  * @param {boolean} [options.reportsRemoval] see {@link BrowserPage}
@@ -604,13 +605,15 @@ export function openLoadoutPage({
             };
             requests.push(request);
             const probe = method === 'HEAD';
-            const { delay, lost = false } = probe ? { delay: 1 } : net(request);
+            const { delay, lost = false, fails = false } = probe ? { delay: 1 } : net(request);
             if (!probe) pending += 1;
             const wait = (ms) => new Promise((resolve) => page.clock.set(resolve, ms));
             try {
                 await wait(delay / 2);
                 if (lost === true) throw new TypeError('lost');
-                const found = server.handle(method, url, request.body);
+                const found = fails
+                    ? refused(500, 'broken')
+                    : server.handle(method, url, request.body);
                 request.status = found.status;
                 await wait(delay / 2);
                 if (lost === 'answer') throw new TypeError('lost');
