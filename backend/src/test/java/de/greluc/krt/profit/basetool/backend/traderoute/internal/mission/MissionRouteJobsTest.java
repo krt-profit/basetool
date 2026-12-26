@@ -181,6 +181,29 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void aRouteWithoutAFleetTellsAnOutsiderNothingOfTheDriveBehindAChosenOne() {
+    readAs(false);
+    UUID chosen = flyAChosenDriveWithoutAFleet();
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(echo().concealed()).isEmpty();
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(alpha.entry(null, 0, chosen).withValues(hold(null)));
+  }
+
+  @Test
+  void aCopyOfARouteWithoutAFleetFliesTheChosenDriveAndNamesNoOther() {
+    readAs(false);
+    UUID chosen = flyAChosenDriveWithoutAFleet();
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(alpha.entry(null, 0, chosen).withValues(hold(null)));
+  }
+
+  @Test
   void aFleetThatLostItsShipsIsComputedWithTheStoredOnes() {
     readAs(false);
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(bravo)));
@@ -311,6 +334,22 @@ class MissionRouteJobsTest {
         Instant.EPOCH);
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(alpha, own)));
     when(drives.effectiveOf(any())).thenReturn(List.of(FACTORY, FACTORY));
+  }
+
+  /** Stores another member's ship with a drive the manager chose, and no fleet. */
+  private UUID flyAChosenDriveWithoutAFleet() {
+    UUID chosen = UUID.randomUUID();
+    MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
+    RouteContent plan = route.getContent();
+    route.store(
+        new RouteContent(
+            plan.getRequest().withShips(List.of(alpha.entry(null, 0, chosen))),
+            List.of(new RouteJobShip(SHIP_TYPE, null, 74, hold(RouteShipDrive.of(FACTORY)), null)),
+            plan.getRoute(),
+            "before"),
+        List.of(),
+        Instant.EPOCH);
+    return chosen;
   }
 
   private TradeRoute storedPlan() {

@@ -92,13 +92,18 @@ public record RouteShipEntry(
   }
 
   /**
-   * Leaves out what explicit values, which were copied from somebody's ship, say about a loadout.
+   * Leaves out what explicit values, which were copied from somebody's ship, tell of its loadout:
+   * the reasons of an estimate, and the ship's own drive once the route flies a chosen one
+   * (REQ-TRADE-104).
    *
    * @return the entry, which keeps everything about a hangar ship
    */
   @NotNull
-  public RouteShipEntry withoutLoadoutReasons() {
-    return values == null ? this : withValues(values.withoutLoadoutReasons());
+  public RouteShipEntry withoutForeignLoadout() {
+    if (values == null) {
+      return this;
+    }
+    return quantumDriveId == null ? withValues(values.withoutLoadoutReasons()) : withoutOwnDrive();
   }
 
   /**

@@ -2458,7 +2458,8 @@ Recorded in
   claim too much. The "≈" of a duration stands for them as well, also where the drive is withheld. A
   drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
   no room reads "kein Frachtraum". A plan without a fleet has no owner to ask, so it tells every reader
-  only that much.
+  only that much. Where a drive was chosen, a plan without a fleet and a stored copy keep nothing of the
+  drive the ship brought; once the choice is taken back, the drive is unknown.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
@@ -2472,6 +2473,7 @@ Recorded in
   which loadout counts nor which parts stand in.
 - [x] An owner outside the circle sees the drive of their own ship in the stored plan, in the opened
   route and in a copy, and of no other ship.
+- [x] A plan without a fleet names no drive behind a chosen one, neither opened nor copied.
 - [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
 - [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
   without room names a loadout to them.
@@ -2492,7 +2494,8 @@ a recomputed duration; the capacity stays. The copy carries no stop times of the
 **Acceptance**
 
 - [x] A copy out of a mission holds no hangar ship.
-- [x] A stored copy names no reason of another member's loadout.
+- [x] A stored copy names no reason of another member's loadout, and no drive behind a chosen one;
+  neither does the member's data export (REQ-SEC-058).
 - [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration.
 
 **Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteContentTest`,

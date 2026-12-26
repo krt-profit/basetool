@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
@@ -45,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
@@ -66,6 +68,7 @@ class SavedRouteServiceTest {
   @Autowired private SavedRouteService service;
   @Autowired private SavedRouteRepository routes;
   @Autowired private TradeRouteUserErasure erasure;
+  @Autowired private DataExportService export;
   @Autowired private RouteJobs jobs;
   @Autowired private AuditEventRepository audits;
   @Autowired private ApplicationContext context;
@@ -127,6 +130,47 @@ class SavedRouteServiceTest {
     assertThat(content.getRequest().ships())
         .extracting(RouteShipEntry::values)
         .containsExactly(told);
+  }
+
+  @Test
+  void aSavedCopyWithAChosenDriveNamesTheShipsOwnNeitherToTheMemberNorInTheirExport() {
+    UUID type = JobsForSaving.SHIPS.getFirst().shipTypeId();
+    UUID chosen = UUID.randomUUID();
+    RouteShipDrive theirs = crafted(UUID.randomUUID(), TestDrives.TS_2);
+    RouteShipValues brought = new RouteShipValues(96, List.of(), false, theirs);
+    RouteShipValues flown =
+        brought.withDrive(
+            new RouteShipDrive(
+                chosen, DriveSource.CHOSEN, false, Set.of(), TestDrives.BEACON, null));
+    RouteBase source =
+        JobsForSaving.ended(
+            jobs,
+            owner,
+            made.route(),
+            JobsForSaving.REQUEST.withShips(
+                List.of(new RouteShipEntry(type, null, null, chosen, 0, null, null, brought))),
+            List.of(new RouteJobShip(type, null, 96, flown, null)));
+
+    SavedRouteSummary saved =
+        service.save(owner, new SavedRouteCreateRequest(source, "copy", null, null));
+
+    RouteContent content = service.read(member, saved.id()).content();
+    assertThat(content.getRequest().ships())
+        .containsExactly(
+            new RouteShipEntry(type, null, null, chosen, 0, null, null, brought.withDrive(null)));
+    assertThat(content.getShips()).extracting(RouteJobShip::values).containsExactly(flown);
+    entityManager.flush();
+    assertThat(export.export(member).sections())
+        .filteredOn(section -> section.key().equals("tradeRoutesSaved"))
+        .singleElement()
+        .satisfies(section ->
+            assertThat(section.rows().toString())
+                .contains(chosen.toString())
+                .doesNotContain(String.valueOf(theirs.itemId())));
+  }
+
+  private static RouteShipDrive crafted(UUID item, QuantumDrive values) {
+    return new RouteShipDrive(item, DriveSource.LOADOUT, true, Set.of(), values, null);
   }
 
   private static RouteShipValues guessed(DriveEstimate reason) {

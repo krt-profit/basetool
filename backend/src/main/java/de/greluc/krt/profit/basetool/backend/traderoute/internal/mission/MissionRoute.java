@@ -107,7 +107,7 @@ class MissionRoute extends AbstractEntity<UUID> {
    * @param at when it is stored
    */
   void store(@NotNull RouteContent plan, @NotNull List<FleetMember> members, @NotNull Instant at) {
-    content = members.isEmpty() ? plan.withoutForeignLoadoutReasons() : plan;
+    content = members.isEmpty() ? plan.withoutForeignLoadouts() : plan;
     fleet = List.copyOf(members);
     snapshotAt = at;
   }

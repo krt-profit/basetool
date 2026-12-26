@@ -150,7 +150,7 @@ class RouteContentTest {
   void aMembersOwnRouteKeepsTheReasonsOfTheirShipOnly() {
     RouteShipValues own = guessed(DriveEstimate.STALE_LOADOUT_ENTRY);
 
-    RouteContent kept = flying(own).withoutForeignLoadoutReasons();
+    RouteContent kept = flying(own).withoutForeignLoadouts();
 
     assertThat(kept.getRequest().ships())
         .extracting(RouteShipEntry::values)
@@ -159,6 +159,30 @@ class RouteContentTest {
         .extracting(RouteJobShip::values)
         .containsExactly(guessed(NEUTRAL), own);
     assertThat(kept.getShips().getLast().hangarShipId()).isEqualTo(HANGAR_SHIP);
+  }
+
+  @Test
+  void aStoredCopyFliesTheChosenDriveAndForgetsWhatTheShipBrought() {
+    UUID chosen = UUID.randomUUID();
+    RouteContent plan = flying(guessed(DriveEstimate.STALE_LOADOUT_ENTRY));
+    RouteShipEntry copied = plan.getRequest().ships().getFirst();
+    RouteShipEntry chosenFor =
+        new RouteShipEntry(CATERPILLAR, null, null, chosen, 4, null, null, copied.values());
+    RouteContent asked =
+        new RouteContent(
+            plan.getRequest().withShips(List.of(chosenFor, plan.getRequest().ships().getLast())),
+            plan.getShips(),
+            plan.getRoute(),
+            "v1");
+
+    RouteContent kept = asked.withoutForeignLoadouts();
+
+    assertThat(kept.getRequest().ships())
+        .containsExactly(
+            chosenFor.withValues(new RouteShipValues(72, List.of(1, 8), false, null)),
+            asked.getRequest().ships().getLast());
+    assertThat(kept.withoutFleet().getRequest().ships().getFirst().values().drive()).isNull();
+    assertThat(kept.getShips().getFirst().values().drive()).isNotNull();
   }
 
   /** Flies a ship copied from somebody and one of the member's own, both with the same values. */

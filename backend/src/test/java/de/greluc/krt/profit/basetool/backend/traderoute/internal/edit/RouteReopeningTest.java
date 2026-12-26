@@ -77,6 +77,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** What opening a stored route computes, compares and stores (REQ-TRADE-084 to REQ-TRADE-086). */
 class RouteReopeningTest {
@@ -310,8 +311,9 @@ class RouteReopeningTest {
     verify(fleet).resolve(any(), any(), eq(Set.of(0)));
   }
 
-  @Test
-  void aConcealedLoadoutIsLeftOutOfTheAnswerAndCountsInTheFigures() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aConcealedLoadoutIsLeftOutOfTheAnswerAndCountsInTheFigures(boolean driveChosen) {
     RouteWorld today = market(150);
     RouteContent content = stored.content();
     RouteShipValues values =
@@ -327,7 +329,14 @@ class RouteReopeningTest {
                     .withShips(
                         List.of(
                             new RouteShipEntry(
-                                SHIP_TYPE, null, null, null, 0, null, null, values))),
+                                SHIP_TYPE,
+                                null,
+                                null,
+                                driveChosen ? DRIVE : null,
+                                0,
+                                null,
+                                null,
+                                values))),
                 content.getShips(),
                 content.getRoute(),
                 "before"));
@@ -343,7 +352,8 @@ class RouteReopeningTest {
     assertThat(told.request().ships())
         .extracting(ship -> Objects.requireNonNull(ship.values()).drive())
         .containsOnlyNulls();
-    assertThat(told.ships()).allSatisfy(ship -> assertThat(ship.values().drive()).isNull());
+    assertThat(told.ships())
+        .allSatisfy(ship -> assertThat(ship.values().drive() != null).isEqualTo(driveChosen));
     assertThat(EditDesk.routeOf(told)).isEqualTo(EditDesk.routeOf(full));
   }
 

@@ -97,6 +97,6 @@ public class SavedRoute extends AbstractEntity<UUID> {
    * @param content the request and the snapshot
    */
   public void setContent(@NotNull RouteContent content) {
-    this.content = content.withoutForeignLoadoutReasons();
+    this.content = content.withoutForeignLoadouts();
   }
 }

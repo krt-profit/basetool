@@ -156,17 +156,17 @@ public class RouteContent {
   }
 
   /**
-   * Copies the content for somebody who may keep the reasons of their own hangar ships only: the
+   * Copies the content for somebody who may keep the loadouts of their own hangar ships only: the
    * types with explicit values are copies of other ships and tell nothing of a loadout
    * (REQ-TRADE-104).
    *
    * @return the copy
    */
   @NotNull
-  public RouteContent withoutForeignLoadoutReasons() {
+  public RouteContent withoutForeignLoadouts() {
     return new RouteContent(
         request.withShips(
-            request.ships().stream().map(RouteShipEntry::withoutLoadoutReasons).toList()),
+            request.ships().stream().map(RouteShipEntry::withoutForeignLoadout).toList()),
         ships.stream().map(ship -> ship.hangarShipId() == null ? ship.asType() : ship).toList(),
         route,
         dataVersion);
