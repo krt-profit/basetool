@@ -1056,6 +1056,32 @@ for (const agrees of [false, true]) {
     });
 }
 
+for (const way of ['reload', 'save']) {
+    test(`a changed route is not settled by "${way}" once another route shows`, async () => {
+        const search = later();
+        const saved = '/api/proxy/trade-routes/saved';
+        const page = await planner({
+            around: '<h2 id="route-conflict-modal-title"></h2>',
+            work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+            answers: {
+                [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+                [`PUT ${saved}/r1/content`]: () => ({ status: 409, body: {} }),
+                [`POST ${JOBS}/search`]: () => search.answer,
+            },
+        });
+        await page.press('[data-route-action="update"]');
+        await page.press('#route-search');
+        await search.arrive({ status: 202, body: found('new') });
+        const asked = page.did.asked.length;
+        await page.press(`#route-conflict-modal-${way}`);
+
+        assert.deepEqual(page.did.opened, ['route-conflict-modal']);
+        assert.deepEqual(page.did.asked.slice(asked), []);
+        assert.deepEqual(page.did.errors, ['route.changed<{0}|{1}>']);
+        assert.equal(page.kept().job.id, 'new');
+    });
+}
+
 test('a mark reports nothing until the member reports it', async () => {
     const body = found('old', { result: { routes: [TWO_BUYS] } });
     const report = 'POST /api/proxy/trade-routes/ratings';

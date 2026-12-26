@@ -2680,6 +2680,13 @@ in both message bundles. Phone means up to 768 px.
 - Writing back ("Aktualisieren", "Übernehmen") runs beside a waiting press, but not once its plan was
   closed. An expired route that no longer shows is not written, and a message says so. A refusal that
   arrives while another dialog is open is a message, too; the next "Aktualisieren" asks what to do.
+- A dialog that marks, replans, extends or settles the shown route belongs to that route, and a report
+  goes to the terminal the dialog names. When another plan or another route of the result shows by the
+  time of a press in it, or when the ways it offers arrive, the dialog closes, a message says so and
+  nothing is sent. The answer to a dialog that was closed changes no later opening and opens no page.
+- An edit that still runs when another result takes the place of its route ends with the same message.
+- About a route the manager took out of the mission, a plan that is still being stored or computed says
+  nothing any more. A removal that fails leaves the messages as they are.
 - A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
   When the page itself stores a plan, what the plan does not hold (stop times beside an adopted
   search, a value typed meanwhile, the chosen fixed stops) stays an unsaved change of the new plan.
@@ -2695,9 +2702,14 @@ in both message bundles. Phone means up to 768 px.
 - [x] However presses and answers follow each other, only the last press opens something, and once.
 - [x] The dialog stores the route the press meant, from a job that has not expired as far as the page
   knows. Otherwise a message says why none opens.
+- [x] However edits, searches and answers follow each other, a dialog acts for the route and the terminal
+  it was opened for, or a message says that the route is gone.
+- [x] A search locks every edit control from the press on, and an edit whose route its result replaces is
+  not lost without a word.
+- [x] Storing or computing the plan of a route that was removed meanwhile ends without a message.
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,
-`:frontend:testRouteLastPressJs`, `MissionRoutesTabRenderTest`
+`:frontend:testRouteLastPressJs`, `:frontend:testRouteEditDialogsJs`, `MissionRoutesTabRenderTest`
 
 #### REQ-TRADE-113 — A crew's part is a card above the mission's routes
 

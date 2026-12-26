@@ -25,7 +25,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
-import { askLast, dropWish } from '/js/traderoute/last-wish.js';
+import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
@@ -40,7 +40,7 @@ import {
 } from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
 import { RouteView } from '/js/traderoute/route-view.js';
-import { isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
+import { holdShown, isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -113,7 +113,7 @@ function pageOf(source) {
  * @property {(work: RouteWork) => void} keepWork remembers the working state of the tab
  * @property {() => Storage} storage opens the storage of the tab
  * @property {(view: RouteView, onSaved: SavedAs) => Promise<void>} save saves the shown route
- * @property {(conflict: Conflict) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
+ * @property {(conflict: Conflict, holds: () => boolean) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
  *     of an update whose route changed or is gone
  * @property {(view: RouteView) => Promise<void>} share shares the shown route
  * @property {(view: RouteView, onAdded: AddedToUnit) => Promise<void>} toUnit adds the shown route to a unit
@@ -358,11 +358,14 @@ export class RoutePlanner {
      */
     async settle(conflict) {
         const { source } = this.work;
-        const way = await this.ports.conflicted(conflict);
+        const holds = holdShown(this.work);
+        const way = await this.ports.conflicted(conflict, holds);
         if (way === 'save') {
-            const beside = await askLast({ what: 'beside' }, () =>
-                placeBeside(source, this.ports.fetch),
-            );
+            const beside = await askLast({ what: 'beside' }, async () => {
+                const place = await placeBeside(source, this.ports.fetch);
+                if (!holds()) throw new ReadFailure(routeText('route.changed'));
+                return place;
+            });
             if (beside) this.saveBeside(beside);
         }
         if (way === 'reload' && source && source.kind !== 'shared') {

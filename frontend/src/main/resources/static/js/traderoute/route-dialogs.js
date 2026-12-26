@@ -493,13 +493,15 @@ function whyClosed({ status, code, message }) {
  * Lets a form with one code field open what the code stands for.
  *
  * @param {string} prefix what the ids of the form, its field and its message start with
+ * @param {() => boolean} [isWanted] whether the member still waits for the answer
  */
-export function bindCodeForm(prefix) {
+export function bindCodeForm(prefix, isWanted = () => true) {
     const field = /** @type {HTMLInputElement} */ (element(`${prefix}-code`));
     const problem = element(`${prefix}-problem`);
     onSubmit(`${prefix}-form`, async (submitter) => {
         problem.hidden = true;
         const found = await lookUpShareCode(field.value, submitter);
+        if (!isWanted()) return;
         if (typeof found === 'string') {
             window.location.assign(found);
             return;
@@ -515,6 +517,6 @@ export function openCodeDialog() {
     const field = /** @type {HTMLInputElement} */ (element('route-open-code'));
     field.value = '';
     element('route-open-problem').hidden = true;
-    bindCodeForm('route-open');
-    openDialog('route-open-modal', { focus: field });
+    const { isShown } = openDialog('route-open-modal', { focus: field });
+    bindCodeForm('route-open', isShown);
 }

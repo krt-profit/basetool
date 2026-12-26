@@ -81,8 +81,12 @@ function chosenKind() {
 /** The routes the dialog offers. */
 let offered = /** @type {OfferedRoute[]} */ ([]);
 
-/** Offers the routes of the chosen kind, or the field for a code. */
-async function showKind() {
+/**
+ * Offers the routes of the chosen kind, or the field for a code.
+ *
+ * @param {() => boolean} isWanted whether the dialog still shows the opening that asks
+ */
+async function showKind(isWanted) {
     const kind = chosenKind();
     const list = /** @type {HTMLSelectElement} */ (dialogPart('route'));
     dialogPart('code-group').hidden = kind !== 'code';
@@ -96,12 +100,12 @@ async function showKind() {
     try {
         routes = await krtFetch.getJson(ROUTE_LISTS[kind], { key: 'mission-route-list' });
     } catch (error) {
-        if (/** @type {Error} */ (error).name !== 'AbortError') {
+        if (isWanted() && /** @type {Error} */ (error).name !== 'AbortError') {
             showFrontendErrorToast(routeText('mission.add.failed'));
         }
         return;
     }
-    if (chosenKind() !== kind) return;
+    if (!isWanted() || chosenKind() !== kind) return;
     offered = routes;
     krtHtml.set(
         list,
@@ -172,11 +176,10 @@ export function openAddDialog(missionId, routes, searched, onDone) {
     form.reset();
     suggestion = (searched?.title ?? '').slice(0, longest);
     name.value = suggestion;
-    if (!searched) void showKind();
     dialogPart('source').onchange = (event) => {
         const { id } = /** @type {HTMLElement} */ (event.target);
         if (id === `${ADD_DIALOG}-route`) takeName();
-        else void showKind();
+        else void showKind(dialog.isShown);
     };
     form.onsubmit = (event) => {
         event.preventDefault();
@@ -194,4 +197,5 @@ export function openAddDialog(missionId, routes, searched, onDone) {
         });
     };
     const dialog = openOwnDialog(`${ADD_DIALOG}-modal`, { focus: name });
+    if (!searched) void showKind(dialog.isShown);
 }

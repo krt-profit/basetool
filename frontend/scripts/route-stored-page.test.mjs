@@ -28,6 +28,7 @@ import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
 const ROUTES = '/api/proxy/trade-routes';
 const OPEN = `POST ${ROUTES}/shared/open`;
 const LOOKUP = 'POST /api/proxy/share-codes/lookup';
+const FOUND_CODE = { body: { kind: 'ROUTE', code: 'ABCDEFGH' } };
 const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
 
 /** Counts the openings, each of which gets a job of its own. */
@@ -189,6 +190,25 @@ for (const [name, answer, text] of [
     });
 }
 
+test('the answer to a code whose dialog was closed says and opens nothing', async () => {
+    for (const answer of [{ status: 404, body: { code: 'NOT_FOUND' } }, FOUND_CODE]) {
+        const lookup = later();
+        const page = await openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, [LOOKUP]: () => lookup.answer },
+        });
+        await page.press('#route-code');
+        page.document.getElementById('route-open-form').fire('submit', { submitter: null });
+        page.dismiss('route-open-modal');
+        await page.press('#route-code');
+        await lookup.arrive(answer);
+
+        assert.equal(page.document.getElementById('route-open-problem').hidden, true);
+        assert.deepEqual(page.did.addresses, []);
+    }
+});
+
 test('a denied clipboard is said', async () => {
     const page = await sharedPage({
         [`GET ${ROUTES}/jobs/open1`]: () => ({ body: {} }),
@@ -249,6 +269,32 @@ test('the stop times can be saved once they show', async () => {
     assert.equal(page.dialogNotice('route-times-modal'), 'lost<{0}|{1}>');
     assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
     assert.deepEqual(page.did.closed, ['route-times-modal']);
+});
+
+test('a late read of closed stop times changes nothing that is typed since', async () => {
+    const times = `GET ${ROUTES}/stop-overheads`;
+    const stored = (version, city) => ({ body: { version, stopOverheads: { city } } });
+    for (const late of [stored(4, 90), { status: 502 }]) {
+        const first = later();
+        const page = await openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, [times]: () => first.answer },
+        });
+        await page.press('#route-times');
+        page.dismiss('route-times-modal');
+        page.answers[times] = () => stored(5, 80);
+        await page.press('#route-times');
+        const field = page.document.querySelector('[data-route-time="stopOverheads.city"]');
+        field.value = '7';
+        await first.arrive(late);
+        page.document.getElementById('route-times-form').fire('submit', { submitter: null });
+        await settle();
+
+        const [{ payload }] = page.asked(`PUT ${ROUTES}/stop-overheads`);
+        assert.deepEqual([payload.version, payload.stopOverheads.city], [5, 7]);
+        assert.equal(page.document.getElementById('route-times-problem').hidden, true);
+    }
 });
 
 lostAnswers('the stop times', {

@@ -24,15 +24,12 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { job, route, stop } from './route-harness.mjs';
-import { later, openPage, READS, settle } from './route-page.mjs';
+import { openPage, settle } from './route-page.mjs';
+import { EXPIRED, randomFrom, REQUEST, routeAt, SlowBackend } from './slow-backend.mjs';
 
 const ROUTES = '/api/proxy/trade-routes';
 const MISSION = '/api/proxy/missions/m/trade-routes';
-const REQUEST = { ships: [{ shipTypeId: 'cutlass', count: 1, reservedScu: 0 }], maxStops: 3 };
-const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
 const REFUSED = { status: 409, body: { detail: 'refused' } };
-const UNITS = { body: [{ unit: { id: 'alpha', name: 'Alpha' }, routes: 1, limit: 100 }] };
 
 /** How many runs each page gets, and how many presses and answers one has. */
 const RUNS = 40;
@@ -47,78 +44,6 @@ const FAILS_EVERY = 4;
  */
 const STARTS_EXPIRED_EVERY = 2;
 const EXPIRES_EVERY = 10;
-
-/** Makes repeatable random numbers below a limit. */
-function randomFrom(seed) {
-    let state = seed;
-    return (limit) => {
-        state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
-        return Math.floor((state / 2 ** 32) * limit);
-    };
-}
-
-/** Makes a route that is told by the terminals of its stops, or by a title of its own. */
-const routeAt = (ids, title = ids.join('-')) =>
-    route(
-        ids.map((id) => stop(id, [])),
-        { title },
-    );
-
-/** The backend whose slow answers arrive when the run says so, and whose jobs expire. */
-class SlowBackend {
-    constructor(quick, slow) {
-        this.quick = { [`GET ${ROUTES}/unit`]: () => ({ body: [] }), ...READS, ...quick };
-        this.slow = [
-            [/^GET .*\/jobs\/\w+$/, (_payload, call) => this.held(call.split('/').at(-1))],
-            [/\/unit\/targets$/, () => UNITS],
-            ...slow,
-        ];
-        this.open = [];
-        /** The titles of the routes of each job. */
-        this.titles = {};
-        this.expired = new Set();
-        /** The expired jobs the page heard of. */
-        this.reported = new Set();
-        this.answers = new Proxy({}, { get: (_target, call) => this.answerTo(String(call)) });
-    }
-
-    /** Finds what answers a call: at once, or late with what its kind of call finds. */
-    answerTo(call) {
-        const kind = this.slow.find(([pattern]) => pattern.test(call));
-        if (!kind) return this.quick[call];
-        return (payload) => {
-            const waiting = later();
-            const find = () => kind[1](payload, call);
-            this.open.push({ call, find, arrive: waiting.arrive });
-            return waiting.answer;
-        };
-    }
-
-    /** Makes a job that found some routes, with an id of its own. */
-    found(...routes) {
-        const id = `job${Object.keys(this.titles).length + 1}`;
-        this.titles[id] = routes.map(({ title }) => title);
-        return { status: 202, body: job(routes, { id, request: REQUEST }) };
-    }
-
-    /** Answers the read of a job. */
-    held(id) {
-        if (!this.expired.has(id)) return { body: {} };
-        this.reported.add(id);
-        return EXPIRED;
-    }
-
-    /** Plans the stops of an edit anew, unless the job it starts from expired. */
-    replanned({ edit: { base, stops } }) {
-        if (base && this.held(base.jobId) === EXPIRED) return EXPIRED;
-        return this.found(routeAt(stops.map(({ terminalId }) => terminalId)));
-    }
-
-    /** Lets every job expire that was made so far. */
-    expire() {
-        for (const id of Object.keys(this.titles)) this.expired.add(id);
-    }
-}
 
 /**
  * What a press does: `waits` opens the named dialog or page once its reads answered, `now` opens it

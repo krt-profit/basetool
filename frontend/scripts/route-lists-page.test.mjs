@@ -436,6 +436,7 @@ test('every dialog that sends something has a line for what became of it', () =>
     assert.deepEqual(lines.map(([, dialog]) => dialog).toSorted(), [
         'mission-route-add',
         'rating-report',
+        'route-other-way',
         'route-rename',
         'route-save',
         'route-share',

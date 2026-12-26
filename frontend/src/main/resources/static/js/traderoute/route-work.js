@@ -186,6 +186,18 @@ export function isShown(work, route) {
 }
 
 /**
+ * Remembers which route shows.
+ *
+ * @param {RouteWork} work the working state, which shows a route
+ * @returns {() => boolean} tells whether the same one still does
+ */
+export function holdShown(work) {
+    const { shown } = work;
+    const route = computedRoute(/** @type {ShownState} */ (stateOf(work)));
+    return () => work.shown === shown && isShown(work, route);
+}
+
+/**
  * Whether the shown route was stored as it is.
  *
  * @param {RouteWork} work the working state

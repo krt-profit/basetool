@@ -151,10 +151,12 @@ export async function openStopTimes() {
     try {
         times = await krtFetch.getJson(STOP_TIMES);
     } catch (_ignored) {
+        if (!dialog.isShown()) return;
         problem.textContent = routeText('times.lost');
         problem.hidden = false;
         return;
     }
+    if (!dialog.isShown()) return;
     show(times);
     allow(true);
     form.onsubmit = (event) => {

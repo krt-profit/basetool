@@ -1906,6 +1906,25 @@ val testRouteLastPressJs =
     inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/slow-backend.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
+val testRouteEditDialogsJs =
+  registerNodeScriptTest(
+    "testRouteEditDialogsJs",
+    "Runs the node tests of the dialogs that edit or rate a route while other answers arrive (REQ-TRADE-112)",
+    "scripts/route-edit-dialogs.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/slow-backend.mjs"))
     inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
@@ -2645,6 +2664,7 @@ tasks.named("check").configure {
     testRoutePlannerJs,
     testRouteStoredPageJs,
     testRouteLastPressJs,
+    testRouteEditDialogsJs,
     testMissionRoutesPageJs,
     testRouteListPagesJs,
     testMissionRoutesJs,

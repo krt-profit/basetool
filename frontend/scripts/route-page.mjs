@@ -293,6 +293,7 @@ export async function openPage({
             close: (id) => {
                 did.closed.push(id);
                 shown.delete(id);
+                document.getElementById(id)?.fire('close');
             },
             isOpen: (id) => shown.has(id),
             topmost: () => (shown.size > 0 ? [...shown].at(-1) : null),
@@ -339,6 +340,7 @@ export async function openPage({
             return line.closest('[hidden]') ? null : line.textContent;
         },
         dismiss: (id) => window.krtModal.close(id),
+        dialog: () => window.krtModal.topmost(),
         resize: (isWide) => did.widths.forEach((hear) => hear(isWide)),
         press: async (selector) => {
             const button = document.querySelector(selector);
