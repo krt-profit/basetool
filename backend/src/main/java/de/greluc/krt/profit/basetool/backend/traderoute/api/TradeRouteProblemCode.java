@@ -121,6 +121,9 @@ public enum TradeRouteProblemCode implements ProblemCode {
   /** The member flies another route already (REQ-TRADE-135). */
   TRADE_ROUTE_FLIGHT_RUNNING(HttpStatus.CONFLICT),
 
+  /** The flight this start began has ended already (REQ-TRADE-135). */
+  TRADE_ROUTE_FLIGHT_START_USED(HttpStatus.CONFLICT),
+
   /** The flight changed while an edit of it was computed (REQ-TRADE-146). */
   TRADE_ROUTE_FLIGHT_CHANGED(HttpStatus.CONFLICT),
 

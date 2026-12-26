@@ -92,6 +92,7 @@ class FlightUserReassignment extends OwnedRowsReassignment
           .lockByUserId(source)
           .ifPresent(flight -> ending.end(flights.loaded(flight), FlightEnd.ABANDONED, null));
     }
+    history.clearSharedStarts(source, target);
     List<Moved> moved = super.reassign(source, target);
     history.deleteBeyond(target, FlightEnding.MOST_KEPT);
     return moved;

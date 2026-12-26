@@ -85,6 +85,8 @@ class FlightViews {
     Map<UUID, UserReferenceDto> tickers = tickersOf(loaded);
     return new MemberFlight(
         flight.getId(),
+        flight.getStartId(),
+        flight.startedFrom(),
         flight.getSourceKind(),
         sourceOf(flight, FlightSourceKind.SAVED),
         sourceOf(flight, FlightSourceKind.UNIT),

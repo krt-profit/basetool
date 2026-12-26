@@ -109,7 +109,9 @@ public class FlightsController {
       summary = "Fly a computed route.",
       description = "The server takes the route from the job; a body with more is a 400.")
   @ApiResponses({
-    @ApiResponse(responseCode = "201", description = "The flight."),
+    @ApiResponse(
+        responseCode = "201",
+        description = "The flight, also when a request with this start id began it before."),
     @ApiResponse(
         responseCode = "400",
         description = "Validation failed, or the route has a single stop."),
@@ -122,7 +124,9 @@ public class FlightsController {
         description = "The tool is off, the job has expired or the saved route is gone."),
     @ApiResponse(
         responseCode = "409",
-        description = "TRADE_ROUTE_FLIGHT_RUNNING or TRADE_ROUTE_BASE_NOT_USABLE."),
+        description =
+            "TRADE_ROUTE_FLIGHT_RUNNING, TRADE_ROUTE_FLIGHT_START_USED or"
+                + " TRADE_ROUTE_BASE_NOT_USABLE."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public MemberFlight startFlight(

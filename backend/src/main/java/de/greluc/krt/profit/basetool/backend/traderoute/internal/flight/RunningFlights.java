@@ -225,6 +225,17 @@ class RunningFlights {
     flight.setLastDevice(channel.isExchange() || flight.isOfMission() ? null : writer.device());
   }
 
+  /**
+   * Refuses a request whose flight has ended (REQ-TRADE-135).
+   *
+   * @return the refusal
+   */
+  @NotNull
+  static TradeRouteProblemException startUsed() {
+    return new TradeRouteProblemException(
+        TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_START_USED, "error.traderoute.flight.startUsed");
+  }
+
   @NotNull
   private static TradeRouteProblemException none() {
     return new TradeRouteProblemException(

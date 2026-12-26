@@ -485,7 +485,14 @@ class FlightsTest {
         starting.start(
             world.writer,
             new FlightStartRequest(
-                planned.id(), 0, FlightSourceKind.SAVED, route.id(), null, null, null));
+                UUID.randomUUID(),
+                planned.id(),
+                0,
+                FlightSourceKind.SAVED,
+                route.id(),
+                null,
+                null,
+                null));
     world.edited(flight, a, b, c);
     MemberFlight edited = changes.show(world.member());
 
@@ -724,7 +731,8 @@ class FlightsTest {
   private MemberFlight start(UUID job, UUID replaced) {
     return starting.start(
         world.writer,
-        new FlightStartRequest(job, 0, FlightSourceKind.COMPUTED, null, null, replaced, null));
+        new FlightStartRequest(
+            UUID.randomUUID(), job, 0, FlightSourceKind.COMPUTED, null, null, replaced, null));
   }
 
   private double loadingConflicts() {

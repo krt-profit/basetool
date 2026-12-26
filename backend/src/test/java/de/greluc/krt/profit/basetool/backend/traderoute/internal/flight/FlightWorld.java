@@ -150,9 +150,16 @@ final class FlightWorld {
   /** Flies the route of an ended job. */
   @NotNull
   MemberFlight flying(@NotNull RouteJob job) {
+    return launch(UUID.randomUUID(), job.id(), null);
+  }
+
+  /** Flies the route of an ended job by a request with some start id. */
+  @NotNull
+  MemberFlight launch(@NotNull UUID startId, @NotNull UUID job, @Nullable UUID replaced) {
     return starting.start(
         writer,
-        new FlightStartRequest(job.id(), 0, FlightSourceKind.COMPUTED, null, null, null, null));
+        new FlightStartRequest(
+            startId, job, 0, FlightSourceKind.COMPUTED, null, null, replaced, null));
   }
 
   /** Cuts the plan of a job to other stops, outside any flight. */

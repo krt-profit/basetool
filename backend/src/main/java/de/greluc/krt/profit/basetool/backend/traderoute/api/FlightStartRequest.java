@@ -34,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * Starts a flight on a computed route. The server takes the route from the job; a body that brings
  * a plan of its own is refused (REQ-TRADE-134).
  *
+ * @param startId the id the page made for this start; a repeated request carries the same one
  * @param jobId a route job of the caller that has ended and is still readable
  * @param routeIndex the route's place in its result, counted from zero
  * @param sourceKind what the job was opened from; {@code COMPUTED} without a value
@@ -43,6 +44,7 @@ import org.jetbrains.annotations.Nullable;
  * @param unknown the fields nobody asked for
  */
 public record FlightStartRequest(
+    @NotNull UUID startId,
     @NotNull UUID jobId,
     @NotNull @Min(0) Integer routeIndex,
     @Nullable FlightSourceKind sourceKind,

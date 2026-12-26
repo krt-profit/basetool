@@ -96,6 +96,8 @@ class PersonalDataExportColumnCoverageTest {
   private static final String FULL_PLAN =
       "The computed cargo before its cut; the sections export the request and what was traded.";
 
+  private static final String START_ID = "Recognises a repeated request, no entry of the member.";
+
   private static final String PLANNED_FROM_STOP =
       "Which of the computed stops are planned anew; the sections export how far the flight got and"
           + " the request.";
@@ -276,6 +278,10 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
           Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
           Map.entry("trade_route_flight.source_id", INTERNAL_LINK),
+          Map.entry("trade_route_flight.start_id", START_ID),
+          Map.entry("trade_route_flight.start_job_id", START_ID),
+          Map.entry("trade_route_flight.start_route_index", START_ID),
+          Map.entry("trade_route_flight_history.start_id", START_ID),
           Map.entry(
               "trade_route_flight.route",
               "The computed stops and cargo; the sections export the request and what was traded."),

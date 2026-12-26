@@ -71,6 +71,11 @@ class EndedFlight {
   @Nullable
   private UUID missionRouteId;
 
+  /** The id of the request that started it, or {@code null} for a mission flight. */
+  @Column(name = "start_id")
+  @Nullable
+  private UUID startId;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "source_kind", nullable = false)
   private FlightSourceKind sourceKind;

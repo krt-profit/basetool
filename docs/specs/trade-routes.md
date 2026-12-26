@@ -3060,6 +3060,15 @@ and channel shows the same state. The decision is recorded in
 - "Losfliegen" while a personal flight runs asks "Laufenden Flug abbrechen?" first; confirming
   ends the running flight as abandoned and starts the new one in one request that names the running
   flight. A start without that name while one runs answers `409` and changes nothing.
+- **A start lands once.** The page makes an id for each start (`startId`) and sends the same one when
+  it repeats the request, also with another route. While the flight with that id runs, the answer is
+  that flight and nothing changes, whatever else the request says; `startedFrom` names the job and
+  the route the flight was started with, so the page can tell which request landed. Once it has
+  ended, the answer is `409 TRADE_ROUTE_FLIGHT_START_USED` and nothing starts, also while another
+  flight runs. A request that lands late so starts no flight nobody asked for. The id counts for its
+  member only and stays with the flight and its history entry.
+- Accepted limit: once the history entry is gone (deleted by its member, over 90 days old or beyond
+  the 100 kept), its id is forgotten, and a request that still carries it starts a flight.
 - A mission flight counts towards nobody's personal flight.
 - Outside missions a flight is never shared: no invitation and no code. In a personal convoy flight
   its member ticks every ship.
@@ -3071,6 +3080,9 @@ and channel shows the same state. The decision is recorded in
 - [x] A second start without naming the running flight answers `409`; naming it ends the old flight
   as abandoned and starts the new one.
   *`FlightsTest`.*
+- [x] A repeated start answers its running flight unchanged, and `409` once that ended, also when two
+  requests come at once or the flight ends beside the request.
+  *`FlightStartIdTest`, `FlightsControllerTest`.*
 - [x] A member flying a mission flight still starts a personal flight.
   *`MissionFlightsTest`.*
 

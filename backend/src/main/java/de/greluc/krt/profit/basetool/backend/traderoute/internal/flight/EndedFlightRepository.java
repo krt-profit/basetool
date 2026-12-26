@@ -66,6 +66,38 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   Optional<EndedFlight> findByIdAndUserId(UUID id, UUID userId);
 
   /**
+   * Finds out whether a member's flight with some start id has ended.
+   *
+   * @param userId the member
+   * @param startId the id of the start
+   * @return whether the history holds that flight
+   */
+  boolean existsByUserIdAndStartId(UUID userId, UUID startId);
+
+  /**
+   * Clears the start ids in the histories of two accounts that the other account used as well, so
+   * that the two become one.
+   *
+   * @param source the emptied account
+   * @param target the surviving account
+   * @return how many entries lost theirs
+   */
+  @Modifying
+  @NativeQuery(
+      """
+      UPDATE trade_route_flight_history h SET start_id = NULL
+      WHERE h.user_id IN (:source, :target) AND h.start_id IS NOT NULL AND (
+        EXISTS (
+          SELECT 1 FROM trade_route_flight_history o
+          WHERE o.user_id IN (:source, :target) AND o.user_id <> h.user_id
+            AND o.start_id = h.start_id)
+        OR EXISTS (
+          SELECT 1 FROM trade_route_flight f
+          WHERE f.user_id IN (:source, :target) AND f.start_id = h.start_id))
+      """)
+  int clearSharedStarts(@Param("source") UUID source, @Param("target") UUID target);
+
+  /**
    * Lists the ended flights of a mission route, the latest first.
    *
    * @param missionRouteId the mission route

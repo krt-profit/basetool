@@ -483,8 +483,8 @@ class UnitRoutesControllerTest {
   }
 
   private static String started(RouteBase source, String more) {
-    return "{\"jobId\":\"%s\",\"routeIndex\":%d,\"sourceKind\":\"UNIT\"%s}"
-        .formatted(source.jobId(), source.routeIndex(), more);
+    return "{\"startId\":\"%s\",\"jobId\":\"%s\",\"routeIndex\":%d,\"sourceKind\":\"UNIT\"%s}"
+        .formatted(UUID.randomUUID(), source.jobId(), source.routeIndex(), more);
   }
 
   private static String flown(ResultActions started, long version) throws Exception {

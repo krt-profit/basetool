@@ -83,7 +83,14 @@ class ChannelFlights implements MemberFlights {
         starting.start(
             FlightWriter.of(new JobOwner(memberId, channel)),
             new FlightStartRequest(
-                jobId, routeIndex, FlightSourceKind.COMPUTED, null, null, null, null)),
+                UUID.randomUUID(),
+                jobId,
+                routeIndex,
+                FlightSourceKind.COMPUTED,
+                null,
+                null,
+                null,
+                null)),
         memberId);
   }
 

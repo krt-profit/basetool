@@ -146,6 +146,7 @@ public class FlightEnding {
     EndedFlight entry = new EndedFlight();
     entry.setUserId(flight.getUserId());
     entry.setMissionRouteId(flight.getMissionRouteId());
+    entry.setStartId(flight.getStartId());
     entry.setSourceKind(flight.getSourceKind());
     entry.setOutcome(outcome);
     entry.setStopReached(state.position().stop() + 1);

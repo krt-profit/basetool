@@ -3888,7 +3888,8 @@ follow, except where the surviving account reported on the same object on the sa
 Its running flight (`trade_route_flight.user_id`) and its flight history
 (`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 260) follow. A member
 flies one route, so when both accounts fly one, the source account's flight first ends as abandoned
-and follows as a history entry (REQ-TRADE-135). The merge and the account deletion take the start locks
+and follows as a history entry (REQ-TRADE-135). A start id both accounts used is cleared from the
+history. The merge and the account deletion take the start locks
 of the accounts and then their flights before the account rows, since starting and ending a flight lock
 the flight first and reference the account afterwards. They lock the accounts' routes before their
 flights, in the order of a write that stores a flight's route in a saved or unit route: the stored

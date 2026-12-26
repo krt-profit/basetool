@@ -192,7 +192,14 @@ class MissionFlightsTest {
                 starting.start(
                     on(world.reader),
                     new FlightStartRequest(
-                        ended.id(), 0, FlightSourceKind.COMPUTED, null, null, null, null)));
+                        UUID.randomUUID(),
+                        ended.id(),
+                        0,
+                        FlightSourceKind.COMPUTED,
+                        null,
+                        null,
+                        null,
+                        null)));
 
     assertThat(own.mission()).isNull();
     assertThat(own.route().stops())
@@ -218,6 +225,7 @@ class MissionFlightsTest {
                 starting.start(
                     on(world.pilot),
                     new FlightStartRequest(
+                        UUID.randomUUID(),
                         world.ended(world.pilot, world.newRoute()).id(),
                         0,
                         FlightSourceKind.COMPUTED,
@@ -227,6 +235,9 @@ class MissionFlightsTest {
                         null)));
 
     assertThat(own.mission()).isNull();
+    assertThat(own.startId()).isNotNull();
+    assertThat(flight.startId()).isNull();
+    assertThat(flight.startedFrom()).isNull();
     assertThat(own.id()).isNotEqualTo(flight.id());
     assertThat(as(world.pilot, () -> flights.show(world.missionId, world.routeId)).id())
         .isEqualTo(flight.id());

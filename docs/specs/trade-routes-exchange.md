@@ -518,7 +518,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 
 - **One flight per member, on every channel.** A start while a flight runs answers
   `409 TRADE_ROUTE_FLIGHT_RUNNING`; a client abandons it first. Mission flights stay off the
-  exchange.
+  exchange. The server makes the start id of REQ-TRADE-135 itself; a client's `Idempotency-Key`
+  recognises the repeated request.
 - **A flight in which a stored loadout counts** answers `403 SCOPE_MISSING` without
   `exchange.loadouts.read`, for reads, writes and its history entry (REQ-LXCH-010).
 - **A flight with a hangar ship** needs `exchange.hangar.read` in the same places (REQ-TXCH-002).

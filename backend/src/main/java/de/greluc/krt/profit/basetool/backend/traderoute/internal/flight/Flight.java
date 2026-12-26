@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOrigin;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
@@ -77,6 +78,21 @@ class Flight extends AbstractEntity<UUID> {
   @JdbcTypeCode(SqlTypes.JSON)
   @Column(nullable = false, updatable = false)
   private List<FlownUnit> fleet = List.of();
+
+  /** The id of the request that started it, or {@code null} for a mission flight. */
+  @Column(name = "start_id", updatable = false)
+  @Nullable
+  private UUID startId;
+
+  /** The route job that request named, or {@code null} for a mission flight. */
+  @Column(name = "start_job_id", updatable = false)
+  @Nullable
+  private UUID startJobId;
+
+  /** The place of the route in the result of that job, or {@code null} without one. */
+  @Column(name = "start_route_index", updatable = false)
+  @Nullable
+  private Integer startRouteIndex;
 
   /** What it was started from. */
   @Enumerated(EnumType.STRING)
@@ -160,6 +176,18 @@ class Flight extends AbstractEntity<UUID> {
     flight.setPlan(new FlightPlan(request, route.withChange(null), dataVersion, 0));
     flight.setPlannedProfit(route.profit());
     return flight;
+  }
+
+  /**
+   * Names the computed route it was started with.
+   *
+   * @return the job and the place of the route, or {@code null} for a mission flight
+   */
+  @Nullable
+  FlightOrigin startedFrom() {
+    return startJobId == null || startRouteIndex == null
+        ? null
+        : new FlightOrigin(startJobId, startRouteIndex);
   }
 
   /**

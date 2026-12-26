@@ -174,6 +174,7 @@ class ExchangeTradeFlightsTest {
         starting.start(
             new FlightWriter(web, FlightDevice.DESKTOP),
             new FlightStartRequest(
+                UUID.randomUUID(),
                 UUID.fromString(planned(web, 1)),
                 0,
                 FlightSourceKind.COMPUTED,
@@ -337,6 +338,7 @@ class ExchangeTradeFlightsTest {
         starting.start(
             FlightWriter.of(web),
             new FlightStartRequest(
+                UUID.randomUUID(),
                 source.jobId(),
                 source.routeIndex(),
                 FlightSourceKind.COMPUTED,
@@ -427,6 +429,7 @@ class ExchangeTradeFlightsTest {
     starting.start(
         FlightWriter.of(web),
         new FlightStartRequest(
+            UUID.randomUUID(),
             source.jobId(),
             source.routeIndex(),
             FlightSourceKind.SHARED,

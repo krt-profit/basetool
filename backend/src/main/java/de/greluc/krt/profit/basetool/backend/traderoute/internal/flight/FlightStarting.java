@@ -49,31 +49,47 @@ public class FlightStarting {
   private final SavedRouteService saved;
   private final UnitRouteService units;
   private final FlightRepository repository;
+  private final EndedFlightRepository history;
   private final RunningFlights flights;
   private final FlightEnding ending;
   private final FlightViews views;
   private final Clock clock;
 
   /**
-   * Starts a flight. A running flight ends as abandoned when the request names it.
+   * Starts a flight. A running flight ends as abandoned when the request names it. A request that
+   * repeats the start of the running flight changes nothing.
    *
    * @param writer the member and the channel the job was started through
    * @param request the job's route and what it was opened from
-   * @return the flight
-   * @throws TradeRouteProblemException when the member has no such route, the route has a single
-   *     stop, or a flight runs that the request does not name
+   * @return the flight with that start id
+   * @throws TradeRouteProblemException when the flight with that start id has ended, the member has
+   *     no such route, the route has a single stop, or a flight runs that the request does not name
    */
   @NotNull
   @Transactional
   public MemberFlight start(@NotNull FlightWriter writer, @NotNull FlightStartRequest request) {
     JobOwner owner = writer.owner();
     UUID memberId = owner.memberId();
-    final JobRoute found =
-        computed.read(new RouteBase(request.jobId(), request.routeIndex()), owner);
-    final Source source = sourceOf(memberId, request);
     repository.lockStart(memberId);
-    repository.lockByUserId(memberId).ifPresent(running -> replace(running, request));
-    return views.of(flights.start(flightOf(found, memberId, source), writer), null);
+    Flight running = repository.lockByUserId(memberId).orElse(null);
+    if (running != null && request.startId().equals(running.getStartId())) {
+      return views.of(flights.loaded(running), null);
+    }
+    if (history.existsByUserIdAndStartId(memberId, request.startId())) {
+      throw RunningFlights.startUsed();
+    }
+    Flight flight =
+        flightOf(
+            computed.read(new RouteBase(request.jobId(), request.routeIndex()), owner),
+            memberId,
+            sourceOf(memberId, request));
+    flight.setStartId(request.startId());
+    flight.setStartJobId(request.jobId());
+    flight.setStartRouteIndex(request.routeIndex());
+    if (running != null) {
+      replace(running, request);
+    }
+    return views.of(flights.start(flight, writer), null);
   }
 
   private void replace(@NotNull Flight running, @NotNull FlightStartRequest request) {

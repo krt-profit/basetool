@@ -387,6 +387,7 @@ class ExchangeTradeRouteHoldingsTest {
     return starting.start(
         FlightWriter.of(owner),
         new FlightStartRequest(
+            UUID.randomUUID(),
             source.jobId(),
             source.routeIndex(),
             FlightSourceKind.COMPUTED,
