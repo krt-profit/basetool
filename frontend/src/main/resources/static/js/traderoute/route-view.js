@@ -24,8 +24,8 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
-import { pressHolds, pressSettled } from '/js/kernel/krt-press.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { afterPress } from '/js/traderoute/route-drawing.js';
 import { time } from '/js/traderoute/route-format.js';
 import { isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
@@ -98,8 +98,8 @@ export class RouteView {
         this.again = /** @type {() => unknown} */ (() => ports.restart?.());
         /** Settles once the job that was asked for last ended: whether it found a route. */
         this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
-        /** Whether the result waits for a press on it to end. */
-        this.held = false;
+        /** Draws the result, after a press on it ended. */
+        this.renderResult = afterPress(parts.result, () => this.drawResult());
         this.ticking = /** @type {number | null} */ (null);
         this.ratings = new RouteRatings(parts.result, choices, ports.ratings, () =>
             this.renderResult(),
@@ -423,23 +423,6 @@ export class RouteView {
                 'news.check',
             )}</button>`,
         );
-    }
-
-    /**
-     * Draws the result, after a press on it ended: a control that is replaced under the pointer
-     * hears no click (REQ-FE-038).
-     */
-    renderResult() {
-        if (!pressHolds(this.parts.result)) {
-            this.drawResult();
-            return;
-        }
-        if (this.held) return;
-        this.held = true;
-        pressSettled(this.parts.result).then(() => {
-            this.held = false;
-            this.drawResult();
-        });
     }
 
     /** Draws the shown route with its tabs, or why there is none. */

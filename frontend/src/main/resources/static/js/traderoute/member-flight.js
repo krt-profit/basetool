@@ -1,0 +1,62 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The flight of the signed-in member, one per page, kept up to date with every device (REQ-TRADE-144). */
+
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { FlightStore } from '/js/traderoute/flight-store.js';
+import { hearRoutes } from '/js/traderoute/route-live.js';
+import { routeText } from '/js/traderoute/route-text.js';
+
+/** The section of the member's room that announces a change of the flight. */
+const SECTION = 'flight';
+
+/** The flight. */
+export const memberFlight = new FlightStore({
+    fetch: krtFetch,
+    online: () => window.navigator.onLine,
+});
+
+/**
+ * Reads the flight and again after every signal, every return to the tab and every reconnect, and
+ * says when another device changed it.
+ *
+ * @param {string | undefined} topic the member's live-sync room
+ */
+export function followMemberFlight(topic) {
+    const read = () => {
+        void memberFlight.read();
+    };
+    memberFlight.listen((flight, { foreign }) => {
+        if (foreign) showFrontendSuccessToast(routeText(flight ? 'flight.foreign' : 'flight.over'));
+    });
+    hearRoutes(topic, {
+        onOwn: (sections) => {
+            if (sections.includes(SECTION)) read();
+        },
+        onResync: read,
+        onData: read,
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') read();
+    });
+    window.addEventListener('online', read);
+    read();
+}

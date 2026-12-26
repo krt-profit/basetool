@@ -24,6 +24,13 @@ import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
+import {
+    crossings,
+    detourText,
+    placeOfStop,
+    stopTime,
+    terminalSymbols,
+} from '/js/traderoute/route-way.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteRatings } from '/js/traderoute/route-ratings.js' */
@@ -85,25 +92,6 @@ export function shipLabel({ job, choices, fleet }, index) {
     const name =
         fleet?.[index]?.name ?? choices.shipName(ships[index] ?? {}) ?? routeText('ship.unknown');
     return ships.length > 1 ? `${index + 1} · ${name}` : name;
-}
-
-/**
- * Renders a symbol of a stop, struck through where the place lacks what it stands for and named
- * unknown where nobody knows.
- *
- * @param {string} key the text of what it stands for
- * @param {boolean | null | undefined} present whether the place has it, or nothing when unknown
- * @returns {KrtHtml} the symbol
- */
-function symbol(key, present) {
-    if (present === null || present === undefined) {
-        return krtHtml`<span class="route-symbol text-muted">${routeText('symbol.unknown', routeText(key))}</span>`;
-    }
-    return present
-        ? krtHtml`<span class="route-symbol">${routeText(key)}</span>`
-        : krtHtml`<s class="route-symbol"><span class="visually-hidden">${routeText(
-              'symbol.without',
-          )} </span>${routeText(key)}</s>`;
 }
 
 /**
@@ -291,39 +279,6 @@ function perShip({ trades = [] }, source) {
 }
 
 /**
- * Renders how long a stop takes and what that consists of.
- *
- * @param {Stop} stop the stop
- * @returns {KrtHtml} the line
- */
-function stopTime({
-    overheadSeconds = 0,
-    surchargeSeconds = 0,
-    loadingSeconds = 0,
-    loadingModes = [],
-    estimates = [],
-    autoLoadFee,
-}) {
-    const modes = loadingModes.map((mode) => routeText(`mode.${mode}`)).join(' + ');
-    const parts = [
-        overheadSeconds > 0 && routeText('time.overhead', duration(overheadSeconds)),
-        loadingSeconds > 0 && routeText('time.loading', duration(loadingSeconds), modes),
-        surchargeSeconds > 0 && routeText('time.surcharge', duration(surchargeSeconds)),
-    ].filter(Boolean);
-    const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
-    return krtHtml`<p class="route-stop__time">${routeText(
-        'time.stop',
-        duration(overheadSeconds + surchargeSeconds + loadingSeconds),
-    )}${parts.length > 0 ? krtHtml` <span class="text-muted">(${parts.join(' + ')})</span>` : ''} ${
-        reasons ? marker('estimated', reasons) : ''
-    }${
-        typeof autoLoadFee === 'number'
-            ? krtHtml`<br><span class="text-muted">${routeText('time.fee', money(autoLoadFee))}</span>`
-            : ''
-    }</p>`;
-}
-
-/**
  * Renders a stop.
  *
  * @param {Stop} stop the stop
@@ -335,9 +290,7 @@ function stopTile(stop, index, source) {
     const { route, job, choices } = source;
     const last = index === (route.stops ?? []).length - 1;
     const back = last && route.roundTrip === true;
-    const { terminalId, terminalName, locationKind, bodyName, starSystemName } = stop;
-    const { violations = [], trades = [] } = stop;
-    const terminal = choices.terminal(terminalId);
+    const { terminalId, terminalName, violations = [], trades = [] } = stop;
     /** @type {Partial<ApiDto<'RouteRequest'>>} */
     const request = job.request ?? {};
     const deviation = (job.result?.deviations?.stops ?? []).find((entry) => entry.stop === index);
@@ -364,15 +317,12 @@ function stopTile(stop, index, source) {
     const role = back ? null : source.editing?.role(index);
     const isStart = terminalId === request.startTerminalId && index === 0;
     const isEnd = terminalId === request.endTerminalId && last;
-    const place = [routeText(`kind.${locationKind}`), bodyName, starSystemName]
-        .filter(Boolean)
-        .join(' · ');
     return krtHtml`<li class="card card--inset route-stop${broken ? ' route-stop--broken' : ''}${pinned ? ' route-stop--pinned' : ''}" id="route-stop-${index}" data-route-stop-tile="${index}" tabindex="-1">
         <div class="route-stop__head"><span class="route-stop__number" aria-hidden="true">${index + 1}</span>
         <div><h4 class="route-stop__name"><span class="visually-hidden">${routeText(
             'stop.number',
             index + 1,
-        )} </span>${terminalName}</h4><p class="text-muted">${place}${
+        )} </span>${terminalName}</h4><p class="text-muted">${placeOfStop(stop)}${
             back ? ` · ${routeText('stop.back')}` : ''
         }</p></div></div>
         <div class="route-marks">${forced ? marker('forced') : ''}${
@@ -382,16 +332,7 @@ function stopTile(stop, index, source) {
         }${violations.map((violation) =>
             label(routeText('marker.violates', routeText(`violation.${violation}`)), 'warning'),
         )}</div>
-        ${
-            terminal
-                ? krtHtml`<p class="route-symbols">${symbol('refuelling', terminal.refuelling)}${symbol(
-                      'armistice',
-                      terminal.armistice,
-                  )}${symbol('monitored', terminal.monitored)}${(terminal.loadingModes ?? []).map(
-                      (mode) => symbol(`mode.${mode}`, true),
-                  )}</p>`
-                : ''
-        }
+        ${terminalSymbols(choices.terminal(terminalId))}
         ${deviation?.obstacle ? krtHtml`<p class="text-danger">${routeText(`obstacle.${deviation.obstacle}`)}</p>` : ''}
         ${source.ratings.at(stop, index)}
         ${
@@ -419,41 +360,14 @@ export function aboard({ stops = [] }) {
 }
 
 /**
- * Lists the systems a leg crosses.
- *
- * @param {Leg} leg the leg
- * @returns {{ from: string, to: string }[]} the crossed jump connections in their order
- */
-function crossings({ sections = [] }) {
-    return sections.flatMap(({ tunnel }) =>
-        tunnel ? [{ from: tunnel.fromSystemName ?? '?', to: tunnel.toSystemName ?? '?' }] : [],
-    );
-}
-
-/**
  * Renders the box that tells which way not to fly (REQ-TRADE-030).
  *
  * @param {Leg} leg the leg
  * @returns {KrtHtml | null} the box, or null without a detour
  */
 function detourBox(leg) {
-    const { detour } = leg;
-    if (!detour) return null;
-    const closed = (detour.closed ?? [])
-        .map(
-            ({ tunnel, reason }) =>
-                `${tunnel?.fromSystemName} – ${tunnel?.toSystemName} (${routeText(`closed.${reason}`)})`,
-        )
-        .join(', ');
-    const systems = crossings(leg);
-    const by = systems.slice(0, -1).map(({ to }) => to);
-    const extra =
-        typeof detour.extraSeconds === 'number'
-            ? duration(detour.extraSeconds)
-            : distance(detour.extraMetres);
-    return krtHtml`<p class="alert alert-warning route-detour">${routeText('detour.not', closed)}${
-        by.length > 0 ? ` ${routeText('detour.via', by.join(', '))}` : ''
-    } ${routeText('detour.extra', extra)}</p>`;
+    const text = detourText(leg);
+    return text === null ? null : krtHtml`<p class="alert alert-warning route-detour">${text}</p>`;
 }
 
 /**

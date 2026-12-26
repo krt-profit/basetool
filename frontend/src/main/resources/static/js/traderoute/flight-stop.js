@@ -1,0 +1,55 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The step at a stop of a flight: the terminal and its loading jobs (REQ-TRADE-156). */
+
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { jobRow } from '/js/traderoute/flight-job.js';
+import { jobsAt, placeOf } from '/js/traderoute/flight-state.js';
+import { routeText } from '/js/traderoute/route-text.js';
+import { placeOfStop, stopTime, terminalSymbols } from '/js/traderoute/route-way.js';
+
+/** @import { FlightScene } from '/js/traderoute/flight-state.js' */
+
+/**
+ * Renders the step at a stop.
+ *
+ * @param {FlightScene} scene the flight, which is at a stop
+ * @returns {KrtHtml} the terminal, its ratings and the loading jobs, sales first
+ */
+export function stopStep(scene) {
+    const { flight, choices, ratings, ship } = scene;
+    const { stop, stops } = placeOf(flight);
+    const here = flight.route?.stops?.[stop] ?? {};
+    const jobs = jobsAt(flight, stop, ship);
+    return krtHtml`<section class="card flight-step" aria-labelledby="flight-step">
+        <p class="text-muted">${routeText('flight.position', stop + 1, stops)}</p>
+        <h3 class="flight-step__name" id="flight-step" tabindex="-1">${here.terminalName}</h3>
+        <p class="text-muted">${placeOfStop(here)}</p>
+        ${terminalSymbols(choices.terminal(here.terminalId))}
+        ${ratings.at(here, stop)}
+        <h4 class="section-title">${routeText('flight.jobs')}</h4>
+        ${
+            jobs.length > 0
+                ? krtHtml`<ul class="flight-jobs">${jobs.map((job) => jobRow(job, scene))}</ul>`
+                : krtHtml`<p class="text-muted">${routeText('stop.empty')}</p>`
+        }
+        ${stopTime(here)}
+    </section>`;
+}

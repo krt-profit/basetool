@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="flightLayer">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='flight-layer', titleKey='traderoute.flight.title', titleId='flight-layer-title', variant='krt-modal--flight', body=~{::flightLayer-body})}">
+        <th:block th:ref="flightLayer-body">
+            <div id="flight-layer-content" class="krt-modal-flow flight-layer" data-testid="flight-layer"></div>
+        </th:block>
+    </th:block>
+</th:block>
+<th:block th:fragment="flightI18n">
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    Object.assign(window.krtRouteI18n, {
+        'flight.heading': /*[[#{traderoute.page.flight.heading}]]*/ 'flight.heading',
+        'flight.source.COMPUTED': /*[[#{traderoute.page.flight.source.COMPUTED}]]*/ 'flight.source.COMPUTED',
+        'flight.source.SAVED': /*[[#{traderoute.page.flight.source.SAVED}]]*/ 'flight.source.SAVED',
+        'flight.source.SHARED': /*[[#{traderoute.page.flight.source.SHARED}]]*/ 'flight.source.SHARED',
+        'flight.source.UNIT': /*[[#{traderoute.page.flight.source.UNIT}]]*/ 'flight.source.UNIT',
+        'flight.readOnly': /*[[#{traderoute.page.flight.readOnly}]]*/ 'flight.readOnly',
+        'flight.position': /*[[#{traderoute.page.flight.position}]]*/ 'flight.position',
+        'flight.position.leg': /*[[#{traderoute.page.flight.position.leg}]]*/ 'flight.position.leg',
+        'flight.ship': /*[[#{traderoute.page.flight.ship}]]*/ 'flight.ship',
+        'flight.ship.all': /*[[#{traderoute.page.flight.ship.all}]]*/ 'flight.ship.all',
+        'flight.money': /*[[#{traderoute.page.flight.money}]]*/ 'flight.money',
+        'flight.aboardValue': /*[[#{traderoute.page.flight.aboardValue}]]*/ 'flight.aboardValue',
+        'flight.jobs': /*[[#{traderoute.page.flight.jobs}]]*/ 'flight.jobs',
+        'flight.job.planned': /*[[#{traderoute.page.flight.job.planned}]]*/ 'flight.job.planned',
+        'flight.job.actual': /*[[#{traderoute.page.flight.job.actual}]]*/ 'flight.job.actual',
+        'flight.leg.to': /*[[#{traderoute.page.flight.leg.to}]]*/ 'flight.leg.to',
+        'flight.aboard': /*[[#{traderoute.page.flight.aboard}]]*/ 'flight.aboard',
+        'flight.jump': /*[[#{traderoute.page.flight.jump}]]*/ 'flight.jump',
+        'flight.detour.game': /*[[#{traderoute.page.flight.detour.game}]]*/ 'flight.detour.game',
+        'flight.next': /*[[#{traderoute.page.flight.next}]]*/ 'flight.next',
+        'flight.next.more': /*[[#{traderoute.page.flight.next.more}]]*/ 'flight.next.more',
+        'flight.next.more.one': /*[[#{traderoute.page.flight.next.more.one}]]*/ 'flight.next.more.one',
+        'flight.next.less': /*[[#{traderoute.page.flight.next.less}]]*/ 'flight.next.less',
+        'flight.back': /*[[#{traderoute.page.flight.back}]]*/ 'flight.back',
+        'flight.arrived': /*[[#{traderoute.page.flight.arrived}]]*/ 'flight.arrived',
+        'flight.done': /*[[#{traderoute.page.flight.done}]]*/ 'flight.done',
+        'flight.done.open': /*[[#{traderoute.page.flight.done.open}]]*/ 'flight.done.open',
+        'flight.not.offline': /*[[#{traderoute.page.flight.not.offline}]]*/ 'flight.not.offline',
+        'flight.not.changed': /*[[#{traderoute.page.flight.not.changed}]]*/ 'flight.not.changed',
+        'flight.not.ended': /*[[#{traderoute.page.flight.not.ended}]]*/ 'flight.not.ended',
+        'flight.not.refused': /*[[#{traderoute.page.flight.not.refused}]]*/ 'flight.not.refused',
+        'flight.foreign': /*[[#{traderoute.page.flight.foreign}]]*/ 'flight.foreign',
+        'flight.over': /*[[#{traderoute.page.flight.over}]]*/ 'flight.over',
+        'flight.none': /*[[#{traderoute.page.flight.none}]]*/ 'flight.none',
+        'flight.lost': /*[[#{traderoute.page.flight.lost}]]*/ 'flight.lost',
+        'flight.job.instead': /*[[#{traderoute.page.flight.job.instead}]]*/ 'flight.job.instead',
+        'flight.values': /*[[#{traderoute.page.flight.values}]]*/ 'flight.values',
+        'flight.values.scu': /*[[#{traderoute.page.flight.values.scu}]]*/ 'flight.values.scu',
+        'flight.values.price': /*[[#{traderoute.page.flight.values.price}]]*/ 'flight.values.price',
+        'flight.values.tick': /*[[#{traderoute.page.flight.values.tick}]]*/ 'flight.values.tick',
+        'flight.card': /*[[#{traderoute.page.flight.card}]]*/ 'flight.card',
+        'flight.card.unticked': /*[[#{traderoute.page.flight.card.unticked}]]*/ 'flight.card.unticked',
+        'flight.card.unsold': /*[[#{traderoute.page.flight.card.unsold}]]*/ 'flight.card.unsold',
+        'flight.card.untick': /*[[#{traderoute.page.flight.card.untick}]]*/ 'flight.card.untick',
+        'flight.abandon': /*[[#{traderoute.page.flight.abandon}]]*/ 'flight.abandon',
+        'flight.abandon.title': /*[[#{traderoute.page.flight.abandon.title}]]*/ 'flight.abandon.title',
+        'flight.abandon.text': /*[[#{traderoute.page.flight.abandon.text}]]*/ 'flight.abandon.text',
+        'flight.abandon.not': /*[[#{traderoute.page.flight.abandon.not}]]*/ 'flight.abandon.not',
+        'flight.abandoned': /*[[#{traderoute.page.flight.abandoned}]]*/ 'flight.abandoned',
+        'flight.job.ticked': /*[[#{traderoute.page.flight.job.ticked}]]*/ 'flight.job.ticked',
+    });
+</script>
+</th:block>
+</body>
+</html>

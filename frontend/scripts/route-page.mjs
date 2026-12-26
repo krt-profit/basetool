@@ -40,13 +40,12 @@ const STUBS = {
 
 /**
  * Reads the markup of a template below `templates/traderoute`. The opening tag of a dialog, which
- * the shared wrapper would replace, gets the dialog's id.
+ * the shared wrapper would replace, gets the dialog's id and, where the page names it, its title.
  */
 const template = (name) =>
-    readFileSync(new URL(`${name}.html`, TEMPLATES), 'utf8').replace(
-        /<th:block (?=th:replace="[^"]*modalId='([^']+)')/g,
-        '<th:block id="$1" ',
-    );
+    readFileSync(new URL(`${name}.html`, TEMPLATES), 'utf8')
+        .replace(/<th:block (?=th:replace="[^"]*modalId='([^']+)')/g, '<th:block id="$1" ')
+        .replace(/<th:block [^>]*titleId='([^']+)'[^>]*>/g, '$&<h2 id="$1"></h2>');
 
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
@@ -103,6 +102,7 @@ export async function openPage({
         addresses: [],
         timers: [],
         topics: {},
+        sure: true,
     };
     const answer = (method, url, payload) => {
         did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
@@ -121,11 +121,13 @@ export async function openPage({
         krtRouteI18n: TEXTS,
         krtI18nText: (value) => value,
         addEventListener() {},
+        navigator: { onLine: true },
         matchMedia: () => ({ matches: true, addEventListener() {} }),
         sessionStorage: tab,
         localStorage: browser,
         location: {
             hash,
+            search: '',
             origin: 'https://basetool.test',
             pathname: '/trade-routes',
             assign: (address) => did.addresses.push(address),
@@ -158,7 +160,7 @@ export async function openPage({
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
             showFrontendSuccessToast: (text) => did.successes.push(text),
-            showKrtConfirm: async () => true,
+            showKrtConfirm: async () => did.sure,
         },
     };
     Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
@@ -174,6 +176,9 @@ export async function openPage({
         asked: (call) => did.asked.filter((request) => request.call === call),
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
         form: () => JSON.parse(browser.getItem('trade_route_request')),
+        say: (sure) => {
+            did.sure = sure;
+        },
         press: async (selector) => {
             const button = document.querySelector(selector);
             if (!button) throw new Error(`${selector} is not on the page`);

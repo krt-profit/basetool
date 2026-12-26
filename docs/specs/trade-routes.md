@@ -3343,7 +3343,8 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] A reader's flight view carries no enabled write control.
+- [x] A reader's flight view carries no enabled write control.
+  *`flight-view.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 
@@ -3352,7 +3353,9 @@ label is in both message bundles. Phone means up to 768 px.
 - The loading jobs, sales first, as large checkboxes of the chosen ship: one tap takes the planned
   quantity and price; "Menge/Preis" opens "Ist-Menge" and "Ist-Preis", prefilled, with "Abhaken". A
   ticked job reads "Ist n SCU à p · abgehakt von <who>", a deviation in the warning tint ("statt
-  …").
+  …"). In a personal flight, which one member ticks, the name is left out.
+- The server is the truth: without a connection a tick is refused with "Nicht gespeichert, keine
+  Verbindung", and nothing is queued for later.
 - "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
   offer (REQ-TRADE-059, REQ-TRADE-130). The stop time shows.
 - Opened from the starmap for its open loading jobs (REQ-TRADE-194), the flight view lies over the map
@@ -3362,7 +3365,8 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] One tap ticks a loading job with the planned quantity and price.
+- [x] One tap ticks a loading job with the planned quantity and price.
+  *`flight-ticks.test.mjs`.*
 
 #### REQ-TRADE-157 — On a leg the flight view shows the way and what follows
 
@@ -3374,14 +3378,19 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] On a 10-stop route "Danach" shows 3 stops and expands to the rest.
+- [x] On a 10-stop route "Danach" shows 3 stops and expands to the rest.
+  *`flight-view.test.mjs`.*
 
 #### REQ-TRADE-158 — The re-plan card and the conflict banner explain what changed
 
 - After an immediate re-plan (REQ-TRADE-140) the card "Rest neu geplant" shows the step, profit
   before → now and the changed lines; unsold cargo moves to a later buyer as a new line or stays as
   "kein Abnehmer auf dem Rest der Route". A purchase below plan offers "Ausverkauft markieren"; the
-  card says that unticking also takes the re-plan back.
+  card says that unticking brings the earlier plan back, or plans the rest anew once another loading
+  job was ticked (REQ-TRADE-140).
+- The card belongs to the device that ticked and is gone after a reload, after the next step of the
+  convoy and after the next change of the route. Another device gets the new plan and the toast of
+  REQ-TRADE-144.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen".

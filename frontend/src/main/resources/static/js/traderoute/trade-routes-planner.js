@@ -22,6 +22,8 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { continueFlight, FLIGHT_HASH } from '/js/traderoute/flight-opening.js';
+import { followMemberFlight } from '/js/traderoute/member-flight.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
 import {
     openCodeDialog,
@@ -272,6 +274,8 @@ async function start() {
         onData: () => planner.view.showNews(),
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
+    followMemberFlight(liveSyncTopic);
+    if (window.location.hash === FLIGHT_HASH) void continueFlight(choices);
     if (savedRoute) planner.openStored('saved', savedRoute, forgetSavedRoute);
 }
 
