@@ -24,13 +24,13 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
@@ -129,7 +129,7 @@ public class MissionRouteJobs {
     List<RouteShipEntry> ships =
         mission.seesEquipment()
             ? fleet.entries()
-            : typeDrives.insteadOf(fleet.entries(), fleet.withLoadout());
+            : typeDrives.insteadOf(fleet.entries(), fleet.concealed().entries());
     return reopening
         .reopen(
             stored(route, ships, stopTimesOf(route), mission.seesEquipment()),
@@ -159,7 +159,7 @@ public class MissionRouteJobs {
     List<RouteShipEntry> ships =
         mission.seesEquipment()
             ? fleet.entries()
-            : typeDrives.insteadOf(fleet.entries(), fleet.withLoadout());
+            : typeDrives.insteadOf(fleet.entries(), fleet.concealed().entries());
     if (request.routeId() == null) {
       return searches.search(RouteRequest.fresh(ships), manager);
     }
@@ -203,7 +203,7 @@ public class MissionRouteJobs {
             owner,
             mission.seesEquipment()
                 ? RouteEcho.FULL
-                : new RouteEcho(RouteJobKind.CHECK, fleet.withLoadout()))
+                : new RouteEcho(RouteJobKind.CHECK, fleet.concealed()))
         .job();
   }
 
@@ -220,21 +220,11 @@ public class MissionRouteJobs {
         route.getContentVersion(),
         new RouteContent(
             plan.getRequest().withShips(ships).withStopTimes(stopTimes),
-            seesEquipment ? plan.getShips() : withoutLoadoutDrives(route),
+            seesEquipment
+                ? plan.getShips()
+                : route.loadoutDrives().without(plan.getRequest(), plan.getShips()),
             plan.getRoute(),
             plan.getDataVersion()));
-  }
-
-  @NotNull
-  private static List<RouteJobShip> withoutLoadoutDrives(@NotNull MissionRoute route) {
-    List<RouteJobShip> ships = route.getContent().getShips();
-    List<FleetMember> fleet = route.getFleet();
-    return IntStream.range(0, ships.size())
-        .mapToObj(position ->
-            position < fleet.size() && fleet.get(position).fliesLoadoutDrive()
-                ? ships.get(position).withoutDrive()
-                : ships.get(position))
-        .toList();
   }
 
   @NotNull
@@ -247,11 +237,9 @@ public class MissionRouteJobs {
   private static Fleet fleetToday(@NotNull MissionRoute route, @NotNull FleetBoard board) {
     List<FleetBoard.Flown> flown = board.flownBy(route.getFleet());
     if (flown.isEmpty()) {
-      return new Fleet(
-          route.getContent().getRequest().ships(),
-          positions(route.getFleet().stream().map(FleetMember::withLoadout).toList()));
+      return new Fleet(route.getContent().getRequest().ships(), route.loadoutDrives());
     }
-    return new Fleet(
+    return Fleet.of(
         flown.stream()
             .map(pair ->
                 pair.ship()
@@ -260,7 +248,7 @@ public class MissionRouteJobs {
                         pair.member().reservedScu(),
                         pair.member().quantumDriveId()))
             .toList(),
-        positions(flown.stream().map(pair -> pair.ship().hangarShipId() != null).toList()));
+        flown.stream().map(FleetBoard.Flown::ship).toList());
   }
 
   @NotNull
@@ -269,7 +257,7 @@ public class MissionRouteJobs {
         IntStream.range(0, asked.size())
             .mapToObj(index -> joining(asked.get(index).unitId(), index, board))
             .toList();
-    return new Fleet(
+    return Fleet.of(
         IntStream.range(0, asked.size())
             .mapToObj(index -> {
               MissionFleetEntry entry = asked.get(index);
@@ -278,7 +266,7 @@ public class MissionRouteJobs {
                   .entry(entry.startingCapital(), entry.reservedScu(), entry.quantumDriveId());
             })
             .toList(),
-        positions(ships.stream().map(ship -> ship.hangarShipId() != null).toList()));
+        ships);
   }
 
   @NotNull
@@ -296,19 +284,20 @@ public class MissionRouteJobs {
     return ship;
   }
 
-  @NotNull
-  private static Set<Integer> positions(@NotNull List<Boolean> wanted) {
-    return IntStream.range(0, wanted.size())
-        .filter(wanted::get)
-        .boxed()
-        .collect(Collectors.toUnmodifiableSet());
-  }
-
   /**
    * The ships a mission route is computed with.
    *
-   * @param entries one entry per ship
-   * @param withLoadout the positions of the ships that count with their loadout
+   * @param entries the entries of the request
+   * @param concealed what a caller outside the circle may not see of them
    */
-  private record Fleet(@NotNull List<RouteShipEntry> entries, @NotNull Set<Integer> withLoadout) {}
+  private record Fleet(@NotNull List<RouteShipEntry> entries, @NotNull ConcealedDrives concealed) {
+
+    @NotNull
+    private static Fleet of(@NotNull List<RouteShipEntry> entries, @NotNull List<FleetShip> ships) {
+      return new Fleet(
+          entries,
+          ConcealedDrives.in(
+              entries, ships.stream().map(ship -> ship.hangarShipId() != null).toList()));
+    }
+  }
 }

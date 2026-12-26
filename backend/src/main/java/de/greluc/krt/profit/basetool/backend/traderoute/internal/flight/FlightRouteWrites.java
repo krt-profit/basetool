@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.EditedFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
@@ -35,7 +36,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -71,11 +71,11 @@ class FlightRouteWrites implements FlightRoutes {
 
   /** A member may fly for a mission without belonging to the circle that sees its loadouts. */
   @NotNull
-  private Set<Integer> concealedIn(@NotNull Flight flight) {
-    Set<Integer> drives = LoadoutDrives.positionsIn(flight.getFleet());
-    return drives.isEmpty()
+  private ConcealedDrives concealedIn(@NotNull Flight flight) {
+    ConcealedDrives drives = flight.loadoutDrives();
+    return drives.equals(ConcealedDrives.NONE)
             || missions.seatOf(flight.flownRouteId(), flight.getFleet()).seesEquipment()
-        ? Set.of()
+        ? ConcealedDrives.NONE
         : drives;
   }
 

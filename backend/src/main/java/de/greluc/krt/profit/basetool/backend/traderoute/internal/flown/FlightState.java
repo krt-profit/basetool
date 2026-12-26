@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -107,10 +106,7 @@ public record FlightState(
   @Unmodifiable
   public List<@Nullable Long> cashAtHand() {
     List<Long> capitals =
-        request.ships().stream()
-            .flatMap(entry -> Collections.nCopies(entry.ships(), entry).stream())
-            .map(RouteShipEntry::startingCapital)
-            .toList();
+        request.entryPerShip().stream().map(RouteShipEntry::startingCapital).toList();
     List<ShipAccount> accounts = done().ships();
     return Stream.iterate(0, ship -> ship < accounts.size(), ship -> ship + 1)
         .map(ship -> {

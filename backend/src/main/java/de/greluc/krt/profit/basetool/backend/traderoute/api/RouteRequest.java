@@ -31,6 +31,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -120,6 +121,19 @@ public record RouteRequest(
         RouteAvoidances.DEFAULT,
         1,
         null);
+  }
+
+  /**
+   * Names the entry of each ship that flies.
+   *
+   * @return as many entries as ships, in their order
+   */
+  @NotNull
+  @Unmodifiable
+  public List<RouteShipEntry> entryPerShip() {
+    return ships.stream()
+        .flatMap(entry -> Collections.nCopies(entry.ships(), entry).stream())
+        .toList();
   }
 
   /**

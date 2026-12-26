@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -201,6 +202,19 @@ class Flight extends AbstractEntity<UUID> {
    */
   boolean isOfMission() {
     return missionRouteId != null;
+  }
+
+  /**
+   * Finds the drives a member outside the mission's circle may not see (REQ-TRADE-104).
+   *
+   * @return none for a member's own flight
+   */
+  @NotNull
+  ConcealedDrives loadoutDrives() {
+    return isOfMission()
+        ? ConcealedDrives.in(
+            plan.getRequest().ships(), fleet.stream().map(FlownUnit::withLoadout).toList())
+        : ConcealedDrives.NONE;
   }
 
   /**

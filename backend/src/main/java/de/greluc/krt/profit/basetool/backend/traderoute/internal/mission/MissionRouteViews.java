@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
@@ -34,7 +35,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.Route
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import java.time.Clock;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -178,15 +178,17 @@ public class MissionRouteViews {
       boolean seesEquipment) {
     RouteContent plan = route.getContent();
     List<FleetMember> fleet = route.getFleet();
-    List<RouteShipEntry> entries =
-        plan.getRequest().ships().stream()
-            .flatMap(entry -> Collections.nCopies(entry.ships(), entry).stream())
-            .toList();
+    List<RouteShipEntry> entries = plan.getRequest().entryPerShip();
+    List<RouteJobShip> told =
+        seesEquipment
+            ? plan.getShips()
+            : route.loadoutDrives().without(plan.getRequest(), plan.getShips());
     return IntStream.range(0, plan.getShips().size())
         .mapToObj(position -> {
           RouteJobShip planned = plan.getShips().get(position);
           return ship(
               planned,
+              told.get(position).values().drive(),
               entries.get(position),
               fleet.isEmpty() ? null : fleet.get(position),
               board,
@@ -199,13 +201,13 @@ public class MissionRouteViews {
   @NotNull
   private static MissionRouteShip ship(
       @NotNull RouteJobShip planned,
+      @Nullable RouteShipDrive drive,
       @NotNull RouteShipEntry entry,
       @Nullable FleetMember member,
       @NotNull FleetBoard board,
       @Nullable ShipType type,
       boolean seesEquipment) {
     FleetShip today = member == null ? null : board.find(member.unitId()).orElse(null);
-    boolean concealed = member != null && member.fliesLoadoutDrive() && !seesEquipment;
     return new MissionRouteShip(
         planned.shipTypeId(),
         type == null ? null : type.getName(),
@@ -217,7 +219,7 @@ public class MissionRouteViews {
         entry.reservedScu(),
         planned.plannedScu(),
         entry.quantumDriveId(),
-        concealed ? null : planned.values().drive(),
+        drive,
         member == null ? Set.of() : changes(planned, member, today, seesEquipment));
   }
 

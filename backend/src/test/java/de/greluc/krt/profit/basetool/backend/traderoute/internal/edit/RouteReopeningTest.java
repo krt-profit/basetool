@@ -49,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShipDeviat
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStopDeviation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
@@ -300,7 +301,8 @@ class RouteReopeningTest {
 
     RouteJob told =
         reopening(today, today.fleet())
-            .reopen(stored, OWNER, new RouteEcho(RouteJobKind.CHECK, Set.of(0)))
+            .reopen(
+                stored, OWNER, new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))))
             .job();
 
     assertThat(full.ships()).allSatisfy(ship -> assertThat(ship.values().drive()).isNotNull());

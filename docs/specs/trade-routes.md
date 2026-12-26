@@ -2444,6 +2444,9 @@ Recorded in
   for every reader. The loadout's drive, its "crafted" mark and the reasons of a factory part standing
   in are for the ship's owner, admins, and managers and registered participants until the mission is
   `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
+  A route made from a saved, unit or shared route has no fleet. The drive of a loadout in it is for
+  admins, managers and registered participants alone, who see the equipment of every planned ship;
+  everybody else gets the route as with a concealed drive.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
@@ -2453,11 +2456,14 @@ Recorded in
 **Acceptance**
 
 - [x] A fleet shows the same redaction as the crew board for the same reader.
-- [x] A reader outside the circle gets no field for the loadout's drive or its marks.
+- [x] A reader outside the circle gets no field for the loadout's drive or its marks, with a fleet
+  and without one, in the list, the opened route, the flight and its history.
+  *`MissionRouteViewsTest`, `MissionFlightDrivesTest`, `MissionRouteWithoutFleetTest`.*
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
-`OperationRoutesServiceTest`
+`MissionRouteWithoutFleetTest`, `ConcealedDrivesTest`, `OperationRoutesServiceTest` · **Code:**
+`ConcealedDrives`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
@@ -2470,7 +2476,8 @@ a recomputed duration; the capacity stays. The copy carries no stop times of the
 **Acceptance**
 
 - [x] A copy out of a mission holds no hangar ship.
-- [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration.
+- [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration, with
+  a fleet and without one. *`MissionRouteJobsTest`, `MissionRouteWithoutFleetTest`.*
 
 **Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
 
@@ -3837,7 +3844,8 @@ jobs themselves
 - [ ] With the switch off a saved-route list answers `404 TRADE_ROUTES_DISABLED`, the state read
   answers, and the navigation shows no route-tool entry.
 - [x] Switching off and on again keeps every stored route, report and flight.
-  *`SavedRoutesControllerTest`, `StopRatingsControllerTest`, `FlightsControllerTest`.*
+  *`SavedRoutesControllerTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
+  `MissionRoutesControllerTest`, `StopRatingsControllerTest`, `FlightsControllerTest`.*
 - [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
 **Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module ·
@@ -3898,9 +3906,9 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 - [x] Each write of the table records exactly one event of its type, in the transaction of the write.
   *`SavedRouteServiceTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
   `TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `AuditReportServiceTest`,
-  `AuditServiceTest`, `AuditQueryIntegrationTest`.*
+  `AuditServiceTest`, `AuditEventTypeTest`, `AuditQueryIntegrationTest`.*
 - [x] A saved-route write from a client records its event with the client id.
-  *`ExchangeSavedTradeRoutesTest`.*
+  *`ExchangeSavedTradeRoutesTest#aDeletedRouteIsGone_andEveryWriteIsAuditedWithTheClient`.*
 - [x] A cleanup run that deleted nothing records no event.
 - [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
