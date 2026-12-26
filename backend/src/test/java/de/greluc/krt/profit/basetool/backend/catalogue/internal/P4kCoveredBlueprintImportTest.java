@@ -43,6 +43,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -387,14 +388,16 @@ class P4kCoveredBlueprintImportTest {
         .containsExactly(tuple(FIRST_KEY, "BP_WIKI_ONLY"));
   }
 
-  @Test
-  void aNewBlueprintOfACoveredItem_goesWhereOneWhoseItemCannotBeReadIsLinked() {
+  @ParameterizedTest
+  @ValueSource(strings = {"1", "null"})
+  void aNewBlueprintOfACoveredItem_goesWhereOneWhoseRecordGivesNoItemIsLinked(String cell) {
     item(LOWEST, null);
     Blueprint stored = wikiBlueprint(FIRST_KEY, FIRST, item(SMG, null));
     stored.setProducedItemGuid(COPY);
     blueprints.saveAndFlush(stored);
     ObjectNode root = withALowestItem();
-    P4kReducedRecords.blueprintPresentation(root, FIRST).put("producedItem", 1);
+    P4kReducedRecords.blueprintPresentation(root, FIRST)
+        .set("producedItem", JsonMapper.shared().readTree(cell));
     P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, SECOND, SECOND_KEY);
     P4kReducedRecords.blueprintPresentation(root, SECOND).put("producedItem", COPY.toString());
 
