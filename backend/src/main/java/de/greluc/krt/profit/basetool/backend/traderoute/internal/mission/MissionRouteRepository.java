@@ -71,6 +71,15 @@ interface MissionRouteRepository extends JpaRepository<MissionRoute, UUID> {
   Optional<UUID> findMissionId(@Param("id") UUID id);
 
   /**
+   * Reads what a route is called.
+   *
+   * @param id the route
+   * @return its name, or nothing without such a route
+   */
+  @Query("SELECT r.name FROM MissionRoute r WHERE r.id = :id")
+  Optional<String> findName(@Param("id") UUID id);
+
+  /**
    * Locks a mission's routes until the transaction ends, in the order of their ids.
    *
    * @param missionId the mission

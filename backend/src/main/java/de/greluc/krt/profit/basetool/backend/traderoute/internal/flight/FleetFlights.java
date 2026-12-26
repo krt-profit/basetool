@@ -78,7 +78,6 @@ public class FleetFlights {
    *
    * @param owner who starts it
    * @param routeId the mission route
-   * @param name what it is called
    * @param plan its stored plan
    * @param fleet the units that fly, in the order of the plan's ships
    * @return the flight
@@ -89,7 +88,6 @@ public class FleetFlights {
   public MemberFlight start(
       @NotNull JobOwner owner,
       @NotNull UUID routeId,
-      @NotNull String name,
       @NotNull RouteContent plan,
       @NotNull List<FlownUnit> fleet) {
     Flight flight =
@@ -102,7 +100,6 @@ public class FleetFlights {
     flight.setMissionRouteId(routeId);
     flight.setFleet(List.copyOf(fleet));
     flight.setSourceKind(FlightSourceKind.MISSION);
-    flight.setSourceName(name);
     return views.of(flights.start(flight, FlightWriter.of(owner)), null);
   }
 

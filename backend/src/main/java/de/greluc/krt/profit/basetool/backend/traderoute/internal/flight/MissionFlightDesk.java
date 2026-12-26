@@ -115,8 +115,9 @@ public interface MissionFlightDesk {
    *
    * @param part what the caller may do
    * @param seesEquipment whether the caller may see what comes from a loadout (REQ-TRADE-104)
+   * @param routeName what the mission route is called
    */
-  record Seat(@NotNull MissionFlightPart part, boolean seesEquipment) {}
+  record Seat(@NotNull MissionFlightPart part, boolean seesEquipment, @NotNull String routeName) {}
 
   /**
    * What a unit's ship can do today.

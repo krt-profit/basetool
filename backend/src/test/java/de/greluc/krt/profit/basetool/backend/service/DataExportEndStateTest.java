@@ -389,7 +389,7 @@ class DataExportEndStateTest {
       jdbc.update(
           "INSERT INTO trade_route_flight (id, user_id, source_kind, source_id, source_name,"
               + " started_at, last_write_at, last_device, position_step, request, ships, route,"
-              + " data_version, planned_profit) VALUES (?, ?, 'UNIT', ?, 'Unit run', now(), now(),"
+              + " data_version, planned_profit) VALUES (?, ?, 'SAVED', ?, 'Own run', now(), now(),"
               + " 'PHONE', 1, '{}', '[]', '{}', 'v1', 1500)",
           flight,
           keeper,
@@ -449,9 +449,9 @@ class DataExportEndStateTest {
         route,
         mission);
     jdbc.update(
-        "INSERT INTO trade_route_flight (id, mission_route_id, source_kind, source_name,"
+        "INSERT INTO trade_route_flight (id, mission_route_id, source_kind,"
             + " started_at, last_write_at, position_step, request, ships, route, data_version,"
-            + " planned_profit) VALUES (?, ?, 'MISSION', 'Haul', now(), now(), 0, '{}', '[]', '{}',"
+            + " planned_profit) VALUES (?, ?, 'MISSION', now(), now(), 0, '{}', '[]', '{}',"
             + " 'v1', 10)",
         flight,
         route);

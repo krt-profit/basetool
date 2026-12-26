@@ -1744,8 +1744,8 @@
     "retention" : "ACCOUNT_LIFETIME",
     "sources" : [ "MEMBER" ],
     "rows" : [ {
-      "source_kind" : "UNIT",
-      "source_name" : "Unit run",
+      "source_kind" : "SAVED",
+      "source_name" : "Own run",
       "request" : "{}",
       "position_step" : 1,
       "planned_profit" : 1500,

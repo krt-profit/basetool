@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.ShipAccount;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +63,7 @@ class FlightViews {
   private final RouteDataSource data;
   private final TradeCatalogueLabels labels;
   private final MissionFlightDesk missions;
+  private final UnitRouteService units;
 
   /**
    * Describes a flight; of one of a mission only what the caller may see.
@@ -86,7 +88,7 @@ class FlightViews {
         flight.getSourceKind(),
         sourceOf(flight, FlightSourceKind.SAVED),
         sourceOf(flight, FlightSourceKind.UNIT),
-        flight.getSourceName(),
+        nameOf(flight, seat),
         flight.getStartedAt(),
         flight.getLastWriteAt(),
         flight.getLastClient(),
@@ -120,6 +122,17 @@ class FlightViews {
             .filter(Objects::nonNull)
             .collect(Collectors.toSet());
     return members.isEmpty() ? Map.of() : missions.namesOf(members);
+  }
+
+  /** Reads what others named as it is called at present; only the member's own name is a copy. */
+  @Nullable
+  private String nameOf(@NotNull Flight flight, @Nullable MissionFlightDesk.Seat seat) {
+    return switch (flight.getSourceKind()) {
+      case SAVED -> flight.getSourceName();
+      case UNIT -> units.nameOf(Objects.requireNonNull(flight.getSourceId())).orElse(null);
+      case MISSION -> Objects.requireNonNull(seat).routeName();
+      case COMPUTED, SHARED -> null;
+    };
   }
 
   @Nullable

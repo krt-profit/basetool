@@ -34,8 +34,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HeldRows;
+import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
@@ -90,6 +92,7 @@ class ExchangeTradeFlightsTest {
   @Autowired private RouteJobs jobs;
   @Autowired private FlightStarting starting;
   @Autowired private FlightChanges changes;
+  @Autowired private SquadronRepository squadrons;
   @Autowired private JdbcTemplate jdbc;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
@@ -189,6 +192,38 @@ class ExchangeTradeFlightsTest {
         .returns(1, flight -> flight.step())
         .returns(world.client(), flight -> flight.lastClient())
         .returns(null, flight -> flight.lastDevice());
+  }
+
+  @Test
+  void aFlightFromAUnitRouteIsShownWithoutTheRoutesName() throws Exception {
+    String flight = started().path("id").asString();
+    UUID route = unitRoute();
+    jdbc.update(
+        "UPDATE trade_route_flight SET source_kind = 'UNIT', source_id = ? WHERE id = ?",
+        route,
+        UUID.fromString(flight));
+
+    JsonNode seen = flight(world.read(FLIGHT, FLY), 200);
+
+    assertThat(seen.path("source").asString()).isEqualTo("UNIT");
+    assertThat(seen.toString()).doesNotContain("Unit haul", route.toString());
+  }
+
+  /** Stores a route of a unit the member does not belong to. */
+  @NotNull
+  private UUID unitRoute() {
+    UUID route = UUID.randomUUID();
+    String tag = "F" + route.toString().substring(0, 8);
+    UUID unit =
+        committed.orgUnit(
+            OrgUnitFixtures.persistedSquadron(squadrons, "Unit " + tag, tag, null).getId());
+    jdbc.update(
+        "INSERT INTO trade_route_unit (id, owning_org_unit_id, name, snapshot_at, request, ships,"
+            + " route, data_version, title, stop_count, ship_count, profit)"
+            + " VALUES (?, ?, 'Unit haul', now(), '{}', '[]', '{}', 'v1', 'A → C', 2, 1, 10)",
+        route,
+        unit);
+    return route;
   }
 
   @Test

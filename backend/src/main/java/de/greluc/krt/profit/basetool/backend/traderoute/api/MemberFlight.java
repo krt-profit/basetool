@@ -34,8 +34,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param sourceKind what it was started from
  * @param savedRouteId the saved route it was started from, or {@code null} for any other source
  * @param unitRouteId the unit route it was started from, or {@code null} for any other source
- * @param sourceName what that saved, unit or mission route was called at the start, or {@code null}
- *     for any other source
+ * @param sourceName what the saved route was called at the start or the unit or mission route is
+ *     called, or {@code null} for any other source and for a unit route that is gone or that the
+ *     caller may not read
  * @param startedAt when it started
  * @param lastWriteAt when somebody last changed it
  * @param lastClient the exchange client behind that change, or {@code null} for the web

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
@@ -93,8 +94,8 @@ public class FlightStarting {
           saved.content(memberId, request.savedRouteId()).summary().name());
     }
     if (request.unitRouteId() != null) {
-      return new Source(
-          FlightSourceKind.UNIT, request.unitRouteId(), units.nameOf(request.unitRouteId()));
+      String _ = Entities.require(units.nameOf(request.unitRouteId()), "Unit route not found");
+      return new Source(FlightSourceKind.UNIT, request.unitRouteId(), null);
     }
     return new Source(
         Objects.requireNonNullElse(request.sourceKind(), FlightSourceKind.COMPUTED), null, null);
@@ -117,7 +118,7 @@ public class FlightStarting {
    *
    * @param kind its kind
    * @param id the stored route, or {@code null} without one
-   * @param name what that route is called
+   * @param name what the member's saved route is called, or {@code null} for any other source
    */
   private record Source(@NotNull FlightSourceKind kind, @Nullable UUID id, @Nullable String name) {}
 }

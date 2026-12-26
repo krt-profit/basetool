@@ -264,12 +264,12 @@ public class UnitRouteService implements MemberRoutes {
    * Reads what a unit route is called.
    *
    * @param routeId the unit route
-   * @return its name
+   * @return its name, or nothing when it is gone or the caller may not read it
    */
   @NotNull
   @Transactional(readOnly = true)
-  public String nameOf(@NotNull UUID routeId) {
-    return requireReadable(routes.findById(routeId).orElse(null)).getName();
+  public Optional<String> nameOf(@NotNull UUID routeId) {
+    return readable(routes.findById(routeId).orElse(null)).map(UnitRoute::getName);
   }
 
   /**
@@ -317,10 +317,13 @@ public class UnitRouteService implements MemberRoutes {
 
   @NotNull
   private UnitRoute requireReadable(@Nullable UnitRoute route) {
-    return Entities.require(
-        Optional.ofNullable(route)
-            .filter(found -> access.canRead(found.getOwningOrgUnit().getId())),
-        NOT_FOUND);
+    return Entities.require(readable(route), NOT_FOUND);
+  }
+
+  @NotNull
+  private Optional<UnitRoute> readable(@Nullable UnitRoute route) {
+    return Optional.ofNullable(route)
+        .filter(found -> access.canRead(found.getOwningOrgUnit().getId()));
   }
 
   private void store(@NotNull UnitRoute route, @NotNull RouteContent content) {

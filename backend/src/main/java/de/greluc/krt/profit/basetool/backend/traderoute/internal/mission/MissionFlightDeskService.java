@@ -51,6 +51,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 class MissionFlightDeskService implements MissionFlightDesk {
 
+  private static final String NOT_FOUND = "Mission route not found";
+
   private final MissionRouteRepository routes;
   private final MissionRouteBoard missions;
   private final FleetBoards fleets;
@@ -88,7 +90,8 @@ class MissionFlightDeskService implements MissionFlightDesk {
                 .isPresent();
     return new Seat(
         new MissionFlightPart(mission.id(), routeId, unitsOf(fleet), flies, mission.manageable()),
-        mission.seesEquipment());
+        mission.seesEquipment(),
+        Entities.require(routes.findName(routeId), NOT_FOUND));
   }
 
   @Override
@@ -128,7 +131,7 @@ class MissionFlightDeskService implements MissionFlightDesk {
 
   @NotNull
   private UUID missionOf(@NotNull UUID routeId) {
-    return Entities.require(routes.findMissionId(routeId), "Mission route not found");
+    return Entities.require(routes.findMissionId(routeId), NOT_FOUND);
   }
 
   @NotNull

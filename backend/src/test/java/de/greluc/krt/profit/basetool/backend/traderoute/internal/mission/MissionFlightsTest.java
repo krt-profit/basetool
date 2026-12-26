@@ -122,7 +122,8 @@ class MissionFlightsTest {
 
   @Test
   void theFleetFliesTheStoredPlan() {
-    MemberFlight flight = start(world.pilot);
+    final MemberFlight flight = start(world.pilot);
+    jdbc.update("UPDATE trade_route_mission SET name = 'Long haul' WHERE id = ?", world.routeId);
 
     assertThat(flight.sourceKind()).isEqualTo(FlightSourceKind.MISSION);
     assertThat(flight.sourceName()).isEqualTo("Haul");
@@ -134,8 +135,10 @@ class MissionFlightsTest {
         .returns(List.of(world.unitId), part -> part.unitIds())
         .returns(true, part -> part.flies())
         .returns(false, part -> part.manages());
-    assertThat(as(world.reader, () -> flights.show(world.missionId, world.routeId)).mission())
-        .returns(false, part -> part.flies());
+    MemberFlight watched =
+        as(world.reader, () -> flights.show(world.missionId, world.routeId));
+    assertThat(watched.sourceName()).isEqualTo("Long haul");
+    assertThat(watched.mission()).returns(false, part -> part.flies());
   }
 
   @Test

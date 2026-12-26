@@ -88,7 +88,7 @@ class Flight extends AbstractEntity<UUID> {
   @Nullable
   private UUID sourceId;
 
-  /** What that route was called at the start, or {@code null} without one. */
+  /** What a saved route was called at the start, or {@code null} for any other source. */
   @Column(name = "source_name", updatable = false)
   @Nullable
   private String sourceName;

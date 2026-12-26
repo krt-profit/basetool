@@ -89,7 +89,7 @@ public class MissionFlights implements MissionEndObserver {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.mission.over");
     }
-    return flights.start(owner, routeId, route.getName(), route.getContent(), fleet);
+    return flights.start(owner, routeId, route.getContent(), fleet);
   }
 
   /**

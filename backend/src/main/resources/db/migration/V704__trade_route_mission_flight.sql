@@ -9,9 +9,9 @@ ALTER TABLE trade_route_flight
         CHECK ((user_id IS NULL) <> (mission_route_id IS NULL)),
     DROP CONSTRAINT ck_trade_route_flight_source,
     ADD CONSTRAINT ck_trade_route_flight_source CHECK (
-        (source_kind IN ('SAVED', 'UNIT') AND source_id IS NOT NULL)
-        OR (source_kind = 'MISSION' AND source_id IS NULL)
-        OR (source_kind IN ('COMPUTED', 'SHARED') AND source_id IS NULL AND source_name IS NULL)),
+        (source_kind = 'SAVED' AND source_id IS NOT NULL)
+        OR (source_kind = 'UNIT' AND source_id IS NOT NULL AND source_name IS NULL)
+        OR (source_kind IN ('COMPUTED', 'SHARED', 'MISSION') AND source_id IS NULL AND source_name IS NULL)),
     ADD CONSTRAINT ck_trade_route_flight_mission_source
         CHECK ((source_kind = 'MISSION') = (mission_route_id IS NOT NULL));
 
