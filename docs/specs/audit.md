@@ -949,9 +949,9 @@ The coverage list gains the **Handelsrouten** area and entries in two existing a
   (`UNIT_ROUTE_CREATED`, `UNIT_ROUTE_LABEL_CHANGED`, `UNIT_ROUTE_CONTENT_REPLACED`,
   `UNIT_ROUTE_DELETED`, the owning unit as `kind:id`), the tool switch
   (`TRADE_ROUTE_SETTINGS_CHANGED`), the admin reset of stop ratings (`STOP_RATINGS_RESET`: scale,
-  object, number removed), the daily rating cleanup as a system summary
-  (`STOP_RATING_CLEANUP_FINISHED`: ended by age, by patch change; a run that deleted nothing records
-  nothing), one summary per deleted account (`TRADE_ROUTES_PURGED_ON_USER_DELETION`: saved routes,
+  object, number removed when at least three members had reported), the daily
+  rating cleanup as a system summary (`STOP_RATING_CLEANUP_FINISHED`: ended by age, by patch change;
+  a run that deleted nothing records nothing), one summary per deleted account (`TRADE_ROUTES_PURGED_ON_USER_DELETION`: saved routes,
   shares, unit routes left without a contributor), and `TRADE_ROUTE_AUDIT_EXPORTED` /
   `TRADE_ROUTE_AUDIT_PURGED`. The subject label of a route is its stop sequence of UEX terminal names,
   never its name; name, note and share code never enter a row (REQ-TRADE-171). A client's write names

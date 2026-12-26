@@ -2950,17 +2950,25 @@ spec).
 #### REQ-TRADE-120 — An admin resets all reports of one object on one scale
 
 - The admin reset deletes every report of one object on one scale (for availability: one commodity
-  on one side at one terminal), e.g. after a hotfix or a rebuild of a place. The endpoint answers the
-  number of reports removed and never who reported; the page says that they are deleted without the
-  number.
+  on one side at one terminal), e.g. after a hotfix or a rebuild of a place. Nobody learns who
+  reported; the page says that the reports are deleted, without their number.
+- **The number of removed reports is told only when at least three members had made them** (the
+  minimum of REQ-TRADE-125 for a value). Otherwise neither the endpoint's answer nor the activity log
+  names one: the answer holds `null`, and the log entry says only that the object was reset. The
+  members are counted from the reports the reset deletes, in its transaction.
+- **Every reset is in the activity log, also one that finds no report.** An entry without a number
+  therefore stands for no, one or two members.
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
   The aggregate is gone with the next read (REQ-TRADE-125).
-- A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
+- A reset also reaches an object that has left the catalogue.
 - The open list "Meine Meldungen" of each member who loses a report follows without a reload.
 
 **Acceptance**
 
 - [x] A reset removes exactly the reports of its object and scale.
+- [x] A reset leaves the same answer and the same log entry, both without a number, whether no, one
+  or two members had reported; with three members both hold the number. *`StopRatingServiceTest`,
+  `StopRatingsControllerTest`.*
 - [x] A reset tells each member whose list loses a report, once, and nobody else.
 - [x] A non-admin sees no reset and is refused by the backend.
 
@@ -3032,19 +3040,23 @@ spec).
 
 #### REQ-TRADE-125 — Below the minimum count there is no aggregate, anywhere and for nobody
 
-- Minimum member counts: danger 3, bugs 3, availability 2 (`traderoute.ratings.min-members.danger`,
-  `.bugs`, `.availability`; none can be set below 2). Below it no answer gives the mean, the
+- An aggregate needs **three** members with a counting report, on every scale
+  (`traderoute.ratings.min-members.value`, never below 3). Below it no answer gives the mean, the
   distribution, the member count or the age: not the web pages, not the Exchange API, not a job's
   routes and candidates, not a stored copy (saved, shared, unit and mission routes, flights and their
   history), and not the data export, which leaves the aggregates out of the member's routes.
+- Its **distribution** needs **five** (`traderoute.ratings.min-members.distribution`, never below 5).
+  With three or four members the same answers give the mean, the member count and the age, and the
+  distribution is `null`; the web pages say from how many members on it is shown.
 - **"Too few" and "none" are one state:** the aggregate is absent. Told apart, "too few" would state
-  that a single member reported an object's availability, and a member who reported it themselves
-  would learn whether anybody else did.
+  that one or two members reported, and a member who reported it themselves would learn whether
+  anybody else did. An admin's reset does not tell them apart either (REQ-TRADE-120).
 - **The counts are read anew with every answer.** An aggregate is given only while the object still
   has enough members with a counting report (REQ-TRADE-121, -122) and the aggregate itself was made
-  of as many. A deletion, an admin reset, a lapse of time, a patch change or a deleted account
-  therefore takes it out of every answer, stored copies included, with the next read. The violation
-  of a danger or bugs threshold (REQ-TRADE-128) goes with the aggregate that caused it.
+  of as many; the same holds for its distribution. A deletion, an admin reset, a lapse of time, a
+  patch change or a deleted account therefore takes it out of every answer, stored copies included,
+  with the next read. The violation of a danger or bugs threshold (REQ-TRADE-128) goes with the
+  aggregate that caused it.
 - **The planner knows no value below the minimum.** The data version holds no such aggregate, so
   nothing is excluded, weighed or marked by it. It follows a lost member with the next build, which
   is due after a quarter of an hour at the latest (REQ-TRADE-127).
@@ -3063,6 +3075,12 @@ spec).
 - [x] One member less, by deletion, reset, expiry or account deletion, and none of them shows one, to
   a member or an admin.
   *`RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`, `RatingDisclosureAdviceTest`.*
+- [x] On every scale the third member brings the aggregate and the fifth its distribution.
+  *`RatingAggregationTest`.*
+- [x] With one of five members gone every page and Exchange answer keeps the value and has no
+  distribution. *`RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`.*
+- [x] The application does not start with fewer than three members for a value or fewer than five
+  for a distribution. *`TradeRoutePropertiesTest`.*
 - [x] Two members' danger reports make no aggregate and exclude nothing.
   *`RatingAggregationTest`, `TerminalRulesTest`.*
 - [x] The member who reported still reads their own reports. *`RatingDisclosureIntegrationTest`.*
@@ -3070,15 +3088,16 @@ spec).
 
 **Enforced by:** `RatingAggregationTest`, `StopRatingServiceTest`, `RatingDisclosureTest`,
 `RatingDisclosureAdviceTest`, `RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`,
-`TerminalRulesTest`, `DataExportEndStateTest`, `:frontend:testRouteRatingsJs`
+`TerminalRulesTest`, `TradeRoutePropertiesTest`, `DataExportEndStateTest`,
+`:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
 - Danger and bugs: the mean with one decimal, the member count and the age of the newest report
   ("3,4 · 5 Mitglieder · vor 2 Tagen"); the detail shows the distribution over the five steps in
-  whole percent.
+  whole percent, from five members on (REQ-TRADE-125).
 - Availability: the reliability in percent with the member count and age; the detail shows the
-  three shares as a stacked bar, in whole percent.
+  three shares as a stacked bar, in whole percent, from five members on.
 
 **Acceptance**
 
@@ -3132,7 +3151,7 @@ spec).
 - **Orte:** toggles for system and location kind; a list table sortable by place, danger and bugs;
   a row is the place (kind · body · system) with its danger aggregate and its terminals with their
   bug aggregates, and opens the place page. A hint line on anonymity, the half-lives, one vote per
-  member and the minimum counts.
+  member and from how many members on a value and its distribution show.
 - **Place page:** eyebrow back to "Stoppbewertungen", the place as title, a facts bar (kind,
   body · system, armistice, monitored). A card "Gefahr am Ort": the aggregate, "Gefahr melden", the
   member's last report and the distribution as bars. A card per commodity terminal: its bug
@@ -3143,6 +3162,8 @@ spec).
   terminal without such a line says "Noch zu wenige Meldungen" above the fold. "Verfügbarkeit melden"
   stands outside the fold and offers every commodity and side. Admins get "Zurücksetzen" per object
   and scale that shows a value (REQ-TRADE-120).
+- **With a value but without its distribution** (REQ-TRADE-125) the place page shows "Verteilung ab 5
+  Mitgliedern" in the place of the bars.
 - **Below the minimum count** (REQ-TRADE-125) the danger and the bugs of a stop, the list of places
   and the place page show the one text "Noch zu wenige Meldungen", without a value, a count or a
   distribution. A suggestion shows "?" with that text for a screen reader. A cargo line and the
@@ -3190,7 +3211,8 @@ spec).
 - Every route stop in every route view (planner, saved, unit, shared and mission route, running
   flight) shows the place's danger, the terminal's bugs and the availability of each planned commodity
   on its side, with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's stored plan
-  shows the same ratings and carries "Bewerten" only (REQ-TRADE-112).
+  shows the same ratings and carries "Bewerten" only (REQ-TRADE-112). A stop shows the value, the
+  members and the age; the distribution stands on the place page only.
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
@@ -4373,7 +4395,7 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 | `SHARED_ROUTE_CREATED`, `SHARED_ROUTE_REVOKED` | a share is created, revoked | stop and ship counts; for a revoke by a sharing ban, that cause (REQ-LOADOUT-042); never the code (REQ-TRADE-089) |
 | `UNIT_ROUTE_CREATED`, `UNIT_ROUTE_LABEL_CHANGED`, `UNIT_ROUTE_CONTENT_REPLACED`, `UNIT_ROUTE_DELETED` | a unit route is created, relabelled, given new content, deleted | the owning unit as `kind:id`; stop and ship counts; the version written |
 | `TRADE_ROUTE_SETTINGS_CHANGED` | the switch is flipped (REQ-TRADE-167) | `enabled` before and after |
-| `STOP_RATINGS_RESET` | an admin resets one object on one scale (REQ-TRADE-120) | `scale`, `objectKind`, `side` for availability, the object's ids, `removed` |
+| `STOP_RATINGS_RESET` | an admin resets one object on one scale (REQ-TRADE-120) | `scale`, `objectKind`, `side` for availability, the object's ids, `removed` only when at least three members had reported |
 | `STOP_RATING_CLEANUP_FINISHED` | a cleanup run deleted reports (REQ-TRADE-123), actor `system` | `endedByAge`, `endedByPatch` |
 | `TRADE_ROUTES_PURGED_ON_USER_DELETION` | an account's deletion removed its saved routes and shares and cleared it as contributor of unit routes, one summary per account | `savedRoutes`, `shares`, `unitRoutesUncredited` |
 | `TRADE_ROUTE_AUDIT_EXPORTED`, `TRADE_ROUTE_AUDIT_PURGED` | the area's export and purge, as every area | as every area |
@@ -4892,7 +4914,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 #### REQ-TRADE-196 — The place details of the starmap show the ratings
 
 - The head of a place shows its danger rating; *Handel* shows the bug rating of each terminal and the
-  availability per commodity and side, each with the marks of REQ-TRADE-125 and REQ-TRADE-126.
+  availability per commodity and side, as REQ-TRADE-126 shows them: from three members on, their
+  distribution from five on (REQ-TRADE-125).
 - "Melden" opens the dialog of REQ-TRADE-130, and a link leads to the place's page (REQ-TRADE-129).
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).

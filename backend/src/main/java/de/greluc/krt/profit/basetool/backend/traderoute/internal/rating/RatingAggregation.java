@@ -41,7 +41,7 @@ import org.jetbrains.annotations.NotNull;
  * Adds the members' reports up, one vote per member (REQ-TRADE-124 to REQ-TRADE-126). Equal reports
  * in equal order give equal aggregates.
  *
- * @param minMembers from how many members on an object has an aggregate
+ * @param minMembers from how many members on an object has an aggregate, and that a distribution
  */
 record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
 
@@ -63,18 +63,18 @@ record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
                     RatingReport::object, LinkedHashMap::new, Collectors.toList()));
     return new RouteRatings(
         byObject.entrySet().stream()
-            .filter(entry -> isEnough(entry.getKey().scale(), entry.getValue()))
+            .filter(entry -> isEnough(entry.getValue()))
             .collect(
                 Collectors.toMap(
                     Map.Entry::getKey, entry -> aggregate(entry.getKey(), entry.getValue(), at))));
   }
 
-  private boolean isEnough(@NotNull RatingScale scale, @NotNull List<RatingReport> reports) {
-    return reports.stream().map(RatingReport::memberId).distinct().count() >= minMembers.of(scale);
+  private boolean isEnough(@NotNull List<RatingReport> reports) {
+    return minMembers.allowValue(reports.stream().map(RatingReport::memberId).distinct().count());
   }
 
   @NotNull
-  private static RatingAggregate aggregate(
+  private RatingAggregate aggregate(
       @NotNull RatingObject object, @NotNull List<RatingReport> reports, @NotNull Instant at) {
     Map<UUID, List<RatingReport>> byMember =
         reports.stream()
@@ -89,9 +89,17 @@ record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
         rounded(mean, object.scale() == RatingScale.AVAILABILITY ? 0 : 1),
         votes.size(),
         ageInDays(reports, at),
-        object.scale().steps().stream()
-            .map(step -> new RatingShare(step, rounded(PERCENT * weightOf(step, votes) / total, 0)))
-            .toList());
+        minMembers.allowDistribution(votes.size())
+            ? distribution(object.scale(), votes, total)
+            : null);
+  }
+
+  @NotNull
+  private static List<RatingShare> distribution(
+      @NotNull RatingScale scale, @NotNull List<MemberVote> votes, double total) {
+    return scale.steps().stream()
+        .map(step -> new RatingShare(step, rounded(PERCENT * weightOf(step, votes) / total, 0)))
+        .toList();
   }
 
   private static double weightOf(int step, @NotNull List<MemberVote> votes) {

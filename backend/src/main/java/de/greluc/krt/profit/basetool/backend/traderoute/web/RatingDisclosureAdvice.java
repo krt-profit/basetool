@@ -42,7 +42,7 @@ import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
-/** Hides the aggregates of too few members in every answer of the tool's pages (REQ-TRADE-125). */
+/** Cuts the aggregates in every answer of the tool's pages to what may be shown (REQ-TRADE-125). */
 @RestControllerAdvice(basePackageClasses = RatingDisclosureAdvice.class)
 @RequiredArgsConstructor
 class RatingDisclosureAdvice implements ResponseBodyAdvice<Object> {
@@ -52,36 +52,35 @@ class RatingDisclosureAdvice implements ResponseBodyAdvice<Object> {
           new Rated<>(RouteJob.class, RatedAnswers::job),
           new Rated<>(
               SavedRouteOpened.class,
-              (opened, shown) -> opened.withJob(RatedAnswers.job(opened.job(), shown))),
+              (opened, cut) -> opened.withJob(RatedAnswers.job(opened.job(), cut))),
           new Rated<>(
               SharedRouteOpened.class,
-              (opened, shown) -> opened.withJob(RatedAnswers.job(opened.job(), shown))),
+              (opened, cut) -> opened.withJob(RatedAnswers.job(opened.job(), cut))),
           new Rated<>(
               UnitRouteOpened.class,
-              (opened, shown) -> opened.withJob(RatedAnswers.job(opened.job(), shown))),
+              (opened, cut) -> opened.withJob(RatedAnswers.job(opened.job(), cut))),
           new Rated<>(
               MemberFlight.class,
-              (flight, shown) -> flight.withRoute(RatedAnswers.route(flight.route(), shown))),
+              (flight, cut) -> flight.withRoute(RatedAnswers.route(flight.route(), cut))),
           new Rated<>(
               FlightHistoryDetail.class,
-              (flight, shown) -> flight.withRoute(RatedAnswers.route(flight.route(), shown))),
+              (flight, cut) -> flight.withRoute(RatedAnswers.route(flight.route(), cut))),
           new Rated<>(
               MissionRouteDetail.class,
-              (route, shown) -> route.withPlan(RatedAnswers.route(route.plan(), shown))),
+              (route, cut) -> route.withPlan(RatedAnswers.route(route.plan(), cut))),
           new Rated<>(
               RouteChoicesResponse.class,
-              (choices, shown) ->
+              (choices, cut) ->
                   choices.withTerminals(
                       choices.terminals().stream()
                           .map(terminal ->
                               terminal
-                                  .withDanger(RatedAnswers.rating(terminal.danger(), shown))
-                                  .withBugs(RatedAnswers.rating(terminal.bugs(), shown)))
+                                  .withDanger(RatedAnswers.rating(terminal.danger(), cut))
+                                  .withBugs(RatedAnswers.rating(terminal.bugs(), cut)))
                           .toList())),
           new Rated<>(
               StopRatings.class,
-              (ratings, shown) ->
-                  ratings.withRatings(ratings.ratings().stream().filter(shown).toList())));
+              (ratings, cut) -> ratings.withRatings(RatedAnswers.list(ratings.ratings(), cut))));
 
   private final RatingDisclosure disclosure;
 

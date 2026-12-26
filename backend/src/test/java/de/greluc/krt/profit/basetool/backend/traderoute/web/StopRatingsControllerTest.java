@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -129,7 +130,7 @@ class StopRatingsControllerTest {
         .andExpect(status().isBadRequest());
     perform(post(PATH + "/reset"), object, other, "ADMIN")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.removed").value(1));
+        .andExpect(jsonPath("$.removed").value(nullValue()));
   }
 
   @Test

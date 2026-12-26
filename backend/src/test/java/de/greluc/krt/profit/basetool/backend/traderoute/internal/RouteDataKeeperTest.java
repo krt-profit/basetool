@@ -112,9 +112,7 @@ class RouteDataKeeperTest {
   void ratingsBelongToTheDataVersion() {
     final String unrated = keeper.current().version();
     RatingObject place = RatingObject.danger(new UUID(1, 1));
-    rated =
-        new RouteRatings(
-            Map.of(place, new RatingAggregate(place, BigDecimal.ONE, 3, 0, List.of())));
+    rated = new RouteRatings(Map.of(place, new RatingAggregate(place, BigDecimal.ONE, 3, 0, null)));
 
     assertThat(keeper.current().ratings()).isEqualTo(RouteRatings.NONE);
     keeper.onDataChanged();

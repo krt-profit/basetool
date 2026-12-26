@@ -1332,7 +1332,7 @@ test('a press on a route opens nothing once another route of the result shows', 
 });
 
 /** A combined rating of three members. */
-const rating = (object, value) => ({ object, value, members: 3, ageDays: 1, distribution: [] });
+const rating = (object, value) => ({ object, value, members: 3, ageDays: 1, distribution: null });
 
 /** A request that allows bugs up to a mean of 3. */
 const LIMITED = { ...REQUEST, offers: { maxBugs: 3 } };

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberStopRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingAggregates;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;
 import java.util.List;
@@ -46,8 +47,7 @@ class ChannelStopRatings implements MemberStopRatings {
   @Override
   public StopRatingAggregates aggregates() {
     return disclosure.of(
-        ratings.aggregates(),
-        (all, shown) -> all.withRatings(all.ratings().stream().filter(shown).toList()));
+        ratings.aggregates(), (all, cut) -> all.withRatings(RatedAnswers.list(all.ratings(), cut)));
   }
 
   @NotNull

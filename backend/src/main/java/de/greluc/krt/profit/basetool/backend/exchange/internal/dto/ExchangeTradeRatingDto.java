@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 import java.math.BigDecimal;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What members rated a place, a terminal or an offer, naming no member (REQ-TXCH-005). There is one
@@ -30,13 +31,14 @@ import org.jetbrains.annotations.NotNull;
  * @param value the mean with one decimal, or the reliability in whole percent
  * @param members how many members rated
  * @param ageDays the age of the newest rating in days
- * @param distribution how the ratings spread
+ * @param distribution how the ratings spread, or {@code null} while fewer members rated than it
+ *     takes to show that
  */
 public record ExchangeTradeRatingDto(
     @NotNull BigDecimal value,
     int members,
     int ageDays,
-    @NotNull List<ExchangeTradeRatingShareDto> distribution) {
+    @Nullable List<ExchangeTradeRatingShareDto> distribution) {
 
   /**
    * The share of one step of the scale.
