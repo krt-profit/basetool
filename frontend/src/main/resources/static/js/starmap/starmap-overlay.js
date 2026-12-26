@@ -24,6 +24,7 @@
 
 import { joinBadges, placeBadges } from '/js/starmap/starmap-badges.js';
 import { liesOnScreen } from '/js/starmap/starmap-frame.js';
+import { systemTexts } from '/js/starmap/starmap-labels.js';
 import { lineUp, placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
 import { markerBoxes } from '/js/starmap/starmap-rings.js';
 import { leadWays, placeWays } from '/js/starmap/starmap-ways.js';
@@ -198,6 +199,9 @@ export function placeOverlay(layers, level, { led, labels, marks, boxes }, state
     /** @type {ScreenBox[]} */
     const taken = [
         ...labels.map(({ box }) => box),
+        ...nodes
+            .filter(({ type }) => type === 'system')
+            .flatMap((node) => Object.values(systemTexts(node)).map(({ box }) => box)),
         ...boxes.map(({ box }) => box),
         ...markerBoxes(nodes, state).map(({ box }) => box),
     ];
