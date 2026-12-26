@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -31,6 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -55,6 +57,19 @@ class ShipTypeMergeServiceTest {
   @Autowired private ShipTypeRsiIdentityRepository rsiIdentities;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private List<ShipTypeReassignmentParticipant> participants;
+
+  @Test
+  void theHangarLocksItsShipsBeforeTheMissionUnitsAreWritten() {
+    assertThat(participants)
+        .extracting(participant -> AopUtils.getTargetClass(participant).getSimpleName())
+        .containsExactly(
+            "CatalogueShipTypeReferences",
+            "LoanerPairOverrideShipTypeReferences",
+            "LoanerTextShipTypeReferences",
+            "HangarShipTypeReferences",
+            "MissionShipTypeReferences");
+  }
 
   @Test
   void everyReferenceMovesAndTheMergedIdResolvesToTheSurvivor() {

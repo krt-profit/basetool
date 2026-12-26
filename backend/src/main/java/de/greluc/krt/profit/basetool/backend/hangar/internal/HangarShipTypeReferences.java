@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
  * moved onto the ship type that stays when two are merged (REQ-DATA-042, REQ-HANGAR-041).
  */
 @Component
+@Order(40)
 @RequiredArgsConstructor
 public class HangarShipTypeReferences
     implements ShipTypeReferenceParticipant, ShipTypeReassignmentParticipant {

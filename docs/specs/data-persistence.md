@@ -2125,7 +2125,8 @@ units, mission template units and the items the catalogue links to a vehicle. It
 managed rows, so every changed row keeps its optimistic lock, and audits it in its own area:
 `HANGAR_SHIP_CATALOGUE_REASSIGNED`, `MISSION_CATALOGUE_REASSIGNED`. The catalogue records the merge
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
-references. The open hangar and template views hear of the change through live sync.
+references. The open hangar and template views hear of the change through live sync. The participants
+run in the order of their `@Order`, so the ships are locked before the mission units that carry them.
 
 The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
 a text that maps to the merged type maps to the survivor instead, once even when it named both, and

@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
  * merged (REQ-DATA-042); the merge's own audit event counts them.
  */
 @Component
+@Order(10)
 @RequiredArgsConstructor
 public class CatalogueShipTypeReferences
     implements ShipTypeReferenceParticipant, ShipTypeReassignmentParticipant {
