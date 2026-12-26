@@ -122,6 +122,10 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `LOADOUT_STALE_AFTER_IMPORT` | `LOADOUT_STALE_AFTER_IMPORT` | V608 | `EVENT_RECIPIENT` (the member), actor **not** excluded; one per member and P4K import that made loadouts of theirs stale, with the number of ships `ships` and of loadouts `loadouts`; mutable | REQ-LOADOUT-022, REQ-LOADOUT-047 |
 | `SHARING_BAN_SET` | `SHARING_BAN_SET` | V615 | `EVENT_RECIPIENT` (the member), actor **not** excluded; when an admin bans the member from sharing by code; no parameters; **not** mutable | REQ-LOADOUT-042, REQ-LOADOUT-047 |
 | `SHARING_BAN_LIFTED` | `SHARING_BAN_LIFTED` | V615 | `EVENT_RECIPIENT` (the member), actor **not** excluded; when an admin lifts the ban; no parameters; **not** mutable | REQ-LOADOUT-042, REQ-LOADOUT-047 |
+| `LOADOUT_SHARE_REPORTED` | `LOADOUT_SHARE_REPORTED` | V618 | `ROLE` `ADMIN`, actor **not** excluded; the first open report on a shared loadout, with the ship type name `shipType`; mutable | REQ-LOADOUT-041, REQ-LOADOUT-047 |
+| `LOADOUT_SHARE_ENDED_BY_ADMIN` | `LOADOUT_SHARE_ENDED_BY_ADMIN` | V618 | `EVENT_RECIPIENT` (the loadout's owner), actor **not** excluded; when an admin ends the share, with the ship type name `shipType`; **not** mutable | REQ-LOADOUT-041, REQ-LOADOUT-047 |
+| `LOADOUT_DELETED_BY_ADMIN` | `LOADOUT_DELETED_BY_ADMIN` | V621 | `EVENT_RECIPIENT` (the loadout's owner), actor **not** excluded; when an admin deletes a loadout, with the ship type name `shipType`; **not** mutable | REQ-LOADOUT-036, REQ-LOADOUT-047 |
+| `LOADOUT_VALUE_DISPUTED` | `LOADOUT_VALUE_DISPUTED` | V620 | `ROLE` `ADMIN`, actor **not** excluded; when three members reported the same value of the calculator, with the ship type name `shipType`; mutable | REQ-LCALC-011, REQ-LOADOUT-047 |
 | `HANGAR_LOADOUTS_LOST` | `HANGAR_LOADOUTS_LOST` | V612 | `EVENT_RECIPIENT` (the member), actor **not** excluded; one per member and change that took loadouts along with ships the member did not remove, with the ship type names `ships`, the number of loadouts `loadouts` and the coded `markCode` (`ONE` or `SEVERAL`); mutable | REQ-LOADOUT-055, REQ-LOADOUT-047 |
 | `LOANER_MATRIX_REVISION_WAITING` | `LOANER_MATRIX_REVISION_WAITING` | V471 | `ROLE` `ADMIN` (the actor excluded); when a loaner matrix revision starts waiting, with the stamp `revision`, the count `open` and the coded `reasonCode` `OPEN_TEXTS` / `ROW_THRESHOLD`; supersedes the earlier waiting notice; mutable | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
 | `LOANER_MATRIX_REVISION_APPLIED` | none (no rule) | — | supersedes `LOANER_MATRIX_REVISION_WAITING` | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
@@ -1268,9 +1272,9 @@ member's own decision; it changes nothing for anybody else and nothing about wha
   `ACCOUNT_DELETION_REQUEST_DECLINED` (legal deadlines, REQ-SEC-061) and
   `EXCHANGE_INSTALLATION_CONNECTED` (the phishing signal, REQ-XCH-032). Such a type is never
   filtered, whatever rows exist, and muting it is refused. The method is an exhaustive switch, so a
-  new type fails the build until its mutability is decided. `SHARING_BAN_SET` and
-  `SHARING_BAN_LIFTED` are not mutable either; neither will be the specified notices on an admin's
-  deletion of a loadout and end of a share (REQ-LOADOUT-047; not implemented).
+  new type fails the build until its mutability is decided. `SHARING_BAN_SET`, `SHARING_BAN_LIFTED`,
+  `LOADOUT_SHARE_ENDED_BY_ADMIN` and `LOADOUT_DELETED_BY_ADMIN` are not mutable either
+  (REQ-LOADOUT-047).
 - **API.** `GET /api/v1/notifications/preferences` lists every type with `mutable` and `muted`;
   `PUT /api/v1/notifications/preferences/{type}` with `{muted}` stores the choice. Both are
   `isAuthenticated()` and keyed on the caller; the write is idempotent and carries no version (a
@@ -1504,7 +1508,9 @@ it is about when the viewer can open it. `NotificationViewDto.href` is set by
 | `LOANER_MATRIX_REVISION_WAITING` | admins: `/admin/loaner-matrix` |
 | `INVENTORY_TRANSFERRED_TO_USER`, `INVENTORY_TRANSFERRED_FROM_USER`, `INVENTORY_BOOKED_OUT_BY_OTHER`, `INVENTORY_POOL_CHANGED_BY_OTHER` | `/inventory?storage=my` (the notice names a source row, not the recipient's) |
 | `INVENTORY_STOCK_LEVEL_LOW` | `/inventory/stock-levels` |
-| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE`, `HANGAR_POSSIBLE_FORMER_LOANERS`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, `LOADOUT_STALE_AFTER_IMPORT`, `HANGAR_LOADOUTS_LOST`, `SHARING_BAN_SET`, `SHARING_BAN_LIFTED` | `/hangar` |
+| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE`, `HANGAR_POSSIBLE_FORMER_LOANERS`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, `LOADOUT_STALE_AFTER_IMPORT`, `HANGAR_LOADOUTS_LOST`, `SHARING_BAN_SET`, `SHARING_BAN_LIFTED`, `LOADOUT_SHARE_ENDED_BY_ADMIN`, `LOADOUT_DELETED_BY_ADMIN` | `/hangar` |
+| `LOADOUT_SHARE_REPORTED` | admins: `/admin/loadout-reports` |
+| `LOADOUT_VALUE_DISPUTED` | admins: `/admin/loadout-reports?tab=values` |
 | `BLUEPRINT_CHANGED_BY_ADMIN`, `BLUEPRINT_PURGED_BY_ADMIN` | `/personal-inventory/blueprints` |
 | `ACCOUNT_DELETION_REQUEST_DECLINED` | `/profile#profile-deletion-host` |
 | `ACCOUNT_DELETION_REQUESTED` | admins: `/admin/deletion-requests?focus={member id}` |
