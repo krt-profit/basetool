@@ -104,7 +104,8 @@ record FleetShip(
   }
 
   /**
-   * Restates what a plan counts with for this ship: the drive out of a loadout is the ship's own.
+   * Restates what a plan counts with for this ship: the hold is the ship's own, and so is a drive
+   * out of its loadout. A chosen drive stays, and so does the type's where the own one is unknown.
    *
    * @param planned the ship as the plan was computed
    * @param computed its entry, which this ship {@link #isIn}
@@ -112,9 +113,13 @@ record FleetShip(
    */
   @NotNull
   RouteJobShip restated(@NotNull RouteJobShip planned, @NotNull RouteShipEntry computed) {
-    return computed.quantumDriveId() != null || values == null || values.drive() == null
-        ? planned
-        : planned.withDrive(values.drive());
+    if (values == null) {
+      return planned;
+    }
+    return planned.withValues(
+        computed.quantumDriveId() != null || values.drive() == null
+            ? values.withDrive(planned.values().drive())
+            : values);
   }
 
   /**

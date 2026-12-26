@@ -2473,11 +2473,11 @@ Recorded in
   drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
   no room reads "kein Frachtraum". A plan without a fleet has no owner to ask, so it tells every reader
   only that much.
-- **A stored plan speaks of the ships it is stored for.** What it says of a unit's loadout is what the
-  ship the unit has at that moment brings, also when the route was computed while the unit had another
-  ship that holds and flies the same; for a ship that does not, the plan is refused. Where a drive was chosen, no stored plan and no stored copy keeps
-  anything of the drive the ship brought. Without a fleet that drive is unknown once the choice is taken
-  back.
+- **A stored plan speaks of the ships it is stored for.** What it says of a unit's hold and loadout is
+  what the ship the unit has at that moment brings, also when the route was computed while the unit had
+  another ship that holds and flies the same; for a ship that does not, the plan is refused. Where a
+  drive was chosen, no stored plan and no stored copy keeps anything of the drive the ship brought.
+  Without a fleet that drive is unknown once the choice is taken back.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name

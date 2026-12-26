@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
@@ -40,6 +41,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** What a mission stores of a computed route (REQ-TRADE-099, REQ-TRADE-104). */
 class FleetPlanTest {
@@ -75,6 +78,23 @@ class FleetPlanTest {
     assertThat(plan.content().getRequest().ships())
         .containsExactly(entry.withValues(today.values()));
     assertThat(plan.content().getShips()).containsExactly(planned(today.values().drive()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void theHoldIsMarkedAsEstimatedAsTheShipOfTodayHasIt(boolean isChosen) {
+    UUID item = isChosen ? UUID.randomUUID() : null;
+    RouteShipDrive own = drive(TestDrives.TS_2, false);
+    RouteShipDrive flown = isChosen ? CHOSEN : own;
+    RouteShipValues guessed = new RouteShipValues(74, List.of(1, 8), true, own);
+
+    RouteContent known = plan(ship(guessed).entry(null, 0, item), flown, ship(own)).content();
+    assertThat(known.getShips().getFirst().values()).isEqualTo(hold(flown));
+    assertThat(known.getRequest().ships().getFirst().values().scuEstimated()).isFalse();
+
+    RouteContent estimated = plan(ship(own).entry(null, 0, item), flown, ship(guessed)).content();
+    assertThat(estimated.getShips().getFirst().values()).isEqualTo(guessed.withDrive(flown));
+    assertThat(estimated.getRequest().ships().getFirst().values().scuEstimated()).isTrue();
   }
 
   @Test
