@@ -210,13 +210,16 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the entry in the flight history, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/finish")
   @NotNull
   public ResponseEntity<Object> finish(
-      @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightWriteRequest request) {
-    return answer("Finishing the flight", () -> flights.finish(flightId, request));
+      @PathVariable @NotNull UUID flightId,
+      @RequestBody @NotNull FlightWriteRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer("Finishing the flight", () -> flights.finish(flightId, request, device));
   }
 
   /**
@@ -224,13 +227,16 @@ public class FlightProxyController {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return the entry in the flight history, or the backend's refusal
    */
   @PostMapping("/flight/{flightId}/abandon")
   @NotNull
   public ResponseEntity<Object> abandon(
-      @PathVariable @NotNull UUID flightId, @RequestBody @NotNull FlightWriteRequest request) {
-    return answer("Abandoning the flight", () -> flights.abandon(flightId, request));
+      @PathVariable @NotNull UUID flightId,
+      @RequestBody @NotNull FlightWriteRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return answer("Abandoning the flight", () -> flights.abandon(flightId, request, device));
   }
 
   /**

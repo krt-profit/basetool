@@ -371,9 +371,9 @@ class RouteProxyControllerTest {
     server.enqueue(json(200, "{\"historyEntryId\":\"" + OTHER + "\"}"));
     server.enqueue(json(200, "{\"historyEntryId\":\"" + OTHER + "\"}"));
 
-    assertThat(flights.finish(ID, seen).getBody()).isEqualTo(new FlightEnded(OTHER));
+    assertThat(flights.finish(ID, seen, null).getBody()).isEqualTo(new FlightEnded(OTHER));
     assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/finish");
-    assertThat(flights.abandon(ID, seen).getBody()).isEqualTo(new FlightEnded(OTHER));
+    assertThat(flights.abandon(ID, seen, null).getBody()).isEqualTo(new FlightEnded(OTHER));
     assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/abandon");
   }
 

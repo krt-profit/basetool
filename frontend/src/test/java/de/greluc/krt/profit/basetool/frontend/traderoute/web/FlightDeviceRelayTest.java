@@ -83,6 +83,8 @@ class FlightDeviceRelayTest {
     "POST, {flight}/undo, DESKTOP",
     "POST, {flight}/redo, PHONE",
     "POST, {flight}/ships, DESKTOP",
+    "POST, {flight}/finish, PHONE",
+    "POST, {flight}/abandon, DESKTOP",
     "POST, /jobs/replan, PHONE",
     "POST, /jobs/optimise, DESKTOP"
   })

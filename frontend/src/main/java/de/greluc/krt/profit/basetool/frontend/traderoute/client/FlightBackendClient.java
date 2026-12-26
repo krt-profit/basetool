@@ -191,10 +191,12 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return its entry in the flight history
    */
-  public FlightEnded finish(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
-    return backendApiClient.post(FLIGHT + "/finish", request, FlightEnded.class, flightId);
+  public FlightEnded finish(
+      @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
+    return end(FLIGHT + "/finish", flightId, request, device);
   }
 
   /**
@@ -202,10 +204,12 @@ public class FlightBackendClient {
    *
    * @param flightId the flight
    * @param request the route counter the page last saw
+   * @param device the kind of device it comes from, or {@code null}
    * @return its entry in the flight history
    */
-  public FlightEnded abandon(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
-    return backendApiClient.post(FLIGHT + "/abandon", request, FlightEnded.class, flightId);
+  public FlightEnded abandon(
+      @NotNull UUID flightId, @NotNull FlightWriteRequest request, @Nullable FlightDevice device) {
+    return end(FLIGHT + "/abandon", flightId, request, device);
   }
 
   /**
@@ -269,6 +273,18 @@ public class FlightBackendClient {
         uri,
         client -> body(client.post().uri(uri, path), request, device),
         response -> response.bodyToMono(MemberFlight.class));
+  }
+
+  private FlightEnded end(
+      @NotNull String uri,
+      @NotNull UUID flightId,
+      @NotNull FlightWriteRequest request,
+      @Nullable FlightDevice device) {
+    return backendApiClient.execute(
+        HttpMethod.POST,
+        uri,
+        client -> body(client.post().uri(uri, flightId), request, device),
+        response -> response.bodyToMono(FlightEnded.class));
   }
 
   private MemberFlight put(
