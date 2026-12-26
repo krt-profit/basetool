@@ -1346,7 +1346,8 @@ Basetool does. They change in the pull request that first stores the data, and t
   scopes.
 - **Legal basis:** Art. 6(1)(b) GDPR for a member's own loadouts, notes and shares; Art. 6(1)(f) for the
   view of others, the reports and the ban, with a short balancing of interests.
-- **How long:** with the ship or the account; closed reports 90 days.
+- **How long:** with the ship or the account; closed reports 90 days. An issued share code stays for good
+  without a member or a target, so that none is issued twice.
 
 The threshold assessment is due before the processing starts and is recorded in
 [`dpia-threshold-assessment.md`](../privacy/dpia-threshold-assessment.md).
