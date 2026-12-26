@@ -351,7 +351,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Walks the child datasets of a family object; a {@code rows} array is the family's own rows, and
-   * an object child a part reads whole is one row under {@code family.child}.
+   * a child a part reads whole is one row under {@code family.child}, whatever form it has.
    *
    * @param parser the parser on the family's {@code START_OBJECT}
    * @param family the family's field name, e.g. {@code definitions}
@@ -369,12 +369,10 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       String child = parser.currentName();
       String path = ROWS.equals(child) ? family : family + PATH_SEPARATOR + child;
       JsonToken token = parser.nextToken();
-      if (token == JsonToken.START_ARRAY) {
-        head.lists(path, rows(parser, path, visitor, budget));
-      } else if (token == JsonToken.START_OBJECT
-          && P4kReducedParts.isValue(path)
-          && visitor.reads(path)) {
+      if (token != JsonToken.VALUE_NULL && P4kReducedParts.isValue(path) && visitor.reads(path)) {
         value(parser, path, visitor, budget);
+      } else if (token == JsonToken.START_ARRAY) {
+        head.lists(path, rows(parser, path, visitor, budget));
       } else if (token == JsonToken.START_OBJECT) {
         head.lists(path, dataset(parser, path, visitor, budget));
       } else {
@@ -451,12 +449,12 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /**
-   * Hands an object the visitor reads as a whole to it as one row, counting a held one against the
+   * Hands a value the visitor reads as a whole to it as one row, counting a held one against the
    * budget.
    *
-   * @param parser the parser on the object's {@code START_OBJECT}
-   * @param path the object's path
-   * @param visitor reads the object
+   * @param parser the parser on the value's first token
+   * @param path the value's path
+   * @param visitor reads the value
    * @param budget the budget of the held datasets, or {@code null}
    */
   private static void value(

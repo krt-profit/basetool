@@ -62,6 +62,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRegistration;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -1241,6 +1242,20 @@ class P4kReducedCatalogueReaderTest {
       }
     }
     throw new IllegalStateException("No contract of the fixture grants reputation");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"5", "[5]", "\"KRT\""})
+  void aPledgeStampThatIsNoObject_isCounted_andStatesNoDataset(@NotNull String stamp) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    pledgeDataset(root).set("snapshot", MAPPER.readTree(stamp));
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges().isPresent()).isFalse();
+    assertThat(catalogue.head().unreadKeys())
+        .extracting(P4kUnreadKey::dataset)
+        .contains("shipStorePledges.snapshot");
   }
 
   /**

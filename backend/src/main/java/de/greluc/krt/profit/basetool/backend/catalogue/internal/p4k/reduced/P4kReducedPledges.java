@@ -81,17 +81,20 @@ final class P4kReducedPledges {
                       P4kShipStorePledge.STORE_NAME,
                       P4kShipStorePledge.MANUFACTURER_CODE,
                       P4kShipStorePledge.PRODUCTION_STATUS)));
-      case SNAPSHOT ->
-          snapshot =
-              new P4kPledgeSnapshot(
-                  P4kReducedCells.text(row.get("source")),
-                  P4kReducedCells.text(row.get("sourceRevision")),
-                  P4kReducedCells.text(row.get("captureDate")),
-                  P4kReducedCells.text(row.get("reviewedDate")),
-                  P4kReducedCells.integer(row.get("revision")),
-                  P4kReducedCells.text(row.get("scope")));
+      case SNAPSHOT -> snapshot = P4kReducedCells.isNoObject(row) ? null : stamp(row);
       default -> throw new IllegalArgumentException("Not a pledge dataset: " + path);
     }
+  }
+
+  @NotNull
+  private static P4kPledgeSnapshot stamp(@NotNull JsonNode row) {
+    return new P4kPledgeSnapshot(
+        P4kReducedCells.text(row.get("source")),
+        P4kReducedCells.text(row.get("sourceRevision")),
+        P4kReducedCells.text(row.get("captureDate")),
+        P4kReducedCells.text(row.get("reviewedDate")),
+        P4kReducedCells.integer(row.get("revision")),
+        P4kReducedCells.text(row.get("scope")));
   }
 
   /**

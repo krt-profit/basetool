@@ -221,6 +221,31 @@ class P4kReducedRowKeysTest {
             new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "fieldOrigins", 1));
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "definitions.manufacturers,className",
+    "items,className",
+    "ships,className",
+    "definitions.commodities,className",
+    "definitions.resourceGroups,className",
+    "definitions.starmapObjects,className",
+    "definitions.starmapObjects,recordPath",
+    "definitions.blueprints,className",
+    "definitions.blueprintCategories,className",
+    "configurations.cargoLoadingGlobals,className"
+  })
+  void aStoredNameOfAnotherForm_isCounted_butNotOneTheRowLacks(
+      @NotNull String path, @NotNull String field) {
+    keys.accept(path, row().put("guid", GUID).put("recordIndex", 1));
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
+
+    keys.accept(path, row().put("guid", GUID).put("recordIndex", 1).put(field, 5));
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .extracting(P4kUnreadKey::dataset, P4kUnreadKey::field, P4kUnreadKey::rows)
+        .containsExactly(tuple(path, field, 1));
+  }
+
   @Test
   void aRowThatIsNoObject_lacksEvenTheKeysARowMayLeaveOut() {
     keys.accept(P4kReducedListings.STORE_SLUGS, MAPPER.readTree("5"));

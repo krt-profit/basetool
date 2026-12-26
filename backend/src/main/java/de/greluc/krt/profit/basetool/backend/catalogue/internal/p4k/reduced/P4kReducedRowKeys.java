@@ -207,11 +207,18 @@ final class P4kReducedRowKeys {
   private static Map<String, Keys> watched() {
     Key guid = Key.guid(GUID);
     Key className = Key.text(CLASS_NAME);
+    Key shownName = optional(className);
     Key owner = Key.guid(OWNER_GUID);
     Map<String, Keys> byPath = new HashMap<>();
     List.of(
-            Keys.of(P4kKind.MANUFACTURER, Set.of(P4kReducedListings.MANUFACTURERS), guid),
-            Keys.of(P4kKind.ITEM, Set.of(P4kReducedItems.ITEMS), guid, Key.whole(RECORD_INDEX)),
+            Keys.of(
+                P4kKind.MANUFACTURER, Set.of(P4kReducedListings.MANUFACTURERS), guid, shownName),
+            Keys.of(
+                P4kKind.ITEM,
+                Set.of(P4kReducedItems.ITEMS),
+                guid,
+                Key.whole(RECORD_INDEX),
+                shownName),
             Keys.of(P4kKind.ITEM, Set.of(P4kReducedItems.DEFINITIONS), guid),
             Keys.of(P4kKind.ITEM, P4kReducedItemStats.OWNED, owner),
             Keys.of(P4kKind.ITEM, P4kReducedLoadoutValues.PATHS, owner),
@@ -237,13 +244,13 @@ final class P4kReducedRowKeys {
                 Set.of(P4kReducedCargoGrids.FACILITIES),
                 owner,
                 Key.whole(COMPONENT_ORDINAL)),
-            Keys.of(P4kKind.SHIP, Set.of(P4kReducedShips.SHIPS), guid),
+            Keys.of(P4kKind.SHIP, Set.of(P4kReducedShips.SHIPS), guid, shownName),
             Keys.of(
                 P4kKind.SHIP,
                 Set.of(P4kReducedShips.BASE_FACTS, P4kReducedCargoGrids.MOUNTS),
                 Key.guid("shipGuid")),
             Keys.of(P4kKind.SHIP, Set.of(P4kReducedPowerPools.NETWORKS), owner),
-            Keys.of(P4kKind.COMMODITY, Set.of(P4kReducedResources.COMMODITIES), guid),
+            Keys.of(P4kKind.COMMODITY, Set.of(P4kReducedResources.COMMODITIES), guid, shownName),
             Keys.of(
                 P4kKind.COMMODITY,
                 Set.of(P4kReducedResources.PRESENTATION),
@@ -251,13 +258,17 @@ final class P4kReducedRowKeys {
             Keys.of(
                 P4kKind.RESOURCE_GROUP,
                 Set.of(P4kReducedResources.GROUPS, P4kReducedResources.PARENTS),
-                guid),
+                guid,
+                shownName),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
-                Set.of(
-                    P4kReducedStarmap.OBJECTS,
-                    P4kReducedStarmap.TYPES,
-                    P4kReducedStarmapAmenities.AMENITIES),
+                Set.of(P4kReducedStarmap.OBJECTS),
+                guid,
+                shownName,
+                optional(Key.text("recordPath"))),
+            Keys.of(
+                P4kKind.STARMAP_OBJECT,
+                Set.of(P4kReducedStarmap.TYPES, P4kReducedStarmapAmenities.AMENITIES),
                 guid),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,
@@ -282,15 +293,20 @@ final class P4kReducedRowKeys {
                 P4kKind.BLUEPRINT,
                 Set.of(P4kReducedBlueprints.BLUEPRINTS),
                 guid,
-                Key.whole(RECORD_INDEX)),
+                Key.whole(RECORD_INDEX),
+                shownName),
             Keys.of(
                 P4kKind.BLUEPRINT,
                 Set.of(P4kReducedBlueprints.TIERS, P4kReducedBlueprints.PRESENTATION),
                 new Key("blueprint.recordIndex", P4kReducedBlueprints::blueprintIndex)),
             Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.PROPERTIES), guid, className),
             Keys.of(P4kKind.BLUEPRINT, Set.of(P4kReducedBlueprints.PROCESSES), guid),
-            Keys.of(P4kKind.BLUEPRINT_CATEGORY, Set.of(P4kReducedBlueprints.CATEGORIES), guid),
-            Keys.of(P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, guid),
+            Keys.of(
+                P4kKind.BLUEPRINT_CATEGORY,
+                Set.of(P4kReducedBlueprints.CATEGORIES),
+                guid,
+                shownName),
+            Keys.of(P4kKind.CARGO_LOADING_RULE, P4kReducedCargoLoading.PATHS, guid, shownName),
             Keys.of(
                 P4kKind.BLUEPRINT_POOL, Set.of(P4kReducedBlueprintPools.POOLS), guid, className),
             Keys.of(
