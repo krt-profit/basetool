@@ -3397,6 +3397,9 @@ and mission routes:
 - Planning counts as a job start of the member (REQ-TRADE-042) and has 5 seconds. Neither the stored
   route nor the flight is locked meanwhile; when one of them changed, the write is refused with
   `409` and stores nothing.
+- The result of an edit job in flight holds what was really bought. It is only shown: storing,
+  sharing or flying it and naming it as the base of another job are refused with
+  `409 TRADE_ROUTE_BASE_NOT_USABLE`.
 
 **Acceptance**
 
@@ -3406,6 +3409,8 @@ and mission routes:
   *`FlightWriteBackTest`, `MissionFlightsTest`.*
 - [ ] Stops without any cargo, or a stop that is gone, replace no stored route and leave the flight;
   the same write works once the data allows it.
+  *`FlightWriteBackTest`.*
+- [ ] The result of an edit job in flight can be neither stored nor flown nor edited as a job.
   *`FlightWriteBackTest`.*
 - [ ] A flight or a stored route that changes while the plan is made refuses the write.
   *`FlightWriteBackTest`, `MissionFlightsTest`.*

@@ -115,4 +115,7 @@ while the job runs, the job ends with status `FLIGHT_CHANGED` and applies nothin
 and start the edit again. The candidates and alternatives of a stop can be asked for on the same
 base; they change nothing.
 
+The result of such a job is only shown. It can be neither saved nor flown nor the `jobId` of another
+base (`409 TRADE_ROUTE_BASE_NOT_USABLE`): the next edit names the flight again.
+
 A change shows on the member's open web pages at once.

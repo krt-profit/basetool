@@ -153,7 +153,8 @@ final class EditDesk {
             0,
             0,
             answered,
-            task.holdings());
+            task.holdings(),
+            task.target() != null);
     readable.put(job.id(), job);
     return job;
   }

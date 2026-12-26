@@ -398,7 +398,8 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
   what changes; the stop sequence with pins, the marks, a replaced request and taken alternative
   paths it leaves out come from the base. A client never sends a cargo plan.
 - **Result.** A step's result is one route with index 0 and its last full cargo plan; it can be a
-  base in turn. Candidate and alternative results are lists, neither a base nor saveable.
+  base in turn. Candidate and alternative results are lists, neither a base nor saveable, and so is
+  the result of an edit in flight, which holds what was really bought (REQ-TRADE-148).
 - **Without a base.** Re-plan cargo runs from a full request and a stop sequence, with no diff and
   no kept plan; after `404 TRADE_ROUTE_JOB_EXPIRED` a client re-plans so. The **build start** is a
   candidates step without a base, from a full request with a start terminal and a one-stop sequence;
@@ -615,7 +616,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_EDIT_LIMIT_REACHED` | 429 | two edit steps of the member wait or run already, web and exchange together |
 | `TRADE_ROUTE_SAVED_LIMIT_REACHED` | 409 | the member keeps 50 saved routes already |
 | `TRADE_ROUTE_JOB_EXPIRED` | 404 | a job or base job unknown, expired or of another member or channel |
-| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | a list result named as base or saved, or a flight base whose counter moved |
+| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | a list result or the result of an edit in flight named as base or saved, or a flight base whose counter moved |
 | `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | an id that names no terminal, system, commodity, category, ship type, drive or hangar ship |
 | `TRADE_ROUTE_SHIP_NOT_OFFERED` | 400 | a chosen catalogue type left the pickers |
 | `TRADE_ROUTE_SHIP_NO_SPACESHIP` | 400 | the vehicle is no spaceship |

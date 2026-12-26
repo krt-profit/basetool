@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLot;
@@ -47,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -144,6 +146,30 @@ class FlightWriteBackTest {
                   route))
           .doesNotContain(hangarShip.toString(), String.valueOf(CAPITAL), "97.25");
     }
+  }
+
+  @Test
+  void theResultOfAnEditInFlightIsStoredNowhereAndIsNoBase() {
+    UUID route = stored();
+    RouteJob edited = world.edited(deviating, world.market.a, world.market.b, world.market.c);
+    assertThat(Objects.requireNonNull(edited.result()).routes().getFirst().lots())
+        .anySatisfy(lot -> assertThat(lot.purchasePrice()).isEqualByComparingTo("97.25"));
+    RouteBase result = new RouteBase(edited.id(), 0);
+    MemberFlight flight = changes.show(world.member());
+
+    notUsable(
+        () -> saved.save(world.owner, new SavedRouteCreateRequest(result, "Flown", null, null)));
+    notUsable(() ->
+        saved.replaceContent(world.owner, route, new SavedRouteContentRequest(result, 0L, null)));
+    notUsable(() ->
+        signedIn(() ->
+            units.add(
+                world.owner, new UnitRouteCreateRequest(unit, result, null, "Flown", null, null))));
+    notUsable(() -> world.cut(edited, world.market.a, world.market.c));
+    notUsable(() -> world.flying(edited));
+
+    assertThat(saved.content(world.member(), route).summary().contentVersion()).isZero();
+    assertThat(changes.show(world.member())).isEqualTo(flight);
   }
 
   @Test
@@ -320,11 +346,17 @@ class FlightWriteBackTest {
   }
 
   private static void notPlannable(@NotNull ThrowingCallable call) {
+    refused(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_NOT_PLANNABLE, call);
+  }
+
+  private static void notUsable(@NotNull ThrowingCallable call) {
+    refused(TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, call);
+  }
+
+  private static void refused(@NotNull TradeRouteProblemCode code, @NotNull ThrowingCallable call) {
     assertThatThrownBy(call)
         .isInstanceOfSatisfying(
             TradeRouteProblemException.class,
-            problem ->
-                assertThat(problem.getProblemCode())
-                    .isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_NOT_PLANNABLE));
+            problem -> assertThat(problem.getProblemCode()).isEqualTo(code));
   }
 }
