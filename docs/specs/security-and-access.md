@@ -4973,20 +4973,20 @@ The TTL is therefore configuration — `app.security.authorities-cache.ttl`, rea
 
 It is **bounded at both ends, and the context refuses to start outside them**. Zero or negative
 would disable the cache and silently restore the storm. Above `PT15M` widens something else: the TTL
-is also **the window in which a revoked role, a withdrawn permission, a reversed approval or a
-removed org-unit membership stays effective within one Keycloak session**. A fresh login always
-misses, because it opens a new session, so re-authentication picks up new authorities at once. A
-role assigned or withdrawn in the Basetool evicts every entry of the member once it commits, so it
-bites on the member's next request (REQ-SEC-088). A refreshed token whose **claims** changed — a
+is also **the window in which a removed membership, a changed seat or membership flag, a deactivated
+unit, a moved parent unit or a changed permission set of a role stays without effect within one
+Keycloak session**. A fresh login always misses, because it opens a new session, so
+re-authentication picks up new authorities at once. A role assigned or withdrawn in the Basetool, a
+deletion and a departure do not wait for it: each evicts every entry of the member at its commit, so
+it bites on the member's next request (REQ-SEC-088). A refreshed token whose **claims** changed — a
 renamed account, a new e-mail address — also misses: every claim except `iat`, `exp`, `nbf` and
-`jti` is hashed into the key. An approval does not wait for the TTL either: the pending-approval verdict
-(`ROLE_PENDING_APPROVAL`) is **never cached**, so the first request after an admin approves a
-registration assembles the member's real authorities — a member who was signed in while pending
-reaches the consent page and the dashboard at once, within the same Keycloak session. What the TTL
-alone bounds is the remaining change the token cannot carry: a local role's permissions, an org-unit
-membership flag, a withdrawn approval. At the default `PT5M` that window equals
-the five-minute access-token lifespan that bounded it before; raising the TTL now really widens it,
-which is what the `PT15M` ceiling is for.
+`jti` is hashed into the key. An approval does not wait for the TTL either: the pending-approval
+verdict (`ROLE_PENDING_APPROVAL`) is **never cached**, so the first request after an admin approves
+a registration assembles the member's real authorities — a member who was signed in while pending
+reaches the consent page and the dashboard at once, within the same Keycloak session. An approval
+once given is not withdrawn: only a pending registration is decided and only a rejected one
+reopened. At the default `PT5M` the TTL's window equals the five-minute access-token lifespan that
+bounded it before; raising the TTL now really widens it, which is what the `PT15M` ceiling is for.
 
 The cache publishes its hits, misses, evictions and size as `cache_gets_total{cache="jwt-authorities"}`
 and siblings, so the Spring-apps dashboard's cache panels and the `CacheHitRatioLow` /
@@ -7127,8 +7127,10 @@ condition of the admin OTP (REQ-SEC-082); the Basetool never reads it.
   publishes `UserRolesChangedEvent`, which evicts every cached authority set of the member, so the
   backend applies it on the member's next request. A role change, a deletion and a departure evict
   as the first step of their commit (`kernel.FirstAtCommit`), before anything is announced and before
-  any call to Keycloak that follows; a rolled-back change evicts nothing. An assembly that overlapped a role change does
-  not cache its result, so it cannot put the old roles back for the cache's TTL. The frontend maps no role from the OIDC token;
+  any call to Keycloak that follows; a rolled-back change evicts nothing. An assembly that overlapped one of the three does
+  not cache its result, so it can neither put the old roles back for the cache's TTL nor show them to
+  another request for a moment (`MemberAuthoritiesCache`). Other changes of a member's rights follow
+  within the TTL (REQ-SEC-056). The frontend maps no role from the OIDC token;
   `BackendRoleSyncFilter` takes the roles from `/api/v1/users/me` on the first request of a
   session and every 60 seconds after (ADR-0122).
 - **Never written by login or sync.** The login (`UserReconciliationService#syncUser(Jwt)`) and the
@@ -7219,8 +7221,9 @@ says how the realm role `Admin` is kept in step with the Basetool's `Admin`.
   enabled again restores access on the next request (`UserReconciliationServiceTest`,
   `CustomJwtGrantedAuthoritiesConverterTest`, `FirstLoginAuthoritiesIntegrationTest`).
 - [x] A role assigned in the Basetool applies on the member's next request of the same session.
-- [x] A withdrawn right is gone from the commit on, at an announcement and during a slow call to
-  Keycloak alike (`RightsAtTheCommitTest`).
+- [x] A withdrawn role, a deletion and a departure take effect at the commit, at an announcement and
+  during a slow call to Keycloak alike (`RightsAtTheCommitTest`), and an assembly under way leaves
+  nothing old to read (`MemberAuthoritiesCacheTest`).
 - [x] Approving a registration grants KRT Member.
 - [x] An account merge moves the source's roles onto the target and bumps both role-set counters
   (`UserAccountMergeEndStateTest`).

@@ -1,3 +1,3 @@
 ### Security
 
-- **Rollen und Konten:** Entzogene Rechte gelten ab dem Speichern nicht mehr, auch wenn der Anmeldedienst gerade langsam antwortet.
+- **Rollen und Konten:** Ein Rollenentzug, eine Kontolöschung und eine Kontosperre gelten sofort, sobald sie im Basetool gespeichert sind, auch wenn der Anmeldedienst gerade langsam antwortet.
