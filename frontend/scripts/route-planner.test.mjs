@@ -749,6 +749,7 @@ test('the code of a share never shows in the dialog of another one', async () =>
     });
     await page.press('[data-route-action="share"]');
     await submit(page, 'route-share-form');
+    assert.match(page.dialogNotice('route-share-modal'), /^share\.running/);
     page.dismiss('route-share-modal');
     await page.press('[data-route-action="share"]');
     await send.arrive({ body: { id: 's', code: 'ABC' } });

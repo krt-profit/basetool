@@ -102,9 +102,9 @@ function changeOf({ method, url, payload }) {
  * @param {string | undefined} failed the text for one without a reason
  * @returns {boolean} false when the server names no time, which leaves it to the transport to say why
  */
-function tellWait({ message, retryAfter }, failed) {
-    if (retryAfter === null) return false;
-    showFrontendErrorToast(withWait(message ?? failed ?? routeText('status.failed'), retryAfter));
+function tellWait(refusal, failed) {
+    if (refusal.retryAfter === null) return false;
+    showFrontendErrorToast(withWait(refusal, failed ?? routeText('status.failed')));
     return true;
 }
 

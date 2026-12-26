@@ -480,7 +480,7 @@ export function openShareDialog(origin, title, content) {
                 url: `${ROUTES}/shared`,
                 payload: { ...origin, ...label },
                 sent: { ...label, note: null, content: await content },
-                texts: { unknown: 'lost', failed: 'share.failed' },
+                texts: { running: 'share.running', unknown: 'lost', failed: 'share.failed' },
                 staysOpen: true,
                 submitter,
                 onStored: show,

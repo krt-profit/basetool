@@ -2685,6 +2685,9 @@ in both message bundles. Phone means up to 768 px.
 - A `404` or `409` is a refusal and is told as one. It is read after only when an earlier request for
   the same change got no answer, and only for a stale version or a missing object, because then the
   earlier request may have done the work.
+- A refusal with `Retry-After` says once when to try again, on every page of the route tool, the
+  settings page included: in seconds, from two minutes on in minutes. The time stands in place of the
+  server's "shortly" or "later".
 - A 404 TRADE_ROUTES_DISABLED tells nothing about a route or a computation: the page does not call
   either gone. It goes on asking for a running computation however long the tool is off, with pauses
   that grow from 2 to 30 seconds, and says that the tool is switched off: in the status line, in the

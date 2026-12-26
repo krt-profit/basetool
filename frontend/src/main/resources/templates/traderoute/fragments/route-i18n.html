@@ -1,7 +1,17 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
+<th:block th:fragment="waitI18n">
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    window.krtRouteWaitI18n = {
+        'status.again': /*[[#{traderoute.page.status.again}]]*/ 'status.again',
+        'status.again.minutes': /*[[#{traderoute.page.status.again.minutes}]]*/ 'status.again.minutes',
+        'status.tooMany': /*[[#{traderoute.page.status.tooMany}]]*/ 'status.tooMany',
+    };
+</script>
+</th:block>
 <th:block th:fragment="routeI18n">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: waitI18n}"></th:block>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     window.krtRouteI18n = {
         'age.minutes': /*[[#{traderoute.page.age.minutes}]]*/ 'age.minutes',
@@ -154,7 +164,6 @@
         'status.ABORTED': /*[[#{traderoute.page.status.ABORTED}]]*/ 'status.ABORTED',
         'status.DISCARDED': /*[[#{traderoute.page.status.DISCARDED}]]*/ 'status.DISCARDED',
         'status.failed': /*[[#{traderoute.page.status.failed}]]*/ 'status.failed',
-        'status.again': /*[[#{traderoute.page.status.again}]]*/ 'status.again',
         'status.longFull': /*[[#{traderoute.page.status.longFull}]]*/ 'status.longFull',
         'status.longFull.short': /*[[#{traderoute.page.status.longFull.short}]]*/ 'status.longFull.short',
         'phase.twoStops': /*[[#{traderoute.page.phase.twoStops}]]*/ 'phase.twoStops',
@@ -344,6 +353,7 @@
         'delete.failed': /*[[#{traderoute.page.delete.failed}]]*/ 'delete.failed',
         'share.done': /*[[#{traderoute.page.share.done}]]*/ 'share.done',
         'share.failed': /*[[#{traderoute.page.share.failed}]]*/ 'share.failed',
+        'share.running': /*[[#{traderoute.page.share.running}]]*/ 'share.running',
         'revoke': /*[[#{traderoute.page.revoke}]]*/ 'revoke',
         'revoke.title': /*[[#{traderoute.page.revoke.title}]]*/ 'revoke.title',
         'revoke.text': /*[[#{traderoute.page.revoke.text}]]*/ 'revoke.text',

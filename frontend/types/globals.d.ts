@@ -1094,6 +1094,7 @@ interface Window {
     krtMapI18n?: KrtI18nDict;
     /** Texts of the route pages, from `traderoute/fragments/route-i18n.html`. */
     krtRouteI18n?: KrtI18nDict;
+    krtRouteWaitI18n?: KrtI18nDict;
     /** Texts of the flight view, from `traderoute/fragments/flight-layer.html`. */
     krtFlightI18n?: KrtI18nDict;
     /** Texts of the flight bar, from `traderoute/fragments/flight-bar.html`. */
