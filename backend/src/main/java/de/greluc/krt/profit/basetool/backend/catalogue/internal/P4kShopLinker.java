@@ -79,12 +79,13 @@ public class P4kShopLinker {
       @NotNull P4kStarmapTree tree,
       @NotNull @Unmodifiable Map<UUID, List<StarmapPlaceRow>> terminalsByPlace) {
 
+    /** The GUID each object holds within the run by its id, that of a moved storage place too. */
     @NotNull
-    private Map<UUID, UUID> guidsById() {
+    private Map<UUID, UUID> guidsById(@NotNull P4kRunRows rows) {
       Map<UUID, UUID> guids = new HashMap<>();
       for (StarmapObject object : tree.all()) {
         if (object.getId() != null) {
-          guids.put(object.getId(), object.getP4kUuid());
+          guids.put(object.getId(), rows.p4kUuid(object));
         }
       }
       return guids;
@@ -94,12 +95,13 @@ public class P4kShopLinker {
   /**
    * Reads the stored starmap, for a run whose catalogue lists no starmap object.
    *
+   * @param context the run
    * @return the starmap
    */
   @NotNull
-  Starmap storedStarmap() {
+  Starmap storedStarmap(@NotNull P4kImportContext context) {
     Starmap stored = new Starmap(P4kStarmapTree.stored(objectRepository.findAll()), Map.of());
-    Map<UUID, UUID> guidsById = stored.guidsById();
+    Map<UUID, UUID> guidsById = stored.guidsById(context.getRows());
     Map<UUID, List<StarmapPlaceRow>> terminals = new HashMap<>();
     terminalsByPlace()
         .forEach((id, rows) -> {
@@ -124,7 +126,7 @@ public class P4kShopLinker {
       @NotNull Starmap starmap,
       @NotNull List<P4kStarmapObjectDto> starmapRecords,
       @NotNull P4kImportContext context) {
-    Map<UUID, UUID> guidsById = starmap.guidsById();
+    Map<UUID, UUID> guidsById = starmap.guidsById(context.getRows());
     ShopPlaces places = new ShopPlaces(starmap.tree(), starmapRecords);
     Set<UUID> evaluated = new HashSet<>();
     Set<UUID> taken = new HashSet<>();

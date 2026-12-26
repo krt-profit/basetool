@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -114,6 +113,23 @@ final class P4kCoveredBlueprints {
       }
       return rows.isEmpty() ? 1 : 0;
     }
+
+    /**
+     * Returns the items the record's stored blueprints are linked to; a row the record is held for
+     * counts only while the run keeps it.
+     *
+     * @param kept the stored blueprints the run does not drop
+     * @return the items
+     */
+    @NotNull
+    @Unmodifiable
+    List<GameItem> links(@NotNull Set<Blueprint> kept) {
+      return rows.stream()
+          .filter(row -> !held || kept.contains(row))
+          .map(Blueprint::getOutputItem)
+          .filter(Objects::nonNull)
+          .toList();
+    }
   }
 
   /**
@@ -144,16 +160,13 @@ final class P4kCoveredBlueprints {
     }
 
     /**
-     * Whether a stored blueprint of the record is linked to the covering item already.
+     * Whether a stored blueprint of the record that stays is linked to the covering item already.
      *
+     * @param kept the stored blueprints the run does not drop
      * @return {@code true} when its output item is the covering one
      */
-    private boolean isLinked() {
-      return covering != null
-          && place.rows().stream()
-              .map(Blueprint::getOutputItem)
-              .filter(Objects::nonNull)
-              .anyMatch(item -> Objects.equals(item, covering.value()));
+    private boolean isLinked(@NotNull Set<Blueprint> kept) {
+      return covering != null && place.links(kept).contains(covering.value());
     }
   }
 
@@ -198,12 +211,11 @@ final class P4kCoveredBlueprints {
    * Decides over every blueprint naming a covered item.
    *
    * @param listed the catalogue's blueprints
-   * @param rows the stored blueprints the run does not drop
+   * @param kept the stored blueprints the run does not drop
    * @return the outcomes
    */
   @NotNull
-  static P4kCoveredBlueprints of(
-      @NotNull List<Listed> listed, @NotNull Collection<Blueprint> rows) {
+  static P4kCoveredBlueprints of(@NotNull List<Listed> listed, @NotNull Set<Blueprint> kept) {
     Map<Object, Family> families = new HashMap<>();
     Set<Blueprint> matched = Collections.newSetFromMap(new IdentityHashMap<>());
     for (Listed candidate : listed) {
@@ -225,14 +237,14 @@ final class P4kCoveredBlueprints {
         family.own().add(other.recipe());
       }
     }
-    for (Blueprint row : rows) {
+    for (Blueprint row : kept) {
       Family family = row.getOutputItem() == null ? null : families.get(keyOf(row.getOutputItem()));
       if (family != null && !matched.contains(row)) {
         family.own().add(stored(row));
       }
     }
     IdentityHashMap<P4kBlueprintDto, Outcome> outcomes = new IdentityHashMap<>();
-    families.values().forEach(family -> decide(family, outcomes));
+    families.values().forEach(family -> decide(family, kept, outcomes));
     return new P4kCoveredBlueprints(outcomes);
   }
 
@@ -251,10 +263,13 @@ final class P4kCoveredBlueprints {
    * Decides over the candidates of one covering item.
    *
    * @param family the item's blueprints
+   * @param kept the stored blueprints the run does not drop
    * @param outcomes receives the outcome of each candidate
    */
   private static void decide(
-      @NotNull Family family, @NotNull IdentityHashMap<P4kBlueprintDto, Outcome> outcomes) {
+      @NotNull Family family,
+      @NotNull Set<Blueprint> kept,
+      @NotNull IdentityHashMap<P4kBlueprintDto, Outcome> outcomes) {
     List<Listed> candidates =
         family.candidates().stream()
             .sorted(
@@ -268,7 +283,8 @@ final class P4kCoveredBlueprints {
       return;
     }
     List<Recipe> recipes = candidates.stream().map(Listed::recipe).toList();
-    if (family.own().isEmpty() && candidates.stream().noneMatch(Listed::isLinked)) {
+    if (family.own().isEmpty()
+        && candidates.stream().noneMatch(candidate -> candidate.isLinked(kept))) {
       boolean alike = recipes.stream().allMatch(recipes.getFirst()::isSameAs);
       for (int index = 0; index < candidates.size(); index++) {
         put(
@@ -283,11 +299,11 @@ final class P4kCoveredBlueprints {
       Recipe recipe = recipes.get(index);
       List<Recipe> holders = new ArrayList<>(family.own());
       for (int other = 0; other < candidates.size(); other++) {
-        if (other != index && candidates.get(other).isLinked()) {
+        if (other != index && candidates.get(other).isLinked(kept)) {
           holders.add(recipes.get(other));
         }
       }
-      boolean linked = candidates.get(index).isLinked();
+      boolean linked = candidates.get(index).isLinked(kept);
       boolean duplicate = !linked && holders.stream().anyMatch(recipe::isSameAs);
       List<String> rivals = linked ? keys(holders) : rivals(recipe, holders);
       put(candidates.get(index), linked, duplicate ? List.of() : rivals, outcomes);

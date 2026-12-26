@@ -27,6 +27,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +60,12 @@ class P4kPlaceParityImportTest {
   /** The key of the test shop; its last element is the shop entity. */
   private static final String KEY =
       "5d000000-0000-4000-8000-0000000000a1,5d000000-0000-4000-8000-0000000000a2";
+
+  /** The GUID the city's object returns under. */
+  private static final UUID RETURNED = UUID.fromString("5a000000-0000-4000-8000-0000000000f7");
+
+  /** Enough objects for one vanished object to stay below the mass guard. */
+  private static final int FILLERS = 40;
 
   private static final String CITY = "Krt Parity Area18";
   private static final String PLANET = "Krt Parity ArcCorp";
@@ -113,6 +121,24 @@ class P4kPlaceParityImportTest {
     assertThat(assertPreviewAgrees(catalogue(shop(P4kShopFixtures.CUBBY_BLAST, AREA18), all())))
         .anyMatch(row -> row.startsWith("SHOP CHANGED") && row.contains("registry_name"))
         .noneMatch(row -> row.startsWith("SHOP UNMATCHED"));
+  }
+
+  @Test
+  void aShopAtAStoragePlaceMovingToANewGuid_keepsItsTerminal() {
+    ObjectNode before = catalogue(shop(P4kShopFixtures.CUBBY_BLAST, AREA18), withFillers(city()));
+    apply(before);
+    locations.createLocation(
+        P4kStarmapFixtures.placeOn(
+            objects.findByP4kUuid(AREA18).orElseThrow(), "Krt Parity Depot"));
+    apply(before);
+
+    assertThat(
+            assertPreviewAgrees(
+                catalogue(
+                    shop(P4kShopFixtures.CUBBY_BLAST, RETURNED), withFillers(cityOf(RETURNED)))))
+        .anyMatch(row -> row.startsWith("STARMAP_OBJECT CHANGED") && row.contains("p4k_uuid"))
+        .noneMatch(row -> row.startsWith("SHOP UNMATCHED"))
+        .noneMatch(row -> row.contains("terminal_id"));
   }
 
   @Test
@@ -186,7 +212,27 @@ class P4kPlaceParityImportTest {
 
   @NotNull
   private static ObjectNode city() {
-    return P4kStarmapFixtures.object(AREA18, "LandingZone", CITY, ARCCORP);
+    return cityOf(AREA18);
+  }
+
+  @NotNull
+  private static ObjectNode cityOf(@NotNull UUID guid) {
+    return P4kStarmapFixtures.object(guid, "LandingZone", CITY, ARCCORP);
+  }
+
+  /** The system, the planet and a city with enough outposts to lose the city's object. */
+  @NotNull
+  private static ObjectNode[] withFillers(@NotNull ObjectNode city) {
+    return Stream.concat(
+            Stream.of(system(), planet(), city),
+            IntStream.range(0, FILLERS)
+                .mapToObj(index ->
+                    P4kStarmapFixtures.object(
+                        new UUID(FILLERS, index),
+                        "Outpost",
+                        "Krt Parity Filler " + index,
+                        ARCCORP)))
+        .toArray(ObjectNode[]::new);
   }
 
   @NotNull

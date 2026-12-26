@@ -112,7 +112,7 @@ last APPLY instead of this run. Every such read goes through the run's view (`P4
 `P4kPreviewKeys`, `P4kRunRows`, `P4kRunShips`).
 
 - `P4kRunViewArchitectureTest` fails the build on a direct read outside a fixed list. Each entry names
-  its reason, and the list only shrinks. It holds the reads that cannot differ between a preview and
+  the number of its uses and its reason, and the list only shrinks. It holds the reads that cannot differ between a preview and
   its APPLY; moving them too would have touched about 40 classes without changing a result.
 - `P4kRandomParityImportTest` compares the preview with the APPLY over random stores and catalogues and
   guards what the list leaves open.

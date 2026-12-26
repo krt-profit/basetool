@@ -121,7 +121,7 @@ class P4kReconcilers {
     }
     final P4kShopLinker.Starmap starmap =
         catalogue.starmapObjects().isEmpty()
-            ? shopLinker.storedStarmap()
+            ? shopLinker.storedStarmap(context)
             : reconcileStarmap(catalogue, context);
     shopLinker.link(
         shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),

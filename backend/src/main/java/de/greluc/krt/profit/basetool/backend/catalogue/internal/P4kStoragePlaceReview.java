@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -101,7 +102,7 @@ public class P4kStoragePlaceReview {
       if (object == null) {
         continue;
       }
-      UUID guid = object.getP4kUuid();
+      UUID guid = Objects.requireNonNull(context.getRows().p4kUuid(object));
       offered.add(guid);
       if (places.reviewed().contains(place.id())) {
         continue;
