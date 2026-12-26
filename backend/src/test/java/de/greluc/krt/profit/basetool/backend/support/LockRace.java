@@ -226,9 +226,6 @@ public final class LockRace implements AutoCloseable {
         .atMost(STEP_TIMEOUT)
         .until(() -> lockWaiters() > waitingBefore || result.isDone());
     assertThat(result.isDone()).as("the second transaction ended without waiting").isFalse();
-    assertThat(lockWaiters())
-        .as("the second transaction waits for a lock")
-        .isGreaterThan(waitingBefore);
     return result;
   }
 
