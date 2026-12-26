@@ -69,6 +69,9 @@ tests:
       - series: 'basetool_presence_relay_dropped_total{job="basetool-frontend", topic_class="mission", reason="section_filtered"}'
         values: "0+1x60"
     alert_rule_test:
+      - eval_time: 2h
+        alertname: LiveSyncSectionKeySkew
+        exp_alerts: []
       - eval_time: 130m
         alertname: LiveSyncSectionKeySkew
         exp_alerts:
@@ -78,6 +81,16 @@ tests:
             exp_annotations:
               summary: "Live-sync section-key skew on mission (peers going stale)"
               description: "The live-sync relay has been filtering unknown section keys out of `changed` frames on topic class mission for over 2 hours — a broadcast key is missing from the relay's accept-list, so peers' matching panels stay stale with no visible error (the REQ-FE-010 defect class). A section key must exist at all three mirror points at once: the acting page's seam map, LiveSyncTopicClass.allowedSections, and the receiving client's apply map. Check what the last frontend deploy changed on that surface and raise LiveSyncWebSocketHandler to DEBUG to see the rejected key (logged sanitised, never a metric tag)."
+
+  - name: silent - hours of drops for another reason are no section-key skew
+    interval: 5m
+    input_series:
+      - series: 'basetool_presence_relay_dropped_total{job="basetool-frontend", topic_class="mission", reason="throttled"}'
+        values: "0+1x60"
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: LiveSyncSectionKeySkew
+        exp_alerts: []
 
   - name: silent - a one-off section_filtered burst that stops
     interval: 1m

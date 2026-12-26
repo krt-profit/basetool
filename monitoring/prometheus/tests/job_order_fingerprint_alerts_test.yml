@@ -73,6 +73,9 @@ tests:
       - series: 'basetool_exchange_job_order_fingerprints_total{job="basetool-backend", instance="backend:11261", outcome="unchanged"}'
         values: "0+50x300"
     alert_rule_test:
+      - eval_time: 2h45m
+        alertname: JobOrderFingerprintChurn
+        exp_alerts: []
       - eval_time: 4h
         alertname: JobOrderFingerprintChurn
         exp_alerts:
