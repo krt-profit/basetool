@@ -641,6 +641,12 @@ class P4kUnreadableValueImportTest {
     UNKNOWN_RANGE_KIND(
         List.of("requirement_groups", "dismantle_returns"),
         root -> lastRange(root).put("kind", UNKNOWN_KIND)),
+    UNLISTED_STAT(
+        List.of("requirement_groups"),
+        root -> P4kReducedRecords.rows(root, "definitions.gameplayProperties").removeAll()),
+    UNLISTED_PROCESS(
+        List.of("dismantle_time_seconds", "dismantle_efficiency", "dismantle_returns"),
+        root -> P4kReducedRecords.rows(root, "definitions.dismantleProcesses").removeAll()),
     EXCLUSION_LIST(
         List.of("dismantle_returns"),
         root -> setState(globals(root), "dismantleBlacklistResources", UNREADABLE)),
@@ -775,8 +781,8 @@ class P4kUnreadableValueImportTest {
         + " game_contract, standing_requirements, game_contract_standing_requirement,"
         + " contract_id",
     "contractScenarios, 197edd18-dfd6-4ad4-b061-88cf56632e3c, factionRewardTiers,"
-        + " completionType, 65, game_contract_scenario, tiers, game_contract_scenario_tier,"
-        + " scenario_id",
+        + " progressions/completionType, 65, game_contract_scenario, tiers,"
+        + " game_contract_scenario_tier, scenario_id",
     "definitions.reputationPerks, 3d1543be-bfb7-471e-b985-ef34a7a711b0, perks, perk/sourceType,"
         + " 256, reputation_perk_list, perks, reputation_perk, reputation_perk_list_id",
     "definitions.reputationPerks, 3d1543be-bfb7-471e-b985-ef34a7a711b0, perks, perk/name, 256,"
@@ -801,7 +807,7 @@ class P4kUnreadableValueImportTest {
     int last = field.lastIndexOf('/');
     JsonNode holder =
         last < 0 ? entry : P4kReducedRecords.value(entry.get(field.substring(0, last)));
-    ((ObjectNode) holder)
+    ((ObjectNode) (holder.isArray() ? holder.get(0) : holder))
         .set(field.substring(last + 1), JsonMapper.shared().readTree(P4kCells.cell(json(value))));
 
     assertReported(root, guid, column);

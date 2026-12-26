@@ -47,6 +47,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -108,8 +109,8 @@ final class P4kBlueprintRecipeReader {
    * Reads the recipe of the first tier.
    *
    * @return the recipe with the strictest origin of the tier's cells (REQ-P4K-085); {@link
-   *     P4kGap#UNREADABLE} when the catalogue does not give every cost of the tier (REQ-P4K-003),
-   *     {@link P4kGap#UNKNOWN} without a tier with a mandatory cost
+   *     P4kGap#UNREADABLE} when the catalogue does not give every cost of the tier or a stat one of
+   *     them changes (REQ-P4K-003), {@link P4kGap#UNKNOWN} without a tier with a mandatory cost
    */
   @NotNull
   P4kSourced<P4kBlueprintRecipe> recipe() {
@@ -117,6 +118,10 @@ final class P4kBlueprintRecipeReader {
     reportUnknown(tier);
     if (tier == null || !tier.givesRecipe()) {
       return P4kSourced.missing(gap(tier));
+    }
+    if (!givesEveryStat(tier.mandatory())
+        || (tier.optional() != null && !tier.optional().stream().allMatch(this::givesEveryStat))) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
     }
     CostLine root = Objects.requireNonNull(tier.mandatory());
     List<P4kBlueprintRecipe.Group> groups = new ArrayList<>();
@@ -207,7 +212,8 @@ final class P4kBlueprintRecipeReader {
    * @param value reads the process's value
    * @param <T> the value type
    * @return the value with the stricter origin of the link and of the value; a link the catalogue
-   *     does not give yields its gap, one naming no listed process {@link P4kGap#UNKNOWN}
+   *     does not give yields its gap, one naming no process {@link P4kGap#UNKNOWN} and one naming a
+   *     process the catalogue does not list {@link P4kGap#UNREADABLE}
    */
   @NotNull
   <T> P4kSourced<T> dismantleValue(@NotNull Function<P4kDismantleProcessDto, P4kSourced<T>> value) {
@@ -215,6 +221,9 @@ final class P4kBlueprintRecipeReader {
     P4kDismantleProcessDto process = process();
     if (process != null) {
       return value.apply(process).and(link.origin());
+    }
+    if (link.value() != null && link.value().processGuid() != null) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
     }
     return P4kSourced.missing(Objects.requireNonNullElse(link.gap(), P4kGap.UNKNOWN));
   }
@@ -253,6 +262,32 @@ final class P4kBlueprintRecipeReader {
   private P4kBlueprintDto.Tier tier(int index) {
     List<P4kBlueprintDto.Tier> tiers = blueprint.tiers();
     return tiers == null || index < 0 || index >= tiers.size() ? null : tiers.get(index);
+  }
+
+  /**
+   * Whether the catalogue names every stat the modifiers of a cost line and of its options change.
+   *
+   * @param line the cost line, or {@code null}
+   * @return {@code false} for a stat that is not listed and one without a readable name
+   */
+  private boolean givesEveryStat(@Nullable CostLine line) {
+    if (line == null) {
+      return true;
+    }
+    return modifiers(line)
+            .map(modifier -> P4kGuids.parse(modifier.propertyGuid()))
+            .filter(Objects::nonNull)
+            .map(crafting.gameplayProperties()::get)
+            .allMatch(stat ->
+                stat != null
+                    && stat.className() != null
+                    && !P4kLocalisedText.isUnreadable(stat.name()))
+        && options(line).stream().allMatch(this::givesEveryStat);
+  }
+
+  @NotNull
+  private static Stream<P4kBlueprintDto.Modifier> modifiers(@NotNull CostLine line) {
+    return Stream.ofNullable(line.modifiers()).flatMap(List::stream).filter(Objects::nonNull);
   }
 
   /**
@@ -344,16 +379,13 @@ final class P4kBlueprintRecipeReader {
     if (position != null && position.root() != null && !position.isRootKnown()) {
       words.add(new UnknownWord(POSITION_ROOT_FIELD, position.root()));
     }
-    if (line.modifiers() != null) {
-      line.modifiers().stream()
-          .filter(Objects::nonNull)
-          .map(P4kBlueprintDto.Modifier::ranges)
-          .filter(Objects::nonNull)
-          .flatMap(List::stream)
-          .filter(range -> range != null && !range.isKindKnown())
-          .forEach(
-              range -> words.add(new UnknownWord(RANGE_KIND_FIELD, String.valueOf(range.kind()))));
-    }
+    modifiers(line)
+        .map(P4kBlueprintDto.Modifier::ranges)
+        .filter(Objects::nonNull)
+        .flatMap(List::stream)
+        .filter(range -> range != null && !range.isKindKnown())
+        .forEach(
+            range -> words.add(new UnknownWord(RANGE_KIND_FIELD, String.valueOf(range.kind()))));
     options(line).forEach(option -> collectUnknown(option, words));
   }
 

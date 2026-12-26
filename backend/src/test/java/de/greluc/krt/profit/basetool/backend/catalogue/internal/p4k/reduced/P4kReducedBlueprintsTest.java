@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -452,5 +453,28 @@ class P4kReducedBlueprintsTest {
 
     assertThat(line.quantityScu()).isNull();
     assertThat(line.unread()).containsExactly("quantityScu");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "5",
+        "{\"processSpecificData\":5}",
+        "{\"processSpecificData\":{\"efficiency\":\"half\",\"timeSeconds\":15}}"
+      })
+  void aDismantleProcessOfAnotherForm_hasNoReadableEfficiency(@NotNull String process) {
+    P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
+    ObjectNode row = MAPPER.createObjectNode().put("guid", GUID);
+    row.set("blueprint", MAPPER.readTree(process));
+    blueprints.accept(P4kReducedBlueprints.PROCESSES, row);
+
+    assertThat(
+            blueprints
+                .references(new P4kReducedTexts())
+                .dismantleProcesses()
+                .get(UUID.fromString(GUID))
+                .efficiency()
+                .gap())
+        .isEqualTo(P4kGap.UNREADABLE);
   }
 }
