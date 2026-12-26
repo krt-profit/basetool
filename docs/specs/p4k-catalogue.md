@@ -176,7 +176,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   For the starmap objects and the loading times (REQ-P4K-034, REQ-P4K-120), the stats, facts and
   fire modes of an item (REQ-P4K-030, REQ-P4K-111), its default mounts (REQ-P4K-084), the values
   of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
-  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
+  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. The one exception is
+  the name of an object's jurisdiction once the object has another (REQ-P4K-034). An item's P4K
   attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
   keep the stored value as well and are reported. In these cells a record link whose text is no GUID
   counts as one that cannot be read, and a ship whose base record is such a link is taken neither for
@@ -3354,9 +3355,15 @@ for all these facts, the position, the parent and the storage registration (REQ-
 
 - a fact the source leaves out (`absent`, `null`) clears the column;
 - a fact the catalogue cannot read (REQ-P4K-003), a position with an unreadable coordinate included,
-  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row;
+  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row. Each column reports for
+  itself: a jurisdiction's name that cannot be read is one row in English and one in German, while a link
+  to a jurisdiction that cannot be read is one row, for the link;
 - a fact the catalogue does not tell about, such as the type of an object that names one the export
   does not list, keeps the stored value without its attestation.
+
+The name of a jurisdiction is the exception: once the object has another jurisdiction, a name the
+catalogue does not give is cleared, because the stored one belongs to the old record. One it cannot read
+is reported all the same.
 
 The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
 leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
