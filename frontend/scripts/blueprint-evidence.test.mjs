@@ -19,8 +19,9 @@
 
 /**
  * Regression tests for the mark of an estimated value in the recipe view (REQ-INV-075,
- * REQ-LCALC-001): a ship weapon's changed fire rate and the DPS computed from it carry it with its
- * assumption; an alpha, a base DPS and a personal weapon do not.
+ * REQ-LCALC-001): a ship weapon's changed fire rate, the DPS computed from it and the DPS of a
+ * sequence carry it with their assumption; an alpha, another base DPS and a personal weapon do not.
+ * A line at the qualities names the entry its values belong to (REQ-INV-074).
  */
 
 import assert from 'node:assert/strict';
@@ -69,9 +70,15 @@ const DICT = {
     estimated: 'geschätzt',
     assumptionSHIP_WEAPON_FIRE_RATE: 'Nur angenommen.',
     modeLabel: 'Modus',
+    modeRolePRIMARY: 'Primärmunition',
+    modeRoleSECONDARY: 'Sekundärmunition',
+    modePellets: '{0} Projektile',
     modeKindRAPID: 'Dauerfeuer',
     modeAlpha: 'Alpha',
     modeNominalDps: 'DPS',
+    modeSequenceDps: 'DPS der Abfolge',
+    modeKindSEQUENCE: 'Abfolge',
+    assumptionSEQUENCE_TIMING: 'Pausen angenommen.',
     modeDamage: 'Schaden',
     modeFireRate: 'Feuerrate',
 };
@@ -105,6 +112,7 @@ vm.runInContext(
 const fn = (name) => vm.runInContext(name, context);
 const estimatedMark = fn('estimatedMark');
 const assumptionNote = fn('assumptionNote');
+const markedAssumptions = fn('markedAssumptions');
 const showMark = fn('showMark');
 const renderWeaponModeLines = fn('renderWeaponModeLines');
 const createQualityView = fn('createQualityView');
@@ -129,6 +137,19 @@ assert.equal(
     'the note reads without a tooltip',
 );
 assert.equal(assumptionNote([], DICT), null);
+
+const TIMED = ['SEQUENCE_TIMING'];
+const timedModes = [
+    { modeIndex: 0, nominalDpsAssumptions: TIMED },
+    { modeIndex: 0, nominalDpsAssumptions: TIMED },
+    { modeIndex: 1, nominalDpsAssumptions: [] },
+];
+assert.equal(
+    assumptionNote(markedAssumptions(ASSUMED, timedModes), DICT).textContent,
+    'geschätzt Nur angenommen. Pausen angenommen.',
+    'the note names each assumption once',
+);
+assert.equal(markedAssumptions(undefined, [{ modeIndex: 0 }]).length, 0);
 
 const rapid = {
     modeIndex: 0,
@@ -189,29 +210,52 @@ const modifier = (propertyKey, index) => ({
         slotPath: [{ type: 'mandatory' }, { type: 'option', index }],
     },
 });
-const view = createQualityView(
-    {
-        requirementGroups: [
-            {
-                recipePosition: modifier('', 0).recipePosition,
-                modifiers: [modifier('weapon_damage', 0), modifier('weapon_firerate', 0)],
-            },
-        ],
-        weaponModes: [rapid],
-    },
-    '/quality',
-    DICT,
-    'de',
-    {},
-);
+
+/**
+ * Creates the quality view of a weapon.
+ *
+ * @param {...object} modes the fire-mode entries
+ * @returns {object} the view
+ */
+const viewOf = (...modes) =>
+    createQualityView(
+        {
+            requirementGroups: [
+                {
+                    recipePosition: modifier('', 0).recipePosition,
+                    modifiers: [modifier('weapon_damage', 0), modifier('weapon_firerate', 0)],
+                },
+            ],
+            weaponModes: modes,
+        },
+        '/quality',
+        DICT,
+        'de',
+        {},
+    );
+
+/**
+ * Shows the answer in the view.
+ *
+ * @param {any} shown the view
+ * @returns {Promise<FakeElement[]>} the lines
+ */
+async function linesOf(shown) {
+    shown.refresh();
+    pending();
+    await new Promise((resolve) => setImmediate(resolve));
+    return shown.element.all().filter((e) => e.tagName === 'li');
+}
 
 /**
  * Shows a computed answer in the view.
  *
+ * @param {any} shown the view
  * @param {string[]} fireRateAssumptions the assumptions of the changed fire rate
+ * @param {string[]} nominalDpsAssumptions the assumptions of the DPS
  * @returns {Promise<FakeElement[]>} the lines
  */
-async function linesAt(fireRateAssumptions) {
+async function linesAt(shown, fireRateAssumptions, nominalDpsAssumptions) {
     answer = {
         rejection: null,
         stats: [
@@ -223,18 +267,69 @@ async function linesAt(fireRateAssumptions) {
                 assumptions: fireRateAssumptions,
             },
         ],
-        weaponModes: [{ modeIndex: 0, alpha: 11, nominalDps: 132, fireRateAssumptions }],
+        weaponModes: [
+            {
+                modeIndex: 0,
+                alpha: 11,
+                nominalDps: 132,
+                fireRateAssumptions,
+                nominalDpsAssumptions,
+            },
+        ],
     };
-    view.refresh();
-    pending();
-    await new Promise((resolve) => setImmediate(resolve));
-    return view.element.all().filter((e) => e.tagName === 'li');
+    return linesOf(shown);
 }
 
-const [damage, fireRate, mode] = await linesAt(ASSUMED);
+const [damage, fireRate, modeLine] = await linesAt(viewOf(rapid), ASSUMED, ASSUMED);
 assert.equal(marksOf(damage).length, 0, 'the changed damage is evidenced');
 assert.match(fireRate.textContent, /geschätzt$/);
-assert.match(mode.textContent, /Alpha 11 · DPS 132 geschätzt$/, 'the mark follows the DPS');
-assert.equal((await linesAt([])).flatMap(marksOf).length, 0, 'a personal weapon has no mark');
+assert.match(modeLine.textContent, /Alpha 11 · DPS 132 geschätzt$/, 'the mark follows the DPS');
+assert.equal(
+    (await linesAt(viewOf(rapid), [], [])).flatMap(marksOf).length,
+    0,
+    'a personal weapon has no mark',
+);
+
+const sequence = { ...rapid, modeKind: 'SEQUENCE', nominalDpsAssumptions: TIMED };
+const [, , sequenceMode] = await linesAt(viewOf(sequence), [], TIMED);
+assert.match(sequenceMode.textContent, /Alpha 11 · DPS der Abfolge 132 geschätzt$/);
+assert.equal(marksOf(sequenceMode)[0].title, 'Pausen angenommen.');
+
+const sequenceChips = renderWeaponModeLines(
+    [sequence],
+    ['damage'],
+    DICT,
+    'de',
+    'rpm',
+    null,
+    ASSUMED,
+)
+    .element.all()
+    .filter((e) => e.className === 'chip chip--data' && marksOf(e).length > 0);
+assert.equal(sequenceChips.length, 1, 'of the base values only the DPS of the sequence is marked');
+assert.equal(sequenceChips[0].textContent, 'DPS der Abfolge 100 geschätzt');
+
+const primary = { ...rapid, ammunitionRole: 'PRIMARY' };
+const secondary = { ...rapid, ammunitionRole: 'SECONDARY', pellets: 8 };
+answer = {
+    stats: [],
+    weaponModes: [
+        { modeIndex: 0, alpha: 11, nominalDps: 110 },
+        { modeIndex: 0, alpha: 88, nominalDps: 880 },
+    ],
+};
+assert.equal(
+    (await linesOf(viewOf(primary, secondary))).map((line) => line.textContent).join('\n'),
+    [
+        'Modus 1 · Dauerfeuer · Primärmunition Alpha 11 · DPS 110',
+        'Modus 1 · Dauerfeuer · Sekundärmunition · 8 Projektile Alpha 88 · DPS 880',
+    ].join('\n'),
+    'two entries of one fire mode keep their own names',
+);
+assert.equal(
+    (await linesOf(viewOf({ ...primary, modeIndex: 1 }, secondary))).length,
+    1,
+    'values of another fire mode than the shown entry have no line',
+);
 
 console.log('blueprint-evidence: all assertions passed');

@@ -39,8 +39,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
@@ -52,6 +56,8 @@ import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -155,6 +161,21 @@ class P4kWeaponModeImportTest {
           "containsEncryptedSource":false}}}
       """;
 
+  /**
+   * A node that fires the SMG's bullet in a sequence of one step; the delay, the unit and the mode
+   * are left to fill in.
+   */
+  private static final String SEQUENCE_NODE =
+      """
+      {"sourceValueOrdinal":{"state":"present","value":"7001","containsEncryptedSource":false},
+        "kind":{"type":"sequence","value":{"mode":%s,"sequenceEntries":[{
+          "weaponAction":{"state":"present","value":0,"containsEncryptedSource":false},
+          "actionSourceValueOrdinal":
+            {"state":"present","value":"3451","containsEncryptedSource":false},
+          "delay":%s,"unit":%s,
+          "repetitions":{"state":"present","value":1,"containsEncryptedSource":false}}]}}}
+      """;
+
   /** Parses the replacement nodes the beam and tool tests put into the fixture. */
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -205,11 +226,18 @@ class P4kWeaponModeImportTest {
         .extracting(GameItemWeaponMode::getDetails)
         .containsExactly(
             new WeaponModeDetails(
-                new DamageByType(0.0, 13.0, 0.0, 0.0, 0.0, 0.0), null, null, null, null, null),
+                new DamageByType(0.0, 13.0, 0.0, 0.0, 0.0, 0.0),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null),
             new WeaponModeDetails(
                 new DamageByType(0.0, SMG_FULL_CHARGE_DAMAGE, 0.0, 0.0, 0.0, 0.0),
                 new WeaponBurst(3, 0.3),
                 new WeaponCharge(3.0, 0.8, true, false, 1.2),
+                null,
                 null,
                 null,
                 null));
@@ -379,6 +407,90 @@ class P4kWeaponModeImportTest {
 
     assertThat(details(smg)).isEqualTo(stored);
     assertThat(reportedModeFields(runId)).containsExactly("heatPerShot");
+  }
+
+  @Test
+  void aSequence_storesTheDelayTheUnitAndTheRepetitionsOfItsStep() {
+    GameItem smg = item();
+
+    runs.apply(
+        P4kTestCatalogues.bytes(
+            withSequence(P4kCells.number(0.5), P4kCells.text("Seconds"), P4kCells.text("Looping"))),
+        false);
+
+    assertThat(details(smg).getFirst().sequence())
+        .isEqualTo(
+            new WeaponSequence(
+                WeaponSequenceMode.LOOPING,
+                1,
+                List.of(new WeaponSequenceStep(0, 0.5, WeaponDelayUnit.SECONDS, 1, true))));
+    assertThat(modes(smg).getFirst().getP4kValueOrigin()).isEqualTo(UNENCRYPTED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"delay", "unit", "mode"})
+  void aSequenceTheCatalogueCannotRead_keepsTheStoredModes_andIsReported_inAPreviewToo(
+      @NotNull String field) {
+    GameItem smg = item();
+    String delay = P4kCells.number(0.5);
+    String unit = P4kCells.text("Seconds");
+    String mode = P4kCells.text("Looping");
+    runs.apply(P4kTestCatalogues.bytes(withSequence(delay, unit, mode)), false);
+    List<WeaponModeDetails> stored = details(smg);
+    ObjectNode root =
+        withSequence(
+            "delay".equals(field) ? P4kCells.UNREADABLE : P4kCells.number(2),
+            "unit".equals(field) ? P4kCells.text("Frames") : unit,
+            "mode".equals(field) ? P4kCells.text("Shuffled") : mode);
+    byte[] catalogue = nextBuild(root);
+
+    assertModeReported(runs.preview(catalogue).items().unknownValues(), field);
+    UUID runId = runs.apply(catalogue, false).runId();
+
+    assertThat(details(smg)).isEqualTo(stored);
+    assertThat(reportedModeFields(runId)).containsExactly(field);
+  }
+
+  @Test
+  void aCorrectedDelay_isStored() {
+    GameItem smg = item();
+    byte[] catalogue =
+        P4kTestCatalogues.bytes(
+            withSequence(P4kCells.number(0.5), P4kCells.text("Seconds"), P4kCells.text("Looping")));
+    runs.apply(catalogue, false);
+    correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(
+            P4kKind.ITEM,
+            SMG,
+            "stats.weapon.fireModes[0].details.sequence.steps[0].delay",
+            null,
+            "0.75"));
+
+    runs.apply(catalogue, true);
+
+    assertThat(details(smg).getFirst().sequence().steps())
+        .extracting(WeaponSequenceStep::delay)
+        .containsExactly(0.75);
+  }
+
+  /**
+   * Returns the fixture with the SMG's first fire mode wrapped into a sequence of one step.
+   *
+   * @param delay the cell of the step's delay
+   * @param unit the cell of its unit
+   * @param mode the cell of the sequence's mode
+   * @return the tree
+   */
+  @NotNull
+  private static ObjectNode withSequence(
+      @NotNull String delay, @NotNull String unit, @NotNull String mode) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode row = P4kReducedRecords.row(root, WEAPON_ACTIONS, OWNER, SMG.toString());
+    ArrayNode nodes = (ArrayNode) P4kReducedRecords.value(row.get("actionNodes"));
+    nodes.add(MAPPER.readTree(SEQUENCE_NODE.formatted(mode, delay, unit)));
+    ((ObjectNode) P4kReducedRecords.value(row.get("fireActions")).get(0))
+        .put("value", nodes.size() - 1);
+    return root;
   }
 
   /**

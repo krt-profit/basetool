@@ -54,11 +54,23 @@ final class CountedPartFixtures {
    */
   static @NotNull CountedPart gun(
       @NotNull String slot, @NotNull WeaponFireMode mode, @NotNull QualityEffect quality) {
+    return gun(slot, List.of(mode), quality);
+  }
+
+  /**
+   * Mounts a ship weapon.
+   *
+   * @param slot the slot
+   * @param modes the entries of its fire modes
+   * @param quality what the qualities make of its values
+   * @return the part
+   */
+  static @NotNull CountedPart gun(
+      @NotNull String slot, @NotNull List<WeaponFireMode> modes, @NotNull QualityEffect quality) {
     return known(
         slot,
         "WeaponGun",
-        new LoadoutItemValues(
-            Map.of(), Map.of(), List.of(mode), null, null, null, null, null, null, null),
+        new LoadoutItemValues(Map.of(), Map.of(), modes, null, null, null, null, null, null, null),
         quality);
   }
 

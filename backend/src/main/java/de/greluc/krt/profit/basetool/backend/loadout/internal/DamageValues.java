@@ -87,7 +87,7 @@ final class DamageValues {
     weapons.stream()
         .filter(weapon -> weapon.beam() == null)
         .forEach(
-            weapon -> sum.add(weapon.part(), weapon.nominalDps(), weapon.fireRateAssumptions()));
+            weapon -> sum.add(weapon.part(), weapon.nominalDps(), weapon.nominalDpsAssumptions()));
     return sum.total();
   }
 
@@ -136,7 +136,7 @@ final class DamageValues {
    * @param damage the stored damage, or {@code null}
    * @return the damage by type, or {@code null} unless every type is stated
    */
-  static @Nullable Map<String, Double> channels(@Nullable DamageByType damage) {
+  private static @Nullable Map<String, Double> channels(@Nullable DamageByType damage) {
     return damage == null ? null : damage.channels();
   }
 }

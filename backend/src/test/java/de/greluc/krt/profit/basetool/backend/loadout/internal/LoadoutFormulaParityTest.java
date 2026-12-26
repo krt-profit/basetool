@@ -32,9 +32,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -51,7 +56,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The calculator's sums of a loadout match p4kx's conformance vectors: weapon groups and shields of
- * formula version 1, missiles, bursts, cargo and resource flows of version 2 (REQ-LCALC-002).
+ * formula version 1, missiles, bursts, cargo and resource flows of version 2, fire sequences of
+ * version 3 (REQ-LCALC-002).
  */
 class LoadoutFormulaParityTest {
 
@@ -59,6 +65,8 @@ class LoadoutFormulaParityTest {
       CombatQualityVectors.read("catalog-combat-quality-v1.json");
   private static final CombatQualityVectors SECOND =
       CombatQualityVectors.read("catalog-combat-quality-v2.json");
+  private static final CombatQualityVectors THIRD =
+      CombatQualityVectors.read("catalog-combat-quality-v3.json");
 
   /** The target of the vectors each property of a stored recipe stands for. */
   private static final Map<BlueprintStatProperty, String> TARGETS =
@@ -69,7 +77,7 @@ class LoadoutFormulaParityTest {
 
   @Test
   void theAnswer_namesTheVersionOfTheVectors() {
-    assertThat(SECOND.document().path("formulaVersion").intValue())
+    assertThat(THIRD.document().path("formulaVersion").intValue())
         .isEqualTo(LoadoutCalculator.FORMULA_VERSION);
   }
 
@@ -127,6 +135,55 @@ class LoadoutFormulaParityTest {
         checkChannels(expected, burst);
       }
     }
+  }
+
+  @TestFactory
+  List<DynamicTest> aSequence_dealsItsDamageOverItsDelays() {
+    List<DynamicTest> tests = new ArrayList<>();
+    for (JsonNode vector : THIRD.document().path("sequences")) {
+      tests.add(
+          DynamicTest.dynamicTest(vector.path("id").stringValue(), () -> checkSequence(vector)));
+    }
+    assertThat(tests).isNotEmpty();
+    return tests;
+  }
+
+  private static void checkSequence(@NotNull JsonNode vector) {
+    WeaponSequenceMode mode = WeaponSequenceMode.ofName(vector.path("mode").stringValue());
+    JsonNode steps = vector.path("steps");
+    List<WeaponFireMode> entries = new ArrayList<>();
+    for (JsonNode step : steps) {
+      int position = entries.size();
+      Double alpha = number(step.path("alpha"));
+      WeaponSequence sequence =
+          new WeaponSequence(
+              mode,
+              steps.size(),
+              List.of(
+                  new WeaponSequenceStep(
+                      position,
+                      number(step.path("delay")),
+                      WeaponDelayUnit.ofName(step.path("unit").stringValue()),
+                      step.path("repetitions").intValue(),
+                      true)));
+      entries.add(
+          WeaponFireMode.of(
+              PartValueFixtures.sequence(
+                  position,
+                  alpha == null ? null : PartValueFixtures.damage(alpha, 0.0),
+                  number(step.path("fireRate")),
+                  sequence)));
+    }
+
+    LoadoutWeaponDto gun =
+        WeaponValues.of(CountedPartFixtures.gun("nose", entries, QualityEffect.NONE));
+
+    JsonNode expected = vector.path("expected");
+    boolean estimated = "estimated".equals(expected.path("status").stringValue());
+    THIRD.assertClose(
+        expected.path("value"), gun.nominalDps() == null ? null : gun.nominalDps().total());
+    assertThat(gun.nominalDpsAssumptions())
+        .isEqualTo(estimated ? List.of(ValueAssumption.SEQUENCE_TIMING) : List.of());
   }
 
   @Test

@@ -70,9 +70,11 @@ public record RecipeQualityResponse(
    * @param fireRateState the outcome of the fire-rate change
    * @param fireRate the discharges per minute, or {@code null}
    * @param alpha the damage of one discharge, or {@code null}
-   * @param nominalDps the theoretical damage per second, or {@code null}
-   * @param fireRateAssumptions the assumptions the fire rate and the nominal damage per second rest
-   *     on, empty when they are evidenced
+   * @param nominalDps the theoretical damage per second, that of all steps for a sequence, or
+   *     {@code null}
+   * @param fireRateAssumptions the assumptions the fire rate rests on, empty when it is evidenced
+   * @param nominalDpsAssumptions the assumptions the nominal damage per second rests on, empty when
+   *     it is evidenced or not given
    */
   public record RecipeQualityWeaponMode(
       int modeIndex,
@@ -83,5 +85,6 @@ public record RecipeQualityResponse(
       @Nullable Double fireRate,
       @Nullable Double alpha,
       @Nullable Double nominalDps,
-      List<String> fireRateAssumptions) {}
+      List<String> fireRateAssumptions,
+      List<String> nominalDpsAssumptions) {}
 }

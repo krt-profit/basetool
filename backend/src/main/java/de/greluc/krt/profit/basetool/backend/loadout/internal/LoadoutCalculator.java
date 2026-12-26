@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
 public class LoadoutCalculator {
 
   /** The version of p4kx's formula contract every value follows (REQ-LCALC-002). */
-  static final int FORMULA_VERSION = 2;
+  static final int FORMULA_VERSION = 3;
 
   private final CountedParts countedParts;
   private final CatalogueFreshnessReader catalogueFreshness;

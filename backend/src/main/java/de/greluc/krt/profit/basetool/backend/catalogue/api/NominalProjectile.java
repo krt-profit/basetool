@@ -39,6 +39,9 @@ public final class NominalProjectile {
 
   private static final double SECONDS_PER_MINUTE = 60.0d;
 
+  /** The launcher multiplier of a stored fire mode, whose damage already carries it. */
+  private static final double STORED_LAUNCHER_MULTIPLIER = 1.0d;
+
   private NominalProjectile() {}
 
   /**
@@ -133,6 +136,23 @@ public final class NominalProjectile {
       @Nullable Double lifetime) {
     Metric<Channels> alpha = alpha(damagePerProjectile, projectiles, launcherMultiplier);
     return new Values(alpha, nominalDps(alpha, rpm), flightDistance(speed, lifetime));
+  }
+
+  /**
+   * Derives alpha and the nominal damage per second of a stored fire mode.
+   *
+   * @param damagePerProjectile the direct-hit damage per channel with the launcher's multiplier, a
+   *     value {@code null} when unstated
+   * @param projectiles the projectiles per discharge, positive
+   * @param rpm the discharges per minute, positive
+   * @return the values with their outcomes, the flight distance without its inputs
+   */
+  @NotNull
+  public static Values ofStored(
+      @NotNull Map<String, Double> damagePerProjectile,
+      @Nullable Integer projectiles,
+      @Nullable Double rpm) {
+    return of(damagePerProjectile, projectiles, STORED_LAUNCHER_MULTIPLIER, rpm, null, null);
   }
 
   /**

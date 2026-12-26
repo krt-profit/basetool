@@ -142,7 +142,7 @@ class RowValues {
               "dps",
               weapon.nominalDps().total(),
               quantities::plain,
-              !weapon.fireRateAssumptions().isEmpty(),
+              !weapon.nominalDpsAssumptions().isEmpty(),
               locale));
     } else if (weapon.beam() != null && weapon.beam().damagePerSecond() != null) {
       shown.add(

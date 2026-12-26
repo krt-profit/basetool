@@ -36,8 +36,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePositi
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePositionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SequenceDps;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -52,7 +55,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Computes the recipe view's values at a member's branch and qualities (REQ-INV-074): every stat
  * through {@link QualityFormula}, and per fire mode the damage and fire rate before the alpha and
- * the nominal damage per second are derived from them.
+ * the nominal damage per second are derived from them; that of a sequence by {@link SequenceDps}.
  */
 final class RecipeQualities {
 
@@ -79,7 +82,7 @@ final class RecipeQualities {
    *
    * @param recipe the stored recipe; its groups and modifiers are read
    * @param baseStats the crafted item's stored base values
-   * @param modes the crafted weapon's fire modes
+   * @param modes every stored fire-mode entry of the crafted weapon
    * @param request the member's branch and qualities
    * @return the values, or the rejection of the qualities
    */
@@ -87,7 +90,7 @@ final class RecipeQualities {
   static RecipeQualityResponse of(
       @NotNull Blueprint recipe,
       @NotNull List<BlueprintStatBaseDto> baseStats,
-      @NotNull List<BlueprintWeaponModeDto> modes,
+      @NotNull List<GameItemWeaponMode> modes,
       @NotNull RecipeQualityRequest request) {
     Set<BlueprintRecipePosition> chosen =
         request.chosenGroups().stream()
@@ -112,10 +115,35 @@ final class RecipeQualities {
               QualityFormula.FORMULA_VERSION,
               null,
               stats(qualityRecipe, evaluated, baseStats, fireRateAssumptions),
-              modes.stream()
-                  .map(mode -> weaponMode(evaluated, mode, fireRateAssumptions))
-                  .toList());
+              weaponModes(evaluated, modes, fireRateAssumptions));
     };
+  }
+
+  /**
+   * Computes the fire modes at the qualities.
+   *
+   * @param evaluated the formula's result
+   * @param modes every stored fire-mode entry of the weapon
+   * @param fireRateAssumptions the assumptions behind a changed fire rate
+   * @return one entry per stored one
+   */
+  @NotNull
+  private static List<RecipeQualityResponse.RecipeQualityWeaponMode> weaponModes(
+      @NotNull QualityEvaluation.Evaluated evaluated,
+      @NotNull List<GameItemWeaponMode> modes,
+      @NotNull List<ValueAssumption> fireRateAssumptions) {
+    List<WeaponFireMode> weapon = modes.stream().map(WeaponFireMode::of).toList();
+    return modes.stream()
+        .map(mode ->
+            weaponMode(
+                evaluated,
+                mode,
+                SequenceDps.of(
+                    weapon,
+                    mode.getModeIndex(),
+                    damage -> evaluated.valueOf(WEAPON_DAMAGE_KEY, damage).value()),
+                fireRateAssumptions))
+        .toList();
   }
 
   /**
@@ -208,32 +236,58 @@ final class RecipeQualities {
    *
    * @param evaluated the formula's result
    * @param mode the stored fire mode
+   * @param sequence the damage per second of the sequence the mode is, or {@code null}
    * @param fireRateAssumptions the assumptions behind a changed fire rate
    * @return the mode's values
    */
   @NotNull
   private static RecipeQualityResponse.RecipeQualityWeaponMode weaponMode(
       @NotNull QualityEvaluation.Evaluated evaluated,
-      @NotNull BlueprintWeaponModeDto mode,
+      @NotNull GameItemWeaponMode mode,
+      @Nullable NominalProjectile.Channels sequence,
       @NotNull List<ValueAssumption> fireRateAssumptions) {
-    Double damageBase =
-        mode.damagePerPellet() != null ? mode.damagePerPellet() : mode.damagePerSecond();
-    TargetValue damage = evaluated.valueOf(WEAPON_DAMAGE_KEY, damageBase);
-    TargetValue fireRate = evaluated.valueOf(WEAPON_FIRE_RATE_KEY, mode.fireRate());
-    Double damagePerPellet = mode.damagePerPellet() == null ? null : damage.value();
+    boolean projectile = mode.getDamagePerPellet() != null;
+    TargetValue damage =
+        evaluated.valueOf(
+            WEAPON_DAMAGE_KEY, projectile ? mode.getDamagePerPellet() : mode.getDamagePerSecond());
+    TargetValue fireRate = evaluated.valueOf(WEAPON_FIRE_RATE_KEY, mode.getFireRate());
+    Double damagePerPellet = projectile ? damage.value() : null;
     NominalProjectile.Values projection =
         BlueprintWeaponModeDto.projection(
-            mode.modeKind(), mode.pellets(), damagePerPellet, fireRate.value());
+            mode.getModeKind(), mode.getPellets(), damagePerPellet, fireRate.value());
+    Double nominalDps = BlueprintWeaponModeDto.nominalDps(projection, sequence);
+    List<ValueAssumption> rateAssumptions =
+        whenChanged(mode.getFireRate(), fireRate.value(), fireRateAssumptions);
     return new RecipeQualityResponse.RecipeQualityWeaponMode(
-        mode.modeIndex(),
+        mode.getModeIndex(),
         damage.state(),
         damagePerPellet,
-        mode.damagePerPellet() == null ? damage.value() : null,
+        projectile ? null : damage.value(),
         fireRate.state(),
         fireRate.value(),
         projection == null ? null : NominalProjectile.total(projection.alpha()),
-        projection == null ? null : NominalProjectile.total(projection.nominalDps()),
-        whenChanged(mode.fireRate(), fireRate.value(), fireRateAssumptions));
+        nominalDps,
+        rateAssumptions,
+        dpsAssumptions(nominalDps, sequence, rateAssumptions));
+  }
+
+  /**
+   * Names what a damage per second rests on.
+   *
+   * @param nominalDps the damage per second, or {@code null}
+   * @param sequence that of the sequence, or {@code null} for one that follows from the fire rate
+   * @param rateAssumptions the assumptions behind the fire rate
+   * @return the assumptions, empty without a damage per second
+   */
+  @NotNull
+  private static List<ValueAssumption> dpsAssumptions(
+      @Nullable Double nominalDps,
+      @Nullable NominalProjectile.Channels sequence,
+      @NotNull List<ValueAssumption> rateAssumptions) {
+    if (nominalDps == null) {
+      return List.of();
+    }
+    return sequence == null ? rateAssumptions : List.of(ValueAssumption.SEQUENCE_TIMING);
   }
 
   /**

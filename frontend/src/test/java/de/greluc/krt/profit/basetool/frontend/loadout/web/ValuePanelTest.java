@@ -73,7 +73,7 @@ class ValuePanelTest {
     assertThat(dps.text()).isEqualTo("1.234");
     assertThat(dps.estimated()).isTrue();
     assertThat(dps.types()).containsExactly("Physisch");
-    assertThat(groups.getFirst().assumptions()).containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
+    assertThat(groups.getFirst().assumptions()).containsExactly(ValueAssumption.SEQUENCE_TIMING);
   }
 
   @Test
@@ -275,7 +275,7 @@ class ValuePanelTest {
 
   private static LoadoutSumDto<Channels> estimated(double total) {
     return new LoadoutSumDto<>(
-        SumState.COMPLETE, channels(total), List.of(ValueAssumption.SEQUENCE_STEP_RATE), List.of());
+        SumState.COMPLETE, channels(total), List.of(ValueAssumption.SEQUENCE_TIMING), List.of());
   }
 
   private static Channels channels(double total) {

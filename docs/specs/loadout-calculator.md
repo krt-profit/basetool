@@ -7,7 +7,7 @@
 > (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-011), and the loadout page shows them. The decisions
 > come from the wayfinder map [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820). The formulas are those of p4kx's
-> formula version 2.
+> formula version 3, which adds to versions 1 and 2 and changes none of their rules.
 
 # Loadout calculator
 
@@ -39,10 +39,13 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 - A sum with an estimated contribution is estimated.
 - Four assumptions make a value estimated until p4kx confirms them or a measurement stands beside the
   contract: the effect of crafting quality on the **fire rate of ship weapons**, the **damage-type
-  names of the six shield ranges** (REQ-P4K-111), that a gun whose fire mode is a **sequence**
-  fires at the rate of its step, and that a **part the export mounts without defining it**, such as a
-  display or a window, draws neither power nor coolant. The catalogue does not state the delay between
-  the steps, so the assumption holds for a sequence of a single step as well.
+  names of the six shield ranges** (REQ-P4K-111), the **timing of a fire sequence**, and that a
+  **part the export mounts without defining it**, such as a display or a window, draws neither power
+  nor coolant.
+- **The timing of a fire sequence** is the assumption of formula version 3: each repetition of a step
+  fires once and advances after its delay, the last one included, and triggers and restarts add no
+  time. It holds for a sequence of a single step as well. The nominal rate of a step's action is no
+  estimate of its delay and stands for none.
 - **The assumption on undefined parts** is shown beside the sum, in German and in English. Decided by the
   owner on 2026-12-24.
 - Any other estimate appears only once measurements on at least three ships stand in p4kx's contract
@@ -62,7 +65,8 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 - [x] A value without a rule is absent from the answer, not empty or zero.
 
 The answer carries the assumptions of a value; an empty list means evidenced. The recipe view shows the
-same mark on one crafted ship weapon (REQ-INV-075).
+same mark on one crafted ship weapon, and the same DPS with it for a gun that fires a sequence
+(REQ-INV-075).
 
 **Tests:** `RecipeQualitiesTest`, `CraftedItemValueServiceTest`, `GameItemFactTest`,
 `LoadoutCalculationServiceTest`, `ValuePanelTest`, `LoadoutDraftMvcTest`
@@ -95,7 +99,7 @@ rule of the preset (REQ-LCALC-006).
 
 | Group | Values | Rule |
 | --- | --- | --- |
-| Damage | alpha and nominal DPS per weapon, weapon group and ship, in total and per damage type | formula version 1 |
+| Damage | alpha and nominal DPS per weapon, weapon group and ship, in total and per damage type | formula version 1; the DPS of a fire sequence version 3 |
 | Beam weapons | damage per second as stored, in a row of its own | stored |
 | Burst and charge | damage per burst; charge and cooldown times | formula version 2; stored |
 | Missiles and torpedoes | damage installed, per damage type | formula version 2 |
@@ -144,8 +148,12 @@ number.
   the calculator names it.
 - Conditional alternatives of a weapon are not added up. A fire mode with several entries, such as one
   per ammunition, has no value of its own, and neither has a charged one. The steps of a sequence that
-  differ in nothing but their rate share one damage per discharge: such a gun keeps its alpha and has
-  no DPS.
+  differ in nothing but their rate share one damage per discharge: such a gun keeps its alpha.
+- **A fire sequence** has one DPS for all its steps: the damage of every discharge over the time all
+  delays take (REQ-P4K-119 stores them). The fire rate stays the nominal rate of the step's action, and
+  a crafted fire rate changes that rate alone, not the delays. There is no DPS, and the gun is named,
+  while a step has no positive delay, no known unit or no damage, fires a burst or a charge, or has two
+  ammunitions to choose from, while the mode is unknown, and until an export of p4kx 0.5.7 was imported.
 - **A damage type that is not stated** leaves the damage unknown; the types that are stated are not
   shown as if they were all.
 - **A factory part that is no item** counts with what the catalogue states about it (REQ-P4K-123) and is
@@ -170,7 +178,10 @@ number.
 - [x] Two power plants with different units give two sums.
 - [x] A ship with a mining-only grid does not count it.
 - [x] A weapon and a missile with a damage type that is not stated have no value and are named.
-- [x] A gun whose steps differ only in their rate keeps its alpha and is named in the DPS sum.
+- [x] A gun whose steps differ only in their rate keeps its alpha, and one whose steps differ in their
+  damage has no alpha; both have the DPS of the whole sequence.
+- [x] A sequence with a step the formula has no value for has no DPS and is named in the DPS sum.
+- [x] A crafted fire rate changes no DPS of a sequence, a crafted damage does.
 - [x] A shield, a cargo grid, a flight controller and a consumer that are no items count with their
   stored values; a door and a crate are not named.
 - [x] A part the export does not define leaves the drawn sums complete, with the assumption.
@@ -179,7 +190,8 @@ number.
 - [x] An undefined part on a port that takes a grid is named in the cargo sum.
 - [x] An assumption stays with a sum that has no known value.
 
-**Tests:** `InstalledSumTest`, `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
+**Tests:** `InstalledSumTest`, `WeaponValuesTest`, `LoadoutCalculationServiceTest`,
+`LoadoutFormulaParityTest`
 
 #### REQ-LCALC-005 — The calculator works on the resolved loadout
 

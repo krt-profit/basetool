@@ -70,7 +70,7 @@ class PartDetailsTest {
     assertThat(parts.getFirst().lines())
         .containsExactly(
             new PartValueLine("Feuermodus", "Dauerfeuer, der erste von 2", null),
-            new PartValueLine("Feuerrate", "750 /min", ValueAssumption.SEQUENCE_STEP_RATE),
+            new PartValueLine("Feuerrate", "750 /min", ValueAssumption.SHIP_WEAPON_FIRE_RATE),
             new PartValueLine("Flugweite", "2.400 m", null),
             new PartValueLine("Hitze je Schuss", "1,5", null),
             new PartValueLine("Feuert beim Hochlaufen", "Nein", null),
@@ -197,9 +197,10 @@ class PartDetailsTest {
         2,
         null,
         null,
+        List.of(),
         null,
         750.0,
-        List.of(ValueAssumption.SEQUENCE_STEP_RATE),
+        List.of(ValueAssumption.SHIP_WEAPON_FIRE_RATE),
         2_400.0,
         null,
         null,

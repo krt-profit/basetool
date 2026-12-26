@@ -225,7 +225,7 @@ An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts i
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.7.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableCellImportTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
@@ -2463,7 +2463,9 @@ column (`P4K`, `SCWIKI`):
   p4kx weapon projection (`formulaVersion` 1): `alpha`, projectiles per discharge times the damage
   of one projectile, and `nominalDps`, alpha times the discharges per minute over 60. A burst,
   charged, beam or tool entry has neither, and a missing input leaves them `null` (ADR-0449
-  Amendment 6). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
+  Amendment 6). The `nominalDps` of a sequence is that of all its steps (REQ-P4K-119, REQ-LCALC-004),
+  the same on each entry of the mode, and `nominalDpsAssumptions` names what it rests on (ADR-0449
+  Amendment 7). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
   against them;
 - the catalogue carries the raw damage multiplier; the `1 − multiplier` mitigation conversion stays
   in the Basetool for both sources;
@@ -2504,7 +2506,8 @@ column (`P4K`, `SCWIKI`):
 - [x] The flight distance is imported per entry in metres; an unreadable or non-positive one is
   unstated and counted as `unstated` by the gauge.
 - [x] The derived alpha and damage per second equal p4kx's projection for every `nominalBullet`
-  row of the fixture.
+  row of the fixture; for a sequence's row, whose damage per second is that of one action, the alpha
+  alone.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
@@ -3277,7 +3280,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.6`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.7`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*
@@ -5738,7 +5741,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Value | Table | Dataset | Completeness key |
 | --- | --- | --- | --- |
 | Cargo grid | `game_item_cargo_grid` (`V542`) | `configurations.facilities` | `cargoGrids` |
-| Missile and torpedo | `game_item_missile` (`V543`) | `configurations.explosives` | `missiles` |
+| Missile, torpedo and bomb | `game_item_missile` (`V543`) | `configurations.explosives`, `configurations.bombs` | `missiles` |
 | Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
 | Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
@@ -5754,10 +5757,11 @@ shows on its own. The import stores each kind in a table of its own, written by 
   holds only mined material (`miningOnly`). Its container sizes are judged by the rule of
   REQ-P4K-104 for this one grid: empty for a mining-only grid, `NULL` where the catalogue states no
   mining flag, no limits or no container shape.
-- **Missile and torpedo.** The damage of one explosion in damage points, one column per damage type,
-  and its radii in metres, from the `missile` configuration's `explosionParams`. The selection
-  `missileItems` lists every one. A damage payload other than `info` is unreadable. The reduced
-  catalogue of p4kx 0.5.6 holds no damage of the three bombs, so a bomb has no row.
+- **Missile, torpedo and bomb.** The damage of one explosion in damage points, one column per damage
+  type, and its radii in metres, from the `explosionParams` of the `missile` or the `bomb`
+  configuration. The selections `missileItems` and `bombItems` list every one. A damage payload other
+  than `info` is unreadable. The table is complete only while the catalogue lists both datasets: an
+  export older than p4kx 0.5.7 has no bombs, so its APPLY leaves the table as it is.
 - **Generated power and coolant.** The first generation flow of each, the one the blueprint stat
   reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
   millionth resource units per second. Amounts of different units are never converted. An unknown
@@ -5796,6 +5800,16 @@ shows on its own. The import stores each kind in a table of its own, written by 
   which entries a weapon lists. A detail the rows of one entry disagree on is unknown, never the
   first of them: the `Looping` sequence of `TOAG_LaserRepeater_S3` fires one action without heat and
   one with 1200, and nothing in the record says which counts.
+- **Fire sequence.** An entry of a `sequence` mode states which steps of the sequence fire its shot:
+  the mode (`Individually`, `Automatically`, `Looping`), how many steps the whole sequence has, and of
+  each step its position from zero, its delay with the unit (`RPM` or `Seconds`) and its repetitions,
+  as the catalogue states them, a zero delay included. The timing is part of every accepted export.
+  Each step also states whether it fires a single shot, which it does when the combat base of its
+  action has the model `nominalBullet`; a burst is none, with or without a stated timing. The mark
+  stays with the step, so rows that share one entry share its steps and no burst is lost. An
+  entry holds steps only when every row it stands for is fired by a step of the sequence itself. A
+  delay the catalogue leaves out stays unstated. The nominal rate of the action stays the entry's
+  fire rate and never stands in for a delay. A mode or a unit the import does not know is unreadable.
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
   REQ-P4K-003) and keeps the item's stored row. This holds for every cell of a cargo grid the import
@@ -5837,8 +5851,9 @@ other assignment fits, for example:
   mining-only grid takes no container, and one the catalogue does not state enough of has unknown
   sizes.
 - [x] A capacity the catalogue cannot read is reported, never zero, and keeps the stored row.
-- [x] A missile's damage per type and its radii are read; another damage payload and an unreadable
-  type are reported.
+- [x] A missile's and a bomb's damage per type and radii are read; another damage payload and an
+  unreadable type are reported.
+- [x] A catalogue without the bombs removes neither a missile nor a bomb.
 - [x] What a component generates keeps its unit; a zero is a value, an unknown unit is reported.
 - [x] The signature online and travelling is stored, a zero included; other states have none.
 - [x] A flight controller's speed and rotation limits are stored; a missing one is unstated.
@@ -5846,6 +5861,12 @@ other assignment fits, for example:
   and keeps the stored pools.
 - [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
   charge for a charged one; a changed detail updates the entry.
+- [x] An entry of a sequence stores the delay, unit and repetitions of each of its steps, and two
+  steps with one shot are one entry with both steps; another mode stores none.
+- [x] A sequence of two bursts that differ in their timing, one of a burst beside a plain shot, and one
+  with a burst without a timing keep the mark of the burst, so the sequence has no DPS.
+- [x] A delay the catalogue cannot read and an unknown unit or mode keep the stored entries and are
+  reported, in a preview too; a corrected delay is stored.
 - [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
   ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
   one entry in which the differing value is unknown.
@@ -5871,7 +5892,7 @@ other assignment fits, for example:
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
 `GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `GameItemUnstatedDraw`,
-`ShipPowerPools`, `WeaponModeDetails`, V542–V545, V547, V609 · **Issues:** #4447, #4448, #4449, #4450, #4451
+`ShipPowerPools`, `WeaponModeDetails`, `P4kReducedWeaponSequences`, `WeaponSequence`, V542–V545, V547, V609 · **Issues:** #4447, #4448, #4449, #4450, #4451
 
 ### REQ-P4K-123 — what the catalogue states about a factory part that is no item is stored for the loadouts
 

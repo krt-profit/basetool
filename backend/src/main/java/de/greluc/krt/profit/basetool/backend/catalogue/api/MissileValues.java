@@ -25,7 +25,7 @@ import jakarta.persistence.Embedded;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What a missile or torpedo deals when it explodes (REQ-P4K-119).
+ * What a missile, torpedo or bomb deals when it explodes (REQ-P4K-119).
  *
  * @param damage the damage, or {@code null} when no type is stated
  * @param minRadius the radius in metres up to which it deals its full damage, or {@code null}

@@ -193,9 +193,20 @@ function appendDamageRanges(line, mode, dict, lang) {
 }
 
 /**
+ * Names the damage per second of an entry; for a sequence it is that of all its steps.
+ *
+ * @param {BpWeaponMode} mode the entry
+ * @param {KrtI18nDict} dict the recipe's translations
+ * @returns {string} the label
+ */
+export function nominalDpsLabel(mode, dict) {
+    return label(dict, mode.modeKind === 'SEQUENCE' ? 'modeSequenceDps' : 'modeNominalDps');
+}
+
+/**
  * Appends a projectile entry's base alpha, theoretical damage per second and flight distance to
  * its line, as the p4kx weapon projection derives them before any quality applies („Alpha 46 ·
- * DPS 295,2 · Flugweite 600 m").
+ * DPS 295,2 · Flugweite 600 m"); a damage per second that rests on an assumption carries the mark.
  *
  * @param {HTMLElement} line the line
  * @param {BpWeaponMode} mode the entry
@@ -205,18 +216,19 @@ function appendDamageRanges(line, mode, dict, lang) {
  */
 export function appendProjectileValues(line, mode, dict, lang) {
     const unit = label(dict, 'statUnitMETER');
-    /** @type {[string, number | null | undefined, string | null][]} */
+    const dpsMark = estimatedMark(mode.nominalDpsAssumptions, dict);
+    /** @type {[string, number | null | undefined, string | null, HTMLElement | null][]} */
     const values = [
-        ['modeAlpha', mode.alpha, null],
-        ['modeNominalDps', mode.nominalDps, null],
-        ['modeFlightDistance', mode.flightDistance, unit],
+        [label(dict, 'modeAlpha'), mode.alpha, null, null],
+        [nominalDpsLabel(mode, dict), mode.nominalDps, null, dpsMark],
+        [label(dict, 'modeFlightDistance'), mode.flightDistance, unit, null],
     ];
     const title = `${label(dict, 'modeBaseValue')} · ${label(dict, 'statSourceP4K')}`;
     let stated = false;
-    values.forEach(([key, value, suffix]) => {
+    values.forEach(([name, value, suffix, mark]) => {
         if (value != null) {
             const number = formatStatNumber(value, lang);
-            appendChip(line, label(dict, key), title).textContent = suffix
+            appendChip(line, name, title, mark).textContent = suffix
                 ? `${number} ${suffix}`
                 : number;
             stated = true;

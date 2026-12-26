@@ -22,21 +22,31 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFireModes.baseValues;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SequenceDps;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponCharge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFalloff;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponPenetration;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -812,6 +822,7 @@ class P4kReducedWeaponModesTest {
                 null,
                 null,
                 null,
+                null,
                 null));
   }
 
@@ -833,6 +844,7 @@ class P4kReducedWeaponModesTest {
                 new WeaponCharge(2.0, 0.5, true, false, 1.5),
                 null,
                 null,
+                null,
                 null));
   }
 
@@ -849,7 +861,7 @@ class P4kReducedWeaponModesTest {
         .extracting(FireMode::details)
         .containsExactly(
             new WeaponModeDetails(
-                null, null, new WeaponCharge(2.0, null, null, null, null), null, null, null),
+                null, null, new WeaponCharge(2.0, null, null, null, null), null, null, null, null),
             null);
   }
 
@@ -890,7 +902,8 @@ class P4kReducedWeaponModesTest {
                 null,
                 new WeaponHeat(0.0, 0.5, 1.5, false),
                 new WeaponPenetration(0.0375, 0.5, 5.0, 0.25),
-                new WeaponFalloff(energy(100), energy(0.5), energy(10))));
+                new WeaponFalloff(energy(100), energy(0.5), energy(10)),
+                null));
     assertThat(modes.ammunition(WEAPON)).containsExactly(1L);
   }
 
@@ -934,6 +947,201 @@ class P4kReducedWeaponModesTest {
         .singleElement()
         .extracting(mode -> mode.details().heat())
         .isEqualTo(new WeaponHeat(null, 0.5, 1.5, false));
+  }
+
+  /** A sequence that fires the actions 10, 11 and 10 again. */
+  private static final String SEQUENCE =
+      """
+      {"componentOrdinal":7,"fireActions":[1,0],"actionNodes":[
+        {"sourceValueOrdinal":"9","kind":{"type":"sequence","value":{"mode":"Looping",
+          "sequenceEntries":[
+            {"weaponAction":1,"actionSourceValueOrdinal":"10",
+              "delay":{"type":"f32","finite":0.25},"unit":"Seconds","repetitions":2},
+            {"weaponAction":2,"actionSourceValueOrdinal":"11",
+              "delay":600,"unit":"RPM","repetitions":1},
+            {"weaponAction":1,"actionSourceValueOrdinal":"10",
+              "delay":0,"unit":"RPM","repetitions":1}]}}},
+        {"sourceValueOrdinal":"10","kind":{"type":"single","value":{}}},
+        {"sourceValueOrdinal":"11","kind":{"type":"single","value":{}}}]}
+      """;
+
+  private static final List<WeaponFireModeKind> SINGLE_THEN_SEQUENCE =
+      List.of(WeaponFireModeKind.SINGLE, WeaponFireModeKind.SEQUENCE);
+
+  @Test
+  void theEntriesOfASequence_stateTheStepsThatFireThem_andAnotherModeStatesNone() {
+    modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptBase(WEAPON, bullet(1, "10", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 40, 600).put("componentOrdinal", 7));
+    modes.acceptActions(WEAPON, MAPPER.readTree(SEQUENCE));
+
+    assertThat(modes.build(WEAPON, SINGLE_THEN_SEQUENCE, Map.of()))
+        .extracting(mode -> mode.details().sequence())
+        .containsExactly(
+            null,
+            new WeaponSequence(
+                WeaponSequenceMode.LOOPING,
+                3,
+                List.of(
+                    new WeaponSequenceStep(0, 0.25, WeaponDelayUnit.SECONDS, 2, true),
+                    new WeaponSequenceStep(2, 0.0, WeaponDelayUnit.RPM, 1, true))),
+            new WeaponSequence(
+                WeaponSequenceMode.LOOPING,
+                3,
+                List.of(new WeaponSequenceStep(1, 600.0, WeaponDelayUnit.RPM, 1, true))));
+    assertThat(modes.unreadSequences(WEAPON)).isEmpty();
+  }
+
+  @Test
+  void aDelayTheCatalogueLeavesOut_staysUnstated_andIsNotReportedAsUnread() {
+    modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 40, 600).put("componentOrdinal", 7));
+    modes.acceptActions(WEAPON, MAPPER.readTree(SEQUENCE.replace("\"delay\":600,", "")));
+
+    assertThat(modes.build(WEAPON, SINGLE_THEN_SEQUENCE, Map.of()))
+        .filteredOn(mode -> mode.modeIndex() == 1)
+        .singleElement()
+        .extracting(mode -> mode.details().sequence().steps())
+        .isEqualTo(List.of(new WeaponSequenceStep(1, null, WeaponDelayUnit.RPM, 1, true)));
+    assertThat(modes.unreadSequences(WEAPON)).isEmpty();
+  }
+
+  @Test
+  void stepsThatFireTheSameShot_areOneEntry_withTheStepsOfBoth() {
+    modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptBase(WEAPON, bullet(1, "10", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptActions(WEAPON, MAPPER.readTree(SEQUENCE));
+
+    assertThat(modes.build(WEAPON, SINGLE_THEN_SEQUENCE, Map.of()))
+        .filteredOn(mode -> mode.modeIndex() == 1)
+        .singleElement()
+        .extracting(mode -> mode.details().sequence().steps())
+        .asInstanceOf(InstanceOfAssertFactories.list(WeaponSequenceStep.class))
+        .extracting(WeaponSequenceStep::position)
+        .containsExactly(0, 1, 2);
+  }
+
+  @Test
+  void aShotNoStepFiresItself_statesNoSteps_norDoesTheEntryItSharesWithAStep() {
+    modes.acceptBase(WEAPON, bullet(1, "12", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptBase(WEAPON, bullet(1, "10", 1L, 1, 30, 600).put("componentOrdinal", 7));
+    modes.acceptBase(WEAPON, bullet(1, "10", 1L, 1, 40, 600).put("componentOrdinal", 8));
+    modes.acceptActions(WEAPON, MAPPER.readTree(SEQUENCE));
+
+    assertThat(modes.build(WEAPON, SINGLE_THEN_SEQUENCE, Map.of()))
+        .filteredOn(mode -> mode.modeIndex() == 1)
+        .hasSize(2)
+        .allSatisfy(mode -> assertThat(mode.details().sequence()).isNull());
+  }
+
+  @Test
+  void aSequenceOfPlainShots_hasADps() {
+    assertThat(sequenceDps(plain("10"), plain("11")).total()).isCloseTo(160 / 0.7, within(1e-6));
+  }
+
+  @Test
+  void aSequenceOfTwoBursts_thatFireDifferentlyOften_hasNoDps() {
+    assertThat(sequenceDps(burst("10", 3), burst("11", 5))).isNull();
+  }
+
+  @Test
+  void aSequenceOfABurstBesideAPlainShot_hasNoDps_inEitherOrder() {
+    assertThat(sequenceDps(burst("10", 3), plain("11"))).isNull();
+    assertThat(sequenceDps(plain("10"), burst("11", 3))).isNull();
+  }
+
+  @Test
+  void aSequenceWithABurstThatStatesNoTiming_hasNoDps() {
+    assertThat(sequenceDps(burst("10", null), burst("11", null))).isNull();
+    assertThat(sequenceDps(burst("10", null), plain("11"))).isNull();
+  }
+
+  /**
+   * Reads a weapon whose first fire mode is {@link #SEQUENCE} with a delay on every step and
+   * computes its damage per second.
+   *
+   * @param rows the combat bases of the actions 10 and 11
+   * @return the damage per second, or {@code null}
+   */
+  @Nullable
+  private static NominalProjectile.Channels sequenceDps(@NotNull ObjectNode... rows) {
+    P4kReducedWeaponModes read = new P4kReducedWeaponModes();
+    for (ObjectNode row : rows) {
+      read.acceptBase(WEAPON, row);
+    }
+    read.acceptActions(
+        WEAPON,
+        MAPPER.readTree(
+            SEQUENCE
+                .replace("\"fireActions\":[1,0]", "\"fireActions\":[0]")
+                .replace("\"delay\":0", "\"delay\":600")));
+    List<WeaponFireMode> entries =
+        read.build(WEAPON, List.of(WeaponFireModeKind.SEQUENCE), Map.of()).stream()
+            .map(mode ->
+                new WeaponFireMode(
+                    mode.modeIndex(),
+                    mode.kind(),
+                    mode.ammunitionRole(),
+                    mode.pellets(),
+                    mode.fireRate(),
+                    mode.flightDistance(),
+                    null,
+                    null,
+                    null,
+                    mode.details()))
+            .toList();
+    assertThat(entries).hasSize(1);
+    return SequenceDps.of(entries, 0, Function.identity());
+  }
+
+  /**
+   * Builds the combat base of a plain shot that states every damage type.
+   *
+   * @param action the source ordinal of its action
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode plain(@NotNull String action) {
+    ObjectNode row = bullet(0, action, 1L, 1, 40, 900).put("componentOrdinal", 7);
+    ObjectNode damage = (ObjectNode) row.at("/model/values/damage/perProjectile");
+    List.of("distortion", "thermal", "biochemical", "stun").forEach(type -> damage.put(type, 0.0));
+    return row;
+  }
+
+  /**
+   * Builds the combat base of a burst with the values of {@link #plain}.
+   *
+   * @param action the source ordinal of its action
+   * @param shotCount the discharges of the burst, or {@code null} when no timing is stated
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode burst(@NotNull String action, @Nullable Integer shotCount) {
+    ObjectNode row = plain(action);
+    ((ObjectNode) row.get("model")).put("type", "burst");
+    if (shotCount != null) {
+      ((ObjectNode) row.at("/model/values")).put("shotCount", shotCount);
+    }
+    return row;
+  }
+
+  @Test
+  void aSequenceInAFormTheImportDoesNotKnow_isUnread() {
+    modes.acceptActions(
+        OTHER_WEAPON,
+        MAPPER.readTree(
+            """
+            {"fireActions":[0],"actionNodes":[
+              {"sourceValueOrdinal":"9","kind":{"type":"sequence","value":{"mode":"Shuffled",
+                "sequenceEntries":[{"actionSourceValueOrdinal":"10",
+                  "delay":{"type":"f32","finite":null},"unit":"Frames","repetitions":1.5}]}}}]}
+            """));
+
+    assertThat(modes.unreadSequences(OTHER_WEAPON))
+        .containsExactlyInAnyOrder(
+            "weaponActions.actionNodes.kind.value.mode",
+            "weaponActions.actionNodes.kind.value.sequenceEntries.delay",
+            "weaponActions.actionNodes.kind.value.sequenceEntries.unit",
+            "weaponActions.actionNodes.kind.value.sequenceEntries.repetitions");
   }
 
   @NotNull

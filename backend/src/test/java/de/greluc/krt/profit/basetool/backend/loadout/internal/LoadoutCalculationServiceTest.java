@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
@@ -40,7 +41,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ValueAssumption;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponDelayUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -126,7 +131,7 @@ class LoadoutCalculationServiceTest {
     assertThat(answer.shipId()).isEqualTo(ship.getId());
     assertThat(answer.shipTypeId()).isEqualTo(parts.type.getId());
     assertThat(answer.buildVersion()).isEqualTo("4.4.0-live.1");
-    assertThat(answer.formulaVersion()).isEqualTo(2);
+    assertThat(answer.formulaVersion()).isEqualTo(3);
     assertThat(answer.standIns()).isEmpty();
     LoadoutDamageDto damage = answer.values().damage();
     assertThat(damage.alpha().state()).isEqualTo(SumState.COMPLETE);
@@ -372,16 +377,42 @@ class LoadoutCalculationServiceTest {
   }
 
   @Test
-  void aSequence_firesAtTheRateOfItsStep_whichIsAnAssumption_andItsAlphaIsEvidenced() {
-    LoadoutDamageDto damage = damageOfWingGun(WeaponFireModeKind.SEQUENCE);
+  void aSequence_dealsItsDamageOverItsDelays_whichIsAnAssumption_andItsAlphaIsEvidenced() {
+    LoadoutDamageDto damage =
+        damageOfSequence(
+            new WeaponSequence(
+                WeaponSequenceMode.LOOPING,
+                1,
+                List.of(new WeaponSequenceStep(0, 0.25, WeaponDelayUnit.SECONDS, 1, true))));
 
     LoadoutWeaponDto counted = weapon(damage, WING);
     assertThat(counted.alpha().total()).isEqualTo(5.0);
-    assertThat(counted.nominalDps().total()).isEqualTo(10.0);
-    assertThat(counted.fireRateAssumptions()).containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
-    assertThat(damage.nominalDps().assumptions())
-        .containsExactly(ValueAssumption.SEQUENCE_STEP_RATE);
+    assertThat(counted.nominalDps().total()).isEqualTo(20.0);
+    assertThat(counted.nominalDpsAssumptions()).containsExactly(ValueAssumption.SEQUENCE_TIMING);
+    assertThat(counted.fireRate()).isEqualTo(120.0);
+    assertThat(counted.fireRateAssumptions()).isEmpty();
+    assertThat(damage.nominalDps().assumptions()).containsExactly(ValueAssumption.SEQUENCE_TIMING);
     assertThat(damage.alpha().assumptions()).isEmpty();
+  }
+
+  @Test
+  void aSequenceWhoseTimingIsNotStored_keepsItsAlpha_andIsNamedInTheDps() {
+    LoadoutDamageDto damage = damageOfSequence(null);
+
+    LoadoutWeaponDto counted = weapon(damage, WING);
+    assertThat(counted.alpha().total()).isEqualTo(5.0);
+    assertThat(counted.fireRate()).isEqualTo(120.0);
+    assertThat(counted.nominalDps()).isNull();
+    assertThat(damage.nominalDps().missing()).extracting(SlotPartDto::slot).containsExactly(WING);
+    assertThat(damage.nominalDps().assumptions()).isEmpty();
+  }
+
+  private LoadoutDamageDto damageOfSequence(@Nullable WeaponSequence sequence) {
+    UUID gun = parts.item("Sequence gun", "WeaponGun", 2);
+    GameItemWeaponMode mode = PartValueFixtures.sequence(0, damage(5.0, 0.0), 120.0, sequence);
+    mode.setGameItem(entityManager.find(GameItem.class, gun));
+    values.store(mode);
+    return calculate(entry(WING, gun)).values().damage();
   }
 
   @Test
@@ -391,7 +422,7 @@ class LoadoutCalculationServiceTest {
     LoadoutWeaponDto counted = weapon(damage, WING);
     assertThat(counted.alpha().total()).isEqualTo(5.0);
     assertThat(counted.nominalDps().total()).isEqualTo(10.0);
-    assertThat(counted.fireRateAssumptions()).isEmpty();
+    assertThat(counted.nominalDpsAssumptions()).isEmpty();
     assertThat(damage.nominalDps().assumptions()).isEmpty();
   }
 
@@ -722,6 +753,8 @@ class LoadoutCalculationServiceTest {
     assertThat(counted.fireRate()).isCloseTo(360.0, within(1e-3));
     assertThat(counted.nominalDps().total()).isCloseTo(180.0, within(1e-3));
     assertThat(counted.fireRateAssumptions())
+        .containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
+    assertThat(counted.nominalDpsAssumptions())
         .containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
     assertThat(damage.nominalDps().assumptions())
         .containsExactly(ValueAssumption.SHIP_WEAPON_FIRE_RATE);
