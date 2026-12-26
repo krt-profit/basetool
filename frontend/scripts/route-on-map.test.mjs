@@ -892,6 +892,23 @@ test('a late answer about the route before does not take the new one away', asyn
     assert.match(listOf(page), /Terminal Second/);
 });
 
+test('a flight that starts or ends on an open mission route is read once and is no change of it', async () => {
+    let reads = 0;
+    const first = () => {
+        reads += 1;
+        return stored();
+    };
+    const page = await openMission({ list: runs, first });
+    const hearers = [...page.rooms.get(`mission:${TWO}`)];
+    for (const section of ['routes', 'flight']) {
+        hearers.forEach(({ onChanged }) => onChanged([section]));
+    }
+    await page.changed(`mission:${TWO}`, ['routes', 'flight']);
+    assert.equal(reads, 2, 'at the opening and for all signals together');
+    assert.doesNotMatch(page.voice(), /map\.changed/);
+    showsFirst(page);
+});
+
 test('choosing the open route again gives the other one up', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });

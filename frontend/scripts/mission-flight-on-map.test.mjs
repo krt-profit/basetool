@@ -222,6 +222,50 @@ test('a signal about other parts of the mission reads nothing', async () => {
     assert.equal(page.urls.length, before + 1);
 });
 
+test('an end the mission announces in two sections is read and told once', async () => {
+    const both = ['routes', 'flight'];
+    for (const next of [null, manned({}, { id: ROUTE_ID })]) {
+        for (const frames of [[both], both.map((section) => [section])]) {
+            const page = await openMission();
+            page.backend.state = next;
+            const before = page.urls.length;
+            const hearers = [...page.rooms.get(ROOM)];
+            for (const sections of frames) {
+                for (const { onChanged } of hearers) onChanged(sections);
+            }
+            await settle();
+            await page.rest();
+            assert.equal(page.urls.length, before + 1, `${frames.length} signals`);
+            assert.match(page.list(), /map\.flight\.ended/);
+            assert.equal(page.toasts().length, 1);
+        }
+    }
+});
+
+test('a second signal while the flight is read asks once more and tells nothing twice', async () => {
+    const page = await openMission();
+    const { serve } = page.backend;
+    const answers = [];
+    page.backend.serve = async (method, request) => {
+        const answer = Promise.withResolvers();
+        answers.push(answer);
+        await answer.promise;
+        return serve(method, request);
+    };
+    page.backend.state = null;
+    const [{ onChanged }] = page.rooms.get(ROOM);
+    onChanged(['routes']);
+    await settle();
+    onChanged(['flight']);
+    answers[0].resolve();
+    await settle();
+    answers[1].resolve();
+    await page.rest();
+    assert.equal(answers.length, 2, 'the first answer may be from before the second signal');
+    assert.match(page.list(), /map\.flight\.ended/);
+    assert.equal(page.toasts().length, 1);
+});
+
 test('what happened while the connection was away shows after it', async () => {
     const page = await openMission();
     page.backend.state = later(page.backend.state, { step: 1 });
