@@ -1517,7 +1517,7 @@ val testLoadoutSharingJs =
 val testSharedLoadoutJs =
   registerNodeScriptTest(
     "testSharedLoadoutJs",
-    "Regression tests for the comparison on the page of a shared loadout.",
+    "Regression tests for the page of a shared loadout: the comparison, taking over and reporting.",
     "scripts/shared-loadout.test.mjs",
     "npmSetup",
   ) {
@@ -1527,6 +1527,20 @@ val testSharedLoadoutJs =
       layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-reading.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-values-bar.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/shared-loadout.js"),
+    )
+  }
+
+val testOpenCodeJs =
+  registerNodeScriptTest(
+    "testOpenCodeJs",
+    "Regression tests for the form that opens a share code.",
+    "scripts/open-code.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-share-code.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/sharing/open-code.js"),
     )
   }
 
@@ -2390,6 +2404,7 @@ tasks.named("check").configure {
     testShipLoadoutValuesJs,
     testLoadoutSharingJs,
     testSharedLoadoutJs,
+    testOpenCodeJs,
     testLoadoutLinesJs,
     testHangarSquadronJs,
     testMissionLoadoutsJs,

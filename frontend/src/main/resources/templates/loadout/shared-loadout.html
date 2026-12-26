@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
 <head>
-    <title th:text="#{loadout.shared.title} + ' - ' + ${appTitle}">Geteiltes Loadout - Profit Basetool</title>
+    <title th:text="(${shared == null} ? #{sharing.code.title} : #{loadout.shared.title}) + ' - ' + ${appTitle}">Geteiltes Loadout - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
         <link rel="stylesheet" th:href="@{/css/pages/loadout/ship-loadouts.css}">
     </th:block>
 </head>
 <body>
 <th:block th:fragment="pageContent">
-<main data-testid="shared-loadout-page">
-    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='hangar.title', eyebrowHref=@{/hangar}, titleKey='loadout.shared.title')}"></th:block>
+<main data-testid="shared-loadout-page" th:with="pageHeading=${shared == null} ? #{sharing.code.title} : #{loadout.shared.title}">
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='hangar.title', eyebrowHref=@{/hangar}, titleText=${pageHeading})}"></th:block>
     <div id="shared-loadout" data-testid="shared-loadout" th:data-live-sync-topic="${shareTopic}"
          th:attr="data-load-error=#{loadout.error.refresh},data-reported=#{loadout.report.sent},data-ended=#{loadout.share.ended},data-banned=#{admin.loadoutReports.banned},data-ban-title=#{admin.loadoutReports.ban},data-ban-question=#{admin.loadoutReports.ban.question},data-end-title=#{loadout.share.end},data-end-question=#{admin.loadoutReports.end.question}">
         <th:block th:replace="~{loadout/shared-loadout :: share}"></th:block>
@@ -68,12 +68,12 @@
 </th:block>
 <th:block th:fragment="pageTail">
 <script type="module" th:src="@{/js/loadout/shared-loadout.js}" th:attr="nonce=${cspNonce}"></script>
+<script type="module" th:src="@{/js/sharing/open-code.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 
 <th:block th:fragment="share">
-    <div th:if="${shared == null}" class="card empty-state" role="status" data-testid="shared-loadout-lost">
-        <h2 class="card-title" th:text="#{error.404.title}">Signal verloren</h2>
-        <p th:text="#{loadout.shared.lost}">Dieser Code wurde beendet oder ist unbekannt.</p>
+    <div th:if="${shared == null}" class="card empty-state" data-testid="shared-loadout-lost">
+        <th:block th:replace="~{sharing/open-code :: lostSignal}"></th:block>
     </div>
     <th:block th:if="${shared != null}">
         <div class="lo-bar">

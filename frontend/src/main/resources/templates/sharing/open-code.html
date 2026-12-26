@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<button th:fragment="openButton" type="button" class="btn btn-ghost" data-trigger="share-code-open" data-testid="share-code-open"
+    ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-external-link"/></svg> <span th:text="#{sharing.code.title}">Code &ouml;ffnen</span></button>
+
+<th:block th:fragment="openDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='share-code-modal', titleKey='sharing.code.title', body=~{::share-code-modal-body})}">
+        <th:block th:ref="share-code-modal-body">
+            <form class="no-track" data-trigger="share-code-submit" data-testid="share-code-form">
+                <div class="krt-modal-body">
+                    <th:block th:replace="~{sharing/open-code :: codeField}"></th:block>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="share-code-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn--cta" data-testid="share-code-submit" th:text="#{sharing.code.submit}">&Ouml;ffnen</button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
+
+<th:block th:fragment="lostSignal">
+    <div role="status">
+        <h2 class="card-title" th:text="#{sharing.code.lost}">Signal verloren</h2>
+        <p th:text="#{sharing.code.unknown}">Dieser Code wurde widerrufen oder ist unbekannt.</p>
+    </div>
+    <form class="no-track" data-trigger="share-code-submit" data-testid="share-code-form">
+        <th:block th:replace="~{sharing/open-code :: codeField}"></th:block>
+        <button type="submit" class="btn btn--cta" data-testid="share-code-submit" th:text="#{sharing.code.submit}">&Ouml;ffnen</button>
+    </form>
+</th:block>
+
+<div th:fragment="codeField" class="form-group">
+    <label for="share-code" th:text="#{sharing.code.field}">Code</label>
+    <input type="text" id="share-code" name="code" required maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"
+           aria-describedby="share-code-hint share-code-problem" data-testid="share-code"
+           th:attr="data-unknown=#{sharing.code.unknown},data-too-many=#{sharing.code.tooMany},data-failed=#{sharing.code.failed}">
+    <p class="form-hint" id="share-code-hint" th:text="#{sharing.code.hint}">Zum Beispiel R7KQ-2M9X-PD.</p>
+    <p class="field-error" id="share-code-problem" role="alert" data-testid="share-code-problem" hidden></p>
+</div>
+</body>
+</html>

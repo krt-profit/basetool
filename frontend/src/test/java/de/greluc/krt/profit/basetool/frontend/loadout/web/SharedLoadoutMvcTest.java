@@ -108,6 +108,7 @@ class SharedLoadoutMvcTest {
   @Test
   void theCode_showsTheLoadoutWithItsPartsAndValues() throws Exception {
     assertThat(render(get(PAGE)))
+        .contains("<h1>Geteiltes Loadout</h1>")
         .contains("Eskorte")
         .contains("Constellation Andromeda")
         .contains("Attrition-3 Repeater")
@@ -199,9 +200,17 @@ class SharedLoadoutMvcTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    assertThat(page).contains("Signal verloren").doesNotContain("Eskorte");
+    assertThat(page)
+        .contains("<h1>Code öffnen</h1>")
+        .contains("<title>Code öffnen - ")
+        .contains("Signal verloren")
+        .contains("Dieser Code wurde widerrufen oder ist unbekannt.")
+        .contains("data-testid=\"share-code-form\"")
+        .contains("/js/sharing/open-code.js")
+        .doesNotContain("Eskorte");
     assertThat(render(get(PAGE).param("fragment", "share")))
         .contains("Signal verloren")
+        .contains("data-testid=\"share-code-form\"")
         .doesNotContain("<h1>");
   }
 

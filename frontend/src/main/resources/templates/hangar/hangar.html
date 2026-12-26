@@ -15,6 +15,7 @@
     <th:block th:if="${mineTab}">
         <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='hangar.overview', eyebrowKey='nav.group.operations', titleText=#{hangar.title}, count=null, actions=~{::hangar-actions})}">
             <th:block th:ref="hangar-actions">
+                <button th:replace="~{sharing/open-code :: openButton}"></button>
                 <button type="button" id="fleetview-import-btn" class="btn btn-ghost" data-testid="hangar-import"
                         th:title="#{hangar.import.description}"
                         th:data-uploading="#{hangar.import.uploading}"
@@ -660,6 +661,7 @@
             </form>
         </th:block>
     </th:block>
+    <th:block th:replace="~{sharing/open-code :: openDialog}"></th:block>
     </th:block>
 </main>
 
@@ -715,6 +717,7 @@
     };
 </script>
 <script type="module" th:src="@{/js/hangar/hangar.js}" th:attr="nonce=${cspNonce}"></script>
+<script type="module" th:src="@{/js/sharing/open-code.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 <th:block th:if="${activeTab == 'unit'}">
 <th:block th:replace="~{loadout/fragments/reading :: dialog}"></th:block>

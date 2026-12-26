@@ -107,6 +107,24 @@ class HangarLoadoutWaysMvcTest {
   }
 
   @Test
+  void ownShips_offerToOpenACode_andTheUnitsShipsDoNot() throws Exception {
+    when(backendApiClient.get(eq(MARKS), eq(LoadoutMarksDto.class), any()))
+        .thenReturn(new LoadoutMarksDto(0, List.of()));
+    ships(ship(SHIP, ShipTypeStatus.FLIGHT_READY));
+
+    assertThat(render("/hangar"))
+        .contains("data-testid=\"share-code-open\"", "id=\"share-code-modal\"")
+        .contains("data-testid=\"share-code-form\"", "/js/sharing/open-code.js")
+        .contains("Code öffnen", "Zum Beispiel R7KQ-2M9X-PD.")
+        .doesNotContain("??");
+
+    when(backendApiClient.get(startsWith("/api/v1/hangar/squadron-overview"), anyTypeRef()))
+        .thenReturn(page(List.of()));
+    assertThat(render("/hangar/squadron"))
+        .doesNotContain("data-testid=\"share-code", "id=\"share-code");
+  }
+
+  @Test
   void marksThatCannotBeRead_leaveTheListAndTheButton() throws Exception {
     ships(ship(SHIP, ShipTypeStatus.FLIGHT_READY));
     when(backendApiClient.get(eq(MARKS), eq(LoadoutMarksDto.class), any()))
