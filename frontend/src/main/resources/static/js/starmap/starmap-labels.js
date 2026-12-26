@@ -287,6 +287,21 @@ function restingSpot({ node, same, beside, apart }, room, isChosen) {
 }
 
 /**
+ * Finds the spot of the chosen object's name that can move on farthest with the level, a free one
+ * beside the object first, then a free one apart.
+ *
+ * @param {NameChoice} choice what it may choose from
+ * @param {NameRoom} room what lies on the map
+ * @returns {LabelSpot} the spot farthest from the edge and the buttons
+ */
+function lastingSpot({ node, beside, apart }, room) {
+    const [near, far] = [beside(), apart()];
+    const good = [near, far].map((spots) => spots.filter((spot) => room.isGood(node, spot)));
+    const best = good.find((spots) => spots.length > 0) ?? [...near, ...far];
+    return cheapest(best, (spot) => -room.clearanceOf(spot));
+}
+
+/**
  * Finds the spot of a name while the level is moved: the one it has, or none. The name of a body may
  * lie over marks there, and one that has just come back goes only for another name. The chosen object's
  * name always shows, and looks for another spot once it is out of sight.
@@ -298,9 +313,7 @@ function restingSpot({ node, same, beside, apart }, room, isChosen) {
  */
 function movingSpot(choice, room, { isChosen, now }) {
     const { node, last, same } = choice;
-    if (isChosen) {
-        return same && room.isInSight(same) ? same : restingSpot(choice, room, isChosen);
-    }
+    if (isChosen) return same && room.isInSight(same) ? same : lastingSpot(choice, room);
     const body = !isMarker(node);
     if (!same || !last || !mayShow(last, body, now)) return null;
     if (!body) return room.isGood(node, same) ? same : null;

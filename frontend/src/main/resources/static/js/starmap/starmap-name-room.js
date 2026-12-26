@@ -26,7 +26,7 @@ import { isMarker } from '/js/starmap/starmap-crowding.js';
 import { leadsHome } from '/js/starmap/starmap-leaders.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
 import { nodeBox } from '/js/starmap/starmap-rings.js';
-import { isCut, overlap, roomCost } from '/js/starmap/starmap-room.js';
+import { clearance, isCut, overlap, roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { LabelSpot } from '/js/starmap/starmap-labels.js' */
@@ -150,6 +150,16 @@ export class NameRoom {
      */
     isInSight({ box }) {
         return !isCut(this.size, box);
+    }
+
+    /**
+     * Measures how far a spot is from the edge of the map and the buttons.
+     *
+     * @param {LabelSpot} spot the spot
+     * @returns {number} the distance in pixels
+     */
+    clearanceOf({ box }) {
+        return clearance(this.size, box);
     }
 
     /**

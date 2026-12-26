@@ -647,7 +647,7 @@ const isInSight = (label, { width, height, covered }, room = 0) => {
 const SPARE = 20;
 
 for (const { window, size } of SIZES) {
-    for (const selected of ['Bloom', 'Pyro I', 'Terminus', 'Stanton Gateway']) {
+    for (const selected of ['Bloom', 'Pyro I', 'Terminus', 'Stanton Gateway', 'PYR6 L2']) {
         for (const [across, down] of [
             [4, 0],
             [-4, 0],
@@ -658,6 +658,7 @@ for (const { window, size } of SIZES) {
             const chosen = { selected, cursor: null };
             view.lookAt({ centre: { x: 0, y: 0 }, scale: 1.5 });
             let scene = draw(view, pyro, 'pyro', size, chosen);
+            let lastHop = -Infinity;
             for (let step = 0; step < 80; step++) {
                 const before = scene.labels.find(({ id }) => id === selected);
                 const from = spotsOf(scene).get(selected);
@@ -677,6 +678,8 @@ for (const { window, size } of SIZES) {
                 if (!from || Math.hypot(x - from[0], y - from[1]) < JUMP) continue;
                 const stayed = { ...before, x: node.x + from[0], y: node.y + from[1] };
                 assert.ok(!isInSight(stayed, size, SPARE), `${at}: the name hops without need`);
+                assert.ok(step - lastHop > 1, `${at}: the name hops in every step`);
+                lastHop = step;
             }
         }
     }

@@ -123,8 +123,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   - The name of a place is left out as soon as something is in its way, and comes back at rest.
   - The name of a body that was left out comes back at its own place, after 300 ms at the earliest, and
     then stays at least as long, unless it would lie on another name.
-  - The name of the chosen object shows as long as the object is on the map. It moves to a better place
-    at once when it would leave the map or come under a button.
+  - The name of the chosen object shows as long as the object is on the map. When it would leave
+    the map or come under a button, it moves at once to the free place farthest from both, one beside the
+    object first.
 - The names look for new places when the map has rested for a fifth of a second, or at once when the
   view jumps in one step, as with reduced motion. A name that still stands well beside its object keeps
   its side then, right beyond the ring or the signs the object has by now.
@@ -155,8 +156,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   name comes or goes twice at most on average, and on a desktop five of the seven bodies of Pyro have
   their name on average (`starmap-names.test.mjs`).
 - [x] While the map is dragged, the name of the chosen object lies on the map and clear of the buttons
-  as long as the middle of the object is on the map, and it moves only when it would not
-  (`starmap-names.test.mjs`).
+  as long as the middle of the object is on the map. It moves only when it would not, and not in two
+  steps running (`starmap-names.test.mjs`).
 - [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
   without a line (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
