@@ -394,6 +394,7 @@ export async function open({
         location.search = url.slice(location.pathname.length);
         visited[visited.length - 1] = location.search;
     };
+    /** The listeners of each room. */
     const rooms = new Map();
     const waiting = { frames: [], timers: new Map(), started: 0 };
     /** @type {string[]} */
@@ -448,8 +449,14 @@ export async function open({
         },
         liveSync: {
             subscribe: (topic, handlers) => {
-                rooms.set(topic, handlers);
-                return { unsubscribe: () => rooms.delete(topic) };
+                const listeners = rooms.get(topic) ?? new Set();
+                rooms.set(topic, listeners.add(handlers));
+                return {
+                    unsubscribe: () => {
+                        listeners.delete(handlers);
+                        if (listeners.size === 0) rooms.delete(topic);
+                    },
+                };
             },
         },
         requestAnimationFrame: (step) => waiting.frames.push(step),
@@ -567,13 +574,13 @@ export async function open({
         },
         /** Tells the page that others changed something, and waits until it has followed. */
         changed: async (topic, sections) => {
-            rooms.get(topic).onChanged(sections);
+            rooms.get(topic).forEach(({ onChanged }) => onChanged(sections));
             elapse(3_000);
             await rest();
         },
         /** Tells the page that a room is there again after a lost connection. */
         reconnected: async (topic) => {
-            rooms.get(topic).onResync();
+            rooms.get(topic).forEach(({ onResync }) => onResync());
             elapse(3_000);
             await rest();
         },
@@ -616,6 +623,7 @@ export async function open({
                     /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(mark).slice(1).map(Number),
                 ),
         element,
+        window: globals.window,
         drawing,
         asked,
         measured,

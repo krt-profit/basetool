@@ -8,6 +8,7 @@
 </section>
 </th:block>
 <th:block th:fragment="routeScripts">
+<th:block th:replace="~{traderoute/fragments/rating-dialog :: reportDialog}"></th:block>
 <th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
 <script type="module" th:src="@{/js/traderoute/starmap-route.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>

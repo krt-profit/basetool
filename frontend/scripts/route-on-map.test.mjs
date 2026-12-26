@@ -191,6 +191,7 @@ const at = (id, placeId, extra = {}) => stop(id, [], { placeId, ...extra });
 const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.liveSync;',
+    '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
     '/js/kernel/krt-map-extensions.js':
         'export const extendMap = (start) => window.mapExtensions.push(start);',
 });

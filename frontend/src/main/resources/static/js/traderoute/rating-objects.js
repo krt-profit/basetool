@@ -172,7 +172,7 @@ export function placesOf(terminals) {
 /**
  * Names the page of a terminal's place.
  *
- * @param {TerminalChoice} terminal the terminal
+ * @param {Pick<TerminalChoice, 'id' | 'placeId'>} terminal the terminal
  * @returns {string} the id of the place, or of the terminal without one
  */
 function placeKey({ id, placeId }) {
@@ -182,7 +182,7 @@ function placeKey({ id, placeId }) {
 /**
  * Finds the page of a terminal's place.
  *
- * @param {TerminalChoice} terminal the terminal
+ * @param {Pick<TerminalChoice, 'id' | 'placeId'>} terminal the terminal
  * @returns {string} its address
  */
 export function placeAddress(terminal) {

@@ -4047,11 +4047,16 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - The head of a place shows its danger rating; *Handel* shows the bug rating of each terminal and the
   availability per commodity and side, each with the marks of REQ-TRADE-125 and REQ-TRADE-126.
-- "Melden" opens the dialog of REQ-TRADE-130, and a link leads to the place's page (REQ-TRADE-129).
+- "Melden" at a terminal opens the dialog of REQ-TRADE-130 with the place's danger, the terminal's bugs
+  and the availability of a commodity and side picked there, each optional. A link in the head leads to
+  the place's page (REQ-TRADE-129).
+- The member's own newest report stands beside each aggregate (REQ-TRADE-127). A place without a
+  commodity terminal has no ratings. Without an answer the details stand as they are.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).
 
 **Acceptance**
 
-- [ ] A member without access to the route tool, and any member while the switch is off, sees no rating
-  on the map.
+- [x] A member without access to the route tool, and any member while the switch is off, sees no rating
+  on the map (`route-ratings-on-map.test.mjs`).
+- [x] A sent report shows at once as "deine Meldung" (`route-ratings-on-map.test.mjs`).

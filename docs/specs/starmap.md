@@ -225,7 +225,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 - **Head:** name, kind, location (system › planet › moon), armistice, monitoring, faction,
   jurisdiction and the marks of REQ-MAP-009. Name, kind and location show at once; armistice and
-  monitoring show only where the source states them.
+  monitoring show only where the source states them. Below them stands the danger rating of
+  REQ-TRADE-196.
 - **Tabs with a count:** *Überblick · Handel · Läden · Bestand*. An empty tab is left out. The details
   open on *Überblick* unless a link names a tab. Each tab loads on its own, so a failed one leaves
   the others usable and offers to be read again. *Überblick* has no count.
@@ -265,6 +266,7 @@ accepted this.
 - Per commodity terminal: its loading modes and largest box, and per commodity the buy price, the sell
   price, the reported stock or demand, and the age. A commodity links to its material page. A stock or
   demand of zero shows as „0 SCU", a missing one as unknown.
+- Bug and availability ratings stand beside them as REQ-TRADE-196 says.
 - Ages follow REQ-TRADE-004. An expired price still shows, muted, and never counts as a best price.
 - A terminal an admin hid does not appear. One without any reported price stays and says so.
 - The tab's count is the number of commodity terminals.

@@ -22,7 +22,7 @@
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 
 /** The room that announces a new data version (REQ-TRADE-186). */
-const DATA_TOPIC = 'traderoutes-data';
+export const DATA_TOPIC = 'traderoutes-data';
 
 /**
  * Hears the member's own room and the one of the data.

@@ -1961,6 +1961,22 @@ val testStarmapSmallMapJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testRouteRatingsOnMapJs =
+  registerNodeScriptTest(
+    "testRouteRatingsOnMapJs",
+    "Tests of the ratings in the place details of the starmap: who sees them and how to report.",
+    "scripts/route-ratings-on-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -2607,6 +2623,7 @@ tasks.named("check").configure {
     testMissionRoutesJs,
     testRouteMapsJs,
     testRouteOnMapJs,
+    testRouteRatingsOnMapJs,
     testRouteSourceJs,
     testRouteStopsJs,
     testStarmapDataJs,

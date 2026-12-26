@@ -26,6 +26,7 @@ import { LiveRows, UPDATED } from '/js/starmap/starmap-live-rows.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { amountText, priceText, reportText } from '/js/starmap/starmap-values.js';
 
+/** @import { DetailsAdditions } from '/js/starmap/starmap-additions.js' */
 /** @import { DetailsTab } from '/js/starmap/starmap-details.js' */
 
 /** @import { LiveRow } from '/js/starmap/starmap-live-rows.js' */
@@ -51,9 +52,10 @@ function amountOf(side, amount) {
  * Renders a commodity at a terminal. An expired price stays, muted.
  *
  * @param {LiveRow<Offer>} offer the commodity and whether its prices or amounts just changed
+ * @param {(KrtHtml | null)[]} added what extensions add to it
  * @returns {KrtHtml} the row
  */
-function offerRow({ row, changed: [newPrice, newAmount] }) {
+function offerRow({ row, changed: [newPrice, newAmount] }, added) {
     const { materialId, name, nameDe, buyPrice, stock, sellPrice, demand } = row;
     const { reportedAt, age = 'FRESH' } = row;
     const amounts = [
@@ -74,7 +76,7 @@ function offerRow({ row, changed: [newPrice, newAmount] }) {
     }</span><span class="place-list__value${age === 'EXPIRED' ? ' text-muted' : ''}">${prices.map(
         (price) =>
             krtHtml`<span class="place-list__price${newPrice ? UPDATED : ''}">${price}</span>`,
-    )}<span class="place-list__sub">${reportText(age, reportedAt)}</span></span></a></li>`;
+    )}<span class="place-list__sub">${reportText(age, reportedAt)}</span></span></a>${added}</li>`;
 }
 
 /**
@@ -82,9 +84,11 @@ function offerRow({ row, changed: [newPrice, newAmount] }) {
  *
  * @param {Terminal} terminal the terminal
  * @param {LiveRow<Offer>[]} offers its commodities by name
+ * @param {DetailsAdditions} additions what extensions add
  * @returns {KrtHtml} its loading modes, its largest box and its commodities
  */
-function terminalSection({ name, autoLoad, loadingDock, freightElevator, largestBox }, offers) {
+function terminalSection(terminal, offers, additions) {
+    const { name, autoLoad, loadingDock, freightElevator, largestBox } = terminal;
     const chips = [
         autoLoad ? mapText('trade.autoLoad') : null,
         loadingDock ? mapText('equipment.LOADING_DOCK') : null,
@@ -97,10 +101,12 @@ function terminalSection({ name, autoLoad, loadingDock, freightElevator, largest
             : krtHtml`<div class="place-facts chip-line">${chips.map(
                   (chip) => krtHtml`<span class="chip chip--data">${chip}</span>`,
               )}</div>`
-    }${
+    }${additions.terminal(terminal)}${
         offers.length === 0
             ? krtHtml`<p class="place-facts text-muted">${mapText('trade.none')}</p>`
-            : krtHtml`<ul class="place-list">${offers.map(offerRow)}</ul>`
+            : krtHtml`<ul class="place-list">${offers.map((offer) =>
+                  offerRow(offer, additions.offer(terminal, offer.row)),
+              )}</ul>`
     }`;
 }
 
@@ -110,7 +116,9 @@ function terminalSection({ name, autoLoad, loadingDock, freightElevator, largest
  * @implements {DetailsTab}
  */
 export class TradeTab {
-    constructor() {
+    /** @param {DetailsAdditions} additions what extensions add */
+    constructor(additions) {
+        this.additions = additions;
         this.id = 'trade';
         this.source = /** @type {const} */ ('prices');
         this.atOnce = false;
@@ -135,8 +143,10 @@ export class TradeTab {
      * @param {string} id the place
      * @returns {Promise<ApiDto<'StarmapTradeDto'>>} the terminals
      */
-    read(id) {
-        return krtFetch.getJson(`/starmap/places/${encodeURIComponent(id)}/trade`);
+    async read(id) {
+        const trade = await krtFetch.getJson(`/starmap/places/${encodeURIComponent(id)}/trade`);
+        this.additions.onTrade(trade.terminals ?? []);
+        return trade;
     }
 
     /**
@@ -164,6 +174,7 @@ export class TradeTab {
             terminalSection(
                 terminal,
                 rows.filter(({ row }) => row.terminal === terminal),
+                this.additions,
             ),
         )}`;
     }

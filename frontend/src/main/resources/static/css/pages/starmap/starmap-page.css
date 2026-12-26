@@ -177,6 +177,20 @@
         margin: 0;
         padding: var(--space-1) var(--space-3) var(--space-3);
     }
+    .place-rating {
+        padding: var(--space-1) var(--space-3);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+
+    .place-rating > p {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+        margin: 0;
+    }
+
     .place-list__fact,
     .place-list__fact:hover {
         background: transparent;

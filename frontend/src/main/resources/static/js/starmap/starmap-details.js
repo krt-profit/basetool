@@ -29,6 +29,7 @@ import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
+/** @import { DetailsAdditions } from '/js/starmap/starmap-additions.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 
@@ -99,11 +100,13 @@ export class PlaceDetails {
      * @param {StarmapModel} model the loaded objects
      * @param {DetailsTab[]} tabs the tabs in their order
      * @param {DetailsHandlers} handlers hears what a member does
+     * @param {DetailsAdditions} additions what extensions add
      */
-    constructor(parts, model, tabs, { onClose, onTab, onMeasure }) {
+    constructor(parts, model, tabs, { onClose, onTab, onMeasure }, additions) {
         this.parts = parts;
         this.model = model;
         this.tabs = tabs;
+        this.additions = additions;
         /** @type {string | null} */
         this.id = null;
         this.tab = FIRST_TAB;
@@ -140,6 +143,10 @@ export class PlaceDetails {
                 if (this.loadOf(current.id).state === 'failed') this.load(current.id, true);
             });
         }
+        parts.body.addEventListener('click', (event) => {
+            const button = /** @type {Element} */ (event.target).closest('button');
+            if (button) additions.onPress(button);
+        });
         tabs.forEach((tab) => tab.bind?.(parts.body, () => this.render()));
     }
 
@@ -156,6 +163,7 @@ export class PlaceDetails {
             this.parts.panel.scrollTop = 0;
             this.parts.body.scrollTop = 0;
             this.tabs.forEach((tab) => tab.reset?.());
+            this.additions.onPlace((id !== null && this.model.objects.get(id)) || null);
             if (id !== null)
                 this.tabs.filter(({ atOnce }) => atOnce).forEach((tab) => this.load(tab.id));
         }
@@ -289,7 +297,9 @@ export class PlaceDetails {
         const { head, tabs, body } = this.parts;
         const shown = this.tabsOf(object);
         const current = this.current();
-        if (updateRegion(head, renderHead(this.model, object, this.loadOf(FIRST_TAB).data))) {
+        const facts = this.loadOf(FIRST_TAB).data;
+        const added = this.additions.head(object);
+        if (updateRegion(head, krtHtml`${renderHead(this.model, object, facts)}${added}`)) {
             applyTones(head);
         }
         tabs.hidden = shown.length === 0;

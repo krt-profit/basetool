@@ -162,6 +162,7 @@ class StarmapControllersMvcTest {
 
     assertThat(page)
         .contains("id=\"starmap-route\"", "id=\"starmap-route-title\"", "krtRouteI18n")
+        .contains("id=\"rating-report-modal\"")
         .containsSubsequence("src=\"/js/traderoute/starmap-route", "src=\"/js/starmap/starmap")
         .doesNotContain("??");
   }

@@ -25,6 +25,7 @@
 
 import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
 import { AddressBar } from '/js/starmap/starmap-address-bar.js';
+import { DetailsAdditions } from '/js/starmap/starmap-additions.js';
 import { AreaDetails } from '/js/starmap/starmap-area-details.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { ChosenRow } from '/js/starmap/starmap-chosen-row.js';
@@ -254,15 +255,22 @@ function initStarmap() {
             onRetry: () => filtering.readStock(),
         },
     );
+    const additions = new DetailsAdditions();
     const details = new PlaceDetails(
         detailsParts,
         model,
-        [overviewTab, new TradeTab(), new ShopsTab((text) => map.say(text)), new StockTab()],
+        [
+            overviewTab,
+            new TradeTab(additions),
+            new ShopsTab((text) => map.say(text)),
+            new StockTab(),
+        ],
         {
             onClose: () => map.deselect(),
             onTab: showAddress,
             onMeasure: (id) => measuring.start(id),
         },
+        additions,
     );
     const measuring = new Measuring(
         {
@@ -300,6 +308,7 @@ function initStarmap() {
     const extensions = new MapExtensions({
         model,
         addLayer: (layer) => layers.register(layer),
+        addDetails: (addition) => additions.add(addition),
         complete: () => loader.complete(),
         measuring: () => measuring.active,
         endMeasuring: () => measuring.end(),

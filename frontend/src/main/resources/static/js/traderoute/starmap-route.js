@@ -17,9 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Adds the route view to the starmap page (REQ-TRADE-188). */
+/** Adds the route view and the ratings to the starmap page (REQ-TRADE-188, REQ-TRADE-196). */
 
 import { extendMap } from '/js/kernel/krt-map-extensions.js';
+import { MapRatings } from '/js/traderoute/map-ratings.js';
 import { MapRoute } from '/js/traderoute/map-route.js';
 
 /**
@@ -32,14 +33,11 @@ function part(id) {
     return /** @type {HTMLElement} */ (document.getElementById(id));
 }
 
-extendMap(
-    (map) =>
-        new MapRoute(
-            {
-                section: part('starmap-route'),
-                title: part('starmap-route-title'),
-                body: part('starmap-route-body'),
-            },
-            map,
-        ),
-);
+extendMap((map) => {
+    const section = part('starmap-route');
+    new MapRatings(map, section.dataset.liveSyncTopic);
+    return new MapRoute(
+        { section, title: part('starmap-route-title'), body: part('starmap-route-body') },
+        map,
+    );
+});

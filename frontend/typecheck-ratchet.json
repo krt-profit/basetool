@@ -373,6 +373,7 @@
       "shell/sc-links.js"
     ],
     "starmap": [
+      "starmap/starmap-additions.js",
       "starmap/starmap-address-bar.js",
       "starmap/starmap-address.js",
       "starmap/starmap-area-details.js",
@@ -479,6 +480,7 @@
     ],
     "traderoute": [
       "traderoute/held-draw.js",
+      "traderoute/map-ratings.js",
       "traderoute/map-route-address.js",
       "traderoute/map-route-layer.js",
       "traderoute/map-route-list.js",

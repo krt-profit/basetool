@@ -26,6 +26,7 @@
 import { mapStarters } from '/js/kernel/krt-map-extensions.js';
 
 /** @import { joinRoom } from '/js/starmap/starmap-live-rooms.js' */
+/** @import { DetailsAddition } from '/js/starmap/starmap-additions.js' */
 /** @import { MapLayer } from '/js/starmap/starmap-layers.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -38,6 +39,7 @@ import { mapStarters } from '/js/kernel/krt-map-extensions.js';
  * @typedef {object} MapPort
  * @property {StarmapModel} model the loaded objects
  * @property {(layer: MapLayer) => void} addLayer adds a layer
+ * @property {(addition: DetailsAddition) => void} addDetails adds to the details of a place
  * @property {() => boolean} complete whether every star system is loaded
  * @property {() => boolean} measuring whether a measurement runs
  * @property {() => void} endMeasuring ends the measurement
