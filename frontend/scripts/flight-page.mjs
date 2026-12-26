@@ -49,7 +49,7 @@ export function stopClock({ mock }) {
 }
 
 /** Runs the timers of a page that wait for some milliseconds. */
-async function elapse({ did }, wanted) {
+export async function elapse({ did }, wanted) {
     did.timers.forEach((timer, index) => {
         if (timer?.delay !== wanted) return;
         delete did.timers[index];

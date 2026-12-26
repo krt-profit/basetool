@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { controlsOf, routeOf } from '/js/traderoute/flight-source.js';
 import { unsoldOf } from '/js/traderoute/flight-state.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
 import { markButton } from '/js/traderoute/route-edit-controls.js';
 import { decimal } from '/js/traderoute/route-format.js';
@@ -58,6 +59,6 @@ export function replannedCard({ what, change, ticked, short }, scene) {
                   )}</div>`
                 : ''
         }
-        ${ticked ? krtHtml`<p class="form-hint">${routeText('flight.card.untick')}</p>` : ''}
+        ${ticked ? krtHtml`<p class="form-hint">${routeText(flightKey(flight, 'flight.card.untick'))}</p>` : ''}
     </section>`;
 }

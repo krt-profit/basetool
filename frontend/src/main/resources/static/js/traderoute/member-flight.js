@@ -19,12 +19,10 @@
 
 /** The flight of the signed-in member, one per page, kept up to date with every device (REQ-TRADE-144). */
 
-import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
-import { deviceName } from '/js/traderoute/flight-device.js';
+import { readOnReturn, sayChanges } from '/js/traderoute/flight-following.js';
 import { FLIGHT_URL } from '/js/traderoute/route-address.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
-import { routeText } from '/js/traderoute/route-text.js';
 
 /** The section of the member's room that announces a change of the flight. */
 export const FLIGHT_SECTION = 'flight';
@@ -55,27 +53,15 @@ export function followMemberFlight(topic) {
         });
     /** @type {(() => void) | null} */
     let leave = null;
-    memberFlight.listen((flight, { foreign, late, vague, gone }) => {
+    memberFlight.listen((flight) => {
         if (flight) {
             leave ??= hear();
         } else {
             leave?.();
             leave = null;
         }
-        if (late) showFrontendSuccessToast(routeText('flight.late'));
-        if (vague) showFrontendSuccessToast(routeText(`flight.vague.${vague}`));
-        if (gone && !late) {
-            showFrontendErrorToast(routeText('flight.not.ended'));
-            return;
-        }
-        if (!foreign) return;
-        showFrontendSuccessToast(
-            flight ? routeText('flight.foreign', deviceName(flight)) : routeText('flight.over'),
-        );
     });
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') read();
-    });
-    window.addEventListener('online', read);
+    sayChanges(memberFlight, {});
+    readOnReturn(read);
     read();
 }

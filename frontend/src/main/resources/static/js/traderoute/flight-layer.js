@@ -21,6 +21,7 @@
 
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { FlightView } from '/js/traderoute/flight-view.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -89,7 +90,7 @@ export function openFlight(ports) {
         const shown = flight !== null && (await showEnd(end, { flight, entryId }, close));
         if (!open) return;
         if (!shown) {
-            showFrontendSuccessToast(routeText('flight.over'));
+            showFrontendSuccessToast(routeText(flightKey(flight ?? {}, 'flight.over')));
             close();
             return;
         }
@@ -112,7 +113,9 @@ export function openFlight(ports) {
             return;
         }
         name();
-        if (!flight && !view.ending) close();
+        if (flight || (view.ending && !store.hidden)) return;
+        leave();
+        close();
     });
     const leave = () => {
         unlisten();

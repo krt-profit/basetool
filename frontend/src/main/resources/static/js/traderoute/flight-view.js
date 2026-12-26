@@ -36,6 +36,7 @@ import { FlightNews } from '/js/traderoute/flight-news.js';
 import { FlightNotices } from '/js/traderoute/flight-notices.js';
 import { appendBarrier, isTicked, openAt, placeOf } from '/js/traderoute/flight-state.js';
 import { stopStep } from '/js/traderoute/flight-stop.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { FlightTicks } from '/js/traderoute/flight-ticks.js';
 import { FlightWriteBack } from '/js/traderoute/flight-write-back.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
@@ -331,8 +332,8 @@ export class FlightView {
      */
     async abandon(flight) {
         const sure = await showKrtConfirm(
-            routeText('flight.abandon.title'),
-            routeText('flight.abandon.text'),
+            routeText(flightKey(flight, 'flight.abandon.title')),
+            routeText(flightKey(flight, 'flight.abandon.text')),
             routeText('flight.abandon'),
             routeText('flight.abandon.not'),
         );
@@ -351,7 +352,7 @@ export class FlightView {
             open === 0 ||
             (await showKrtConfirm(
                 routeText('flight.finish.title'),
-                countText('flight.finish.text', open),
+                countText(flightKey(flight, 'flight.finish.text'), open),
                 routeText('flight.finish'),
             ));
         if (sure && this.drawn) await this.end(flight, 'finish');
@@ -507,12 +508,12 @@ export class FlightView {
      * @param {FlightScene} scene the flight
      * @returns {KrtHtml | null} that it runs, why it was not applied, or null without one
      */
-    edit({ flight, editing: { pending, refused, busy } }) {
+    edit({ flight, rights: { fly: flies }, editing: { pending, refused, busy: locked } }) {
         if (pending) {
             const { markup } = workingStatus('edit.running');
             return krtHtml`<div class="alert alert-info route-status" id="flight-editing">${markup}</div>`;
         }
-        return refused && conflictBanner(refused, flight, busy);
+        return refused && conflictBanner(refused, flight, { locked, flies });
     }
 
     /**

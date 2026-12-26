@@ -20,11 +20,23 @@
 /** Tests of the flight of a mission route: who flies it, who watches and what the tab shows (REQ-TRADE-162). */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { flight, later, load } from './flight-harness.mjs';
-import { ONE, PLAN, summary, tab, unit } from './mission-page.mjs';
-import { job } from './route-harness.mjs';
+import { elapse, stopClock } from './flight-page.mjs';
+import { ONE, PLAN, ROUTES, summary, tab, unit } from './mission-page.mjs';
+import { job, load as loadModules } from './route-harness.mjs';
 import { settle } from './route-page.mjs';
+
+const { FLEET_TEXTS } = loadModules(['flight-text'], ['FLEET_TEXTS']);
+const RESOURCES = new URL('../src/main/resources/', import.meta.url);
+
+/** The texts that speak of a member's own flight and that a mission's flight never shows. */
+const OWN_ONLY = ['flight.on.build', 'flight.on.done'];
+
+/** What such a text says. */
+const OF_ONE_MEMBER =
+    /dein(e|em|en|er|es)? (Flug|Flüge|Hangar|Gerät)|anderen? Gerät|weiterbauen|hast du|du (abhakst|wirklich)/i;
 
 const FLIGHT = `${ONE}/flight`;
 const START = `POST ${FLIGHT}`;
@@ -81,14 +93,7 @@ async function opened({ flown = null, flies = true, state = {}, answers = {}, op
         document.dispatchEvent({ type: 'krt:mission-changed', detail: { sections } });
         await settle();
     };
-    const rest = async () => {
-        did.timers.forEach((timer, index) => {
-            if (timer?.delay !== REST) return;
-            delete did.timers[index];
-            timer.run();
-        });
-        await settle();
-    };
+    const rest = () => elapse({ did }, REST);
     const act = async (name) => {
         await page.page.press(`[data-panel-actions] [data-mission-flight="${name}"]`);
         page.mission.routes = routes();
@@ -102,8 +107,32 @@ async function opened({ flown = null, flies = true, state = {}, answers = {}, op
         document.querySelector('[data-panel-flight]').textContent.replace(/\s+/g, ' ');
     const notice = (place = '[data-panel-flight]') =>
         document.querySelector(place).querySelector('[role="alert"]')?.textContent ?? '';
+    const close = async () => {
+        document.getElementById('flight-layer').fire('close');
+        await settle();
+    };
+    const tick = async () => {
+        const box = view().querySelector('[data-flight-tick="buy2"]');
+        box.checked = true;
+        box.fire('change');
+        await settle();
+    };
     if (open) await page.page.press('[data-mission-open]');
-    return { ...page, did, document, held, view, refresh, rest, act, actions, card, notice };
+    return {
+        ...page,
+        did,
+        document,
+        held,
+        view,
+        refresh,
+        rest,
+        act,
+        actions,
+        card,
+        notice,
+        close,
+        tick,
+    };
 }
 
 test('each viewer sees the action that matches their part', async () => {
@@ -156,6 +185,19 @@ test('"Losfliegen (mein Teil)" starts the flight of the whole fleet and opens th
     assert.match(ship.textContent, /alpha · .*beta · /);
     assert.ok(page.view().querySelector('[data-flight-act="on"]') !== null);
     assert.ok(page.view().querySelector('[data-flight-act="abandon"]') === null);
+});
+
+test('a search for the fleet that is still under way is no part of a start', async () => {
+    const page = await opened({
+        state: { manageable: true },
+        answers: {
+            [`POST ${ROUTES}/search`]: () => ({ after: new Promise(() => {}) }),
+        },
+    });
+    await page.page.press('[data-mission-action="optimise"]');
+    assert.equal(page.page.asked(`POST ${ROUTES}/search`).length, 1);
+    await page.act('start');
+    assert.deepEqual(Object.keys(page.page.asked(START)[0].payload), ['startId']);
 });
 
 test('a write goes to the flight itself, whoever started it', async () => {
@@ -443,4 +485,444 @@ test('a flight is only read where it shows', async () => {
     const page = await opened({ flown: shared(), open: false });
     await page.refresh();
     assert.equal(page.page.asked(`GET ${FLIGHT}`).length, 0);
+});
+
+/** The entry of a flight that ended last. */
+const ENDED = {
+    id: 'e1',
+    title: 'a → b',
+    outcome: 'ABANDONED',
+    stopReached: 1,
+    endedAt: '2026-01-01T12:00:00Z',
+    earned: 900,
+    planned: 1000,
+};
+
+/** The write that ticks the open purchase of the member's ship. */
+const TICK = `PUT ${OWN}/flight-1/loading-jobs/buy2`;
+
+/** The card of the unit the member is aboard of. */
+const CREW = '[data-mission-crew="beta"]';
+
+/** A mission whose crew card of that unit names the route. */
+const CREWED = {
+    chains: [{ unitId: 'beta', links: [{ routeId: 'm1', ship: 1 }], transfers: [], seconds: 1 }],
+};
+
+/** How long the list of the routes rests between two signals of a flight, in milliseconds. */
+const LIST_REST = 30_000;
+
+test('a start nobody confirmed does not open the flight that ended before it', async () => {
+    for (const isRead of [true, false]) {
+        const net = { out: false, flown: shared() };
+        const page = await opened({
+            flown: shared(),
+            answers: {
+                [START]: () => ({ status: 503 }),
+                [`GET ${FLIGHT}`]: () => {
+                    if (net.out) return { status: 503 };
+                    return net.flown ? { body: net.flown } : { status: 204 };
+                },
+            },
+        });
+        assert.match(page.card(), /mission\.flight\.running/);
+        Object.assign(net, { flown: null, out: !isRead });
+        page.held.flown = null;
+        await page.refresh();
+        assert.deepEqual(page.actions(), ['start']);
+        net.out = true;
+        await page.act('start');
+        assert.deepEqual(page.did.opened, []);
+        assert.match(page.notice(), /^flight\.start\.unknown/);
+    }
+});
+
+test('a start nobody confirmed is told on the crew card although no plan is open', async (context) => {
+    for (const isLate of [false, true]) {
+        const timeIsUp = stopClock(context);
+        const page = await opened({
+            open: false,
+            state: CREWED,
+            answers: { [START]: () => ({ status: 503 }) },
+        });
+        await page.page.press(`${CREW} [data-mission-flight="start"]`);
+        if (isLate) {
+            await timeIsUp({ elapse: (wanted) => elapse(page, wanted) });
+            assert.match(page.notice(CREW), /^flight\.start\.missed/);
+        }
+        const [{ payload }] = page.page.asked(START);
+        page.held.flown = shared({}, { startId: payload.startId });
+        await page.refresh();
+        assert.equal(page.notice(CREW), '');
+        assert.match(page.did.successes.at(-1), /^flight\.late/);
+        context.mock.restoreAll();
+    }
+});
+
+test('a member who may no longer see the flight loses its view, whatever they wrote', async () => {
+    for (const [status, code, wanted] of [
+        [404, 'TRADE_ROUTE_NO_FLIGHT', /^flight\.not\.hidden/],
+        [503, null, /^flight\.not\.hidden/],
+        [403, 'ACCESS_DENIED', /^not yours/],
+    ]) {
+        const net = { hidden: false };
+        const page = await opened({
+            flown: shared(),
+            answers: {
+                [TICK]: () => {
+                    net.hidden = true;
+                    return { status, body: { code, detail: code && 'not yours' } };
+                },
+                [`GET ${FLIGHT}`]: () => (net.hidden ? { status: 403 } : { body: shared() }),
+            },
+        });
+        await page.act('join');
+        await page.tick();
+        assert.deepEqual(page.did.closed, ['flight-layer'], String(status));
+        assert.match(page.did.errors.at(-1), wanted);
+        assert.equal(page.did.errors.length, 1);
+    }
+});
+
+test('an end and an edit refused with a mission that is hidden say so once', async () => {
+    for (const [write, press] of [
+        [`POST ${OWN}/flight-1/abandon`, ['[data-flight-act="abandon"]']],
+        [
+            'POST /api/proxy/trade-routes/jobs/replan',
+            ['[data-flight-act="adjust"]', '[data-route-edit="replan"]'],
+        ],
+    ]) {
+        const net = { hidden: false };
+        const running = shared({ manages: true });
+        const page = await opened({
+            flown: running,
+            answers: {
+                [write]: () => {
+                    net.hidden = true;
+                    return { status: 503 };
+                },
+                [`GET ${FLIGHT}`]: () => (net.hidden ? { status: 403 } : { body: running }),
+            },
+        });
+        await page.act('join');
+        for (const selector of press) await page.page.press(selector);
+        assert.deepEqual(page.did.closed, ['flight-layer'], write);
+        assert.equal(page.did.errors.length, 1, write);
+        assert.match(page.did.errors[0], /^flight\.not\.hidden/);
+        assert.deepEqual(page.did.successes, []);
+    }
+});
+
+test('a flight that is hidden or whose mission is gone closes at the next signal, which says so', async () => {
+    for (const [status, errors, successes] of [
+        [403, /^flight\.not\.hidden/, /^$/],
+        [404, /^$/, /^mission\.flight\.over/],
+    ]) {
+        const net = { isThere: true };
+        const page = await opened({
+            flown: shared(),
+            answers: {
+                [`GET ${FLIGHT}`]: () => (net.isThere ? { body: shared() } : { status }),
+            },
+        });
+        await page.act('join');
+        net.isThere = false;
+        await page.refresh();
+        assert.deepEqual(page.did.closed, ['flight-layer']);
+        assert.match(page.did.errors.join(), errors);
+        assert.match(page.did.successes.join(), successes);
+        assert.doesNotMatch(page.card(), /mission\.flight\.running/);
+    }
+});
+
+test('a press in the view of a flight whose mission is gone says that it is over', async () => {
+    const net = { isThere: true };
+    const page = await opened({
+        flown: shared(),
+        answers: {
+            [TICK]: () => {
+                net.isThere = false;
+                return { status: 404, body: { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'gone' } };
+            },
+            [`GET ${FLIGHT}`]: () => (net.isThere ? { body: shared() } : { status: 404 }),
+        },
+    });
+    await page.act('join');
+    await page.tick();
+    assert.deepEqual(page.did.closed, ['flight-layer']);
+    assert.match(page.did.errors.join(), /^flight\.not\.ended<[^,]*$/);
+    assert.equal(page.notice(), '');
+});
+
+test('a start nobody confirmed is no longer unclear once the mission is hidden', async () => {
+    const net = { status: 503 };
+    const page = await opened({
+        answers: {
+            [START]: () => ({ status: 503 }),
+            [`GET ${FLIGHT}`]: () => ({ status: net.status }),
+        },
+    });
+    await page.act('start');
+    assert.match(page.notice(), /^flight\.start\.unknown/);
+    net.status = 403;
+    await page.refresh();
+    assert.match(page.notice(), /^flight\.not\.hidden/);
+});
+
+test('a lost write to a flight somebody ended is told as one that did not make it', async () => {
+    const page = await opened({
+        flown: shared(),
+        answers: { [TICK]: () => ({ status: 503 }) },
+    });
+    await page.act('join');
+    await page.tick();
+    page.held.flown = null;
+    await page.refresh();
+    assert.match(page.did.errors.at(-1), /^flight\.not\.ended/);
+    assert.deepEqual(page.did.successes, []);
+});
+
+test('with its view closed a lost write stands on the card of the flight and of the crew', async (context) => {
+    const timeIsUp = stopClock(context);
+    const page = await opened({
+        flown: shared(),
+        state: CREWED,
+        answers: { [TICK]: () => ({ status: 503 }) },
+    });
+    await page.act('join');
+    await page.tick();
+    await page.close();
+    assert.match(page.notice(), /^flight\.not\.unknown/);
+    assert.match(page.notice(CREW), /^flight\.not\.unknown/);
+    await timeIsUp({ elapse: (wanted) => elapse(page, wanted) });
+    assert.match(page.notice(), /^flight\.not\.missed/);
+
+    page.held.flown = later(shared(), {
+        loadingJobs: shared().loadingJobs.with(
+            1,
+            load('buy2', 0, 'PURCHASE', { ship: 1, actualScu: 10, actualPrice: 5, version: 1 }),
+        ),
+    });
+    await page.refresh();
+    assert.equal(page.notice(), '');
+    assert.equal(page.notice(CREW), '');
+});
+
+test('a closed plan is read again while a write of its flight is open', async () => {
+    const page = await opened({
+        flown: shared(),
+        answers: { [TICK]: () => ({ status: 503 }) },
+    });
+    await page.act('join');
+    await page.tick();
+    await page.close();
+    await page.page.press('[data-mission-open]');
+    page.held.flown = null;
+    await page.refresh();
+    assert.match(page.did.errors.at(-1), /^flight\.not\.ended/);
+});
+
+test('the plan shows the flight that ended in its view once that is closed', async () => {
+    const page = await opened({
+        flown: shared({ manages: true }),
+        answers: {
+            [`POST ${OWN}/flight-1/abandon`]: () => {
+                page.held.flown = null;
+                page.held.ended = [ENDED];
+                return { body: { historyEntryId: 'e1' } };
+            },
+            [`GET ${FLIGHT}s/e1`]: () => ({ body: { line: ENDED, route: PLAN } }),
+        },
+    });
+    await page.act('join');
+    await page.page.press('[data-flight-act="abandon"]');
+    await page.close();
+    assert.match(page.card(), /mission\.flight\.last<entry\.outcome\.ABANDONED/);
+});
+
+test('closing the view reads the flight that ended once more', async () => {
+    const net = { out: true };
+    const page = await opened({
+        flown: shared({ manages: true }),
+        answers: {
+            [`POST ${OWN}/flight-1/abandon`]: () => {
+                page.held.flown = null;
+                return { body: { historyEntryId: 'e1' } };
+            },
+            [`GET ${FLIGHT}s`]: () => (net.out ? { status: 503 } : { body: [ENDED] }),
+            [`GET ${FLIGHT}s/e1`]: () => ({ body: { line: ENDED, route: PLAN } }),
+        },
+    });
+    await page.act('join');
+    await page.page.press('[data-flight-act="abandon"]');
+    assert.doesNotMatch(page.card(), /mission\.flight\.last/);
+    net.out = false;
+    await page.close();
+    assert.match(page.card(), /mission\.flight\.last</);
+});
+
+test('the opened plan follows a flight somebody else starts and ends at the first signal', async () => {
+    const page = await opened();
+    page.held.flown = shared();
+    await page.refresh();
+    assert.match(page.card(), /mission\.flight\.running/);
+
+    const reads = () => page.page.asked(`GET ${FLIGHT}`).length;
+    const before = reads();
+    Object.assign(page.held, { flown: null, ended: [ENDED] });
+    await page.refresh(['routes']);
+    assert.match(page.card(), /mission\.flight\.last</);
+    assert.equal(reads(), before + 1, 'the page learns that its flight is over');
+    await page.refresh();
+    assert.equal(reads(), before + 1, 'and knows of none any more');
+});
+
+test('the flight is followed although the list of the routes cannot be read', async () => {
+    const page = await opened({ flown: shared() });
+    await page.act('join');
+    page.answers[`GET ${ROUTES}`] = () => ({ status: 503 });
+    page.held.flown = later(shared(), { step: 1 });
+    await page.refresh();
+    assert.match(page.view().textContent, /flight\.leg\.to/);
+
+    page.held.flown = null;
+    await page.refresh(['routes']);
+    assert.deepEqual(page.did.closed, ['flight-layer']);
+});
+
+test('signals of a flight read the list of the routes once in a while', async () => {
+    const page = await opened({ open: false });
+    const LIST = `GET ${ROUTES}`;
+    const before = page.page.asked(LIST).length;
+    const reads = () => page.page.asked(LIST).length - before;
+    page.held.flown = shared();
+    for (let count = 0; count < 5; count += 1) await page.refresh();
+    assert.equal(reads(), 1);
+    assert.match(page.document.querySelector('[data-mission-route]').textContent, /running/);
+    await elapse(page, LIST_REST);
+    assert.equal(reads(), 2);
+    await elapse(page, LIST_REST);
+    assert.equal(reads(), 2);
+    await page.refresh();
+    assert.equal(reads(), 3);
+    await page.refresh(['routes']);
+    assert.equal(reads(), 4);
+});
+
+test('who loses the right to fly while adjusting the route sees the step again', async () => {
+    const running = shared();
+    const page = await opened({ flown: running });
+    await page.act('join');
+    await page.page.press('[data-flight-act="adjust"]');
+    assert.ok(page.document.getElementById('flight-adjust') !== null);
+    page.held.flown = later(running, { mission: { ...running.mission, flies: false } });
+    await page.refresh();
+    assert.ok(page.document.getElementById('flight-adjust') === null);
+    assert.ok(page.document.getElementById('flight-step') !== null);
+    assert.equal(page.view().querySelectorAll('[data-route-edit]').length, 0);
+});
+
+test('an edit that met a changed flight is only put away once the member may not fly it', async () => {
+    const running = shared();
+    const page = await opened({
+        flown: running,
+        answers: {
+            'POST /api/proxy/trade-routes/jobs/replan': () => ({
+                status: 409,
+                body: { code: 'TRADE_ROUTE_FLIGHT_CHANGED' },
+            }),
+        },
+    });
+    const has = (name) => page.view().querySelector(`[data-flight-act="${name}"]`) !== null;
+    await page.act('join');
+    await page.page.press('[data-flight-act="adjust"]');
+    await page.page.press('[data-route-edit="replan"]');
+    assert.deepEqual([has('again'), has('drop')], [true, true]);
+    page.held.flown = later(running, { mission: { ...running.mission, flies: false } });
+    await page.refresh();
+    assert.deepEqual([has('again'), has('drop')], [false, true]);
+});
+
+test('a flight of the whole fleet is not named as one of the member alone', async () => {
+    const running = shared(
+        { manages: true },
+        {
+            pricesChanged: true,
+            shipStates: [{ aboard: [], gone: true }, { aboard: [] }],
+            step: 2,
+            route: { ...shared().route, roundTrip: true },
+        },
+    );
+    const page = await opened({
+        flown: running,
+        answers: {
+            'POST /api/proxy/trade-routes/jobs/replan': () => ({
+                status: 409,
+                body: { code: 'TRADE_ROUTE_FLIGHT_CHANGED' },
+            }),
+        },
+    });
+    const seen = [];
+    const look = () => seen.push(page.view().textContent);
+    await page.act('join');
+    look();
+    page.page.say(false);
+    await page.page.press('[data-flight-act="finish"]');
+    await page.page.press('[data-flight-act="abandon"]');
+    await page.page.press('[data-flight-act="adjust"]');
+    look();
+    await page.page.press('[data-flight-store="update"]');
+    await page.page.press('[data-route-edit="replan"]');
+    look();
+    const text = [...seen, ...page.did.questions].join(' ');
+    for (const key of [
+        'abandon.text',
+        'adjust.note',
+        'device',
+        'finish.text',
+        'last.round',
+        'prices',
+        'ships.gone',
+        'store.hint',
+        'store.text',
+    ]) {
+        assert.ok(text.includes(`mission.flight.${key}<`), key);
+        assert.doesNotMatch(
+            text,
+            new RegExp(`(?<!mission\\.)flight\\.${key.replace('.', '\\.')}<`),
+        );
+    }
+});
+
+/** Reads the texts of the route tool in a language. */
+function textsOf(language) {
+    const lines = readFileSync(new URL(`messages_${language}.properties`, RESOURCES), 'utf8');
+    return new Map(
+        [...lines.matchAll(/^traderoute\.page\.(\S+?)=(.*)$/gm)].map(([, key, text]) => [
+            key,
+            text.replace(/\\u([0-9a-f]{4})/g, (_, code) => String.fromCharCode(`0x${code}`)),
+        ]),
+    );
+}
+
+test('every text of one member alone has one for the fleet in both languages', () => {
+    const [german, english] = ['de', 'en'].map(textsOf);
+    const page = readFileSync(
+        new URL('templates/traderoute/fragments/flight-layer.html', RESOURCES),
+        'utf8',
+    );
+    const isFleets = (key) => FLEET_TEXTS.includes(key.replace(/\.one$/, ''));
+    for (const key of [...german.keys()].filter(isFleets)) {
+        const fleets = `mission.${key}`;
+        assert.ok(german.has(fleets) && english.has(fleets), fleets);
+        assert.doesNotMatch(german.get(fleets), OF_ONE_MEMBER);
+        assert.ok(page.includes(`'${fleets}':`), fleets);
+    }
+    const alone = [...german]
+        .filter(([key, text]) => key.startsWith('flight.') && OF_ONE_MEMBER.test(text))
+        .map(([key]) => key);
+    assert.deepEqual(
+        alone.filter((key) => !isFleets(key) && !OWN_ONLY.includes(key)),
+        [],
+    );
 });

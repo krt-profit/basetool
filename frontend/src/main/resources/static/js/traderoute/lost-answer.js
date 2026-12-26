@@ -19,6 +19,13 @@
 
 /** Tells a refusal from an answer that never came. */
 
+/** The HTTP status for somebody who may not see something, and for something that is not there. */
+const FORBIDDEN = 403;
+const NOT_THERE = 404;
+
+/** The refusal of the route tool while its switch is off. */
+export const SWITCHED_OFF = 'TRADE_ROUTES_DISABLED';
+
 /** The first HTTP status of a server that failed. */
 const FAILED = 500;
 
@@ -30,3 +37,17 @@ const FAILED = 500;
  * @returns {boolean} false for a success and for a refusal
  */
 export const isLost = (status) => status === 0 || status >= FAILED;
+
+/**
+ * Names what a failed read tells about the thing that was read.
+ *
+ * @param {unknown} error the failure
+ * @returns {'off' | 'hidden' | 'gone' | null} `off` while the route tool is switched off, `hidden` from a member
+ *     who may not see it, `gone` when it is not there, null when the answer tells nothing
+ */
+export function lossOf(error) {
+    const { status, problem } = /** @type {KrtReadError} */ (error);
+    if (/** @type {{ code?: string } | null} */ (problem)?.code === SWITCHED_OFF) return 'off';
+    if (status === FORBIDDEN) return 'hidden';
+    return status === NOT_THERE ? 'gone' : null;
+}

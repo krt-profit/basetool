@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { controlsOf, routeOf } from '/js/traderoute/flight-source.js';
 import { endAhead, isTicked, jobsAt, placeOf } from '/js/traderoute/flight-state.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import {
     editButton,
     gapButton,
@@ -46,7 +47,8 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @param {FlightScene} scene the flight
  * @returns {KrtHtml} undo with its count, redo, the new plan and what ends the undo
  */
-function workBar({ flight: { undoSteps = 0, redoSteps = 0 }, editing }) {
+function workBar({ flight, editing }) {
+    const { undoSteps = 0, redoSteps = 0 } = flight;
     const locked = editing.busy;
     return krtHtml`<div class="route-bar" role="group" aria-label="${routeText('edit')}">${editButton(
         'undo',
@@ -56,7 +58,7 @@ function workBar({ flight: { undoSteps = 0, redoSteps = 0 }, editing }) {
         disabled: locked || redoSteps === 0,
     })}${editButton('replan', routeText('edit.replan'), {
         disabled: locked,
-    })}</div><p class="form-hint">${routeText('flight.adjust.note')}</p>`;
+    })}</div><p class="form-hint">${routeText(flightKey(flight, 'flight.adjust.note'))}</p>`;
 }
 
 /**
@@ -109,13 +111,13 @@ function flightMarkup(scene) {
  * @param {FlightScene} scene the flight
  * @returns {KrtHtml | null} a button for each, or null where nothing can be stored
  */
-function storeBar({ stored, editing }) {
+function storeBar({ flight, stored, editing }) {
     if (!stored) return null;
     const { ways, running } = stored;
     return krtHtml`<h4 class="section-title" id="flight-store">${routeText(
         'flight.store',
     )}</h4><p class="form-hint" id="flight-store-hint">${routeText(
-        'flight.store.hint',
+        flightKey(flight, 'flight.store.hint'),
     )}</p><div class="route-actions" role="group" aria-labelledby="flight-store" aria-describedby="flight-store-hint">${ways.map(
         ({ way, key }) =>
             krtHtml`<button type="button" class="btn btn-ghost" data-flight-store="${way}"${

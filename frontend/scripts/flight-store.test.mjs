@@ -65,7 +65,7 @@ function server() {
             getJson: async (url) => {
                 const { status, body } = await wait(`GET ${url}`);
                 if (status === 200 || status === 204) return body;
-                throw Object.assign(new Error('read'), { status });
+                throw Object.assign(new Error('read'), { status, problem: body });
             },
             write: async ({ method, url, payload, onError, onNetworkError }) => {
                 const { status, body } = await wait(`${method} ${url}`, payload);
@@ -901,4 +901,154 @@ test('a step names the state it was made on, so it is over once the convoy moved
     assert.deepEqual(backend.sent[0].payload, { fromStep: 0, toStep: 1, stepCounter: 4 });
     const news = await show(later(before, { step: 0, stepCounter: 6 }));
     assert.deepEqual([news.late, news.lost, store.word], [false, true, 'lost']);
+});
+
+test('a shared start nobody confirmed is not concluded from the flight the page knew before', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const start = store.startShared();
+    await backend.answer(503);
+    await backend.answer(503);
+    assert.deepEqual([(await start).reason, store.word], ['unknown', 'unknown']);
+
+    store.read();
+    await backend.answer(204);
+    assert.deepEqual([store.flight, store.word], [null, 'unknown']);
+});
+
+test('a flight that took the place of the known one tells nothing about a shared start either', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const tick = store.tick(before, before.loadingJobs[0], TICK);
+    const start = store.startShared();
+    await backend.answer(404, { code: 'TRADE_ROUTE_NO_FLIGHT' });
+    await backend.answer(200, { ...before, id: 'flight-2' });
+    assert.equal((await tick).reason, 'ended');
+    await backend.answer(503);
+    await backend.answer(503);
+    assert.equal((await start).reason, 'unknown');
+});
+
+test('a flight the member may no longer see is gone with everything the page waited for', async () => {
+    const before = flight(['a', 'b']);
+    const page = await unconfirmed(before, (held) =>
+        held.tick(before, before.loadingJobs[0], TICK),
+    );
+    const { store, backend, heard } = page;
+    store.read();
+    await backend.answer(403);
+    assert.deepEqual(
+        [store.flight, store.hidden, store.waits, store.word],
+        [null, true, false, null],
+    );
+    const { foreign, gone, lost } = heard.at(-1);
+    assert.deepEqual([foreign, gone, lost], [true, false, false]);
+
+    store.read();
+    await backend.answer(200, before);
+    assert.equal(store.hidden, false);
+});
+
+test('a flight whose place is gone is over like one the server knows nothing of', async () => {
+    const before = flight(['a', 'b']);
+    for (const [status, body] of [
+        [204, null],
+        [404, null],
+        [404, { code: 'NOT_FOUND' }],
+    ]) {
+        const page = await unconfirmed(before, (held) =>
+            held.tick(before, before.loadingJobs[0], TICK),
+        );
+        const { store, backend, heard } = page;
+        store.read();
+        await backend.answer(status, body);
+        assert.deepEqual(
+            [store.flight, store.hidden, store.waits, store.word],
+            [null, false, false, null],
+        );
+        assert.equal(heard.at(-1).gone, true);
+    }
+});
+
+test('a server that failed or whose route tool is off says nothing about the flight', async () => {
+    const before = flight(['a', 'b']);
+    for (const [status, body] of [
+        [503, null],
+        [404, { code: 'TRADE_ROUTES_DISABLED' }],
+    ]) {
+        const { store, backend, heard } = await opened(before);
+        const told = heard.length;
+        const read = store.read();
+        await backend.answer(status, body);
+        assert.equal(await read, false);
+        assert.ok(store.flight !== null);
+        assert.equal(heard.length, told);
+    }
+});
+
+test('a step to a flight that is over is refused, whatever the read after it says', async () => {
+    const before = flight(['a', 'b']);
+    for (const [status, body, reason] of [
+        [200, before, 'changed'],
+        [204, null, 'ended'],
+        [404, null, 'ended'],
+        [403, null, 'hidden'],
+        [503, null, 'ended'],
+        [404, { code: 'TRADE_ROUTES_DISABLED' }, 'ended'],
+    ]) {
+        const { store, backend } = await opened(before);
+        const step = store.move(before, 1);
+        await backend.answer(404, { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' });
+        await backend.answer(status, body);
+        assert.equal((await step).reason, reason, String(status));
+        assert.deepEqual([store.waits, store.word], [false, null]);
+    }
+});
+
+test('a write while the route tool is off is refused with its reason', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend } = await opened(before);
+    const off = { code: 'TRADE_ROUTES_DISABLED', detail: 'off' };
+    const step = store.move(before, 1);
+    await backend.answer(404, off);
+    await backend.answer(404, off);
+    assert.deepEqual(await step, { ok: false, reason: 'refused', message: 'off' });
+    assert.equal(store.waits, false);
+});
+
+test('a write to a flight the member may no longer see ends with what the server said', async () => {
+    const before = flight(['a', 'b']);
+    for (const [status, reason] of [
+        [403, 'refused'],
+        [404, 'hidden'],
+        [503, 'hidden'],
+    ]) {
+        for (const send of [
+            (store) => store.tick(before, before.loadingJobs[0], TICK),
+            (store) => store.end(before, 'finish'),
+        ]) {
+            const { store, backend } = await opened(before);
+            const write = send(store);
+            await backend.answer(status, { detail: 'not yours' });
+            await backend.answer(403);
+            const outcome = await write;
+            assert.deepEqual([outcome.ok, outcome.reason], [false, reason]);
+            assert.deepEqual([store.flight, store.waits], [null, false]);
+        }
+    }
+});
+
+test('the answer that a flight is over holds although nobody can read it', async () => {
+    const before = flight(['a', 'b']);
+    for (const [code, reason] of [
+        ['TRADE_ROUTE_NO_FLIGHT', 'ended'],
+        ['NOT_FOUND', 'unknown'],
+    ]) {
+        const { store, backend } = await opened(before);
+        const tick = store.tick(before, before.loadingJobs[0], TICK);
+        await backend.answer(404, { code, detail: 'gone' });
+        await backend.answer(503);
+        assert.equal((await tick).reason, reason, code);
+        assert.equal(store.flight === null, reason === 'ended');
+    }
 });

@@ -20,6 +20,7 @@
 /** Stores the route of a flight, in its source or as a new one, by the member's right (REQ-TRADE-148). */
 
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { storedRouteUrl, storedRoutesUrl } from '/js/traderoute/route-address.js';
 import { writeBack } from '/js/traderoute/route-source.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -217,7 +218,7 @@ export class FlightWriteBack {
         if (!from || !source) return;
         const sure = await showKrtConfirm(
             routeText('flight.store.title'),
-            routeText('flight.store.text', source.name ?? ''),
+            routeText(flightKey(flight, 'flight.store.text'), source.name ?? ''),
             routeText('flight.store.replace'),
         );
         if (!sure || this.storing) return;
@@ -232,7 +233,7 @@ export class FlightWriteBack {
                 onStored: (route) => {
                     this.source = from.kind === 'mission' ? route.summary : route;
                 },
-                onConflict: (conflict) => void this.settle(conflict),
+                onConflict: (conflict) => void this.settle(flight, conflict),
                 onLost: () => this.notices.tell('store', routeText('store.unknown')),
             },
         );
@@ -243,11 +244,16 @@ export class FlightWriteBack {
     /**
      * Says why the source kept its content and reads both sides again.
      *
+     * @param {Flight} flight the flight as the member saw it
      * @param {Conflict} conflict what the update met
      */
-    async settle(conflict) {
+    async settle(flight, conflict) {
         showFrontendErrorToast(
-            routeText(conflict === 'deleted' ? 'conflict.deleted' : 'flight.store.changed'),
+            routeText(
+                conflict === 'deleted'
+                    ? 'conflict.deleted'
+                    : flightKey(flight, 'flight.store.changed'),
+            ),
         );
         await this.store.read();
         if (this.store.flight) await this.find(this.store.flight);
