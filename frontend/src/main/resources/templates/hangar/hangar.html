@@ -568,6 +568,8 @@
         <th:block th:ref="delete-all-confirm-modal-body">
             <div class="krt-modal-body">
                 <p th:text="#{hangar.delete_all.modal.body}" class="m-0">Alle eigenen Schiffe wirklich löschen?</p>
+                <p id="delete-all-loadouts-hint" hidden data-testid="hangar-delete-all-loadouts"
+                   th:attr="data-one=#{hangar.loadouts.lost.one},data-many=#{hangar.loadouts.lost.many},data-unknown=#{hangar.loadouts.lost.unknown}"></p>
             </div>
             <div class="krt-modal-foot">
                 <button type="button" id="delete-all-cancel-btn" class="btn btn-ghost" th:text="#{general.cancel}">Abbrechen</button>
@@ -612,6 +614,8 @@
         <th:block th:ref="delete-confirm-modal-body">
             <div class="krt-modal-body">
                 <p th:text="#{hangar.ship.delete_confirm}" class="m-0">Schiff wirklich löschen?</p>
+                <p id="delete-loadouts-hint" hidden data-testid="hangar-delete-loadouts"
+                   th:attr="data-one=#{hangar.loadouts.lost.one},data-many=#{hangar.loadouts.lost.many},data-unknown=#{hangar.loadouts.lost.unknown}"></p>
             </div>
             <div class="krt-modal-foot">
                 <button type="button" class="btn btn-ghost close-delete-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -658,6 +662,10 @@
         addError:      /*[[#{error.hangar.ship.add}]]*/ 'Hinzufuegen fehlgeschlagen.',
         updateError:   /*[[#{error.hangar.ship.update}]]*/ 'Aktualisieren fehlgeschlagen.',
         deleteError:   /*[[#{error.hangar.ship.delete}]]*/ 'Loeschen fehlgeschlagen.',
+        typeChangeTitle:   /*[[#{hangar.loadouts.typeChange.title}]]*/ 'Schiffstyp aendern?',
+        typeChangeText:    /*[[#{hangar.loadouts.typeChange.text}]]*/ 'Die Loadouts dieses Schiffs bleiben.',
+        typeChangeUnknown: /*[[#{hangar.loadouts.typeChange.unknown}]]*/ 'Loadouts dieses Schiffs bleiben.',
+        typeChangeConfirm: /*[[#{hangar.loadouts.typeChange.confirm}]]*/ 'Typ aendern',
         homeError:     /*[[#{error.hangar.home_location.set}]]*/ 'Setzen fehlgeschlagen.',
         unitSuccess:   /*[[#{notification.success.ship_unit_change}]]*/ 'Einheit geaendert.',
         unitError:     /*[[#{error.hangar.ship.unit_change}]]*/ 'Aendern fehlgeschlagen.',

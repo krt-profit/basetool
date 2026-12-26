@@ -27,7 +27,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
@@ -52,20 +51,22 @@ public class LoadoutMarksController {
   /**
    * Reads the marks of some of the caller's ships.
    *
-   * @param ships the ships; one the caller does not hold is left out
+   * @param ships the ships, none for the number alone; one the caller does not hold is left out
    * @param userId the caller, from the token
    * @return the marks of the ships that have a loadout, and the number of all the caller's loadouts
    */
   @GetMapping
   @Operation(
       summary = "Read the loadout marks of some of the caller's ships.",
-      description = "A ship without loadouts, or one the caller does not hold, is left out.")
+      description =
+          "A ship without loadouts, or one the caller does not hold, is left out. Without ships,"
+              + " only the number of all loadouts is read.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The marks and the number of all loadouts."),
-    @ApiResponse(responseCode = "400", description = "No ship or too many ships are asked for.")
+    @ApiResponse(responseCode = "400", description = "Too many ships are asked for.")
   })
   public LoadoutMarksDto readLoadoutMarks(
-      @RequestParam @NotEmpty @Size(max = LoadoutMarksService.MAX_SHIPS) List<UUID> ships,
+      @RequestParam(defaultValue = "") @Size(max = LoadoutMarksService.MAX_SHIPS) List<UUID> ships,
       @CurrentUserId UUID userId) {
     return service.of(userId, ships);
   }

@@ -41,6 +41,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -58,6 +59,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutComparisonReq
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMarksDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteCreateRequest;
@@ -78,6 +80,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.RecipeQualityDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedQualityDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutMark;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
@@ -401,6 +404,24 @@ class LoadoutDraftMvcTest {
   void aBasisThatIsNone_isRefused() throws Exception {
     send(post(PAGE + "/draft"), "{\"draft\":%s,\"edit\":null,\"basis\":\"else\"}".formatted(DRAFT))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void theNumberOfLoadouts_isThatOfTheShip_besideThatOfTheHangar() throws Exception {
+    String marks = "/api/v1/loadouts/marks?ships={ships}";
+    when(backendApiClient.get(marks, LoadoutMarksDto.class, SHIP.toString()))
+        .thenReturn(
+            new LoadoutMarksDto(9, List.of(new ShipLoadoutMark(SHIP, 2, null, null, false))));
+    when(backendApiClient.get(marks, LoadoutMarksDto.class, ""))
+        .thenReturn(new LoadoutMarksDto(9, List.of()));
+
+    send(get("/hangar/loadout-counts").param("shipId", SHIP.toString()), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ofShip").value(2))
+        .andExpect(jsonPath("$.total").value(9));
+    send(get("/hangar/loadout-counts"), "")
+        .andExpect(jsonPath("$.ofShip").value(0))
+        .andExpect(jsonPath("$.total").value(9));
   }
 
   @Test

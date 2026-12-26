@@ -19,7 +19,7 @@
 
 /* global hangarI18n, hangarConflict */
 
-import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { assignFormAction, safeSameOriginUrl } from '/js/kernel/safe-url.js';
 import { releaseUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { setDraftKey } from '/js/kernel/krt-drafts.js';
@@ -36,6 +36,7 @@ import {
     presetUnitSelect,
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
+import { countLoadouts, shipIdOf, showLoadoutLoss } from '/js/hangar/ship-loadout-loss.js';
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
 import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
@@ -319,6 +320,9 @@ document.addEventListener('DOMContentLoaded', () => {
      */
     let syncConceptShip = () => {};
 
+    /** The type of the ship the dialog edits, empty while it adds one. */
+    let editedType = '';
+
     /**
      * Opens the ship dialog blank, at the member's home location, posting to the clicked button's
      * action.
@@ -327,6 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
      */
     function openAddModal(btn) {
         setDraftKey(form, SHIP_DRAFT_KEY);
+        editedType = '';
         modalTitle.textContent = form.getAttribute('data-title-add');
         assignFormAction(form, safeSameOriginUrl(btn.getAttribute('data-action'), form.action));
         shipField('ship-name').value = '';
@@ -350,6 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
      */
     function openEditModal(btn) {
         setDraftKey(form, null);
+        editedType = btn.getAttribute('data-type') ?? '';
         modalTitle.textContent = form.getAttribute('data-title-edit');
         assignFormAction(form, safeSameOriginUrl(btn.getAttribute('data-action'), form.action));
         shipField('ship-name').value = btn.getAttribute('data-name') ?? '';
@@ -600,8 +606,13 @@ document.addEventListener('DOMContentLoaded', () => {
      * @param {(() => void) | null} onDeleted what to do once it is deleted, null to close the ship
      *     dialog
      */
-    function openDeleteConfirm(action, onDeleted) {
+    async function openDeleteConfirm(action, onDeleted) {
         if (!deleteForm) return;
+        const counts = await countLoadouts(shipIdOf(action));
+        showLoadoutLoss(
+            document.getElementById('delete-loadouts-hint'),
+            counts ? counts.ofShip : null,
+        );
         assignFormAction(deleteForm, safeSameOriginUrl(action, deleteForm.action));
         afterDelete = onDeleted;
         krtModal.open(deleteModal);
@@ -711,8 +722,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!deleteAllBtn || !deleteAllModal) return;
 
-        deleteAllBtn.addEventListener('click', () => {
+        deleteAllBtn.addEventListener('click', async () => {
             if (deleteAllBtn.disabled) return;
+            const counts = await countLoadouts();
+            showLoadoutLoss(
+                document.getElementById('delete-all-loadouts-hint'),
+                counts ? counts.total : null,
+            );
             krtModal.open(deleteAllModal);
         });
 
@@ -825,7 +841,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     })();
 
-    form.addEventListener('submit', (e) => {
+    /**
+     * Asks before a new ship type changes what the ship's loadouts are.
+     *
+     * @param {string} action the address the ship is saved to
+     * @returns {Promise<boolean>} whether to save
+     */
+    async function confirmTypeChange(action) {
+        const counts = await countLoadouts(shipIdOf(action));
+        if (counts?.ofShip === 0) return true;
+        return showKrtConfirm(
+            hangarI18n.typeChangeTitle,
+            counts ? hangarI18n.typeChangeText : hangarI18n.typeChangeUnknown,
+            hangarI18n.typeChangeConfirm,
+        );
+    }
+
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const action = form.getAttribute('action') || form.action;
         const isUpdate = /\/update$/.test(action);
@@ -847,6 +879,11 @@ document.addEventListener('DOMContentLoaded', () => {
             form.querySelector('button[type="submit"]')
         );
         if (submitBtn) submitBtn.disabled = true;
+        const newType = isUpdate && editedType !== (payload.shipTypeId || '');
+        if (newType && !(await confirmTypeChange(action))) {
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+        }
         krtFetch
             .write({
                 method: 'POST',

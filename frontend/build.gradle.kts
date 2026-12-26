@@ -1656,6 +1656,9 @@ val testHangarPageJs =
       layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar.js"),
     )
     inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/ship-loadout-loss.js"),
+    )
+    inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
     )
   }

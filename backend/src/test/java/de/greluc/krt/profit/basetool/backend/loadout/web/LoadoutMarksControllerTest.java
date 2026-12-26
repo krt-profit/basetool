@@ -60,14 +60,14 @@ class LoadoutMarksControllerTest {
   }
 
   @Test
-  void aPageOfShips_isAnswered_andNoneOrTooManyAreRefused() throws Exception {
+  void aPageOfShips_andNone_areAnswered_andTooManyAreRefused() throws Exception {
     assertThat(LoadoutMarksService.MAX_SHIPS).isPositive();
 
     ask(LoadoutMarksService.MAX_SHIPS)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.total").value(0))
         .andExpect(jsonPath("$.ships", hasSize(0)));
-    ask(0).andExpect(status().isBadRequest());
+    ask(0).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
     ask(LoadoutMarksService.MAX_SHIPS + 1).andExpect(status().isBadRequest());
   }
 

@@ -413,14 +413,16 @@ qualities, its note and everything below it to another slot of the same loadout.
 **Acceptance**
 
 - [x] Each row of the table holds, for loadouts, entries and notes.
-- [ ] The confirmation shows the number, and none when there is none.
+- [x] The confirmation shows the number, and none when there is none.
 - [ ] The undo of a ship deletion names, per loadout, the parts that were left out.
 
 The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
-REQ-LOADOUT-026; the second box closes with the confirmation that shows them.
+REQ-LOADOUT-026. When it cannot be read, the confirmation says that loadouts go too. A new type for a
+ship with loadouts is confirmed as well: the dialog says what stays, what is marked and that shares end
+(REQ-LOADOUT-040).
 
 **Tests:** `ShipLoadoutEffectsTest`, `ShipTypeMergeLoanersIntegrationTest`, `ExchangeUndoControllerTest`,
-`HangarServiceTest`
+`HangarServiceTest`, `LoadoutMarksControllerTest`, `hangar-page.test.mjs`
 
 #### REQ-LOADOUT-055 — A member hears when a ship they did not remove took loadouts along
 
@@ -987,7 +989,7 @@ is never used again.
 
 **Tests:** `LoadoutShareServiceTest`
 
-> Built: every row. The confirmation of a type change is open.
+> Built: every row.
 
 #### REQ-LOADOUT-041 — A member can report a shared loadout
 
