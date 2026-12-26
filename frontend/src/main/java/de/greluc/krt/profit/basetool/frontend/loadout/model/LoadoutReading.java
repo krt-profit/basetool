@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -81,8 +80,7 @@ public record LoadoutReading(
    */
   public @NotNull @Unmodifiable List<ValueAssumption> assumptionsOf(@NotNull LoadoutRow row) {
     return valuesOf(row).stream()
-        .map(PartValueLine::assumption)
-        .filter(Objects::nonNull)
+        .flatMap(line -> line.assumptions().stream())
         .distinct()
         .toList();
   }

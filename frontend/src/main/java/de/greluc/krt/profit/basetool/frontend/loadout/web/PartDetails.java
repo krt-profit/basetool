@@ -167,7 +167,7 @@ class PartDetails {
     return pools == null
         ? List.of()
         : pools.pools().stream()
-            .map(pool -> new PartValueLine(poolName(pool, locale), poolSize(pool, locale), null))
+            .map(pool -> new PartValueLine(poolName(pool, locale), poolSize(pool, locale), List.of()))
             .toList();
   }
 
@@ -181,13 +181,15 @@ class PartDetails {
     private final List<PartValueLine> lines = new ArrayList<>();
 
     private void text(@NotNull String label, @Nullable String text) {
-      assumed(label, text, null);
+      assumed(label, text, List.of());
     }
 
     private void assumed(
-        @NotNull String label, @Nullable String text, @Nullable ValueAssumption assumption) {
+        @NotNull String label,
+        @Nullable String text,
+        @NotNull List<ValueAssumption> assumptions) {
       if (text != null && !text.isEmpty()) {
-        lines.add(new PartValueLine(message(LABEL + label, locale), text, assumption));
+        lines.add(new PartValueLine(message(LABEL + label, locale), text, assumptions));
       }
     }
 
@@ -218,11 +220,10 @@ class PartDetails {
   private void addWeapon(@NotNull Lines lines, @NotNull LoadoutWeaponDto weapon) {
     addFireMode(lines, weapon);
     if (weapon.fireRate() != null) {
-      List<ValueAssumption> assumptions = weapon.fireRateAssumptions();
       lines.assumed(
           "fireRate",
           quantities.of(weapon.fireRate(), "PER_MINUTE", lines.locale),
-          assumptions.isEmpty() ? null : assumptions.getFirst());
+          weapon.fireRateAssumptions());
     }
     addBurst(lines, weapon.damagePerBurst(), weapon.burst());
     addCharge(lines, weapon.charge());
@@ -320,16 +321,14 @@ class PartDetails {
             .collect(
                 Collectors.groupingBy(TypedFact::label, LinkedHashMap::new, Collectors.toList()));
     byLabel.forEach((label, stated) ->
-        lines.assumed(label, factText(stated, lines.locale), assumptionOf(stated)));
+        lines.assumed(label, factText(stated, lines.locale), assumptionsOf(stated)));
   }
 
-  private static @Nullable ValueAssumption assumptionOf(@NotNull List<TypedFact> facts) {
-    for (TypedFact fact : facts) {
-      if (fact.stated().assumption() != null) {
-        return fact.stated().assumption();
-      }
-    }
-    return null;
+  private static @NotNull List<ValueAssumption> assumptionsOf(@NotNull List<TypedFact> facts) {
+    return facts.stream()
+        .flatMap(fact -> Stream.ofNullable(fact.stated().assumption()))
+        .distinct()
+        .toList();
   }
 
   private @NotNull String factText(@NotNull List<TypedFact> facts, @NotNull Locale locale) {

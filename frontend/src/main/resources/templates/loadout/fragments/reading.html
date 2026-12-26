@@ -39,7 +39,7 @@
                 </div>
                 <div th:each="line : ${reading.valuesOf(row)}" class="lo-value">
                     <dt><span th:text="${line.label()}">Flugweite</span>
-                        <span th:if="${line.assumption() != null}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
+                        <span th:if="${line.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
                     <dd th:text="${line.text()}">2.400 m</dd>
                 </div>
             </dl>

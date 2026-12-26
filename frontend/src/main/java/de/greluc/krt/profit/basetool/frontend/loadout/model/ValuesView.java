@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -100,8 +99,7 @@ public record ValuesView(
   public @NotNull @Unmodifiable List<ValueAssumption> partAssumptions() {
     return parts.stream()
         .flatMap(part -> part.lines().stream())
-        .map(PartValueLine::assumption)
-        .filter(Objects::nonNull)
+        .flatMap(line -> line.assumptions().stream())
         .distinct()
         .toList();
   }
