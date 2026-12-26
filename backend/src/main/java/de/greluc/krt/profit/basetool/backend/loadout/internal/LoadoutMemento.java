@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemName;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCounters;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,6 +60,7 @@ record LoadoutMemento(@NotNull @Unmodifiable List<Kept> loadouts) {
    * @param activeSince when it was marked active, or {@code null} when it was not
    * @param entries the slots it sets
    * @param assignments the weapon assignments it sets
+   * @param itemNames what the parts and the paint are called; empty in a memento without
    */
   record Kept(
       @Nullable UUID id,
@@ -68,10 +71,11 @@ record LoadoutMemento(@NotNull @Unmodifiable List<Kept> loadouts) {
       @Nullable String buildVersion,
       @Nullable Instant activeSince,
       @NotNull @Unmodifiable List<SlotEntryRequest> entries,
-      @NotNull @Unmodifiable List<SlotAssignmentDto> assignments) {
+      @NotNull @Unmodifiable List<SlotAssignmentDto> assignments,
+      @NotNull @Unmodifiable List<ItemName> itemNames) {
 
     /**
-     * Copies the lists.
+     * Copies the lists; absent names read as none.
      *
      * @param id the loadout's id
      * @param counters its counters
@@ -82,10 +86,12 @@ record LoadoutMemento(@NotNull @Unmodifiable List<Kept> loadouts) {
      * @param activeSince when it was marked active
      * @param entries the slots it sets
      * @param assignments the weapon assignments it sets
+     * @param itemNames the names of the items
      */
     Kept {
       entries = List.copyOf(entries);
       assignments = List.copyOf(assignments);
+      itemNames = List.copyOf(Objects.requireNonNullElse(itemNames, List.of()));
     }
   }
 }

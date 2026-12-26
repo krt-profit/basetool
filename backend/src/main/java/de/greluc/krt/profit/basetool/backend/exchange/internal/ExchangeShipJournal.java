@@ -23,7 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -247,15 +247,18 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
           unit == null
               ? shipCommands.addShipForClient(member, dto)
               : shipCommands.addShipForClientInOrgUnit(member, dto, unit.id());
-      List<RestoredLoadout> restored =
+      RestoredLoadouts restored =
           loadouts == null
-              ? List.of()
+              ? RestoredLoadouts.NONE
               : shipCommands.restoreLoadouts(member, added.getId(), loadouts);
       scope
           .recreatedShips()
           .accept(
               new RecreatedShip(
-                  shipId, added.getId(), restored, loadouts == null || !restored.isEmpty()));
+                  shipId,
+                  added.getId(),
+                  restored,
+                  loadouts == null || !restored.identified().isEmpty()));
       return true;
     }
     Ship current = ship.get();

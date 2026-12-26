@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -30,8 +31,17 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param restored how many entries were set back to their state before the client's writes
  * @param skipped the entries left as they are, with the reason
+ * @param leftOut the items restored loadouts lost, at most {@link #MAX_LEFT_OUT}
+ * @param leftOutTotal how many items they lost
  */
-public record ExchangeUndoResultDto(int restored, @NotNull @Unmodifiable List<Skipped> skipped) {
+public record ExchangeUndoResultDto(
+    int restored,
+    @NotNull @Unmodifiable List<Skipped> skipped,
+    @NotNull @Unmodifiable List<LeftOutItem> leftOut,
+    int leftOutTotal) {
+
+  /** The most lost items one answer lists. */
+  public static final int MAX_LEFT_OUT = 100;
 
   /**
    * One entry the undo left alone.
@@ -45,4 +55,30 @@ public record ExchangeUndoResultDto(int restored, @NotNull @Unmodifiable List<Sk
    */
   @Schema(name = "Skipped")
   public record Skipped(@NotNull String resource, @Nullable String label, @NotNull String reason) {}
+
+  /**
+   * One item a restored loadout did not get back, because the catalogue no longer holds it
+   * (REQ-LOADOUT-019).
+   *
+   * @param loadout the loadout's name
+   * @param slot the path of the slot the part was in, or {@code null} for the paint
+   * @param part what the part or paint was called, or {@code null} when no name was kept
+   * @param partDe its German name, or {@code null}
+   */
+  public record LeftOutItem(
+      @NotNull String loadout,
+      @Nullable String slot,
+      @Nullable String part,
+      @Nullable String partDe) {
+
+    /**
+     * Maps a lost item.
+     *
+     * @param item the item
+     * @return the entry
+     */
+    static @NotNull LeftOutItem of(@NotNull LeftOutPart item) {
+      return new LeftOutItem(item.loadout(), item.slot(), item.name(), item.nameDe());
+    }
+  }
 }

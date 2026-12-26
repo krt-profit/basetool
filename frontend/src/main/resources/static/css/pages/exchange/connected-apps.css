@@ -45,7 +45,7 @@
     .ca-undo-result p {
         margin: 0;
     }
-    .ca-undo-skipped {
+    .ca-undo-list {
         margin: 0;
         padding-left: var(--space-4);
     }

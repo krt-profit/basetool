@@ -416,6 +416,17 @@ public interface GameItemRepository
   List<GameItem> lockRows(@Param("ids") Collection<UUID> ids);
 
   /**
+   * Reads what some items are called.
+   *
+   * @param ids the items; never empty
+   * @return the names of the ones that exist
+   */
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.ItemName(g.id, g.name,"
+          + " g.nameDe) FROM GameItem g WHERE g.id IN :ids")
+  List<ItemName> findNames(@Param("ids") Collection<UUID> ids);
+
+  /**
    * Holds items against a merge until the caller's transaction ends, in ascending order, as the
    * foreign-key check of a row that names them does. A merge under way is waited for. Call it
    * before locking rows a merge moves, because a merge locks its items first.

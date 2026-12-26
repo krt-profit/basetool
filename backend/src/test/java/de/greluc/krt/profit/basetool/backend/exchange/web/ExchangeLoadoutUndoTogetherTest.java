@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -46,7 +45,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
@@ -359,17 +357,7 @@ class ExchangeLoadoutUndoTogetherTest {
   }
 
   private void removeShip() throws Exception {
-    mockMvc
-        .perform(
-            stage.relayed(
-                post("/api/v1/exchange/me/ships/changes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}"
-                            .formatted(ship)),
-                member))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.applied").value(1));
+    stage.removeShip(mockMvc, member, ship);
   }
 
   /**

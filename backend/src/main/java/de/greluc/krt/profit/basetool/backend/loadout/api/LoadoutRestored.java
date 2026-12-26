@@ -19,14 +19,33 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * What became of a loadout an undo put back (REQ-LXCH-008).
  *
  * @param restoration how it ended
  * @param id the loadout that has the earlier state now, or {@code null} when it did not come back
+ * @param leftOut the items of the earlier state the catalogue no longer holds
  */
-public record LoadoutRestored(@NotNull LoadoutRestoration restoration, @Nullable UUID id) {}
+public record LoadoutRestored(
+    @NotNull LoadoutRestoration restoration,
+    @Nullable UUID id,
+    @NotNull @Unmodifiable List<LeftOutPart> leftOut) {
+
+  /**
+   * Copies the list.
+   *
+   * @param restoration how it ended
+   * @param id the loadout that has the earlier state now
+   * @param leftOut the items the catalogue no longer holds
+   */
+  public LoadoutRestored {
+    leftOut = List.copyOf(leftOut);
+  }
+}

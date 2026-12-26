@@ -1865,6 +1865,24 @@ val testHiddenLoanersJs =
     )
   }
 
+val testUndoLeftOutJs =
+  registerNodeScriptTest(
+    "testUndoLeftOutJs",
+    "Regression tests for the items an undo names as lost: one line per slot or paint and the rest of a cut list.",
+    "scripts/connected-apps-left-out.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-left-out.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testOwnerPickerJs =
   registerNodeScriptTest(
     "testOwnerPickerJs",
@@ -2136,6 +2154,7 @@ tasks.named("check").configure {
     testShipDataConceptJs,
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,
+    testUndoLeftOutJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,

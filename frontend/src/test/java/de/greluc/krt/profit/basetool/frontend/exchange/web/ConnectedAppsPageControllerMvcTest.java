@@ -497,7 +497,9 @@ class ConnectedAppsPageControllerMvcTest {
             new ExchangeUndoResultDto(
                 2,
                 List.of(
-                    new ExchangeUndoResultDto.Skipped("STOCK", "Laranite", "CHANGED_AFTERWARDS"))));
+                    new ExchangeUndoResultDto.Skipped("STOCK", "Laranite", "CHANGED_AFTERWARDS")),
+                List.of(),
+                0));
 
     mockMvc
         .perform(

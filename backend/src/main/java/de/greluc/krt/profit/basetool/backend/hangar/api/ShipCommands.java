@@ -19,11 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
-import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -161,12 +159,11 @@ public interface ShipCommands {
    * @param member the owning member
    * @param shipId the new ship
    * @param captured what {@link #captureLoadouts(UUID, UUID)} returned for the deleted ship
-   * @return the loadouts that came back; those of a capture that kept no ids are left out
+   * @return what came back and what the catalogue no longer holds
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the member has no
    *     such ship
    */
   @NotNull
-  @Unmodifiable
-  List<RestoredLoadout> restoreLoadouts(
+  RestoredLoadouts restoreLoadouts(
       @NotNull UUID member, @NotNull UUID shipId, @NotNull JsonNode captured);
 }

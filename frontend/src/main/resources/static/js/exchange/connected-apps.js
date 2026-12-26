@@ -21,6 +21,7 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { leftOutLines } from '/js/exchange/connected-apps-left-out.js';
 
 function initConnectedApps() {
     const BASE = '/connected-apps';
@@ -61,6 +62,8 @@ function initConnectedApps() {
      * @returns {{
      *     done: string,
      *     skippedTitle: string,
+     *     leftOutTitle: string,
+     *     leftOut: { paint: string, more: string },
      *     unnamed: string,
      *     reasons: Record<string, string>,
      *     resources: Record<string, string>,
@@ -77,6 +80,8 @@ function initConnectedApps() {
         return {
             done: text('done'),
             skippedTitle: text('skippedTitle'),
+            leftOutTitle: text('leftOutTitle'),
+            leftOut: { paint: text('leftOutPaint'), more: text('leftOutMore') },
             unnamed: text('unnamed'),
             reasons: {
                 CHANGED_AFTERWARDS: text('reasonChangedAfterwards'),
@@ -96,8 +101,32 @@ function initConnectedApps() {
     }
 
     /**
-     * Shows what an undo restored and what it left alone, as text only.
-     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> }} result
+     * Adds a titled list to the undo's result, unless it is empty.
+     * @param {HTMLElement} box
+     * @param {string} titleText
+     * @param {string[]} lines
+     */
+    function appendList(box, titleText, lines) {
+        if (!lines.length) {
+            return;
+        }
+        const title = document.createElement('h3');
+        title.textContent = titleText;
+        box.appendChild(title);
+        const list = document.createElement('ul');
+        list.className = 'ca-undo-list';
+        lines.forEach((line) => {
+            const item = document.createElement('li');
+            item.textContent = line;
+            list.appendChild(item);
+        });
+        box.appendChild(list);
+    }
+
+    /**
+     * Shows what an undo restored, what it left alone and what the restored loadouts lost, as text
+     * only.
+     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> } & Pick<ApiDto<'ExchangeUndoResultDto'>, 'leftOut' | 'leftOutTotal'>} result
      */
     function showUndoResult(result) {
         const box = document.getElementById('ca-undo-result');
@@ -108,21 +137,16 @@ function initConnectedApps() {
         const done = document.createElement('p');
         done.textContent = undoI18n.done.replace('{0}', String(result.restored));
         box.appendChild(done);
-        if (result.skipped && result.skipped.length) {
-            const title = document.createElement('h3');
-            title.textContent = undoI18n.skippedTitle;
-            box.appendChild(title);
-            const list = document.createElement('ul');
-            list.className = 'ca-undo-skipped';
-            result.skipped.forEach((entry) => {
-                const item = document.createElement('li');
+        appendList(
+            box,
+            undoI18n.skippedTitle,
+            (result.skipped || []).map((entry) => {
                 const resource = undoI18n.resources[entry.resource] || entry.resource;
                 const reason = undoI18n.reasons[entry.reason] || entry.reason;
-                item.textContent = `${resource}: ${entry.label || undoI18n.unnamed} \u2013 ${reason}`;
-                list.appendChild(item);
-            });
-            box.appendChild(list);
-        }
+                return `${resource}: ${entry.label || undoI18n.unnamed} \u2013 ${reason}`;
+            }),
+        );
+        appendList(box, undoI18n.leftOutTitle, leftOutLines(result, undoI18n.leftOut));
         box.hidden = false;
     }
 

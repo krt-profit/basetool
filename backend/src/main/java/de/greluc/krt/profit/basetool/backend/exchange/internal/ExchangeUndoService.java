@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeEntryRestorer.RecreatedShip;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
@@ -135,7 +136,14 @@ public class ExchangeUndoService {
               labels.get(entry.getId()),
               outcome.skipped().get(i).reason()));
     }
-    return new ExchangeUndoResultDto(outcome.restored(), List.copyOf(skipped));
+    return new ExchangeUndoResultDto(
+        outcome.restored(),
+        List.copyOf(skipped),
+        outcome.leftOut().stream()
+            .limit(ExchangeUndoResultDto.MAX_LEFT_OUT)
+            .map(ExchangeUndoResultDto.LeftOutItem::of)
+            .toList(),
+        outcome.leftOut().size());
   }
 
   /**
@@ -221,7 +229,7 @@ public class ExchangeUndoService {
         reasons.put(key, restore(scope, stock, group));
       }
     });
-    Map<String, String> loadoutReasons = loadouts.finish(recreatedShips);
+    ExchangeLoadoutUndo.Result loadoutResult = loadouts.finish(recreatedShips);
     int restored = 0;
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
@@ -234,7 +242,7 @@ public class ExchangeUndoService {
       ExchangeResource entryResource = newest.getResource();
       String reason =
           concernsLoadouts(group)
-              ? loadoutReasons.get(newest.getEntityKey())
+              ? loadoutResult.reasons().get(newest.getEntityKey())
               : reasons.get(entry.getKey());
       if (reason != null) {
         skippedEntries.add(newest);
@@ -254,7 +262,11 @@ public class ExchangeUndoService {
       journalRepository.markUndone(undone, clock.instant());
     }
     touched.forEach(entryResource -> refresh(member, entryResource, refineryOrders));
-    return new Outcome(restored, List.copyOf(skipped), List.copyOf(skippedEntries));
+    return new Outcome(
+        restored,
+        List.copyOf(skipped),
+        List.copyOf(skippedEntries),
+        loadoutResult.leftOut());
   }
 
   private static boolean concernsLoadouts(@NotNull List<ExchangeJournalEntry> group) {
@@ -336,11 +348,13 @@ public class ExchangeUndoService {
    * @param restored how many entries were restored
    * @param skipped the entries left alone, in the order they were met
    * @param skippedEntries the newest journal entry of each skipped entry, in the same order
+   * @param leftOut the items the restored loadouts lost, by loadout
    */
   public record Outcome(
       int restored,
       @NotNull @Unmodifiable List<Skipped> skipped,
-      @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries) {}
+      @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries,
+      @NotNull @Unmodifiable List<LeftOutPart> leftOut) {}
 
   /**
    * One entry an undo left alone.

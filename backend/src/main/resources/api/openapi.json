@@ -106533,6 +106533,16 @@
       "ExchangeUndoResultDto" : {
         "type" : "object",
         "properties" : {
+          "leftOut" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LeftOutItem"
+            }
+          },
+          "leftOutTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "restored" : {
             "type" : "integer",
             "format" : "int32"
@@ -110158,6 +110168,23 @@
             "enum" : [ "AVOIDED_CONNECTION", "AVOIDED_SYSTEM", "SHIP_SIZE" ]
           },
           "secondGateway" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LeftOutItem" : {
+        "type" : "object",
+        "properties" : {
+          "loadout" : {
+            "type" : "string"
+          },
+          "part" : {
+            "type" : "string"
+          },
+          "partDe" : {
+            "type" : "string"
+          },
+          "slot" : {
             "type" : "string"
           }
         }

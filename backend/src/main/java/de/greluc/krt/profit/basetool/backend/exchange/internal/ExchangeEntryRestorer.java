@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadouts;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -28,7 +28,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Sets one of the member's entries of one resource back to its state before a client's writes,
@@ -96,13 +95,13 @@ interface ExchangeEntryRestorer {
    *
    * @param formerId the id it had
    * @param id its id now
-   * @param loadouts the loadouts that came back with it
-   * @param identified whether {@code loadouts} names all of them; not so when the journal kept no
-   *     ids of them
+   * @param loadouts what came back with it
+   * @param identified whether {@code loadouts} knows the former id of all of them; not so when the
+   *     journal kept none
    */
   record RecreatedShip(
       @NotNull UUID formerId,
       @NotNull UUID id,
-      @NotNull @Unmodifiable List<RestoredLoadout> loadouts,
+      @NotNull RestoredLoadouts loadouts,
       boolean identified) {}
 }

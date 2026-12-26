@@ -524,7 +524,10 @@ class ExchangeUndoControllerTest {
         .contains("Escort")
         .doesNotContain("only mine");
 
-    undo(Instant.now().minus(1, ChronoUnit.HOURS)).andExpect(jsonPath("$.restored").value(1));
+    undo(Instant.now().minus(1, ChronoUnit.HOURS))
+        .andExpect(jsonPath("$.restored").value(1))
+        .andExpect(jsonPath("$.leftOut").isEmpty())
+        .andExpect(jsonPath("$.leftOutTotal").value(0));
 
     assertThat(
             jdbc.queryForList(

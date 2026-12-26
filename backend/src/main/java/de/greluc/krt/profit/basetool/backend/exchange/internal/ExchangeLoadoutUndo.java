@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJo
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Marked;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Writes;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldShipRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
@@ -53,6 +54,7 @@ import java.util.stream.Gatherers;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -68,6 +70,12 @@ class ExchangeLoadoutUndo {
   private static final Comparator<ExchangeJournalEntry> WRITTEN =
       Comparator.comparingLong(ExchangeJournalEntry::getTx)
           .thenComparingLong(ExchangeJournalEntry::getSeq);
+
+  /** By loadout, its paint before its slots. */
+  private static final Comparator<LeftOutPart> LISTED =
+      Comparator.comparing(LeftOutPart::loadout)
+          .thenComparing(LeftOutPart::loadoutId)
+          .thenComparing(LeftOutPart::slot, Comparator.nullsFirst(Comparator.naturalOrder()));
 
   private final ExchangeLoadoutJournal journal;
   private final ExchangeLoadoutLinks links;
@@ -203,6 +211,16 @@ class ExchangeLoadoutUndo {
     }
   }
 
+  /**
+   * How the loadouts of one undo ended.
+   *
+   * @param reasons the reason of every loadout and mark that was left alone, by its journal key;
+   *     {@code null} for a restored one
+   * @param leftOut the items the loadouts that came back lost, by loadout
+   */
+  record Result(
+      @NotNull Map<String, String> reasons, @NotNull @Unmodifiable List<LeftOutPart> leftOut) {}
+
   /** The loadouts of one undo: what is decided and what waits for its ship. */
   @RequiredArgsConstructor
   final class Run {
@@ -210,6 +228,9 @@ class ExchangeLoadoutUndo {
     private final UndoScope scope;
     private final Map<UUID, ShipWrites> waiting = new TreeMap<>();
     private final Map<String, String> reasons = new HashMap<>();
+
+    /** What each loadout that came back lost, by its id now. */
+    private final Map<UUID, List<LeftOutPart>> leftOut = new HashMap<>();
 
     private void add(@NotNull List<ExchangeJournalEntry> group) {
       switch (journal.read(group)) {
@@ -229,13 +250,17 @@ class ExchangeLoadoutUndo {
      * back are gone.
      *
      * @param recreated the ships stored again
-     * @return the reason of every loadout and mark that was left alone, by its journal key; {@code
-     *     null} for a restored one
+     * @return how every loadout and mark ended and what the ones that came back lost
      */
     @NotNull
-    Map<String, String> finish(@NotNull Collection<RecreatedShip> recreated) {
+    Result finish(@NotNull Collection<RecreatedShip> recreated) {
       Map<UUID, RecreatedShip> back =
           recreated.stream().collect(Collectors.toMap(RecreatedShip::formerId, ship -> ship));
+      for (RecreatedShip ship : recreated) {
+        for (LeftOutPart part : ship.loadouts().leftOut()) {
+          leftOut.computeIfAbsent(part.loadoutId(), _ -> new ArrayList<>()).add(part);
+        }
+      }
       waiting.forEach((shipId, writes) -> {
         RecreatedShip ship = back.get(shipId);
         if (ship == null) {
@@ -247,12 +272,13 @@ class ExchangeLoadoutUndo {
         }
       });
       waiting.clear();
-      return reasons;
+      return new Result(
+          reasons, leftOut.values().stream().flatMap(List::stream).sorted(LISTED).toList());
     }
 
     private @NotNull Target target(@NotNull RecreatedShip ship) {
       Map<UUID, Held> held =
-          ship.loadouts().stream()
+          ship.loadouts().identified().stream()
               .collect(
                   Collectors.toMap(
                       RestoredLoadout::formerId,
@@ -260,7 +286,9 @@ class ExchangeLoadoutUndo {
                           new Held(
                               loadout.id(), loadout.labelVersion(), loadout.equipmentVersion())));
       Long activeVersion =
-          ship.loadouts().isEmpty() ? null : ship.loadouts().getFirst().activeVersion();
+          ship.loadouts().identified().isEmpty()
+              ? null
+              : ship.loadouts().identified().getFirst().activeVersion();
       return new Target(ship.id(), held, activeVersion);
     }
 
@@ -300,6 +328,7 @@ class ExchangeLoadoutUndo {
             decide(Objects.requireNonNull(returning.get(former)), reason(restored.restoration()));
             if (restored.id() != null) {
               now.put(former, restored.id());
+              leftOut.put(restored.id(), restored.leftOut());
             }
           });
       for (Marked marked : writes.marks) {
@@ -315,11 +344,16 @@ class ExchangeLoadoutUndo {
     }
 
     private @Nullable String takeAway(@NotNull UUID loadoutId) {
-      return reason(
-          batch.attempt(commands -> {
-            commands.delete(scope.member(), loadoutId);
-            return loadoutId;
-          }));
+      String reason =
+          reason(
+              batch.attempt(commands -> {
+                commands.delete(scope.member(), loadoutId);
+                return loadoutId;
+              }));
+      if (reason == null) {
+        leftOut.remove(loadoutId);
+      }
+      return reason;
     }
 
     private @Nullable String markAgain(

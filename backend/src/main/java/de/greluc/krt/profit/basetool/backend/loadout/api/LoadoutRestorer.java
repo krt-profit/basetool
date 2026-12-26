@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Puts a member's loadouts back into a state a {@link LoadoutStateReader} read (REQ-LXCH-008), as
  * it was: neither the port tree nor the fit rule is asked, so a stale entry and a dormant loadout
- * come back as well. An item the catalogue no longer holds is left out.
+ * come back as well. An item the catalogue no longer holds is left out and named.
  *
  * <p>It runs in the caller's transaction. The caller decides whether anything else changed the
  * loadout since.

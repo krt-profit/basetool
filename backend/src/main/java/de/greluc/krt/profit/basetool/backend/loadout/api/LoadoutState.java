@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemName;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param activeSince when it was marked active, or {@code null} while it is not
  * @param entries the slots the member set, by path
  * @param assignments the weapon assignments the member set, by path
+ * @param itemNames what the parts and the paint are called; empty in a state kept without
  */
 public record LoadoutState(
     @NotNull UUID id,
@@ -51,10 +54,11 @@ public record LoadoutState(
     @NotNull LoadoutCounters counters,
     @Nullable Instant activeSince,
     @NotNull @Unmodifiable List<SlotEntryDto> entries,
-    @NotNull @Unmodifiable List<SlotAssignmentDto> assignments) {
+    @NotNull @Unmodifiable List<SlotAssignmentDto> assignments,
+    @NotNull @Unmodifiable List<ItemName> itemNames) {
 
   /**
-   * Copies the lists.
+   * Copies the lists; absent names read as none.
    *
    * @param id the loadout
    * @param shipId its ship
@@ -66,9 +70,11 @@ public record LoadoutState(
    * @param activeSince when it was marked active
    * @param entries the slots the member set
    * @param assignments the weapon assignments
+   * @param itemNames the names of the items
    */
   public LoadoutState {
     entries = List.copyOf(entries);
     assignments = List.copyOf(assignments);
+    itemNames = List.copyOf(Objects.requireNonNullElse(itemNames, List.of()));
   }
 }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutShipTypes;
@@ -58,6 +59,7 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
 
   private final HeldLoadoutRepository held;
   private final LoadoutEquipmentStore store;
+  private final LoadoutItemNames itemNames;
   private final LoadoutShipTypes shipTypes;
   private final LoadoutCatalogueReader catalogueReader;
   private final LoadoutNoteMarks noteMarks;
@@ -90,11 +92,13 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
       @NotNull UUID memberId, @NotNull Collection<UUID> loadoutIds) {
     List<HeldLoadout> loadouts = named(memberId, loadoutIds);
     Map<UUID, LoadoutEquipment> equipment = equipmentOf(loadouts);
+    Map<UUID, ItemName> names = itemNames.of(equipment.values());
     return loadouts.stream()
         .collect(
             Collectors.toUnmodifiableMap(
                 HeldLoadout::id,
-                loadout -> state(loadout, Objects.requireNonNull(equipment.get(loadout.id())))));
+                loadout ->
+                    state(loadout, Objects.requireNonNull(equipment.get(loadout.id())), names)));
   }
 
   @Override
@@ -218,7 +222,9 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
   }
 
   private static @NotNull LoadoutState state(
-      @NotNull HeldLoadout loadout, @NotNull LoadoutEquipment sets) {
+      @NotNull HeldLoadout loadout,
+      @NotNull LoadoutEquipment sets,
+      @NotNull Map<UUID, ItemName> names) {
     return new LoadoutState(
         loadout.id(),
         loadout.shipId(),
@@ -229,6 +235,7 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
         loadout.counters(),
         loadout.activeSince(),
         sets.entries().values().stream().map(LoadoutDtos::entry).toList(),
-        sets.assignments().values().stream().map(LoadoutDtos::assignment).toList());
+        sets.assignments().values().stream().map(LoadoutDtos::assignment).toList(),
+        LoadoutItemNames.named(sets, names));
   }
 }

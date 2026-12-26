@@ -407,12 +407,17 @@ qualities, its note and everything below it to another slot of the same loadout.
   without the notes; the mark keeps its time, so a later patch change treats it like any other
   (REQ-LOADOUT-023). An item the catalogue no longer holds is left out,
   and the answer of the undo says which.
+- **The member's undo names each left-out item** with its loadout, its slot or the paint, and the name it
+  had when the journal kept the state; a row without names shows the slot alone. It lists 100 at most and
+  always the total. This holds for every loadout an undo sets back (REQ-LXCH-008). An admin's undo lists
+  none, since a loadout's name is the member's own text.
 
 **Acceptance**
 
 - [x] Each row of the table holds, for loadouts, entries and notes.
 - [ ] The confirmation shows the number, and none when there is none.
-- [ ] The undo of a ship deletion names, per loadout, the parts that were left out.
+- [x] The undo of a ship deletion names, per loadout, the parts that were left out.
+  *`ExchangeLoadoutUndoLeftOutTest`*
 
 The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
 REQ-LOADOUT-026; the second box closes with the confirmation that shows them.

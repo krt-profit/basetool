@@ -29,9 +29,15 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param restored how many entries were set back
  * @param skipped the entries left as they are, with the reason
+ * @param leftOut the items restored loadouts lost, cut to a bounded list (REQ-LOADOUT-019)
+ * @param leftOutTotal how many items they lost
  */
 @DtoMirror
-public record ExchangeUndoResultDto(int restored, @NotNull List<Skipped> skipped) {
+public record ExchangeUndoResultDto(
+    int restored,
+    @NotNull List<Skipped> skipped,
+    @NotNull List<LeftOutItem> leftOut,
+    int leftOutTotal) {
 
   /**
    * One entry the undo left alone.
@@ -41,4 +47,18 @@ public record ExchangeUndoResultDto(int restored, @NotNull List<Skipped> skipped
    * @param reason {@code CHANGED_AFTERWARDS} or {@code GONE}
    */
   public record Skipped(@NotNull String resource, @Nullable String label, @NotNull String reason) {}
+
+  /**
+   * One item a restored loadout did not get back.
+   *
+   * @param loadout the loadout's name
+   * @param slot the path of the slot the part was in, or {@code null} for the paint
+   * @param part what the part or paint was called, or {@code null} when no name was kept
+   * @param partDe its German name, or {@code null}
+   */
+  public record LeftOutItem(
+      @NotNull String loadout,
+      @Nullable String slot,
+      @Nullable String part,
+      @Nullable String partDe) {}
 }

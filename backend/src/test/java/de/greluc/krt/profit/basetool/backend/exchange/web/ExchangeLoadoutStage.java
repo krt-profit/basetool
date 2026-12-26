@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
@@ -323,6 +325,29 @@ final class ExchangeLoadoutStage {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"ops\":[" + ops + "],\"dryRun\":" + dryRun + "}"),
             member));
+  }
+
+  /**
+   * Removes one of the member's ships through the client.
+   *
+   * @param mockMvc the running backend
+   * @param member the member the client acts for
+   * @param ship the ship, never changed since it was stored
+   * @throws Exception when the request cannot be performed
+   */
+  void removeShip(@NotNull MockMvc mockMvc, @NotNull UUID member, @NotNull UUID ship)
+      throws Exception {
+    mockMvc
+        .perform(
+            relayed(
+                post("/api/v1/exchange/me/ships/changes")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}"
+                            .formatted(ship)),
+                member))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(1));
   }
 
   /**

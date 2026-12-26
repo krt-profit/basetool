@@ -45,9 +45,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class LoadoutRestoreService implements LoadoutRestorer {
 
-  private static final LoadoutRestored GONE = new LoadoutRestored(LoadoutRestoration.GONE, null);
+  private static final LoadoutRestored GONE =
+      new LoadoutRestored(LoadoutRestoration.GONE, null, List.of());
   private static final LoadoutRestored PLACE_TAKEN =
-      new LoadoutRestored(LoadoutRestoration.PLACE_TAKEN, null);
+      new LoadoutRestored(LoadoutRestoration.PLACE_TAKEN, null, List.of());
 
   private final ShipRepository ships;
   private final LoadoutRepository loadouts;
@@ -77,11 +78,14 @@ public class LoadoutRestoreService implements LoadoutRestorer {
     comeback.inTheWay().forEach(id -> loadouts.park(id, id.toString()));
     for (LoadoutFormer former : comeback.possible()) {
       UUID current = former.currentId();
+      KeptParts parts = mementos.partsOf(kept(former.state()));
       UUID id =
           current == null
-              ? recreate(memberId, shipId, former.state())
-              : putBack(memberId, current, former.state());
-      results.put(former.state().id(), new LoadoutRestored(LoadoutRestoration.RESTORED, id));
+              ? recreate(memberId, shipId, parts)
+              : putBack(memberId, current, former.state(), parts.sets());
+      results.put(
+          former.state().id(),
+          new LoadoutRestored(LoadoutRestoration.RESTORED, id, parts.leftOut(id)));
     }
     return Map.copyOf(results);
   }
@@ -91,18 +95,20 @@ public class LoadoutRestoreService implements LoadoutRestorer {
   }
 
   private @NotNull UUID recreate(
-      @NotNull UUID memberId, @NotNull UUID shipId, @NotNull LoadoutState state) {
+      @NotNull UUID memberId, @NotNull UUID shipId, @NotNull KeptParts parts) {
     Ship ship = Entities.require(ships.lockHeldBy(shipId, memberId), "Ship not found");
-    return mementos.add(ship, labels.freePlace(shipId).orElseThrow(), kept(state));
+    return mementos.add(ship, labels.freePlace(shipId).orElseThrow(), parts);
   }
 
   private @NotNull UUID putBack(
-      @NotNull UUID memberId, @NotNull UUID id, @NotNull LoadoutState state) {
+      @NotNull UUID memberId,
+      @NotNull UUID id,
+      @NotNull LoadoutState state,
+      @NotNull LoadoutEquipment wanted) {
     Ship ship =
         Entities.require(loadouts.lockShipOf(id, memberId), LoadoutService.LOADOUT_NOT_FOUND);
     Loadout stored = Entities.require(loadouts.findById(id), LoadoutService.LOADOUT_NOT_FOUND);
-    LoadoutEquipmentChange change =
-        LoadoutEquipmentChange.between(store.of(stored), mementos.stillHeld(kept(state)));
+    LoadoutEquipmentChange change = LoadoutEquipmentChange.between(store.of(stored), wanted);
     if (!change.isEmpty()) {
       writer.write(memberId, ship, id, stored.getEquipmentVersion(), change);
     }
@@ -128,6 +134,7 @@ public class LoadoutRestoreService implements LoadoutRestorer {
                     entry.blueprintGuid(),
                     entry.qualities()))
             .toList(),
-        state.assignments());
+        state.assignments(),
+        state.itemNames());
   }
 }

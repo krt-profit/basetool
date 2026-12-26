@@ -225,10 +225,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 - Loadout writes are journaled for 90 days as resource `LOADOUT` and undone as REQ-XCH-022 says, deletes
   included. A deleted loadout comes back without its notes and its share.
-- An undo puts a loadout back as it was, stale entries included and without an item the catalogue lost. It
-  skips as `CHANGED_AFTERWARDS` a loadout whose name, link, slots, paint or assignment changed since, whose
-  name or place on the ship is taken, and a mark set since; as `GONE` one whose ship is gone or whose state
-  the journal cannot read.
+- An undo puts a loadout back as it was, stale entries included and without an item the catalogue lost,
+  which the member's answer names (REQ-LOADOUT-019). It skips as `CHANGED_AFTERWARDS` a loadout whose name,
+  link, slots, paint or assignment changed since, whose name or place on the ship is taken, and a mark set
+  since; as `GONE` one whose ship is gone or whose state the journal cannot read.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
