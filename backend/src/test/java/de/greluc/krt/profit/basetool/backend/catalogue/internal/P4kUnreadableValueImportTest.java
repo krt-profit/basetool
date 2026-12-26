@@ -727,7 +727,14 @@ class P4kUnreadableValueImportTest {
         List.of("dismantle_returns"),
         root ->
             ((ArrayNode) P4kReducedRecords.value(globals(root).get("dismantleBlacklistResources")))
-                .add("Aurora"));
+                .add("Aurora")),
+    CRAFTING_ROW(
+        List.of("dismantle_returns"),
+        root -> {
+          ArrayNode rows = P4kReducedRecords.rows(root, "configurations.craftingGlobal");
+          rows.removeAll();
+          rows.addNull();
+        });
 
     private final List<String> columns;
     private final Consumer<ObjectNode> change;

@@ -47,6 +47,7 @@
       "refinery::api",
       "reputation::api",
       "scope::api",
+      "starmap::api",
       "supply::api",
       "kernel"
     })

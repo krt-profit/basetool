@@ -104,6 +104,12 @@
         <section class="list-panel">
         <div class="toolbar" th:unless="${terminalRows == null || terminalRows.isEmpty()}">
             <th:block th:replace="~{kernel/fragments/components :: toolbarSearch(id='terminalFilter', name='terminal', value=null, placeholderKey='materials.detail.filterPlaceholder')}"></th:block>
+            <a th:if="${@starmapLinks.showsAnyTerminal(sellTerminals)}" class="btn btn-ghost" data-testid="material-map-sell"
+               th:href="@{/starmap(commodity=${material.id},side='SELL')}"
+              ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-starmap"/></svg> <span th:text="#{materials.detail.map.sell}">Verkaufsorte auf der Karte</span></a>
+            <a th:if="${@starmapLinks.showsAnyTerminal(buyTerminals)}" class="btn btn-ghost" data-testid="material-map-buy"
+               th:href="@{/starmap(commodity=${material.id},side='BUY')}"
+              ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-starmap"/></svg> <span th:text="#{materials.detail.map.buy}">Kauforte auf der Karte</span></a>
         </div>
 
         <div class="card card--flush" th:unless="${terminalRows == null || terminalRows.isEmpty()}">
@@ -147,8 +153,8 @@
                         <tr th:each="row : ${terminalRows}" class="md-terminal-row" th:classappend="${row.planetCssClass()}"
                             th:data-terminal="${row.terminalName()}" th:data-location="${row.location()}"
                             th:data-sell="${row.priceSell()}" th:data-buy="${row.priceBuy()}">
-                            <td>
-                                <span class="cell-title" th:text="${row.terminalName()}">Area18 TDD</span>
+                            <td th:with="placeId=${@starmapLinks.placeOfTerminal(row.terminalId())}">
+                                <span class="cell-title"><span th:replace="~{starmap/fragments/place-map :: name(${placeId}, ${row.terminalName()}, 'trade')}">Area18 TDD</span></span>
                             </td>
                             <td th:text="${row.location() != null ? row.location() : '–'}">ArcCorp · Area18</td>
                             <td class="num md-price-sell" th:attr="data-label=#{materials.detail.th.sell}"

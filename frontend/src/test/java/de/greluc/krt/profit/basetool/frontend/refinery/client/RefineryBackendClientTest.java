@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.frontend.refinery.client;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
+import de.greluc.krt.profit.basetool.frontend.refinery.client.RefineryBackendClient.OrderQuery;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderStatus;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderStoreDto;
@@ -73,15 +75,33 @@ class RefineryBackendClientTest {
     backend.answerJson(EMPTY_PAGE);
     backend.answerJson(EMPTY_PAGE);
 
-    client.orderPage(false, List.of("OPEN", "IN_PROGRESS"), false, null, "endsAt,asc", 0, 1);
-    client.orderPage(true, List.of("OPEN", "IN_PROGRESS"), true, "Gold Erz", "endsAt,asc", 2, 50);
+    List<String> open = List.of("OPEN", "IN_PROGRESS");
+    client.orderPage(false, new OrderQuery(open, false, null, null, "endsAt,asc"), 0, 1);
+    client.orderPage(true, new OrderQuery(open, true, "Gold Erz", LOCATION, "endsAt,asc"), 2, 50);
 
     backend.expect(
         "GET", "/api/v1/refinery-orders/all?page=0&size=1&sort=endsAt,asc&status=OPEN,IN_PROGRESS");
     backend.expect(
         "GET",
         "/api/v1/refinery-orders/my-orders?page=2&size=50&sort=endsAt,asc"
-            + "&status=OPEN,IN_PROGRESS&ready=true&q=Gold%20Erz");
+            + "&status=OPEN,IN_PROGRESS&ready=true&q=Gold%20Erz&locationId="
+            + LOCATION);
+  }
+
+  @Test
+  void theCountersFollowTheSwitchAndThePlaceAndThePlacesTheSwitch() {
+    backend.answerJson("{}");
+    backend.answerJson("{}");
+    backend.answerJson("[{\"id\":\"" + LOCATION + "\",\"name\":\"ARC-L1\"}]");
+
+    client.orderCounts(false, null);
+    client.orderCounts(true, LOCATION);
+
+    assertThat(client.orderLocations(true))
+        .containsExactly(new LocationReferenceDto(LOCATION, "ARC-L1"));
+    backend.expect("GET", "/api/v1/refinery-orders/counts?onlyMine=false");
+    backend.expect("GET", "/api/v1/refinery-orders/counts?onlyMine=true&locationId=" + LOCATION);
+    backend.expect("GET", "/api/v1/refinery-orders/locations?onlyMine=true");
   }
 
   @Test

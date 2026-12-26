@@ -2534,6 +2534,9 @@ in ADR-0209 — with nothing failing. The check rules in both directions.
   the image build fails. Until 2026-09-23 the AppCDS run was best-effort (`|| true`, an entrypoint
   that only tested whether the archive *existed*), and the backend and frontend training runs had in
   fact been dying at the missing keystore for as long as that code existed, unnoticed.
+- **Before an image is built, for the backend.** A test starts the backend in a JVM of its own with the
+  training run's options, read from `docker/app/Dockerfile`, and fails when the refresh needs a live
+  service.
 - **At run time.** A deployment that starts with a different layout — including the documented
   rollback `BASETOOL_EXTRA_JAVA_OPTS=-XX:-UseCompactObjectHeaders` — writes the lines above to its
   `<svc>-stdout` stream, and the Loki rule **`JvmStartupCacheRejected`** (warning) fires on them.
@@ -2557,6 +2560,8 @@ on two different collectors).
   (verified 2026-09-23 with two deliberately broken ingest builds — a verifying start under the
   other layout, and a training run without its JWK-set stub — each failed with its `[AOT] FAILED`
   message).
+- [x] A backend bean that needs a live service while the context refreshes fails a test, not first the
+  image build.
 - [x] The training run succeeds under the release builder (a `docker-container` BuildKit), not only
   under the local default one: every `OTEL_*` variable BuildKit injects into the `RUN` step is unset
   before the JVM starts (ADR-0209 Amendment 1; verified 2026-09-23 by building the ingest image with
@@ -2903,13 +2908,14 @@ that has no entry at all, before it is used.
   times, 2, 4 and 8 seconds apart (`retries`, `retryBackOffMs`), so a single network timeout in an
   image build does not fail the release; `./gradlew wrapper` keeps both values.
 - **Checksums only.** Gradle does not verify PGP signatures (ADR-0208 says why and when to revisit).
-- **CI refuses a JDK whose signature is wrong.** Every use of `actions/setup-java` sets
-  `verify-signature: true`, so the downloaded archive must carry a signature of the Adoptium key
-  bundled with the pinned action; a wrong or missing one ends the job, where the action's default
-  only warns. It also sets `force-download: true`, because the action does not check a JDK it finds
-  in the runner's tool cache.
-  [`dependency-pins.md`](../dependency-pins.md#when-adoptium-changes-its-signing-key) says what to
-  do when Adoptium changes the key.
+- **CI installs one JDK archive, pinned by version and SHA-256.** Only the composite action
+  [`setup-jdk`](../../.github/actions/setup-jdk/action.yml) installs a JDK on a runner; the check of
+  REQ-OPS-065 uses the JDK 17 the runner brings along. The action downloads the archive
+  of the named Temurin release from GitHub, ends the job when the SHA-256 differs from the committed
+  one, and hands the file to `actions/setup-java` as `jdkfile`. No vendor API chooses a version, a
+  JDK in the runner's tool cache is not taken (`force-download: true`), and a new release or an
+  exchanged file reaches CI only through a commit.
+  [`dependency-pins.md`](../dependency-pins.md#moving-the-jdk-of-ci) says how the pin moves.
 - **The CI tools outside Gradle are pinned the same way** (CI-SEC-12): pip installs read
   `--require-hashes` requirement files under `.github/requirements/`, markdownlint-cli is installed
   with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and the Ansible collections are
@@ -2917,7 +2923,7 @@ that has no entry at all, before it is used.
   version-pinned only. Each requirement file is compiled from the `<name>.in` beside it and keeps
   uv's header, from which Dependabot's `uv` entry takes `--universal` and the Python version when
   it recompiles the file; Dependabot's npm entry covers the markdownlint lockfile. The pins it
-  cannot see (tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
+  cannot see (the JDK, tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
   lokitool archive and its runner image, the collections) are listed in [`dependency-pins.md`](../dependency-pins.md)
   with how each one moves.
 - **`-sources.jar`, `-javadoc.jar` and the Gradle distribution's `gradle-<version>-src.zip` are
@@ -2940,14 +2946,14 @@ that has no entry at all, before it is used.
   workstation with the warm cache.
 - [x] An artifact whose checksum is edited in the file fails the build with
   "Dependency verification failed" (the negative case, run once at introduction).
-- [x] `check_setup_java_signature.py` fails on a use of `actions/setup-java` in a workflow or
-  composite action that leaves `verify-signature` or `force-download` out or sets anything but a
-  literal `true`.
+- [x] `check_setup_java_pin.py` fails on a use of `actions/setup-java` outside `setup-jdk`, and in
+  it on a use without a checksum before it, with a vendor distribution, or without a literal
+  `force-download: true`.
 
 **Enforced by:** `gradle/verification-metadata.xml` (every Gradle invocation) · `ci.yml`,
 `e2e.yml`, `pitest.yml`, `release-images.yml`, `docker/app/Dockerfile` (strict by default) ·
-`.github/scripts/check_setup_java_signature.py` (`repo-lint.yml`, `Repository gates` →
-`jdk-signature / …`) ·
+`.github/scripts/check_setup_java_pin.py` (`repo-lint.yml`, `Repository gates` →
+`jdk-pin / …`) ·
 **Decision:** [ADR-0208](../adr/0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md)
 · **Related:** REQ-OPS-025 (the SBOMs describing what these artifacts become), REQ-OPS-021 (one
 image build per commit)
@@ -3584,7 +3590,8 @@ isolated projects have nothing to reject and a module added later inherits no de
   `mockitoAgent`, the SEC-17 jar guard, the `Test` and `JavaCompile` conventions, the `basetool { }`
   extension), `basetool.checkstyle-conventions`, `basetool.spotless-conventions`,
   `basetool.coverage-conventions` (JaCoCo), `basetool.spotbugs-conventions` (with FindSecBugs),
-  `basetool.quality-conventions` (those four), `basetool.mutation-conventions` (PIT),
+  `basetool.quality-conventions` (those four), `basetool.test-parts-conventions` (a test suite split into
+  parts), `basetool.mutation-conventions` (PIT),
   `basetool.sbom-conventions`, `basetool.licensee-conventions`, `basetool.supply-chain-conventions`
   (those two), `basetool.dependency-management-conventions`, `basetool.spring-library-conventions`,
   `basetool.spring-app-conventions`, `basetool.errorprone-conventions` (Error Prone with NullAway),
@@ -4813,15 +4820,23 @@ REQ-OPS-037
 The organisation has 20 concurrent runners and one repository has 10 GB of Actions caches. A job that
 repeats work, or a cache entry nobody restores, is paid for by every open pull request (ADR-0499).
 
-- **The build runs in two parallel jobs**, `:backend:build` and `build -x :backend:build`, which
-  together run every task of `./gradlew build`. The second also fetches the exchange baseline and
-  checks the SBOMs and the git-less configuration cache.
+- **The build runs in three parallel jobs and a following one**, which together run every task of
+  `./gradlew build`: part 1 of the backend's tests; part 2 of them with all other checks of the
+  backend; `build -x :backend:build`, which also fetches the exchange baseline and checks the SBOMs
+  and the git-less configuration cache; and then the coverage of the backend. A task that one job
+  leaves out is named by another one.
+- **Every backend test class runs in exactly one part** (ADR-0502). `-PbackendTestParts=<n>` replaces
+  `:backend:test` by `testPart1` to `testPart<n>`, and `TestShardFilter` keeps a class when the hash of
+  its top-level class name selects the part (REQ-OPS-066). The following job compares the results of all
+  parts with `testInventory`, a dry run of the unsplit suite, and checks the module's coverage floors
+  against the execution data of all parts. That data is kept for one day; after that only a full re-run
+  of the workflow helps. Without the property `:backend:test` runs the whole suite.
 - **`Build, Test & Lint` judges them.** It runs whatever the result of the jobs it needs and fails
   unless the build jobs of its event succeeded, because GitHub counts a skipped required job as
   passed.
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
   successful merge-group run of the same commit uploaded and runs the full `./gradlew build`. Without
-  such a run it builds everything itself.
+  such a run it builds everything itself, for which this job alone may take 60 minutes.
 - **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
@@ -4836,7 +4851,14 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 
 **Acceptance**
 
-- [x] A dry run of the two halves lists every task a dry run of `./gradlew build` lists.
+- [x] Dry runs of the jobs together list every task a dry run of `./gradlew build` lists.
+- [x] `check_ci_build_jobs.py` fails when a job runs other tasks than this split gives it, when a build job
+  or one of its steps can be skipped or may fail, and when the required check does not compare the
+  result of every build job.
+- [x] `check_test_parts.py` fails when a test class ran in no part or in two, and when a part left no
+  results or no execution data.
+- [x] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
+  count together.
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
@@ -4846,11 +4868,15 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - [ ] The Actions caches stay below 10 GB for a week after the change.
 
 **Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
+`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` · `build-logic`
+(`basetool.test-parts-conventions`) ·
+`backend/src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·
 `.github/actions/cache-playwright-browsers` · `.github/scripts/prune_gradle_caches.py` ·
 `.github/scripts/sandbox_image_plan.py` · **Decision:**
-[ADR-0499](../adr/0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) ·
-**Related:** REQ-OPS-027, REQ-OPS-044, REQ-OPS-049, REQ-OPS-054
+[ADR-0499](../adr/0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md),
+[ADR-0502](../adr/0502-the-backends-tests-run-in-two-parallel-jobs.md) ·
+**Related:** REQ-OPS-027, REQ-OPS-041, REQ-OPS-044, REQ-OPS-049, REQ-OPS-054, REQ-OPS-066
 
 ### REQ-OPS-075 — A release can be installed without starting it
 

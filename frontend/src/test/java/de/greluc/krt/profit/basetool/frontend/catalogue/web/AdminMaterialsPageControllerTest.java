@@ -281,15 +281,15 @@ class AdminMaterialsPageControllerTest {
             new CatalogueListBackendClient(backendApiClient));
     Model model = new ConcurrentModel();
     when(backendApiClient.get(
-            eq(LIST_TEMPLATE + "&query={query}"), anyTypeRef(), eq(2), eq(25), eq("Alu ore")))
+            eq(LIST_TEMPLATE + "&query={query}"), anyTypeRef(), eq(2), eq(25), eq("Alu+ ore")))
         .thenReturn(new PageResponse<>(List.of(), 2, 25, 0, 0, List.of()));
 
-    String view = controller.listMaterials("  Alu ore ", 2, 30, "results", model);
+    String view = controller.listMaterials("  Alu+ ore ", 2, 30, "results", model);
 
     assertEquals("catalogue/admin/materials :: materialsResults", view);
-    assertEquals("Alu ore", model.getAttribute("query"));
+    assertEquals("Alu+ ore", model.getAttribute("query"));
     assertEquals(25, model.getAttribute("pageSize"));
-    assertEquals("/admin/materials?query=Alu%20ore", model.getAttribute("paginationBaseUrl"));
+    assertEquals("/admin/materials?query=Alu%2B%20ore", model.getAttribute("paginationBaseUrl"));
   }
 
   @Test

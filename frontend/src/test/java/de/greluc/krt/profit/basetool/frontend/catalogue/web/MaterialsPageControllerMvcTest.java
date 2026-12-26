@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -732,5 +733,42 @@ class MaterialsPageControllerMvcTest {
         false,
         true,
         true);
+  }
+
+  /**
+   * A terminal on the starmap carries the symbol to its trade, and the head links the places to
+   * sell or buy only for a side of the trade that has a price there.
+   */
+  @Test
+  @WithMockUser
+  void getMaterialDetail_linksItsTerminalsOnTheStarmap() throws Exception {
+    UUID id = UUID.randomUUID();
+    UUID place = UUID.randomUUID();
+    MaterialMatrixItemDto terminal = matrixItem(id, "Area18 TDD", "ArcCorp", "Area18");
+    stubDetail(
+        material(id, null, false, false),
+        List.of(price("Area18 TDD", null, new BigDecimal("89.6"))));
+    when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
+        .thenReturn(new PageResponse<>(List.of(terminal), 0, 100000, 1, 1, List.of()));
+
+    assertThat(detailPage(id)).doesNotContain(StarmapPlaces.SYMBOL, "material-map-");
+
+    StarmapPlaces.showTerminal(backendApiClient, place, terminal.terminalId());
+
+    assertThat(detailPage(id))
+        .contains(
+            StarmapPlaces.link(place, "trade"),
+            "href=\"/starmap?commodity=" + id + "&amp;side=SELL\"",
+            "Verkaufsorte auf der Karte")
+        .doesNotContain("material-map-buy");
+  }
+
+  private String detailPage(UUID id) throws Exception {
+    return mockMvc
+        .perform(get("/materials/" + id).locale(Locale.GERMAN))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 }

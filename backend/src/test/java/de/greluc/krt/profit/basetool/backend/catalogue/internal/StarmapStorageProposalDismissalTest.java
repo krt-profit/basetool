@@ -97,7 +97,7 @@ class StarmapStorageProposalDismissalTest {
             eq("krt_outpost"),
             isNull(),
             any());
-    order.verify(adminLiveSync).starmapChanged();
+    order.verify(adminLiveSync).storageProposalsChanged();
   }
 
   @Test

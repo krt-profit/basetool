@@ -29,6 +29,23 @@
 export const GAME_TEXT_LANGUAGE = 'en';
 
 /**
+ * Tells which language {@link localisedName} shows a text in, for the `lang` of its element.
+ *
+ * @param {string | null | undefined} textDe the German text
+ * @param {string} [lang] the page language, the `lang` of the document by default
+ * @param {GameTextLanguage} [language] the game-text language, {@link GAME_TEXT_LANGUAGE} by default
+ * @returns {'de' | 'en'} the language
+ */
+export function localisedLang(
+    textDe,
+    lang = document.documentElement.lang,
+    language = GAME_TEXT_LANGUAGE,
+) {
+    const german = language === 'page' && (lang || '').toLowerCase().startsWith('de');
+    return german && textDe && textDe.trim() !== '' ? 'de' : 'en';
+}
+
+/**
  * Picks the name a page shows for a catalogue row under a game-text language (REQ-P4K-023).
  * Mirrors `LocalisedNames` of the server-rendered pages; search and matching keep using the name.
  *
@@ -44,9 +61,5 @@ export function localisedName(
     lang = document.documentElement.lang,
     language = GAME_TEXT_LANGUAGE,
 ) {
-    const german = language === 'page' && (lang || '').toLowerCase().startsWith('de');
-    if (german && nameDe && nameDe.trim() !== '') {
-        return nameDe;
-    }
-    return name || '';
+    return (localisedLang(nameDe, lang, language) === 'de' ? nameDe : name) || '';
 }

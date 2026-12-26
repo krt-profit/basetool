@@ -8,7 +8,8 @@
 > [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md),
 > [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md),
 > [ADR-0479](../adr/0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md)
-> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> **Status:** In implementation; a ticked acceptance item is built, everything else is specified only.
+> The decisions come from the wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic under the roadmap item [#2824](https://github.com/krt-profit/basetool/issues/2824).
 
@@ -455,7 +456,14 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - The graph is read from UEX `/jump_points` by a daily job of its own (REQ-TRADE-169). Each directed edge is bound to
   the synced orbits by its two gateway orbit ids; an edge with an unknown orbit is skipped and
-  counted. A failed sync keeps the last graph; a change is a new data version (REQ-TRADE-043).
+  counted, one with an unknown star system or from an orbit to itself likewise. The graph holds one
+  edge per ordered pair of orbits: the first listed one stays, a later one that states other systems
+  is skipped and counted. A failed, incomplete or empty answer and one without a single usable edge
+  keep the last graph and fail the run; a change is a new data version (REQ-TRADE-043).
+- The graph is stored in `jump_point_edge` and read through `catalogue.api.SystemGraphSource`. The
+  job is `UexTravelDataScheduler.syncJumpPoints`; its first run starts
+  `krt.uex.travel-data-initial-delay` (default 10 minutes) after the boot, because it needs the
+  orbits of the daily UEX sweep.
 - A **jump connection** is the pair of edges between the same two gateways, named by its systems.
 - When the P4K catalogue projects jump connections, they lead and UEX fills only the connections
   they lack; a disagreement is logged and counted. Under p4kx format version 1 the projection is
@@ -463,7 +471,10 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 **Acceptance**
 
-- [ ] The graph is replaced only by a successful sync; an edge with an unknown orbit is skipped.
+- [x] The graph is replaced only by a successful sync; an edge with an unknown orbit is skipped.
+
+**Enforced by:** `UexJumpPointSyncServiceTest`, `StoredSystemGraphIntegrationTest`,
+`SystemGraphTest`, `UexTravelDataSchedulerTest`
 
 #### REQ-TRADE-029 — A leg takes the fastest path past the member's avoided connections and systems
 

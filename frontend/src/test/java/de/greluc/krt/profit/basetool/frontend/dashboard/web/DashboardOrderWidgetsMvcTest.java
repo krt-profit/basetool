@@ -43,11 +43,13 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderListDto;
 import de.greluc.krt.profit.basetool.frontend.support.DashboardCatalogueFixture;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -377,5 +379,21 @@ class DashboardOrderWidgetsMvcTest {
             .getContentAsString();
 
     assertThat(html).contains("No open material demand.");
+  }
+
+  /** A finished job links its refinery on the starmap beside the row's own link. */
+  @Test
+  void refineryReady_linksTheRefineryOnTheStarmap() throws Exception {
+    RefineryOrderListDto order = refinery("ARC-L1", "greluc");
+    when(backendApiClient.get(eq(READY_URL), anyTypeRef(), eq(0), eq(5)))
+        .thenReturn(new PageResponse<>(List.of(order), 0, 5, 1L, 1, List.of()));
+
+    assertThat(render(REFINERY)).doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, order.location().id());
+
+    assertThat(render(REFINERY))
+        .containsPattern(
+            "</a>\\s*<a [^>]*" + Pattern.quote(StarmapPlaces.link(order.location().id(), "stock")));
   }
 }

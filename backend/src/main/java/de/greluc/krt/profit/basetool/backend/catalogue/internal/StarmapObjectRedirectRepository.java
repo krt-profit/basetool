@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -42,6 +43,16 @@ public interface StarmapObjectRedirectRepository
       "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair("
           + "r.id, r.canonicalObject.id) FROM StarmapObjectRedirect r ORDER BY r.id")
   List<CatalogueRedirectPair> findPairs();
+
+  /**
+   * Finds the starmap object a former id resolves to.
+   *
+   * @param formerId the former id
+   * @return the object's id, or empty without an alias
+   */
+  @NotNull
+  @Query("SELECT r.canonicalObject.id FROM StarmapObjectRedirect r WHERE r.id = :formerId")
+  Optional<UUID> findTarget(@Param("formerId") UUID formerId);
 
   /**
    * Keeps a former id as an alias of a starmap object.

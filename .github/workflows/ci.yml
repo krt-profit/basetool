@@ -16,6 +16,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  ORG_GRADLE_PROJECT_backendTestParts: '2'
+
 jobs:
   supersede:
     name: Superseded check
@@ -57,8 +60,8 @@ jobs:
             printf '::notice title=CI skipped::%s\n' "$reason"
           fi
 
-  modules:
-    name: Build ${{ matrix.part }}
+  backend:
+    name: Build backend, ${{ matrix.name }}
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -66,10 +69,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: backend
-            tasks: ':backend:build'
-          - part: everything else
-            tasks: 'build -x :backend:build'
+          - part: 1
+            name: tests 1 of 2
+            tasks: ':backend:testPart1'
+          - part: 2
+            name: tests 2 of 2 and checks
+            tasks: >-
+              :backend:build :backend:testPart2 :backend:testInventory -x :backend:testPart1
+              -x :backend:jacocoTestReport -x :backend:jacocoTestCoverageVerification
 
     steps:
       - name: Checkout
@@ -86,8 +93,86 @@ jobs:
         uses: ./.github/actions/gradle-checks
         with:
           tasks: ${{ matrix.tasks }}
-          artifact-suffix: ${{ strategy.job-index }}
-          repository-checks: ${{ matrix.part == 'everything else' }}
+          artifact-suffix: backend-${{ matrix.part }}
+          hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
+
+      - name: Hand over the results and execution data of the tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: backend-test-data-${{ matrix.part }}
+          path: |
+            backend/build/test-results/**/*.xml
+            backend/build/jacoco/*.exec
+          retention-days: 1
+          if-no-files-found: error
+
+  remainder:
+    name: Build everything else
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 27 and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Run the Gradle checks
+        uses: ./.github/actions/gradle-checks
+        with:
+          tasks: build -x :backend:build
+          artifact-suffix: remainder
+          repository-checks: 'true'
+          hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
+
+  coverage:
+    name: Check backend test parts and coverage
+    needs: backend
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 27 and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Download the results and execution data of the backend tests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: backend-test-data-*
+          path: ${{ runner.temp }}/backend-test-data
+          merge-multiple: true
+
+      - name: Check that the parts ran every test class once
+        run: >-
+          python3 .github/scripts/check_test_parts.py "$RUNNER_TEMP/backend-test-data"
+          testInventory testPart1 testPart2
+
+      - name: Put the execution data where the coverage tasks read it
+        run: |
+          mkdir -p backend/build
+          cp -r "$RUNNER_TEMP/backend-test-data/jacoco" backend/build/
+
+      - name: Check the coverage of all parts
+        uses: ./.github/actions/gradle-checks
+        with:
+          tasks: >-
+            :backend:jacocoTestReport :backend:jacocoTestCoverageVerification
+            -x :backend:testPart1 -x :backend:testPart2
+          artifact-suffix: coverage
           hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
 
   main:
@@ -95,7 +180,7 @@ jobs:
     needs: supersede
     if: ${{ !cancelled() && github.event_name == 'push' && needs.supersede.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
@@ -122,7 +207,7 @@ jobs:
 
   build:
     name: Build, Test & Lint
-    needs: [supersede, modules, main]
+    needs: [supersede, backend, remainder, coverage, main]
     if: ${{ always() && needs.supersede.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -131,9 +216,20 @@ jobs:
     steps:
       - name: Require every build job of this event
         env:
-          RESULT: ${{ github.event_name == 'push' && needs.main.result || needs.modules.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          MAIN: ${{ needs.main.result }}
+          BACKEND: ${{ needs.backend.result }}
+          REMAINDER: ${{ needs.remainder.result }}
+          COVERAGE: ${{ needs.coverage.result }}
         run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::the build jobs of this run ended with '${RESULT}'"
+          if [ "$EVENT_NAME" = push ]; then
+            required=success
+            ended="$MAIN"
+          else
+            required='success success success'
+            ended="$BACKEND $REMAINDER $COVERAGE"
+          fi
+          if [ "$ended" != "$required" ]; then
+            echo "::error::the build jobs of this run ended with '${ended}'"
             exit 1
           fi

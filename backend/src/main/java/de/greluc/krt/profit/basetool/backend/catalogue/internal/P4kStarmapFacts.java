@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapProfile;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapTravel;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.List;
@@ -35,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
 /** The facts of a starmap object the import mirrors column by column (REQ-P4K-034). */
 final class P4kStarmapFacts {
 
-  /** The mirrored columns. */
+  /** The mirrored columns; the names of a jurisdiction are written before its record. */
   static final P4kMirroredFacts<P4kStarmapObjectDto, StarmapObject> FACTS =
       new P4kMirroredFacts<>(
           List.of(
@@ -104,6 +105,11 @@ final class P4kStarmapFacts {
                   StarmapObject::getLargestShipSize,
                   StarmapObject::setLargestShipSize,
                   P4kStarmapFacts::largestShipSize),
+              new P4kMirroredFacts.Fact<>(
+                  "nav_icon",
+                  StarmapObject::getNavIcon,
+                  StarmapObject::setNavIcon,
+                  record -> record.profile().navIcon()),
               new P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, List<String>>(
                   "amenities",
                   StarmapObject::getAmenities,
@@ -115,6 +121,16 @@ final class P4kStarmapFacts {
                   StarmapObject::getAffiliation,
                   StarmapObject::setAffiliation,
                   record -> record.profile().affiliation()),
+              jurisdictionName(
+                  "jurisdiction_name",
+                  StarmapObject::getJurisdictionName,
+                  StarmapObject::setJurisdictionName,
+                  P4kStarmapProfile::jurisdictionName),
+              jurisdictionName(
+                  "jurisdiction_name_de",
+                  StarmapObject::getJurisdictionNameDe,
+                  StarmapObject::setJurisdictionNameDe,
+                  P4kStarmapProfile::jurisdictionNameDe),
               new P4kMirroredFacts.Fact<>(
                   "jurisdiction",
                   StarmapObject::getJurisdiction,
@@ -184,5 +200,39 @@ final class P4kStarmapFacts {
       @NotNull Function<P4kStarmapTravel, P4kSourced<V>> stated) {
     return new P4kMirroredFacts.Fact<>(
         column, stored, setter, record -> stated.apply(record.travel()));
+  }
+
+  /**
+   * Builds the column of a jurisdiction's name. A name the catalogue does not give keeps the stored
+   * one only while the object keeps its jurisdiction.
+   *
+   * @param column the column
+   * @param stored reads the stored name
+   * @param setter writes the name
+   * @param stated reads the name the record states
+   * @return the column
+   */
+  @NotNull
+  private static P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, String> jurisdictionName(
+      @NotNull String column,
+      @NotNull Function<StarmapObject, String> stored,
+      @NotNull BiConsumer<StarmapObject, String> setter,
+      @NotNull Function<P4kStarmapProfile, P4kSourced<String>> stated) {
+    return new P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, String>(
+            column, stored, setter, record -> stated.apply(record.profile()))
+        .outdatedWhen(P4kStarmapFacts::changesJurisdiction);
+  }
+
+  /**
+   * Whether a record states another jurisdiction than the object has.
+   *
+   * @param record the record
+   * @param row the object before its jurisdiction is written
+   * @return {@code false} as well when the record gives none
+   */
+  private static boolean changesJurisdiction(
+      @NotNull P4kStarmapObjectDto record, @NotNull StarmapObject row) {
+    String jurisdiction = record.profile().jurisdiction().value();
+    return jurisdiction != null && !jurisdiction.equals(row.getJurisdiction());
   }
 }

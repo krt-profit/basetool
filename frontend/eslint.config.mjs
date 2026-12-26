@@ -18,10 +18,14 @@ const SCRIPT_DOMAINS = readdirSync(new URL(`./${SCRIPT_ROOT}`, import.meta.url),
     .map((entry) => entry.name);
 
 const IMPORT_BOUNDARY_MESSAGE =
-    'A module imports only /js/<its domain>/<file>.js or /js/kernel/<file>.js, by that absolute path: the import map keys the content-hashed URLs by it (REQ-FE-035).';
+    'A module imports only /js/<its domain>/<file>.js, /js/kernel/<file>.js or, outside the kernel, /js/vendor/<file>.js, by that absolute path: the import map keys the content-hashed URLs by it (REQ-FE-035).';
 
 const IMPORT_EXPRESSION_MESSAGE =
-    "Dynamic import() is not in the import map's module graph; use a static import (REQ-FE-035).";
+    'Use a static import; import() is reserved for the 3D drawing of the starmap (REQ-FE-035, ADR-0484).';
+
+const ON_DEMAND_FILE = `${SCRIPT_ROOT}/starmap/starmap-globe-loader.js`;
+
+const ON_DEMAND_MODULE = '/js/starmap/starmap-globe.js';
 
 const TRANSPORT_FILES = [
     'src/main/resources/static/js/kernel/krt-fetch.js',
@@ -106,11 +110,12 @@ const ALWAYS_BANNED_SINKS = [
             "CallExpression[callee.name='krtHtml'], CallExpression[callee.property.name='krtHtml']",
         message: 'krtHtml is a template tag: krtHtml`<li>${value}</li>` (ADR-0239).',
     },
-    {
-        selector: 'ImportExpression',
-        message: IMPORT_EXPRESSION_MESSAGE,
-    },
 ];
+
+const IMPORT_EXPRESSION = {
+    selector: 'ImportExpression',
+    message: IMPORT_EXPRESSION_MESSAGE,
+};
 
 const MODERN_SYNTAX_RULES = {
     'prefer-template': 'error',
@@ -138,7 +143,12 @@ export default [
             'no-eval': 'error',
             'no-implied-eval': 'error',
             'no-new-func': 'error',
-            'no-restricted-syntax': ['error', ...TRUSTED_TYPES_SINKS, ...ALWAYS_BANNED_SINKS],
+            'no-restricted-syntax': [
+                'error',
+                ...TRUSTED_TYPES_SINKS,
+                ...ALWAYS_BANNED_SINKS,
+                IMPORT_EXPRESSION,
+            ],
             'no-var': 'error',
             'no-empty': ['error', { allowEmptyCatch: true }],
             'prefer-const': 'error',
@@ -185,7 +195,7 @@ export default [
                             regex:
                                 domain === 'kernel'
                                     ? '^(?!/js/kernel/[a-z0-9-]+\\.js$)'
-                                    : `^(?!/js/(?:${domain}|kernel)/[a-z0-9-]+\\.js$)`,
+                                    : `^(?!/js/(?:${domain}|kernel|vendor)/[a-z0-9-]+\\.js$)`,
                             message: IMPORT_BOUNDARY_MESSAGE,
                         },
                     ],
@@ -210,7 +220,21 @@ export default [
     {
         files: HTML_SINK_FILES,
         rules: {
-            'no-restricted-syntax': ['error', ...ALWAYS_BANNED_SINKS],
+            'no-restricted-syntax': ['error', ...ALWAYS_BANNED_SINKS, IMPORT_EXPRESSION],
+        },
+    },
+    {
+        files: [ON_DEMAND_FILE],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                ...TRUSTED_TYPES_SINKS,
+                ...ALWAYS_BANNED_SINKS,
+                {
+                    ...IMPORT_EXPRESSION,
+                    selector: `ImportExpression:not([source.value='${ON_DEMAND_MODULE}'])`,
+                },
+            ],
         },
     },
     {

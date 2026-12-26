@@ -19,6 +19,7 @@
 
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { mapName, showMapSymbols } from '/js/kernel/krt-map-symbols.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import {
@@ -54,6 +55,7 @@ import {
     touchesStoragePlace,
 } from '/js/catalogue/starmap-link-choice.js';
 import { bindProposals, loadProposals, reloadProposals } from '/js/catalogue/starmap-proposals.js';
+import { changeOf, selectCurrent, settingSelect } from '/js/catalogue/starmap-settings.js';
 import { bindWaiting, loadWaiting, reloadWaiting } from '/js/catalogue/starmap-waiting.js';
 
 /** @import { StoragePlaceEffect } from '/js/catalogue/starmap-link-choice.js' */
@@ -116,6 +118,15 @@ const sections = krtPageSections.create({
         },
     },
 });
+
+/**
+ * Gives the names of a list the symbol that opens the map at the object.
+ *
+ * @param {Element | null} root the list or row
+ */
+function showSymbols(root) {
+    showMapSymbols(root, { tab: 'overview', label: t('mapLink') });
+}
 
 /** Reloads the two lists a link decides on: the proposals and the places without an object. */
 function reloadUnconfirmed() {
@@ -195,34 +206,22 @@ function objectRow(o) {
                   'storageCreate',
               )}</button>`
             : '';
-    return krtHtml`<tr data-testid="starmap-object-row" data-object-id="${idOf(o)}"><td><span class="cell-title">${objectName(
-        o,
+    const surface = o.hasSurface
+        ? krtHtml` <span class="starmap-override"><span aria-hidden="true">${t('surfaceLabel')}:</span>${settingSelect(
+              'surface',
+              o,
+          )}</span>`
+        : '';
+    return krtHtml`<tr data-testid="starmap-object-row" data-object-id="${idOf(o)}"><td><span class="cell-title">${mapName(
+        objectName(o),
+        idOf(o),
     )}</span><span class="cell-sub data-value--mono">${o.className || ''}</span>${storagePlace}${retired}</td><td data-testid="starmap-object-data">${gameDataCell(
         o,
     )}</td><td class="cell-status starmap-phone-label" data-label="${t(
         'visibility',
     )}">${visibility}</td><td class="cell-actions">${create} <span class="starmap-override starmap-phone-label" data-label="${t(
         'overrideLabel',
-    )}"><select data-override data-current="${
-        o.visibilityOverride || ''
-    }" aria-label="${t('overrideLabel')}"><option value="">${t(
-        'override.rule',
-    )}</option><option value="VISIBLE">${t('override.VISIBLE')}</option><option value="HIDDEN">${t(
-        'override.HIDDEN',
-    )}</option></select></span></td></tr>`;
-}
-
-/**
- * Selects each override select's current value after a render.
- *
- * @param {ParentNode} root the rendered rows
- */
-function selectCurrentOverrides(root) {
-    root.querySelectorAll('select[data-override]').forEach((select) => {
-        if (select instanceof HTMLSelectElement) {
-            select.value = select.dataset.current || '';
-        }
-    });
+    )}">${settingSelect('visibility', o)}</span>${surface}</td></tr>`;
 }
 
 /**
@@ -252,7 +251,8 @@ function loadObjects(page) {
                 if (empty) empty.hidden = rows.length > 0;
                 if (body) {
                     krtHtml.set(body, rows.map(objectRow));
-                    selectCurrentOverrides(body);
+                    selectCurrent(body);
+                    showSymbols(body);
                 }
                 renderPager($('starmap-objects-pager'), result, pagerLabels(t));
             },
@@ -270,23 +270,26 @@ function showObject(o) {
     const row = document.querySelector(`tr[data-object-id="${CSS.escape(idOf(o))}"]`);
     if (!row) return;
     const fresh = swapRow(row, objectRow(o));
-    if (fresh) selectCurrentOverrides(fresh);
+    if (!fresh) return;
+    selectCurrent(fresh);
+    showSymbols(fresh);
 }
 
 /**
- * Sends a changed override select and swaps its row in place; a stale version reloads the list.
+ * Sends a changed setting of an object and swaps its row in place; a stale version reloads the list.
  *
  * @param {HTMLSelectElement} select the changed select
  */
-function onOverrideChange(select) {
+function onSettingChange(select) {
     const row = select.closest('tr[data-object-id]');
     const o = row instanceof HTMLElement ? shownObjects.get(row.dataset.objectId || '') : null;
-    if (!o) return;
+    const change = o ? changeOf(select, o) : null;
+    if (!o || !change) return;
     sections
         .write({
             method: 'POST',
-            url: `${PAGE_URL}/objects/${encodeURIComponent(idOf(o))}/visibility`,
-            payload: { override: select.value || null, version: o.version },
+            url: `${PAGE_URL}/objects/${encodeURIComponent(idOf(o))}/${change.path}`,
+            payload: change.payload,
             submitter: select,
             toast: false,
             errorMessage: t('error'),
@@ -298,10 +301,10 @@ function onOverrideChange(select) {
         })
         .then((result) => {
             if (!result.ok) {
-                select.value = o.visibilityOverride || '';
+                select.value = select.dataset.current || '';
                 return;
             }
-            showFrontendSuccessToast(t('toastVisibility'));
+            showFrontendSuccessToast(t(change.toast));
             showObject(/** @type {StarmapObject} */ (result.body));
         });
 }
@@ -480,9 +483,10 @@ function placeRow(p) {
               'actionRelease',
           )}</button>`
         : '';
-    return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${
-        p.name || ''
-    }</span></td><td data-label="${t('system')}">${p.starSystem || ''}</td><td data-label="${t(
+    return krtHtml`<tr data-testid="starmap-place-row" data-place-id="${idOf(p)}"><td><span class="cell-title">${mapName(
+        p.name || '',
+        p.starmapObjectId,
+    )}</span></td><td data-label="${t('system')}">${p.starSystem || ''}</td><td data-label="${t(
         'linkedObject',
     )}">${linked}${manual}${storagePlace}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-link-open>${t(
         'actionLink',
@@ -521,6 +525,7 @@ function loadPlaces(page) {
             const empty = $('starmap-links-empty');
             if (empty) empty.hidden = rows.length > 0;
             if (body) krtHtml.set(body, rows.map(placeRow));
+            showSymbols(body);
             renderPager($('starmap-links-pager'), result, pagerLabels(t));
         }),
     );
@@ -586,7 +591,7 @@ function changeLink(p, action, object, submitter, effect) {
             }
             shownPlaces.set(idOf(updated), updated);
             const row = document.querySelector(`tr[data-place-id="${CSS.escape(idOf(updated))}"]`);
-            if (row) swapRow(row, placeRow(updated));
+            if (row) showSymbols(swapRow(row, placeRow(updated)));
         },
     });
 }
@@ -658,12 +663,7 @@ function initStarmap() {
     if (objects) {
         objects.addEventListener('click', onObjectsClick);
         objects.addEventListener('change', (e) => {
-            if (
-                e.target instanceof HTMLSelectElement &&
-                e.target.matches('select[data-override]')
-            ) {
-                onOverrideChange(e.target);
-            }
+            if (e.target instanceof HTMLSelectElement) onSettingChange(e.target);
         });
     }
     bindLinkRowActions({

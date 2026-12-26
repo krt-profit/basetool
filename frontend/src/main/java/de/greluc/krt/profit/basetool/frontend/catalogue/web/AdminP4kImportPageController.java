@@ -164,7 +164,8 @@ public class AdminP4kImportPageController {
         CacheDomain.MATERIAL,
         CacheDomain.MANUFACTURER,
         CacheDomain.SHIP_TYPE,
-        CacheDomain.ITEM_CATALOG);
+        CacheDomain.ITEM_CATALOG,
+        CacheDomain.STARMAP);
     return ResponseEntity.status(HttpStatus.ACCEPTED).body(job);
   }
 }
