@@ -29,10 +29,15 @@ import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { askLast } from '/js/kernel/last-wish.js';
 import { openOwnDialog } from '/js/kernel/own-dialog.js';
 import { runOnce } from '/js/kernel/run-once.js';
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { hasUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { initValuesBar } from '/js/loadout/loadout-values-bar.js';
-import { STALE_WRITE, createLoadoutDraft, loadoutOnView } from '/js/loadout/ship-loadout-draft.js';
+import {
+    HTTP_NOT_FOUND,
+    STALE_WRITE,
+    createLoadoutDraft,
+    loadoutOnView,
+} from '/js/loadout/ship-loadout-draft.js';
 import { keepHands } from '/js/loadout/ship-loadout-hands.js';
 import { initMoveDialog } from '/js/loadout/ship-loadout-move.js';
 import { initNotes } from '/js/loadout/ship-loadout-notes.js';
@@ -121,7 +126,7 @@ const draft =
               text: pageText,
               hands,
               focusOutcome,
-              holdsNote: () => !!notes?.holdsText(),
+              noteTexts: () => notes?.texts() || [],
               unsavedNote: () => notes?.unsavedForm() || null,
           })
         : null;
@@ -313,22 +318,26 @@ async function saveNaming(opening) {
 }
 
 /**
- * Deletes a loadout and shows the default one in its place.
+ * Deletes a loadout and shows the default one in its place. One that is gone already, as after a
+ * deletion whose answer got lost, counts as deleted.
  *
  * @param {string} loadoutId the loadout
  * @param {OwnDialog} dialog the opening that asked
  * @returns {Promise<boolean>} whether it is deleted
  */
 async function deleteLoadout(loadoutId, dialog) {
-    const result = await sections.write({
+    const given = draft?.work();
+    const { ok, status } = await sections.write({
         method: 'DELETE',
         url: `${pageUrl}/${encodeURIComponent(loadoutId)}`,
-        successMessage: pageText('deleted'),
+        toast: false,
         onConflict: showRefusal,
+        onError: (/** @type {number} */ refusal) => refusal === HTTP_NOT_FOUND,
     });
-    if (!result.ok) return false;
+    if (!ok && status !== HTTP_NOT_FOUND) return false;
+    showFrontendSuccessToast(pageText('deleted'));
     dialog.close();
-    if (await draft?.leave(loadoutId, () => load(''))) focusOutcome();
+    if (given && (await draft?.leave(loadoutId, await given, () => load('')))) focusOutcome();
     return true;
 }
 

@@ -684,6 +684,7 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
   managers and participants of a mission the ship is assigned to.
 - Deleting asks first. The confirmation says that notes go too, that the default loadout counts from
   then on when the active one is deleted, and which unfinished missions the member had chosen it for.
+- A loadout that is gone when the deletion arrives, as after one whose answer got lost, counts as deleted.
 - A dormant loadout opens read only, with the reason and „Löschen".
 - Saving a name or link that another page changed meanwhile keeps the typed text in the dialog and shows
   what is stored; saving again replaces it. The dialog says that a copy takes the private notes along.
@@ -817,8 +818,9 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
   quality without an answer stays in its field.
 - **An answer never takes the page from under the member's hands.** It waits for a press inside the
   editor, keeps the text and the caret of the field being typed in and the focus on the control in use, and
-  a choice whose write got no answer goes back to what is stored. Text whose slot or field is gone after an answer is shown
-  in a message, so it can be copied.
+  a choice whose write got no answer goes back to what is stored. Text whose slot, field or loadout is
+  gone after an answer is shown in a message, so it can be copied. Only what the member gives up is not:
+  the changes they discard, and what they typed before confirming the deletion of its loadout.
 - Leaving asks as long as a write is under way, also after its form was sent.
 - **On a conflict** nothing is saved and the member's changes stay. The notice names what changed
   elsewhere and offers two ways: apply the own changes to the new state, check and save; or drop them.
@@ -833,6 +835,7 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - [x] A number typed while an answer arrives is the number that is stored, and a press on „Speichern"
   across an answer saves.
 - [x] Leaving asks while a save is under way.
+- [x] After a deletion made on another page, a message holds each text that was typed and not saved.
 
 **Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-notes.test.mjs`, `ship-loadout-hands.test.mjs`,
 `ShipLoadoutTypingE2eTest`

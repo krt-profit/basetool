@@ -26,9 +26,7 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { armUnsavedChanges } from '/js/kernel/unsaved-changes.js';
-import { STALE_WRITE } from '/js/loadout/ship-loadout-draft.js';
-
-const HTTP_NOT_FOUND = 404;
+import { HTTP_NOT_FOUND, STALE_WRITE } from '/js/loadout/ship-loadout-draft.js';
 
 /**
  * What a press on a note is about.
@@ -42,7 +40,7 @@ const HTTP_NOT_FOUND = 404;
 
 /**
  * @typedef {object} Notes
- * @property {() => boolean} holdsText whether a note is not saved
+ * @property {() => string[]} texts lists what is typed and not saved
  * @property {() => HTMLFormElement | null} unsavedForm finds the form of one that is not saved
  */
 
@@ -85,25 +83,23 @@ export function initNotes({ editor, sections, text, hands, draft }) {
     }
 
     /**
-     * Puts what was typed back into a new rendering of the same loadout. A text whose slot is gone is
-     * told; while the page shows no notes at all, as when they could not be read, it waits.
+     * Puts what was typed back into a new rendering of the same loadout. A text whose slot or loadout is
+     * gone is told; while the page shows no notes at all, as when they could not be read, it waits.
      */
     function putBack() {
-        if (draft.loadoutId() !== loadoutId) {
-            loadoutId = draft.loadoutId();
-            typed.clear();
-        }
+        const isElsewhere = draft.loadoutId() !== loadoutId;
+        loadoutId = draft.loadoutId();
         const showsNotes = !!editor.querySelector('[data-note-form]');
         typed.forEach((value, id) => {
-            const field = fieldOf(id);
+            const field = isElsewhere ? null : fieldOf(id);
             if (field?.form && value !== field.defaultValue) {
                 if (field.value !== value) field.value = value;
                 armUnsavedChanges(field.form);
             } else if (field) {
                 typed.delete(id);
-            } else if (showsNotes) {
+            } else if (showsNotes || isElsewhere) {
                 typed.delete(id);
-                if (value.trim()) showFrontendErrorToast(`${text('inputDropped')} ${value}`);
+                draft.tellDropped(value);
             }
         });
     }
@@ -319,5 +315,5 @@ export function initNotes({ editor, sections, text, hands, draft }) {
         return remove(writeOf(button, `loadout-note-${slot}`), button.dataset.noteId || '');
     });
 
-    return { holdsText: () => typed.size > 0, unsavedForm };
+    return { texts: () => [...typed.values()], unsavedForm };
 }

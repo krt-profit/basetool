@@ -224,7 +224,7 @@ test('a late answer leaves a dialog that was opened again', async () => {
     await it.page.click(it.submit('loadout-label-form'));
     await it.idle();
     assert.ok(it.server.loadouts.get('l1').name.includes('neu'));
-    assert.deepEqual(it.dialogs(), []);
+    assert.equal(it.dialogs().length, 0);
 });
 
 test('a second report outlives the answer to the first', async () => {
@@ -260,7 +260,7 @@ test('a late answer to a move leaves the next move open', async () => {
     await it.page.choose(it.find('#loadout-move-target'), 'nose');
     await it.page.click(it.submit('loadout-move-form'));
     await it.idle();
-    assert.deepEqual(it.dialogs(), []);
+    assert.equal(it.dialogs().length, 0);
     assert.deepEqual(it.errors(), []);
 });
 
@@ -471,6 +471,86 @@ test('typed text whose field is gone is told', async () => {
     assert.equal(it.quality('nose'), null);
     assert.deepEqual(it.errors(), ['input-dropped 70']);
     assert.equal(it.asksToLeave(), false);
+});
+
+test('typed text whose loadout another page deleted is told', async () => {
+    const it = openLoadoutPage();
+    await it.type(it.note('nose'), 'Notiz');
+    await it.type(it.quality('wing'), '70');
+    it.server.loadouts.delete('l1');
+    it.page.window.peerChanged(['loadouts']);
+    await it.idle();
+    assert.equal(it.shown(), '');
+    ['input-dropped Notiz', 'input-dropped 70'].forEach((text) =>
+        assert.ok(it.errors().includes(text), `the messages are ${it.errors()}`),
+    );
+    assert.equal(it.asksToLeave(), false);
+});
+
+test('an own deletion tells only what was typed after its confirmation', async () => {
+    const it = openLoadoutPage({ net: slow('DELETE', '/l1') });
+    await it.type(it.note('nose'), 'davor');
+    await it.page.click(it.action('delete'));
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.page.escape();
+    await it.type(it.note('wing'), 'danach');
+    await it.idle();
+    assert.equal(it.shown(), '');
+    assert.deepEqual(it.errors(), ['input-dropped danach']);
+});
+
+test('an own deletion tells of an edit made after its confirmation', async () => {
+    const it = openLoadoutPage({ net: slow('DELETE', '/l1') });
+    await it.page.click(it.action('delete'));
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.page.escape();
+    await it.page.click(it.empty('nose'));
+    await it.idle();
+    assert.equal(it.shown(), '');
+    assert.deepEqual(it.errors(), ['conflict']);
+});
+
+test('an own deletion says nothing of an edit made before its confirmation', async () => {
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: { POST: 600, DELETE: 1400 }[method] || 20 }),
+    });
+    await it.page.click(it.empty('nose'));
+    await it.page.click(it.action('delete'));
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.idle();
+    assert.equal(it.shown(), '');
+    assert.deepEqual(it.errors(), []);
+});
+
+test('discarded changes are not told', async () => {
+    const it = openLoadoutPage({ net: slow('GET', '', 300) });
+    await it.page.click(it.empty('wing'));
+    await it.idle();
+    await it.type(it.quality('nose'), '70');
+    await it.page.click(it.action('draft-drop'));
+    await it.idle();
+    assert.equal(it.quality('nose').value, '');
+    assert.deepEqual(it.errors(), []);
+    assert.equal(it.asksToLeave(), false);
+});
+
+test('a deletion whose answer got lost ends with the next press', async () => {
+    let lost = 'answer';
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: 20, lost: method === 'DELETE' && lost }),
+    });
+    await it.page.click(it.action('delete'));
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.idle();
+    assert.equal(it.dialogs()[0]?.id, 'loadout-delete-modal');
+    lost = false;
+    const told = it.errors().length;
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.idle();
+    assert.equal(it.dialogs().length, 0);
+    assert.equal(it.shown(), '');
+    assert.equal(it.said.at(-1).text, 'deleted');
+    assert.equal(it.errors().length, told);
 });
 
 /** A repeatable source of numbers from 0 up to, not including, a bound. */
