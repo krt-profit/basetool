@@ -299,6 +299,7 @@ function initStarmap() {
             choice: choices.measure,
             save: () => storeChoices(storage, choices),
             render,
+            onStart: () => extensions.measured(),
             onPoint: () => {
                 if (search.term === '') return;
                 clearSearch();

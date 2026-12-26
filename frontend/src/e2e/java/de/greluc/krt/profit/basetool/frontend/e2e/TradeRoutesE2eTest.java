@@ -27,9 +27,13 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Route;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
@@ -250,10 +254,7 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
         search(page);
         save(page, name);
-        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
-        Locator row = page.locator("[data-testid='saved-route-row']").filter(named(name));
-        row.locator(".overflow-menu [aria-haspopup]").click();
-        row.locator("[data-testid='saved-route-map']").click();
+        openOnStarmap(page, name);
 
         Locator route = page.locator("[data-testid='starmap-route']");
         Locator level = page.locator("#starmap-crumbs [aria-current]");
@@ -283,6 +284,50 @@ class TradeRoutesE2eTest {
         assertThat(level).not().containsText("E2E Trade System");
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-starmap");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Walks over the starmap before the route of the address is there, goes back to the first entry
+   * and loads it again, which neither moves the map nor ends the measurement (REQ-TRADE-192).
+   */
+  @Test
+  void anEntryLeftBeforeTheRouteWasThereOpensNothingAnew() {
+    String name = "E2E Late " + UUID.randomUUID();
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+        search(page);
+        save(page, name);
+        List<Route> held = new ArrayList<>();
+        Predicate<String> savedRoute = url -> url.contains("/api/proxy/trade-routes/saved/");
+        page.route(savedRoute, held::add);
+        openOnStarmap(page, name);
+        page.waitForCondition(() -> !held.isEmpty());
+
+        Locator route = page.locator("[data-testid='starmap-route']");
+        Locator level = page.locator("#starmap-crumbs [aria-current]");
+        page.locator("#starmap-list [data-map-id]").filter(named("E2E Trade System")).click();
+        assertThat(level).containsText("E2E Trade System");
+        page.locator("#starmap-crumbs [data-map-level='']").click();
+        held.forEach(Route::resume);
+        assertThat(route).containsText(name);
+        assertThat(level).not().containsText("E2E Trade System");
+
+        page.goBack();
+        assertThat(level).containsText("E2E Trade System");
+        page.goBack();
+        assertThat(level).not().containsText("E2E Trade System");
+        page.locator("#starmap-measure-toggle").click();
+        page.unroute(savedRoute);
+        page.reload();
+        assertThat(page.locator("#starmap-measure")).isVisible();
+        assertThat(level).not().containsText("E2E Trade System");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-starmap-late");
         throw failure;
       }
     }
@@ -447,6 +492,13 @@ class TradeRoutesE2eTest {
     page.locator("#route-save-name").fill(name);
     page.locator("[data-testid='route-save-modal-submit']").click();
     assertThat(page.locator("#route-save-modal")).isHidden();
+  }
+
+  private static void openOnStarmap(Page page, String name) {
+    E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
+    Locator row = page.locator("[data-testid='saved-route-row']").filter(named(name));
+    row.locator(".overflow-menu [aria-haspopup]").click();
+    row.locator("[data-testid='saved-route-map']").click();
   }
 
   private static void openSaved(Page page, String name) {

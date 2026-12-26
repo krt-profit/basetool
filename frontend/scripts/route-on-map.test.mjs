@@ -624,6 +624,66 @@ test('a step while the route is read decides the level', async () => {
     assert.match(page.element(HEADING).textContent, /overview/);
 });
 
+test('an entry the member left while the route was read opens nothing anew', async () => {
+    const { waiting, read } = answering();
+    const tab = new Map();
+    const page = await openRoute({ tab, readRoute: read });
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    await toOverview(page);
+    waiting[0].resolve(await stored());
+    await page.rest();
+    await page.back();
+    await page.back();
+    await measure(page);
+    const reloaded = await openRoute({ tab, ...page.entry() });
+    assert.equal(reloaded.element(MEASURE).hidden, false);
+    assert.match(reloaded.element(HEADING).textContent, /overview/);
+});
+
+test('a step on a map without a route marks no entry', async () => {
+    const page = await openRoute({ address: '' });
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    assert.equal(page.entry().state, null);
+});
+
+test('a measurement started while the route is read stays, and so does its level', async () => {
+    const { waiting, read } = answering();
+    const page = await openRoute({ readRoute: read });
+    await measure(page);
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.equal(page.element(MEASURE).hidden, false);
+    assert.match(page.element(HEADING).textContent, /overview/);
+    assert.doesNotMatch(page.voice(), /measure\.ended/);
+});
+
+test('a measurement from before the opening ends, one begun after it stays', async () => {
+    const tab = new Map();
+    await measure(await openRoute({ tab }));
+    const { waiting, read } = answering();
+    const page = await openRoute({ tab, readRoute: read });
+    assert.equal(page.element(MEASURE).hidden, false, 'it ends with the answer');
+    await toOverview(page);
+    const other = answering();
+    const second = await openRoute({ tab, readRoute: other.read });
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.equal(page.element(MEASURE).hidden, true, 'another level does not keep it');
+    await measure(second);
+    await measure(second);
+    other.waiting[0].resolve(await stored());
+    await second.rest();
+    assert.equal(second.element(MEASURE).hidden, false);
+});
+
+test('computed routes end a measurement of the tab when they open', async () => {
+    const tab = new Map();
+    await measure(await open({ tab }));
+    const page = await openRoute({ tab: new Map([...tab, ...tabWith()]), address: '' });
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.equal(page.element(MEASURE).hidden, true);
+});
+
 test('the object of the address decides the level', async () => {
     const page = await openRoute({ address: `?object=hurston&unitRoute=${ONE}` });
     assert.match(page.element(HEADING).textContent, /hurston/i);

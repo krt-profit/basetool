@@ -66,6 +66,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {MeasuringChoice} choice what the member measures with
  * @property {() => void} save remembers it
  * @property {() => void} render renders the page
+ * @property {() => void} onStart hears that the member starts a measurement
  * @property {() => void} onPoint hears that an object became a point, before the page is rendered
  */
 
@@ -157,6 +158,7 @@ export class Measuring {
      * @param {string | null} [from] the first point, or null for none
      */
     start(from = null) {
+        this.page.onStart();
         this.follow();
         this.page.map.deselect();
         this.measurement.start();

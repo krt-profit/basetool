@@ -68,6 +68,8 @@ import { mapStarters } from '/js/kernel/krt-map-extensions.js';
  * @property {ReadNote[]} notes what it reads
  * @property {(what: string) => boolean} retry reads something again; false when it is not its own
  * @property {() => void} moved hears of a step of the member
+ * @property {() => void} measured hears that the member starts a measurement, which is a
+ *     step as well
  * @property {() => void} render renders its part of the page
  */
 
@@ -117,6 +119,11 @@ export class MapExtensions {
     /** Tells the extensions of a step of the member. */
     moved() {
         this.parts.forEach((part) => part.moved());
+    }
+
+    /** Tells the extensions that the member starts a measurement. */
+    measured() {
+        this.parts.forEach((part) => part.measured());
     }
 
     /** Renders the parts of the extensions. */

@@ -27,7 +27,7 @@ import { open } from './starmap-page-harness.mjs';
 
 /** An extension that keeps a word in the address and hears of everything. */
 function wordExtension() {
-    const heard = { arrived: [], rendered: 0, moved: 0, retried: [], map: null };
+    const heard = { arrived: [], rendered: 0, moved: 0, measured: 0, retried: [], map: null };
     const state = { word: null, notes: [], heading: null };
     const start = (map) => {
         heard.map = map;
@@ -60,6 +60,7 @@ function wordExtension() {
                 return what === 'word';
             },
             moved: () => (heard.moved += 1),
+            measured: () => (heard.measured += 1),
             render: () => (heard.rendered += 1),
         };
     };
@@ -110,6 +111,7 @@ function wordExtension() {
     assert.doesNotMatch(page.element('starmap-message').markup, /Not there/);
     await page.click('starmap-measure-toggle', {});
     assert.equal(map.measuring(), true);
+    assert.equal(heard.measured, 1, 'it hears that the member measures');
     map.endMeasuring();
     assert.equal(map.measuring(), false);
 }

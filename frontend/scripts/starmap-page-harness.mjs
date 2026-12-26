@@ -471,6 +471,7 @@ export async function open({
                 };
             },
         },
+        queueMicrotask,
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
         getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),

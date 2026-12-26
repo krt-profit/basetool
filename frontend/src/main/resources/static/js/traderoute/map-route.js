@@ -71,6 +71,8 @@ export class MapRoute {
         this.opened = null;
         /** Whether the map still has to go to the level the route opens on. */
         this.entering = false;
+        /** Whether the opening of the route ends the measurement that runs. */
+        this.ending = false;
         map.addLayer({
             id: LAYER.id,
             name: routeText('map.title'),
@@ -121,10 +123,11 @@ export class MapRoute {
         keepTabRoutes(null);
         const fresh = !returning && !hasBegun();
         this.entering = fresh && !placed;
+        this.ending = fresh;
         const { liveSyncTopic } = this.parts.section.dataset;
         const opened = new StoredOnMap(address, this.map, liveSyncTopic, {
             onState: () => this.map.render(),
-            onReady: () => this.begin(fresh),
+            onReady: () => this.begin(),
             onLost: (text) => {
                 const held = this.parts.section.contains(document.activeElement);
                 this.forget();
@@ -153,17 +156,15 @@ export class MapRoute {
         const fresh = kept.asked === true;
         this.opened = new TabOnMap(kept, () => this.map.render());
         this.entering = fresh && !placed;
-        this.begin(fresh);
+        this.ending = fresh;
+        // The page goes on with the measurement of the tab only after it has read its address.
+        window.queueMicrotask(() => this.begin());
     }
 
-    /**
-     * Begins with a route that is there.
-     *
-     * @param {boolean} fresh whether the member opens it, which ends a measurement; a reload does not
-     */
-    begin(fresh) {
+    /** Begins with a route that is there. */
+    begin() {
         markBegun();
-        if (fresh && this.map.measuring()) this.map.endMeasuring();
+        if (this.ending && this.map.measuring()) this.map.endMeasuring();
     }
 
     /** Takes the route off the map. */
@@ -171,6 +172,7 @@ export class MapRoute {
         this.opened?.leave();
         this.opened = null;
         this.entering = false;
+        this.ending = false;
     }
 
     /** Takes the route off the map and forgets the routes of the tab. */
@@ -199,9 +201,15 @@ export class MapRoute {
         return true;
     }
 
-    /** Leaves the member where they went by themselves. */
+    /** Leaves the member where they went by themselves, also when this entry is loaded again. */
     moved() {
         this.entering = false;
+        if (this.opened) markBegun();
+    }
+
+    /** Leaves the member the measurement they start. */
+    measured() {
+        this.ending = false;
     }
 
     /** Goes to the star system of the route, or to the overview when it crosses systems. */

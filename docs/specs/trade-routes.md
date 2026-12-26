@@ -3958,7 +3958,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 - The overview shows the chain of systems with the stop numbers in each. A system shows its own part;
   at the gateway the line ends in a mark such as "weiter nach Pyro · Stopp 3", which leads there.
 - A route within one system opens in that system, any other in the overview. Where the address names an
-  object, or the member moved while the route was read, the level stays theirs.
+  object, or the member moved or began to measure while the route was read, the level stays theirs.
 - *Schema* draws direct arrows from stop to stop with duration and Gm, leaves waypoints out and names
   the number of jumps; gateways stay. In *3D* lines and stop numbers shine faintly through the globe,
   and choosing a stop turns the globe to it.
@@ -3976,13 +3976,16 @@ backend's registry where the backend publishes, under the section-map parity of 
   and stock work as usual and are not changed by the route.
 - Measuring (REQ-MAP-008) started while a route is open comes to the front as a dashed white line with
   letters, and the route steps back; stops can be measuring points. "Beenden" brings the route back.
-  Opening a route ends a running measurement. A reload and a step back or forward in the browser open
-  nothing anew: level and measurement stay as they are.
+  Opening a route ends a measurement that ran before; one the member starts while the route is read
+  stays. A reload and a step back or forward in the browser open nothing anew, also on an entry the
+  member left before the route was there: level and measurement stay as they are.
 
 **Acceptance**
 
 - [x] Opening and closing a route leaves filters, layers and selection as they were
   (`route-on-map.test.mjs`).
+- [x] Opening a route, a computed one too, ends the measurement from before and leaves one the member
+  starts meanwhile (`route-on-map.test.mjs`).
 
 #### REQ-TRADE-193 — A stored route or flight has a map link, a computed or shared one has none
 
