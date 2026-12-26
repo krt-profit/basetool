@@ -57,6 +57,7 @@ import org.awaitility.Awaitility;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -151,6 +152,17 @@ class MissionRouteWithoutFleetTest {
     conceals(told(world.reader, () -> views.list(world.missionId)));
     conceals(told(world.reader, () -> views.read(world.missionId, route)));
     names(told(world.pilot, () -> views.read(world.missionId, route)));
+  }
+
+  @Test
+  void theDriveAloneMakesTheRouteAnEstimateOnlyWithinTheCircle() {
+    UUID route = pulledInFrom(Source.COMPUTED);
+    jdbc.update(EstimatedByDrive.ALONE_IN.formatted("trade_route_mission"), route);
+
+    assertThat(as(world.reader, () -> views.read(world.missionId, route)).plan().estimated())
+        .isFalse();
+    assertThat(as(world.pilot, () -> views.read(world.missionId, route)).plan().estimated())
+        .isTrue();
   }
 
   @ParameterizedTest

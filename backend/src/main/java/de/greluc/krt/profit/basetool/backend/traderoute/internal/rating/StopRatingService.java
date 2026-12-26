@@ -81,7 +81,7 @@ public class StopRatingService {
   private final TransactionTemplate transaction;
 
   /**
-   * Shows the danger of every place and the bugs of every terminal somebody rated.
+   * Shows the danger of every place and the bugs of every terminal enough members rated.
    *
    * @param memberId the caller, whose own newest reports stand beside them
    * @param availabilityAt the terminals whose availability is shown as well

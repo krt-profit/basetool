@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
@@ -145,6 +146,7 @@ public class FlightEnding {
     FlightState state = loaded.state();
     FlightPlan plan = flight.getPlan();
     ConcealedDrives concealed = flight.loadoutDrives();
+    List<RouteJobShip> told = concealed.without(plan.getRequest(), flight.getShips());
     EndedFlight entry = new EndedFlight();
     entry.setUserId(flight.getUserId());
     entry.setMissionRouteId(flight.getMissionRouteId());
@@ -158,9 +160,9 @@ public class FlightEnding {
     entry.setEarnedProfit(RouteDescriber.money(state.done().earned()));
     entry.setPlannedProfit(flight.getPlannedProfit());
     entry.setEndedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
-    entry.setShips(concealed.without(plan.getRequest(), flight.getShips()));
+    entry.setShips(told);
     entry.setRequest(concealed.without(plan.getRequest()));
-    entry.setRoute(UntimedRoute.of(plan.getRoute()));
+    entry.setRoute(UntimedRoute.of(plan.getRoute()).toldWith(told));
     entry.setDataVersion(plan.getDataVersion());
     entry.setTrades(tradesOf(state));
     return entry;

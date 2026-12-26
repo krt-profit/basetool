@@ -60,6 +60,17 @@ public record TradeRouteResult(
   }
 
   /**
+   * Marks no route as an estimate for a reason the reader does not see (REQ-TRADE-104).
+   *
+   * @param told the ships as the reader sees them
+   * @return the result
+   */
+  @NotNull
+  TradeRouteResult toldWith(@NotNull List<RouteJobShip> told) {
+    return withRoutes(routes.stream().map(route -> route.toldWith(told)).toList());
+  }
+
+  /**
    * Holds routes.
    *
    * @param dataVersion the data they were computed on

@@ -48,8 +48,8 @@ public class StopRatingReset {
   private final TradeRouteLiveSync liveSync;
 
   /**
-   * Deletes the reports and tells each member whose list loses one; the aggregate follows with the
-   * next data version.
+   * Deletes the reports and tells each member whose list loses one; the aggregate is gone with the
+   * next read (REQ-TRADE-125).
    *
    * @param object what the reports rate; it may have left the catalogue
    * @return how many were removed
