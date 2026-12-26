@@ -93,7 +93,7 @@
     <section th:if="${resolved != null and !#lists.isEmpty(resolved.withoutSlot())}" class="card lo-orphans"
              data-testid="loadout-without-slot">
         <h2 class="card-title" th:text="#{loadout.withoutSlot.title}">Eintr&auml;ge ohne Slot</h2>
-        <p class="form-hint" th:text="#{loadout.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Eintr&auml;ge z&auml;hlen nicht mit.</p>
+        <p class="form-hint" th:text="${resolved.dormant()} ? #{loadout.withoutSlot.dormant} : #{loadout.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Eintr&auml;ge z&auml;hlen nicht mit.</p>
         <ul>
             <li th:each="gone : ${resolved.withoutSlot()}" data-orphan-entry
                 th:with="partName=${gone.part() == null ? #messages.msg('loadout.part.empty') : gone.part().displayName(#locale)}"
@@ -113,7 +113,7 @@
     <section th:if="${noteBoard != null and !#lists.isEmpty(noteBoard.withoutSlot())}" class="card lo-orphans"
              data-testid="loadout-notes-without-slot">
         <h2 class="card-title" th:text="#{loadout.note.withoutSlot.title}">Notizen ohne Slot</h2>
-        <p class="form-hint" th:text="#{loadout.note.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Notizen bleiben, bis du sie l&ouml;schst oder &uuml;bertr&auml;gst.</p>
+        <p class="form-hint" th:text="${resolved.dormant()} ? #{loadout.note.withoutSlot.dormant} : #{loadout.note.withoutSlot.text}">Das Spiel kennt diese Slots nicht mehr. Die Notizen bleiben, bis du sie l&ouml;schst oder &uuml;bertr&auml;gst.</p>
         <ul>
             <li th:each="gone : ${noteBoard.withoutSlot()}" th:attr="data-slot=${gone.slot()}">
                 <span class="lo-text" th:text="${gone.text()}">Vor dem Einsatz tauschen</span>
@@ -351,8 +351,11 @@
         <div class="form-group">
             <label th:for="|loadout-note-${path}|" th:text="#{loadout.note.title}">Private Notiz</label>
             <div class="alert alert-warning" role="alert" data-note-stored hidden data-testid="loadout-note-stored">
-                <p th:text="#{loadout.note.stored}">Die Notiz wurde inzwischen woanders ge&auml;ndert. Beim Speichern gilt dein Text. Gespeichert ist jetzt:</p>
-                <p class="lo-text" data-note-stored-text></p>
+                <p data-note-gone hidden th:text="#{loadout.note.gone}">Die Notiz wurde inzwischen woanders gel&ouml;scht. Beim Speichern wird dein Text wieder angelegt.</p>
+                <div data-note-changed>
+                    <p th:text="#{loadout.note.stored}">Die Notiz wurde inzwischen woanders ge&auml;ndert. Beim Speichern gilt dein Text. Gespeichert ist jetzt:</p>
+                    <p class="lo-text" data-note-stored-text></p>
+                </div>
             </div>
             <textarea th:id="|loadout-note-${path}|" name="text" rows="3" maxlength="2000" autocomplete="off" data-testid="loadout-note"
                       th:aria-describedby="|loadout-note-hint-${path}|" th:text="${note == null ? '' : note.text()}"></textarea>

@@ -58,6 +58,8 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMissionDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareDto;
@@ -286,8 +288,17 @@ class ShipLoadoutPageMvcTest {
                 List.of(),
                 List.of(new SlotPartDto("nose", GUN)),
                 List.of()));
+    when(backendApiClient.get(
+            "/api/v1/loadouts/{loadoutId}/notes", LoadoutNotesDto.class, LOADOUT))
+        .thenReturn(
+            new LoadoutNotesDto(
+                LOADOUT,
+                List.of(new LoadoutNoteDto(UUID.randomUUID(), "nose", "Vorher", 1, true))));
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("Die Einträge bleiben gespeichert und zählen nicht mit.")
+        .contains("Deine Notizen bleiben gespeichert.")
+        .doesNotContain("Das Spiel kennt diese Slots nicht mehr.")
         .contains("data-testid=\"loadout-dormant\"")
         .contains("data-testid=\"loadout-delete-open\"")
         .contains("Attrition-3 Repeater")
