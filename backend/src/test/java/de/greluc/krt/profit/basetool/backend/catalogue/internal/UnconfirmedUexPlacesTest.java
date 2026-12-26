@@ -36,6 +36,8 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -109,6 +111,32 @@ class UnconfirmedUexPlacesTest {
     UnconfirmedUexPlaces.Unconfirmed dismissed = places.current();
     assertThat(dismissed.waiting()).isEqualTo(before.waiting() - 1);
     assertThat(dismissed.proposed()).isEqualTo(before.proposed());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"gone", "hidden by a review", "set hidden"})
+  void aCityWhoseObjectCannotBeProposed_waits_untilItsProposalIsDismissed(String state) {
+    City city = city("Krt Wait Lost", true);
+    city.setStoragePlaceMissingSince(LONG_AGO);
+    cityRepository.saveAndFlush(city);
+    UnconfirmedUexPlaces.Unconfirmed before = places.current();
+    StarmapObject object = link(city);
+    switch (state) {
+      case "gone" -> object.setP4kDeletedAt(Instant.now());
+      case "set hidden" -> object.setVisibilityOverride(StarmapVisibilityOverride.HIDDEN);
+      default -> object.setP4kHiddenAt(Instant.now());
+    }
+    objectRepository.saveAndFlush(object);
+
+    assertThat(places.current()).isEqualTo(before);
+    assertThat(places.current().oldestSince()).contains(LONG_AGO);
+    assertThat(places.waiting(ALL).getContent())
+        .extracting(StarmapUexPlaceDto::id)
+        .contains(city.getId());
+
+    objectRepository.dismissStorageProposal(object.getId());
+
+    assertThat(places.current().waiting()).isEqualTo(before.waiting() - 1);
   }
 
   @Test

@@ -2330,7 +2330,9 @@ Rule 6 pins the row link's hit area and its hover and focus cue (krt-profit/desi
 table); `RowLinkHitAreaE2eTest` checks both at 375 and 1280 px. `WrapActionsLayoutE2eTest` checks at
 375, 810 and 1280 px that every action of a `.data-table--wrap-actions` lies inside the box, that
 wrapped ones keep their gap and that an empty cell takes no room on a phone, and that a field with
-`.input-error` keeps its danger border.
+`.input-error` keeps its danger border. A link dialog lists its candidates in a `.link-candidates` list,
+name and technical name on lines of their own; `CandidateListLayoutE2eTest` checks that, and that the
+candidate cards of a review case and their buttons line up.
 
 **Rollout.** Phase 0 (this requirement's foundation) ships the design-system update, the fragments,
 the scripts and the breakpoint gate; the list pages, the home page and the forms, the areas of the

@@ -59,11 +59,12 @@ const {
     starfieldMarkup,
     placeLabels,
     freeRoom,
+    hiddenArea,
     overlap,
     rowSymbol,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, GlobeView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
-    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels, freeRoom, overlap, rowSymbol }; })()`);
+    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels, freeRoom, hiddenArea, overlap, rowSymbol }; })()`);
 
 /** Composes a scene, without layers unless some are given. */
 function compose(frame, size, chosen, model = new StarmapModel(), layers = undefined) {
@@ -465,6 +466,15 @@ function nameBox({ x, y, anchor, text, count }) {
 
 {
     assert.deepEqual(freeRoom(MOUSE), { x: 500, y: 400, width: 1000, height: 800 });
+    const over = { ...MOUSE, covered: [[100, 100, 200, 200]], chips: [[300, 100, 400, 200]] };
+    for (const [box, hidden, where] of [
+        [[500, 500, 540, 510], 0, 'in sight'],
+        [[-10, 500, 30, 510], 100, 'over the edge'],
+        [[190, 150, 230, 160], 100, 'under a button'],
+        [[290, 150, 330, 160], 300, 'under a filter chip'],
+    ]) {
+        assert.equal(hiddenArea(over, box), hidden, `a name ${where}`);
+    }
     assert.deepEqual(freeRoom(COVERED), { x: 159.5, y: 178, width: 319, height: 244 });
     assert.deepEqual(
         freeRoom({ ...COVERED, covered: [[0, 0, 0, 0]] }),

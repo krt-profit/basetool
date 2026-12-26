@@ -40,6 +40,7 @@ final class StarmapPlaceRowBuilder {
   @Nullable private String outpost;
   private boolean live = true;
   @Nullable private String terminalType;
+  @Nullable private UUID linked;
 
   /**
    * Starts a row.
@@ -166,7 +167,19 @@ final class StarmapPlaceRowBuilder {
   }
 
   /**
-   * Builds the unlinked row.
+   * Links the row to a starmap object.
+   *
+   * @param value the object's id
+   * @return this builder
+   */
+  @NotNull
+  StarmapPlaceRowBuilder linkedTo(@NotNull UUID value) {
+    linked = value;
+    return this;
+  }
+
+  /**
+   * Builds the row.
    *
    * @return the row
    */
@@ -187,7 +200,7 @@ final class StarmapPlaceRowBuilder {
         outpost,
         live,
         terminalType,
-        null,
+        linked,
         false,
         true);
   }

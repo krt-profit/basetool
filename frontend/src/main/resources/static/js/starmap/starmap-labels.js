@@ -26,7 +26,14 @@ import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 import { leaderTo, leadsHome, spotsApart } from '/js/starmap/starmap-leaders.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
 import { isSeen, markerBoxes, outerRadius } from '/js/starmap/starmap-rings.js';
-import { clearance, hiddenParts, isCut, LINE_OVER, roomCost } from '/js/starmap/starmap-room.js';
+import {
+    clearance,
+    hiddenArea,
+    hiddenParts,
+    isCut,
+    LINE_OVER,
+    roomCost,
+} from '/js/starmap/starmap-room.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
 /** @import { MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
@@ -474,7 +481,8 @@ export function placeLabels(
                 isOpen: ({ box }) => !ways.some((way) => runsThrough(way, box)),
                 isInSight: ({ box }) => !isCut(size, box),
                 clearanceOf: ({ box }) => clearance(size, box),
-                costOf: (one) => fit(one.box) + (isClear(one) ? 0 : LINE_OVER),
+                costOf: (one) =>
+                    fit(one.box) + hiddenArea(size, one.box) + (isClear(one) ? 0 : LINE_OVER),
             },
             { still, isChosen, name: node.name },
         );

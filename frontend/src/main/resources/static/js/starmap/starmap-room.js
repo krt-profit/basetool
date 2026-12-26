@@ -93,6 +93,19 @@ export function isCut(size, box) {
 }
 
 /**
+ * Measures how much of a box is off the map area or under a button or the filter chips.
+ *
+ * @param {MapSize} size the map area
+ * @param {ScreenBox} box the box
+ * @returns {number} the hidden area in square pixels
+ */
+export function hiddenArea(size, box) {
+    const onMap = overlap(box, [0, 0, size.width, size.height]);
+    const covered = hiddenParts(size).reduce((sum, part) => sum + overlap(box, part), 0);
+    return overlap(box, box) - onMap + covered;
+}
+
+/**
  * Measures how far a box can move in any direction before it leaves the map area or meets a button
  * or the filter chips.
  *

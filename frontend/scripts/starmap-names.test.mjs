@@ -516,6 +516,14 @@ const isInSight = (label, { width, height, covered }, room = 0) => {
     );
 };
 
+/** The steps of a drag to every side, in pixels. */
+const DRAGS = [
+    [4, 0],
+    [-4, 0],
+    [0, 4],
+    [0, -4],
+];
+
 /** Whether the middle of an object lies off the map. */
 const isOut = ({ nodes }, object, { width, height }) => {
     const node = nodes.find(({ id }) => id === object);
@@ -527,12 +535,7 @@ const SPARE = 20;
 
 for (const { window, size } of SIZES) {
     for (const selected of ['Bloom', 'Pyro I', 'Terminus', 'Stanton Gateway', 'PYR6 L2']) {
-        for (const [across, down] of [
-            [4, 0],
-            [-4, 0],
-            [0, 4],
-            [0, -4],
-        ]) {
+        for (const [across, down] of DRAGS) {
             const view = new TopView();
             const chosen = { selected, cursor: null };
             view.lookAt({ centre: { x: 0, y: 0 }, scale: 1.5 });
@@ -561,16 +564,11 @@ for (const { window, size } of SIZES) {
 
 /**
  * Drags the top view with one object chosen as long as that is on the map, and hands over every move of
- * its name to another spot, with its number in that drag and the names of the same view opened at rest.
+ * its name to another spot, with its number in that drag and its name in the same view opened at rest.
  */
 function* movesOfChosen(model, selected, size) {
     const chosen = { selected, cursor: null };
-    for (const [across, down] of [
-        [4, 0],
-        [-4, 0],
-        [0, 4],
-        [0, -4],
-    ]) {
+    for (const [across, down] of DRAGS) {
         const view = new TopView();
         view.lookAt({ centre: { x: 0, y: 0 }, scale: 1.5 });
         let scene = draw(view, model, 'pyro', size, chosen);
@@ -584,11 +582,12 @@ function* movesOfChosen(model, selected, size) {
             if (!from || !to || Math.hypot(to[0] - from[0], to[1] - from[1]) < JUMP) continue;
             count++;
             const rest = draw(view, model, 'pyro', size, chosen);
-            const [moved, opened] = [scene, rest].map(({ labels }) =>
-                labels.find(({ id }) => id === selected),
-            );
+            const [moved, opened] = [scene, rest].map((drawn) => {
+                const label = drawn.labels.find(({ id }) => id === selected);
+                return { ...label, covers: coveredBy(label, drawn, size) };
+            });
             const at = `dragged by ${across}, ${down}, step ${step}`;
-            yield { at, count, scene, moved, opened };
+            yield { at, count, moved, opened };
         }
     }
 }
@@ -606,15 +605,10 @@ const LINE_OVER = 60;
     let compared = 0;
     for (const { window, size } of SIZES) {
         for (const [selected] of PYRO) {
-            for (const { at, count, scene, moved, opened } of movesOfChosen(pyro, selected, size)) {
+            for (const { at, count, moved, opened } of movesOfChosen(pyro, selected, size)) {
                 assert.ok(count <= MOST_MOVES, `${window}, ${selected}, ${at}: move ${count}`);
                 if (!isInSight(opened, size, ROOM_TO_MOVE + SPARE)) continue;
-                const [now, least] = [moved, opened].map((label) =>
-                    scene.nodes
-                        .filter(({ own }) => !own)
-                        .map(({ x, y, r }) => overlap(letters(label), [x - r, y - r, x + r, y + r]))
-                        .reduce((sum, covered) => sum + covered, 0),
-                );
+                const [now, least] = [moved.covers, opened.covers];
                 compared++;
                 assert.ok(
                     now <= least + LINE_OVER,
@@ -634,14 +628,37 @@ const LINE_OVER = 60;
     );
     const model = modelOf('pyro', named);
     let whole = 0;
+    let short = 0;
     for (const { window, size } of SIZES) {
         for (const { at, moved, opened } of movesOfChosen(model, 'Checkmate', size)) {
-            if (opened.text !== long || opened.leader !== null) continue;
+            if (opened.leader !== null || opened.covers > 0) continue;
+            assert.equal(moved.leader, null, `${window}, ${at}: a name has room beside`);
+            if (moved.text === code) short++;
+            if (opened.text !== long) continue;
             whole++;
             assert.equal(moved.text, long, `${window}, ${at}: the whole name has room beside`);
         }
     }
     assert.ok(whole > 0, 'the whole name has room beside its object somewhere');
+    assert.ok(short > 0, 'only the short code has room beside its object somewhere');
+}
+
+{
+    const { size } = SIZES.find(({ window }) => window === '375x812');
+    for (const [selected] of PYRO) {
+        for (const [across, down] of DRAGS) {
+            const view = new TopView();
+            view.lookAt({ centre: { x: 0, y: 0 }, scale: 1.5 });
+            for (let step = 0; step < 80; step += 4) {
+                const scene = draw(view, pyro, 'pyro', size, { selected, cursor: null });
+                if (isOut(scene, selected, size)) break;
+                const label = scene.labels.find(({ id }) => id === selected);
+                const at = `${selected}, moved by ${across * step}, ${down * step}`;
+                assert.ok(isInSight(label, size), `${at}: the chosen name rests in sight`);
+                view.pan(4 * across, 4 * down, size, 'pyro');
+            }
+        }
+    }
 }
 
 {

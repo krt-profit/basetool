@@ -559,7 +559,7 @@ public class P4kImportService {
    *
    * @param run the run
    * @param sweep the sweep result
-   * @param moved the rows of the kind that took another record over
+   * @param moved the rows of the kind that took another record over instead of being marked
    */
   private void auditOverride(
       @NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep, int moved) {

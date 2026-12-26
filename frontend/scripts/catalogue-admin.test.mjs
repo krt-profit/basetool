@@ -1444,6 +1444,11 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
         /reviewStoragePlace.*Everus Lager/,
         'a candidate names the storage place that would take the location',
     );
+    assert.doesNotMatch(
+        JSON.stringify(content.markup),
+        /p4k-review-evidence/,
+        'a candidate without a signal shows no empty list',
+    );
     click('data-review-preview');
     const preview = content.markup;
     assert.match(JSON.stringify(preview), /data-review-confirm/);

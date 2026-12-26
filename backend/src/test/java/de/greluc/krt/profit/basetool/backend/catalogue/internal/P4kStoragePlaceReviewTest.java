@@ -229,7 +229,7 @@ class P4kStoragePlaceReviewTest {
   }
 
   @Test
-  void anObjectAMissingStarmapObjectStoresAPlaceOn_opensTheCase() {
+  void aPlaceWhoseObjectLeftTheGame_opensACaseOfItsOwn_whoseHideHidesThePlace() {
     runs.apply(restStopRegistered(true, false), true);
     UUID gone = UUID.fromString("5f0a0000-0000-4000-8000-00000000d087");
     UUID goneId = UUID.randomUUID();
@@ -245,12 +245,27 @@ class P4kStoragePlaceReviewTest {
 
     runs.apply(restStopRegistered(true, false), true);
 
-    assertThat(storageCase(gone))
-        .get()
-        .satisfies(c -> {
-          assertThat(c.getStatus()).isEqualTo(P4kReviewStatus.OPEN);
-          assertThat(c.getRowId()).isEqualTo(goneId);
-        });
+    assertThat(storageCase(gone)).isEmpty();
+    P4kReviewCase open =
+        caseRepository
+            .findByKindAndGuidAndReason(
+                P4kKind.STARMAP_OBJECT, gone, P4kReviewReason.STORAGE_PLACE_OBJECT_GONE)
+            .orElseThrow();
+    assertThat(open.getStatus()).isEqualTo(P4kReviewStatus.OPEN);
+    assertThat(open.getRowId()).isEqualTo(goneId);
+
+    reviewService.resolve(
+        open.getId(), P4kReviewResolution.HIDE, null, null, open.getVersion(), ADMIN);
+
+    assertThat(locationRepository.findById(goneId).orElseThrow().getHidden()).isTrue();
+    assertThat(object(gone).getP4kHiddenAt()).isNull();
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_HIDDEN))
+        .filteredOn(event -> open.getId().equals(event.subjectId()))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains("reason=STORAGE_PLACE_OBJECT_GONE")
+                .contains("placesHidden=1"));
   }
 
   @Test

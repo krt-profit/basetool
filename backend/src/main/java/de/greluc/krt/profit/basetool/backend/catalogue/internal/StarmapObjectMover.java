@@ -98,6 +98,9 @@ class StarmapObjectMover {
   /** The columns of {@code starmap_object} an administrator sets on the row. */
   static final List<String> ADMIN_COLUMNS = List.of("visibility_override", "p4k_hidden_at");
 
+  /** The column that says when the catalogue first listed the object. */
+  static final String FIRST_LISTED_COLUMN = "created_at";
+
   private final EntityManager entityManager;
   private final StarmapObjectRepository objectRepository;
   private final StarmapObjectRedirectRepository redirectRepository;
@@ -127,9 +130,9 @@ class StarmapObjectMover {
 
   /**
    * Lets a storage place and another object trade places (REQ-P4K-117): the place's row keeps its
-   * id and takes the other object's GUID, game data and what an administrator set on it, the other
-   * row takes the place's former object, and every reference to one of the objects follows its
-   * GUID.
+   * id and takes the other object's GUID, game data, first listing and what an administrator set on
+   * it, the other row takes the place's former object, and every reference to one of the objects
+   * follows its GUID.
    *
    * @param placeId the storage place, whose id its starmap object shares
    * @param otherId the other object's row, which carries no storage place
@@ -140,7 +143,11 @@ class StarmapObjectMover {
     entityManager.flush();
     repoint(targets);
     exchange(
-        placeId, otherId, Stream.concat(GAME_COLUMNS.stream(), ADMIN_COLUMNS.stream()).toList());
+        placeId,
+        otherId,
+        Stream.of(GAME_COLUMNS, ADMIN_COLUMNS, List.of(FIRST_LISTED_COLUMN))
+            .flatMap(List::stream)
+            .toList());
     refresh(List.of(placeId, otherId));
   }
 
