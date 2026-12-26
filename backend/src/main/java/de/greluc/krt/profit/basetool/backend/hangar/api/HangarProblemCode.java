@@ -39,8 +39,8 @@ public enum HangarProblemCode implements ProblemCode {
   HANGAR_LOANER_WRITE_REFUSED(HttpStatus.BAD_REQUEST),
 
   /**
-   * A write that can change a member's loaners found the loaner-grants lock held by a catalogue
-   * trigger for longer than it waits; nothing was written (REQ-HANGAR-036).
+   * A write found the loaner locks or a ship it needs held by another change for longer than it
+   * waits; nothing was written (REQ-HANGAR-036).
    */
   HANGAR_LOANERS_BUSY(HttpStatus.CONFLICT);
 

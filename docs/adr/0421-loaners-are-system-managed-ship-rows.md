@@ -199,6 +199,11 @@ bulk undo wait longer for a member lock, up to the 20 s of the patch change's ow
 of the general query timeout (REQ-DATA-009): refusing them for one member's short write would make
 an administrator repeat the whole action.
 
+A write that locks ships without a loaner lock has the same bound and the same refusal for each
+ship it waits for (`ShipLockWait`): a unit's ship assignment, the writes of a loadout, the bulk
+changes, the home location and the reset of the fitted marks. Two of them would otherwise be stored
+twice by a retry, a unit with a ship and a shared loadout taken over.
+
 **Consequences.** Two writes of one member at the same moment still queue, since each lasts far
 less than the bound. The message names no catalogue update any more, because the cause can be a
 patch change or another write.

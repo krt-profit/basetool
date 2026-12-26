@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.List;
@@ -43,20 +44,24 @@ record BulkShipSelection(@NotNull @Unmodifiable List<Ship> changing, int skipped
    * Locks a member's selected ships and keeps those the change applies to.
    *
    * @param ships the ship repository, inside the caller's transaction
+   * @param lockWait bounds the wait for the ships
    * @param ownerId the member the ships must belong to
    * @param shipIds the selected ships, duplicates allowed
    * @param changes whether the change applies to a locked ship
    * @return the selection
    * @throws NotFoundException when a selected ship does not exist
    * @throws AccessDeniedException when a selected ship belongs to another member
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException when another write
+   *     held a selected ship past the bound
    */
   static @NotNull BulkShipSelection lock(
       @NotNull ShipRepository ships,
+      @NotNull ShipLockWait lockWait,
       @NotNull UUID ownerId,
       @NotNull List<UUID> shipIds,
       @NotNull Predicate<Ship> changes) {
     List<UUID> distinctIds = shipIds.stream().distinct().toList();
-    List<Ship> locked = ships.lockAllByIdOrderById(distinctIds);
+    List<Ship> locked = lockWait.bounded(() -> ships.lockAllByIdOrderById(distinctIds));
     if (locked.size() != distinctIds.size()) {
       throw new NotFoundException("Ship not found");
     }

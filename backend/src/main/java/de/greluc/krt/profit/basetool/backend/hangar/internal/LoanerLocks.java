@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
-import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -42,11 +42,11 @@ import org.springframework.stereotype.Component;
  * start; an edit of a loaner's location, fitted mark or unit takes neither.
  *
  * <p>A write its sender waits for waits for both together at most {@link
- * LockWaitBound#MEMBER_WRITE} and is then refused with {@link LoanerGrantsBusyException}. A patch
- * change, an account merge or deletion and an administrator's bulk undo have the bound for the
- * grants lock alone. Every wait without it, the daily repair run's included, ends with the
- * transaction's own {@code lock_timeout} or the general query timeout (REQ-DATA-009). Every bounded
- * wait is timed in {@code basetool_loaner_grants_wait_seconds{outcome}}.
+ * LockWaitBound#MEMBER_WRITE} and is then refused with {@link ShipsBusyException}. A patch change,
+ * an account merge or deletion and an administrator's bulk undo have the bound for the grants lock
+ * alone. Every wait without it, the daily repair run's included, ends with the transaction's own
+ * {@code lock_timeout} or the general query timeout (REQ-DATA-009). Every bounded wait is timed in
+ * {@code basetool_loaner_grants_wait_seconds{outcome}}.
  *
  * <p>The member locks are taken in ascending key order. A key is the member's id hashed, so the
  * order is the same for every writer, whatever members it names, and no two writers deadlock.
@@ -85,8 +85,8 @@ class LoanerLocks {
    * for, and waits for both together at most {@link LockWaitBound#MEMBER_WRITE}.
    *
    * @param member the member whose ships or loaners the write changes
-   * @throws LoanerGrantsBusyException when a catalogue trigger, a patch change or another write of
-   *     the member held one of them past the bound; the transaction can only roll back
+   * @throws ShipsBusyException when a catalogue trigger, a patch change or another write of the
+   *     member held one of them past the bound; the transaction can only roll back
    */
   void forOwnWrite(@NotNull UUID member) {
     takeWithinBound(shipTypes::shareLoanerGrants, () -> rows.lockMemberLoaners(member.hashCode()));
@@ -98,8 +98,8 @@ class LoanerLocks {
    * members up to the transaction's own {@code lock_timeout} or the general query timeout.
    *
    * @param members the members whose loaners the write can change
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the grants lock past the bound;
-   *     the transaction can only roll back
+   * @throws ShipsBusyException when a catalogue trigger held the grants lock past the bound; the
+   *     transaction can only roll back
    */
   void forMembers(@NotNull Collection<UUID> members) {
     takeWithinBound(shipTypes::shareLoanerGrants);
@@ -112,7 +112,7 @@ class LoanerLocks {
    * transaction holds.
    *
    * @param members the members, those whose locks the transaction holds included
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the grants lock past the bound
+   * @throws ShipsBusyException when a catalogue trigger held the grants lock past the bound
    * @throws CannotAcquireLockException when another write holds the lock of one of the members; the
    *     transaction can only roll back
    */
@@ -138,7 +138,7 @@ class LoanerLocks {
    * Takes locks within {@link LockWaitBound#MEMBER_WRITE} and times the wait by its outcome.
    *
    * @param locks the locks
-   * @throws LoanerGrantsBusyException when the bound ran out
+   * @throws ShipsBusyException when the bound ran out
    */
   private void takeWithinBound(@NotNull Runnable... locks) {
     long start = System.nanoTime();
@@ -146,7 +146,7 @@ class LoanerLocks {
       waitBound.within(LockWaitBound.MEMBER_WRITE, locks);
     } catch (PessimisticLockingFailureException e) {
       refused.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
-      throw new LoanerGrantsBusyException(e);
+      throw new ShipsBusyException(e);
     }
     acquired.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
   }

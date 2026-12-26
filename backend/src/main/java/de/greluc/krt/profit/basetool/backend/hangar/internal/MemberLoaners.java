@@ -44,9 +44,8 @@ class MemberLoaners {
    * both together.
    *
    * @param member the member whose ships the write changes
-   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException when a
-   *     catalogue trigger, a patch change or another write of the member held one of them past the
-   *     bound
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException when a catalogue
+   *     trigger, a patch change or another write of the member held one of them past the bound
    */
   void lock(@NotNull UUID member) {
     locks.forOwnWrite(member);
@@ -57,8 +56,8 @@ class MemberLoaners {
    * alone, and a running write of the member is waited for up to the general query timeout.
    *
    * @param member the member whose ships the run changes
-   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException when a
-   *     catalogue trigger held the grants lock past the bound
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException when a catalogue
+   *     trigger held the grants lock past the bound
    */
   void lockForRun(@NotNull UUID member) {
     locks.forMembers(List.of(member));

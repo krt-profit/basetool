@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutShipTypes;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
@@ -37,7 +39,8 @@ import org.springframework.stereotype.Component;
  * missing.
  *
  * <p>A write locks the ship's row before anything of its loadouts, so writes of one ship queue and
- * a write waits for the ship's deletion instead of deadlocking with it.
+ * a write waits for the ship's deletion instead of deadlocking with it. It waits a bounded time and
+ * is then refused with {@link ShipsBusyException} (REQ-HANGAR-036).
  */
 @Component
 @RequiredArgsConstructor
@@ -48,6 +51,7 @@ class LoadoutShips {
   private final ShipRepository ships;
   private final LoadoutRepository loadouts;
   private final LoadoutShipTypes shipTypes;
+  private final ShipLockWait lockWait;
 
   /**
    * Reads a ship of the member.
@@ -97,7 +101,8 @@ class LoadoutShips {
    */
   @NotNull
   Ship lock(@NotNull UUID userId, @NotNull UUID shipId) {
-    return Entities.require(ships.lockHeldBy(shipId, userId), SHIP_NOT_FOUND);
+    return Entities.require(
+        lockWait.bounded(() -> ships.lockHeldBy(shipId, userId)), SHIP_NOT_FOUND);
   }
 
   /**
@@ -126,7 +131,8 @@ class LoadoutShips {
   @NotNull
   Ship lockOf(@NotNull UUID userId, @NotNull UUID loadoutId) {
     return Entities.require(
-        loadouts.lockShipOf(loadoutId, userId), LoadoutService.LOADOUT_NOT_FOUND);
+        lockWait.bounded(() -> loadouts.lockShipOf(loadoutId, userId)),
+        LoadoutService.LOADOUT_NOT_FOUND);
   }
 
   /**
@@ -138,7 +144,8 @@ class LoadoutShips {
    */
   @NotNull
   Ship lockOfAnyone(@NotNull UUID loadoutId) {
-    return Entities.require(loadouts.lockShipOf(loadoutId), LoadoutService.LOADOUT_NOT_FOUND);
+    return Entities.require(
+        lockWait.bounded(() -> loadouts.lockShipOf(loadoutId)), LoadoutService.LOADOUT_NOT_FOUND);
   }
 
   /**

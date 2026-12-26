@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarRelocationGuard.LockedShips;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -53,6 +54,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HangarFittedResetService {
 
   private final ShipRepository shipRepository;
+  private final ShipLockWait shipLockWait;
   private final RequestScopeResolver requestScopeResolver;
   private final AccessGateService accessGateService;
   private final AuditRecorder auditRecorder;
@@ -65,6 +67,9 @@ public class HangarFittedResetService {
    * Clears the {@code fitted} flag on every ship of the units in the caller's scope in which the
    * caller holds officer reach; in the admin all-squadrons mode on every ship. Ships a pending
    * relocation locks for the caller stay as they are (REQ-PATCH-023).
+   *
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException when another write
+   *     held one of the ships past the bound
    */
   @Transactional
   public void resetAllFittedStatus() {
@@ -74,12 +79,13 @@ public class HangarFittedResetService {
             countFitted(scope, LockedShips.NONE).stream()
                 .map(ShipRepository.OwnerShipCount::getOwnerId)
                 .toList());
-    shipRepository.lockFittedScoped(
-        scope.adminAllScope(),
-        scope.activeOrgUnitId(),
-        scope.memberOrgUnitIds(),
-        locked.owners(),
-        locked.before());
+    shipLockWait.bounded(() ->
+        shipRepository.lockFittedScoped(
+            scope.adminAllScope(),
+            scope.activeOrgUnitId(),
+            scope.memberOrgUnitIds(),
+            locked.owners(),
+            locked.before()));
     List<ShipRepository.OwnerShipCount> perOwner = countFitted(scope, locked);
     List<UUID> units =
         shipRepository.findFittedOrgUnitIdsScoped(

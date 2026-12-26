@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
@@ -88,6 +89,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HangarService {
 
   private final ShipRepository shipRepository;
+  private final ShipLockWait shipLockWait;
   private final UserRepository userRepository;
   private final ShipTypeRepository shipTypeRepository;
   private final LocationRepository locationRepository;
@@ -698,6 +700,8 @@ public class HangarService {
    * @throws BadRequestException when the location does not exist or is not a home location
    * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException when
    *     the location is hidden
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException when another write
+   *     held one of the ships past the bound
    */
   @Transactional
   public int setHomeLocationForMyShips(@NotNull UUID userId, @NotNull UUID locationId) {
@@ -709,7 +713,7 @@ public class HangarService {
     if (!Boolean.TRUE.equals(location.getHomeLocation())) {
       throw new BadRequestException("Location is not a selectable home location");
     }
-    shipRepository.lockIdsOwnedBy(List.of(userId));
+    shipLockWait.bounded(() -> shipRepository.lockIdsOwnedBy(List.of(userId)));
     int updated = shipRepository.setLocationForOwner(userId, location);
     if (updated > 0) {
       auditRecorder.record(

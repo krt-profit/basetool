@@ -25,7 +25,7 @@ import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
-import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
@@ -101,7 +101,7 @@ class LoanerLocksIntegrationTest {
 
     assertThatThrownBy(() -> LockRace.finish(write))
         .isInstanceOf(ExecutionException.class)
-        .hasCauseInstanceOf(LoanerGrantsBusyException.class);
+        .hasCauseInstanceOf(ShipsBusyException.class);
     assertThat(Duration.ofNanos(System.nanoTime() - start))
         .isGreaterThanOrEqualTo(LockWaitBound.MEMBER_WRITE)
         .isLessThan(LockWaitBound.MEMBER_WRITE.plusSeconds(2));
@@ -119,7 +119,7 @@ class LoanerLocksIntegrationTest {
 
     assertThatThrownBy(() -> LockRace.finish(write))
         .isInstanceOf(ExecutionException.class)
-        .hasCauseInstanceOf(LoanerGrantsBusyException.class);
+        .hasCauseInstanceOf(ShipsBusyException.class);
     assertThat(waits(HangarMetricNames.GRANTS_WAIT_REFUSED)).isEqualTo(refusedBefore + 1);
     other.commit();
   }

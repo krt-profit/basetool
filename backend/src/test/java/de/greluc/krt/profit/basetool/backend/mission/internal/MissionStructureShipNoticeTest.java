@@ -27,12 +27,14 @@ import static org.mockito.Mockito.verify;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
+import de.greluc.krt.profit.basetool.backend.support.GrantedShipLocks;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -42,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
@@ -57,6 +60,7 @@ class MissionStructureShipNoticeTest {
   @Mock private MissionEditor missionEditor;
   @Mock private MissionUnitRepository missionUnitRepository;
   @Mock private ShipRepository shipRepository;
+  @Spy private ShipLockWait shipLockWait = new GrantedShipLocks();
 
   @Mock
   private de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository shipTypeRepository;

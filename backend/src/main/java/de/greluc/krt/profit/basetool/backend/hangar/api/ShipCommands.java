@@ -39,8 +39,8 @@ public interface ShipCommands {
    * a bounded time for both together.
    *
    * @param member the member whose ships the batch writes
-   * @throws LoanerGrantsBusyException when a catalogue trigger, a patch change or another write of
-   *     the member held one of them past the bound; the caller's transaction can only roll back
+   * @throws ShipsBusyException when a catalogue trigger, a patch change or another write of the
+   *     member held one of them past the bound; the caller's transaction can only roll back
    */
   void lockLoaners(@NotNull UUID member);
 
@@ -49,8 +49,8 @@ public interface ShipCommands {
    * loaner-grants lock alone, and a running write of the member is waited for.
    *
    * @param member the member whose ships the run writes
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past the
-   *     bound; the caller's transaction can only roll back
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past the bound;
+   *     the caller's transaction can only roll back
    */
   void lockLoanersForRun(@NotNull UUID member);
 

@@ -57,6 +57,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
+import de.greluc.krt.profit.basetool.backend.support.GrantedShipLocks;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
@@ -103,6 +104,7 @@ class HangarServiceTest {
     hangarService =
         new HangarService(
             shipRepository,
+            new GrantedShipLocks(),
             userRepository,
             shipTypeRepository,
             locationRepository,

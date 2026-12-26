@@ -25,14 +25,14 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;
 
 /**
- * Thrown when a write that can change a member's loaners does not get the loaner locks within its
- * bounded wait, because a catalogue trigger, a patch change or another write of the member holds
- * one (REQ-HANGAR-036, ADR-0421). The write's transaction rolls back, so nothing was written and a
- * retry is a fresh attempt.
+ * Thrown when a member's write does not get the loaner locks or a ship it needs within its bounded
+ * wait, because a catalogue trigger, a patch change or another write holds one (REQ-HANGAR-036,
+ * ADR-0421). The write's transaction rolls back, so nothing was written and a retry is a fresh
+ * attempt.
  *
  * <p>Answers {@code 409} with code {@code HANGAR_LOANERS_BUSY} and a localized detail.
  */
-public final class LoanerGrantsBusyException extends DomainProblem {
+public final class ShipsBusyException extends DomainProblem {
 
   @Serial private static final long serialVersionUID = 1L;
 
@@ -41,7 +41,7 @@ public final class LoanerGrantsBusyException extends DomainProblem {
    *
    * @param cause the lock wait that ran out, kept for the server log
    */
-  public LoanerGrantsBusyException(@NotNull Throwable cause) {
+  public ShipsBusyException(@NotNull Throwable cause) {
     super("problem.hangar_loaners_busy.detail", cause);
   }
 
@@ -70,11 +70,11 @@ public final class LoanerGrantsBusyException extends DomainProblem {
   /**
    * The label the handler's log line names the refusal by.
    *
-   * @return {@code "Loaner grants busy"}
+   * @return {@code "Ships busy"}
    */
   @NotNull
   @Override
   public String logLabel() {
-    return "Loaner grants busy";
+    return "Ships busy";
   }
 }

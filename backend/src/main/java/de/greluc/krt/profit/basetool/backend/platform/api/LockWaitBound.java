@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,8 +37,8 @@ import org.springframework.stereotype.Component;
 public class LockWaitBound {
 
   /**
-   * How long a member's own write waits for the locks at its start. It stays well under the
-   * frontend's 3 s socket read timeout.
+   * How long a member's own write waits for the loaner locks and for the ships it locks. It stays
+   * well under the frontend's 3 s socket read timeout.
    */
   public static final Duration MEMBER_WRITE = Duration.ofMillis(1500);
 
@@ -56,9 +57,7 @@ public class LockWaitBound {
    *     transaction can only roll back
    */
   public void within(@NotNull Duration bound, @NotNull Runnable... locks) {
-    String own =
-        Objects.requireNonNull(
-            jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class));
+    String own = ownSetting();
     long start = System.nanoTime();
     for (Runnable lock : locks) {
       long left = bound.toMillis() - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
@@ -66,6 +65,30 @@ public class LockWaitBound {
       lock.run();
     }
     waitAtMost(own);
+  }
+
+  /**
+   * Runs one statement that locks rows and reads something, with each of its lock waits bounded,
+   * then puts the transaction's own {@code lock_timeout} back.
+   *
+   * @param bound the longest wait for one row
+   * @param lock the statement
+   * @param <T> what the statement reads
+   * @return what the statement read
+   * @throws org.springframework.dao.PessimisticLockingFailureException when the bound ran out; the
+   *     transaction can only roll back
+   */
+  public <T> T reading(@NotNull Duration bound, @NotNull Supplier<T> lock) {
+    String own = ownSetting();
+    waitAtMost(bound.toMillis() + "ms");
+    T read = lock.get();
+    waitAtMost(own);
+    return read;
+  }
+
+  private @NotNull String ownSetting() {
+    return Objects.requireNonNull(
+        jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class));
   }
 
   private void waitAtMost(@NotNull String timeout) {

@@ -71,8 +71,7 @@ public interface ShipPatchWipe {
    * @param members the members
    * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
    *     active
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past its
-   *     bound
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past its bound
    */
   void lockMembers(@NotNull Collection<UUID> members);
 
@@ -84,8 +83,7 @@ public interface ShipPatchWipe {
    * @param members the members
    * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
    *     active
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past its
-   *     bound
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past its bound
    * @throws org.springframework.dao.PessimisticLockingFailureException when a hangar write of one
    *     of the members is running; the caller's transaction can only roll back
    */
@@ -103,8 +101,7 @@ public interface ShipPatchWipe {
    * @return the ships removed and their owners
    * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
    *     active
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past its
-   *     bound
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past its bound
    * @throws org.springframework.dao.PessimisticLockingFailureException when a hangar write of an
    *     owner whose locks the caller did not take is running
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when a ship became

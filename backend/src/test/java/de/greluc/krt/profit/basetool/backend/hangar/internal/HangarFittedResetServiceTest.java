@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import de.greluc.krt.profit.basetool.backend.support.GrantedShipLocks;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -80,6 +81,7 @@ class HangarFittedResetServiceTest {
     service =
         new HangarFittedResetService(
             shipRepository,
+            new GrantedShipLocks(),
             requestScopeResolver,
             accessGateService,
             auditRecorder,

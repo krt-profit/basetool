@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -61,6 +62,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HangarLoanerVisibility {
 
   private final ShipRepository shipRepository;
+  private final ShipLockWait shipLockWait;
   private final LoanerHideMarkRepository marks;
   private final LoanerLocks locks;
   private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
@@ -229,6 +231,7 @@ public class HangarLoanerVisibility {
     BulkShipSelection selection =
         BulkShipSelection.lock(
             shipRepository,
+            shipLockWait,
             userId,
             shipIds,
             ship -> ship.isLoaner() && hiddenLoaners.contains(ship.getId()) != hidden);

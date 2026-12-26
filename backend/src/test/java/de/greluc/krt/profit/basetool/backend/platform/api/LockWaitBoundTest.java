@@ -95,6 +95,20 @@ class LockWaitBoundTest {
     assertThat(steps).hasSize(1);
   }
 
+  @Test
+  void aLockThatReads_isBounded_andTheOwnSettingComesBack() {
+    String read =
+        waitBound.reading(
+            BOUND,
+            () -> {
+              steps.add("locked");
+              return "row";
+            });
+
+    assertThat(read).isEqualTo("row");
+    assertThat(steps).containsExactly("1000ms", "locked", "20s");
+  }
+
   private static void spend(Duration time) {
     long start = System.nanoTime();
     await()

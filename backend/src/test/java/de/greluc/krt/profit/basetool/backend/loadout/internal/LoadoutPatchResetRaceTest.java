@@ -26,11 +26,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
-import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarConceptMarks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUserErasure;
@@ -235,8 +235,7 @@ class LoadoutPatchResetRaceTest {
                         null,
                         ShipOrigin.PLEDGE)));
 
-    assertThatThrownBy(() -> LockRace.finish(added))
-        .hasCauseInstanceOf(LoanerGrantsBusyException.class);
+    assertThatThrownBy(() -> LockRace.finish(added)).hasCauseInstanceOf(ShipsBusyException.class);
     assertThat(patchChange.commit()).containsAll(cleared(2, 2));
     assertThat(jdbc.queryForList("SELECT id FROM ship WHERE owner_id = ?", UUID.class, ada))
         .containsExactly(adasShip);
