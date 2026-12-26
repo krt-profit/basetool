@@ -1154,9 +1154,13 @@ export class BrowserPage {
         await this.#act(this.moveFocus(element));
     }
 
-    /** Presses the enter key; the focused element is clicked unless a script takes the key. */
-    async enter() {
-        const event = new PageEvent('keydown', { key: 'Enter' });
+    /**
+     * Presses the enter key; the focused element is clicked unless a script takes the key.
+     *
+     * @param {boolean} [repeat] whether the key was held down before
+     */
+    async enter(repeat = false) {
+        const event = new PageEvent('keydown', { key: 'Enter', repeat });
         await this.#act(this.deliver(this.document.activeElement, event));
         if (!event.defaultPrevented && this.active) await this.#act(this.clickSteps(this.active));
     }

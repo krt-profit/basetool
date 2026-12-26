@@ -441,6 +441,11 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > document, so a page that renders its controls anew can choose another (REQ-LOADOUT-032). A control
 > whose dialog can outlive a refresh therefore has an `id`. Code: `kernel/focus-return.js`.
 >
+> **Enter answers a question with the button that has the focus.** On the cancel button of the KRT
+> confirm it cancels, on the confirm button it confirms, and it also confirms while neither has the
+> focus. An Enter key that is held down answers nothing, so the press that opened the question cannot
+> confirm it as well. Escape cancels. Code: `kernel/toast.js`.
+>
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
 >

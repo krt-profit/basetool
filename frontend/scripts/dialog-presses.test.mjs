@@ -236,6 +236,48 @@ for (const [how, isYes, act] of [
     });
 }
 
+/** Opens a question from the second button and waits until it has the focus. */
+async function openQuestion() {
+    const it = openPage();
+    const [, opener] = it.buttons();
+    const answers = [];
+    opener.addEventListener('click', async () => answers.push(await it.ask()));
+    await it.page.tabTo(opener);
+    await it.page.enter();
+    await it.page.clock.pass(100);
+    const part = (name) => it.page.document.querySelector(`.krt-confirm-${name}`);
+    return { ...it, opener, answers, part };
+}
+
+test('Enter on the cancel button of a question cancels', async () => {
+    const { page, opener, answers, part } = await openQuestion();
+    await page.tabTo(part('cancel'));
+    await page.enter();
+    assert.deepEqual(answers, [false]);
+    assert.ok(page.active === opener);
+    assert.ok(!part('overlay'), 'it asks once');
+});
+
+test('Enter confirms a question while none of its buttons has the focus', async () => {
+    const { page, answers, part } = await openQuestion();
+    await page.click(part('message'));
+    assert.ok(!page.active);
+    await page.enter();
+    assert.deepEqual(answers, [true]);
+});
+
+test('an Enter key that is held down answers no question', async () => {
+    const { page, answers, part } = await openQuestion();
+    await page.enter(true);
+    await page.tabTo(part('cancel'));
+    await page.enter(true);
+    assert.deepEqual(answers, []);
+    assert.ok(part('overlay'));
+    await page.tabTo(part('ok'));
+    await page.enter();
+    assert.deepEqual(answers, [true]);
+});
+
 test('a dialog gives the focus to the element with the id of its opener', async () => {
     const { page, list, buttons, modal, lost } = openPage();
     const [opener] = buttons();
