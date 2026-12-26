@@ -176,7 +176,7 @@ class Target {
 
     addEventListener(type, handler, options) {
         const capture = options === true || !!options?.capture;
-        this.listeners.push({ type, handler, capture });
+        this.listeners.push({ type, handler, capture, once: !!options?.once });
     }
 
     removeEventListener(type, handler) {
@@ -1019,6 +1019,7 @@ export class BrowserPage {
             for (const listener of [...at.listeners]) {
                 if (listener.type !== event.type || listener.capture !== capture) continue;
                 event.currentTarget = at;
+                if (listener.once) at.listeners = at.listeners.filter((it) => it !== listener);
                 try {
                     listener.handler.call(at, event);
                 } catch (error) {

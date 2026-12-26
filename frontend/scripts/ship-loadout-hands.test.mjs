@@ -533,6 +533,34 @@ test('the default loadout comes later when it got lost after an own deletion', a
     assert.equal(it.asksToLeave(), false);
 });
 
+test('the default loadout that got lost again comes the next time the tool answers', async () => {
+    let answersAgain = 0;
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: 20, lost: method === 'GET' && answersAgain < 2 }),
+    });
+    it.page.document.addEventListener('krt:reachable', () => (answersAgain += 1));
+    await it.menu('delete');
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.page.clock.pass(PROBE_MS);
+    assert.equal(answersAgain, 1);
+    assert.equal(it.shown(), 'l1');
+    await it.page.clock.pass(PROBE_MS);
+    assert.equal(answersAgain, 2);
+    assert.equal(it.shown(), '');
+    assert.equal(it.asksToLeave(), false);
+});
+
+test('a default loadout the server fails to load is told, and the deleted one stays', async () => {
+    const it = openLoadoutPage({
+        net: ({ method }) => ({ delay: 20, fails: method === 'GET' }),
+    });
+    await it.menu('delete');
+    await it.page.click(it.submit('loadout-delete-form'));
+    await it.page.clock.pass(2 * PROBE_MS);
+    assert.equal(it.shown(), 'l1');
+    assert.deepEqual(it.errors(), ['load-error']);
+});
+
 test('an own deletion says nothing of an edit made before its confirmation', async () => {
     const it = openLoadoutPage({
         net: ({ method }) => ({ delay: { POST: 600, DELETE: 1400 }[method] || 20 }),
@@ -1162,6 +1190,7 @@ const GONE_WHEN_DONE = [
     '[data-trigger="loadout-draft-drop"]',
     '[data-trigger="loadout-activate"]',
     '[data-trigger="loadout-share-end"]',
+    '[data-trigger="loadout-share-copy"]',
     'a[data-loadout-tab]',
 ];
 
@@ -1472,10 +1501,10 @@ async function randomRun(seed, lossRate) {
         () => name('label'),
         () => (random(2) === 0 ? name('copy') : undefined),
         async () => {
+            const id = it.shown();
             if (!(await page.click(it.moveOpen(['nose', 'wing'][random(2)])))) return;
             await page.choose(it.find('#loadout-move-target'), ['nose', 'wing'][random(2)]);
             await page.clock.pass(random(300));
-            const id = it.shown();
             const before = it.requests.length;
             await press(it.submit('loadout-move-form'));
             it.requests.slice(before).forEach((request) => {
