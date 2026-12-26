@@ -22,8 +22,10 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,7 +47,8 @@ record P4kPlacedBlueprint(
 
   /**
    * Lists the items the stored blueprints of each produced item are linked to (REQ-P4K-054): those
-   * the listed blueprints stand for, and those no listed one stands for that the run keeps.
+   * the listed blueprints stand for, and those the run keeps whose stored item GUID stays: no
+   * listed blueprint stands for them, or its item cannot be read.
    *
    * @param listed the listed blueprints
    * @param kept the stored blueprints the run does not drop
@@ -55,9 +58,11 @@ record P4kPlacedBlueprint(
   static Map<UUID, Set<GameItem>> linkedItems(
       @NotNull List<P4kPlacedBlueprint> listed, @NotNull Set<Blueprint> kept) {
     Map<UUID, Set<GameItem>> linked = new HashMap<>();
-    Set<Blueprint> placed = new HashSet<>();
+    Set<Blueprint> placed = Collections.newSetFromMap(new IdentityHashMap<>());
     for (P4kPlacedBlueprint blueprint : listed) {
-      placed.addAll(blueprint.place().rows());
+      if (!blueprint.blueprint().producedItemGuid().keepsStored()) {
+        placed.addAll(blueprint.place().rows());
+      }
       add(linked, blueprint.produced(), blueprint.place(), kept);
     }
     for (Blueprint row : kept) {
