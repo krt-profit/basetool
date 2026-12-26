@@ -10,10 +10,10 @@ tests:
       - series: 'basetool_loadout_status_recheck_oldest_age_seconds{job="basetool-backend", instance="backend:11261"}'
         values: "0+60x50"
     alert_rule_test:
-      - eval_time: 30m
+      - eval_time: 35m
         alertname: LoadoutStatusRecheckWaiting
         exp_alerts: []
-      - eval_time: 40m
+      - eval_time: 36m
         alertname: LoadoutStatusRecheckWaiting
         exp_alerts:
           - exp_labels:
