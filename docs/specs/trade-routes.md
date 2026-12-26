@@ -1719,7 +1719,9 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] The layout switches at 1025 px and the collapsed summary names the request.
+- [x] The layout switches at 1025 px and the collapsed summary names the request.
+
+**Enforced by:** `TradeRoutesE2eTest`
 
 #### REQ-TRADE-073 — The request box groups every parameter of the request
 
@@ -1824,7 +1826,9 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
 
 **Acceptance**
 
-- [ ] A 10-stop route renders on a 360 px phone without sideways scrolling.
+- [x] A 10-stop route renders on a 360 px phone without sideways scrolling.
+
+**Enforced by:** `TradeRoutesE2eTest`
 
 #### REQ-TRADE-077 — Markers share one label shape with a tint per meaning
 
@@ -1856,8 +1860,10 @@ illegal commodity and an expired price in the danger tint; "neu", "geändert", "
 
 **Acceptance**
 
-- [ ] The index shows from 6 stops on phones only; a tap brings the tile below the bar.
+- [x] The index shows from 6 stops on phones only; a tap brings the tile below the bar.
 - [x] Each chip's accessible name carries its state and signal.
+
+**Enforced by:** `:frontend:testRouteResultJs`, `TradeRoutesE2eTest`
 
 #### REQ-TRADE-079 — Stop sequences as text shorten by one rule
 
@@ -2777,7 +2783,9 @@ go to one column.
 
 **Acceptance**
 
-- [ ] Each page of this section renders on a 360 px phone without sideways scrolling.
+- [x] Each page of this section renders on a 360 px phone without sideways scrolling.
+
+**Enforced by:** `TradeRoutesE2eTest`
 
 ### Stop ratings
 
@@ -3115,8 +3123,10 @@ report dialog's steps wrap.
 
 **Acceptance**
 
-- [ ] The stop ratings page, the place page and the report dialog render on a 360 px phone without
+- [x] The stop ratings page, the place page and the report dialog render on a 360 px phone without
   sideways scrolling.
+
+**Enforced by:** `TradeRoutesE2eTest`
 
 ### Flights
 
