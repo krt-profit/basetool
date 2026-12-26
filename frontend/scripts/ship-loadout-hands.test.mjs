@@ -34,6 +34,10 @@ const slow = (method, end, delay = 1000) => {
     });
 };
 
+/** Names an element for a message; the page itself is too large to print. */
+const named = (element) =>
+    element ? `${element.localName} ${element.id || element.dataset.trigger || ''}` : 'nothing';
+
 /** Checks what holds on the page at any time. */
 function sound({ page, dialogs }) {
     assert.deepEqual(page.failures, []);
@@ -337,6 +341,44 @@ for (const [name, select, choice] of [
         assert.equal(it.find(select).value, before);
         assert.equal(it.asksToLeave(), false);
     });
+}
+
+for (const [name, select, choice] of [
+    ['paint', '#loadout-paint-select', 'red'],
+    ['comparison', '#loadout-basis', 'own-1'],
+    ['origin', '#loadout-acquisition-nose', 'LOOTED'],
+]) {
+    for (const isPhone of [false, true]) {
+        test(`a choice of the ${name} keeps the focus${isPhone ? ' on a phone' : ''}`, async () => {
+            const it = openLoadoutPage({ isPhone });
+            await it.page.click(it.action('values-toggle'));
+            await it.page.choose(it.find(select), choice);
+            await it.idle();
+            assert.equal(it.find(select).value, choice);
+            assert.ok(
+                it.page.active === it.find(select),
+                `the focus is on ${named(it.page.active)}`,
+            );
+        });
+    }
+}
+
+for (const action of ['values-toggle', 'value-report-open']) {
+    for (const isPhone of [false, true]) {
+        test(`an answer keeps the focus on ${action}${isPhone ? ' on a phone' : ''}`, async () => {
+            const it = openLoadoutPage({ isPhone, net: slow('POST', '/draft') });
+            await it.page.click(it.action('values-toggle'));
+            await it.type(it.quality('nose'), '700');
+            const pressed = it.action(action);
+            await it.page.tabTo(pressed);
+            await it.idle();
+            assert.equal(pressed.isConnected, false);
+            assert.ok(
+                it.page.active === it.action(action),
+                `the focus is on ${named(it.page.active)}`,
+            );
+        });
+    }
 }
 
 test('a save whose answer got lost is not reported as a change made elsewhere', async () => {

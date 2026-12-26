@@ -816,8 +816,8 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
   answers come or whether they come at all. An answer is shown only while its loadout is on view; a
   quality without an answer stays in its field.
 - **An answer never takes the page from under the member's hands.** It waits for a press inside the
-  editor, keeps the text, the caret and the focus of the field being typed in, and a choice whose write
-  got no answer goes back to what is stored. Text whose slot or field is gone after an answer is shown
+  editor, keeps the text and the caret of the field being typed in and the focus on the control in use, and
+  a choice whose write got no answer goes back to what is stored. Text whose slot or field is gone after an answer is shown
   in a message, so it can be copied.
 - Leaving asks as long as a write is under way, also after its form was sent.
 - **On a conflict** nothing is saved and the member's changes stay. The notice names what changed

@@ -111,7 +111,7 @@ function holdIn(container, loadoutId) {
  * @returns {boolean} whether one of them has the focus
  */
 function takeAgain({ element, place, selection }) {
-    const same = element.isConnected || !place ? element : twinOf(element, place);
+    const same = element.isConnected ? element : twinOf(element, place);
     if (same instanceof HTMLElement && focuses(same)) {
         if (selection && isText(same)) same.setSelectionRange(...selection);
         return true;
