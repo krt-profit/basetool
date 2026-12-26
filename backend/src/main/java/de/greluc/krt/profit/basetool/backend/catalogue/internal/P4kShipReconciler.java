@@ -185,7 +185,8 @@ public class P4kShipReconciler {
           ship,
           ship.className(),
           ship.nameEn(),
-          seeding == P4kSeeding.CREATE,
+          seeding == P4kSeeding.CREATE
+              || !P4kSeeding.isTold(P4kShipPlayability.class, ship.playability()),
           context,
           rows,
           (row, _) -> enrich(row, ship, context),

@@ -27,25 +27,20 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -98,6 +93,9 @@ public class P4kItemReconciler {
   /** Closes the item cases a run no longer finds and reopens those it finds again. */
   private final P4kRunResolvedCases resolvedCases;
 
+  /** Finds the items a shop sells or a blueprint produces. */
+  private final P4kObtainableItems obtainableItems;
+
   /** Hides the seeded items no rule would create and no member references (REQ-P4K-056). */
   private final P4kSeededItemRetirement seededRetirement;
 
@@ -111,6 +109,7 @@ public class P4kItemReconciler {
    * @param manufacturerReconciler creates the manufacturer a seeded item references
    * @param itemClassResolver resolves and counts the catalogue's class values
    * @param resolvedCases settles the item cases of a run
+   * @param obtainableItems finds the items a shop sells or a blueprint produces
    * @param seededRetirement hides the unreferenced seeded items no rule would create
    * @param meterRegistry the registry the counter lives in
    */
@@ -119,12 +118,14 @@ public class P4kItemReconciler {
       @NotNull P4kManufacturerReconciler manufacturerReconciler,
       @NotNull ItemClassResolver itemClassResolver,
       @NotNull P4kRunResolvedCases resolvedCases,
+      @NotNull P4kObtainableItems obtainableItems,
       @NotNull P4kSeededItemRetirement seededRetirement,
       @NotNull MeterRegistry meterRegistry) {
     this.gameItemRepository = gameItemRepository;
     this.manufacturerReconciler = manufacturerReconciler;
     this.itemClassResolver = itemClassResolver;
     this.resolvedCases = resolvedCases;
+    this.obtainableItems = obtainableItems;
     this.seededRetirement = seededRetirement;
     this.unknownGrades = meterRegistry.counter(CatalogueMetricNames.CATALOGUE_ITEM_GRADE_UNKNOWN);
   }
@@ -161,7 +162,7 @@ public class P4kItemReconciler {
             rows::byName,
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
             P4kItemCoverage.of(items, stored, p4kUuid, className));
-    Set<UUID> obtainable = obtainable(catalogue);
+    Set<UUID> obtainable = obtainableItems.of(catalogue);
     seededRetirement.retire(stored, items, obtainable, context);
     matcher.forEachMovesFirst(
         items,
@@ -177,7 +178,8 @@ public class P4kItemReconciler {
 
   /**
    * Matches one item under the seeding rule its playability and obtainability give it; an unknown
-   * playability is reported.
+   * playability is reported. A seeded item whose playability nobody can tell is matched like one
+   * the rule would create.
    *
    * @param item the record
    * @param obtainable the items a shop sells or a blueprint produces
@@ -203,36 +205,12 @@ public class P4kItemReconciler {
         item,
         item.className(),
         item.nameEn(),
-        seeding == P4kSeeding.CREATE,
+        seeding == P4kSeeding.CREATE
+            || !P4kSeeding.isTold(P4kItemPlayability.class, item.playability()),
         context,
         rows,
         (row, _) -> enrich(row, item, values(item, context), context),
         guid -> unmatched(item, guid, seeding, context));
-  }
-
-  /**
-   * Collects the items a player can obtain by the catalogue's own facts: those a shop sells and
-   * those a blueprint produces.
-   *
-   * @param catalogue the catalogue
-   * @return their GUIDs
-   */
-  @NotNull
-  private static Set<UUID> obtainable(@NotNull P4kCatalogue catalogue) {
-    Stream<String> sold =
-        catalogue.shops().stream()
-            .map(shop -> shop.itemGuids().value())
-            .filter(Objects::nonNull)
-            .flatMap(List::stream)
-            .map(P4kSourced::value);
-    Stream<String> produced =
-        catalogue.blueprints().stream()
-            .map(P4kBlueprintDto::producedItemGuid)
-            .map(P4kSourced::value);
-    return Stream.concat(sold, produced)
-        .map(P4kGuids::parse)
-        .filter(Objects::nonNull)
-        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
