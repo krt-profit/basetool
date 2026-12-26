@@ -368,8 +368,11 @@ test('a button its page disables for the save gets the focus back too', async ()
     assert.ok(!save.disabled);
 });
 
-for (const isDisabledAgain of [false, true]) {
-    const how = isDisabledAgain ? ', also when the save disables it again' : '';
+for (const [how, disabledForSave] of [
+    ['', null],
+    [', also when the save disables it again', 'opener'],
+    [', also when the page disables another one for the save', 'inside'],
+]) {
     test(`a stale save leaves a control alone that was disabled before it${how}`, async () => {
         const it = openPage(STALE);
         const old = it.byId('opener');
@@ -377,7 +380,7 @@ for (const isDisabledAgain of [false, true]) {
         old.disabled = true;
         await new Promise((resolve) => setImmediate(resolve));
         assert.ok(it.has(old), 'it has the focus until the browser renders the page');
-        if (isDisabledAgain) old.disabled = true;
+        if (disabledForSave) it.byId(disabledForSave).disabled = true;
         it.page.window.krtFetch.write({ method: 'POST', url: '/save' });
         await it.page.clock.pass(100);
         assert.equal(it.questions().length, 1);

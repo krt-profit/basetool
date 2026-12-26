@@ -35,8 +35,7 @@ disabling.observe(document, {
  * @returns {boolean} true when it was disabled just now
  */
 export function wasJustDisabled(control) {
-    const isNew = disabling
+    return disabling
         .takeRecords()
         .some(({ target, oldValue }) => target === control && oldValue === null);
-    return isNew && control.disabled;
 }
