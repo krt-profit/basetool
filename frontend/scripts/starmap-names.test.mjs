@@ -589,6 +589,14 @@ function drawSigned(view, size, signs, names) {
     assert.deepEqual(moved.labels, opened.labels, 'a name beyond its own signs stays as it is');
 }
 
+{
+    const { size } = SIZES.find(({ window }) => window === '1280x800');
+    const signs = ['stock-own', 'warning'];
+    const markup = String(sceneMarkup(drawSigned(new GlobeView(), size, signs)));
+    const lastSign = markup.lastIndexOf('href="#krt-map-warning"');
+    assert.ok(lastSign > 0 && markup.indexOf('class="map-label') > lastSign, 'names cover signs');
+}
+
 /** Checks that a name without a line starts right beyond the ring or the signs of its object. */
 function assertNamesStartBeside({ nodes, labels, state, overlay }, signSize, at) {
     for (const label of labels.filter(({ leader }) => leader === null)) {

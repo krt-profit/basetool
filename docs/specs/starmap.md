@@ -135,8 +135,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - The signs of a layer stand at a corner of their marker, the upper right one first, or beside it,
   where they cover no other marker, sign or button. A name keeps clear of them and starts beyond its
-  own. In *Schema* they stand between marker and name. Only where nothing is free do they take the
-  spot that covers least.
+  own; where a moving name passes over them, the name lies on top. In *Schema* they stand between marker
+  and name. Only where nothing is free do they take the spot that covers least.
 
 **Acceptance**
 
