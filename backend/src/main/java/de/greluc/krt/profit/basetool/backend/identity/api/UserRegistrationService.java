@@ -177,9 +177,7 @@ public class UserRegistrationService {
     User user = Entities.require(userRepository.findById(userId), "User not found");
     OptimisticLock.checkOptionalClient(user.getVersion(), version, User.class, userId);
     if (user.getApprovalStatus() != ApprovalStatus.REJECTED) {
-      throw new BusinessConflictException(
-          "Only a rejected registration can be reopened; current status is "
-              + user.getApprovalStatus());
+      throw new BusinessConflictException("error.registration.not_rejected");
     }
     user.setApprovalStatus(ApprovalStatus.PENDING);
     user.setApprovedAt(null);
@@ -262,9 +260,7 @@ public class UserRegistrationService {
     User user = Entities.require(userRepository.findById(userId), "User not found");
     OptimisticLock.checkOptionalClient(user.getVersion(), version, User.class, userId);
     if (user.getApprovalStatus() != ApprovalStatus.PENDING) {
-      throw new BusinessConflictException(
-          "Only a pending registration can be decided; current status is "
-              + user.getApprovalStatus());
+      throw new BusinessConflictException("error.registration.already_decided");
     }
     user.setApprovalStatus(newStatus);
     user.setApprovedAt(Instant.now());
@@ -308,21 +304,18 @@ public class UserRegistrationService {
         Entities.require(userRepository.findById(pendingId), "Pending registration not found");
     OptimisticLock.checkOptionalClient(pending.getVersion(), version, User.class, pendingId);
     if (pending.getApprovalStatus() != ApprovalStatus.PENDING) {
-      throw new BusinessConflictException(
-          "Only a pending registration can be linked; current status is "
-              + pending.getApprovalStatus());
+      throw new BusinessConflictException("error.account_merge.registration_not_pending");
     }
     if (targetUserId.equals(pendingId)) {
-      throw new BusinessConflictException("A registration cannot be linked to itself");
+      throw new BusinessConflictException("error.account_merge.same_account");
     }
     User target =
         Entities.require(userRepository.findById(targetUserId), "Target account not found");
     if (target.getApprovalStatus() != ApprovalStatus.ACTIVE) {
-      throw new BusinessConflictException("The target account must be an active account");
+      throw new BusinessConflictException("error.account_merge.target_inactive");
     }
     if (target.getDiscordUserId() != null && !target.getDiscordUserId().isBlank()) {
-      throw new BusinessConflictException(
-          "The target account is already linked to a Discord account");
+      throw new BusinessConflictException("error.account_merge.target_has_discord");
     }
 
     KeycloakService.DiscordLink link = resolveDiscordLink(pending);
@@ -354,9 +347,8 @@ public class UserRegistrationService {
     return keycloakService
         .readDiscordLink(pending.getId())
         .or(() -> localDiscordLink(pending))
-        .orElseThrow(() ->
-            new BusinessConflictException(
-                "The pending registration has no Discord identity to link"));
+        .orElseThrow(
+            () -> new BusinessConflictException("error.account_merge.no_discord_identity"));
   }
 
   /**

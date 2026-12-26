@@ -31,9 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The exchange's part of the account merge: installations, ship links, refinery-order keys and the
- * writes kept under an idempotency key follow the member, the revocation, change feed, journal and
- * bulk-undo rows stay with the act. Of two live refinery-order keys alike, the one whose order
- * still exists is kept; a retired key always moves.
+ * writes kept under an idempotency key follow the member, the revocation, change feed, journal,
+ * bulk-undo and fingerprint rows stay with the act. Of two live refinery-order keys alike, the one
+ * whose order still exists is kept; a retired key always moves.
  */
 @Component
 public class ExchangeUserReassignment extends OwnedRowsReassignment {
@@ -67,7 +67,8 @@ public class ExchangeUserReassignment extends OwnedRowsReassignment {
             "exchange_journal.user_id",
             "exchange_bulk_undo_run.requested_by",
             "exchange_bulk_undo_skip.user_id",
-            "exchange_name_withholding.user_id"));
+            "exchange_name_withholding.user_id",
+            "exchange_job_order_fingerprint.announced_member_ids"));
     this.keys = keys;
   }
 

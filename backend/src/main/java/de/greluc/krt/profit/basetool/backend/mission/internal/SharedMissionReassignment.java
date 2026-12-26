@@ -47,6 +47,7 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
 
   private final SharedMissionParticipationRepository participations;
   private final SharedMissionAttendanceRepository attendances;
+  private final SharedOperationChoiceRepository choices;
 
   @Override
   public int position() {
@@ -68,7 +69,8 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
 
   /**
    * Moves the finance entries and the crew places of the shared missions, makes one attendance of
-   * two, and fills the planned job and the comment the kept participation has not.
+   * two, fills the planned job and the comment the kept participation has not, and lets the kept
+   * account's payout choice count in every operation both take part in.
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -82,6 +84,7 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
             "mission_finance_entry.mission_participant_id",
             participations.moveFinanceEntries(source, target)));
     moved.add(moveCrewPlaces(source, target));
+    moved.add(settleChoices(source, target));
     moved.addAll(uniteAttendances(source, target));
     moved.add(carryPlannedJobs(source, target));
     moved.add(carryComments(source, target));
@@ -93,6 +96,13 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
     participations.dropJobsOfRemainingCrewPlaces(source, target);
     int dropped = participations.dropRemainingCrewPlaces(source, target);
     return new Moved("mission_crew.mission_participant_id", moved, dropped);
+  }
+
+  /** Runs before the attendances are united, which can copy a choice of the emptied account. */
+  private @NotNull Moved settleChoices(@NotNull UUID source, @NotNull UUID target) {
+    int givingWay = choices.countChoicesGivingWay(source, target);
+    choices.withdrawDonations(source, target);
+    return new Moved("mission_participant.payout_preference", 0, givingWay);
   }
 
   /**
