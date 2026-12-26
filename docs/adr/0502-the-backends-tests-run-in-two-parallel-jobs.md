@@ -35,15 +35,17 @@ A third test JVM does not fit into the runner's 16 GB (ADR-0499).
 ## Consequences
 
 - The slowest job gets shorter by about the time the other part's tests take. The next step, a third
-  part, is the property's value and one more leg of the matrix; `check_ci_build_jobs.py` fails while the
-  two do not match.
+  part, changes `ci.yml` in four places: the property's value, one more leg of the matrix, and the task
+  lists of the last leg and of the coverage job with its results check. `check_ci_build_jobs.py` derives
+  the exact shape from the property and fails until all of them match.
 - A pull request holds three runners for the build instead of two. The backend is compiled in both of its jobs
   and its production code again for the coverage report, and an application context that classes of both
   parts use starts in both (REQ-OPS-041).
 - The hash knows nothing of a class's duration. One slow class makes its part slower, which is a reason
   to speed that class up.
-- A push to `main` without a merge group's cache runs both parts one after the other in one job, as
-  long as the unsplit suite took.
+- A push to `main` without a merge group's cache runs both parts and everything else in one job, longer
+  than the unsplit backend job took. A run cut off there writes no Gradle caches, so only this job may
+  take 60 minutes. No pull request waits for it.
 
 ## Alternatives considered
 
@@ -55,4 +57,5 @@ A third test JVM does not fit into the runner's 16 GB (ADR-0499).
   would run nowhere.
 - **Handing over the parts' build-cache entries instead of files.** A part that came from the cache
   itself is not among the entries a job added, and the following job would run its tests again.
-- **A higher job limit.** It hides the growth, and the merge queue waits for the longest job.
+- **A higher limit for the jobs a pull request waits for.** It hides the growth, and the merge queue waits
+  for the longest job.

@@ -4824,13 +4824,14 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   `:backend:test` by `testPart1` to `testPart<n>`, and `TestShardFilter` keeps a class when the hash of
   its top-level class name selects the part (REQ-OPS-066). The following job compares the results of all
   parts with `testInventory`, a dry run of the unsplit suite, and checks the module's coverage floors
-  against the execution data of all parts. Without the property `:backend:test` runs the whole suite.
+  against the execution data of all parts. That data is kept for one day; after that only a full re-run
+  of the workflow helps. Without the property `:backend:test` runs the whole suite.
 - **`Build, Test & Lint` judges them.** It runs whatever the result of the jobs it needs and fails
   unless the build jobs of its event succeeded, because GitHub counts a skipped required job as
   passed.
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
   successful merge-group run of the same commit uploaded and runs the full `./gradlew build`. Without
-  such a run it builds everything itself.
+  such a run it builds everything itself, for which this job alone may take 60 minutes.
 - **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
@@ -4846,8 +4847,9 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 **Acceptance**
 
 - [x] Dry runs of the jobs together list every task a dry run of `./gradlew build` lists.
-- [x] `check_ci_build_jobs.py` fails when a part runs in no job or in two, when a job leaves out a task no
-  other job names, and when the judging job does not require a build job.
+- [x] `check_ci_build_jobs.py` fails when a job runs other tasks than this split gives it, when a build job
+  or one of its steps can be skipped or may fail, and when the required check does not compare the
+  result of every build job.
 - [x] `check_test_parts.py` fails when a test class ran in no part or in two, and when a part left no
   results or no execution data.
 - [ ] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test

@@ -130,13 +130,13 @@ jobs:
           artifact-suffix: remainder
           repository-checks: 'true'
           hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
+
   coverage:
     name: Check backend test parts and coverage
     needs: backend
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
 
     steps:
       - name: Checkout
@@ -153,13 +153,18 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: backend-test-data-*
-          path: backend/build
+          path: ${{ runner.temp }}/backend-test-data
           merge-multiple: true
 
       - name: Check that the parts ran every test class once
         run: >-
-          python3 .github/scripts/check_test_parts.py backend/build
+          python3 .github/scripts/check_test_parts.py "$RUNNER_TEMP/backend-test-data"
           testInventory testPart1 testPart2
+
+      - name: Put the execution data where the coverage tasks read it
+        run: |
+          mkdir -p backend/build
+          cp -r "$RUNNER_TEMP/backend-test-data/jacoco" backend/build/
 
       - name: Check the coverage of all parts
         uses: ./.github/actions/gradle-checks
@@ -175,7 +180,7 @@ jobs:
     needs: supersede
     if: ${{ !cancelled() && github.event_name == 'push' && needs.supersede.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
@@ -218,13 +223,13 @@ jobs:
           COVERAGE: ${{ needs.coverage.result }}
         run: |
           if [ "$EVENT_NAME" = push ]; then
-            required="$MAIN"
+            required=success
+            ended="$MAIN"
           else
-            required="$BACKEND $REMAINDER $COVERAGE"
+            required='success success success'
+            ended="$BACKEND $REMAINDER $COVERAGE"
           fi
-          for result in $required; do
-            if [ "$result" != success ]; then
-              echo "::error::the build jobs of this run ended with '${required}'"
-              exit 1
-            fi
-          done
+          if [ "$ended" != "$required" ]; then
+            echo "::error::the build jobs of this run ended with '${ended}'"
+            exit 1
+          fi
