@@ -881,7 +881,8 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
 - **A write evicts before it announces.** The ship-type and manufacturer toggles and the concept-ship
   override do both through `CatalogueChange`, inside their transaction. `@CacheEvict` evicts only after
   the transaction, when the announcement is out, so a method that carries it must not announce the
-  catalogue (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`).
+  catalogue; the `catalogue-admin` room evicts nothing, so its announcers may carry it
+  (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a

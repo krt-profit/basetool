@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.architecture.fixture;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueLiveSync;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
@@ -54,6 +55,45 @@ public final class CacheGuardFixtures {
     public String put() {
       return "value";
     }
+
+    /**
+     * A synchronized read inside a composed annotation.
+     *
+     * @return a value
+     */
+    @Caching(
+        cacheable =
+            @Cacheable(
+                cacheNames = CacheConfig.CITIES_CACHE,
+                key = "'planted-composed-sync'",
+                sync = true))
+    public String readSynchronizedComposed() {
+      return "value";
+    }
+
+    /**
+     * A write that stores its result by a composed annotation.
+     *
+     * @return a value
+     */
+    @Caching(put = @CachePut(cacheNames = CacheConfig.CITIES_CACHE, key = "'planted-composed'"))
+    public String putComposed() {
+      return "value";
+    }
+  }
+
+  /** Stores the result of each of its methods past the eviction guard. */
+  @CachePut(cacheNames = CacheConfig.CITIES_CACHE, key = "'planted-type'")
+  public static class PlantedPuttingType {
+
+    /**
+     * A write without an annotation of its own.
+     *
+     * @return a value
+     */
+    public String write() {
+      return "value";
+    }
   }
 
   /** Announces the catalogue from methods whose annotation evicts only after the commit. */
@@ -79,6 +119,26 @@ public final class CacheGuardFixtures {
     /** Evicts by a composed annotation. */
     @Caching(evict = @CacheEvict(cacheNames = CacheConfig.CITIES_CACHE, allEntries = true))
     public void evictSeveral() {
+      catalogueLiveSync.announceAfterCommit();
+    }
+
+    /** Announces through a method reference. */
+    @CacheEvict(cacheNames = CacheConfig.CITIES_CACHE, allEntries = true)
+    public void announceByReference() {
+      Runnable announcement = catalogueLiveSync::announceAfterCommit;
+      announcement.run();
+    }
+  }
+
+  /** Evicts on each of its methods and announces the catalogue from one. */
+  @RequiredArgsConstructor
+  @CacheEvict(cacheNames = CacheConfig.CITIES_CACHE, allEntries = true)
+  public static class PlantedEvictingType {
+
+    private final CatalogueLiveSync catalogueLiveSync;
+
+    /** Announces without an annotation of its own. */
+    public void announce() {
       catalogueLiveSync.announceAfterCommit();
     }
   }

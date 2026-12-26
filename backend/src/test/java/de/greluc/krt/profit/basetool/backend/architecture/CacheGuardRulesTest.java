@@ -28,22 +28,27 @@ import de.greluc.krt.profit.basetool.backend.architecture.fixture.CacheGuardFixt
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
+import java.util.Collection;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
+import org.springframework.cache.annotation.AnnotationCacheOperationSource;
+import org.springframework.cache.interceptor.CacheEvictOperation;
+import org.springframework.cache.interceptor.CacheOperation;
+import org.springframework.cache.interceptor.CacheOperationSource;
+import org.springframework.cache.interceptor.CachePutOperation;
+import org.springframework.cache.interceptor.CacheableOperation;
 
 /**
  * Cache annotations stay inside the eviction guard, and nobody is told about a catalogue change
  * whose cache is still full (REQ-DATA-011).
  *
- * <p>Both rules are proven able to fail on {@link CacheGuardFixtures}.
+ * <p>Both rules are proven able to fail on {@link CacheGuardFixtures}. An announcement is found in
+ * the annotated method itself, not in a private method it calls.
  */
 class CacheGuardRulesTest {
 
@@ -51,6 +56,9 @@ class CacheGuardRulesTest {
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importClasses(CacheGuardFixtures.class.getDeclaredClasses());
+
+  private static final CacheOperationSource CACHE_ANNOTATIONS =
+      new AnnotationCacheOperationSource(false);
 
   /** The types whose every method announces the catalogue room. */
   private static final Set<Class<?>> ANNOUNCERS =
@@ -84,14 +92,23 @@ class CacheGuardRulesTest {
   @DisplayName("proof: planted unguarded stores are reported")
   void plantedUnguardedStoresAreReported() {
     assertThat(methods(FIXTURES, CacheGuardRulesTest::storesPastTheGuard))
-        .containsExactly("PlantedUnguardedStores#put", "PlantedUnguardedStores#readSynchronized");
+        .containsExactly(
+            "PlantedPuttingType#write",
+            "PlantedUnguardedStores#put",
+            "PlantedUnguardedStores#putComposed",
+            "PlantedUnguardedStores#readSynchronized",
+            "PlantedUnguardedStores#readSynchronizedComposed");
   }
 
   @Test
   @DisplayName("proof: planted early announcements are reported")
   void plantedEarlyAnnouncementsAreReported() {
     assertThat(methods(FIXTURES, m -> evicts(m) && announcesTheCatalogue(m)))
-        .containsExactly("PlantedEarlyAnnouncer#evictOne", "PlantedEarlyAnnouncer#evictSeveral");
+        .containsExactly(
+            "PlantedEarlyAnnouncer#announceByReference",
+            "PlantedEarlyAnnouncer#evictOne",
+            "PlantedEarlyAnnouncer#evictSeveral",
+            "PlantedEvictingType#announce");
   }
 
   private static Set<String> methods(JavaClasses classes, Predicate<JavaMethod> selection) {
@@ -103,17 +120,30 @@ class CacheGuardRulesTest {
   }
 
   private static boolean storesPastTheGuard(JavaMethod method) {
-    return method.isMetaAnnotatedWith(CachePut.class)
-        || method.tryGetAnnotationOfType(Cacheable.class).map(Cacheable::sync).orElse(false);
+    return cacheOperations(method)
+        .anyMatch(operation ->
+            operation instanceof CachePutOperation
+                || (operation instanceof CacheableOperation cacheable && cacheable.isSync()));
   }
 
   private static boolean evicts(JavaMethod method) {
-    return method.isMetaAnnotatedWith(CacheEvict.class)
-        || method.isMetaAnnotatedWith(Caching.class);
+    return cacheOperations(method).anyMatch(CacheEvictOperation.class::isInstance);
+  }
+
+  /**
+   * Reads a method's cache annotations as Spring does: those of its type and composed ones too.
+   *
+   * @param method the method
+   * @return its cache operations
+   */
+  private static Stream<CacheOperation> cacheOperations(JavaMethod method) {
+    Collection<CacheOperation> operations =
+        CACHE_ANNOTATIONS.getCacheOperations(method.reflect(), method.getOwner().reflect());
+    return operations == null ? Stream.empty() : operations.stream();
   }
 
   private static boolean announcesTheCatalogue(JavaMethod method) {
-    return method.getMethodCallsFromSelf().stream()
-        .anyMatch(call -> ANNOUNCERS.stream().anyMatch(call.getTargetOwner()::isEquivalentTo));
+    return method.getAccessesFromSelf().stream()
+        .anyMatch(access -> ANNOUNCERS.stream().anyMatch(access.getTargetOwner()::isEquivalentTo));
   }
 }
