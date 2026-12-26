@@ -38,6 +38,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -284,10 +285,14 @@ class ShipLoadoutsE2eTest {
         assertThat(page.getByTestId("loadout-part-search")).isFocused();
         page.getByTestId("loadout-part-search").fill("no such part");
         assertThat(page.getByTestId("loadout-part-no-match")).isVisible();
-        page.getByTestId("loadout-part-search").fill("repeater");
+        page.getByTestId("loadout-part-search").fill(name.toUpperCase(Locale.ROOT));
+        assertThat(page.getByTestId("loadout-part-no-match")).isHidden();
         assertNoSidewaysScroll(page);
         E2eSupport.capture(page, "ship-loadouts-parts-" + width);
-        press(page, page.getByTestId("loadout-part-pick").first());
+        press(
+            page,
+            page.getByTestId("loadout-part-pick")
+                .filter(new Locator.FilterOptions().setHasText(name + " Repeater")));
         assertThat(page.getByTestId("loadout-parts")).isHidden();
         assertThat(slot(page, 0)).containsText(name + " Repeater");
 
