@@ -110,7 +110,8 @@ export class StopRatings {
      * Finds what all members say about an object.
      *
      * @param {RatingObject} object the object
-     * @returns {RatingAggregate | null} the aggregate, or null without a counting report
+     * @returns {RatingAggregate | null} the aggregate, or null below the minimum of members, which
+     *     holds for no report at all as well (REQ-TRADE-125)
      */
     of(object) {
         return this.byKey.get(objectKey(object)) ?? null;

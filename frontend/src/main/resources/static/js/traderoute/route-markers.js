@@ -22,7 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @typedef {'info' | 'warning' | 'danger' | 'primary' | 'muted' | 'success'} Tint */
+/** @typedef {'info' | 'warning' | 'danger' | 'primary' | 'success'} Tint */
 
 /** @type {Record<string, Tint>} */
 const TINTS = {
@@ -31,7 +31,6 @@ const TINTS = {
     stale: 'warning',
     expired: 'danger',
     violates: 'warning',
-    fewReports: 'muted',
     own: 'info',
     forced: 'primary',
     illegal: 'danger',

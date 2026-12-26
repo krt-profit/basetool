@@ -1360,10 +1360,11 @@ need the plan itself, so they wait until the route is planned anew.
 - A line shows rank, terminal with its marks and place line, the rank value ("≈ mit Weiterflug" or
   "bis hier" with its unit; under "Mit Weiterflug" the line "Weiter ≈ +Gewinn → Ort" or "kein
   lohnender Weiterflug"), Δ Gewinn, Δ Dauer, aUEC/h (Gewinn where the rank value is already aUEC/h),
-  danger and bugs as means ("?" below the minimum count), "Anhängen" and an expand toggle.
+  danger and bugs as means ("?" while too few members reported, REQ-TRADE-125), "Anhängen" and an
+  expand toggle.
 - Marks: erzwungen, verletzt Filter, über Zeitlimit, erreicht Mindestgewinn, "Preis veraltet · n
   Tage" with the age of the oldest stale price, "Preis abgelaufen", "Verfügbarkeit n % · Ware" below
-  75 %, with "wenige Meldungen" below the minimum count. An expired price never enters a route
+  75 %. An expired price never enters a route
   (REQ-TRADE-004), so "Preis abgelaufen" stands at a missing forced terminal whose every price is
   expired.
 - Expanded:
@@ -1820,8 +1821,8 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
 - A stop tile: terminal name; kind · body · system ("zurück zum Start" on a round trip's return);
   "Bewerten", ↑, ↓, remove and the pin toggle; symbols for the fastest allowed loading mode,
   refuelling, armistice and monitoring, struck through where absent; the forced marker; danger and
-  bugs with mean, members and age of the newest report, "wenige Meldungen" below the minimum; the
-  member's own reports ("n eigene Meldungen").
+  bugs with mean, members and age of the newest report, "Noch zu wenige Meldungen" below the minimum
+  count; the member's own reports ("n eigene Meldungen").
 - Cargo lines, sales first: side (Verkauf, Kauf), commodity with its markers, SCU, aUEC/SCU, sum,
   price age, availability with members, and the mark action. In a convoy each line shows the split
   per ship and the stop adds a shopping list per ship ("fliegt mit, lädt nichts" for a ship without
@@ -1844,7 +1845,7 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
 
 Markers are labels with a tinted frame: "≈ geschätzt" and "Nachfrage unbekannt" in the info tint;
 "veraltet", "⚠ <reason>" for a warning commodity and "verletzt Filter" in the warning tint;
-"erzwungen" in the light accent; "wenige Meldungen" muted; "ausverkauft (nur deine Route)" and an
+"erzwungen" in the light accent; "ausverkauft (nur deine Route)" and an
 illegal commodity and an expired price in the danger tint; "neu", "geändert", "gekürzt",
 "eingefügt", "angehängt", "Start" and "Ziel" as edit markers.
 
@@ -3105,13 +3106,16 @@ spec).
 - **Place page:** eyebrow back to "Stoppbewertungen", the place as title, a facts bar (kind,
   body · system, armistice, monitored). A card "Gefahr am Ort": the aggregate, "Gefahr melden", the
   member's last report and the distribution as bars. A card per commodity terminal: its bug
-  aggregate, "Bugs melden", the distribution, and per commodity and side the reliability with
-  "wenige Meldungen", the stacked bar, members, age and "Melden"; "Verfügbarkeit melden". Every
-  commodity and side the terminal trades has its line. The lines that carry a report, the member's
-  own included, stand in the card; the others stand in a closed fold "Alle Waren (n)", n being all
-  lines of the terminal. A terminal without a report says so above the fold. "Verfügbarkeit melden"
+  aggregate, "Bugs melden", the distribution, and per commodity and side the reliability, the
+  stacked bar, members, age and "Melden"; "Verfügbarkeit melden". Every commodity and side the
+  terminal trades has its line. The lines that carry a value or a report of the member stand in the
+  card; the others stand in a closed fold "Alle Waren (n)", n being all lines of the terminal. A
+  terminal without such a line says "Noch zu wenige Meldungen" above the fold. "Verfügbarkeit melden"
   stands outside the fold and offers every commodity and side. Admins get "Zurücksetzen" per object
-  and scale (REQ-TRADE-120).
+  and scale that shows a value (REQ-TRADE-120).
+- **Below the minimum count** (REQ-TRADE-125) every surface shows the one text "Noch zu wenige
+  Meldungen", without a value, a count or a distribution. It is the same without any report, so
+  nobody can read off that somebody reported.
 - **Fold:** an open fold stays open when new data swaps the page in place, and the focus stays at
   its line. A line the member reports moves out of the fold and takes the focus with it.
 - **Meine Meldungen:** the list of REQ-TRADE-119 with "Löschen" per row.
@@ -3119,11 +3123,12 @@ spec).
 
 **Acceptance**
 
-- [x] Sorting by danger puts places without a counting report last.
+- [x] Sorting by danger puts places without a value last.
 - [x] A report from the place page shows at once as "deine Meldung" without a reload.
 - [x] A terminal's card lists every commodity side it trades, each with "Melden".
-- [x] A line without a report stands in the fold, whose count names every line of the terminal; with
-  a report it stands outside, and an open fold and the focus survive the change.
+- [x] A line without a value or an own report stands in the fold, whose count names every line of the
+  terminal; with one it stands outside, and an open fold and the focus survive the change.
+- [x] An object below the minimum count shows "Noch zu wenige Meldungen" and no figure.
 
 **Enforced by:** `:frontend:testRouteRatingsJs`, `:frontend:testRouteListPagesJs`,
 `TradeRoutePageRenderTest`
@@ -3137,11 +3142,14 @@ spec).
   the anonymity hint; CTA "Melden" sends one report per filled scale.
 - The sold-out and no-demand mark (REQ-TRADE-059) offers "Melden: nichts da / weniger", prefilled
   for that commodity and side; only the member's click sends it. The mark itself stays unshared.
+- After every report the page says that it was saved and that the shared value is to be seen once
+  enough members have reported, in the same words whether or not a value shows.
 
 **Acceptance**
 
 - [x] "Stopp bewerten" with two scales filled sends two reports.
 - [x] Setting a mark sends nothing until the member clicks the offer.
+- [x] The confirmation of a report says when the shared value shows.
 
 **Enforced by:** `:frontend:testRouteRatingsJs`, `:frontend:testRoutePlannerJs`
 

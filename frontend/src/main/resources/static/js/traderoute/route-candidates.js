@@ -159,8 +159,7 @@ function trustMarks({ stop, pricesExpired }) {
         ...trades.flatMap(({ availability, commodityName = '' }) => {
             const percent = Math.round(availability?.value ?? 0);
             if (!availability || percent >= DOUBTFUL_AVAILABILITY) return [];
-            const mark = label(routeText('marker.availability', percent, commodityName), 'warning');
-            return availability.conclusive ? [mark] : [mark, marker('fewReports')];
+            return [label(routeText('marker.availability', percent, commodityName), 'warning')];
         }),
     ];
 }
@@ -187,8 +186,10 @@ function candidateLine(candidate, { now }, view, forced) {
     const { terminalId = '', terminalName, locationKind, bodyName, starSystemName } = stop;
     const { value, unit } = rankValue(candidate, key, request.objective ?? 'PROFIT_PER_HOUR');
     const onRoute = taken.has(terminalId);
-    const rating = (/** @type {'danger' | 'bugs'} */ scale) =>
-        `${routeText(`rating.${scale}`)} ${stop[scale]?.conclusive ? decimal(stop[scale]?.value ?? 0, 1) : '?'}`;
+    const rating = (/** @type {'danger' | 'bugs'} */ scale) => {
+        const mean = stop[scale]?.value;
+        return `${routeText(`rating.${scale}`)} ${mean === undefined ? '?' : decimal(mean, 1)}`;
+    };
     const gains = [
         typeof now?.profit === 'number' &&
             signed((figures.profit ?? 0) - now.profit, (by) => money(by)),

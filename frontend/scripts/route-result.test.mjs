@@ -92,7 +92,6 @@ test('each marker is a label with the tint of its meaning', () => {
         warning: ['stale', 'violates', 'reduced'],
         danger: ['expired', 'illegal', 'soldOut', 'noDemand'],
         primary: ['forced', 'edited', 'start', 'end'],
-        muted: ['fewReports'],
         success: ['new'],
     };
     for (const [tint, meanings] of Object.entries(tints)) {
@@ -116,15 +115,12 @@ test('a plain route has no warning', () => {
 test('each warning appears exactly when its condition holds', () => {
     const [buy, sell] = plain().stops;
     const withStops = (...stops) => route(stops);
-    const danger = (value, conclusive) => ({
-        ...sell,
-        danger: { value, conclusive, members: 3 },
-    });
+    const danger = (value) => ({ ...sell, danger: { value, members: 3 } });
     const cases = {
         detour: route([buy, sell], {
             legs: [leg({ detour: { extraSeconds: 90, closed: [] } })],
         }),
-        danger: withStops(buy, danger(3.5, true)),
+        danger: withStops(buy, danger(3.5)),
         demand: withStops(buy, {
             ...sell,
             trades: [trade('SALE', { offeredScu: null })],
@@ -137,8 +133,8 @@ test('each warning appears exactly when its condition holds', () => {
     };
 
     for (const [kind, shown] of Object.entries(cases)) assert.deepEqual(kinds(shown), [kind]);
-    assert.deepEqual(kinds(withStops(buy, danger(3.4, true))), []);
-    assert.deepEqual(kinds(withStops(buy, danger(5, false))), []);
+    assert.deepEqual(kinds(withStops(buy, danger(3.4))), []);
+    assert.deepEqual(kinds(withStops(buy, { ...sell, danger: null })), []);
     assert.deepEqual(kinds(plain(), { status: 'DEADLINE' }), ['cut']);
     assert.deepEqual(kinds(plain(), { status: 'STOPPED' }), ['cut']);
 });
