@@ -3,6 +3,7 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { wasJustDisabled } from '/js/kernel/just-disabled.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { pressSettled } from '/js/kernel/krt-press.js';
@@ -589,11 +590,9 @@ function consumePendingSubmitter() {
  *
  * @param {KrtSendOpts} opts the request options, updated in place
  * @returns {HTMLButtonElement | null} the control that is disabled while the request runs: the
- *     submitter, else the one in use when its page disabled it
+ *     submitter, else the focused one when its page disabled it for this write
  */
 function resolveSubmitter(opts) {
-    // A control disabled in this task still has the focus; the browser takes it away afterwards.
-    const used = /** @type {HTMLButtonElement | null} */ (document.activeElement);
     if (opts.submitter == null) {
         opts.submitter = consumePendingSubmitter();
     }
@@ -602,7 +601,9 @@ function resolveSubmitter(opts) {
         submitter.disabled = true;
         return submitter;
     }
-    return used?.disabled ? used : null;
+    // A disabled control has the focus until the browser renders the page.
+    const used = /** @type {HTMLButtonElement | null} */ (document.activeElement);
+    return used && wasJustDisabled(used) ? used : null;
 }
 
 /** @type {Map<string, Promise<unknown>>} */

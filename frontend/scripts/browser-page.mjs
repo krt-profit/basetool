@@ -415,8 +415,14 @@ class Element extends Node {
     }
 
     setAttribute(name, value) {
+        const oldValue = this.getAttribute(name);
         this.attributes.set(name, String(value));
-        this.ownerDocument.page.record({ type: 'attributes', target: this, attributeName: name });
+        this.ownerDocument.page.record({
+            type: 'attributes',
+            target: this,
+            attributeName: name,
+            oldValue,
+        });
     }
 
     removeAttribute(name) {
@@ -896,7 +902,8 @@ export class BrowserPage {
                 this.records = [];
             }
 
-            observe() {
+            observe(_target, { attributeFilter } = {}) {
+                this.attributeFilter = attributeFilter;
                 page.observers.add(this);
             }
 
@@ -980,7 +987,14 @@ export class BrowserPage {
                 if (event.type === 'error') this.failures.push(event.error);
                 finish(this.deliver(window, event));
             },
-            fetch: (path, init = {}) => fetch(new URL(path, location.origin), init),
+            fetch: async (path, init = {}) => {
+                try {
+                    return await fetch(new URL(path, location.origin), init);
+                } finally {
+                    // An answer takes time, in which the browser renders the page.
+                    this.#dropFocus();
+                }
+            },
             ...globals,
         });
         window.window = window;
@@ -996,6 +1010,9 @@ export class BrowserPage {
     /** Hands a change of the document to the observers, which hear it in a microtask. */
     record(record) {
         this.observers?.forEach((observer) => {
+            const { attributeFilter } = observer;
+            const isAttribute = record.type === 'attributes';
+            if (isAttribute && attributeFilter?.includes(record.attributeName) === false) return;
             observer.records.push(record);
             if (observer.records.length > 1) return;
             queueMicrotask(() => {

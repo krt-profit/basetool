@@ -236,6 +236,22 @@ for (const where of ['on its button', 'on nothing']) {
     });
 }
 
+for (const [where, isAsked] of [
+    ['a dialog without a question', false],
+    ['a dialog above a question', true],
+]) {
+    test(`Escape on ${where} reaches the page's own listeners`, async () => {
+        const it = await (isAsked ? openQuestion() : openPage());
+        const heard = [];
+        it.page.document.addEventListener('keydown', ({ key }) => heard.push(key));
+        it.modal.open('other');
+        await it.page.escape();
+        assert.deepEqual(heard, ['Escape']);
+        assert.ok(!it.modal.isOpen('other'));
+        assert.equal(it.questions().length, isAsked ? 1 : 0);
+    });
+}
+
 test('a screen reader is told the title and the text of a question', async () => {
     const it = openPage();
     const { document, window } = it.page;
@@ -271,6 +287,17 @@ test('a dialog on top takes the messages with it and hands them back', async () 
     assert.ok(areIn(document.body));
 });
 
+test('a dialog hidden by its class hands its messages back', async () => {
+    const it = openPage();
+    it.modal.open('host');
+    it.tell('Gespeichert');
+    const toast = it.page.document.querySelector('.notification-toast');
+    assert.ok(toast.parentNode === it.byId('host'));
+    it.byId('host').classList.remove('is-open');
+    await it.page.clock.pass(1);
+    assert.ok(toast.parentNode === it.page.document.body);
+});
+
 test('a question the browser closes itself keeps its messages and gives the focus back', async () => {
     const it = await openQuestion();
     it.tell('Gespeichert');
@@ -299,16 +326,19 @@ test('the page hears of an opener that cannot take the focus back', async () => 
     assert.ok(lost[0] === it.byId('opener'));
 });
 
+/** A page that saves, and a server that refuses every save as stale. */
+const STALE = {
+    entry: ['kernel/krt-fetch.js'],
+    fetch: () =>
+        new Response(JSON.stringify({ code: 'OPTIMISTIC_LOCK', detail: 'veraltet' }), {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+        }),
+};
+
 /** Saves with a press on a button, answers the question of the stale save and returns the button. */
 async function refuseStale(write) {
-    const it = openPage({
-        entry: ['kernel/krt-fetch.js'],
-        fetch: () =>
-            new Response(JSON.stringify({ code: 'OPTIMISTIC_LOCK', detail: 'veraltet' }), {
-                status: 409,
-                headers: { 'Content-Type': 'application/problem+json' },
-            }),
-    });
+    const it = openPage(STALE);
     it.modal.open('host');
     const save = it.byId('inside').cloneNode(true);
     save.id = 'save';
@@ -340,6 +370,23 @@ test('a button its page disables for the save gets the focus back too', async ()
     assert.ok(it.has(save));
     assert.ok(!save.disabled);
 });
+
+for (const isDisabledAgain of [false, true]) {
+    const how = isDisabledAgain ? ', also when the save disables it again' : '';
+    test(`a stale save leaves a control alone that was disabled before it${how}`, async () => {
+        const it = openPage(STALE);
+        const old = it.byId('opener');
+        await it.page.tabTo(old);
+        old.disabled = true;
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.ok(it.has(old), 'it has the focus until the browser renders the page');
+        if (isDisabledAgain) old.disabled = true;
+        it.page.window.krtFetch.write({ method: 'POST', url: '/save' });
+        await it.page.clock.pass(100);
+        assert.equal(it.questions().length, 1);
+        assert.ok(old.disabled);
+    });
+}
 
 test('a toast shown over a question moves into the dialog under it', async () => {
     const it = openPage();

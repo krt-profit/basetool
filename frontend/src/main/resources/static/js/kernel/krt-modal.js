@@ -95,10 +95,12 @@ function showOnTop(dialog) {
     const covered = layerRoot();
     try {
         dialog.showModal();
-        showings += 1;
-        shownAs.set(dialog, showings);
-        liftLayered(covered);
-    } catch (_notModal) {}
+    } catch (_notModal) {
+        return;
+    }
+    showings += 1;
+    shownAs.set(dialog, showings);
+    liftLayered(covered);
 }
 
 /**
