@@ -222,7 +222,7 @@ public class RouteReopening {
         new RouteWork.Outcome(
             TradeRouteResult.notComputable(
                 content.getDataVersion(),
-                RatedRoutes.of(content.getRoute(), data.catalogue().terminals(), data.ratings()),
+                RatedRoutes.of(content, data.catalogue().terminals(), data.ratings()),
                 refusal,
                 refused.getUnknownReference(),
                 found),

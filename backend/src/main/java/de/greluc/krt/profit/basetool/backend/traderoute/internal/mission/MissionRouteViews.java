@@ -105,8 +105,7 @@ public class MissionRouteViews {
     RouteData data = source.current();
     return new MissionRouteDetail(
         summaries(List.of(route), fleets.read(missionId), data, mission.seesEquipment()).getFirst(),
-        RatedRoutes.of(
-            route.getContent().getRoute(), data.catalogue().terminals(), data.ratings()));
+        RatedRoutes.of(route.getContent(), data.catalogue().terminals(), data.ratings()));
   }
 
   @NotNull

@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RatingAdmission;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,21 +38,24 @@ public final class RatedRoutes {
   private RatedRoutes() {}
 
   /**
-   * Replaces the ratings a route was stored with.
+   * Replaces the ratings a route was stored with, and what its stops broke by them.
    *
-   * @param route the stored route, which stays as it is
+   * @param content the stored route with its request, which stays as it is
    * @param terminals today's terminals by id; a stop at any other has no danger rating
    * @param ratings today's ratings
    * @return the route with today's danger, bugs and availability
    */
   @NotNull
   public static TradeRoute of(
-      @NotNull TradeRoute route,
+      @NotNull RouteContent content,
       @NotNull Map<UUID, RouteTerminal> terminals,
       @NotNull RouteRatings ratings) {
+    TradeRoute route = content.getRoute();
+    RatingAdmission thresholds = new RatingAdmission(content.getRequest().offers());
     return route.withStops(
         route.stops().stream()
             .map(stop -> rated(stop, terminals.get(stop.terminalId()), ratings))
+            .map(stop -> judged(stop, thresholds))
             .toList());
   }
 
@@ -69,5 +75,15 @@ public final class RatedRoutes {
       @NotNull TradeRouteTrade trade, @NotNull UUID terminalId, @NotNull RouteRatings ratings) {
     return trade.withAvailability(
         ratings.availabilityOf(terminalId, trade.commodityId(), trade.side()));
+  }
+
+  @NotNull
+  private static TradeRouteStop judged(
+      @NotNull TradeRouteStop stop, @NotNull RatingAdmission thresholds) {
+    Set<StopViolation> violations = thresholds.brokenBy(stop.danger(), stop.bugs());
+    stop.violations().stream()
+        .filter(violation -> !RatingAdmission.VIOLATIONS.contains(violation))
+        .forEach(violations::add);
+    return stop.withViolations(violations);
   }
 }

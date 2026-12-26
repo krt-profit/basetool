@@ -2975,7 +2975,8 @@ spec).
   with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's stored plan shows the
   same ratings and carries "Bewerten" only (REQ-TRADE-112).
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
-  "nicht berechenbar", carries **today's** ratings, not those it was stored with.
+  "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
+  break of the request by danger and bugs is judged with them; every other violation stays as stored.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
   bugs per option and links to the place page.
 - The price pages under `/materials/…` stay as they are.
@@ -2984,6 +2985,7 @@ spec).
 
 - [x] Each route view shows the same aggregates for one stop on one data version.
 - [x] A stored plan and a route that cannot be computed show today's ratings.
+- [x] A stop's violation of a rating threshold never contradicts the mean beside it.
 
 **Enforced by:** `RouteDescriberTest`, `RouteReopeningTest`, `MissionRouteViewsTest`,
 `:frontend:testRouteRatingsJs`, `:frontend:testMissionRoutesPageJs`

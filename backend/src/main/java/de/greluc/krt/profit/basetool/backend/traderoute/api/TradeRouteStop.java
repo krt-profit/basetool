@@ -61,7 +61,7 @@ public record TradeRouteStop(
     @NotNull LocationKind locationKind,
     @With @Nullable RatingAggregate danger,
     @With @Nullable RatingAggregate bugs,
-    @NotNull @Unmodifiable Set<StopViolation> violations,
+    @With @NotNull @Unmodifiable Set<StopViolation> violations,
     @With boolean pinned,
     @With boolean inserted,
     @With @NotNull @Unmodifiable List<TradeRouteTrade> trades,

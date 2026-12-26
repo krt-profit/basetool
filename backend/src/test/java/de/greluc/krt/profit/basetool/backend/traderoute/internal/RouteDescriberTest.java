@@ -35,6 +35,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -96,6 +98,11 @@ class RouteDescriberTest {
   private static final UUID HIDDEN = new UUID(1, 3);
   private static final int SURCHARGE = 30;
   private static final Instant REPORTED = Instant.parse("2954-06-01T10:00:00Z");
+  private static final RouteRequest ASKED =
+      new RouteRequestResolverTest.Draft()
+          .excluded(Set.of(MINE))
+          .offers(new RouteOfferFilters(false, BigDecimal.ONE, BigDecimal.ONE, null))
+          .build();
 
   private final TradeCatalogueLabels labels = mock(TradeCatalogueLabels.class);
   private final RouteDescriber describer = new RouteDescriber(labels);
@@ -201,12 +208,20 @@ class RouteDescriberTest {
     TradeRoute rated =
         describer.describe(List.of(route(1.0)), request(Set.of(), ratings)).getFirst();
 
-    TradeRoute shown = RatedRoutes.of(unrated, terminals, ratings);
+    TradeRoute shown = RatedRoutes.of(content(unrated), terminals, ratings);
 
-    assertThat(rated.stops()).isNotEqualTo(unrated.stops());
+    assertThat(rated.stops())
+        .extracting(TradeRouteStop::violations)
+        .containsExactly(
+            Set.of(StopViolation.EXCLUDED, StopViolation.DANGER, StopViolation.BUGS),
+            Set.of(StopViolation.DANGER));
     assertThat(shown.stops()).isEqualTo(rated.stops());
     assertThat(shown.withStops(unrated.stops())).isEqualTo(unrated);
-    assertThat(RatedRoutes.of(shown, terminals, RouteRatings.NONE)).isEqualTo(unrated);
+    assertThat(RatedRoutes.of(content(shown), terminals, RouteRatings.NONE)).isEqualTo(unrated);
+  }
+
+  private static RouteContent content(TradeRoute route) {
+    return new RouteContent(ASKED, List.of(), route, "stored");
   }
 
   private static RatingAggregate rated(RatingObject object) {
@@ -425,7 +440,7 @@ class RouteDescriberTest {
     RouteData data = mock(RouteData.class);
     when(data.geometry()).thenReturn(mock(TravelGeometry.class));
     return new ResolvedRequest(
-        new RouteRequestResolverTest.Draft().excluded(Set.of(MINE)).build(),
+        ASKED,
         RouteQueries.with(RouteObjective.MAX_PROFIT),
         forced,
         data,

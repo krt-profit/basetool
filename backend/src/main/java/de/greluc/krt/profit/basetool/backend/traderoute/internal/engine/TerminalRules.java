@@ -57,12 +57,7 @@ public final class TerminalRules {
   @NotNull
   public Set<StopViolation> brokenBy(@NotNull RouteTerminal terminal) {
     Set<StopViolation> broken = places.brokenBy(terminal);
-    if (!thresholds.admitsDanger(ratings.dangerAt(terminal))) {
-      broken.add(StopViolation.DANGER);
-    }
-    if (!thresholds.admitsBugs(ratings.bugsOf(terminal.id()))) {
-      broken.add(StopViolation.BUGS);
-    }
+    broken.addAll(thresholds.brokenBy(ratings.dangerAt(terminal), ratings.bugsOf(terminal.id())));
     return broken;
   }
 }
