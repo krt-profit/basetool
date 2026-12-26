@@ -211,7 +211,7 @@ final class LoadoutPageFixtures {
                     null,
                     null,
                     List.of(),
-                    null,
+                    2_400.0,
                     null,
                     null,
                     null,

@@ -216,7 +216,7 @@ class ShipLoadoutPageMvcTest {
         .thenReturn(noValues());
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
-        .containsPattern("<option value=\"DEFAULT\" selected=\"selected\">Standard-Loadout")
+        .containsPattern("<option value=\"DEFAULT\"\\s+selected=\"selected\">Standard-Loadout")
         .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
     verify(backendApiClient).post(OF_SHIP + "/comparison", preset, LoadoutValuesDto.class, SHIP);
   }
@@ -288,8 +288,7 @@ class ShipLoadoutPageMvcTest {
                 List.of(),
                 List.of(new SlotPartDto("nose", GUN)),
                 List.of()));
-    when(backendApiClient.get(
-            "/api/v1/loadouts/{loadoutId}/notes", LoadoutNotesDto.class, LOADOUT))
+    when(backendApiClient.get("/api/v1/loadouts/{loadoutId}/notes", LoadoutNotesDto.class, LOADOUT))
         .thenReturn(
             new LoadoutNotesDto(
                 LOADOUT,

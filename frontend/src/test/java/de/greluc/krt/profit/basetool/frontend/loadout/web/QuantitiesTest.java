@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
-import static de.greluc.krt.profit.basetool.frontend.loadout.LoadoutFixtures.messages;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.messages;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Locale;
