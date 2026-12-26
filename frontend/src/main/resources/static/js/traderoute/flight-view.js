@@ -183,12 +183,14 @@ export class FlightView {
     }
 
     /**
-     * Turns to another flight, which takes away what the view says about the one before.
+     * Turns to another flight, which takes away what the view says about the one before and the ship chosen
+     * there.
      *
      * @param {Flight} flight the flight that runs now
      */
     turnTo(flight) {
         this.about = flight.id;
+        this.ship = this.ports.ship ?? null;
         this.notices.clear();
         this.editor.drop();
     }

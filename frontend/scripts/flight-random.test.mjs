@@ -189,6 +189,10 @@ function open(seed) {
     );
     page.store.listen((_flight, { foreign }) => {
         if (foreign && page.alone) page.faults.push('an own change is told as a foreign one');
+        if (!foreign && page.expected && page.store.flight?.lastWriteAt === page.expected) {
+            page.faults.push('the change of another device is told as none');
+        }
+        if (page.store.flight?.lastWriteAt === page.expected) page.expected = null;
         page.asked.forEach((act) => hear(page, act));
     });
     return page;
@@ -245,6 +249,7 @@ function act(page) {
     if (!can || (page.alone && isOpen(page, name))) return;
     const mine = { name, on: seen?.id ?? null, ...wanted };
     asked.push(mine);
+    page.expected = null;
     if (mine.isEdit) page.editing = mine;
     else line.push(mine);
     void mine.send().then(({ ok, reason, write }) => {
@@ -256,10 +261,25 @@ function act(page) {
     if (mine.isEdit) mine.write = editor.pending?.sent;
 }
 
-/** Lets another device of the member do something. */
-function interfere({ server, luck, signal }) {
+/** Checks that a write whose answer got lost ends with a word, unless a later one took its place. */
+function checkEnds({ store, asked, faults }) {
+    asked.forEach(({ name, on, write }, index) => {
+        if (write?.state !== 'unknown' || store.awaits(write)) return;
+        const isOver = name !== 'start' && on !== store.flight?.id;
+        const isReplaced = asked.slice(index + 1).some((other) => other.name === name);
+        if (!isOver && !isReplaced) faults.push(`${name} stays unclear without a word`);
+    });
+}
+
+/**
+ * Lets another device of the member do something. Unless the page writes meanwhile, whose answer shows the
+ * change as well, the page has to tell it as such.
+ */
+function interfere(page) {
+    const { server, luck, signal, store, editor, asked } = page;
     const { flight } = server;
     if (!flight) return;
+    const isQuiet = !store.unsure && !editor.busy && asked.every(({ ended }) => ended);
     const { id, step, routeCounter } = flight;
     const to = `/flight/${id}`;
     luck.oneOf([
@@ -273,6 +293,7 @@ function interfere({ server, luck, signal }) {
             server.write(`${to}/loading-jobs/buy`, { ...flight.loadingJobs[0], scu: 3, price: 5 }),
         () => server.edit({ base: { flightId: id, routeCounter } }),
     ])();
+    if (isQuiet && server.flight !== flight) page.expected = server.flight.lastWriteAt;
     signal();
 }
 
@@ -289,6 +310,7 @@ async function run(seed) {
         if (!alone && luck.chance(0.3)) interfere(page);
         await time.pass(luck.upTo(PAUSE));
         checkWord(page);
+        checkEnds(page);
     }
     page.net.good = true;
     await time.pass(REST);

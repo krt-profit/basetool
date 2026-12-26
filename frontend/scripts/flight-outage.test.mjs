@@ -33,6 +33,9 @@ const TICKED = load('buy', 0, 'PURCHASE', { actualScu: 10, actualPrice: 5, versi
 const REPLAN = 'POST /api/proxy/trade-routes/jobs/replan';
 const UNKNOWN = /flight\.not\.unknown/;
 
+/** A mark on the purchase of these tests. */
+const MARK = { terminalId: 'a', commodityId: 'gold', side: 'PURCHASE', remainingScu: 3 };
+
 /** After how long the page asks for a job itself, in milliseconds. */
 const ASK_AFTER = 2_000;
 
@@ -607,4 +610,49 @@ test('an edit refused as its flight is over is no matter of the next flight', as
     assert.equal(page.notice(), '');
     assert.ok(page.view().querySelector('[data-flight-conflict]') === null);
     assert.match(page.toasts().at(-1), /^flight\.not\.ended/);
+});
+
+test('a lost tick the flight does not show is not said to be unsaved', async () => {
+    const page = await opened(undefined, {
+        [TICK]: () => {
+            page.held.state = later(page.held.state, {
+                loadingJobs: [
+                    load('buy', 0, 'PURCHASE', { actualScu: 3, actualPrice: 5, version: 2 }),
+                ],
+            });
+            return OUTAGES['a gateway without its server'];
+        },
+    });
+    await page.tick();
+    assert.match(page.notice(), /flight\.not\.lost/);
+});
+
+test('marks whose answer got lost can be set again on a route that changed since', async () => {
+    const page = await opened(
+        flight(['a', 'b'], {
+            route: { ...flight(['a', 'b']).route, marks: [MARK] },
+        }),
+        {
+            [`PUT ${FLIGHT}/flight-1/marks`]: () => {
+                page.held.state = later(page.held.state, { routeCounter: 2 });
+                return OUTAGES['a gateway without its server'];
+            },
+        },
+    );
+    await page.press('[data-route-edit="unmark"]');
+    await page.settle();
+    assert.ok(page.view().querySelector('[data-flight-conflict]') !== null);
+});
+
+test('the next flight in the open view shows the loading jobs of all its ships', async () => {
+    const ships = [{ shipTypeId: 'cutlass' }, { shipTypeId: 'cutlass' }];
+    const page = await opened(flight(['a', 'b'], { ships }));
+    const choice = page.view().querySelector('[data-flight-ship]');
+    choice.value = '1';
+    choice.fire('change');
+    assert.ok(page.view().querySelector('[data-flight-tick="buy"]') === null);
+
+    page.held.state = { ...flight(['a', 'b']), id: 'flight-2' };
+    await page.signal();
+    assert.ok(page.view().querySelector('[data-flight-tick="buy"]') !== null);
 });

@@ -283,3 +283,33 @@ test('a new flight opens without a word about the one it replaced', async () => 
     assert.equal(page.document.querySelector('[data-flight-bar="unsure"]').hidden, true);
     assert.deepEqual(page.did.errors, []);
 });
+
+/** How the member gives the old flight up while nobody knows whether the start arrived. */
+const GIVEN_UP = {
+    'the server confirms it': () => ({ body: { historyEntryId: 'entry' } }),
+    'its answer gets lost': () => ({ status: 502 }),
+};
+
+for (const [name, answer] of Object.entries(GIVEN_UP)) {
+    test(`a start without an answer ends with a word once its flight is given up here: ${name}`, async () => {
+        const page = await openPlanner(flight(['a', 'b'], { id: 'old' }), {
+            answers: {
+                [START]: () => ({ status: 502 }),
+                [`POST ${FLIGHT}/old/abandon`]: () => {
+                    page.held.state = null;
+                    return answer();
+                },
+            },
+        });
+        page.say(true);
+        await page.fly();
+        assert.match(page.status(), /^flight\.start\.unknown/);
+
+        page.window.location.hash = '#flight';
+        page.did.heard.hashchange.forEach((run) => run());
+        await page.settle();
+        await page.press('[data-flight-act="abandon"]');
+        await page.settle();
+        assert.match(page.status(), /^flight\.start\.missed/);
+    });
+}

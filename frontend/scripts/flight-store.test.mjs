@@ -671,3 +671,26 @@ test('a lost write to a flight the page knows to be over does not stay open', as
     assert.equal((await tick).reason, 'ended');
     assert.deepEqual([store.word, store.unsure], [null, false]);
 });
+
+test('a lost undo does not count when another device changed the route', async () => {
+    const before = flight(['a', 'b', 'c'], { undoSteps: 1 });
+    const { store, show } = await unconfirmed(before, (held) => held.walk(before, 'undo'));
+    const news = await show(later(before, { routeCounter: 1, undoSteps: 2 }));
+    assert.deepEqual([news.late, news.lost, news.foreign], [false, true, true]);
+    assert.equal(store.word, 'lost');
+});
+
+test('only a refusal says that nothing changed, a lost answer that nobody knows', async () => {
+    const before = flight(['a', 'b', 'c']);
+    for (const [status, reason] of [
+        [409, 'changed'],
+        [502, 'lost'],
+        [0, 'lost'],
+    ]) {
+        const { store, backend } = await opened(before);
+        const write = store.move(before, 1);
+        await backend.answer(status, { detail: 'stale' });
+        await backend.answer(200, later(before, { step: 2 }));
+        assert.equal((await write).reason, reason);
+    }
+});

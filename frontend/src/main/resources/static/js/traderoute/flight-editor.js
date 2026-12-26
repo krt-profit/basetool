@@ -154,7 +154,7 @@ export class FlightEditor {
         const { marks } = this.possible(intent, flight) ?? {};
         if (!marks) return null;
         const outcome = await this.write(() => this.store.mark(flight, marks));
-        if (outcome?.reason === 'changed') {
+        if (outcome?.reason === 'changed' || outcome?.reason === 'lost') {
             this.refused = this.editOf(intent, flight, (now) => this.mark(intent, now));
             this.ports.draw();
             return null;
@@ -277,7 +277,9 @@ export class FlightEditor {
                 return true;
             }
             if (verdict === 'open') return false;
-            if (!edit.sent.aim.arrives(this.store.flight)) return this.keep(edit);
+            if (!edit.sent.aim.arrives(this.store.flight)) {
+                return this.keep(edit, routeText('flight.not.lost'));
+            }
             this.ports.failed(routeText('status.ABORTED'));
             return false;
         });
@@ -327,11 +329,12 @@ export class FlightEditor {
      * the flight it only says so.
      *
      * @param {FlightEdit} edit the edit
+     * @param {string} [text] what it says then
      * @returns {false} as it was not applied
      */
-    keep(edit) {
+    keep(edit, text = routeText('flight.conflict.edit', edit.what)) {
         return this.deny(edit, () => {
-            if (this.left) this.ports.failed(routeText('flight.conflict.edit', edit.what));
+            if (this.left) this.ports.failed(text);
             else this.refused = edit;
         });
     }

@@ -150,7 +150,8 @@ export class OpenWrites {
 
     /**
      * Takes a write of the page that counts. It settles an earlier one to the same address and every one
-     * to a flight it ended, and takes away what the page says about others.
+     * to a flight it ended, and takes away what the page says about others. A start stays, as the flight
+     * after the write tells its end.
      *
      * @param {OpenWrite} counting the write
      * @param {Flight | null} flight the flight after it
@@ -161,7 +162,7 @@ export class OpenWrites {
                 write === counting ||
                 (write.url !== null && write.url === counting.url) ||
                 isOver(write) ||
-                !isAbout(write, flight),
+                (!isAbout(write, flight) && !write.aim.starts),
         );
     }
 

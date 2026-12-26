@@ -81,8 +81,9 @@ function isRefused(status, code) {
  *
  * @typedef {object} FlightOutcome
  * @property {boolean} ok whether the flight is as the member wanted it
- * @property {'offline' | 'changed' | 'ended' | 'refused' | 'unknown'} [reason] why it is not, or that
- *     nobody knows yet whether it will be
+ * @property {'offline' | 'changed' | 'lost' | 'ended' | 'refused' | 'unknown'} [reason] why it is not:
+ *     `changed` where the server refused it on an older state, `lost` where the flight changed and
+ *     nobody knows whether it counted before, `unknown` while it may still count
  * @property {string | null} [message] the localized reason of the server
  * @property {any} [body] what the server answered
  * @property {OpenWrite} [write] the write whose end is unknown
@@ -440,8 +441,10 @@ export class FlightStore {
         if (verdict === 'counts') return { ok: true };
         if (refused) return refusal;
         if (verdict === 'open') return { ok: false, reason: 'unknown', write: sent };
-        const isOver = !sent.aim.starts && !isAbout(sent, this.flight);
-        return { ok: false, reason: isOver ? 'ended' : 'changed', message };
+        if (!sent.aim.starts && !isAbout(sent, this.flight)) {
+            return { ok: false, reason: 'ended', message };
+        }
+        return { ok: false, reason: sent.told === false ? 'changed' : 'lost', message };
     }
 
     /**

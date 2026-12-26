@@ -23,6 +23,7 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { FlightOutcome } from '/js/traderoute/flight-store.js' */
 /** @import { OpenWrite } from '/js/traderoute/open-writes.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { RouteSource } from '/js/traderoute/route-work.js' */
@@ -54,8 +55,9 @@ function showUnknown(view, start) {
         stop();
         const { state } = start;
         if (state === 'arrived') view.renderStatus();
-        if (state === 'lost') view.showProblem(routeText('flight.start.changed'));
-        if (state === 'missed') view.showProblem(routeText('flight.start.missed'));
+        if (state === 'lost' || state === 'missed') {
+            view.showProblem(routeText('flight.start.missed'));
+        }
     });
 }
 
@@ -92,9 +94,19 @@ export async function fly(view) {
         showUnknown(view, write);
         return false;
     }
-    const own = reason === 'offline' || reason === 'changed';
-    view.showProblem(
-        (!own && message) || routeText(own ? `flight.start.${reason}` : 'flight.start.refused'),
-    );
+    view.showProblem(notStarted(reason, message));
     return false;
+}
+
+/**
+ * Names why a flight did not start.
+ *
+ * @param {FlightOutcome['reason']} reason how the start ended
+ * @param {FlightOutcome['message']} message the reason of the server
+ * @returns {string} the text
+ */
+function notStarted(reason, message) {
+    if (reason === 'offline' || reason === 'changed') return routeText(`flight.start.${reason}`);
+    if (reason === 'lost') return routeText('flight.start.missed');
+    return message ?? routeText('flight.start.refused');
 }
