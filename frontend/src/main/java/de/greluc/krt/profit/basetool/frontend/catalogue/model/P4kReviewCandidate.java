@@ -36,6 +36,8 @@ import java.util.List;
  * @param scwikiUuid the target's SC Wiki UUID
  * @param uexIds the target's UEX identifiers
  * @param evidence the match and conflict signals for the target
+ * @param storagePlaceName the target's storage place that takes the case's UEX location, or {@code
+ *     null} when the action touches none
  */
 @DtoMirror
 public record P4kReviewCandidate(
@@ -48,4 +50,5 @@ public record P4kReviewCandidate(
     String p4kGuid,
     String scwikiUuid,
     List<Integer> uexIds,
-    List<String> evidence) {}
+    List<String> evidence,
+    String storagePlaceName) {}

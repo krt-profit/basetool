@@ -106,8 +106,16 @@ public class P4kStarmapReconciler {
         reportUnknownShipSize(record, context);
       }
     }
+    Map<UUID, StarmapMatchFacts> facts = new HashMap<>();
     run.forEach((guid, pending) -> {
       linkParent(pending, guid, byGuid, parents, context);
+      facts.put(
+          guid,
+          StarmapMatchFacts.after(
+              pending.row(),
+              pending.record(),
+              parents.containsKey(guid),
+              pending.writer() == null));
       if (storageStated) {
         linkStorageInventory(pending, byGuid, guidById, context);
       }
@@ -119,7 +127,7 @@ public class P4kStarmapReconciler {
         context.getReport().matched(KIND, pending.writer().isChanged());
       }
     });
-    return new P4kStarmapTree(byGuid, parents);
+    return P4kStarmapTree.of(byGuid, parents, facts);
   }
 
   /**

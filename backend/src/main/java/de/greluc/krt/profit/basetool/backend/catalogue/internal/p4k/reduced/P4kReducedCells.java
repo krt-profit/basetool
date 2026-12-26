@@ -610,14 +610,18 @@ final class P4kReducedCells {
    * Reads the GUID of a record link with its origin, in the forms {@link #link} accepts.
    *
    * @param node the node, or {@code null}
-   * @return the GUID and the origin of the cell holding it; the absent value for no link, a
-   *     dangling link and a non-record tag, {@link P4kGap#UNREADABLE} for a value of another form
+   * @return the GUID and the origin of the cell holding it; the absent value for no link and a
+   *     non-record tag, {@link P4kGap#DANGLING} for a dangling link, {@link P4kGap#UNREADABLE} for
+   *     a value of another form
    */
   @NotNull
   static P4kSourced<String> sourcedLink(@Nullable JsonNode node) {
     JsonNode guid = linkGuid(node);
     if (guid != null) {
       return sourcedGuid(guid);
+    }
+    if (isDangling(node)) {
+      return P4kSourced.missing(P4kGap.DANGLING);
     }
     return isNoLink(node) || !value(node).isObject()
         ? P4kSourced.missing(gap(node))
@@ -848,11 +852,22 @@ final class P4kReducedCells {
     if (value.has(KIND)) {
       return RECORD.equals(value.path(KIND).stringValue(null)) ? linkGuid(value.get(VALUE)) : null;
     }
-    JsonNode status = value.path(STATUS);
-    if (status.isString() && !PRESENT.equals(status.stringValue())) {
-      return null;
+    return isDangling(value) ? null : value.get(GUID);
+  }
+
+  /**
+   * Whether a record link names a record the game does not have.
+   *
+   * @param node the node, or {@code null}
+   * @return {@code true} for a link whose status is another one than {@code present}
+   */
+  private static boolean isDangling(@Nullable JsonNode node) {
+    JsonNode value = value(node);
+    if (value.has(KIND)) {
+      return RECORD.equals(value.path(KIND).stringValue(null)) && isDangling(value.get(VALUE));
     }
-    return value.get(GUID);
+    JsonNode status = value.path(STATUS);
+    return status.isString() && !PRESENT.equals(status.stringValue());
   }
 
   /**

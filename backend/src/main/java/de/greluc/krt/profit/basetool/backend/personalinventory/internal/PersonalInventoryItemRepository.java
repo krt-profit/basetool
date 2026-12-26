@@ -70,7 +70,7 @@ public interface PersonalInventoryItemRepository
   @Query(
       """
       SELECT l FROM Location l WHERE l.id = :locationId
-      AND ((l.hidden = false AND l.referenceOnly = false)
+      AND (l.hidden = false
       OR EXISTS (SELECT 1 FROM PersonalInventoryItem p
                  WHERE p.ownerUserId = :ownerUserId AND p.location = l))
       """)
@@ -89,7 +89,7 @@ public interface PersonalInventoryItemRepository
   @Query(
       """
       SELECT l FROM Location l LEFT JOIN FETCH l.city LEFT JOIN FETCH l.spaceStation
-      WHERE ((l.hidden = false AND l.referenceOnly = false)
+      WHERE (l.hidden = false
       OR EXISTS (SELECT 1 FROM PersonalInventoryItem p
                  WHERE p.ownerUserId = :ownerUserId AND p.location = l))
       AND (cast(:q as string) IS NULL

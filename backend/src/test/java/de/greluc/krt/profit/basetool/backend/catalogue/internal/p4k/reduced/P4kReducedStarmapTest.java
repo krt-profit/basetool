@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.ABSENT;
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.UNREADABLE;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.cell;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.encrypted;
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.number;
@@ -59,6 +60,7 @@ class P4kReducedStarmapTest {
 
   private static final String TYPE = "00000000-0000-4000-8000-000000004183";
 
+  private final P4kReducedTexts texts = new P4kReducedTexts();
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
   private final P4kReducedStarmapAmenities amenities = new P4kReducedStarmapAmenities();
 
@@ -176,6 +178,45 @@ class P4kReducedStarmapTest {
   }
 
   @Test
+  void anObjectWithoutAnEnglishName_tellsWhy() {
+    acceptText("read", cell(object("en", cell(object("displayText", text("Lorville"))))));
+    acceptText("untranslated", cell(object("en", ABSENT)));
+    acceptText("unreadText", UNREADABLE);
+    acceptText("unreadEnglish", cell(object("en", UNREADABLE)));
+    acceptText("unreadDisplay", cell(object("en", cell(object("displayText", UNREADABLE)))));
+    acceptObject("name", text("read"));
+    acceptObject("name", ABSENT);
+    acceptObject("name", text("untranslated"));
+    acceptObject("name", UNREADABLE);
+    acceptObject("name", text("unreadText"));
+    acceptObject("name", text("unreadEnglish"));
+    acceptObject("name", text("unreadDisplay"));
+    acceptObject("name", text("unlisted"));
+
+    assertThat(objects())
+        .extracting(P4kStarmapObjectDto::nameGap)
+        .containsExactly(
+            null,
+            P4kGap.UNSTATED,
+            P4kGap.UNSTATED,
+            P4kGap.UNREADABLE,
+            P4kGap.UNREADABLE,
+            P4kGap.UNREADABLE,
+            P4kGap.UNREADABLE,
+            P4kGap.UNKNOWN);
+  }
+
+  /**
+   * Hands a text to the text table.
+   *
+   * @param id its id
+   * @param translations the cell of its translations
+   */
+  private void acceptText(@NotNull String id, @NotNull String translations) {
+    texts.accept(read(object("id", text(id), "translations", translations)));
+  }
+
+  @Test
   void aPlacedBody_statesItsSurfaceRadius_andAPlaceWithoutOneStatesNone() {
     acceptObject();
     assertThat(build().profile().bodyRadius()).isEqualTo(P4kSourced.absent());
@@ -234,11 +275,7 @@ class P4kReducedStarmapTest {
   @NotNull
   private List<P4kStarmapObjectDto> objects() {
     return starmap.build(
-        new P4kReducedTexts(),
-        new P4kReducedStorage(),
-        new P4kReducedJumpPoints(),
-        amenities,
-        true);
+        texts, new P4kReducedStorage(), new P4kReducedJumpPoints(), amenities, true);
   }
 
   @NotNull

@@ -73,6 +73,12 @@ public enum P4kReviewReason {
   STARMAP_LINK_NOT_FOUND,
 
   /**
+   * A city or space station with a storage place that a run would relink or unlink; the run leaves
+   * the link (REQ-P4K-035); the case's GUID is a name-based UUID of the row.
+   */
+  STARMAP_LINK_PROTECTED,
+
+  /**
    * A shop whose place holds several UEX terminals of the matching name (REQ-P4K-043); the case's
    * GUID is the shop's.
    */
@@ -130,11 +136,17 @@ public enum P4kReviewReason {
   PLEDGE_RETIRED_ROW,
 
   /**
-   * A starmap object an offered storage place sits on, directly or through its city or space
-   * station, whose player storage the game no longer offers (REQ-P4K-088); the case's GUID is the
-   * object's, and a hide hides the places instead of the object.
+   * A starmap object of an offered storage place that the game still has and at which it no longer
+   * offers player storage (REQ-P4K-088); the case's GUID is the object's, and a hide hides the
+   * place instead of the object.
    */
   STORAGE_REGISTRATION_GONE,
+
+  /**
+   * A starmap object of an offered storage place that left the game (REQ-P4K-088); the case's GUID
+   * is the object's, and a hide hides the place instead of the object.
+   */
+  STORAGE_PLACE_OBJECT_GONE,
 
   /**
    * A correction whose raw value now equals its corrected value: the source fixed the value itself
@@ -199,6 +211,10 @@ public enum P4kReviewReason {
           SCMDB_CURATOR_DIFFERS,
           SCMDB_DISABLED_CHANGED);
 
+  /** The reasons of a case about a storage place's object (REQ-P4K-088). */
+  private static final @Unmodifiable Set<P4kReviewReason> STORAGE_PLACE_REASONS =
+      Set.of(STORAGE_REGISTRATION_GONE, STORAGE_PLACE_OBJECT_GONE);
+
   /** The correction reasons whose case a lift of its correction resolves. */
   private static final @Unmodifiable Set<P4kReviewReason> LIFTABLE =
       Set.of(
@@ -215,6 +231,16 @@ public enum P4kReviewReason {
    */
   public boolean isCorrection() {
     return CORRECTION_REASONS.contains(this);
+  }
+
+  /**
+   * Tells whether the reason is about a storage place: a hide of such a case hides the place and
+   * leaves its object.
+   *
+   * @return {@code true} for a storage place's reason
+   */
+  public boolean isStoragePlace() {
+    return STORAGE_PLACE_REASONS.contains(this);
   }
 
   /**

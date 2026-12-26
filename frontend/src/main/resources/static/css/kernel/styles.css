@@ -1761,15 +1761,6 @@
         display: none;
     }
 
-    .input-error {
-        border-color: var(--color-danger);
-    }
-
-    .input-error:focus {
-        border-color: var(--color-danger);
-        box-shadow: 0 0 5px color-mix(in srgb, var(--color-danger) 40%, transparent);
-    }
-
     .form-hint {
         color: var(--color-gray-2-text);
         font-size: var(--fs-xs);
@@ -2007,6 +1998,16 @@
         border-color: var(--color-primary);
         outline: none;
         box-shadow: var(--glow-primary);
+    }
+
+    /* The element type matches the specificity of the field rules above, which these override. */
+    :is(input, select, textarea).input-error {
+        border-color: var(--color-danger);
+    }
+
+    :is(input, select, textarea).input-error:focus {
+        border-color: var(--color-danger);
+        box-shadow: 0 0 5px color-mix(in srgb, var(--color-danger) 40%, transparent);
     }
 
     input::placeholder {
@@ -8332,15 +8333,33 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
     }
-    .data-table .cell-title {
+    :is(.data-table, .link-candidates) .cell-title {
         display: block;
         color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
-    .data-table .cell-sub {
+    :is(.data-table, .link-candidates) .cell-sub {
         display: block;
         font-size: var(--fs-xs);
         color: var(--color-gray-2-text);
+    }
+    /* A technical key has no spaces to wrap at. */
+    :is(.data-table, .link-candidates) .cell-sub.data-value--mono {
+        overflow-wrap: anywhere;
+    }
+    /* The entries a link picker dialog offers, each with its action. */
+    .link-candidates {
+        display: grid;
+        gap: var(--space-2);
+        margin: var(--space-3) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+    .link-candidates > li {
+        display: flex;
+        gap: var(--space-3);
+        align-items: center;
+        justify-content: space-between;
     }
     .data-table .cell-relation {
         display: flex;
@@ -8433,6 +8452,8 @@
             width: calc(2 * var(--touch-target) + var(--space-2) + 2 * var(--space-4));
             white-space: normal;
         }
+    }
+    @media (width <= 1024px) {
         .data-table--wrap-actions td.cell-actions > * {
             margin-block: calc(var(--space-1) / 2);
         }
@@ -8476,6 +8497,9 @@
             flex: 1 1 0;
             min-width: 0;
         }
+        .data-table--stack td:empty:not(:first-child) {
+            display: none;
+        }
         .data-table--stack td.cell-status {
             order: 1;
             flex: 0 0 auto;
@@ -8513,6 +8537,9 @@
             order: 4;
             width: auto;
             margin-left: auto;
+        }
+        .data-table--wrap-actions td.cell-actions {
+            white-space: normal;
         }
         .data-table--stack td.cell-actions:has(> .row-chevron:only-child) {
             position: absolute;

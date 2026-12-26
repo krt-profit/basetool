@@ -76,8 +76,60 @@ public class P4kSweeper {
   }
 
   /**
-   * Sweeps one kind and records the outcome in the report. An APPLY that keeps rows the catalogue
-   * does not list withdraws their origins (REQ-P4K-085).
+   * Decides what the sweep does with one kind, once per run. It leaves out the rows the run itself
+   * adds (REQ-P4K-012), so it holds before the sweep as well.
+   *
+   * @param catalogue the catalogue
+   * @param kind a kind the sweep covers
+   * @param context the run, whose reconciler of the kind is done
+   * @return the plan
+   */
+  @NotNull
+  P4kSweepPlan plan(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
+    return context.sweepPlan(kind, _ -> decide(catalogue, kind, context.getMassGuard()));
+  }
+
+  /**
+   * Compares the live rows of one kind with the catalogue.
+   *
+   * @param catalogue the catalogue
+   * @param kind the kind
+   * @param guard the run's mass guard, which learns that the run judged every row of the kind
+   * @return the plan
+   */
+  @NotNull
+  private P4kSweepPlan decide(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kMassGuard guard) {
+    List<? extends P4kRecord> records = catalogue.records(kind);
+    P4kSweepOutcome obstacle = obstacle(kind, records, catalogue.head().isComplete(kind));
+    Set<UUID> listed =
+        records.stream()
+            .map(P4kRecord::parsedGuid)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    List<P4kKnownRow> unlisted =
+        liveRows(P4kSweepTarget.of(kind)).stream()
+            .filter(row -> !listed.contains(row.guid()))
+            .toList();
+    if (obstacle != null) {
+      return new P4kSweepPlan(obstacle, P4kMassGuard.Base.of(guard.live(kind)), unlisted, false);
+    }
+    P4kMassGuard.Base base = guard.base(kind);
+    boolean guarded = base.isExceededBy(unlisted.size());
+    guard.settle(kind, null);
+    boolean held = guarded && !guard.releases(kind, null, unlisted.size());
+    return new P4kSweepPlan(
+        held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
+        base,
+        unlisted,
+        guarded && !held);
+  }
+
+  /**
+   * Sweeps one kind and records the outcome in the report. A row that took another record over in
+   * this run (REQ-P4K-116) has not vanished. An APPLY that keeps rows the catalogue does not list
+   * withdraws their origins (REQ-P4K-085).
    *
    * @param catalogue the catalogue
    * @param kind the kind
@@ -87,37 +139,21 @@ public class P4kSweeper {
   private boolean sweepKind(
       @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
     P4kSweepTarget target = P4kSweepTarget.of(kind);
-    List<? extends P4kRecord> records = catalogue.records(kind);
-    P4kSweepOutcome obstacle = obstacle(kind, records, catalogue.head().isComplete(kind));
-    Set<UUID> listed =
-        records.stream()
-            .map(P4kRecord::parsedGuid)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet());
+    P4kSweepPlan plan = plan(catalogue, kind, context);
     List<P4kKnownRow> unlisted =
-        liveRows(target).stream().filter(row -> !listed.contains(row.guid())).toList();
-    P4kMassGuard guard = context.getMassGuard();
+        plan.unlisted().stream().filter(row -> !context.hasMoved(kind, row.id())).toList();
     P4kImportReport report = context.getReport();
-    if (obstacle != null) {
-      report.sweep(kind, obstacle, P4kMassGuard.Base.of(guard.live(kind)), 0);
+    report.sweep(kind, plan.outcome(), plan.base(), plan.isJudged() ? unlisted.size() : 0);
+    if (!plan.marks()) {
       keep(target, unlisted, context);
       return false;
     }
-    P4kMassGuard.Base base = guard.base(kind);
-    boolean guarded = base.isExceededBy(unlisted.size());
-    guard.settle(kind, null);
-    if (guarded && !guard.releases(kind, null, unlisted.size())) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, unlisted.size());
-      keep(target, unlisted, context);
-      return false;
-    }
-    report.sweep(kind, P4kSweepOutcome.SWEPT, base, unlisted.size());
     unlisted.forEach(row -> report.vanished(kind, row));
     if (context.isApply()) {
       change(
           target.rowsByIdQuery(), Map.of(), unlisted, row -> row.setP4kDeletedAt(context.getNow()));
     }
-    return guarded;
+    return plan.overridden();
   }
 
   /**

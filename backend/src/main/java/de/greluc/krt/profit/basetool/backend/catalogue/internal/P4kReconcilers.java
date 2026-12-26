@@ -61,7 +61,9 @@ class P4kReconcilers {
   private final P4kLoadoutReconciler loadoutReconciler;
   private final P4kStarmapReconciler starmapReconciler;
   private final P4kStarmapLinker starmapLinker;
+  private final P4kStoragePlaceFollower storagePlaceFollower;
   private final P4kStoragePlaceReview storagePlaceReview;
+  private final P4kSweeper sweeper;
   private final P4kShopReconciler shopReconciler;
   private final P4kShopLinker shopLinker;
   private final P4kReputationReconciler reputationReconciler;
@@ -76,10 +78,10 @@ class P4kReconcilers {
    * the cargo loading records (REQ-P4K-120), the commodities, the blueprint categories, the
    * blueprints and their pools (REQ-P4K-106), then the paints and the ship loadouts (REQ-P4K-040,
    * REQ-P4K-041), the starmap tree and its UEX links when the catalogue lists starmap objects
-   * (REQ-P4K-034, REQ-P4K-035), then the storage places against the registrations when it states
-   * them completely (REQ-P4K-088), the shops with their item lists and terminal links
-   * (REQ-P4K-042…044), and the reputation records (REQ-P4K-089, REQ-P4K-090), then the contracts
-   * and contract scenarios (REQ-P4K-109).
+   * (REQ-P4K-034, REQ-P4K-035), then the storage places, which follow their station to a new GUID
+   * (REQ-P4K-116) or go up for review (REQ-P4K-088), the shops with their item lists and terminal
+   * links (REQ-P4K-042…044), and the reputation records (REQ-P4K-089, REQ-P4K-090), then the
+   * contracts and contract scenarios (REQ-P4K-109).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -121,14 +123,12 @@ class P4kReconcilers {
       boolean storageStated = catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS);
       P4kStarmapTree tree =
           starmapReconciler.reconcile(catalogue.starmapObjects(), storageStated, context);
-      starmapLinker.link(tree, context);
-      if (storageStated) {
-        storagePlaceReview.review(
-            tree,
-            catalogue.starmapObjects(),
-            catalogue.head().isComplete(P4kKind.STARMAP_OBJECT),
-            context);
-      }
+      P4kStarmapAbsence absence =
+          P4kStarmapAbsence.of(
+              catalogue, tree, sweeper.plan(catalogue, P4kKind.STARMAP_OBJECT, context));
+      P4kStarmapLinker.StoragePlaces places = starmapLinker.link(tree, absence, context);
+      storagePlaceFollower.follow(places, tree, context);
+      storagePlaceReview.review(tree, catalogue, absence, places, context);
     }
     shopLinker.link(
         shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),

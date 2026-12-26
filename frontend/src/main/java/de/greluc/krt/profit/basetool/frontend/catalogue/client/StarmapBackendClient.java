@@ -23,8 +23,11 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapProposalDismissalRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.UUID;
@@ -54,6 +57,9 @@ public class StarmapBackendClient {
 
   private static final ParameterizedTypeReference<PageResponse<StarmapStorageProposalDto>>
       PROPOSAL_PAGE = new ParameterizedTypeReference<>() {};
+
+  private static final ParameterizedTypeReference<PageResponse<StarmapUexPlaceDto>> WAITING_PAGE =
+      new ParameterizedTypeReference<>() {};
 
   private final BackendApiClient backendApiClient;
 
@@ -154,19 +160,36 @@ public class StarmapBackendClient {
    * Dismisses a storage-place proposal for good.
    *
    * @param objectId the starmap object the proposal is on
+   * @param request the object's GUID the admin saw
    */
-  public void dismissStorageProposal(@NotNull UUID objectId) {
-    backendApiClient.post(BASE + "/storage-proposals/{id}/dismissal", null, Void.class, objectId);
+  public void dismissStorageProposal(
+      @NotNull UUID objectId, @NotNull StarmapProposalDismissalRequest request) {
+    backendApiClient.post(
+        BASE + "/storage-proposals/{id}/dismissal", request, Void.class, objectId);
   }
 
   /**
-   * Creates a storage place on a visible starmap object (REQ-P4K-036).
+   * Reads one page of the live UEX cities and space stations that wait for a starmap object.
    *
-   * @param location the place to create, carrying its {@code starmapObjectId}
+   * @param page zero-based page index
+   * @param size page size
+   * @return the page, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public PageResponse<StarmapUexPlaceDto> waitingPlaces(int page, int size) {
+    QueryTemplate uri =
+        new QueryTemplate(BASE + "/waiting-places").param("page", page).param("size", size);
+    return backendApiClient.get(uri.template(), WAITING_PAGE, uri.variables());
+  }
+
+  /**
+   * Creates a storage place on a starmap object (REQ-P4K-036).
+   *
+   * @param request the place and the object the admin saw
    * @return the created location, or {@code null} when the backend sent no body
    */
   @Nullable
-  public LocationDto createStoragePlace(@NotNull LocationDto location) {
-    return backendApiClient.post("/api/v1/locations", location, LocationDto.class);
+  public LocationDto createStoragePlace(@NotNull StoragePlaceCreateRequest request) {
+    return backendApiClient.post("/api/v1/locations", request, LocationDto.class);
   }
 }

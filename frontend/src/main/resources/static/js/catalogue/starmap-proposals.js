@@ -33,10 +33,12 @@ import { byId as $, idOf } from '/js/catalogue/catalogue-link-admin.js';
 import {
     PAGE_URL,
     objectName,
+    questionLabel,
     readJson,
     readList,
     storageChips,
     t,
+    typeAndSystem,
 } from '/js/catalogue/starmap-common.js';
 
 /** @typedef {ApiDto<'StarmapStorageProposalDto'>} StarmapProposal */
@@ -64,9 +66,22 @@ let proposalsPage = 0;
 let proposalSeams = null;
 
 /**
- * Renders one proposal row: the object, marked when the game hides it in the starmap, its
- * registration with the objects whose storage it holds, and the actions to create the place or
- * dismiss the proposal (REQ-P4K-086).
+ * Names the UEX places a proposal stands for.
+ *
+ * @param {StarmapProposal} p the proposal
+ * @returns {string} their UEX names, empty for a proposal of the player storage alone
+ */
+function uexNames(p) {
+    return (p.uexPlaces || [])
+        .map((place) => place.name || '')
+        .filter(Boolean)
+        .join(', ');
+}
+
+/**
+ * Renders one proposal row: the object with the UEX places linked to it, marked when it is hidden
+ * in the starmap, its registration, or that the game registers none, with the objects whose
+ * storage it holds, and the actions to create the place or dismiss the proposal (REQ-P4K-086).
  *
  * @param {StarmapProposal} p the proposal
  * @returns {KrtHtml} the row markup
@@ -83,13 +98,20 @@ export function proposalRow(p) {
               'proposalHiddenInStarmap',
           )}</span></span>`
         : '';
+    const names = uexNames(p);
+    const uex = names
+        ? krtHtml`<span class="cell-sub" data-testid="starmap-proposal-uex">${t('proposalUex')}: ${names}</span>`
+        : '';
+    const storage = p.storage
+        ? storageChips(p.storage)
+        : krtHtml`<span class="chip chip--muted" data-testid="starmap-proposal-no-storage">${t(
+              'proposalNoStorage',
+          )}</span>`;
     return krtHtml`<tr data-testid="starmap-proposal-row" data-proposal-id="${idOf(p)}"><td><span class="cell-title">${objectName(
         p,
-    )}</span><span class="cell-sub data-value--mono">${p.className || ''}</span>${hidden}</td><td>${
-        p.type || ''
-    }</td><td>${p.starSystem || ''}</td><td data-testid="starmap-proposal-storage">${storageChips(
-        p.storage,
-    )}${sharedBy}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-proposal-create>${t(
+    )}</span><span class="cell-sub data-value--mono">${p.className || ''}</span>${uex}${hidden}</td><td data-testid="starmap-proposal-storage">${typeAndSystem(
+        p,
+    )}<span class="cell-sub">${storage}</span>${sharedBy}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-proposal-create>${t(
         'storageCreate',
     )}</button> <button type="button" class="btn btn-quiet-danger btn-xs" data-proposal-dismiss>${t(
         'proposalDismiss',
@@ -139,7 +161,7 @@ function dismissProposal(p, button) {
     if (!seams) return;
     showKrtConfirm(
         t('proposalDismissTitle'),
-        t('proposalDismissText').replace('{0}', objectName(p)),
+        t('proposalDismissText').replace('{0}', questionLabel(p)),
         t('proposalDismissConfirm'),
     ).then((confirmed) => {
         if (!confirmed) return;
@@ -147,6 +169,7 @@ function dismissProposal(p, button) {
             .write({
                 method: 'POST',
                 url: `${PAGE_URL}/storage-proposals/${encodeURIComponent(idOf(p))}/dismissal`,
+                payload: { starmapObjectGuid: p.guid },
                 submitter: button,
                 toast: false,
                 errorMessage: t('error'),

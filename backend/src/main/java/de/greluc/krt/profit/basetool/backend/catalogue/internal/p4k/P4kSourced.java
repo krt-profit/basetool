@@ -218,11 +218,31 @@ public record P4kSourced<T>(
   }
 
   /**
+   * Whether the catalogue settles the fact: it gives the value, or the source leaves it out.
+   *
+   * @return {@code false} for a missing value the source states or may state
+   */
+  public boolean isConfirmed() {
+    return gap == null || gap == P4kGap.UNSTATED;
+  }
+
+  /**
    * Whether a stored value outlives this one.
    *
-   * @return {@code true} for a missing value unless the source leaves it out
+   * @return {@code true} for a missing value the source states or may state
    */
   public boolean keepsStored() {
-    return gap == P4kGap.UNREADABLE || gap == P4kGap.UNKNOWN;
+    return gap != null && gap.keepsStored();
+  }
+
+  /**
+   * Returns the value a row holds once this one is mirrored onto it.
+   *
+   * @param stored the row's value
+   * @return the stored value when it outlives this one, else this one
+   */
+  @Nullable
+  public T after(@Nullable T stored) {
+    return keepsStored() ? stored : value;
   }
 }

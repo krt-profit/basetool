@@ -25,12 +25,12 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystemRepository;
@@ -62,6 +62,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -75,7 +76,7 @@ class FeatureExpansionTest {
 
   @Autowired private SquadronRepository squadronRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   private Squadron iridium;
 
@@ -149,7 +150,7 @@ class FeatureExpansionTest {
 
     stanton = new Location();
     stanton.setName("Stanton");
-    stanton = locationRepository.save(TestPlaces.onOwnCity(stanton, cityRepository));
+    stanton = locationRepository.save(TestPlaces.onOwnObject(stanton, jdbc));
   }
 
   /**
@@ -168,13 +169,15 @@ class FeatureExpansionTest {
   void testLocationCrud_Officer_Forbidden() throws Exception {
     Location seeded = new Location();
     seeded.setName("Terra");
-    seeded = locationRepository.save(TestPlaces.onOwnCity(seeded, cityRepository));
+    seeded = locationRepository.save(TestPlaces.onOwnObject(seeded, jdbc));
     locationRepository.flush();
     UUID seededId = seeded.getId();
     long countBefore = locationRepository.count();
 
-    Location toCreate = new Location();
-    toCreate.setName("Terra Prime");
+    UUID node = TestPlaces.visibleNode(jdbc);
+    StoragePlaceCreateRequest toCreate =
+        new StoragePlaceCreateRequest(
+            "Terra Prime", null, false, false, node, TestPlaces.guidOf(jdbc, node));
     mockMvc
         .perform(
             post("/api/v1/locations")

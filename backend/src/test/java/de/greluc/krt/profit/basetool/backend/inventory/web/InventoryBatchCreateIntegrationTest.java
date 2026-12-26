@@ -27,7 +27,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -90,7 +89,6 @@ class InventoryBatchCreateIntegrationTest {
   @Autowired private OrgUnitMembershipRepository orgUnitMembershipRepository;
   @Autowired private MaterialRepository materialRepository;
   @Autowired private LocationRepository locationRepository;
-  @Autowired private CityRepository cityRepository;
 
   /** Removes the unit, the members, the materials and the place with the stock booked on them. */
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
@@ -124,8 +122,8 @@ class InventoryBatchCreateIntegrationTest {
       hiddenId = material("Batch Hidden " + tag, false);
       Location place = new Location();
       place.setName("Batch Depot " + tag);
-      Location saved = locationRepository.save(TestPlaces.onOwnCity(place, cityRepository));
-      committed.city(saved.getCity().getId());
+      Location saved = locationRepository.save(TestPlaces.onOwnObject(place, jdbc));
+      committed.place(saved.getId());
       locationId = saved.getId();
     });
   }

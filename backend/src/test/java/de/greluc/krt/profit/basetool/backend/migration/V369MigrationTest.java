@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
@@ -59,7 +58,6 @@ class V369MigrationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
-  @Autowired private CityRepository cityRepository;
 
   private UUID order;
 
@@ -74,7 +72,7 @@ class V369MigrationTest {
     Location location = new Location();
     location.setName("v369-refinery");
     UUID locationId =
-        locationRepository.saveAndFlush(TestPlaces.onOwnCity(location, cityRepository)).getId();
+        locationRepository.saveAndFlush(TestPlaces.onOwnObject(location, jdbcTemplate)).getId();
     order = UUID.randomUUID();
     jdbcTemplate.update(
         "INSERT INTO refinery_order (id, version, owner_id, location_id, last_changed_at)"

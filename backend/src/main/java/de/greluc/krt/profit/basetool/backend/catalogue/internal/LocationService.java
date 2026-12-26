@@ -29,7 +29,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationUsage;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.kernel.ConstraintViolations;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
@@ -46,6 +49,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -57,22 +61,27 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Cached CRUD service for the admin-curated {@code location} reference table.
  *
- * <p>{@code hidden} removes a row from normal dropdowns; a reference-only row (REQ-P4K-039) appears
- * in no list at all; {@code delete} is rejected with {@link EntityInUseException} while any
- * registered {@link LocationUsage} reports the location in use.
+ * <p>{@code hidden} removes a row from normal dropdowns; {@code delete} is rejected with {@link
+ * EntityInUseException} while any registered {@link LocationUsage} reports the location in use.
  */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class LocationService {
 
+  /** The database constraint that keeps two places from one name. */
+  static final String UNIQUE_NAME = "location_name_key";
+
+  private static final String NAME_TAKEN = "error.location.name.duplicate";
+
   private final LocationRepository locationRepository;
   private final LocationMapper locationMapper;
   private final List<LocationUsage> locationUsages;
   private final AuditRecorder auditRecorder;
   private final StarmapObjectRepository starmapObjectRepository;
+  private final StarmapObjectLocks objectLocks;
   private final StarmapVisibility starmapVisibility;
-  private final StarmapPlaceRows starmapPlaceRows;
+  private final UexStoragePlaceRows uexStoragePlaceRows;
   private final StarmapStorageProposals storageProposals;
   private final CatalogueAdminLiveSync adminLiveSync;
 
@@ -85,10 +94,10 @@ public class LocationService {
    */
   @Cacheable(cacheNames = CacheConfig.LOCATIONS_CACHE)
   public Page<LocationDto> getAllLocations(@NotNull Pageable pageable, boolean includeHidden) {
-    return withP4kNames(
+    return withSourceNames(
         includeHidden
-            ? locationRepository.findByReferenceOnlyFalse(pageable)
-            : locationRepository.findByHiddenFalseAndReferenceOnlyFalse(pageable));
+            ? locationRepository.findAll(pageable)
+            : locationRepository.findByHiddenFalse(pageable));
   }
 
   /**
@@ -102,12 +111,10 @@ public class LocationService {
    */
   public Page<LocationDto> searchLocations(
       @NotNull String query, boolean includeHidden, @NotNull Pageable pageable) {
-    return withP4kNames(
+    return withSourceNames(
         includeHidden
-            ? locationRepository.findByReferenceOnlyFalseAndNameContainingIgnoreCase(
-                query, pageable)
-            : locationRepository.findByHiddenFalseAndReferenceOnlyFalseAndNameContainingIgnoreCase(
-                query, pageable));
+            ? locationRepository.findByNameContainingIgnoreCase(query, pageable)
+            : locationRepository.findByHiddenFalseAndNameContainingIgnoreCase(query, pageable));
   }
 
   /**
@@ -142,7 +149,7 @@ public class LocationService {
    */
   @Cacheable(cacheNames = CacheConfig.LOCATIONS_CACHE)
   public LocationDto getLocation(@NotNull UUID id) {
-    return withP4kNames(List.of(locationMapper.toDto(requireLocation(id)))).getFirst();
+    return withSourceNames(List.of(locationMapper.toDto(requireLocation(id)))).getFirst();
   }
 
   /**
@@ -163,7 +170,7 @@ public class LocationService {
    */
   @Cacheable(cacheNames = CacheConfig.LOCATIONS_CACHE, key = "'refineries'")
   public List<LocationDto> getRefineryLocations() {
-    return withP4kNames(
+    return withSourceNames(
         locationRepository.findLocationsWithRefinery().stream()
             .map(locationMapper::toDto)
             .toList());
@@ -178,31 +185,34 @@ public class LocationService {
    */
   @Cacheable(cacheNames = CacheConfig.LOCATIONS_CACHE, key = "'homeLocations'")
   public List<LocationDto> getHomeLocations() {
-    return withP4kNames(
-        locationRepository
-            .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc()
-            .stream()
+    return withSourceNames(
+        locationRepository.findByHomeLocationTrueAndHiddenFalseOrderByNameDesc().stream()
             .map(locationMapper::toDto)
             .toList());
   }
 
   /**
-   * Creates a storage place on a starmap object an admin picked (REQ-P4K-036); cities and space
-   * stations get theirs from the UEX sync. Case-insensitive duplicate name throws {@link
-   * DuplicateEntityException} → 409 before the DB unique-constraint would.
+   * Creates a storage place on a starmap object an admin picked (REQ-P4K-036); it takes over the
+   * city and the space station that link to the object.
    *
-   * @param location transient entity naming its starmap object
+   * @param request the place and the object as the admin saw it
    * @return the persisted location
+   * @throws DuplicateEntityException when another place has the name, ignoring case
+   * @throws BusinessConflictException when the object's id stands for another object of the game,
+   *     or it already carries a storage place
    */
   @Transactional
   @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
-  public Location createLocation(@NotNull Location location) {
-    if (locationRepository.existsByNameIgnoreCase(location.getName())) {
-      throw new DuplicateEntityException(
-          "A Location with the name '" + location.getName() + "' already exists.");
+  public Location createLocation(@NotNull StoragePlaceCreateRequest request) {
+    if (locationRepository.existsByNameIgnoreCase(request.name())) {
+      throw new DuplicateEntityException(NAME_TAKEN);
     }
-    UUID objectId = requirePlaceableNode(location.getStarmapObjectId());
-    Location saved = locationRepository.save(location);
+    UUID objectId =
+        requirePlaceableNode(
+            new SeenStarmapObject(request.starmapObjectId(), request.starmapObjectGuid()));
+    Location location = locationMapper.toNewEntity(request);
+    uexStoragePlaceRows.reference(location, objectId);
+    Location saved = saveUnlessNameTaken(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_CREATED,
         saved.getId(),
@@ -214,35 +224,30 @@ public class LocationService {
   }
 
   /**
-   * Checks that a new storage place may sit on a starmap object (REQ-P4K-036): the object exists,
-   * is visible (REQ-P4K-038) or carries an open storage-place proposal (REQ-P4K-086), carries no
-   * storage place yet and is not linked by a city or space station, whose places the UEX sync
-   * creates.
+   * Locks a starmap object and checks that a new storage place may sit on it (REQ-P4K-036): it is
+   * the one the admin saw, is visible (REQ-P4K-038) or carries an open storage-place proposal
+   * (REQ-P4K-086), and carries no storage place yet.
    *
-   * @param objectId the starmap object the admin picked, or {@code null}
+   * @param seen the starmap object the admin picked
    * @return the object's id
-   * @throws BadRequestException when none is given, or the object is neither visible nor proposed
+   * @throws BadRequestException when the object is neither visible nor proposed
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when it does not exist
-   * @throws DuplicateEntityException when it already carries a storage place
+   * @throws BusinessConflictException when its id stands for another object of the game, or it
+   *     already carries a storage place
    */
   @NotNull
-  private UUID requirePlaceableNode(@Nullable UUID objectId) {
-    if (objectId == null) {
-      throw new BadRequestException("A storage place is created on a starmap object.");
-    }
-    StarmapObject object =
-        Entities.require(starmapObjectRepository.findById(objectId), "Starmap object not found");
+  private UUID requirePlaceableNode(@NotNull SeenStarmapObject seen) {
+    StarmapObject object = objectLocks.lock(seen);
     if (!StarmapVisibility.isVisible(object, starmapVisibility.liveSystems())
         && !storageProposals.isOpen(object)) {
       throw new BadRequestException(
           "Only a visible starmap object or an open storage-place proposal can carry a storage"
               + " place.");
     }
-    if (locationRepository.existsByStarmapObjectId(objectId)
-        || starmapPlaceRows.isLinkedByCityOrSpaceStation(objectId)) {
-      throw new DuplicateEntityException("The starmap object already carries a storage place.");
+    if (locationRepository.existsById(seen.id())) {
+      throw new BusinessConflictException("The starmap object already carries a storage place.");
     }
-    return objectId;
+    return seen.id();
   }
 
   /**
@@ -258,8 +263,7 @@ public class LocationService {
   @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public Location updateLocation(@NotNull UUID id, @NotNull LocationDto locationDto) {
     if (locationRepository.existsByNameIgnoreCaseAndIdNot(locationDto.name(), id)) {
-      throw new DuplicateEntityException(
-          "A Location with the name '" + locationDto.name() + "' already exists.");
+      throw new DuplicateEntityException(NAME_TAKEN);
     }
     Location location = requireLocation(id);
 
@@ -283,39 +287,59 @@ public class LocationService {
     location.setDescription(locationDto.description());
     location.setHidden(locationDto.hidden());
     location.setHomeLocation(locationDto.homeLocation());
-    return locationRepository.save(location);
+    return saveUnlessNameTaken(location);
   }
 
   /**
-   * Hides every offered storage place on a starmap object, directly or through its city or space
-   * station, for a review case whose registration is gone (REQ-P4K-088): each leaves the pickers
-   * and gets its own {@code CATALOGUE_LOCATION_UPDATED} event, and the admin starmap page is told
-   * after the commit. Runs inside the caller's transaction.
+   * Writes a location at once, so a name another admin took since the check is refused as the check
+   * refuses it.
    *
-   * @param starmapObjectId the starmap object
-   * @return how many places it hid
+   * @param location the location to write
+   * @return the persisted location
+   * @throws DuplicateEntityException when another place has the name by now
+   */
+  @NotNull
+  private Location saveUnlessNameTaken(@NotNull Location location) {
+    try {
+      return locationRepository.saveAndFlush(location);
+    } catch (DataIntegrityViolationException failure) {
+      if (ConstraintViolations.isOf(failure, UNIQUE_NAME)) {
+        throw new DuplicateEntityException(NAME_TAKEN, "name", failure);
+      }
+      throw failure;
+    }
+  }
+
+  /**
+   * Hides the offered storage place on a starmap object for a review case whose registration is
+   * gone (REQ-P4K-088): it leaves the pickers and gets its own {@code CATALOGUE_LOCATION_UPDATED}
+   * event, and the admin starmap page is told after the commit. Runs inside the caller's
+   * transaction.
+   *
+   * @param id the starmap object, whose id its place shares
+   * @return whether it hid a place; {@code false} when none is offered there
    */
   @Transactional(propagation = Propagation.MANDATORY)
   @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
-  public int hidePlacesOnStarmapObject(@NotNull UUID starmapObjectId) {
-    List<Location> places = locationRepository.findOfferedOnStarmapObject(starmapObjectId);
-    for (Location place : places) {
-      auditRecorder.record(
-          CatalogueAuditEventType.CATALOGUE_LOCATION_UPDATED,
-          place.getId(),
-          place.getName(),
-          null,
-          AuditChangedFields.create().compare("hidden", place.getHidden(), true).toDetails());
-      place.setHidden(true);
+  public boolean hideStoragePlace(@NotNull UUID id) {
+    Location place = locationRepository.findById(id).orElse(null);
+    if (place == null || Boolean.TRUE.equals(place.getHidden())) {
+      return false;
     }
-    if (!places.isEmpty()) {
-      adminLiveSync.starmapChanged();
-    }
-    return places.size();
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_LOCATION_UPDATED,
+        place.getId(),
+        place.getName(),
+        null,
+        AuditChangedFields.create().compare("hidden", place.getHidden(), true).toDetails());
+    place.setHidden(true);
+    adminLiveSync.starmapChanged();
+    return true;
   }
 
   /**
-   * Hard-deletes a location after checking it is unreferenced.
+   * Hard-deletes a location after checking it is unreferenced, and announces the admin starmap
+   * page's section, whose object is without a storage place afterwards.
    *
    * @param id location primary key
    * @throws EntityInUseException when a registered usage still references the location; the first
@@ -333,53 +357,62 @@ public class LocationService {
       }
     }
     Location location = requireLocation(id);
+    uexStoragePlaceRows.placeDeleted(location);
     locationRepository.delete(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);
+    adminLiveSync.starmapChanged();
   }
 
   /**
-   * Adds the P4K names of the linked starmap objects to a page of locations (REQ-P4K-037).
+   * Adds the P4K and UEX names to a page of locations (REQ-P4K-037).
    *
    * @param page the page of entities
    * @return the page of DTOs
    */
   @NotNull
-  private Page<LocationDto> withP4kNames(@NotNull Page<Location> page) {
+  private Page<LocationDto> withSourceNames(@NotNull Page<Location> page) {
     List<LocationDto> dtos = page.getContent().stream().map(locationMapper::toDto).toList();
-    return new PageImpl<>(withP4kNames(dtos), page.getPageable(), page.getTotalElements());
+    return new PageImpl<>(withSourceNames(dtos), page.getPageable(), page.getTotalElements());
   }
 
   /**
-   * Adds the P4K names of the linked starmap objects to locations, in one query.
+   * Adds to locations, in one query, the P4K names of their starmap objects and the UEX names of
+   * their cities and space stations.
    *
    * @param dtos the locations
-   * @return the locations, each linked one with its P4K names
+   * @return the locations with the names their sources give them
    */
   @NotNull
-  private List<LocationDto> withP4kNames(@NotNull List<LocationDto> dtos) {
+  private List<LocationDto> withSourceNames(@NotNull List<LocationDto> dtos) {
     if (dtos.isEmpty()) {
       return dtos;
     }
-    Map<UUID, P4kNames> names = new HashMap<>();
+    Map<UUID, SourceNames> names = new HashMap<>();
     for (Object[] tuple :
-        starmapObjectRepository.findP4kNamesOfLocations(
+        starmapObjectRepository.findSourceNamesOfLocations(
             dtos.stream().map(LocationDto::id).toList())) {
-      names.put((UUID) tuple[0], new P4kNames((String) tuple[1], (String) tuple[2]));
+      names.put(
+          (UUID) tuple[0],
+          new SourceNames((String) tuple[1], (String) tuple[2], (String) tuple[3]));
     }
     return dtos.stream()
         .map(dto -> {
-          P4kNames linked = names.get(dto.id());
-          return linked == null ? dto : dto.withP4kNames(linked.name(), linked.nameDe());
+          SourceNames sources = names.get(dto.id());
+          return sources == null
+              ? dto
+              : dto.withSourceNames(sources.p4kName(), sources.p4kNameDe(), sources.uexName());
         })
         .toList();
   }
 
   /**
-   * The P4K names of a location's starmap object.
+   * The names the sources of a location give it.
    *
-   * @param name the English name
-   * @param nameDe the German name
+   * @param p4kName the English P4K name
+   * @param p4kNameDe the German P4K name
+   * @param uexName the UEX name
    */
-  private record P4kNames(@Nullable String name, @Nullable String nameDe) {}
+  private record SourceNames(
+      @Nullable String p4kName, @Nullable String p4kNameDe, @Nullable String uexName) {}
 }

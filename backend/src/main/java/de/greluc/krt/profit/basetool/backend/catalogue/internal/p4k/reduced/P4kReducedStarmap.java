@@ -227,6 +227,7 @@ final class P4kReducedStarmap {
               object.recordPath(),
               object.identityOrigin(),
               texts.resolve(object.nameId()),
+              texts.englishGap(object.nameId()),
               type(object.typeGuid()),
               object.parentGuid(),
               object.hideInStarmap(),
