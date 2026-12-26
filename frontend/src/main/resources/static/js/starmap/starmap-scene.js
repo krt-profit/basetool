@@ -28,9 +28,10 @@ import { placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
 import { placeOverlay } from '/js/starmap/starmap-overlay.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
-/** @import { KeptSpots, MapLabel, NameState } from '/js/starmap/starmap-labels.js' */
+/** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { KeptSpots, NameState } from '/js/starmap/starmap-name-times.js' */
 /** @import { MapOverlay } from '/js/starmap/starmap-overlay.js' */
 
 /**
@@ -88,7 +89,7 @@ export function composeScene(
     size,
     { selected, cursor },
     { layers, model },
-    names = { kept: null, moving: false },
+    names = { kept: null, moving: false, now: 0 },
 ) {
     const { front } = layers;
     const single = new Set([...layers.single, ...(selected === null ? [] : [selected])]);

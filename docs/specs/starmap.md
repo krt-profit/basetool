@@ -115,12 +115,19 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   own planet is such a body too, except for the line of a place on its surface. Where that cannot be
   kept, the name is left out. Only the name of the chosen object shows even then.
 - An object wholly outside the map has no name, except the chosen one.
-- While the map is dragged, zoomed or turned, a name keeps its place beside its object. Once it no
-  longer fits there it is left out, never moved elsewhere. The chosen object's stays as long as it lies
-  on the map and clear of the buttons; then it moves to a better place at once. The names look for new
-  places when the map has rested for a fifth of a second, or at once when the view jumps in one step, as
-  with reduced motion. A name that still stands well beside its object keeps its side then, right beyond
-  the ring or the signs the object has by now.
+- The rules above for the place of a name hold while the map rests. While it is dragged, zoomed or
+  turned, a name keeps its place beside its object or is left out; none but the chosen object's moves
+  elsewhere:
+  - The name of a celestial body and its line may pass over markers, signs and other bodies, but not
+    over another name, a name's line, a button or the edge of the map.
+  - The name of a place is left out as soon as something is in its way, and comes back at rest.
+  - The name of a body that was left out comes back at its own place, after 300 ms at the earliest, and
+    then stays at least as long, unless it would lie on another name.
+  - The name of the chosen object shows as long as the object is on the map. It moves to a better place
+    at once when it would leave the map or come under a button.
+- The names look for new places when the map has rested for a fifth of a second, or at once when the
+  view jumps in one step, as with reduced motion. A name that still stands well beside its object keeps
+  its side then, right beyond the ring or the signs the object has by now.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons on the map, on a phone too.
@@ -140,9 +147,13 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   covers nothing, no name is farther than 48 px away, a name beside its mark has no line, and nothing
   out of sight has a name. Checked on a phone upright and sideways, in a low window and on a desktop,
   opened, zoomed, moved and turned (`starmap-names.test.mjs`).
-- [x] Through a whole turn, a zoom in and out and a drag, no name jumps and none appears, and a drawing
-  tries no more places than names were shown before (`starmap-names.test.mjs`). Wheel, drag and smooth
-  movement wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
+- [x] Through a whole turn, a zoom in and out and a drag, no name jumps, no new one appears, and a
+  drawing tries at most one place per name (`starmap-names.test.mjs`). Wheel, drag and smooth movement
+  wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
+- [x] In the same movements no name of a body comes back within 300 ms, and one that has come back goes
+  sooner only for another name; no name of a place comes back; no name lies on another. In a full turn a
+  name comes or goes twice at most on average, and on a desktop five of the seven bodies of Pyro have
+  their name on average (`starmap-names.test.mjs`).
 - [x] While the map is dragged, the name of the chosen object lies on the map and clear of the buttons
   as long as the middle of the object is on the map, and it moves only when it would not
   (`starmap-names.test.mjs`).

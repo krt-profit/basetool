@@ -23,13 +23,14 @@
 
 import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
-import { leaderTo, leadsHome, spotsApart } from '/js/starmap/starmap-leaders.js';
-import { runsThrough } from '/js/starmap/starmap-lines.js';
-import { isSeen, nodeBox, outerRadius } from '/js/starmap/starmap-rings.js';
-import { isCut, roomCost } from '/js/starmap/starmap-room.js';
+import { leaderTo, spotsApart } from '/js/starmap/starmap-leaders.js';
+import { NameRoom } from '/js/starmap/starmap-name-room.js';
+import { isHeld, mayShow, rememberMissing, shownSince } from '/js/starmap/starmap-name-times.js';
+import { isSeen, outerRadius } from '/js/starmap/starmap-rings.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLeader } from '/js/starmap/starmap-leaders.js' */
+/** @import { KeptSpot, KeptSpots, NameState } from '/js/starmap/starmap-name-times.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
@@ -46,29 +47,6 @@ import { isCut, roomCost } from '/js/starmap/starmap-room.js';
  * @property {boolean} body whether it names a star, planet or moon
  * @property {boolean} selected whether it names the chosen object
  * @property {MapLeader | null} leader the line to its object when it stands apart, else null
- */
-
-/**
- * Where a name stood in a drawing, relative to the middle of its object.
- *
- * @typedef {object} KeptSpot
- * @property {string} text the name, or its short form
- * @property {MapLabel['anchor']} anchor the end of the text at its point
- * @property {number} across the point of the text to the right, in pixels
- * @property {number} down the point of the text down, in pixels
- * @property {number} outer the radius of the object with its rings
- * @property {number | null} place which of the spots beside the object it was, or null when it stood
- *     apart, joined by a line
- */
-
-/** @typedef {Map<string, KeptSpot>} KeptSpots the spots of the names in a drawing, by object */
-
-/**
- * What the names of a level go by from one drawing to the next.
- *
- * @typedef {object} NameState
- * @property {KeptSpots | null} kept the spots of the drawing before, or null for the first of a level
- * @property {boolean} moving whether the level is being moved, so that no name looks for a spot
  */
 
 /**
@@ -92,9 +70,6 @@ const LABEL_GAP = 5;
 
 /** The room at both ends of a name, so that a wide one does not touch what is beside it, in pixels. */
 const END_ROOM = 4;
-
-/** What a line over something else costs the chosen name, as covered square pixels. */
-const LINE_OVER = 60;
 
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
@@ -279,35 +254,120 @@ function cheapest(spots, costOf) {
 }
 
 /**
- * Chooses the spot of a name. While the level is moved it is the one the name had, or none; at rest it
- * is a free one beside the object, else the one it had, else a free one apart. The chosen object's name
- * always gets one, and while the level is moved it looks for another only when it is out of sight.
+ * What a name may choose from.
  *
- * @param {{ same: LabelSpot | null, beside: () => LabelSpot[], apart: () => LabelSpot[] }} spots the
- *     spot of the drawing before, and those beside the object and apart from it
- * @param {{ isGood: (spot: LabelSpot) => boolean, isInSight: (spot: LabelSpot) => boolean, costOf: (spot: LabelSpot) => number }} rules
- *     whether a spot is free with a clear line, whether it lies on the map and clear of the buttons, and
- *     what one costs that is not good
- * @param {{ still: boolean, isChosen: boolean, name: string }} state whether the level rests, whether
- *     the object is the chosen one, and its whole name
+ * @typedef {object} NameChoice
+ * @property {MapNode} node the node of the name
+ * @property {KeptSpot | undefined} last the name in the drawing before
+ * @property {LabelSpot | null} same the spot it had then, or null without one
+ * @property {() => LabelSpot[]} beside lists the spots beside the object
+ * @property {() => LabelSpot[]} apart lists those apart from it
+ */
+
+/**
+ * Chooses the spot of a name at rest: a free one beside the object, else the one it had, else a free
+ * one apart. The chosen object's name always gets one.
+ *
+ * @param {NameChoice} choice what it may choose from
+ * @param {NameRoom} room what lies on the map
+ * @param {boolean} isChosen whether the object is the chosen one
  * @returns {LabelSpot | null} the spot, or null for no name
  */
-function chooseSpot(
-    { same, beside, apart },
-    { isGood, isInSight, costOf },
-    { still, isChosen, name },
-) {
+function restingSpot({ node, same, beside, apart }, room, isChosen) {
+    const isGood = (/** @type {LabelSpot} */ spot) => room.isGood(node, spot);
     const stays = same && isGood(same) ? same : null;
-    if (!still) {
-        if (stays || !isChosen) return stays;
-        if (same && isInSight(same)) return same;
-    }
-    if (stays && !stays.leader && stays.text === name) return stays;
+    if (stays && !stays.leader && stays.text === node.name) return stays;
     const near = beside();
     const free = near.find(isGood) ?? stays;
     if (free) return free;
     const far = apart();
-    return far.find(isGood) ?? (isChosen ? cheapest([...near, ...far], costOf) : null);
+    const good = far.find(isGood);
+    if (good || !isChosen) return good ?? null;
+    return cheapest([...near, ...far], (spot) => room.costOf(node, spot));
+}
+
+/**
+ * Finds the spot of a name while the level is moved: the one it has, or none. The name of a body may
+ * lie over marks there, and one that has just come back goes only for another name. The chosen object's
+ * name always shows, and looks for another spot once it is out of sight.
+ *
+ * @param {NameChoice} choice what it may choose from
+ * @param {NameRoom} room what lies on the map
+ * @param {{ isChosen: boolean, now: number }} state whether the object is the chosen one, and the time
+ * @returns {LabelSpot | null} the spot, or null for no name
+ */
+function movingSpot(choice, room, { isChosen, now }) {
+    const { node, last, same } = choice;
+    if (isChosen) {
+        return same && room.isInSight(same) ? same : restingSpot(choice, room, isChosen);
+    }
+    const body = !isMarker(node);
+    if (!same || !last || !mayShow(last, body, now)) return null;
+    if (!body) return room.isGood(node, same) ? same : null;
+    const stands = isHeld(last, now) ? !room.isOnName(same) : room.isGoodAboveMarks(node, same);
+    return stands ? same : null;
+}
+
+/**
+ * Collects what a name may choose from.
+ *
+ * @param {MapNode} node the node
+ * @param {KeptSpot | undefined} last the name in the drawing before
+ * @param {number} outer the radius of the node with its rings
+ * @param {ScreenBox | undefined} signs the box of its signs
+ * @param {{ room: NameRoom, still: boolean }} drawing what lies on the map, and whether the level rests
+ * @returns {NameChoice} the choice
+ */
+function choiceOf(node, last, outer, signs, { room, still }) {
+    const fontSize = isMarker(node) ? FONT_SIZE.place : FONT_SIZE.body;
+    const texts = [...new Set([node.name, shortName(node.name)])];
+    const beside = (/** @type {string} */ text) => spotsAround(node, text, fontSize, outer, signs);
+    const spotOf = (/** @type {KeptSpot} */ kept) =>
+        still && kept.place !== null
+            ? beside(kept.text)[kept.place]
+            : movedSpot(node, kept, fontSize, outer);
+    return {
+        node,
+        last,
+        same: last && texts.includes(last.text) ? spotOf(last) : null,
+        beside: () => texts.flatMap(beside),
+        apart: () =>
+            room.mayStandApart(node)
+                ? texts.flatMap((text) => spotsWithLeader(node, text, fontSize, outer))
+                : [],
+    };
+}
+
+/**
+ * Orders the names by who chooses first: the chosen object, the bodies, the places that stay single,
+ * the others. Of the same rank those come first that can stay where they stand. While the level is
+ * moved the names on show come before all that were left out.
+ *
+ * @template {NameChoice} T
+ * @param {T[]} choices the names
+ * @param {NameRoom} room what lies on the map
+ * @param {{ selected: string | null, single: Set<string>, still: boolean }} state the chosen object, the
+ *     objects that must stay single, and whether the level rests
+ * @returns {T[]} the names in their order
+ */
+function inTurn(choices, room, { selected, single, still }) {
+    const rankOf = (/** @type {MapNode} */ node) => {
+        if (node.id === selected) return ORDER.selected;
+        if (!isMarker(node)) return ORDER.body;
+        return staysSingle(node, single) ? ORDER.single : ORDER.other;
+    };
+    const canStay = (/** @type {NameChoice} */ { node, last, same }) =>
+        Boolean(last?.shown && same && !same.leader && room.isGood(node, same));
+    const orderOf = (/** @type {NameChoice} */ choice) => {
+        const { node, last } = choice;
+        const rank = rankOf(node);
+        if (still) return [rank, Number(!canStay(choice))];
+        return [Number(!last?.shown && node.id !== selected), rank];
+    };
+    return choices
+        .map((choice) => ({ choice, order: orderOf(choice) }))
+        .sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1])
+        .map(({ choice }) => choice);
 }
 
 /**
@@ -316,8 +376,9 @@ function chooseSpot(
  * object stands apart, joined by a line. A name without a free spot is shortened or left out. Only the
  * chosen object's always shows; without a free spot it stands where it covers least.
  *
- * While the level is moved, a name stays where it stands beside its object, or is left out once it no
- * longer fits there; only the chosen object's looks for another spot, once it is out of sight.
+ * While the level is moved, a name stays at its spot beside its object or is left out; only the chosen
+ * object's looks for another, once it is out of sight. That of a body may then lie over marks, but not
+ * over another name, and comes back.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
@@ -328,76 +389,45 @@ function chooseSpot(
  * @returns {{ labels: MapLabel[], kept: KeptSpots }} the names and their spots
  */
 export function placeLabels(nodes, size, { selected, cursor, single, front }, signs, before) {
-    const taken = [
-        ...nodes.filter(({ own }) => !own).map((node) => nodeBox(node, { selected, cursor })),
-        ...signs.values(),
-    ];
-    const orderOf = (/** @type {MapNode} */ node) => {
-        if (node.id === selected) return ORDER.selected;
-        if (!isMarker(node)) return ORDER.body;
-        return staysSingle(node, single) ? ORDER.single : ORDER.other;
-    };
-    const fit = roomCost(size, taken);
-    const boxes = [...signs.values(), ...(size.covered ?? [])];
-    /** @type {MapLeader[]} */
-    const lines = [];
-    const around = { nodes, boxes, lines, state: { selected, cursor }, size };
+    const still = !before.moving || before.kept === null;
+    const room = new NameRoom(nodes, size, { selected, cursor }, [...signs.values()]);
+    const choices = nodes
+        .filter(
+            (node) =>
+                !node.own &&
+                node.type !== 'group' &&
+                node.type !== 'system' &&
+                !stepsBack(node, front, selected) &&
+                (node.id === selected || isSeen(node, { selected, cursor }, size)),
+        )
+        .map((node) => {
+            const last = before.kept?.get(node.id);
+            const outer = outerRadius(node, { selected, cursor });
+            return { ...choiceOf(node, last, outer, signs.get(node), { room, still }), outer };
+        });
     /** @type {MapLabel[]} */
     const labels = [];
     /** @type {KeptSpots} */
     const kept = new Map();
-    const still = !before.moving || before.kept === null;
-    const wasShown = (/** @type {MapNode} */ { id }) => Number(before.kept?.has(id) ?? false);
-    const isFree = (/** @type {LabelSpot} */ { box }) =>
-        fit(box) < 1 && !lines.some((line) => runsThrough(line, box));
-    const named = nodes.filter(
-        (node) =>
-            !node.own &&
-            node.type !== 'group' &&
-            node.type !== 'system' &&
-            !stepsBack(node, front, selected) &&
-            (node.id === selected || isSeen(node, { selected, cursor }, size)),
-    );
-    named.sort((a, b) => orderOf(a) - orderOf(b) || wasShown(b) - wasShown(a));
-    for (const node of named) {
-        const body = !isMarker(node);
-        const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
-        const outer = outerRadius(node, { selected, cursor });
+    for (const choice of inTurn(choices, room, { selected, single, still })) {
+        const { node, last, outer } = choice;
         const isChosen = node.id === selected;
-        const texts = [...new Set([node.name, shortName(node.name)])];
-        const mayStandApart = body || isChosen;
-        const isClear = (/** @type {LabelSpot} */ { leader, letters }) =>
-            !leader || (mayStandApart && leadsHome(leader, node, letters, around));
-        const beside = (/** @type {string} */ text) =>
-            spotsAround(node, text, fontSize, outer, signs.get(node));
-        const last = before.kept?.get(node.id);
-        const spotOf = (/** @type {KeptSpot} */ kept) =>
-            still && kept.place !== null
-                ? beside(kept.text)[kept.place]
-                : movedSpot(node, kept, fontSize, outer);
-        const spot = chooseSpot(
-            {
-                same: last && texts.includes(last.text) ? spotOf(last) : null,
-                beside: () => texts.flatMap(beside),
-                apart: () =>
-                    mayStandApart
-                        ? texts.flatMap((text) => spotsWithLeader(node, text, fontSize, outer))
-                        : [],
-            },
-            {
-                isGood: (one) => isFree(one) && isClear(one),
-                isInSight: ({ box }) => !isCut(size, box),
-                costOf: (one) => fit(one.box) + (isClear(one) ? 0 : LINE_OVER),
-            },
-            { still, isChosen, name: node.name },
-        );
+        const spot = still
+            ? restingSpot(choice, room, isChosen)
+            : movingSpot(choice, room, { isChosen, now: before.now });
         if (!spot) continue;
-        taken.push(spot.box);
-        boxes.push(spot.box);
-        if (spot.leader) lines.push(spot.leader);
+        room.take(spot);
         const { x, y, anchor, text, leader, place } = spot;
-        const [across, down] = [x - node.x, y - node.y];
-        kept.set(node.id, { text, anchor, across, down, outer, place });
+        kept.set(node.id, {
+            text,
+            anchor,
+            across: x - node.x,
+            down: y - node.y,
+            outer,
+            place,
+            shown: true,
+            since: shownSince(last, { still, now: before.now }),
+        });
         labels.push({
             id: node.id,
             x,
@@ -405,10 +435,11 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             anchor,
             text,
             count: node.count,
-            body,
+            body: !isMarker(node),
             selected: isChosen,
             leader,
         });
     }
+    if (!still && before.kept) rememberMissing(kept, before.kept, before.now);
     return { labels, kept };
 }

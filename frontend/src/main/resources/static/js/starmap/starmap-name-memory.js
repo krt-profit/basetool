@@ -23,7 +23,7 @@
  */
 
 /** @import { MapView } from '/js/starmap/starmap-frame.js' */
-/** @import { KeptSpots, NameState } from '/js/starmap/starmap-labels.js' */
+/** @import { KeptSpots, NameState } from '/js/starmap/starmap-name-times.js' */
 
 /** How long the map rests before its names look for new spots, in milliseconds. */
 const SETTLE_DELAY = 200;
@@ -63,13 +63,13 @@ export class NameMemory {
      *
      * @param {MapView} view the view that is drawn
      * @param {string | null} focus the level that is drawn
-     * @returns {NameState} the spots of the drawing before and whether the map moves
+     * @returns {NameState} the spots of the drawing before, whether the map moves, and the time
      */
     before(view, focus) {
         if (view !== this.view || focus !== this.focus) this.kept = null;
         this.view = view;
         this.focus = focus;
-        return { kept: this.kept, moving: this.waiting !== null };
+        return { kept: this.kept, moving: this.waiting !== null, now: performance.now() };
     }
 
     /**
