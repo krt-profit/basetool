@@ -42,6 +42,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param slots the listed slots in game order, each before the ones below it
  * @param entriesWithoutSlot how many entries have no slot any more
  * @param calculation the values, or {@code null} for a dormant loadout
+ * @param basis the values of the reader's own loadout it is compared with, or {@code null} without
+ *     one
  * @param owner the owner, {@code null} unless an administrator reads
  */
 @DtoMirror
@@ -58,6 +60,7 @@ public record SharedLoadoutDto(
     @NotNull @Unmodifiable List<SharedSlotDto> slots,
     int entriesWithoutSlot,
     @Nullable SharedCalculationDto calculation,
+    @Nullable LoadoutValuesDto basis,
     @Nullable SharedLoadoutOwnerDto owner)
     implements ReadableLoadout {
 
@@ -76,6 +79,7 @@ public record SharedLoadoutDto(
    * @param slots the listed slots
    * @param entriesWithoutSlot how many entries have no slot
    * @param calculation the values
+   * @param basis the values it is compared with
    * @param owner the owner, for an administrator
    */
   public SharedLoadoutDto {

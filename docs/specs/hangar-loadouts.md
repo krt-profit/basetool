@@ -947,7 +947,7 @@ The owner's side is `PUT` and `DELETE /api/v1/loadouts/{loadoutId}/share`. The a
 - A fixed hint says that the values are calculated without crafting quality. It stands on every share,
   so it does not tell whether the owner stored any.
 - The page compares with the default loadout or with an own loadout of the same ship type. Both sides
-  are calculated without crafting quality.
+  are calculated without crafting quality and with the weapon assignment of the share.
 - Entries without a slot show as a count.
 
 **Acceptance**
@@ -955,12 +955,17 @@ The owner's side is `PUT` and `DELETE /api/v1/loadouts/{loadoutId}/share`. The a
 - [x] The answer has no field for a quality, an acquisition, a link, a note or, but for an admin, the
   owner.
 - [x] The hint stands on a share whose loadout has no quality.
+- [x] An own loadout of the ship type is a basis without its quality. One of another member or type
+  gives none, like an unknown one, and the share stays readable.
 
-**Tests:** `SharedLoadoutServiceTest`, `SharedLoadoutMvcTest`
+**Tests:** `SharedLoadoutServiceTest`, `SharedLoadoutMvcTest`, `LoadoutComparisonServiceTest`,
+`shared-loadout.test.mjs`
 
 > Built: `POST /api/v1/loadouts/shared` with the code in the body, at one lookup of the budget per read.
 > The provenance is dropped before anything is resolved or calculated. A dormant loadout answers with
-> `dormant` and without slots, paint and values. The comparison is open.
+> `dormant` and without slots, paint and values. The body may name an own loadout as `basisLoadoutId`,
+> whose values come back as `basis`; `GET /api/v1/loadouts/shared/comparable` lists the own loadouts of
+> a ship type, at most 200.
 
 #### REQ-LOADOUT-039 — A recipient takes a shared loadout over as an own one
 

@@ -150,7 +150,7 @@
     </th:block>
 </th:block>
 
-<div th:fragment="table" class="lo-editor" th:classappend="${reading != null} ? 'lo-editor--reading'">
+<div th:fragment="table" class="lo-editor" th:classappend="${reading != null and comparison == null} ? 'lo-editor--compare-switch'">
     <div class="lo-editor__slots">
         <section th:each="band : ${bands}" class="card card--flush lo-band" data-testid="loadout-band"
                  th:classappend="${reading != null and !reading.groupDeviates(band)} ? 'lo-factory'"

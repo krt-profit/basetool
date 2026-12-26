@@ -356,11 +356,11 @@
     }
     .lo-no-deviation,
     .lo-only-deviations .lo-factory,
-    .lo-editor--reading .lo-value__difference {
+    .lo-editor--compare-switch .lo-value__difference {
         display: none;
     }
     .lo-only-deviations .lo-no-deviation,
-    .lo-compare .lo-editor--reading .lo-value__difference {
+    .lo-compare .lo-editor--compare-switch .lo-value__difference {
         display: block;
     }
     .krt-modal.lo-window {

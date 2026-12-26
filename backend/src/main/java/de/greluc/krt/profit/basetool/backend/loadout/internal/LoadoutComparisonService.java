@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -67,6 +68,39 @@ public class LoadoutComparisonService {
   }
 
   /**
+   * Lists the member's stored loadouts of a ship type, whether or not they have a ship of it.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param shipTypeId the ship type
+   * @return the loadouts by name, empty without one
+   */
+  public @NotNull @Unmodifiable List<ComparableLoadoutDto> comparableOfType(
+      @NotNull UUID userId, @NotNull UUID shipTypeId) {
+    return List.copyOf(loadouts.findComparable(userId, shipTypeId, null, Limit.of(MAX_OFFERED)));
+  }
+
+  /**
+   * Computes a stored loadout without crafting quality at the weapon assignment of another one.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param type the ship type of the loadout on view
+   * @param loadoutId the stored loadout
+   * @param onView the loadout on view
+   * @return the values, empty when the member has no such loadout of the type
+   */
+  @NotNull
+  Optional<LoadoutValuesDto> ownWithoutQuality(
+      @NotNull UUID userId,
+      @NotNull ShipType type,
+      @NotNull UUID loadoutId,
+      @NotNull LoadoutEquipment onView) {
+    return loadouts
+        .findHeldOfType(loadoutId, userId, type.getId())
+        .map(stored -> onView.withEntries(store.of(stored).withoutProvenance().entries()))
+        .map(basis -> metrics.time(() -> computed(type, basis)));
+  }
+
+  /**
    * Computes the basis at the weapon assignment of the loadout on view, so a difference comes from
    * parts and quality alone.
    *
@@ -85,10 +119,14 @@ public class LoadoutComparisonService {
       ShipType type = ships.heldCarrying(userId, shipId).getShipType();
       LoadoutEquipment onView =
           LoadoutRequests.assembled(request.entries(), request.assignments(), null);
-      LoadoutEquipment basis = basis(userId, type.getId(), request, onView);
-      ResolvedLoadout resolved = reader.read(type, basis).resolved();
-      return calculator.values(type, basis, resolved, calculator.parts(resolved));
+      return computed(type, basis(userId, type.getId(), request, onView));
     });
+  }
+
+  private @NotNull LoadoutValuesDto computed(
+      @NotNull ShipType type, @NotNull LoadoutEquipment basis) {
+    ResolvedLoadout resolved = reader.read(type, basis).resolved();
+    return calculator.values(type, basis, resolved, calculator.parts(resolved));
   }
 
   private @NotNull LoadoutEquipment basis(

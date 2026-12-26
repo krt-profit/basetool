@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.web;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.ComparableLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutComparisonService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutTakeOverRequest;
@@ -64,6 +66,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SharedLoadoutController {
 
   private final SharedLoadoutService service;
+  private final LoadoutComparisonService comparisons;
   private final LoadoutTakeOverService takeOver;
   private final LoadoutShareReportService reports;
   private final AuthHelperService authHelperService;
@@ -71,7 +74,7 @@ public class SharedLoadoutController {
   /**
    * Reads a shared loadout.
    *
-   * @param request the code as typed
+   * @param request the code as typed and the own loadout to compare with
    * @param userId the caller, from the token
    * @return the loadout as it is now, without its private fields
    */
@@ -80,7 +83,8 @@ public class SharedLoadoutController {
       summary = "Read a shared loadout by its code.",
       description =
           "Every call costs one token of the member's budget for lookups. The answer never tells"
-              + " how the owner got a part; only an administrator reads the owner.")
+              + " how the owner got a part; only an administrator reads the owner. It is compared"
+              + " with an own loadout of the ship type on request; another one gives no basis.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The loadout with its values."),
     @ApiResponse(
@@ -93,7 +97,23 @@ public class SharedLoadoutController {
   })
   public SharedLoadoutDto readSharedLoadout(
       @Valid @RequestBody SharedLoadoutRequest request, @CurrentUserId UUID userId) {
-    return service.read(request.code(), userId, authHelperService.isAdmin());
+    return service.read(
+        request.code(), userId, authHelperService.isAdmin(), request.basisLoadoutId());
+  }
+
+  /**
+   * Lists the caller's stored loadouts of a ship type.
+   *
+   * @param shipTypeId the ship type of the share
+   * @param userId the caller, from the token
+   * @return the loadouts a shared one can be compared with, by name
+   */
+  @GetMapping("/comparable")
+  @Operation(summary = "List the own loadouts that a shared loadout can be compared with.")
+  @ApiResponse(responseCode = "200", description = "The loadouts by name, empty without one.")
+  public List<ComparableLoadoutDto> listLoadoutsComparableWithShare(
+      @RequestParam UUID shipTypeId, @CurrentUserId UUID userId) {
+    return comparisons.comparableOfType(userId, shipTypeId);
   }
 
   /**

@@ -52,13 +52,30 @@ class LoadoutReadings {
   private final ValuePanel valuePanel;
 
   /**
-   * Fills the model.
+   * Fills the model for a loadout that is compared with the default one.
    *
    * @param model receives {@code resolved}, {@code bands}, {@code values} and {@code reading}
    * @param loadout the loadout
    * @param locale the page's language
    */
   void fill(@NotNull Model model, @NotNull ReadableLoadout loadout, @NotNull Locale locale) {
+    SharedCalculationDto calculation = loadout.calculation();
+    fill(model, loadout, calculation == null ? null : calculation.standard(), locale);
+  }
+
+  /**
+   * Fills the model.
+   *
+   * @param model receives {@code resolved}, {@code bands}, {@code values} and {@code reading}
+   * @param loadout the loadout
+   * @param basis the values it is compared with, or {@code null} for no comparison
+   * @param locale the page's language
+   */
+  void fill(
+      @NotNull Model model,
+      @NotNull ReadableLoadout loadout,
+      @Nullable LoadoutValuesDto basis,
+      @NotNull Locale locale) {
     List<ResolvedSlotDto> slots = loadout.resolvedSlots();
     SharedCalculationDto calculation = loadout.calculation();
     LoadoutValuesDto values = calculation == null ? null : calculation.values();
@@ -68,7 +85,9 @@ class LoadoutReadings {
     model.addAttribute("bands", bands);
     model.addAttribute(
         "values",
-        calculation == null ? null : valuePanel.of(calculation, SlotTrails.byPath(bands), locale));
+        calculation == null
+            ? null
+            : valuePanel.of(calculation, basis, SlotTrails.byPath(bands), locale));
     model.addAttribute(
         "reading",
         new LoadoutReading(

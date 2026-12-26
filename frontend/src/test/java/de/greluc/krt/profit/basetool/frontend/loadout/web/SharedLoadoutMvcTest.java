@@ -26,7 +26,6 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,7 +38,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ComparableLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareReportRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotGroup;
@@ -88,6 +89,7 @@ class SharedLoadoutMvcTest {
   private static final String PAGE = "/loadouts/code/" + CODE;
   private static final String SHARED = "/api/v1/loadouts/shared";
   private static final UUID SHIP_TYPE = UUID.fromString("10ad0000-0000-4000-8000-000000000003");
+  private static final UUID OWN = UUID.fromString("10ad0000-0000-4000-8000-000000000005");
   private static final UUID OWNER = UUID.fromString("10ad0000-0000-4000-8000-000000000004");
 
   @Autowired private WebApplicationContext context;
@@ -113,8 +115,52 @@ class SharedLoadoutMvcTest {
         .contains("data-testid=\"loadout-values\"")
         .contains("data-testid=\"shared-loadout-quality\"")
         .contains("data-testid=\"loadout-only-deviations\"")
-        .doesNotContain("data-testid=\"loadout-comparison\"")
+        .contains("data-testid=\"loadout-comparison\"")
+        .doesNotContain("data-testid=\"loadout-compare-default\"")
+        .doesNotContain("data-testid=\"loadout-difference\"")
         .contains("data-live-sync-topic=\"loadout-share:" + SHARE + "\"");
+  }
+
+  @Test
+  void theDefaultLoadout_isABasis_withoutAnotherRead() throws Exception {
+    assertThat(render(get(PAGE).param("basis", "DEFAULT")))
+        .containsPattern("<option value=\"DEFAULT\" selected=\"selected\">Standard-Loadout")
+        .doesNotContain("Dieses Loadout ohne Fertigungsqualität")
+        .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
+    verify(backendApiClient)
+        .post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class);
+  }
+
+  @Test
+  void anOwnLoadout_isABasis_namedWithItsShip() throws Exception {
+    comparable();
+    when(backendApiClient.post(
+            SHARED, new SharedLoadoutRequest(CODE, OWN), SharedLoadoutDto.class))
+        .thenReturn(shared(false, false, null, values("other_slot")));
+
+    assertThat(render(get(PAGE).param("fragment", "share").param("basis", OWN.toString())))
+        .containsPattern("<option value=\"" + OWN + "\" selected=\"selected\">Jagd \\(Bea\\)")
+        .contains("data-testid=\"loadout-basis-assignment\"")
+        .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
+  }
+
+  @Test
+  void anOwnLoadoutThatIsGone_leavesTheShareStanding_andSaysSo() throws Exception {
+    when(backendApiClient.post(
+            SHARED, new SharedLoadoutRequest(CODE, OWN), SharedLoadoutDto.class))
+        .thenReturn(shared(false, false, null));
+
+    assertThat(render(get(PAGE).param("basis", OWN.toString())))
+        .contains("data-testid=\"loadout-basis-unavailable\"")
+        .contains("Attrition-3 Repeater")
+        .doesNotContain("data-testid=\"loadout-difference\"");
+  }
+
+  @Test
+  void aBasisThatIsNone_isRefused() throws Exception {
+    mockMvc
+        .perform(get(PAGE).param("basis", "else").with(viewer("ROLE_USER")))
+        .andExpect(status().isBadRequest());
   }
 
   @Test
@@ -136,7 +182,7 @@ class SharedLoadoutMvcTest {
 
   @Test
   void aCodeThatOpensNothing_losesTheSignal() throws Exception {
-    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE), SharedLoadoutDto.class))
+    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
         .thenThrow(new BackendServiceException("not found", null, 404));
 
     String page =
@@ -154,7 +200,7 @@ class SharedLoadoutMvcTest {
 
   @Test
   void anotherRefusalOfTheBackend_isNotShownAsALostSignal() throws Exception {
-    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE), SharedLoadoutDto.class))
+    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
         .thenThrow(new BackendServiceException("too many", null, 429));
 
     String page =
@@ -209,20 +255,36 @@ class SharedLoadoutMvcTest {
   }
 
   private void opens(SharedLoadoutDto shared) {
-    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE), SharedLoadoutDto.class))
+    when(backendApiClient.post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class))
         .thenReturn(shared);
   }
 
   private void ships(TakeOverShipDto... ships) {
     when(backendApiClient.get(
-            anyString(),
+            eq(SHARED + "/ships?shipTypeId={shipTypeId}"),
             ArgumentMatchers.<ParameterizedTypeReference<List<TakeOverShipDto>>>any(),
             eq(SHIP_TYPE)))
         .thenReturn(List.of(ships));
   }
 
+  private void comparable() {
+    when(backendApiClient.get(
+            eq(SHARED + "/comparable?shipTypeId={shipTypeId}"),
+            ArgumentMatchers.<ParameterizedTypeReference<List<ComparableLoadoutDto>>>any(),
+            eq(SHIP_TYPE)))
+        .thenReturn(List.of(new ComparableLoadoutDto(OWN, "Jagd", SHIP, "Bea")));
+  }
+
   private static SharedLoadoutDto shared(
       boolean stale, boolean dormant, @Nullable SharedLoadoutOwnerDto owner) {
+    return shared(stale, dormant, owner, null);
+  }
+
+  private static SharedLoadoutDto shared(
+      boolean stale,
+      boolean dormant,
+      @Nullable SharedLoadoutOwnerDto owner,
+      @Nullable LoadoutValuesDto basis) {
     SharedSlotDto nose =
         new SharedSlotDto(
             "hardpoint_nose",
@@ -257,6 +319,7 @@ class SharedLoadoutMvcTest {
             ? null
             : new SharedCalculationDto(
                 "4.8.0-live.1", 2, Set.of(), values("hardpoint_nose"), values("hardpoint_nose")),
+        basis,
         owner);
   }
 

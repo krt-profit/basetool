@@ -19,16 +19,18 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The code of a shared loadout. No rule refuses its text before the lookup, so that a malformed
+ * The code of a shared loadout and what it is compared with. No rule refuses its text before the lookup, so that a malformed
  * code costs a token and answers like an unknown one (REQ-TRADE-090).
  *
  * @param code the code as the member typed it
+ * @param basisLoadoutId an own loadout to compare with, or {@code null} for none
  */
-public record SharedLoadoutRequest(@Nullable String code) {
+public record SharedLoadoutRequest(@Nullable String code, @Nullable UUID basisLoadoutId) {
 
   /**
    * Names the type without the code (REQ-TRADE-089).

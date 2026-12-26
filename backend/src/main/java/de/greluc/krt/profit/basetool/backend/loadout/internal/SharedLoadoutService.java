@@ -45,6 +45,7 @@ public class SharedLoadoutService {
   private final LoadoutShares shares;
   private final LoadoutEquipmentStore store;
   private final ShownLoadoutReader reader;
+  private final LoadoutComparisonService comparisons;
   private final LoadoutShareReportRepository reports;
 
   /**
@@ -53,14 +54,20 @@ public class SharedLoadoutService {
    * @param code the code as typed; every call costs one lookup
    * @param readerId the reader's {@code app_user.id}
    * @param administrator whether the reader is an administrator, who also sees the owner
+   * @param basisLoadoutId an own loadout of the reader to compare with, or {@code null}; one that
+   *     is not theirs or of another ship type gives no basis, like an unknown one
    * @return the loadout without its private fields
    * @throws NotFoundException when the code opens no loadout
    */
   public @NotNull SharedLoadoutDto read(
-      @Nullable String code, @NotNull UUID readerId, boolean administrator) {
+      @Nullable String code,
+      @NotNull UUID readerId,
+      boolean administrator,
+      @Nullable UUID basisLoadoutId) {
     SharedLoadout shared = opening.open(code, readerId);
     ShipType type = shared.ship().getShipType();
-    ShownLoadout shown = reader.read(type, store.of(shared.loadout()).withoutProvenance());
+    LoadoutEquipment onView = store.of(shared.loadout()).withoutProvenance();
+    ShownLoadout shown = reader.read(type, onView);
     return new SharedLoadoutDto(
         shared.loadout().getId(),
         Entities.require(shares.shareIdOf(shared.loadout().getId()), NOT_FOUND),
@@ -74,6 +81,9 @@ public class SharedLoadoutService {
         shown.slots().stream().map(SharedSlotDto::of).toList(),
         shown.entriesWithoutSlot(),
         shown.calculation(),
+        shown.dormant() || basisLoadoutId == null
+            ? null
+            : comparisons.ownWithoutQuality(readerId, type, basisLoadoutId, onView).orElse(null),
         administrator ? owner(shared) : null);
   }
 

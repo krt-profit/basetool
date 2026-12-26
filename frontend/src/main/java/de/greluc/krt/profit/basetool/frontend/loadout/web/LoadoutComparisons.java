@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutShareBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.BasisChoice;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.BasisOption;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ComparableLoadoutDto;
@@ -50,6 +51,7 @@ class LoadoutComparisons {
   private static final String BASIS = "loadout.basis.";
 
   private final LoadoutBackendClient loadouts;
+  private final LoadoutShareBackendClient shares;
   private final MessageSource messages;
 
   /**
@@ -115,8 +117,50 @@ class LoadoutComparisons {
           new BasisOption(
               loadout.loadoutId().toString(), name(loadout, loadoutId, shipId, locale)));
     }
+    return panel(options, choice, values);
+  }
+
+  /**
+   * Words the choice on the page of a shared loadout: the default loadout and the reader's own ones
+   * of the ship type (REQ-LOADOUT-038).
+   *
+   * @param shipTypeId the ship type of the share
+   * @param choice the basis, or {@code null} for no comparison
+   * @param values the values of the basis, or {@code null} when it gives none
+   * @param locale the page's language
+   * @return the choice with its options, without the own loadouts when they cannot be read
+   */
+  @NotNull
+  ComparisonPanel sharePanel(
+      @NotNull UUID shipTypeId,
+      @Nullable BasisChoice choice,
+      @Nullable LoadoutValuesDto values,
+      @NotNull Locale locale) {
+    List<ComparableLoadoutDto> own =
+        SectionFallback.load(
+            log, "loadout-share-comparable", () -> shares.comparable(shipTypeId), List.of());
+    List<BasisOption> options = new ArrayList<>();
+    options.add(fixed(LoadoutBasis.DEFAULT, locale));
+    if (own != null) {
+      own.forEach(loadout ->
+          options.add(new BasisOption(loadout.loadoutId().toString(), ownName(loadout, locale))));
+    }
+    return panel(options, choice, values);
+  }
+
+  private static @NotNull ComparisonPanel panel(
+      @NotNull List<BasisOption> options,
+      @Nullable BasisChoice choice,
+      @Nullable LoadoutValuesDto values) {
     return new ComparisonPanel(
         options, choice == null ? null : choice.value(), choice != null && values == null);
+  }
+
+  private @NotNull String ownName(@NotNull ComparableLoadoutDto loadout, @NotNull Locale locale) {
+    String ship = loadout.shipName();
+    return ship == null || ship.isBlank()
+        ? loadout.name()
+        : text("ofShip", locale, loadout.name(), ship);
   }
 
   private @NotNull BasisOption fixed(@NotNull LoadoutBasis basis, @NotNull Locale locale) {

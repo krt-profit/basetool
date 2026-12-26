@@ -18,8 +18,8 @@
  */
 
 /**
- * The page behind a share code (REQ-LOADOUT-037): it follows the owner's changes in place, takes the
- * loadout over onto an own ship and reports it.
+ * The page behind a share code (REQ-LOADOUT-037): it follows the owner's changes in place, compares
+ * the loadout with the chosen basis, takes it over onto an own ship and reports it.
  */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
@@ -51,10 +51,30 @@ function pageText(name) {
     return container?.dataset[name] || '';
 }
 
+/**
+ * Finds the choice of what the values are compared with, which every rendering replaces.
+ *
+ * @returns {HTMLSelectElement | null} the choice, null without values
+ */
+function basisChoice() {
+    const select = document.getElementById('loadout-basis');
+    return select instanceof HTMLSelectElement ? select : null;
+}
+
+/**
+ * Names the page with the chosen basis, so that a peer's change keeps the comparison.
+ *
+ * @returns {string} the address
+ */
+function pageUrl() {
+    const basis = basisChoice()?.value;
+    return basis ? `${location.pathname}?basis=${encodeURIComponent(basis)}` : location.pathname;
+}
+
 const sections = krtPageSections.create({
     topicClass: 'LOADOUT_SHARE',
     sections: { share: { container: '#shared-loadout', fragmentValue: 'share' } },
-    pageUrl: () => location.pathname,
+    pageUrl,
     topic: container?.dataset.liveSyncTopic || null,
     dict: () => ({ refreshError: pageText('loadError') }),
     keys: { refreshErrorKey: 'refreshError' },
@@ -75,6 +95,12 @@ function showRefusal(body) {
 initModeration(createModerator({ sections, section: 'share', text: pageText }), pageText);
 initValuesBar();
 if (container) initReading(container);
+
+container?.addEventListener('change', async (event) => {
+    if (!(event.target instanceof HTMLSelectElement) || event.target !== basisChoice()) return;
+    await sections.refresh('share', { broadcast: false });
+    if (document.activeElement === document.body) basisChoice()?.focus();
+});
 
 krtEvents.on('click', 'loadout-take-over-open', (button) => {
     const name = takeOverForm?.elements.namedItem('name');

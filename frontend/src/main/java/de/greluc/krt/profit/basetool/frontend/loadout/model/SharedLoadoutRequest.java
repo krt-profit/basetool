@@ -20,15 +20,18 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Asks for the loadout a code opens. The text of the record masks the code.
  *
  * @param code the code as the address carries it
+ * @param basisLoadoutId an own loadout to compare with, or {@code null} for none
  */
 @DtoMirror
-public record SharedLoadoutRequest(@NotNull String code) {
+public record SharedLoadoutRequest(@NotNull String code, @Nullable UUID basisLoadoutId) {
 
   /**
    * Leaves the code out.

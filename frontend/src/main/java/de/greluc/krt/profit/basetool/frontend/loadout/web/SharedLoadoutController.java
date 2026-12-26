@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutShareBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.BasisChoice;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareReportForm;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareReportRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutTakeOverForm;
@@ -31,6 +32,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutTakeOverReque
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedLoadoutDto;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -73,6 +75,7 @@ public class SharedLoadoutController {
    *
    * @param code the code
    * @param fragment {@code share} for the share alone; anything else renders the page
+   * @param basis what the values are compared with, or {@code null} for no comparison
    * @param locale the page's language
    * @param model receives what {@link SharedLoadoutPage} fills; {@code shared} is absent for a code
    *     that opens nothing
@@ -83,13 +86,14 @@ public class SharedLoadoutController {
   public @NotNull String page(
       @PathVariable @NotNull String code,
       @Nullable @RequestParam(required = false) String fragment,
+      @Nullable @RequestParam(required = false) BasisChoice basis,
       @NotNull Locale locale,
       @NotNull Model model,
       @NotNull HttpServletResponse response) {
     boolean alone = SHARE_FRAGMENT.equals(fragment);
-    SharedLoadoutDto shared = open(code);
+    SharedLoadoutDto shared = open(code, basis == null ? null : basis.loadoutId());
     if (shared != null) {
-      page.fill(model, shared, locale);
+      page.fill(model, shared, basis, locale);
     } else if (!alone) {
       response.setStatus(HttpStatus.NOT_FOUND.value());
     }
@@ -134,9 +138,9 @@ public class SharedLoadoutController {
         });
   }
 
-  private @Nullable SharedLoadoutDto open(@NotNull String code) {
+  private @Nullable SharedLoadoutDto open(@NotNull String code, @Nullable UUID basisLoadoutId) {
     try {
-      return shares.shared(code);
+      return shares.shared(code, basisLoadoutId);
     } catch (BackendServiceException refused) {
       if (refused.getStatusCode() == HttpStatus.NOT_FOUND.value()) {
         return null;

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.client;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ComparableLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareReportRequest;
@@ -49,6 +50,9 @@ public class LoadoutShareBackendClient {
   private static final ParameterizedTypeReference<List<TakeOverShipDto>> SHIPS =
       new ParameterizedTypeReference<>() {};
 
+  private static final ParameterizedTypeReference<List<ComparableLoadoutDto>> COMPARABLE =
+      new ParameterizedTypeReference<>() {};
+
   private final BackendApiClient backendApiClient;
 
   /**
@@ -74,10 +78,23 @@ public class LoadoutShareBackendClient {
    * Reads the loadout a code opens. Every call spends one lookup of the caller's budget.
    *
    * @param code the code
+   * @param basisLoadoutId an own loadout to compare with, or {@code null} for none
    * @return the loadout as everyone with the code reads it
    */
-  public @Nullable SharedLoadoutDto shared(@NotNull String code) {
-    return backendApiClient.post(SHARED, new SharedLoadoutRequest(code), SharedLoadoutDto.class);
+  public @Nullable SharedLoadoutDto shared(@NotNull String code, @Nullable UUID basisLoadoutId) {
+    return backendApiClient.post(
+        SHARED, new SharedLoadoutRequest(code, basisLoadoutId), SharedLoadoutDto.class);
+  }
+
+  /**
+   * Lists the caller's stored loadouts of a ship type.
+   *
+   * @param shipTypeId the ship type
+   * @return the loadouts a shared one of that type can be compared with
+   */
+  public @Nullable List<ComparableLoadoutDto> comparable(@NotNull UUID shipTypeId) {
+    return backendApiClient.get(
+        SHARED + "/comparable?shipTypeId={shipTypeId}", COMPARABLE, shipTypeId);
   }
 
   /**

@@ -22,6 +22,9 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutShareBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.BasisChoice;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.TakeOverShipDto;
 import java.util.List;
@@ -51,17 +54,23 @@ class SharedLoadoutPage {
 
   private final LoadoutShareBackendClient shares;
   private final LoadoutReadings readings;
+  private final LoadoutComparisons comparisons;
 
   /**
    * Fills the model.
    *
    * @param model receives {@code shared}, {@code shareTopic}, {@code takeOverShips} and {@code
-   *     takeOverObstacle}, both {@code null} when the ships could not be read, and what {@link
-   *     LoadoutReadings} fills
+   *     takeOverObstacle}, both {@code null} when the ships could not be read, {@code comparison},
+   *     {@code null} without values, and what {@link LoadoutReadings} fills
    * @param shared the shared loadout
+   * @param choice what the values are compared with, or {@code null} for no comparison
    * @param locale the page's language
    */
-  void fill(@NotNull Model model, @NotNull SharedLoadoutDto shared, @NotNull Locale locale) {
+  void fill(
+      @NotNull Model model,
+      @NotNull SharedLoadoutDto shared,
+      @Nullable BasisChoice choice,
+      @NotNull Locale locale) {
     List<TakeOverShipDto> ships =
         shared.dormant()
             ? null
@@ -72,7 +81,26 @@ class SharedLoadoutPage {
         "shareTopic", LiveSyncTopicClass.LOADOUT_SHARE.topic(shared.shareId().toString()));
     model.addAttribute("takeOverShips", ships);
     model.addAttribute("takeOverObstacle", ships == null ? null : obstacle(shared, ships));
-    readings.fill(model, shared, locale);
+    SharedCalculationDto calculation = shared.calculation();
+    LoadoutValuesDto basis =
+        calculation == null || choice == null ? null : basis(shared, calculation, choice);
+    model.addAttribute(
+        "comparison",
+        calculation == null
+            ? null
+            : comparisons.sharePanel(shared.shipTypeId(), choice, basis, locale));
+    readings.fill(model, shared, basis, locale);
+  }
+
+  private static @Nullable LoadoutValuesDto basis(
+      @NotNull SharedLoadoutDto shared,
+      @NotNull SharedCalculationDto calculation,
+      @NotNull BasisChoice choice) {
+    return switch (choice.basis()) {
+      case DEFAULT -> calculation.standard();
+      case LOADOUT -> shared.basis();
+      case WITHOUT_QUALITY -> null;
+    };
   }
 
   private static @Nullable Obstacle obstacle(

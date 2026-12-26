@@ -319,7 +319,7 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
    *
    * @param ownerId the member's {@code app_user.id}
    * @param shipTypeId the ship type
-   * @param firstShipId the ship whose loadouts come first
+   * @param firstShipId the ship whose loadouts come first, or {@code null} for none
    * @param limit the most rows to read
    * @return the loadouts with their ships
    */
@@ -334,7 +334,7 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<ComparableLoadoutDto> findComparable(
       @Param("ownerId") UUID ownerId,
       @Param("shipTypeId") UUID shipTypeId,
-      @Param("firstShipId") UUID firstShipId,
+      @Param("firstShipId") @Nullable UUID firstShipId,
       Limit limit);
 
   /**

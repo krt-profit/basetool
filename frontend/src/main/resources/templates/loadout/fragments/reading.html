@@ -7,7 +7,7 @@
         <input type="checkbox" role="switch" id="loadout-only-deviations" data-testid="loadout-only-deviations">
         <span th:text="#{loadout.reading.onlyDeviations}">Nur Abweichungen vom Standard</span>
     </label>
-    <label th:if="${values != null}" class="krt-switch" for="loadout-compare-default">
+    <label th:if="${values != null and comparison == null}" class="krt-switch" for="loadout-compare-default">
         <input type="checkbox" role="switch" id="loadout-compare-default" data-testid="loadout-compare-default">
         <span th:text="#{loadout.reading.compare}">Mit dem Standard-Loadout vergleichen</span>
     </label>

@@ -171,6 +171,21 @@ class LoadoutComparisonServiceTest {
   }
 
   @Test
+  void theOfferForAShare_listsTheOwnLoadoutsOfTheType_byName() {
+    stored(ship, "Zulu", null);
+    stored(hangar.ship(member, parts.type), "alpha", null);
+    User stranger = hangar.user("stranger");
+    loadouts.create(
+        stranger.getId(),
+        hangar.ship(stranger, parts.type).getId(),
+        new LoadoutCreateRequest("Hidden", null));
+
+    assertThat(service.comparableOfType(member.getId(), parts.type.getId()))
+        .extracting(ComparableLoadoutDto::name)
+        .containsExactly("alpha", "Zulu");
+  }
+
+  @Test
   void aLoadout_isNamedExactlyForItsBasis() {
     assertThat(validator.validate(request(LoadoutBasis.LOADOUT, null, List.of()))).hasSize(1);
     assertThat(validator.validate(request(LoadoutBasis.DEFAULT, UUID.randomUUID(), List.of())))

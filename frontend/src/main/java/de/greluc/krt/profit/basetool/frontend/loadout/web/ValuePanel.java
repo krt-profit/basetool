@@ -99,9 +99,10 @@ class ValuePanel {
   }
 
   /**
-   * Writes the values of a loadout on view, compared with the default loadout.
+   * Writes the values of a loadout its reader cannot edit.
    *
    * @param calculated the calculator's answer
+   * @param basis the values it is compared with, or {@code null} for no comparison
    * @param names the names of the slots by path
    * @param locale the page's language
    * @return the panel
@@ -109,12 +110,13 @@ class ValuePanel {
   @NotNull
   ValuesView of(
       @NotNull SharedCalculationDto calculated,
+      @Nullable LoadoutValuesDto basis,
       @NotNull Map<String, String> names,
       @NotNull Locale locale) {
     Writing writing = new Writing(calculated.disputed(), names, locale);
     return new ValuesView(
-        groups(calculated.values(), calculated.standard(), writing),
-        weaponGroups(calculated.values(), calculated.standard(), writing),
+        groups(calculated.values(), basis, writing),
+        weaponGroups(calculated.values(), basis, writing),
         partDetails.of(calculated.values(), locale),
         partDetails.powerPools(calculated.values().resources().powerPools(), locale),
         List.of(),

@@ -32,6 +32,8 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -102,6 +104,7 @@ class SharedLoadoutServiceTest {
   @MockitoSpyBean private LiveSyncPublisher publisher;
 
   private final UUID reader = UUID.randomUUID();
+  private HangarFixtures hangar;
   private EquipmentFixtures parts;
   private User member;
   private UUID ship;
@@ -110,7 +113,7 @@ class SharedLoadoutServiceTest {
 
   @BeforeEach
   void seed() {
-    HangarFixtures hangar = HangarFixtures.of(context).withTag("Shared" + UUID.randomUUID());
+    hangar = HangarFixtures.of(context).withTag("Shared" + UUID.randomUUID());
     parts = new EquipmentFixtures(context, hangar);
     member = hangar.user("member");
     ship = hangar.ship(member, parts.type).getId();
@@ -206,8 +209,61 @@ class SharedLoadoutServiceTest {
   }
 
   @Test
+  void anOwnLoadoutOfTheType_isTheBasis_withoutItsQuality_atTheAssignmentOnView() {
+    new PartValueFixtures(entityManager)
+        .stat(parts.otherShield, BlueprintStatProperty.SHIELD_MAX_HEALTH, 5000.0);
+    new RecipeFixtures(context)
+        .recipe(
+            parts.otherShield, 1, null, BlueprintStatProperty.SHIELD_MAX_HEALTH.getPropertyKey());
+    entityManager.flush();
+    save(0, entry(SHIELD, null));
+    User other = hangar.user("reader");
+    UUID own =
+        stored(
+            other,
+            parts.type,
+            new SlotEntryRequest(
+                SHIELD,
+                parts.otherShield,
+                Acquisition.CRAFTED,
+                null,
+                List.of(RecipeFixtures.quality(0, 1000))));
+    entityManager.clear();
+
+    SharedLoadoutDto shared = service.read(code, other.getId(), false, own);
+
+    LoadoutCalculationDto plain =
+        calculation.calculate(
+            member.getId(),
+            ship,
+            new LoadoutCalculationRequest(
+                List.of(entry(SHIELD, parts.otherShield)), assignments()));
+    LoadoutValuesDto basis = Objects.requireNonNull(shared.basis());
+    assertThat(basis).isEqualTo(plain.values());
+    assertThat(basis.defence().shieldCapacity().value()).isEqualTo(5000.0);
+    assertThat(read().basis()).isNull();
+  }
+
+  @Test
+  void aLoadoutOfAnotherMemberOrType_isNoBasis_likeAnUnknownOne() {
+    User other = hangar.user("reader");
+    UUID foreign = stored(hangar.user("stranger"), parts.type, entry(SHIELD, null));
+    UUID otherType =
+        stored(
+            other,
+            LoadoutFixtures.of(context).withPorts(hangar.shipType("Other type", true)),
+            entry(SHIELD, null));
+
+    for (UUID none : List.of(foreign, otherType, loadout, UUID.randomUUID())) {
+      SharedLoadoutDto shared = service.read(code, other.getId(), false, none);
+      assertThat(shared.basis()).isNull();
+      assertThat(shared.calculation()).isNotNull();
+    }
+  }
+
+  @Test
   void onlyAnAdministrator_readsTheOwner() {
-    SharedLoadoutDto shared = service.read(code, reader, true);
+    SharedLoadoutDto shared = service.read(code, reader, true, null);
 
     assertThat(shared.owner())
         .isEqualTo(new SharedLoadoutOwnerDto(member.getId(), member.getEffectiveName(), 0));
@@ -249,7 +305,7 @@ class SharedLoadoutServiceTest {
             .value();
 
     for (String unknown : List.of(route, "R0000000000", "")) {
-      assertThatThrownBy(() -> service.read(unknown, reader, false))
+      assertThatThrownBy(() -> service.read(unknown, reader, false, null))
           .isInstanceOf(NotFoundException.class)
           .hasMessage("Share not found");
     }
@@ -329,6 +385,26 @@ class SharedLoadoutServiceTest {
     assertAnnounced(room);
   }
 
+  private @NotNull UUID stored(
+      @NotNull User owner, @NotNull ShipType type, @NotNull SlotEntryRequest entry) {
+    UUID stored =
+        loadouts
+            .create(
+                owner.getId(),
+                hangar.ship(owner, type).getId(),
+                new LoadoutCreateRequest("Own", null))
+            .id();
+    equipment.save(
+        owner.getId(),
+        stored,
+        new LoadoutEquipmentRequest(
+            0L,
+            List.of(entry),
+            null,
+            List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP))));
+    return stored;
+  }
+
   private void assertAnnounced(@NotNull UUID shareId) {
     verify(publisher).publishAfterCommit(eq(room(shareId)), eq(List.of("share")));
     clearInvocations(publisher);
@@ -345,7 +421,7 @@ class SharedLoadoutServiceTest {
   }
 
   private @NotNull SharedLoadoutDto read() {
-    return service.read(code, reader, false);
+    return service.read(code, reader, false, null);
   }
 
   private void save(long seen, @NotNull SlotEntryRequest entry) {
