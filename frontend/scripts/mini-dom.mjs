@@ -48,13 +48,26 @@ function split(selector, separator) {
     return parts.map((part) => part.trim()).filter(Boolean);
 }
 
+/** Numbers the elements, so that no two are the same to a comparison. */
+let serial = 0;
+
+/**
+ * Gives a node properties a failed assertion does not print. It prints and compares every enumerable one
+ * to any depth, so it would print the whole page for each node inside an element.
+ */
+function hide(node, properties) {
+    for (const [name, value] of Object.entries(properties)) {
+        Object.defineProperty(node, name, { value, writable: true });
+    }
+}
+
 /** A text of the document. */
 class MiniText {
     constructor(data) {
         this.data = data;
         this.nodeType = 3;
         this.nodeName = '#text';
-        this.parentNode = null;
+        hide(this, { parentNode: null });
     }
 
     get textContent() {
@@ -77,16 +90,13 @@ class MiniText {
 /** An element of the document. */
 class MiniElement {
     constructor(tag, page) {
-        this.page = page;
+        serial += 1;
+        this.serial = serial;
         this.nodeType = 1;
         this.nodeName = tag.toUpperCase();
         this.tagName = this.nodeName;
-        this.parentNode = null;
-        this.childNodes = [];
         this.attributes = new Map();
-        this.listeners = {};
-        this.style = {};
-        this.dataset = new Proxy(
+        const dataset = new Proxy(
             {},
             {
                 get: (_target, name) => this.getAttribute(attributeOf(String(name))) ?? undefined,
@@ -96,7 +106,7 @@ class MiniElement {
                 },
             },
         );
-        this.classList = {
+        const classList = {
             toggle: (name, on) => {
                 const names = new Set(this.className.split(/\s+/).filter(Boolean));
                 if (on ?? !names.has(name)) names.add(name);
@@ -104,6 +114,15 @@ class MiniElement {
                 this.className = [...names].join(' ');
             },
         };
+        hide(this, {
+            page,
+            parentNode: null,
+            childNodes: [],
+            listeners: {},
+            style: {},
+            dataset,
+            classList,
+        });
     }
 
     get children() {

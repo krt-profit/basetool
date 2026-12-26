@@ -958,6 +958,16 @@ val testRefineryEditDraftJs =
     )
   }
 
+val testMiniDomJs =
+  registerNodeScriptTest(
+    "testMiniDomJs",
+    "Tests of the small document the node tests of page scripts draw into.",
+    "scripts/mini-dom.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+  }
+
 val testKrtPatchJs =
   registerNodeScriptTest(
     "testKrtPatchJs",
@@ -2689,6 +2699,7 @@ tasks.register("checkExchangeDocs") {
 tasks.named("check").configure {
   dependsOn("checkExchangeDocs")
   dependsOn(
+    testMiniDomJs,
     testKrtPatchJs,
     testKrtFetchReadJs,
     testMaintenanceJs,

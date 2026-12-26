@@ -64,6 +64,9 @@ class PageNode {
     }
 }
 
+/** Names a dialog, which a script hands over as its id or as its element. */
+const idOf = (dialog) => dialog.id ?? dialog;
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -235,8 +238,8 @@ export async function openPage({
             },
         },
         krtModal: {
-            open: (id) => did.opened.push(id),
-            close: (id) => did.closed.push(id),
+            open: (dialog) => did.opened.push(idOf(dialog)),
+            close: (dialog) => did.closed.push(idOf(dialog)),
         },
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),

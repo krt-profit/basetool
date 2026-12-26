@@ -34,7 +34,7 @@ const moving = (state) => ({
 
 test('the flight of the address opens over the page and names itself', async () => {
     const { did, document, text } = await openFlight(flight(['a', 'b']));
-    assert.ok(did.opened.some((layer) => (layer.id ?? layer) === 'flight-layer'));
+    assert.ok(did.opened.includes('flight-layer'));
     assert.match(document.getElementById('flight-layer-title').textContent, /^flight\.heading</);
     assert.match(text(), /Terminal a → Terminal b/);
     assert.match(text(), /flight\.money<1\.000 aUEC\|/);
