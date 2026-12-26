@@ -107,7 +107,7 @@ class FlightShips {
           .describe(List.of(entry), memberId)
           .getFirst()
           .values()
-          .equals(frozen.values());
+          .performsLike(frozen.values());
     } catch (TradeRouteProblemException _) {
       return true;
     }

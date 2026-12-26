@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MissionFlightPart;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEvent;
@@ -149,9 +150,12 @@ class MissionFlightDeskService implements MissionFlightDesk {
     if (ship == null || !Objects.equals(unit.hangarShipId(), ship.hangarShipId())) {
       return new ShipToday(true, false, null);
     }
+    RouteShipValues now = ship.values();
     boolean changed =
-        !ship.holdsLike(frozen.values())
-            || (unit.loadoutDrive() && !ship.fliesLike(frozen.values()));
-    return new ShipToday(false, changed, ship.values());
+        now != null
+            && (unit.loadoutDrive()
+                ? !now.performsLike(frozen.values())
+                : !ship.holdsLike(frozen.values()));
+    return new ShipToday(false, changed, now);
   }
 }

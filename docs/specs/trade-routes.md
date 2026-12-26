@@ -3008,7 +3008,9 @@ and channel shows the same state. The decision is recorded in
 - **Drive, capacity and container sizes are frozen at the start** and stay when the loadout or the ship
   changes or is deleted. When the loadout changed, a hint offers to take over the new values and
   re-plan the rest; it is refused when the cargo aboard no longer fits. In a mission flight REQ-TRADE-104
-  decides who sees the drive and the hint.
+  decides who sees the drive and the hint. A ship has changed when its capacity, its container sizes,
+  its drive or the drive's values differ; where the drive comes from, a reason of an estimate and the
+  game version of the data are no change.
 - The flown route stays within the route limit, done stops counted (REQ-TRADE-033, REQ-TRADE-064).
 
 **Acceptance**
@@ -3024,6 +3026,8 @@ and channel shows the same state. The decision is recorded in
   *`FlightsTest`.*
 - [x] Taking over a smaller capacity than the cargo aboard is refused and changes nothing.
   *`FlightsTest`.*
+- [ ] Another reason of an estimate with the same values gives no hint. *`FlightsTest`,
+  `RouteShipValuesTest`.*
 
 #### REQ-TRADE-134 — "Losfliegen" starts a flight from a job result or a mission route's plan
 

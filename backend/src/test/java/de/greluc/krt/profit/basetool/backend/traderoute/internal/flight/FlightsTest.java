@@ -621,6 +621,30 @@ class FlightsTest {
   }
 
   @Test
+  void aShipToldAnotherReasonButTheSameValuesHasNotChanged() {
+    var type = world.hangar.shipType("Hauler", true, CommittedTradeMarket::makeHauler);
+    var ship = world.hangar.ship(world.hangar.member("two"), type);
+    jdbc.update("UPDATE ship SET owner_id = ? WHERE id = ?", world.member(), ship.getId());
+    MemberFlight flight =
+        world.flying(
+            FlightWorld.requestOf(
+                new RouteShipEntry(null, null, ship.getId(), null, 0, null, null, null)),
+            a,
+            c);
+    boolean estimated = flight.ships().getFirst().values().scuEstimated();
+    jdbc.update(
+        "UPDATE trade_route_flight SET ships = jsonb_set(ships, '{0,values,scuEstimated}',"
+            + " to_jsonb(?)) WHERE id = ?",
+        !estimated,
+        flight.id());
+
+    MemberFlight told = changes.show(world.member());
+
+    assertThat(told.ships().getFirst().values().scuEstimated()).isNotEqualTo(estimated);
+    assertThat(told.shipStates().getFirst().valuesChanged()).isFalse();
+  }
+
+  @Test
   void everyWriteShowsTheKindOfDeviceItCameFrom() {
     FlightWriter phone = new FlightWriter(world.owner, FlightDevice.PHONE);
     FlightWriter desktop = new FlightWriter(world.owner, FlightDevice.DESKTOP);

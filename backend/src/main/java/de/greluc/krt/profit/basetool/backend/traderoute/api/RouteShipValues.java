@@ -25,6 +25,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Objects;
 import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -59,5 +60,25 @@ public record RouteShipValues(
    */
   public boolean restOnEstimate() {
     return scuEstimated || (drive != null && !drive.estimates().isEmpty());
+  }
+
+  /**
+   * Whether a ship with other values carries and flies the same (REQ-TRADE-133). Where the drive
+   * comes from, what is estimated and which game version stated it do not count.
+   *
+   * @param other the other values
+   * @return {@code false} when the hold, its box sizes, the drive or the drive's values differ
+   */
+  public boolean performsLike(@NotNull RouteShipValues other) {
+    return scu == other.scu
+        && containerSizes.equals(other.containerSizes)
+        && isSameDrive(drive, other.drive);
+  }
+
+  private static boolean isSameDrive(@Nullable RouteShipDrive one, @Nullable RouteShipDrive other) {
+    if (one == null || other == null) {
+      return one == null && other == null;
+    }
+    return Objects.equals(one.itemId(), other.itemId()) && one.values().equals(other.values());
   }
 }
