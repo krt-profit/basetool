@@ -103,8 +103,10 @@ export class MissionRoutePanel {
         /** @type {'plan' | 'today'} */
         this.shown = 'plan';
         this.detail = /** @type {MissionRouteDetail | null} */ (null);
-        /** The content version of the plan that was read. */
-        this.readVersion = /** @type {number | undefined} */ (undefined);
+        /** How many reads of the plan began. */
+        this.reads = 0;
+        /** The read the shown plan came from, and the content version of that plan. */
+        this.shownRead = { number: 0, version: 0 };
         this.searched = /** @type {FleetSearch | null} */ (null);
         /** @type {Map<string, Drives>} */
         this.drives = new Map();
@@ -248,24 +250,27 @@ export class MissionRoutePanel {
     }
 
     /**
-     * Reads the stored plan and draws the tile. An answer that is older than the plan it would replace
-     * is left out.
+     * Reads the stored plan and draws the tile. An answer that is older than the shown one, by the
+     * version of the plan or for the same plan by the order of the reads, is left out.
      *
      * @returns {Promise<boolean>} whether the plan was read
      */
     async read() {
         /** @type {MissionRouteDetail} */
         let detail;
+        this.reads += 1;
+        const number = this.reads;
         try {
             detail = await krtFetch.getJson(this.url);
         } catch (_ignored) {
             showFrontendErrorToast(routeText('mission.failed'));
             return false;
         }
-        const { contentVersion = 0 } = detail.summary ?? {};
-        if (contentVersion >= (this.readVersion ?? 0)) {
+        const { contentVersion: version = 0 } = detail.summary ?? {};
+        const shown = this.shownRead;
+        if (version > shown.version || (version === shown.version && number > shown.number)) {
             this.detail = detail;
-            this.readVersion = contentVersion;
+            this.shownRead = { number, version };
         }
         this.draw();
         if (this.manages()) await this.readDrives();

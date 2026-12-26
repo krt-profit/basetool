@@ -469,6 +469,21 @@ test('the stored plan shows the ratings of today and lets the member rate its st
     assert.match(shown().textContent, /rating\.bugs[^:]*: 4 /);
 });
 
+test('an answer that comes late leaves the newer ratings of the plan', async () => {
+    const { page, answers, signal } = await tab();
+    const shown = () => page.document.querySelector('[data-route-stop-tile="0"] .route-ratings');
+    const rated = (bugs) => ({ body: { summary: summary(3), plan: ratedPlan(bugs) } });
+    await page.press('[data-mission-open]');
+    const slow = later();
+    answers[`GET ${ONE}`] = () => slow.answer;
+    await signal({});
+    answers[`GET ${ONE}`] = () => rated(4);
+    await signal({});
+    await slow.arrive(rated(2));
+
+    assert.match(shown().textContent, /rating\.bugs[^:]*: 4 /);
+});
+
 test('an added route closes its own dialog only', async () => {
     const send = later();
     const { page } = await tab({ answers: { [`POST ${ROUTES}`]: () => send.answer } });
