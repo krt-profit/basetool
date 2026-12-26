@@ -172,6 +172,8 @@ class LoadoutSharingE2eTest {
 
         endShareInMemberHangar(reader.newPage(), name);
         assertThat(shared.getByTestId("shared-loadout-lost")).isVisible();
+        // The closed dialog gave the focus back to the editor, so the change waits behind a button.
+        editor.locator("#krt-livesync-pill").click();
         assertThat(editor.getByTestId("loadout-shared")).hasCount(0);
         assertEquals(
             Boolean.TRUE,

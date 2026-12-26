@@ -3272,7 +3272,7 @@ public final class BackendSeeder {
     return response.statusCode();
   }
 
-  /** The body of the most recent {@link #patch} response, included in failure messages. */
+  /** The body of the most recent {@link #patch} or {@link #put} response. */
   private String lastResponseBody = "";
 
   /**
@@ -3306,7 +3306,9 @@ public final class BackendSeeder {
             .header("Content-Type", "application/json")
             .PUT(HttpRequest.BodyPublishers.ofString(jsonBody))
             .build();
-    return send(request).statusCode();
+    HttpResponse<String> response = send(request);
+    lastResponseBody = response.body();
+    return response.statusCode();
   }
 
   /**
