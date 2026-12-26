@@ -27,7 +27,7 @@ import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.repository.query.Param;
 
 /** The locks on all ships of an account; a part of {@link ShipRepository}. */
-interface OwnedShipLocks {
+public interface OwnedShipLocks {
 
   /**
    * Locks every ship of some members in ascending id order, for an account merge or deletion that
