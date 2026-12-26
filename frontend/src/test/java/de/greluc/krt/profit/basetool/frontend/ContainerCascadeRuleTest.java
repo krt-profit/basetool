@@ -72,8 +72,8 @@ class ContainerCascadeRuleTest {
   }
 
   /** {@code @Valid} on a list a method takes. */
-  static class ListParameter {
-    void accept(@Valid List<Element> elements) {}
+  interface ListParameter {
+    void accept(@Valid List<Element> elements);
   }
 
   /** {@code @Valid} on a list component of a record. */
