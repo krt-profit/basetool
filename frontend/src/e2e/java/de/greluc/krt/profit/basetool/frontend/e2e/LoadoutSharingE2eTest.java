@@ -134,8 +134,9 @@ class LoadoutSharingE2eTest {
         shared.evaluate("window.__krtNoReload = true;");
         assertThat(shared.getByTestId("shared-loadout-name")).hasText("Eskorte");
         assertThat(shared.getByTestId("shared-loadout-quality")).isVisible();
-        shared.getByTestId("loadout-basis").selectOption("DEFAULT");
         assertThat(shared.getByTestId("loadout-basis")).hasValue("DEFAULT");
+        shared.getByTestId("loadout-basis").selectOption("");
+        assertThat(shared.getByTestId("loadout-basis-unavailable")).hasCount(0);
         assertThat(shared.getByTestId("loadout-basis")).isFocused();
 
         takeOver(shared, "Kopie");
@@ -188,7 +189,7 @@ class LoadoutSharingE2eTest {
         assertNoSidewaysScroll(page);
 
         page.getByTestId("loadout-values-toggle").click();
-        page.getByTestId("loadout-basis").selectOption("DEFAULT");
+        page.getByTestId("loadout-basis").selectOption("");
         assertThat(page.getByTestId("loadout-basis")).isFocused();
         assertThat(page.getByTestId("loadout-values-toggle"))
             .hasAttribute("aria-expanded", "true");

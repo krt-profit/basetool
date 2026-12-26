@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutTakeOverReque
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedLoadoutDto;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -75,7 +76,8 @@ public class SharedLoadoutController {
    *
    * @param code the code
    * @param fragment {@code share} for the share alone; anything else renders the page
-   * @param basis what the values are compared with, or {@code null} for no comparison
+   * @param basis what the values are compared with, or {@code null} for the default loadout
+   * @param compared {@code false} for no comparison
    * @param locale the page's language
    * @param model receives what {@link SharedLoadoutPage} fills; {@code shared} is absent for a code
    *     that opens nothing
@@ -87,13 +89,15 @@ public class SharedLoadoutController {
       @PathVariable @NotNull String code,
       @Nullable @RequestParam(required = false) String fragment,
       @Nullable @RequestParam(required = false) BasisChoice basis,
+      @RequestParam(defaultValue = "true") boolean compared,
       @NotNull Locale locale,
       @NotNull Model model,
       @NotNull HttpServletResponse response) {
     boolean alone = SHARE_FRAGMENT.equals(fragment);
-    SharedLoadoutDto shared = open(code, basis == null ? null : basis.loadoutId());
+    BasisChoice choice = compared ? Objects.requireNonNullElse(basis, BasisChoice.PRESET) : null;
+    SharedLoadoutDto shared = open(code, choice == null ? null : choice.loadoutId());
     if (shared != null) {
-      page.fill(model, shared, basis, locale);
+      page.fill(model, shared, choice, locale);
     } else if (!alone) {
       response.setStatus(HttpStatus.NOT_FOUND.value());
     }

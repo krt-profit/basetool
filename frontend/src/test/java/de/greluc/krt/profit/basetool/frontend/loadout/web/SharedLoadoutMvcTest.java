@@ -122,13 +122,21 @@ class SharedLoadoutMvcTest {
   }
 
   @Test
-  void theDefaultLoadout_isABasis_withoutAnotherRead() throws Exception {
-    assertThat(render(get(PAGE).param("basis", "DEFAULT")))
+  void theDefaultLoadout_isTheFirstBasis_withoutAnotherRead() throws Exception {
+    assertThat(render(get(PAGE)))
         .containsPattern("<option value=\"DEFAULT\" selected=\"selected\">Standard-Loadout")
         .doesNotContain("Dieses Loadout ohne Fertigungsqualität")
         .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
     verify(backendApiClient)
         .post(SHARED, new SharedLoadoutRequest(CODE, null), SharedLoadoutDto.class);
+  }
+
+  @Test
+  void noComparison_isAChoiceOfItsOwn() throws Exception {
+    assertThat(render(get(PAGE).param("compared", "false")))
+        .contains("data-testid=\"loadout-comparison\"")
+        .doesNotContain("selected=\"selected\">Standard-Loadout")
+        .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
   }
 
   @Test

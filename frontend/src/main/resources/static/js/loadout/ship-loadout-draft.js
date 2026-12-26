@@ -29,6 +29,8 @@ import { armUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-chang
 
 /** The queue every request that replaces or saves the unsaved state runs in. */
 const QUEUE = 'loadout-draft';
+/** What the server compares with when it renders the whole editor: the default loadout. */
+const PRESET_BASIS = 'DEFAULT';
 /** The problem code of a write made on a state another page changed. */
 export const STALE_WRITE = 'OPTIMISTIC_LOCK';
 
@@ -77,7 +79,7 @@ export function createLoadoutDraft(page) {
     const { editor, sections } = page;
 
     /** What the values are compared with, kept while the page is open; empty for nothing. */
-    let basis = '';
+    let basis = PRESET_BASIS;
     /** Whether {@link refresh} is under way, which renders the unsaved state itself. */
     let refreshing = false;
 
@@ -185,9 +187,9 @@ export function createLoadoutDraft(page) {
         return shown;
     }
 
-    /** Puts the comparison back, which the server leaves out when it renders the whole editor. */
+    /** Puts another comparison than the preset back after the whole editor was rendered. */
     async function compareAgain() {
-        if (basis && bar()) await rerender();
+        if (basis !== PRESET_BASIS && bar()) await rerender();
     }
 
     /** Renders the slots and values anew from the state here. */

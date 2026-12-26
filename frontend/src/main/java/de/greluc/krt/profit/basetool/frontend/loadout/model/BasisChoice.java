@@ -32,6 +32,9 @@ import org.jetbrains.annotations.Nullable;
  */
 public record BasisChoice(@NotNull LoadoutBasis basis, @Nullable UUID loadoutId) {
 
+  /** The default loadout, which every comparison starts with. */
+  public static final BasisChoice PRESET = new BasisChoice(LoadoutBasis.DEFAULT, null);
+
   /**
    * Reads the value of an option of the page.
    *

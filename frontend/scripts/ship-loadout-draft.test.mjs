@@ -173,7 +173,7 @@ const cases = {
                 payload: {
                     draft: { equipmentVersion: 4, saved: SAVED, current: SAVED },
                     edit: { kind: 'EMPTY', slots: ['nose'] },
-                    basis: null,
+                    basis: 'DEFAULT',
                 },
             },
         ]);
@@ -269,21 +269,28 @@ const cases = {
     },
     async 'the comparison goes with every edit and outlives a new rendering'() {
         const { page, change, compare, swapped } = open();
-        await compare('DEFAULT');
-        assert.equal(page.sent.at(-1).payload.basis, 'DEFAULT');
+        await compare('own-1');
+        assert.equal(page.sent.at(-1).payload.basis, 'own-1');
         await swapped();
         assert.equal(page.sent.length, 2);
-        assert.equal(page.sent.at(-1).payload.basis, 'DEFAULT');
+        assert.equal(page.sent.at(-1).payload.basis, 'own-1');
         await change();
-        assert.equal(page.sent.at(-1).payload.basis, 'DEFAULT');
+        assert.equal(page.sent.at(-1).payload.basis, 'own-1');
+    },
+    async 'no comparison is a choice that outlives a new rendering'() {
+        const { page, compare, swapped } = open();
+        await compare('');
+        await swapped();
+        assert.equal(page.sent.length, 2);
+        assert.equal(page.sent.at(-1).payload.basis, null);
     },
     async 'a refresh compares again once, not twice'() {
         const { page, draft, compare } = open();
-        await compare('DEFAULT');
+        await compare('own-1');
         await draft.refresh();
         assert.equal(page.sent.length, 2);
     },
-    async 'without a comparison a new rendering sends nothing'() {
+    async 'the default loadout, which the server compares with, needs no second rendering'() {
         const { page, swapped } = open();
         await swapped();
         assert.equal(page.sent.length, 0);

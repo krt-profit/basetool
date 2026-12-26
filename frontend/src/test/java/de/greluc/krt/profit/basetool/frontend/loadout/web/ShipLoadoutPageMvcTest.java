@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.SHIP;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.entry;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.noValues;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.ship;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
@@ -48,7 +49,9 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBasis;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutComparisonRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
@@ -60,6 +63,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewReques
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSharingDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
@@ -195,6 +199,23 @@ class ShipLoadoutPageMvcTest {
         .contains("Die Pause zwischen den Schritten steht nicht in den Spieldaten.")
         .contains("etwa Displays oder Scheiben, verbrauchen nichts.")
         .contains("Ohne Wert: MSD-322 Rack");
+  }
+
+  @Test
+  void aChosenLoadout_isComparedWithTheDefaultOneFromTheStart() throws Exception {
+    LoadoutComparisonRequest preset =
+        new LoadoutComparisonRequest(
+            LoadoutBasis.DEFAULT,
+            null,
+            List.of(new SlotEntryRequest("hardpoint_nose", GUN.itemId(), null, null, List.of())),
+            List.of());
+    when(backendApiClient.post(OF_SHIP + "/comparison", preset, LoadoutValuesDto.class, SHIP))
+        .thenReturn(noValues());
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .containsPattern("<option value=\"DEFAULT\" selected=\"selected\">Standard-Loadout")
+        .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
+    verify(backendApiClient).post(OF_SHIP + "/comparison", preset, LoadoutValuesDto.class, SHIP);
   }
 
   @Test

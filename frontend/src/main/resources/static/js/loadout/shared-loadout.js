@@ -62,13 +62,16 @@ function basisChoice() {
 }
 
 /**
- * Names the page with the chosen basis, so that a peer's change keeps the comparison.
+ * Names the page with the chosen basis, so that a peer's change keeps it. Without a choice on the
+ * page the server starts with the default loadout.
  *
  * @returns {string} the address
  */
 function pageUrl() {
-    const basis = basisChoice()?.value;
-    return basis ? `${location.pathname}?basis=${encodeURIComponent(basis)}` : location.pathname;
+    const choice = basisChoice();
+    if (!choice) return location.pathname;
+    const query = choice.value ? `basis=${encodeURIComponent(choice.value)}` : 'compared=false';
+    return `${location.pathname}?${query}`;
 }
 
 const sections = krtPageSections.create({

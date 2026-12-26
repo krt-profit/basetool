@@ -111,11 +111,11 @@ const cases = {
         );
         assert.equal(elements['loadout-basis'].focused, true);
     },
-    async 'no comparison renders the plain page'() {
+    async 'no comparison is named, since the plain page has one'() {
         const { page, choose } = open();
         await choose('own-1');
         await choose('');
-        assert.equal(page.rendered[1].url, '/loadouts/code/R1KQ');
+        assert.equal(page.rendered[1].url, '/loadouts/code/R1KQ?compared=false');
     },
     async 'another control inside the share renders nothing'() {
         const { page, container } = open();

@@ -278,6 +278,8 @@ is another loadout. Differences then come from parts and quality alone.
 
 - [x] A loadout compared with itself shows no difference, whatever its assignment.
 - [x] An incomplete sum shows no difference.
+- [x] The editor and the page of a share start with the default loadout; „Kein Vergleich" stays chosen when
+  the page follows a change.
 - [x] A loadout of another ship type and one the member may not see are refused as a basis.
 
 `GET /api/v1/loadouts/ships/{shipId}/comparison` lists the member's stored loadouts of the ship's
@@ -286,7 +288,8 @@ type is refused like one that does not exist. In the list the loadout on view st
 state, so unsaved changes can be compared with it.
 
 **Tests:** `LoadoutComparisonServiceTest`, `LoadoutAccessMvcTest`, `ValuePanelTest`,
-`BasisChoiceTest`, `LoadoutDraftMvcTest`, `ship-loadout-draft.test.mjs`
+`BasisChoiceTest`, `LoadoutDraftMvcTest`, `ShipLoadoutPageMvcTest`, `SharedLoadoutMvcTest`,
+`ship-loadout-draft.test.mjs`, `shared-loadout.test.mjs`
 
 ### When the game shows something else
 

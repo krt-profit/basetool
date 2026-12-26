@@ -118,7 +118,8 @@ class ShipLoadoutPage {
           model,
           ship.shipId(),
           draft == null ? new LoadoutPreviewRequest(List.of(), null, List.of()) : draft.current(),
-          new Reads(ship.carriesLoadouts(), editable, selectedId, null),
+          new Reads(
+              ship.carriesLoadouts(), editable, selectedId, editable ? BasisChoice.PRESET : null),
           locale);
     }
   }
