@@ -972,7 +972,7 @@ await test('a run and its report stamp the pledge dataset it read and a report r
 await test('a blueprint conflict names the item and the other blueprint', () => {
     const report = p4kReport({}, LINK_ADMIN_WITH_LABELS);
     Object.assign(report.fn('window.krtP4kImportI18n'), {
-        blueprintConflict: 'Item: {0} · Anderer Bauplan: {1}',
+        blueprintConflict: 'Item: {0} · Andere Baupläne: {1}',
     });
     assert.equal(
         report.fn('valueChange')({
@@ -980,7 +980,7 @@ await test('a blueprint conflict names the item and the other blueprint', () => 
             oldValue: 'Main Powerplant',
             newValue: 'BP_OTHER',
         }),
-        'Item: Main Powerplant · Anderer Bauplan: BP_OTHER',
+        'Item: Main Powerplant · Andere Baupläne: BP_OTHER',
     );
 });
 

@@ -41,9 +41,10 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Decides, before the run writes a blueprint, which blueprints naming an item another item's row
  * covers (REQ-P4K-054) are linked to that row (REQ-P4K-028). An item without a blueprint of its own
- * takes the one its covered records name; a blueprint already linked to it or made for it keeps its
- * place, an identical one is left out as a duplicate, and one with another recipe or craft time is
- * a conflict. The outcome does not depend on the order of the catalogue.
+ * takes the one its covered records name, of several identical ones a stored one before a new one;
+ * a blueprint already linked to it or made for it keeps its place, an identical one is left out as
+ * a duplicate, and one with another recipe or craft time is a conflict, as is every other blueprint
+ * beside a linked one. The outcome does not depend on the order of the catalogue.
  */
 final class P4kCoveredBlueprints {
 
@@ -64,7 +65,8 @@ final class P4kCoveredBlueprints {
    *
    * @param covering the item whose row covers the named one, with the origin of the coverage
    * @param linked whether the blueprint is linked to the covering item
-   * @param rivals the keys of the item's differing blueprints, empty without a conflict
+   * @param rivals the keys of the item's blueprints it is in conflict with, empty without a
+   *     conflict
    */
   record Outcome(
       @NotNull P4kSourced<GameItem> covering,
@@ -222,9 +224,10 @@ final class P4kCoveredBlueprints {
     List<Listed> candidates =
         family.candidates().stream()
             .sorted(
-                Comparator.comparing(
-                    candidate -> candidate.blueprint().parsedGuid(),
-                    Comparator.nullsLast(Comparator.<UUID>naturalOrder())))
+                Comparator.<Listed, Boolean>comparing(candidate -> candidate.row() == null)
+                    .thenComparing(
+                        candidate -> candidate.blueprint().parsedGuid(),
+                        Comparator.nullsLast(Comparator.<UUID>naturalOrder())))
             .toList();
     if (candidates.size() == 1 && family.own().isEmpty()) {
       put(candidates.getFirst(), true, List.of(), outcomes);
@@ -250,11 +253,10 @@ final class P4kCoveredBlueprints {
           holders.add(recipes.get(other));
         }
       }
-      put(
-          candidates.get(index),
-          candidates.get(index).isLinked(),
-          holders.stream().anyMatch(recipe::isSameAs) ? List.of() : rivals(recipe, holders),
-          outcomes);
+      boolean linked = candidates.get(index).isLinked();
+      boolean duplicate = !linked && holders.stream().anyMatch(recipe::isSameAs);
+      List<String> rivals = linked ? keys(holders) : rivals(recipe, holders);
+      put(candidates.get(index), linked, duplicate ? List.of() : rivals, outcomes);
     }
   }
 
@@ -282,8 +284,19 @@ final class P4kCoveredBlueprints {
   @NotNull
   @Unmodifiable
   private static List<String> rivals(@NotNull Recipe recipe, @NotNull List<Recipe> others) {
-    return others.stream()
-        .filter(other -> !recipe.isSameAs(other))
+    return keys(others.stream().filter(other -> !recipe.isSameAs(other)).toList());
+  }
+
+  /**
+   * Names blueprints for the report.
+   *
+   * @param recipes the blueprints
+   * @return their keys, sorted
+   */
+  @NotNull
+  @Unmodifiable
+  private static List<String> keys(@NotNull List<Recipe> recipes) {
+    return recipes.stream()
         .map(other -> Objects.requireNonNullElse(other.key(), "?"))
         .distinct()
         .sorted()
@@ -295,7 +308,7 @@ final class P4kCoveredBlueprints {
    *
    * @param candidate the candidate
    * @param linked whether it is linked to the covering item
-   * @param rivals the keys of the item's differing blueprints
+   * @param rivals the keys of the item's blueprints it is in conflict with
    * @param outcomes receives the outcome
    */
   private static void put(
