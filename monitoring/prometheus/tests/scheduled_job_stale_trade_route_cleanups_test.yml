@@ -6,13 +6,14 @@ evaluation_interval: 10m
 tests:
   - name: fires - the stop-rating cleanup has never succeeded
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="stop_rating_cleanup"}'
-        values: "1x1900"
+        values: "1x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -24,11 +25,12 @@ tests:
 
   - name: fires - the stop-rating cleanup stopped succeeding
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="stop_rating_cleanup"}'
-        values: "60x1900"
+        values: "60x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -40,39 +42,42 @@ tests:
 
   - name: silent - the stop-rating cleanup succeeds every day
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="stop_rating_cleanup"}'
-        values: "1x1900"
+        values: "1x120"
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="stop_rating_cleanup"}'
-        values: "0x1439 86400x461"
+        values: "86400x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []
 
   - name: silent - a stop-rating cleanup that is off is not a stale one
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="stop_rating_cleanup"}'
-        values: "0x1900"
+        values: "0x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []
 
   - name: fires - the trade-flight cleanup has never succeeded
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"}'
-        values: "1x1900"
+        values: "1x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -84,11 +89,12 @@ tests:
 
   - name: fires - the trade-flight cleanup stopped succeeding
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="traderoute_flight_cleanup"}'
-        values: "60x1900"
+        values: "60x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -100,26 +106,28 @@ tests:
 
   - name: silent - the trade-flight cleanup succeeds every day
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"}'
-        values: "1x1900"
+        values: "1x120"
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="traderoute_flight_cleanup"}'
-        values: "0x1439 86400x461"
+        values: "86400x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []
 
   - name: silent - a trade-flight cleanup that is off is not a stale one
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"}'
-        values: "0x1900"
+        values: "0x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []

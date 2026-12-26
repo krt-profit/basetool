@@ -30,9 +30,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Locks the missions a departing member owns or leads before the deletion locks their routes and
- * flights, as in every write to a mission (REQ-SEC-046). {@link MissionOwnerReassignment} hands
- * them over in a later phase.
+ * Locks the missions a departing member owns or leads, then the units that name them or carry their
+ * ships, before the deletion locks routes, flights and the account, as in every write to a mission
+ * (REQ-SEC-046). {@link MissionOwnerReassignment} hands the missions over in a later phase.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -42,19 +42,25 @@ public class MissionUserErasureLock extends UserErasureLock
   static final int POSITION = 5;
 
   private final MissionRepository missions;
+  private final MissionUnitRepository units;
 
   /**
    * Places the locks in the deletion's order.
    *
    * @param missions the repository locking the missions
+   * @param units the repository locking the units
    */
-  MissionUserErasureLock(@NotNull MissionRepository missions) {
+  MissionUserErasureLock(
+      @NotNull MissionRepository missions, @NotNull MissionUnitRepository units) {
     super(POSITION);
     this.missions = missions;
+    this.units = units;
   }
 
   @Override
   public void prepareErasure(@NotNull UUID userId) {
-    missions.lockAllLedBy(List.of(userId));
+    List<UUID> members = List.of(userId);
+    missions.lockAllLedBy(members);
+    units.lockAllOfMembers(members);
   }
 }

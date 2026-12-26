@@ -270,7 +270,7 @@ test('a step whose end nobody knows is left to the bar of the page', async () =>
     const page = await openFlight(ticked(flying()));
     page.window.serve = async (method, request) => {
         if (method === 'GET') throw Object.assign(new Error('gone'), { status: 503 });
-        request.onError(503, null);
+        request.onLost();
         return { ok: false, status: 503, body: null };
     };
     await page.press('on');
@@ -586,7 +586,7 @@ test('a step whose answer is lost leaves the focus on its button', async () => {
     const page = await openWithFocus(ticked(flying({ step: 1 })));
     page.window.serve = async (method, request) => {
         if (method === 'GET') throw Object.assign(new Error('gone'), { status: 503 });
-        request.onError(503, null);
+        request.onLost();
         return { ok: false, status: 503, body: null };
     };
     page.focus('[data-map-flight="on"]');

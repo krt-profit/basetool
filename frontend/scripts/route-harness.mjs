@@ -64,6 +64,7 @@ export const LIMITS = {
     searchStops: 6,
     shortSearchStops: 5,
     routeStops: 10,
+    timeLimitMinutes: 100_000,
     savedRoutes: 50,
     historySteps: 50,
     deadlineSeconds: 60,

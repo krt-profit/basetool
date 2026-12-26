@@ -24,7 +24,9 @@ import { RouteHistory } from '/js/traderoute/route-history.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
+/** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
+/** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
 /**
  * Where an opened route comes from.
@@ -42,6 +44,15 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @property {string} [unitId] the unit that keeps it, only of a unit route
  * @property {boolean} [manageable] whether the member may update it, only of a unit route
  * @property {string} [missionId] the mission that holds it, only of a mission route
+ * @property {string[]} [units] the units that fly the stored plan, only of a mission route
+ */
+
+/**
+ * A search for the fleet of a mission.
+ *
+ * @typedef {object} FleetSearch
+ * @property {string[]} units the units it was asked for
+ * @property {Partial<EditedParts>} [held] the changes of a tile's form its route holds
  */
 
 /**
@@ -68,6 +79,9 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @property {RouteDraft | null} built the request a route is built stop by stop from, null for a
  *     computed or an opened one
  * @property {RouteSource | null} source the stored route it was opened from
+ * @property {FleetSearch | null} [search] the search the job answers, only in a mission
+ * @property {PlannedShip[]} [ships] the ships of the stored plan the job was asked for, only in a
+ *     mission
  * @property {string[]} saved the routes stored from this state, each named by `keyOf`
  */
 
@@ -147,6 +161,31 @@ export function computedRoute({ job, index }) {
  */
 export function keyOf({ jobId, routeIndex }) {
     return `${jobId}:${routeIndex}`;
+}
+
+/**
+ * Whether a computed route is the one that shows.
+ *
+ * @param {RouteWork} work the working state
+ * @param {ComputedRoute} route the route
+ * @returns {boolean} false once an edit, another tab or another search shows
+ */
+export function isShown(work, route) {
+    const state = stateOf(work);
+    return state !== null && keyOf(computedRoute(state)) === keyOf(route);
+}
+
+/**
+ * Remembers which route shows, or that a build has none yet.
+ *
+ * @param {RouteWork} work the working state
+ * @returns {() => boolean} tells whether the same one still does
+ */
+export function holdShown(work) {
+    const { shown } = work;
+    const state = stateOf(work);
+    const route = state && computedRoute(state);
+    return () => work.shown === shown && (route ? isShown(work, route) : stateOf(work) === null);
 }
 
 /**

@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
 /** What a manager changed in the form of a mission route and the page has not stored yet. */
 
 /**

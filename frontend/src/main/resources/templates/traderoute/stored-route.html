@@ -22,6 +22,7 @@
         <span th:text="#{traderoute.planner.lost}">Die Auswahl l&auml;sst sich gerade nicht laden.</span>
         <button type="button" class="btn btn-outline" id="route-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
     </div>
+    <p class="alert alert-warning" role="alert" hidden data-page-notice data-testid="route-page-notice"></p>
     <div class="route-columns" id="route-content" hidden>
         <aside class="route-columns__request card" aria-labelledby="route-facts-title">
             <h2 class="card-title" id="route-facts-title" th:text="#{traderoute.shared.facts}">&Uuml;ber diese Route</h2>

@@ -41,10 +41,14 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @returns {() => void} stops saying it
  */
 export function sayChanges(store, whose, shows = () => true) {
-    return store.listen((flight, { foreign, late, vague, gone, waited }) => {
+    return store.listen((flight, { foreign, late, vague, gone, over, waited }) => {
         if (late) showFrontendSuccessToast(routeText('flight.late'));
-        if (vague) showFrontendSuccessToast(routeText(`flight.vague.${vague}`));
-        if (gone && !late) {
+        if (vague) {
+            const key =
+                vague === 'over' ? flightKey(whose, 'flight.over') : `flight.vague.${vague}`;
+            showFrontendSuccessToast(routeText(key));
+        }
+        if (gone && !late && !over) {
             showFrontendErrorToast(routeText('flight.not.ended'));
             return;
         }

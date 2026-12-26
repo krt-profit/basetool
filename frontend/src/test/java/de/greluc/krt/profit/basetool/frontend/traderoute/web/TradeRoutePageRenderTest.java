@@ -45,6 +45,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -202,6 +203,19 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void eachTabShowsHowManyRoutesItHolds() throws Exception {
+    stored(List.of(saved("Morgenrunde", null)), List.of(shared(), shared(), shared(), shared()));
+    unitRoutes(List.of(unitRoute("Ada", true, true), unitRoute(null, false, false)), 12);
+    ended(List.of(endedFlight("FINISHED"), endedFlight("ABANDONED"), endedFlight("EXPIRED")));
+
+    String page = page("/trade-routes/routes");
+
+    assertThat(Pattern.compile("class=\"tab-count\">([^<]*)<").matcher(page).results())
+        .extracting(count -> count.group(1))
+        .containsExactly("1/" + LIMIT, "2", "4", "3");
+  }
+
+  @Test
   void emptyListsExplainThemselves() throws Exception {
     stored(List.of(), List.of());
 
@@ -234,6 +248,7 @@ class TradeRoutePageRenderTest {
         .contains("data-unit-topics=\"traderoutes-unit:" + UNIT + "\"")
         .contains("Ada (du)")
         .contains("12 von 100")
+        .contains("data-unit-id=\"" + UNIT + "\"")
         .contains("data-kind=\"unit\"")
         .contains("data-route-row=\"rename\"")
         .contains("data-route-row=\"delete\"")
@@ -348,6 +363,21 @@ class TradeRoutePageRenderTest {
                 .contains("Der Routenplaner ist derzeit nicht eingeschaltet.")
                 .doesNotContain("id=\"route-", "id=\"rating-")
                 .doesNotContain("??"));
+  }
+
+  @Test
+  void theNavigationOfAnotherPageNamesTheToolOnlyWhileItIsOn() throws Exception {
+    assertThat(page("/impressum"))
+        .contains("href=\"/missions\"")
+        .contains("href=\"/trade-routes\"")
+        .contains("href=\"/trade-routes/routes\"")
+        .contains("href=\"/trade-routes/ratings\"");
+
+    switched(false);
+
+    assertThat(page("/impressum"))
+        .contains("href=\"/missions\"")
+        .doesNotContain("href=\"/trade-routes");
   }
 
   @ParameterizedTest

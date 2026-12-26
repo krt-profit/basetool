@@ -21,14 +21,14 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
-import { cancelOpening, claimLayer } from '/js/traderoute/flight-claim.js';
 import { openEntry } from '/js/traderoute/flight-entry.js';
 import { sayChanges } from '/js/traderoute/flight-following.js';
 import { flyRoute, sayNotStarted } from '/js/traderoute/flight-start.js';
 import { hiddenText, wordText } from '/js/traderoute/flight-text.js';
+import { askLast } from '/js/traderoute/last-wish.js';
 import { flightMapUrl } from '/js/traderoute/map-route-address.js';
+import { memberFlight } from '/js/traderoute/member-flight.js';
 import {
     crewedShips,
     endedLine,
@@ -36,6 +36,7 @@ import {
     runningCard,
 } from '/js/traderoute/mission-flight-card.js';
 import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
+import { CREW } from '/js/traderoute/mission-flight-part.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { FLIGHT_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -53,17 +54,9 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string} missionId the mission
  * @property {string} missionName what it is called
  * @property {() => MissionRoutes} routes the mission's routes as last read
- * @property {() => Promise<RouteChoices | null>} choices reads what names terminals, commodities and ships
+ * @property {() => Promise<RouteChoices>} choices reads what names terminals, commodities and ships
  * @property {() => void} draw draws what shows the flight
  * @property {() => void} onChanged hears that the flight started or ended, which the routes do not tell yet
- */
-
-/**
- * An opening of the flight's view.
- *
- * @typedef {object} Opening
- * @property {() => boolean} isDue whether nothing cancelled it
- * @property {string | undefined} unitId the unit whose card it was asked from, none for the opened plan
  */
 
 /** What tells the texts of these flights from those of a member's own. */
@@ -82,10 +75,9 @@ export class MissionFlight {
         this.store = flightAt(`${this.url}/flight`);
         /** The flight that ended last. */
         this.last = /** @type {EndedLine | null} */ (null);
-        /** Whether the flight shows in its layer. */
+        /** Whether the running flight shows in its layer, which shows its end afterwards. */
         this.shown = false;
         this.alone = oneAtATime();
-        this.opening = /** @type {Opening | null} */ (null);
         /** Why the last press did nothing, with the unit whose card holds the button. */
         this.notice = /** @type {{ text: string, unitId: string | undefined } | null} */ (null);
         sayChanges(this.store, OF_MISSION, () => this.shown);
@@ -177,72 +169,71 @@ export class MissionFlight {
     }
 
     /**
-     * Does what a button asks for. A second press waits for nothing and does nothing, unless the opening
-     * it would wait for was cancelled.
+     * Does what a button asks for. A second press waits for nothing and does nothing.
      *
      * @param {string} action the action
      * @param {string} [unitId] the unit whose share shows first
      * @returns {Promise<void>} settles once it is done
      */
     act(action, unitId) {
-        if (this.opening && !this.opening.isDue()) this.alone = oneAtATime();
-        return this.alone(() => {
-            this.opening = null;
-            if (action === 'details') return this.showLast();
-            this.notice = null;
-            if (action === 'copy') return this.copy(unitId);
-            const opening = { isDue: claimLayer(), unitId };
-            this.opening = opening;
-            return action === 'start' ? this.start(opening) : this.watch(opening);
-        });
-    }
-
-    /** Cancels the opening that was asked for from the opened plan, which the member closes. */
-    leavePlan() {
-        if (this.opening?.isDue() && this.opening.unitId === undefined) cancelOpening();
+        if (action === 'details') return this.showLast();
+        if (action === 'copy') return this.alone(() => this.copy(unitId));
+        return action === 'start' ? this.start(unitId) : this.watch(unitId);
     }
 
     /**
-     * Starts the flight with the whole fleet and opens it. It stays started when the opening is cancelled.
+     * Starts the flight with the whole fleet and opens it.
      *
-     * @param {Opening} opening the opening
+     * @param {string} [unitId] the unit whose share shows first
      */
-    async start(opening) {
-        const outcome = await this.store.startShared();
-        if (outcome.ok) await this.open(opening);
-        else sayNotStarted(this.store, outcome, this.teller(opening.unitId), OF_MISSION);
+    async start(unitId) {
+        await this.show(unitId, async () => {
+            const outcome = await this.store.startShared();
+            if (!outcome.ok) sayNotStarted(this.store, outcome, this.teller(unitId), OF_MISSION);
+            return outcome.ok;
+        });
     }
 
     /**
      * Opens the running flight.
      *
-     * @param {Opening} opening the opening
+     * @param {string} [unitId] the unit whose share shows first
      */
-    async watch(opening) {
-        const read = await this.store.read();
-        if (!opening.isDue()) return;
-        if (read && this.store.flight) {
-            await this.open(opening);
-            return;
-        }
-        const over = this.store.hidden ? hiddenText() : routeText('mission.flight.over');
-        this.teller(opening.unitId)(read ? over : routeText('mission.flight.lost'));
-        if (read) this.ports.onChanged();
+    async watch(unitId) {
+        await this.show(unitId, async (isDue) => {
+            const read = await this.store.read();
+            if (read && this.store.flight) return true;
+            const over = this.store.hidden ? hiddenText() : routeText('mission.flight.over');
+            if (isDue()) this.teller(unitId)(read ? over : routeText('mission.flight.lost'));
+            if (read) this.ports.onChanged();
+            return false;
+        });
+    }
+
+    /**
+     * Opens the layer once the flight runs, unless the page took another press until then.
+     *
+     * @param {string | undefined} unitId the unit whose share shows first
+     * @param {(isDue: () => boolean) => Promise<boolean>} isFlying makes sure that the flight runs, or says
+     *     why it does not
+     */
+    async show(unitId, isFlying) {
+        const wish = { what: 'flight', of: this.routeId, from: unitId && CREW };
+        const choices = await askLast(wish, async (isDue) => {
+            this.notice = null;
+            return (await isFlying(isDue)) ? this.ports.choices() : null;
+        });
+        if (choices) this.open(choices, unitId);
     }
 
     /**
      * Shows the flight in its layer, first with the share of the unit whose card asked for it.
      *
-     * @param {Opening} opening the opening
+     * @param {RouteChoices} choices the choices, which know the terminals and commodities
+     * @param {string} [unitId] the unit whose share shows first
      */
-    async open({ isDue, unitId }) {
-        const choices = await this.ports.choices();
+    open(choices, unitId) {
         const { flight } = this.store;
-        if (!isDue()) return;
-        if (choices === null) {
-            showFrontendErrorToast(routeText('mission.failed'));
-            return;
-        }
         if (!flight) return;
         const { units = [] } = this.ports.routes();
         openMissionFlight(flight, {
@@ -253,6 +244,9 @@ export class MissionFlight {
             unitId,
             heading: () => routeText('mission.flight.heading', this.ports.missionName),
             onMap: flightMapUrl,
+            onEnded: () => {
+                this.shown = false;
+            },
             onClosed: () => {
                 this.shown = false;
                 void this.read();
@@ -262,13 +256,18 @@ export class MissionFlight {
     }
 
     /**
-     * Flies the stored plan as a flight of the member's own.
+     * Flies the stored plan as a flight of the member's own, unless the page takes another press until it can.
      *
      * @param {string} [unitId] the unit whose card holds the button
      */
     async copy(unitId) {
-        const found = await computeRoute(`${this.url}/copy`);
-        if (found && (await flyRoute(found.route, null, this.teller(unitId)))) {
+        this.notice = null;
+        const found = await askLast({ what: 'fly', of: this.routeId }, async () => {
+            const { route } = await computeRoute(`${this.url}/copy`);
+            return { route, isRead: await memberFlight.read() };
+        });
+        if (!found) return;
+        if (await flyRoute(found.route, null, found.isRead, this.teller(unitId))) {
             window.location.assign(FLIGHT_PAGE);
         }
     }

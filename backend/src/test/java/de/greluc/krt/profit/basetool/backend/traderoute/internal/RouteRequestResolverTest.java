@@ -478,6 +478,7 @@ class RouteRequestResolverTest {
     private Set<UUID> forced = Set.of();
     private Set<UUID> excluded = Set.of();
     private RouteCommodityFilters commodities = RouteCommodityFilters.DEFAULT;
+    private RouteOfferFilters offers = RouteOfferFilters.DEFAULT;
     private RouteAvoidances avoided = RouteAvoidances.DEFAULT;
     private @Nullable Integer plannedRuns;
     private @Nullable RouteStopTimes stopTimes;
@@ -528,6 +529,11 @@ class RouteRequestResolverTest {
       return this;
     }
 
+    Draft offers(RouteOfferFilters filters) {
+      offers = filters;
+      return this;
+    }
+
     Draft avoided(RouteAvoidances places) {
       avoided = places;
       return this;
@@ -557,7 +563,7 @@ class RouteRequestResolverTest {
           forced,
           excluded,
           commodities,
-          RouteOfferFilters.DEFAULT,
+          offers,
           avoided,
           plannedRuns,
           stopTimes);

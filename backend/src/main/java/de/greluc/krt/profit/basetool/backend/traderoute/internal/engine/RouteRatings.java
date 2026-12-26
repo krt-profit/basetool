@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -74,7 +75,20 @@ public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggreg
    */
   @Nullable
   public RatingAggregate availabilityOf(@NotNull RouteOffer offer) {
-    return byObject.get(
-        RatingObject.availability(offer.terminalId(), offer.commodityId(), offer.side()));
+    return availabilityOf(offer.terminalId(), offer.commodityId(), offer.side());
+  }
+
+  /**
+   * Finds how reliable the shown stock or demand of a commodity is.
+   *
+   * @param terminalId the terminal
+   * @param commodityId the commodity
+   * @param side whether the route buys or sells it there
+   * @return the aggregate, or {@code null} without a report
+   */
+  @Nullable
+  public RatingAggregate availabilityOf(
+      @NotNull UUID terminalId, @NotNull UUID commodityId, @NotNull TradeSide side) {
+    return byObject.get(RatingObject.availability(terminalId, commodityId, side));
   }
 }

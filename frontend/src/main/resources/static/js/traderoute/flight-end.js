@@ -23,7 +23,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { entryOf, flownAgain, ownEntryUrl, readEntry } from '/js/traderoute/flight-entry.js';
 import { FLIGHTS_PAGE } from '/js/traderoute/route-address.js';
-import { openSaveDialog } from '/js/traderoute/route-dialogs.js';
+import { openSaveFlownDialog } from '/js/traderoute/route-dialogs.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -175,12 +175,7 @@ export async function showEnd(host, { flight, entryId }, { choices, buildOn, clo
     hearButtons(host, {
         close,
         save: () =>
-            openSaveDialog(
-                { entryId: id },
-                entry.line?.title ?? '',
-                choices.limits.savedRoutes,
-                () => {},
-            ),
+            openSaveFlownDialog(id, entry.line?.title ?? '', choices.limits.savedRoutes, () => {}),
         on: async () => {
             if (!start?.id || !(await buildOn(entry.request, start.id))) return;
             close();

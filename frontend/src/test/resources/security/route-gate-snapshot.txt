@@ -335,6 +335,7 @@
 /api/proxy/supply/needs/{id}/resume POST -> SupplyProxyController#resumeNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/needs/{id}/withdraw POST -> SupplyProxyController#withdrawNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/units GET -> SupplyProxyController#units gate=class:isAuthenticated() layout=no
+/api/proxy/trade-routes/admin/settings GET -> TradeRouteProxyController#settings gate=method:hasRole('ADMIN') layout=no
 /api/proxy/trade-routes/admin/settings PUT -> TradeRouteProxyController#updateSettings gate=method:hasRole('ADMIN') layout=no
 /api/proxy/trade-routes/choices GET -> RouteJobProxyController#choices gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/choices/ship-types/{shipTypeId}/drives GET -> RouteJobProxyController#drives gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
@@ -373,6 +374,7 @@
 /api/proxy/trade-routes/saved/{routeId}/content PUT -> StoredRouteProxyController#replaceContent gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId}/label PUT -> StoredRouteProxyController#relabel gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId}/open POST -> StoredRouteProxyController#open gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/shared GET -> StoredRouteProxyController#shared gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared POST -> StoredRouteProxyController#share gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared/open POST -> StoredRouteProxyController#openShared gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared/{routeId} DELETE -> StoredRouteProxyController#revoke gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no

@@ -19,13 +19,14 @@
 
 /** What every surface that shows a flight hands to its view. */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { timers } from '/js/traderoute/browser-flight.js';
 import { flightFetch } from '/js/traderoute/flight-fetch.js';
+import { askLast } from '/js/traderoute/last-wish.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
-import { openSaveDialog, openUnitDialog } from '/js/traderoute/route-dialogs.js';
+import { openSaveDialog, openUnitDialog, readUnits } from '/js/traderoute/route-dialogs.js';
 import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import { readRatings } from '/js/traderoute/route-reads.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { FlightViewPorts } from '/js/traderoute/flight-view.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -42,10 +43,19 @@ export function flightTools(choices) {
         ratings: { read: readRatings, report: openReportDialog },
         edit: { fetch: flightFetch, ...timers, dialogs: editDialogs },
         stored: {
-            fetch: krtFetch,
+            fetch: routeFetch,
             save: (route, title) =>
-                openSaveDialog(route, title, choices.limits.savedRoutes, () => {}),
-            toUnit: (route, title, unitId) => openUnitDialog(route, title, unitId, () => {}),
+                openSaveDialog(
+                    { route, content: null },
+                    title,
+                    choices.limits.savedRoutes,
+                    () => {},
+                ),
+            toUnit: async (route, title, unitId) => {
+                const targets = await askLast({ what: 'unit' }, readUnits);
+                if (!targets) return;
+                openUnitDialog({ route, content: null }, title, { targets, unitId }, () => {});
+            },
         },
     };
 }

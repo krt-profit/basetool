@@ -197,6 +197,26 @@ test('"Losfliegen (mein Teil)" starts the flight of the whole fleet and opens th
     assert.ok(page.view().querySelector('[data-flight-act="abandon"]') === null);
 });
 
+test('a flight whose start is answered after another press runs without opening', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+    const page = await opened({
+        answers: {
+            [`POST ${ONE}/copy`]: () => ({ body: job([PLAN]) }),
+            [START]: () => {
+                page.held.flown = shared();
+                return { body: page.held.flown, after: promise };
+            },
+        },
+    });
+    await page.act('start');
+    await page.page.press('[data-mission-action="save"]');
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+    resolve();
+    await page.refresh();
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+    assert.deepEqual(page.actions(), ['join']);
+});
+
 test('a search for the fleet that is still under way is no part of a start', async () => {
     const page = await opened({
         state: { manageable: true },
@@ -416,6 +436,31 @@ test('the end of a mission flight shows its money and stays with the mission rou
     assert.deepEqual(page.did.closed, ['flight-layer']);
 });
 
+test('the end of a flight says nothing about the next one', async () => {
+    const page = await opened({
+        flown: shared({}, { step: 2, loadingJobs: [] }),
+        answers: {
+            [`POST ${OWN}/flight-1/finish`]: () => {
+                page.held.flown = null;
+                return { body: { historyEntryId: 'e1' } };
+            },
+            [`GET ${FLIGHT}s/e1`]: () => ({
+                body: { line: { title: 'a → b', outcome: 'FINISHED' }, route: PLAN },
+            }),
+        },
+    });
+    await page.act('join');
+    await page.page.press('[data-flight-act="finish"]');
+    const next = shared({}, { id: 'flight-2' });
+    for (const flown of [next, later(next, { step: 1 })]) {
+        page.held.flown = flown;
+        await page.refresh();
+    }
+    assert.match(page.view().textContent, /entry\.outcome\.FINISHED/);
+    assert.match(page.card(), /mission\.flight\.running/);
+    assert.deepEqual([page.did.successes, page.did.errors], [[], []]);
+});
+
 test('only a manager writes the flight back into the mission route', async () => {
     for (const manages of [true, false]) {
         const PUT = `PUT ${ONE}/content`;
@@ -602,6 +647,24 @@ test('the plan does not cancel what the crew card opens, leaving the tab does', 
     assert.deepEqual(left.did.opened, []);
 });
 
+test('leaving the tab while a plan opens leaves the plan opening', async () => {
+    const choices = Promise.withResolvers();
+    const page = await waiting({
+        open: false,
+        answers: {
+            'GET /api/proxy/trade-routes/choices': () => ({
+                ...READS['GET /api/proxy/trade-routes/choices'](),
+                after: choices.promise,
+            }),
+        },
+    });
+    await page.plan();
+    page.show(false);
+    choices.resolve();
+    await settle();
+    assert.ok(page.document.querySelector('[data-panel-actions]'));
+});
+
 test('choices nobody answers with are given up, and read again at the next press', async () => {
     const never = new Promise(() => {});
     let after = never;
@@ -649,6 +712,9 @@ const ENDED = {
     earned: 900,
     planned: 1000,
 };
+
+/** How long the page waits before it reads again what nobody answered, in milliseconds. */
+const READ_AGAIN = 5_000;
 
 /** The write that ticks the open purchase of the member's ship. */
 const TICK = `PUT ${OWN}/flight-1/loading-jobs/buy2`;
@@ -822,6 +888,70 @@ test('a press in the view of a flight whose mission is gone says that it is over
     assert.deepEqual(page.did.closed, ['flight-layer']);
     assert.match(page.did.errors.join(), /^flight\.not\.ended<[^,]*$/);
     assert.equal(page.notice(), '');
+});
+
+test('a flight that is over or hidden while nobody can read is told by one sentence that holds for both', async () => {
+    const ABANDON = `POST ${OWN}/flight-1/abandon`;
+    for (const isLost of [true, false]) {
+        const net = { read: { status: 200, body: shared({ manages: true }) } };
+        const over = () => {
+            net.read = { status: 503 };
+            return { status: 404, body: { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' } };
+        };
+        const page = await opened({
+            flown: net.read.body,
+            answers: {
+                [ABANDON]: () => (isLost ? { status: 503 } : over()),
+                [TICK]: over,
+                [`GET ${FLIGHT}`]: () => net.read,
+            },
+        });
+        await page.act('join');
+        await page.page.press('[data-flight-act="abandon"]');
+        if (isLost) await page.tick();
+        assert.deepEqual(page.did.closed, ['flight-layer']);
+        assert.deepEqual(page.did.successes, []);
+        assert.equal(page.did.errors.length, 1);
+        assert.match(page.did.errors[0], /^flight\.not\.hidden/);
+
+        net.read = { status: 403 };
+        const asked = page.page.asked(`GET ${FLIGHT}`).length;
+        await elapse(page, READ_AGAIN);
+        assert.equal(page.page.asked(`GET ${FLIGHT}`).length, asked + 1);
+        assert.equal(page.did.errors.length + page.did.successes.length, 1);
+    }
+});
+
+test('two writes to a hidden flight say so once, and the card shows that none runs', async () => {
+    const net = { read: { status: 200, body: shared({ manages: true }) } };
+    const over = () => {
+        net.read = { status: 503 };
+        return { status: 404, body: { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' } };
+    };
+    const page = await opened({
+        flown: net.read.body,
+        answers: {
+            [TICK]: over,
+            [`POST ${OWN}/flight-1/abandon`]: over,
+            [`GET ${FLIGHT}`]: () => net.read,
+        },
+    });
+    await page.act('join');
+    void page.tick();
+    await page.page.press('[data-flight-act="abandon"]');
+    await settle();
+    assert.equal(page.page.asked(`POST ${OWN}/flight-1/abandon`).length, 1);
+    assert.deepEqual(page.did.successes, []);
+    assert.equal(page.did.errors.length, 1);
+    assert.match(page.did.errors[0], /^flight\.not\.hidden/);
+
+    page.held.flown = null;
+    page.mission.routes = page.mission.routes.map((one) => ({ ...one, flown: false }));
+    net.read = { status: 204 };
+    await elapse(page, READ_AGAIN);
+    await settle();
+    assert.deepEqual(page.actions(), ['start']);
+    assert.equal(page.did.errors.length + page.did.successes.length, 1);
 });
 
 test('a start nobody confirmed is no longer unclear once the mission is hidden', async () => {

@@ -24,6 +24,7 @@ import test from 'node:test';
 import { flight, later } from './flight-harness.mjs';
 import { FLIGHT, openFlight, stopClock } from './flight-page.mjs';
 import { job, route, stop } from './route-harness.mjs';
+import { laterEach } from './route-page.mjs';
 
 const START = `POST ${FLIGHT}`;
 
@@ -132,6 +133,27 @@ test('a flight names the source of the route it was pressed on, whatever opens m
     await page.settle();
     const { jobId, savedRouteId } = page.starts().at(-1);
     assert.deepEqual([jobId, savedRouteId], ['job', 'r1']);
+});
+
+test('"Losfliegen" starts nothing once the page took another press while it read', async () => {
+    const reads = laterEach();
+    const page = await openPlanner(null);
+    page.answers[`GET ${FLIGHT}`] = reads.next;
+    await page.fly();
+    await page.fly();
+    assert.equal(reads.count(), 1);
+    await page.press('[data-route-action="save"]');
+    await reads.arrive(0, { status: 204 });
+    assert.deepEqual(page.starts(), []);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
+test('"Losfliegen" starts nothing while nobody can tell whether a flight runs', async () => {
+    const page = await openPlanner(null);
+    page.answers[`GET ${FLIGHT}`] = () => ({ status: 502 });
+    await page.fly();
+    assert.deepEqual(page.starts(), []);
+    assert.match(page.status(), /^flight\.lost/);
 });
 
 test('a running flight is only replaced once the member agrees', async () => {

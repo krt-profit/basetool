@@ -306,7 +306,7 @@ function loseAnswers({ backend }) {
     const { serve } = backend;
     backend.serve = async (method, request) => {
         if (method === 'GET') return serve(method, request);
-        request.onNetworkError();
+        request.onLost();
         return { ok: false, status: 0, body: null };
     };
     return () => {
@@ -439,7 +439,7 @@ test('that a step is unclear stands beside the buttons, as the map has no bar fo
     const { serve } = backend;
     backend.serve = async (method, request) => {
         if (method === 'GET') return serve(method, request);
-        request.onNetworkError();
+        request.onLost();
         return { ok: false, status: 0, body: null };
     };
     await page.press('on');
@@ -583,6 +583,47 @@ test('a mission the member may no longer see takes its flight off the map, which
         await page.pass(60);
         assert.equal(page.urls.length, before, 'nobody asks for it any more');
     }
+});
+
+/** Answers every write as for a flight that is over or hidden, and no read after it unless one is given. */
+function loseSight(
+    { backend },
+    read = () => Promise.reject(Object.assign(new Error('down'), DOWN)),
+) {
+    let written = false;
+    const { serve } = backend;
+    backend.serve = async (method, request) => {
+        if (method === 'GET') return written ? read() : serve(method, request);
+        written = true;
+        request.onError(404, { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' });
+        return { ok: false, status: 404, body: null };
+    };
+}
+
+test('a step to a flight that is over or hidden takes it off the map only while no read tells which', async () => {
+    const unread = await openMission();
+    loseSight(unread);
+    await unread.press('on');
+    assert.equal(unread.element(ROUTE).hidden, true);
+    assert.ok(!unread.rooms.has(ROOM));
+    const said = `${message(unread)} ${unread.toasts().join()}`;
+    assert.equal(said.match(/flight\.not\.hidden/g)?.length, 1, said);
+    assert.doesNotMatch(said, /map\.notFound|flight\.over|flight\.not\.ended/);
+
+    const over = await openMission();
+    loseSight(over, async () => null);
+    await over.press('on');
+    assert.equal(over.element(ROUTE).hidden, false);
+    assert.match(over.list(), /map\.flight\.ended/);
+    assert.doesNotMatch(`${message(over)} ${over.toasts().join()}`, /flight\.not\.hidden/);
+
+    const viewed = await openWithView();
+    loseSight(viewed);
+    await viewed.go();
+    assert.ok(viewed.closed());
+    assert.equal(viewed.element(ROUTE).hidden, true);
+    const told = `${message(viewed)} ${viewed.said()}`;
+    assert.equal(told.match(/flight\.not\.hidden/g)?.length, 1, told);
 });
 
 test('a flight that was deleted or hidden before the map opened is not found', async () => {

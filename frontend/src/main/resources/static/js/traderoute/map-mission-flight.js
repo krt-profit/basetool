@@ -20,12 +20,11 @@
 /** What the starmap works with for the flight of a mission route (REQ-TRADE-194). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { flightAt, timers } from '/js/traderoute/browser-flight.js';
-import { claimLayer } from '/js/traderoute/flight-claim.js';
 import { sayChanges } from '/js/traderoute/flight-following.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
+import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
 import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
 import { missionRights } from '/js/traderoute/mission-flight-part.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -64,15 +63,16 @@ export function readFlightsOnReturn() {
  * Reads what the flight view needs beside the flight, for a limited time.
  *
  * @param {string} missionId the mission
- * @returns {Promise<[RouteChoices, MissionRoutes] | null>} the choices and the mission's routes, or null when
- *     they are not to be had
+ * @returns {Promise<[RouteChoices, MissionRoutes]>} the choices and the mission's routes
+ * @throws {ReadFailure} when they are not to be had
  */
 async function readTools(missionId) {
     read ??= readRouteChoices();
     const all = Promise.all([read, krtFetch.getJson(missionRoutesUrl(missionId))]);
     const tools = await answerWithin(all, null, timers).catch(() => null);
-    if (tools === null) read = null;
-    return tools;
+    if (tools !== null) return tools;
+    read = null;
+    throw new ReadFailure(routeText('mission.flight.lost'));
 }
 
 /**
@@ -119,13 +119,10 @@ export function missionFlightOnMap(place) {
         tellsUnclear: true,
         hear: follow,
         view: async () => {
-            const isDue = claimLayer();
-            const tools = await readTools(missionId);
-            if (!isDue()) return;
-            if (tools === null) {
-                showFrontendErrorToast(routeText('mission.flight.lost'));
-                return;
-            }
+            const tools = await askLast({ what: 'flight', of: place.id }, () =>
+                readTools(missionId),
+            );
+            if (!tools) return;
             const [choices, { units = [] }] = tools;
             const { flight } = store;
             if (!flight) return;

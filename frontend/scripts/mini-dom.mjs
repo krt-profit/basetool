@@ -208,6 +208,10 @@ class MiniElement {
         return this.getAttribute('id') ?? '';
     }
 
+    set id(value) {
+        this.setAttribute('id', value);
+    }
+
     get className() {
         return this.getAttribute('class') ?? '';
     }

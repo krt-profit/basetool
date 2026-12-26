@@ -84,8 +84,9 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   boolean existsByMissionRouteIdAndStartId(UUID missionRouteId, UUID startId);
 
   /**
-   * Clears the start ids in the histories of two accounts that the other account used as well, so
-   * that the two become one.
+   * Clears the start ids of two accounts that would be held twice once the accounts become one: in
+   * the source's history where the target's holds the id too, and in both where a running flight
+   * holds it.
    *
    * @param source the emptied account
    * @param target the surviving account
@@ -98,8 +99,7 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
       WHERE h.user_id IN (:source, :target) AND h.start_id IS NOT NULL AND (
         EXISTS (
           SELECT 1 FROM trade_route_flight_history o
-          WHERE o.user_id IN (:source, :target) AND o.user_id <> h.user_id
-            AND o.start_id = h.start_id)
+          WHERE h.user_id = :source AND o.user_id = :target AND o.start_id = h.start_id)
         OR EXISTS (
           SELECT 1 FROM trade_route_flight f
           WHERE f.user_id IN (:source, :target) AND f.start_id = h.start_id))

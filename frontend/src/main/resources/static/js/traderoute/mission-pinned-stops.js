@@ -49,14 +49,15 @@ export function fixedStops(route, searchStops, chosen) {
 }
 
 /**
- * Renders a switch per stop, set for the fixed ones.
+ * Renders a switch per stop, set for the fixed ones, and names the most stops of a search that plans
+ * fewer than the stored route's request asks for (REQ-TRADE-101).
  *
- * @param {ApiDto<'TradeRoute'>} route the stored route
+ * @param {ApiDto<'MissionRouteDetail'>} stored the stored route
  * @param {number} searchStops the most stops a search plans
  * @param {string[] | null} chosen the terminals the manager chose, null for those of the stored route
  * @returns {KrtHtml} the switches, or why no stop can be fixed
  */
-export function pinnedStops(route, searchStops, chosen) {
+export function pinnedStops({ plan: route = {}, maxStops }, searchStops, chosen) {
     const long = isTooLong(route, searchStops);
     const fixed = fixedStops(route, searchStops, chosen);
     return krtHtml`<fieldset class="route-set"><legend class="form-label">${routeText(
@@ -72,5 +73,9 @@ export function pinnedStops(route, searchStops, chosen) {
               )}</div>`
     }<p class="form-hint">${
         long ? routeText('mission.pins.long', searchStops) : routeText('mission.pins.hint')
-    }</p></fieldset>`;
+    }</p>${
+        (maxStops ?? 0) > searchStops
+            ? krtHtml`<p class="form-hint" data-mission-cut>${routeText('cut.maxStops', searchStops)}</p>`
+            : ''
+    }</fieldset>`;
 }

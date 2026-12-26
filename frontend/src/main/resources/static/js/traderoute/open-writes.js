@@ -32,7 +32,7 @@
  * two writes to one address it speaks about the later one, and of the earlier one only when it counts.
  */
 
-/** @import { Aim } from '/js/traderoute/flight-aims.js' */
+/** @import { Aim, Vague } from '/js/traderoute/flight-aims.js' */
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 
 /** After how long the page says that a write did not arrive, in milliseconds since it was sent. */
@@ -56,8 +56,9 @@ export const OPEN_FOR = 60_000;
  * @property {'running' | 'arrived' | Word} state how it stands
  * @property {boolean} noted whether the member put away what the page says about it
  * @property {boolean} replaced whether the member wrote to the same address again
- * @property {number} endsTold how often the page had told, when it was sent, that a write came after the
- *     end of its flight
+ * @property {number} endsTold how often the page had told, when the member asked for it, that the flight of
+ *     a write is over
+ * @property {number} vaguesTold how often it had told then what came about, whoever did it
  */
 
 /**
@@ -65,7 +66,7 @@ export const OPEN_FOR = 60_000;
  *
  * @typedef {object} WriteNews
  * @property {boolean} late whether one counts after all
- * @property {'route' | 'flight' | null} vague what is as one wants it, although it may be the work of others
+ * @property {Vague | null} vague what is as one wants it, although it may be the work of others
  * @property {boolean} lost whether one can no longer count
  * @property {boolean} missed whether one did not arrive so far
  * @property {boolean} gone whether one to a flight that is over does not count
@@ -95,6 +96,15 @@ export function verdictOn({ aim, state, status, told }, flight) {
     if (told === true || aim.reached(flight, status)) return 'counts';
     return told === false || !aim.arrives(flight) ? 'over' : 'open';
 }
+
+/**
+ * Finds what a flight that is as a write wants it tells, where that may be the work of others.
+ *
+ * @param {Pick<OpenWrite, 'aim' | 'told'>} write the write
+ * @param {Flight | null} flight the flight
+ * @returns {Vague | null} what came about, null where it was the write
+ */
+export const vagueOn = ({ aim, told }, flight) => (told ? null : (aim.vague?.(flight) ?? null));
 
 /** The writes of one page. */
 export class OpenWrites {
@@ -209,8 +219,8 @@ export class OpenWrites {
                 write.state = 'arrived';
                 if (state === 'running') continue;
                 this.all.delete(write);
-                const vague = write.told ? null : (aim.vague?.(flight) ?? null);
-                news.vague ??= vague;
+                const vague = vagueOn(write, flight);
+                if (news.vague !== 'flight') news.vague = vague ?? news.vague;
                 news.late ||= vague === null;
                 news.over ||= aim.ends === true;
             } else if (state !== 'running') {

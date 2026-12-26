@@ -25,9 +25,9 @@ import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { timers } from '/js/traderoute/browser-flight.js';
-import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { MissionFlight } from '/js/traderoute/mission-flight.js';
@@ -39,8 +39,10 @@ import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { missionPageUrl, missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes, MISSION_SECTIONS } from '/js/traderoute/route-live.js';
-import { readRouteChoices } from '/js/traderoute/route-reads.js';
+import { readMissionRoutes, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { isShown } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
@@ -56,6 +58,18 @@ const FLIGHT_SECTION = 'flight';
 
 /** The crew board, whose redraw follows a change of its units on this page. */
 const CREW_BOARD = 'crew-board-results';
+
+/** What the wishes of the search belong to. */
+const SEARCH = 'search';
+
+/** The wish for the plan of a route. */
+const PLAN = 'plan';
+
+/** The wish for the search. */
+const ROUTES = 'routes';
+
+/** The wishes that open something in the tab itself, which leaving it does not take back. */
+const IN_THE_TAB = [PLAN, ROUTES];
 
 /**
  * Finds a part of the tab.
@@ -92,31 +106,28 @@ class MissionRoutesTab {
         /** Draws the tab, after a press on it ended. */
         this.draw = heldDraw(tabPart('tab'), () => this.render());
         this.panel = /** @type {MissionRoutePanel | null} */ (null);
-        this.search = /** @type {{ view: RouteView, fleet: string[] } | null} */ (null);
+        this.search = /** @type {{ view: RouteView } | null} */ (null);
         this.choices = /** @type {Promise<RouteChoices> | null} */ (null);
     }
 
     /**
      * Reads what a route can name, once.
      *
-     * @returns {Promise<RouteChoices | null>} the choices, null when they cannot be read or nobody answers
-     */
-    async findChoices() {
-        this.choices ??= readRouteChoices();
-        const choices = await answerWithin(this.choices, null, timers).catch(() => null);
-        if (choices === null) this.choices = null;
-        return choices;
-    }
-
-    /**
-     * Reads what a route can name for the member, who hears when that fails.
-     *
-     * @returns {Promise<RouteChoices | null>} the choices, or null after the member was told
+     * @returns {Promise<RouteChoices>} the choices
+     * @throws {ReadFailure} when they cannot be read or nobody answers
      */
     async readChoices() {
-        const choices = await this.findChoices();
-        if (choices === null) showFrontendErrorToast(routeText('mission.failed'));
-        return choices;
+        this.choices ??= readRouteChoices();
+        const choices = await answerWithin(this.choices, null, timers).catch(() => null);
+        if (choices !== null) return choices;
+        this.choices = null;
+        throw new ReadFailure(routeText('mission.failed'));
+    }
+
+    /** Takes the opened plan off the tab, which follows its job no more. */
+    closePanel() {
+        this.panel?.leave();
+        this.panel = null;
     }
 
     /** Reads the mission's routes and draws them in place, and the flights that show, also without them. */
@@ -168,7 +179,7 @@ class MissionRoutesTab {
             missionId,
             missionName,
             routes: () => this.routes,
-            choices: () => this.findChoices(),
+            choices: () => this.readChoices(),
             draw: () => {
                 this.panel?.draw();
                 this.draw();
@@ -187,7 +198,10 @@ class MissionRoutesTab {
     take(routes) {
         if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
         this.routes = routes;
-        if (!routes.routes?.some(({ id }) => id === this.panel?.routeId)) this.closePlan();
+        const isGone = (/** @type {{ of?: string }} */ { of }) =>
+            of !== undefined && of !== SEARCH && !routes.routes?.some(({ id }) => id === of);
+        if (this.panel && isGone({ of: this.panel.routeId })) this.closePanel();
+        dropWish(isGone);
         this.draw();
     }
 
@@ -270,13 +284,6 @@ class MissionRoutesTab {
         }
     }
 
-    /** Closes the opened plan. */
-    closePlan() {
-        this.panel?.view.jobs.leave();
-        this.panel?.ports.flight.leavePlan();
-        this.panel = null;
-    }
-
     /**
      * Opens the plan of a route, or closes the opened one.
      *
@@ -284,10 +291,10 @@ class MissionRoutesTab {
      */
     async toggle(routeId) {
         const closing = this.panel?.routeId === routeId;
-        this.closePlan();
+        this.closePanel();
         this.closeSearch();
         if (!closing) {
-            const choices = await this.readChoices();
+            const choices = await askLast({ what: PLAN, of: routeId }, () => this.readChoices());
             if (!choices) return;
             this.panel = new MissionRoutePanel(routeId, {
                 missionId: this.missionId,
@@ -298,7 +305,6 @@ class MissionRoutesTab {
             });
         }
         this.draw();
-
         await this.panel?.open();
     }
 
@@ -314,13 +320,18 @@ class MissionRoutesTab {
         const from = routeIds.indexOf(routeId);
         const to = way === 'up' ? from - 1 : from + 1;
         [routeIds[from], routeIds[to]] = [routeIds[to], routeIds[from]];
-        const { ok, body } = await krtFetch.write({
+        const { ok, body } = await routeFetch.write({
             method: 'PUT',
             url: `${this.url}/order`,
             payload: { routesVersion, routeIds },
             toast: false,
             errorMessage: routeText('mission.failed'),
             submitter: false,
+            reread: async () => {
+                const today = await readMissionRoutes(this.missionId);
+                const order = today.routes?.map(({ id }) => id) ?? [];
+                return order.join() === routeIds.join() ? today : null;
+            },
         });
         await this.changed(ok ? body : undefined);
     }
@@ -333,55 +344,68 @@ class MissionRoutesTab {
             showFrontendErrorToast(routeText('mission.fleet.none'));
             return;
         }
-        const choices = await this.readChoices();
+        const choices = await askLast({ what: ROUTES, of: SEARCH }, () => this.readChoices());
         if (!choices) return;
         if (this.panel) await this.toggle(this.panel.routeId);
         tabPart('found').hidden = false;
         const flying = fleet.map(({ unitId }) => /** @type {string} */ (unitId));
-        this.search ??= {
-            fleet: flying,
-            view: missionView(tabPart('status'), tabPart('result'), choices, {
-                pageAddress: () => missionPageUrl({ missionId: this.missionId }),
-                buttons: ({ job }) => [
-                    {
-                        id: 'adopt',
-                        key: 'mission.action.adoptSearch',
-                        kind: 'btn--cta',
-                        disabled: !job || !isEnded(job),
-                    },
-                ],
-                onAction: () => void this.addFound(),
-                fleet: () =>
-                    (this.search?.fleet ?? []).map((unitId) => {
-                        const unit = this.routes.units?.find(({ id }) => id === unitId);
-                        return { name: unit?.name ?? '', own: unit?.aboard === true };
-                    }),
-            }),
+        this.search = {
+            view:
+                this.search?.view ??
+                missionView(tabPart('status'), tabPart('result'), choices, {
+                    pageAddress: () => missionPageUrl({ missionId: this.missionId }),
+                    buttons: ({ job }) => [
+                        {
+                            id: 'adopt',
+                            key: 'mission.action.adoptSearch',
+                            kind: 'btn--cta',
+                            disabled: !job || !isEnded(job),
+                        },
+                    ],
+                    onAction: () => void this.addFound(),
+                    fleet: () =>
+                        (this.search?.view.work.search?.units ?? []).map((unitId) => {
+                            const unit = this.routes.units?.find(({ id }) => id === unitId);
+                            return { name: unit?.name ?? '', own: unit?.aboard === true };
+                        }),
+                }),
         };
-        this.search.fleet = flying;
-        await showComputed(this.search.view, `${this.url}/search`, { fleet, routeId: null });
+        await showComputed(
+            this.search.view,
+            `${this.url}/search`,
+            { fleet, routeId: null },
+            { search: { units: flying } },
+        );
     }
 
-    /** Asks for a name and adds the found route to the mission. An expired search runs again first. */
+    /**
+     * Asks for a name and adds the found route to the mission. An expired search runs again first. The
+     * search leaves the page with its route, unless another one shows by then.
+     */
     async addFound() {
-        if (!this.search) return;
-        const { view, fleet } = this.search;
-        const storable = await view.storable();
+        const { search } = this;
+        if (!search) return;
+        const { view } = search;
+        const fleet = view.work.search?.units ?? [];
+        const storable = await view.storable({ what: 'adopt', of: SEARCH });
         if (!storable || storable.renewed) return;
         openAddDialog(
             this.missionId,
             this.routes,
-            { source: storable.route, fleet, title: view.title() },
+            { route: storable.route, content: storable.content, fleet, title: storable.title },
             (stored) => {
-                this.closeSearch();
+                if (this.search === search && isShown(view.work, storable.route)) {
+                    this.closeSearch();
+                }
                 void this.changed(stored);
             },
         );
     }
 
-    /** Takes the search and its result off the page. */
+    /** Takes the search and its result off the page, and with them what waits for its route. */
     closeSearch() {
-        this.search?.view.jobs.leave();
+        dropWish(({ of }) => of === SEARCH);
+        this.search?.view.leave();
         tabPart('result').replaceChildren();
         tabPart('found').hidden = true;
     }
@@ -435,7 +459,7 @@ class MissionRoutesTab {
         document.addEventListener('krt:mission-resync', refresh);
         const pane = /** @type {HTMLElement} */ (document.getElementById('pane-routes'));
         new MutationObserver(() => {
-            if (!pane.classList.contains('on')) cancelOpening();
+            if (!pane.classList.contains('on')) dropWish(({ what }) => !IN_THE_TAB.includes(what));
         }).observe(pane, { attributeFilter: ['class'] });
         document.addEventListener('krt:swapped', (event) => {
             const { container } = /** @type {CustomEvent<{ container?: HTMLElement }>} */ (event)

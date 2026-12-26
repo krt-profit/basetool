@@ -34,6 +34,9 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @typedef {'start' | 'join' | 'watch' | 'copy'} FlightAction
  */
 
+/** Where the wish for a flight comes from that a crew card asks for, not the opened plan. */
+export const CREW = 'crew';
+
 /**
  * Names what a member can do with the flight of a mission route.
  *

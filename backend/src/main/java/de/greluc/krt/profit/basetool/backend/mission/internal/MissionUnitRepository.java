@@ -94,6 +94,23 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
   List<MissionUnit> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
 
   /**
+   * Locks the mission units that name some members as responsible or carry their ships, by their
+   * ids, until the transaction ends. Rows that only refer to a unit can still be written.
+   *
+   * @param memberIds the members
+   * @return the locked units' ids
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT u.id FROM MissionUnit u
+      WHERE u.responsibleUser.id IN :memberIds
+      OR u.ship.id IN (SELECT s.id FROM Ship s WHERE s.owner.id IN :memberIds)
+      ORDER BY u.id
+      """)
+  List<UUID> lockAllOfMembers(@Param("memberIds") Collection<UUID> memberIds);
+
+  /**
    * Reads every mission unit that carries a ship of the given owner, as a projection that loads no
    * unit, mission, ship or member into the persistence context.
    *

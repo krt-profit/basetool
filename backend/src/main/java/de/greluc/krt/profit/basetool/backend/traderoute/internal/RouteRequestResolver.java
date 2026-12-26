@@ -202,6 +202,18 @@ public class RouteRequestResolver {
   }
 
   /**
+   * Lowers the most stops of an earlier request to what a search plans today.
+   *
+   * @param request the request
+   * @return the request, unchanged when it asks for no more than that
+   */
+  @NotNull
+  public RouteRequest withinSearchLimit(@NotNull RouteRequest request) {
+    int most = properties.limits().search();
+    return stopsOf(request) <= most ? request : request.withMaxStops(most);
+  }
+
+  /**
    * Refuses a search over more stops than one plans (REQ-TRADE-033).
    *
    * @param stops the most stops

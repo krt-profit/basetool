@@ -116,7 +116,13 @@ export class FlightEditor {
             },
             onRefused: (refusal) => void this.refuse(refusal),
             onLost: (_id, gone) => void this.settle(gone ? false : null),
+            onSwitched: () => ports.draw(),
         });
+    }
+
+    /** @returns {boolean} whether the route tool was switched off when the running edit was last read */
+    get isOff() {
+        return this.jobs.isOff;
     }
 
     /** @returns {boolean} whether something changes the route already, which every other edit waits for */
@@ -286,8 +292,11 @@ export class FlightEditor {
             edit.sent.told = told;
             const verdict = this.store.conclude(edit.sent, flight);
             if (verdict === 'counts') {
-                const { flight: now } = this.store;
-                this.tell(now?.id === edit.before.id ? now : null, edit.what, change);
+                const { flight: now, vaguesTold } = this.store;
+                const isSame = now?.id === edit.before.id;
+                const isTold = vaguesTold > edit.sent.vaguesTold;
+                this.tell(isSame ? now : null, edit.what, change);
+                if (isSame && !isTold) this.store.tellVague(edit.sent);
                 return true;
             }
             if (verdict === 'open') return false;
@@ -334,10 +343,7 @@ export class FlightEditor {
      */
     deny(edit, say) {
         if (this.store.flight?.id === edit.before.id) say();
-        else {
-            const isTold = this.store.toldEnd(edit.sent);
-            this.ports.settled({ ok: false, reason: 'ended', isTold });
-        }
+        else this.ports.settled(this.store.endedFor(edit.sent));
         return false;
     }
 

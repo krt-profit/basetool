@@ -319,11 +319,31 @@ test('two filled scales send two reports, and a refused one is kept', async () =
         ['/api/proxy/trade-routes/ratings', 'BUGS', 2],
     ]);
     sent.length = 0;
-    const stored = await sendReports(write(2), answers.reports(), false);
-    answers.forget(stored);
+    const reports = answers.reports();
+    const stored = await sendReports(write(2), reports, false);
+    answers.forget(reports.slice(0, stored));
     assert.deepEqual(
         answers.reports().map(({ object }) => object.scale),
         ['BUGS'],
+    );
+});
+
+test('an answer that was taken back or changed while it was sent takes no other one along', () => {
+    const answers = new RatingAnswers(asksOfStop(SHOWN, terminal('a')));
+    answers.toggle(0, 4);
+    answers.toggle(1, 2);
+    answers.toggle(2, 50);
+    const sent = answers.reports();
+    answers.toggle(0, 4);
+    answers.toggle(1, 3);
+    answers.forget(sent.slice(0, 2));
+
+    assert.deepEqual(
+        answers.reports().map(({ object, value }) => [object.scale, value]),
+        [
+            ['BUGS', 3],
+            ['AVAILABILITY', 50],
+        ],
     );
 });
 

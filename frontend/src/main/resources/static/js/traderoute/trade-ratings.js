@@ -19,7 +19,6 @@
 
 /** The page "Stoppbewertungen": the list of places or the member's own reports (REQ-TRADE-129). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
@@ -37,6 +36,7 @@ import {
     readRatings,
 } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RatedPlace, StopRatings } from '/js/traderoute/rating-objects.js' */
 
@@ -207,13 +207,15 @@ async function deleteReport(id) {
         routeText('delete'),
     );
     if (!sure) return;
-    await krtFetch.write({
+    await routeFetch.write({
         method: 'DELETE',
         url: `${RATINGS}/mine/${id}`,
         successMessage: routeText('mine.deleted'),
         errorMessage: routeText('mine.delete.failed'),
         submitter: false,
         onSuccess: start,
+        reread: async () =>
+            (await readOwnReports()).some((report) => report.id === id) ? null : {},
     });
 }
 

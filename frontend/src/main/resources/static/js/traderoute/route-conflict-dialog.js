@@ -20,6 +20,8 @@
 /** The dialog about an update whose route changed or is gone meanwhile (REQ-TRADE-067, REQ-TRADE-106). */
 
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { openDialog, openedFor } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
@@ -28,13 +30,23 @@ import { routeText } from '/js/traderoute/route-text.js';
 const DIALOG = 'route-conflict-modal';
 
 /**
- * Asks what becomes of the working state.
+ * Asks what becomes of an updated route that still shows. While another dialog is open, a message says
+ * that the update met something, and the next update asks.
  *
  * @param {Conflict} conflict what the update met
+ * @param {() => boolean} holds whether the page still shows the route it asks about
  * @returns {Promise<'reload' | 'save' | null>} open the stored route anew, save as a new one, or
- *     nothing when the dialog was closed
+ *     nothing when the dialog was closed, did not open or asked about a route that shows no more
  */
-export function askAboutConflict(conflict) {
+export function askAboutConflict(conflict, holds) {
+    if (!holds()) {
+        showFrontendErrorToast(routeText('conflict.gone'));
+        return Promise.resolve(null);
+    }
+    if (krtModal.topmost()) {
+        showFrontendErrorToast(routeText('conflict.later'));
+        return Promise.resolve(null);
+    }
     const part = (/** @type {string} */ name) =>
         /** @type {HTMLElement} */ (document.getElementById(`${DIALOG}-${name}`));
     const modal = /** @type {HTMLElement} */ (document.getElementById(DIALOG));
@@ -43,15 +55,13 @@ export function askAboutConflict(conflict) {
     part('text').textContent = routeText(`conflict.${conflict}`);
     reload.hidden = conflict === 'deleted';
     return new Promise((resolve) => {
-        reload.onclick = () => {
-            resolve('reload');
-            krtModal.close(DIALOG);
-        };
-        part('save').onclick = () => {
-            resolve('save');
-            krtModal.close(DIALOG);
-        };
         modal.addEventListener('close', () => resolve(null), { once: true });
-        krtModal.open(DIALOG, { focus: part('save') });
+        const opening = openDialog(DIALOG, { focus: part('save') });
+        const choose = (/** @type {'reload' | 'save'} */ way) => () => {
+            resolve(openedFor(opening, way, holds).current());
+            opening.close();
+        };
+        reload.onclick = choose('reload');
+        part('save').onclick = choose('save');
     });
 }

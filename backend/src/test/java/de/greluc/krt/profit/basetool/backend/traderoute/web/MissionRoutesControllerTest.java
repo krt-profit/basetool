@@ -37,6 +37,7 @@ import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
@@ -54,6 +55,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.MembershipRole;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MissionRouteOverview;
@@ -76,6 +78,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -120,6 +124,12 @@ class MissionRoutesControllerTest {
   private User reader;
   private ShipType hauler;
   private Mission mission;
+
+  /** The role every caller of a test has. */
+  private String role = Roles.KRT_MEMBER;
+
+  /** The unit every caller of a test pinned, null without a pin. */
+  @Nullable private UUID pinned;
 
   @BeforeEach
   void setUp() {
@@ -189,6 +199,58 @@ class MissionRoutesControllerTest {
     perform(manager, post(flight), "{\"startId\":\"" + startId + "\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.startId").value(startId.toString()));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aManagerWhoNoLongerSeesTheMissionIsRefusedAndNothingChanges(ManagingCall call)
+      throws Exception {
+    String id = added();
+    UUID alpha = unit("Alpha").getId();
+    makeInternal();
+    list(manager).andExpect(status().isForbidden());
+    String before = routesOf(mission);
+
+    send(call, id, alpha).andExpect(status().isForbidden());
+
+    entityManager.flush();
+    assertThat(routesOf(mission)).isEqualTo(before);
+    assertThat(routeEvents()).containsExactly(MissionAuditEventType.MISSION_ROUTE_ADDED);
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aManagerWhoSeesTheInternalMissionManagesItsRoutes(ManagingCall call) throws Exception {
+    String id = added();
+    UUID alpha = unit("Alpha").getId();
+    OrgUnitFixtures.persistedMembership(memberships, manager, makeInternal().getId())
+        .setRole(MembershipRole.MEMBER);
+    entityManager.flush();
+
+    list(manager).andExpect(status().isOk()).andExpect(jsonPath("$.manageable").value(true));
+    send(call, id, alpha).andExpect(status().is2xxSuccessful());
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void anAdminManagesTheRoutesOfAnInternalMissionUnlessPinnedToAnotherUnit(ManagingCall call)
+      throws Exception {
+    String id = added();
+    UUID alpha = unit("Alpha").getId();
+    makeInternal();
+    String before = routesOf(mission);
+    role = Roles.ADMIN;
+
+    pinned =
+        OrgUnitFixtures.persistedSquadron(squadrons, "Other " + UUID.randomUUID(), "OTHR", null)
+            .getId();
+    entityManager.flush();
+    send(call, id, alpha).andExpect(status().isForbidden());
+    entityManager.flush();
+    assertThat(routesOf(mission)).isEqualTo(before);
+
+    pinned = null;
+    send(call, id, alpha).andExpect(status().is2xxSuccessful());
   }
 
   @Test
@@ -562,13 +624,7 @@ class MissionRoutesControllerTest {
         .andExpect(status().isOk());
 
     entityManager.flush();
-    assertThat(
-            audits.findAll().stream()
-                .filter(event -> mission.getId().equals(event.getSubjectId()))
-                .map(AuditEvent::getEventType)
-                .filter(type -> type.name().startsWith("MISSION_ROUTE"))
-                .toList())
-        .containsExactly(MissionAuditEventType.MISSION_ROUTE_ADDED);
+    assertThat(routeEvents()).containsExactly(MissionAuditEventType.MISSION_ROUTE_ADDED);
   }
 
   @Test
@@ -633,6 +689,48 @@ class MissionRoutesControllerTest {
     planned.setIsInternal(false);
     planned.addManager(manager);
     return missions.saveAndFlush(planned);
+  }
+
+  /** Hides the mission from everybody outside a new unit. */
+  private OrgUnit makeInternal() {
+    OrgUnit unit =
+        OrgUnitFixtures.persistedSquadron(squadrons, "Inner " + UUID.randomUUID(), "INNR", null);
+    mission.setOwningOrgUnit(unit);
+    mission.setIsInternal(true);
+    entityManager.flush();
+    return unit;
+  }
+
+  private ResultActions send(ManagingCall call, String id, UUID unit) throws Exception {
+    return switch (call) {
+      case ADD -> add(1);
+      case ORDER -> perform(manager, put(path("/order")), order(1, id));
+      case LABEL -> perform(manager, put(path("/" + id + "/label")), label(0));
+      case CONTENT -> replace(id, 0, List.of());
+      case REMOVE -> perform(manager, delete(path("/" + id)).param("routesVersion", "1"), "");
+      case PLAN -> perform(manager, post(path("/" + id + "/plan")), "{}");
+      case SEARCH -> perform(manager, post(path("/search")), fleet(unit));
+    };
+  }
+
+  /** Reads the stored routes of a mission with the counter of their order. */
+  private String routesOf(Mission planned) {
+    return jdbc.queryForObject(
+        """
+        SELECT m.routes_version || ' ' || coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id)::text, '')
+        FROM mission m LEFT JOIN trade_route_mission r ON r.mission_id = m.id
+        WHERE m.id = ? GROUP BY m.id
+        """,
+        String.class,
+        planned.getId());
+  }
+
+  private List<AuditEventType> routeEvents() {
+    return audits.findAll().stream()
+        .filter(event -> mission.getId().equals(event.getSubjectId()))
+        .map(AuditEvent::getEventType)
+        .filter(type -> type.name().startsWith("MISSION_ROUTE"))
+        .toList();
   }
 
   private MissionUnit unit(String name) {
@@ -807,12 +905,15 @@ class MissionRoutesControllerTest {
 
   private ResultActions perform(User caller, MockHttpServletRequestBuilder request, String body)
       throws Exception {
+    if (pinned != null) {
+      request.header(RequestScopeResolver.ACTIVE_ORG_UNIT_HEADER, pinned);
+    }
     return mockMvc.perform(
         request
             .with(
                 jwt()
                     .jwt(token -> token.subject(caller.getId().toString()))
-                    .authorities(new SimpleGrantedAuthority(Roles.authority(Roles.KRT_MEMBER))))
+                    .authorities(new SimpleGrantedAuthority(Roles.authority(role))))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(body));
@@ -820,5 +921,16 @@ class MissionRoutesControllerTest {
 
   private static String body(ResultActions answer) throws Exception {
     return answer.andReturn().getResponse().getContentAsString();
+  }
+
+  /** The calls only a manager of the mission may make. */
+  private enum ManagingCall {
+    ADD,
+    ORDER,
+    LABEL,
+    CONTENT,
+    REMOVE,
+    PLAN,
+    SEARCH
   }
 }

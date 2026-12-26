@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolver;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
@@ -65,6 +66,7 @@ public class MissionRouteJobs {
   private final RouteSearches searches;
   private final RouteEdits edits;
   private final TypeDrives typeDrives;
+  private final RouteRequestResolver resolver;
 
   /**
    * Plans a mission route on today's data with today's fleet and compares it with the stored plan.
@@ -140,7 +142,7 @@ public class MissionRouteJobs {
 
   /**
    * Searches the best routes for a fleet of the mission, around the pinned stops of a route if
-   * there are any.
+   * there are any. A stored request for more stops than a search plans today is lowered to them.
    *
    * @param manager the caller, who manages the mission, and the channel
    * @param missionId the mission
@@ -166,7 +168,7 @@ public class MissionRouteJobs {
     RouteContent stored = require(missionId, request.routeId()).getContent();
     RouteRequest asked = stored.getRequest().withShips(ships);
     if (request.pinnedTerminalIds().isEmpty()) {
-      return searches.search(asked, manager);
+      return searches.search(resolver.withinSearchLimit(asked), manager);
     }
     requireStops(request.pinnedTerminalIds(), stored.getRoute());
     return edits.optimise(asked, stored.getRoute(), request.pinnedTerminalIds(), manager);

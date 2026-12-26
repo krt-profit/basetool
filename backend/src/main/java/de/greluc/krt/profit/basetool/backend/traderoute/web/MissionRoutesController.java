@@ -124,8 +124,9 @@ public class MissionRoutesController {
   @Operation(
       summary = "Pull a copy of a route into a mission.",
       description =
-          "From a computed, a saved, a unit or a shared route. Hangar ships become their types, "
-              + "starting capitals stay. Guarded by routesVersion.")
+          "From a computed, a saved, a unit or a shared route. Hangar ships become their types. "
+              + "Only a computed route added with the units that fly it keeps starting capitals. "
+              + "Guarded by routesVersion.")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "The mission's routes."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),

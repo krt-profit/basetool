@@ -117,18 +117,20 @@ function notStarted({ reason, message }, whose) {
 }
 
 /**
- * Flies the shown route, from the source it has at the press: another route may open until it can fly.
+ * Flies the shown route, from the source it has at the press, unless the page took another press until it
+ * can fly.
  *
  * @param {RouteView} view the result
  * @returns {Promise<boolean>} whether the flight runs
  */
 export async function fly(view) {
     view.renderStatus();
-    const { source } = view.work;
-    const { route } = (await view.storable()) ?? {};
+    const storable = await view.storable({ what: 'fly' }, () => memberFlight.read());
+    if (!storable) return false;
+    const { route, source, more: isRead } = storable;
     const tell = (/** @type {string | null} */ text) =>
         text === null ? view.renderStatus() : view.showProblem(text);
-    return route ? flyRoute(route, source, tell) : false;
+    return flyRoute(route, source, isRead, tell);
 }
 
 /**
@@ -136,11 +138,12 @@ export async function fly(view) {
  *
  * @param {ComputedRoute} route the route
  * @param {RouteSource | null} source the stored route behind it
+ * @param {boolean} isRead whether the flight that runs now could be read
  * @param {Tell} tell shows why it does not fly
  * @returns {Promise<boolean>} whether the flight runs
  */
-export async function flyRoute(route, source, tell) {
-    if (!(await memberFlight.read())) {
+export async function flyRoute(route, source, isRead, tell) {
+    if (!isRead) {
         tell(routeText('flight.lost'));
         return false;
     }

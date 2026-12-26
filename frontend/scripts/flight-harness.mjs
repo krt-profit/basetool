@@ -70,6 +70,14 @@ export function flight(ids, extra = {}) {
     };
 }
 
+/** Tells a write how it ended the way the requests of the route tool do. One that stores nothing hears of all. */
+export function endWrite({ stores = true, onError, onLost, onNetworkError }, status, body) {
+    if (stores && (status === 0 || status >= 500)) onLost();
+    else if (status === 0) onNetworkError();
+    else if (status >= 400) onError(status, body, { headers: new Headers() });
+    return { ok: status >= 200 && status < 300, status, body };
+}
+
 /** Builds the state after another write, which counts the steps it moved the convoy. */
 export const later = (before, extra, minute = 1) => ({
     ...before,

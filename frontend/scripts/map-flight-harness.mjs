@@ -61,13 +61,13 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/kernel/krt-modal.js': UI_STUBS['/js/kernel/krt-modal.js'].replace('const', 'export const'),
     '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
     '/js/traderoute/flight-layer.js': `
-import { cancelOpening } from '/js/traderoute/flight-claim.js';
+import { dropWish } from '/js/traderoute/last-wish.js';
 export const openFlight = (ports) => window.views.push(ports);
 export const closeFlight = () => {
-    cancelOpening();
+    dropWish();
     window.closeView?.();
 };
-window.cancelOpening = cancelOpening;
+window.cancelOpening = () => dropWish();
 `,
     '/js/traderoute/route-reads.js':
         'export const readRatings = () => window.krtFetch.getJson("/api/proxy/ratings");\nexport const readRouteChoices = () => window.readChoices();',
@@ -136,11 +136,12 @@ export class Backend {
     }
 
     /** Refuses a request, as the page hears it. */
-    refuse(method, { onError }) {
+    refuse(method, { onError, onLost }) {
         const { status, code = null } = this.refusal;
         const problem = { code, detail: `refused ${status}` };
         if (method === 'GET') throw Object.assign(new Error('refused'), { status, problem });
-        onError(status, problem);
+        if (status >= 500) onLost();
+        else onError(status, problem);
         return { ok: false, status, body: null };
     }
 

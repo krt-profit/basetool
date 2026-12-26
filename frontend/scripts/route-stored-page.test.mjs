@@ -22,11 +22,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop } from './route-harness.mjs';
-import { openPage, READS, settle } from './route-page.mjs';
+import { lostAnswers } from './lost-answers.mjs';
+import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/trade-routes';
 const OPEN = `POST ${ROUTES}/shared/open`;
 const LOOKUP = 'POST /api/proxy/share-codes/lookup';
+const FOUND_CODE = { body: { kind: 'ROUTE', code: 'ABCDEFGH' } };
 const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
 
 /** Counts the openings, each of which gets a job of its own. */
@@ -119,6 +121,58 @@ test('an expired route is opened anew before it is saved', async () => {
     assert.equal(page.asked(`POST ${ROUTES}/saved`)[0].payload.source.jobId, 'open2');
 });
 
+test('of two actions that wait for the route, only the later one opens its dialog', async () => {
+    const held = later();
+    const page = await sharedPage({ [`GET ${ROUTES}/jobs/open1`]: () => held.answer });
+    for (const action of ['unit', 'save', 'save']) {
+        await page.press(`[data-route-action="${action}"]`);
+    }
+    await held.arrive({ body: {} });
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
+test('the dialog of a unit opens once for two presses and keeps what was typed', async () => {
+    const targets = laterEach();
+    const units = { body: [{ unit: { id: 'alpha', name: 'Alpha' }, routes: 1, limit: 100 }] };
+    const page = await sharedPage({
+        [`GET ${ROUTES}/jobs/open1`]: () => ({ body: {} }),
+        [`GET ${ROUTES}/unit/targets`]: targets.next,
+    });
+    await page.press('[data-route-action="unit"]');
+    await page.press('[data-route-action="unit"]');
+    await targets.arrive(0, units);
+    page.document.getElementById('route-unit-name').value = 'Typed';
+    if (targets.count() > 1) await targets.arrive(1, units);
+
+    assert.deepEqual(page.did.opened, ['route-unit-modal']);
+    assert.equal(page.document.getElementById('route-unit-name').value, 'Typed');
+});
+
+test('two actions on an expired route share one renewal, whichever read answers first', async () => {
+    const held = laterEach();
+    const renewal = later();
+    const open = opening();
+    const page = await sharedPage({ [`GET ${ROUTES}/jobs/open1`]: held.next, [OPEN]: open });
+    page.answers[OPEN] = () => renewal.answer;
+    await page.press('[data-route-action="unit"]');
+    await page.press('[data-route-action="save"]');
+    await held.arrive(1, EXPIRED);
+    await held.arrive(0, EXPIRED);
+    await renewal.arrive(open());
+
+    assert.equal(page.asked(OPEN).length, 2);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
+test('going to the planner takes a waiting dialog back', async () => {
+    const held = later();
+    const page = await sharedPage({ [`GET ${ROUTES}/jobs/open1`]: () => held.answer });
+    await page.press('[data-route-action="save"]');
+    await page.press('[data-route-action="edit"]');
+    await held.arrive({ body: {} });
+    assert.deepEqual([page.did.opened, page.did.addresses], [[], ['/trade-routes']]);
+});
+
 test('a route revoked while it shows stays on the page', async () => {
     const open = opening();
     let revoked = false;
@@ -155,6 +209,25 @@ for (const [name, answer, text] of [
     });
 }
 
+test('the answer to a code whose dialog was closed says and opens nothing', async () => {
+    for (const answer of [{ status: 404, body: { code: 'NOT_FOUND' } }, FOUND_CODE]) {
+        const lookup = later();
+        const page = await openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, [LOOKUP]: () => lookup.answer },
+        });
+        await page.press('#route-code');
+        page.document.getElementById('route-open-form').fire('submit', { submitter: null });
+        page.dismiss('route-open-modal');
+        await page.press('#route-code');
+        await lookup.arrive(answer);
+
+        assert.equal(page.document.getElementById('route-open-problem').hidden, true);
+        assert.deepEqual(page.did.addresses, []);
+    }
+});
+
 test('a denied clipboard is said', async () => {
     const page = await sharedPage({
         [`GET ${ROUTES}/jobs/open1`]: () => ({ body: {} }),
@@ -181,7 +254,7 @@ test('the stop times can be saved once they show', async () => {
         answers: {
             ...READS,
             [`GET ${times}`]: () =>
-                ready ? { body: { version: 4, stopOverheads: { CITY: 90 } } } : { status: 502 },
+                ready ? { body: { version: 4, stopOverheads: { city: 90 } } } : { status: 502 },
             [`PUT ${times}`]: () => ({ body: {} }),
         },
     });
@@ -207,4 +280,87 @@ test('the stop times can be saved once they show', async () => {
     for (const field of page.document.querySelectorAll('[data-route-time]')) {
         assert.equal(field.max, '120');
     }
+
+    page.answers[`PUT ${times}`] = () => ({ status: 504 });
+    await page.press('#route-times');
+    page.document.querySelector('[data-route-time]').value = '7';
+    await submit();
+    assert.equal(page.dialogNotice('route-times-modal'), 'lost<{0}|{1}>');
+    assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
+    assert.deepEqual(page.did.closed, ['route-times-modal']);
+});
+
+test('a late read of closed stop times changes nothing that is typed since', async () => {
+    const times = `GET ${ROUTES}/stop-overheads`;
+    const stored = (version, city) => ({ body: { version, stopOverheads: { city } } });
+    for (const late of [stored(4, 90), { status: 502 }]) {
+        const first = later();
+        const page = await openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, [times]: () => first.answer },
+        });
+        await page.press('#route-times');
+        page.dismiss('route-times-modal');
+        page.answers[times] = () => stored(5, 80);
+        await page.press('#route-times');
+        const field = page.document.querySelector('[data-route-time="stopOverheads.city"]');
+        field.value = '7';
+        await first.arrive(late);
+        page.document.getElementById('route-times-form').fire('submit', { submitter: null });
+        await settle();
+
+        const [{ payload }] = page.asked(`PUT ${ROUTES}/stop-overheads`);
+        assert.deepEqual([payload.version, payload.stopOverheads.city], [5, 7]);
+        assert.equal(page.document.getElementById('route-times-problem').hidden, true);
+    }
+});
+
+lostAnswers('the stop times', {
+    open: (answers) =>
+        openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, ...answers },
+        }),
+    send: async (page) => {
+        await page.press('#route-times');
+        page.document.querySelector('[data-route-time="stopOverheads.city"]').value = '7';
+        page.document.getElementById('route-times-form').fire('submit', { submitter: null });
+        await settle();
+    },
+    call: `PUT ${ROUTES}/stop-overheads`,
+    read: `GET ${ROUTES}/stop-overheads`,
+    before: { version: 4, stopOverheads: { city: 90 } },
+    after: { version: 5, stopOverheads: { city: 7 }, convoySurcharges: { city: null } },
+    done: 'times.done<{0}|{1}>',
+    line: (page) => page.dialogNotice('route-times-modal'),
+});
+
+/** The texts of the settings page. */
+const SETTINGS_TEXTS = { saved: 'saved<{0}|{1}>', lost: 'lost<{0}|{1}>', error: 'failed' };
+
+lostAnswers('the switch of the route tool', {
+    open: async (answers) => {
+        Object.assign(globalThis, {
+            tradeRouteAdminI18n: SETTINGS_TEXTS,
+            tradeRouteAdminConflict: {},
+        });
+        const page = await openPage({
+            templates: ['admin/trade-route-settings'],
+            entry: 'trade-route-admin',
+            answers,
+        });
+        return page;
+    },
+    send: async (page) => {
+        page.document.getElementById('trade-route-enabled').checked = true;
+        page.document.getElementById('trade-route-settings-form').fire('submit', {});
+        await settle();
+    },
+    call: `PUT ${ROUTES}/admin/settings`,
+    read: `GET ${ROUTES}/admin/settings`,
+    before: { enabled: false, version: 1 },
+    after: { enabled: true, version: 2 },
+    done: 'saved<{0}|{1}>',
 });

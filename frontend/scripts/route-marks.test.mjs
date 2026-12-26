@@ -36,6 +36,7 @@ const mark = (terminalId, side, remainingScu) => ({
     side,
     remainingScu,
 });
+
 const over = (ids, extra) =>
     route(
         ids.map((id) => stop(id, [])),

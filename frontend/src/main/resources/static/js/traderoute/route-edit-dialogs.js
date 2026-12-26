@@ -19,9 +19,9 @@
 
 /** The dialogs that edit a route, one pair per page for every route it shows (REQ-TRADE-053, REQ-TRADE-059). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { EditBody, Route } from '/js/traderoute/route-editor.js' */
@@ -34,6 +34,8 @@ import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
  * @typedef {object} DialogEditor
  * @property {RouteChoices} choices the choices
  * @property {() => Route} route the shown route
+ * @property {() => () => boolean} held remembers the shown route for a dialog, which gets told whether
+ *     it may still act for that one
  * @property {() => Route[]} earlier the plans that tell where a sold commodity was bought
  * @property {() => RouteDraft} request the request the route answers
  * @property {() => { plannedScu?: number }[]} ships the ships that fly it
@@ -48,7 +50,7 @@ import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
  *     commodities the text names, to the plan
  * @property {(position: number, terminal: { id: string, name: string }, what: 'inserted' | 'appended',
  *     hold: boolean) => unknown} insert adds a stop
- * @property {() => unknown} [renew] plans the cargo anew without a base that expired
+ * @property {() => Promise<unknown>} [renew] plans the cargo anew without a base that expired
  */
 
 /** The dialogs, once one was asked for. */
@@ -63,7 +65,7 @@ let dialogs = /** @type {{ stop: StopDialog, mark: MarkDialog } | null} */ (null
 function dialogsOf(editor) {
     if (!dialogs) {
         const ports = {
-            fetch: krtFetch,
+            fetch: routeFetch,
             later: (/** @type {() => void} */ run, /** @type {number} */ delay) =>
                 window.setTimeout(run, delay),
             cancel: (/** @type {number} */ handle) => window.clearTimeout(handle),

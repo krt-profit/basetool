@@ -263,6 +263,43 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V649** — kept free and given up with V614.
 - **V661** — kept free for the stop ratings of #4175, which needed only V660; the unit routes
   already took V662.
+- **V664** — kept free for the trade-route migrations of #4175, which ended below it; the flight
+  migrations of #4298 already started at V700.
+- **V665** — kept free and given up with V664.
+- **V666** — kept free and given up with V664.
+- **V667** — kept free and given up with V664.
+- **V668** — kept free and given up with V664.
+- **V669** — kept free and given up with V664.
+- **V670** — kept free and given up with V664.
+- **V671** — kept free and given up with V664.
+- **V672** — kept free and given up with V664.
+- **V673** — kept free and given up with V664.
+- **V674** — kept free and given up with V664.
+- **V675** — kept free and given up with V664.
+- **V676** — kept free and given up with V664.
+- **V677** — kept free and given up with V664.
+- **V678** — kept free and given up with V664.
+- **V679** — kept free and given up with V664.
+- **V680** — kept free and given up with V664.
+- **V681** — kept free and given up with V664.
+- **V682** — kept free and given up with V664.
+- **V683** — kept free and given up with V664.
+- **V684** — kept free and given up with V664.
+- **V685** — kept free and given up with V664.
+- **V686** — kept free and given up with V664.
+- **V687** — kept free and given up with V664.
+- **V688** — kept free and given up with V664.
+- **V689** — kept free and given up with V664.
+- **V690** — kept free and given up with V664.
+- **V691** — kept free and given up with V664.
+- **V692** — kept free and given up with V664.
+- **V693** — kept free and given up with V664.
+- **V694** — kept free and given up with V664.
+- **V695** — kept free and given up with V664.
+- **V696** — kept free and given up with V664.
+- **V697** — kept free and given up with V664.
+- **V698** — kept free and given up with V664.
+- **V699** — kept free and given up with V664.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

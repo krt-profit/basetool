@@ -22,11 +22,11 @@
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { timers } from '/js/traderoute/browser-flight.js';
-import { claimLayer } from '/js/traderoute/flight-claim.js';
 import { showEnd } from '/js/traderoute/flight-end.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
+import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -43,41 +43,10 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
  */
 
-/**
- * An opening of the flight.
- *
- * @typedef {object} Opening
- * @property {() => boolean} isDue whether nothing cancelled it
- * @property {Promise<void>} done settles when it is over
- */
-
-/** The last opening, null once it is over. */
-let opening = /** @type {Opening | null} */ (null);
-
 /** Takes the flight out of the address, so a reload does not open it again. */
 function forgetFlight() {
     const { pathname, search } = window.location;
     window.history.replaceState(window.history.state, '', pathname + search);
-}
-
-/**
- * Opens the flight the member flies. Asking again while it is under way waits for the same opening, and
- * asks anew once that one was cancelled.
- *
- * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
- * @returns {Promise<void>} settles when the flight is open or the member heard why it is not
- */
-export function continueFlight(prepare) {
-    if (opening?.isDue()) return opening.done;
-    const isDue = claimLayer();
-    const own = {
-        isDue,
-        done: readAndOpen(prepare, isDue).finally(() => {
-            if (opening === own) opening = null;
-        }),
-    };
-    opening = own;
-    return own.done;
 }
 
 /**
@@ -95,21 +64,21 @@ async function toolsOf(prepare) {
 }
 
 /**
- * Reads the flight and opens it, unless that is cancelled meanwhile.
+ * Opens the flight the member flies, unless the page takes another press until it is read. Asking again
+ * while it is under way does nothing.
  *
  * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
- * @param {() => boolean} isDue whether nothing cancelled it
+ * @returns {Promise<void>} settles when the flight is open or the member heard why it is not
  */
-async function readAndOpen(prepare, isDue) {
-    const tools = await toolsOf(prepare);
-    if (!isDue()) return;
-    if (tools === null) {
-        showFrontendErrorToast(routeText('flight.lost'));
-        return;
-    }
+export async function continueFlight(prepare) {
+    const answer = await askLast({ what: 'flight' }, async () => {
+        const tools = await toolsOf(prepare);
+        if (tools === null) throw new ReadFailure(routeText('flight.lost'));
+        return { tools, read: await memberFlight.read() };
+    });
+    if (!answer) return;
+    const { tools, read } = answer;
     const { choices, buildOn, onMap } = tools;
-    const read = await memberFlight.read();
-    if (!isDue()) return;
     if (!read || !memberFlight.flight) {
         showFrontendErrorToast(routeText(read ? 'flight.none' : 'flight.lost'));
         forgetFlight();

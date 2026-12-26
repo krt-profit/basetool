@@ -132,8 +132,8 @@ test('a view that is closed waits for nothing', async () => {
     assert.equal(waiting().length, 0);
 });
 
-test('opening another flight replaces the opening that is under way', () => {
-    const source = flattenModule(['traderoute/flight-layer.js', 'traderoute/flight-claim.js'], {
+test('opening another flight replaces the opening that is under way', async () => {
+    const source = flattenModule(['traderoute/flight-layer.js', 'traderoute/last-wish.js'], {
         ...UI_STUBS,
         '/js/traderoute/flight-view.js': 'class FlightView { leave() {} }',
         '/js/traderoute/route-text.js': 'const routeText = (key) => key;',
@@ -141,12 +141,13 @@ test('opening another flight replaces the opening that is under way', () => {
     const document = miniDocument(
         ['', '-title', '-content'].map((end) => `<div id="${LAYER}${end}"></div>`).join(''),
     );
-    const { claimLayer, openFlight: openLayer } = vm.runInNewContext(
-        `(() => { ${source}\nreturn { claimLayer, openFlight }; })()`,
+    const { askLast, openFlight: openLayer } = vm.runInNewContext(
+        `(() => { ${source}\nreturn { askLast, openFlight }; })()`,
         { document },
     );
-    const isDue = claimLayer();
-    assert.equal(isDue(), true);
+    const read = Promise.withResolvers();
+    const opening = askLast({ what: 'flight' }, () => read.promise);
     openLayer({ store: { flight: null, listen: () => () => {} } });
-    assert.equal(isDue(), false);
+    read.resolve('choices');
+    assert.equal(await opening, null);
 });

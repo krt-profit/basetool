@@ -22,20 +22,20 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
-import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import { showKrtConfirm } from '/js/kernel/toast.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
-import { isLost } from '/js/traderoute/lost-answer.js';
+import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
+import { NOT_THERE } from '/js/traderoute/lost-answer.js';
+import { openDialog } from '/js/traderoute/own-dialog.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @typedef {ApiDto<'FlightHistoryDetail'>} EndedFlight */
 
 /** The address of the ended flights. */
 const ENTRIES = '/api/proxy/trade-routes/flight-history';
-
-/** The HTTP status of an entry that is gone already. */
-const GONE = 404;
 
 /** The dialog that shows an ended flight. */
 const DIALOG = 'flight-entry-modal';
@@ -129,11 +129,12 @@ export async function readEntry(url) {
  *     anew and what saves its route, null for the flight of a mission
  */
 export async function openEntry(url, own) {
-    const entry = await readEntry(url);
-    if (!entry) {
-        showFrontendErrorToast(routeText('entry.lost'));
-        return;
-    }
+    const entry = await askLast({ what: url }, async () => {
+        const found = await readEntry(url);
+        if (!found) throw new ReadFailure(routeText('entry.lost'));
+        return found;
+    });
+    if (!entry) return;
     const { title = '', outcome, stopReached = 0, earned, planned } = entry.line ?? {};
     const part = (/** @type {string} */ name) =>
         /** @type {HTMLElement} */ (document.getElementById(`flight-entry-${name}`));
@@ -149,7 +150,19 @@ export async function openEntry(url, own) {
             own.save(title);
         };
     }
-    krtModal.open(DIALOG);
+    openDialog(DIALOG);
+}
+
+/**
+ * Reads whether an ended flight is gone.
+ *
+ * @param {string} id the entry
+ * @returns {Promise<{} | null>} an empty answer once it is gone
+ */
+async function goneEntry(id) {
+    /** @type {ApiDto<'FlightHistoryLine'>[]} */
+    const entries = await krtFetch.getJson(ENTRIES);
+    return entries.some((entry) => entry.id === id) ? null : {};
 }
 
 /**
@@ -159,31 +172,25 @@ export async function openEntry(url, own) {
  * @param {string} id the entry
  * @param {string} title its stop sequence
  * @param {() => void} onDone hears that the entry is gone
- * @param {() => void} onLost hears that nobody knows whether it is
  */
-export async function deleteEntry(id, title, onDone, onLost) {
+export async function deleteEntry(id, title, onDone) {
     const sure = await showKrtConfirm(
         routeText('entry.delete.title'),
         routeText('entry.delete.text', title),
         routeText('delete'),
     );
     if (!sure) return;
-    const lost = () => {
-        onLost();
-        return true;
-    };
-    await krtFetch.write({
+    await routeFetch.write({
         method: 'DELETE',
         url: ownEntryUrl(id),
         successMessage: routeText('entry.delete.done'),
         errorMessage: routeText('entry.delete.failed'),
         submitter: false,
         onSuccess: onDone,
-        onNetworkError: lost,
+        reread: () => goneEntry(id),
         onError: (status) => {
-            if (isLost(status)) return lost();
-            if (status === GONE) onDone();
-            return status === GONE;
+            if (status === NOT_THERE) onDone();
+            return status === NOT_THERE;
         },
     });
 }

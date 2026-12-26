@@ -67,6 +67,7 @@ public record RouteChoicesResponse(
    * @param searchStops the most stops a search plans
    * @param shortSearchStops the most stops of a short search
    * @param routeStops the most stops any route holds
+   * @param timeLimitMinutes the longest time limit of a request
    * @param ships the most ships of a request
    * @param savedRoutes the most routes a member keeps
    * @param historySteps how many edit steps a tab of the planner keeps
@@ -78,6 +79,7 @@ public record RouteChoicesResponse(
       int searchStops,
       int shortSearchStops,
       int routeStops,
+      int timeLimitMinutes,
       int ships,
       int savedRoutes,
       int historySteps,

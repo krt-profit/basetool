@@ -86,6 +86,7 @@ const MISSION = {
     contentVersion: 7,
     stored: 'job:0',
     missionId: 'm1',
+    units: ['alpha'],
 };
 
 /** Builds a working state opened from a source, with an edit step when asked for. */
@@ -120,6 +121,16 @@ test('each source offers its own actions before an edit', () => {
     ]);
     assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.fly', 'action.unit']);
     assert.deepEqual(named(opened(UNIT)), ['action.fly cta', 'action.saveOwn', 'action.share']);
+});
+
+test('the page of a unit or shared route offers the flight, a copy, the planner and the own ship', () => {
+    const offered = (source) => pageButtons(opened(source)).map(({ key }) => key);
+    const change = ['action.edit', 'action.ownShip'];
+    const ofUnit = ['action.fly', 'action.saveOwn', ...change, 'action.share'];
+
+    assert.deepEqual(offered({ ...UNIT, manageable: true }), ofUnit);
+    assert.deepEqual(offered({ ...UNIT, manageable: false }), ofUnit);
+    assert.deepEqual(offered(SHARED), ['action.saveOwn', 'action.fly', ...change, 'action.unit']);
 });
 
 test('a saved route is searched around its fixed stops only while one is free and few enough', () => {
@@ -214,7 +225,8 @@ async function update({ status = 200, body = {}, source = SAVED }) {
     const heard = [];
     await updateSource(
         work,
-        { jobId: 'edit', routeIndex: 0 },
+        work.source,
+        { route: { jobId: 'edit', routeIndex: 0 }, content: null },
         {
             fetch: {
                 write: async ({ method, url, payload, onSuccess, onError }) => {
@@ -274,7 +286,14 @@ test('an update of a unit route keeps its unit and hears whether it may still be
 test('a mission route is written back to its mission with the fleet it has', async () => {
     const { asked, work } = await update({
         source: MISSION,
-        body: { summary: { id: 'r1', name: 'Gold', contentVersion: 8 } },
+        body: {
+            summary: {
+                id: 'r1',
+                name: 'Gold',
+                contentVersion: 8,
+                ships: [{ unitId: 'alpha' }, { unitId: 'beta' }],
+            },
+        },
     });
 
     assert.deepEqual(named(opened(MISSION, { edit: true })), [
@@ -283,7 +302,12 @@ test('a mission route is written back to its mission with the fleet it has', asy
         'action.share',
     ]);
     assert.equal(asked[0].url, '/api/proxy/missions/m1/trade-routes/r1/content');
-    assert.deepEqual(work.source, { ...MISSION, contentVersion: 8, stored: 'edit:0' });
+    assert.deepEqual(work.source, {
+        ...MISSION,
+        contentVersion: 8,
+        stored: 'edit:0',
+        units: ['alpha', 'beta'],
+    });
 });
 
 test('a changed fleet is no conflict of the content', async () => {

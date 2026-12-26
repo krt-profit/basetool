@@ -25,6 +25,7 @@ import { decimal, money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'MissionFleetUnit'>} FleetUnit */
+
 /**
  * One ship of a fleet as the manager asks for it.
  *
@@ -34,6 +35,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {number} reservedScu the hold it keeps free
  * @property {string | null} quantumDriveId the drive to plan with, null for its own
  */
+
 /** @typedef {ApiDto<'MissionRouteSummary'>} MissionRoute */
 /** @typedef {ApiDto<'MissionRouteShip'>} MissionShip */
 /** @typedef {ApiDto<'RouteStopTimes'>} StopTimes */

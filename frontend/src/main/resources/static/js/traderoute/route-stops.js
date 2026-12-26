@@ -20,6 +20,7 @@
 /** What moving, removing, inserting and pinning does to the stops of a route (REQ-TRADE-052 to REQ-TRADE-064). */
 
 /** @typedef {ApiDto<'TradeRoute'>} Route */
+
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 
 /**

@@ -21,9 +21,9 @@
 
 import { extendMap } from '/js/kernel/krt-map-extensions.js';
 import { timers } from '/js/traderoute/browser-flight.js';
-import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
 import { closeFlight } from '/js/traderoute/flight-layer.js';
+import { dropWish } from '/js/traderoute/last-wish.js';
 import { openFlightView } from '/js/traderoute/map-flight-view.js';
 import { missionFlightOnMap, readFlightsOnReturn } from '/js/traderoute/map-mission-flight.js';
 import { MapRatings } from '/js/traderoute/map-ratings.js';
@@ -57,7 +57,7 @@ extendMap((map) => {
         map,
         {
             of: (place) => (place.kind === 'flight' ? OWN_FLIGHT : missionFlightOnMap(place)),
-            cancelView: cancelOpening,
+            cancelView: dropWish,
             closeView: closeFlight,
         },
     );

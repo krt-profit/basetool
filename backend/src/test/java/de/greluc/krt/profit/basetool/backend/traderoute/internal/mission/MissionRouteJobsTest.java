@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
@@ -44,16 +45,23 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
@@ -66,6 +74,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.access.AccessDeniedException;
 
 /** What a mission route's jobs compute with and tell whom (REQ-TRADE-100 to REQ-TRADE-105). */
 class MissionRouteJobsTest {
@@ -81,6 +90,15 @@ class MissionRouteJobsTest {
   private static final RouteStopTimes TIMES =
       new RouteStopTimes(new KindMinutes(3, 3, 3, 3), new KindMinutes(1, 1, 1, 1));
 
+  private static final TradeRouteProperties TWO_STOPS_AT_MOST =
+      TradeRouteSettings.withLimits(2, 10);
+  private static final RouteWorld WORLD =
+      new RouteWorld()
+          .terminals("A", "B", "C")
+          .sells("A", "ore", 100)
+          .buys("B", "ore", 150)
+          .ship(100, null);
+
   private final MissionRouteRepository routes = mock(MissionRouteRepository.class);
   private final MissionRouteBoard missions = mock(MissionRouteBoard.class);
   private final FleetBoards fleets = mock(FleetBoards.class);
@@ -90,7 +108,14 @@ class MissionRouteJobsTest {
   private final ShipDrives drives = mock(ShipDrives.class);
   private final MissionRouteJobs jobs =
       new MissionRouteJobs(
-          routes, missions, fleets, reopening, searches, edits, new TypeDrives(drives));
+          routes,
+          missions,
+          fleets,
+          reopening,
+          searches,
+          edits,
+          new TypeDrives(drives),
+          WORLD.resolver(TWO_STOPS_AT_MOST));
 
   private final FleetShip alpha = ship("Alpha", HANGAR_SHIP, CRAFTED, null);
   private final FleetShip bravo = ship("Bravo", null, null, null);
@@ -184,6 +209,19 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void aCallerWhoMayNotManageTheMissionStartsNoJob() {
+    when(missions.manageable(MISSION)).thenThrow(new AccessDeniedException("refused"));
+
+    assertThatThrownBy(
+            () -> jobs.plan(CALLER, MISSION, ROUTE, new MissionRoutePlanRequest(null, null)))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(alpha.unit().id())))
+        .isInstanceOf(AccessDeniedException.class);
+
+    verifyNoInteractions(reopening, searches, edits);
+  }
+
+  @Test
   void aUnitWithAnObstacleOrOfAnotherMissionIsRefused() {
     manage();
 
@@ -206,6 +244,32 @@ class MissionRouteJobsTest {
     verify(searches).search(asked.capture(), eq(CALLER));
     assertThat(asked.getValue().ships()).containsExactly(bravo.entry(null, 0, null));
     assertThat(asked.getValue().stopTimes()).isEqualTo(TIMES);
+  }
+
+  @Test
+  void aFleetSearchForMoreStopsThanASearchPlansTodayIsLoweredToThem() {
+    manage();
+    RouteJobs started = mock(RouteJobs.class);
+    RouteSearches real =
+        new RouteSearches(
+            mock(JobBudget.class),
+            WORLD.resolver(TWO_STOPS_AT_MOST),
+            new RouteComputation(TWO_STOPS_AT_MOST),
+            new RouteDescriber(WORLD),
+            started,
+            TWO_STOPS_AT_MOST);
+    when(searches.search(any(), any()))
+        .thenAnswer(call -> real.search(call.getArgument(0), call.getArgument(1)));
+
+    jobs.search(CALLER, MISSION, searchFor(bravo.unit().id()));
+
+    ArgumentCaptor<RouteTask> task = ArgumentCaptor.captor();
+    verify(started).start(task.capture(), eq(CALLER));
+    assertThat(task.getValue().request().maxStops()).isEqualTo(2);
+    RouteRequest typed = RouteWorld.request(3, false);
+    assertThatThrownBy(() -> real.search(typed, CALLER))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.stops.aboveSearchLimit");
   }
 
   @Test

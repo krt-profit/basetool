@@ -21,9 +21,10 @@
 
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { flightKey } from '/js/traderoute/flight-text.js';
 import { FlightView } from '/js/traderoute/flight-view.js';
+import { dropWish } from '/js/traderoute/last-wish.js';
+import { openDialog } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
@@ -76,7 +77,6 @@ function viewHost() {
  * @param {FlightViewPorts & FlightLayerPorts} ports what the view and the layer work with
  */
 export function openFlight(ports) {
-    cancelOpening();
     letGo?.();
     const { store, heading, showEnd, onClosed } = ports;
     const layer = /** @type {HTMLDialogElement} */ (part(LAYER));
@@ -90,6 +90,7 @@ export function openFlight(ports) {
     const ended = async (
         /** @type {Flight | null} */ flight,
         /** @type {string | null} */ entryId,
+        isTold = false,
     ) => {
         leave();
         host.inert = true;
@@ -97,7 +98,8 @@ export function openFlight(ports) {
         const shown = flight !== null && (await showEnd(end, { flight, entryId }, close));
         if (!open) return;
         if (!shown) {
-            showFrontendSuccessToast(routeText(flightKey(flight ?? {}, 'flight.over')));
+            if (!isTold)
+                showFrontendSuccessToast(routeText(flightKey(flight ?? {}, 'flight.over')));
             close();
             return;
         }
@@ -114,9 +116,9 @@ export function openFlight(ports) {
         flown = store.flight;
         title.textContent = heading(flown);
     };
-    const unlisten = store.listen((flight, { over }) => {
+    const unlisten = store.listen((flight, { over, vague }) => {
         if (over) {
-            void ended(flown, null);
+            void ended(flown, null, vague === 'over');
             return;
         }
         name();
@@ -132,6 +134,7 @@ export function openFlight(ports) {
         layer.removeEventListener('close', closed);
         letGo = null;
         open = false;
+        dropWish();
         leave();
         content.replaceChildren();
         onClosed?.();
@@ -143,11 +146,11 @@ export function openFlight(ports) {
     letGo = gone;
     layer.addEventListener('close', closed);
     name();
-    krtModal.open(layer, { focus: host.querySelector('#flight-step') });
+    openDialog(LAYER, { focus: host.querySelector('#flight-step') });
 }
 
 /** Closes the layer when it is open, and cancels an opening that is under way. */
 export function closeFlight() {
-    cancelOpening();
+    dropWish();
     krtModal.close(part(LAYER));
 }

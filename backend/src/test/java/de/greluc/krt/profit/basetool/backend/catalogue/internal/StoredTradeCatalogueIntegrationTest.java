@@ -389,6 +389,29 @@ class StoredTradeCatalogueIntegrationTest {
                 reportedAt));
   }
 
+  @Test
+  @DisplayName("what a terminal had on average stands in for no unknown stock or demand")
+  void theAveragesOfAPriceRowAreNoStock() {
+    UUID terminal = terminal(_ -> {});
+    price(
+        terminal,
+        commodity("Trade-Test-Averaged", _ -> {}),
+        row -> {
+          row.setPriceBuy(BigDecimal.ONE);
+          row.setPriceSell(BigDecimal.TEN);
+          row.setScuBuyAvg(900L);
+          row.setScuSellAvg(900L);
+          row.setScuSellStockAvg(900L);
+        });
+
+    assertThat(reader.offers())
+        .filteredOn(offer -> offer.terminalId().equals(terminal))
+        .singleElement()
+        .returns(null, TradeOfferFacts::stock)
+        .returns(null, TradeOfferFacts::demand)
+        .returns(null, TradeOfferFacts::saleStock);
+  }
+
   private void price(UUID terminal, UUID commodity, Consumer<MaterialPrice> attributes) {
     MaterialPrice row = new MaterialPrice();
     row.setTerminal(terminals.getReferenceById(terminal));

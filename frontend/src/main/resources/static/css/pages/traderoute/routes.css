@@ -730,7 +730,7 @@
             display: inline-flex;
         }
 
-        .route-request[data-collapsed] .route-request__line {
+        .route-request[data-collapsed] .route-request__line:not([hidden]) {
             display: flex;
             margin: 0;
         }
@@ -778,6 +778,10 @@
 
         .route-map:only-child {
             flex-basis: 100%;
+        }
+
+        .route-times td:not(:first-child) {
+            flex: 1 1 100%;
         }
 
         .route-figures {

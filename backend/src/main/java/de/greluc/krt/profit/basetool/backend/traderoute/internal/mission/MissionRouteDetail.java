@@ -21,11 +21,14 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A mission route with its stored plan, the briefing (REQ-TRADE-100).
  *
  * @param summary the route
  * @param plan the stored plan
+ * @param maxStops the most stops its request asks for, or {@code null} for a fresh form's
  */
-public record MissionRouteDetail(@NotNull MissionRouteSummary summary, @NotNull TradeRoute plan) {}
+public record MissionRouteDetail(
+    @NotNull MissionRouteSummary summary, @NotNull TradeRoute plan, @Nullable Integer maxStops) {}

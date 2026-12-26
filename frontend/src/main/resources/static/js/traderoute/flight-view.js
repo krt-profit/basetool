@@ -45,7 +45,7 @@ import { heldDraw } from '/js/traderoute/held-draw.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { mapsPlace, RouteMaps } from '/js/traderoute/route-maps.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
-import { workingStatus } from '/js/traderoute/route-status.js';
+import { switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -253,8 +253,8 @@ export class FlightView {
     }
 
     /**
-     * Says why a write did not count and draws the flight as it is: in a toast once its flight is over, unless
-     * the page told that already. What became of one whose answer got lost the store knows.
+     * Says why a write did not count and draws the flight as it is: in a toast once its flight is over. What the
+     * page told already stays unsaid. What became of a write whose answer got lost the store knows.
      *
      * @param {FlightOutcome} outcome how the write ended
      * @returns {boolean} whether it counts
@@ -264,8 +264,10 @@ export class FlightView {
         if (ok || reason === 'unknown') {
             this.notices.forget('flight');
             this.draw();
-        } else if (reason !== 'ended') this.say(outcomeText(outcome));
-        else if (!isTold) showFrontendErrorToast(outcomeText(outcome));
+        } else if (!isTold) {
+            if (reason === 'ended') showFrontendErrorToast(outcomeText(outcome));
+            else this.say(outcomeText(outcome));
+        }
         return ok;
     }
 
@@ -448,11 +450,11 @@ export class FlightView {
      * Says to a screen reader what changed beside the focus.
      *
      * @param {FlightScene} scene the flight
-     * @returns {string} that an edit runs or a step is being saved, what a new plan of the rest came from,
-     *     or nothing
+     * @returns {string} that an edit runs or waits for the route tool, that a step is being saved, what a
+     *     new plan of the rest came from, or nothing
      */
     saying({ flight, editing }) {
-        if (editing.pending) return routeText('edit.running');
+        if (editing.pending) return routeText(editing.isOff ? 'status.off' : 'edit.running');
         if (this.pace.sending) return routeText('flight.job.saving');
         const replanned = this.news.about(flight);
         return replanned ? `${routeText('flight.card')}: ${replanned.what}` : '';
@@ -493,10 +495,10 @@ export class FlightView {
      * @param {FlightScene} scene the flight
      * @returns {KrtHtml | null} that it runs, why it was not applied, or null without one
      */
-    edit({ flight, rights: { fly: flies }, editing: { pending, refused, busy: locked } }) {
+    edit({ flight, rights: { fly: flies }, editing: { pending, refused, busy: locked, isOff } }) {
         if (pending) {
-            const { markup } = workingStatus('edit.running');
-            return krtHtml`<div class="alert alert-info route-status" id="flight-editing">${markup}</div>`;
+            const { tint, markup } = isOff ? switchedOffStatus() : workingStatus('edit.running');
+            return krtHtml`<div class="alert alert-${tint} route-status" id="flight-editing">${markup}</div>`;
         }
         return refused && conflictBanner(refused, flight, { locked, flies });
     }

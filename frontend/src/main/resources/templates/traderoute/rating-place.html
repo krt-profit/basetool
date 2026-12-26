@@ -21,6 +21,7 @@
         <span th:text="#{traderoute.ratings.lost}">Die Bewertungen lassen sich gerade nicht laden.</span>
         <button type="button" class="btn btn-outline" id="rating-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
     </div>
+    <p class="alert alert-warning" role="alert" hidden data-page-notice data-testid="route-page-notice"></p>
     <p class="alert alert-warning" id="rating-unknown" role="alert" hidden th:text="#{traderoute.ratings.unknown}">Diesen Ort gibt es nicht mehr.</p>
     <div id="rating-content" hidden>
         <div class="route-bar rating-facts" id="rating-facts"></div>

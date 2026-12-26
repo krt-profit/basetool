@@ -31,6 +31,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -47,6 +48,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -142,9 +144,23 @@ class TradeRouteAdminPageRenderTest {
   }
 
   @Test
+  @WithMockUser(roles = "ADMIN")
+  void theStoredSwitchIsReadAndNeverKeptByTheBrowser() throws Exception {
+    stored(true);
+
+    mockMvc
+        .perform(get(SAVE))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.enabled").value(true))
+        .andExpect(jsonPath("$.version").value(4));
+  }
+
+  @Test
   @WithMockUser(roles = "KRT_MEMBER")
   void aMemberReachesNeitherThePageNorTheSave() throws Exception {
     mockMvc.perform(get(PAGE)).andExpect(status().isForbidden());
+    mockMvc.perform(get(SAVE)).andExpect(status().isForbidden());
     mockMvc
         .perform(
             put(SAVE)

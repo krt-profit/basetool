@@ -64,6 +64,15 @@ export class SeenRoute {
         return this.flight.route ?? {};
     }
 
+    /**
+     * Lets a dialog act for this state whatever shows by then: the server refuses what no longer fits it.
+     *
+     * @returns {() => boolean} always true
+     */
+    held() {
+        return () => true;
+    }
+
     /** @returns {ApiDto<'TradeRoute'>[]} the plans that tell where a sold commodity was bought */
     earlier() {
         return [this.route()];
