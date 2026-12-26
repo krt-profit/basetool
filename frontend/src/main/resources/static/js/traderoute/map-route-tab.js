@@ -39,28 +39,14 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {number} shown the position of the shown one
  * @property {string | null} name what the stored route is called, or null for a computed one
  * @property {string} page the address of the page
+ * @property {boolean} [asked] whether the member just asked for them, so that the map opens on them
  */
 
 /** The key of the routes. */
 const ROUTES_KEY = 'starmap_tab_routes';
 
-/** The key of what this tab has open on the map, which decides whether an opening is a new one. */
-const OPEN_KEY = 'starmap_route';
-
 /** Opens the storage of the tab. */
 const tab = () => window.sessionStorage;
-
-/**
- * Remembers what the tab has open.
- *
- * @param {string | null} name its name, or null for nothing
- * @returns {boolean} whether the tab had something else open before
- */
-export function noteOpen(name) {
-    const before = readKept(tab, OPEN_KEY);
-    if (before !== name) keep(tab, OPEN_KEY, name);
-    return before !== name;
-}
 
 /**
  * Reads the routes of the tab.
@@ -90,9 +76,8 @@ export function keepTabRoutes(routes) {
  */
 export function openOnMap(routes, system) {
     keepTabRoutes(null);
-    keepTabRoutes(routes);
+    keepTabRoutes({ ...routes, asked: true });
     if (readTabRoutes() === null) return false;
-    noteOpen(null);
     window.location.assign(mapUrl(null, system));
     return true;
 }
@@ -104,11 +89,12 @@ export function openOnMap(routes, system) {
  */
 export class TabOnMap {
     /**
-     * @param {TabRoutes} kept the routes
+     * @param {TabRoutes} kept the routes, which nobody asks for a second time
      * @param {() => void} onState hears of every change
      */
     constructor(kept, onState) {
-        this.kept = kept;
+        this.kept = { ...kept, asked: false };
+        keepTabRoutes(this.kept);
         this.onState = onState;
         this.address = {};
         this.notes = /** @type {ReadNote[]} */ ([]);

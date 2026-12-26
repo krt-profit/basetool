@@ -23,10 +23,11 @@
  */
 
 import { readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js';
+import { hasBegun, markBegun } from '/js/traderoute/map-route-entry.js';
 import { routeLayer, spotsOf } from '/js/traderoute/map-route-layer.js';
 import { renderMapRoute } from '/js/traderoute/map-route-list.js';
 import { RETRY_ROUTE, StoredOnMap } from '/js/traderoute/map-route-stored.js';
-import { keepTabRoutes, noteOpen, readTabRoutes, TabOnMap } from '/js/traderoute/map-route-tab.js';
+import { keepTabRoutes, readTabRoutes, TabOnMap } from '/js/traderoute/map-route-tab.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapExtension, MapPort } from '/js/starmap/starmap-extensions.js' */
@@ -52,9 +53,6 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** The layer of a route; a measurement lies above it. */
 const LAYER = { id: 'route', order: 50 };
-
-/** The name of the computed routes among what a tab can have open. */
-const OF_TAB = 'tab';
 
 /**
  * The route the map shows.
@@ -108,25 +106,30 @@ export class MapRoute {
      * Opens the route of an address, else the routes of the tab.
      *
      * @param {URLSearchParams} params the query
+     * @param {boolean} returning whether the member goes back or forward, which leaves level and
+     *     measurement alone
      */
-    arrive(params) {
+    arrive(params, returning) {
         const address = readMapRoute(params);
         const placed = params.has('object');
         if (address === null) {
             this.arriveInTab(placed);
             return;
         }
-        const name = JSON.stringify(writeMapRoute(address));
-        if (name === JSON.stringify(this.address)) return;
+        if (JSON.stringify(writeMapRoute(address)) === JSON.stringify(this.address)) return;
         this.drop();
         keepTabRoutes(null);
+        const fresh = !returning && !hasBegun();
+        this.entering = fresh && !placed;
         const { liveSyncTopic } = this.parts.section.dataset;
         const opened = new StoredOnMap(address, this.map, liveSyncTopic, {
             onState: () => this.map.render(),
-            onReady: () => this.begin(name, placed),
+            onReady: () => this.begin(fresh),
             onLost: (text) => {
+                const held = this.parts.section.contains(document.activeElement);
                 this.forget();
                 this.map.show(text);
+                if (held) this.map.focus();
             },
             onChanged: () => this.map.say(routeText('map.changed')),
         });
@@ -147,20 +150,19 @@ export class MapRoute {
         }
         if (this.opened instanceof TabOnMap) return;
         this.drop();
+        const fresh = kept.asked === true;
         this.opened = new TabOnMap(kept, () => this.map.render());
-        this.begin(OF_TAB, placed);
+        this.entering = fresh && !placed;
+        this.begin(fresh);
     }
 
     /**
-     * Begins with a route that is there. One this tab already had open leaves level and measurement
-     * alone.
+     * Begins with a route that is there.
      *
-     * @param {string} name what stands for it among what a tab can have open
-     * @param {boolean} placed whether the address names an object, which decides the level
+     * @param {boolean} fresh whether the member opens it, which ends a measurement; a reload does not
      */
-    begin(name, placed) {
-        const fresh = noteOpen(name);
-        this.entering = fresh && !placed;
+    begin(fresh) {
+        markBegun();
         if (fresh && this.map.measuring()) this.map.endMeasuring();
     }
 
@@ -171,10 +173,9 @@ export class MapRoute {
         this.entering = false;
     }
 
-    /** Takes the route off the map and forgets that the tab had it open. */
+    /** Takes the route off the map and forgets the routes of the tab. */
     forget() {
         this.drop();
-        noteOpen(null);
         keepTabRoutes(null);
     }
 

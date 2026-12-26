@@ -3905,7 +3905,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   mission route always opens with its link, so with its binding plan.
 - The map grants no right of its own: whoever may read the route or watch the flight sees it.
 - **One route at a time.** The short list of REQ-TRADE-189 switches between the alternatives of a
-  result or the routes of a mission. A route chain with its transfer legs is not drawn.
+  result or the routes of a mission. Another route of a mission takes the place of the open one once it
+  is read; when it is gone, the open one stays. A route chain with its transfer legs is not drawn.
 - Route and stop-rating pages show the map symbol of REQ-MAP-034 behind their place names.
 
 **Acceptance**
@@ -3956,7 +3957,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - The overview shows the chain of systems with the stop numbers in each. A system shows its own part;
   at the gateway the line ends in a mark such as "weiter nach Pyro · Stopp 3", which leads there.
-- A route within one system opens in that system, any other in the overview.
+- A route within one system opens in that system, any other in the overview. Where the address names an
+  object, or the member moved while the route was read, the level stays theirs.
 - *Schema* draws direct arrows from stop to stop with duration and Gm, leaves waypoints out and names
   the number of jumps; gateways stay. In *3D* lines and stop numbers shine faintly through the globe,
   and choosing a stop turns the globe to it.
@@ -3974,7 +3976,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   and stock work as usual and are not changed by the route.
 - Measuring (REQ-MAP-008) started while a route is open comes to the front as a dashed white line with
   letters, and the route steps back; stops can be measuring points. "Beenden" brings the route back.
-  Opening a route ends a running measurement.
+  Opening a route ends a running measurement. A reload and a step back or forward in the browser open
+  nothing anew: level and measurement stay as they are.
 
 **Acceptance**
 
@@ -3986,11 +3989,12 @@ backend's registry where the backend publishes, under the section-map parity of 
 - The map's address (REQ-MAP-033) names a saved, unit or mission route or a flight by kind and id, a
   mission route with the id of its mission too. The link shows the **stored** state with its age, starts
   no route job and writes nothing; a saved route does not count as opened. A mission route shows its
-  binding plan. The age counts from the time request and stops were stored.
+  binding plan. The age counts from the time request and stops were stored; for a saved route from
+  before that time was kept, from when it was last opened.
 - A stored route that others change or delete follows on the open map without a reload, and level and
   selection stay (REQ-FE-010).
-- A computed or shared route lives in the browser tab: it survives a reload and has no link. A share
-  code never appears in the map's address (REQ-TRADE-089).
+- A computed or shared route lives in the browser tab: it survives a reload and has no link, so a new
+  tab opens the starmap without it. A share code never appears in the map's address (REQ-TRADE-089).
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route
   nicht gefunden". This holds for mission routes on the map too, although their API tells `403` from
   `404`: a link may come from anyone, and the map must not confirm that a mission exists.

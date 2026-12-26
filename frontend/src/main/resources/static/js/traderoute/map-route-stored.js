@@ -110,13 +110,13 @@ export class StoredOnMap {
         this.events = events;
         /** @type {StoredRoute | null} */
         this.stored = null;
-        /** The id of the route in `stored`. */
-        this.shownId = '';
-        /** The routes of the mission, empty for another kind. */
-        this.siblings = /** @type {ApiDto<'MissionRouteSummary'>[]} */ ([]);
         /** @type {(() => void) | null} */
         this.leaveRoom = null;
         this.reading = this.readingOf(place);
+        /** The reading of another route of the mission, until its answer is there. */
+        this.wanted = /** @type {MapRead<RouteAnswer> | null} */ (null);
+        /** The routes of the mission, null for another kind. */
+        this.siblings = place.kind === 'mission' ? this.readingOfSiblings(place) : null;
     }
 
     /** @returns {Route | null} the stored state, or null while it is not there */
@@ -146,22 +146,27 @@ export class StoredOnMap {
 
     /** @returns {ReadNote[]} what the map says while the route is read */
     get notes() {
-        const state = this.reading.news;
+        const state = (this.wanted ?? this.reading).news;
         return state === null ? [] : [{ name: routeText('map.route'), retry: RETRY_ROUTE, state }];
+    }
+
+    /** @returns {ApiDto<'MissionRouteSummary'>[]} the routes of the mission, none for another kind */
+    get routes() {
+        return this.siblings?.answer?.routes ?? [];
     }
 
     /** @returns {string[]} the names of the mission's routes */
     get choices() {
-        return this.siblings.map(({ name = '' }) => name);
+        return this.routes.map(({ name = '' }) => name);
     }
 
     /** @returns {number} the position of the open one among them */
     get chosen() {
-        return this.siblings.findIndex(({ id }) => id === this.place.id);
+        return this.routes.findIndex(({ id }) => id === this.place.id);
     }
 
     /**
-     * Makes the reading of a route.
+     * Makes the reading of a route. An answer nobody waits for any more is dropped.
      *
      * @param {MapRouteAddress} place the route
      * @returns {MapRead<RouteAnswer>} its reading
@@ -171,21 +176,41 @@ export class StoredOnMap {
         const reading = this.map.reading(
             () => readRoute(place),
             () => {
-                if (this.reading !== reading) return;
-                if (reading.state === 'ready' && reading.answer) this.take(reading.answer);
+                if (reading.resting) return;
+                if (reading.state === 'ready' && reading.answer) {
+                    if (reading === this.wanted) this.replace(place, reading, reading.answer);
+                    else this.take(reading.answer);
+                }
                 this.events.onState();
             },
         );
         return reading;
     }
 
-    /** Reads the route, also again after a failure. */
+    /**
+     * Makes the reading of the routes of a mission; without them the open one stands alone.
+     *
+     * @param {MapRouteAddress} place a route of the mission
+     * @returns {MapRead<ApiDto<'MissionRoutesResponse'>>} their reading
+     */
+    readingOfSiblings({ missionId = '' }) {
+        /** @type {MapRead<ApiDto<'MissionRoutesResponse'>>} */
+        const reading = this.map.reading(
+            () => krtFetch.getJson(missionRoutesUrl(missionId)),
+            () => {
+                if (!reading.resting && reading.state === 'ready') this.events.onState();
+            },
+        );
+        return reading;
+    }
+
+    /** Reads the route, or the chosen one that is still missing, also again after a failure. */
     load() {
-        this.reading.load();
+        (this.wanted ?? this.reading).load();
     }
 
     /**
-     * Takes an answer over.
+     * Takes an answer about the open route over.
      *
      * @param {RouteAnswer} answer the answer
      */
@@ -195,9 +220,7 @@ export class StoredOnMap {
             return;
         }
         const before = this.stored;
-        const same = this.shownId === this.place.id;
         this.stored = answer.stored;
-        this.shownId = this.place.id;
         if (before === null) {
             this.leaveRoom = hearRoute(
                 this.map.join,
@@ -206,9 +229,9 @@ export class StoredOnMap {
                 this.ownTopic,
                 () => this.refresh(),
             );
-            void this.readSiblings();
+            this.siblings?.load();
             this.events.onReady();
-        } else if (same && before.summary.contentVersion !== answer.stored.summary.contentVersion) {
+        } else if (before.summary.contentVersion !== answer.stored.summary.contentVersion) {
             this.events.onChanged();
         }
     }
@@ -216,39 +239,49 @@ export class StoredOnMap {
     /** Reads everything again because it may have changed. */
     refresh() {
         this.reading.again();
-        void this.readSiblings();
-    }
-
-    /** Reads the routes of the mission; without them the open one stands alone. */
-    async readSiblings() {
-        const { kind, missionId = '' } = this.place;
-        if (kind !== 'mission') return;
-        try {
-            const { routes = [] } = await krtFetch.getJson(missionRoutesUrl(missionId));
-            this.siblings = routes;
-        } catch (_ignored) {
-            return;
-        }
-        this.events.onState();
+        this.siblings?.again();
     }
 
     /**
-     * Opens another route of the mission. The open one stays until the other is there.
+     * Opens another route of the mission. The open one stays until the other is there, and gives the
+     * other one up when it is chosen again.
      *
      * @param {number} index its position
      */
     choose(index) {
-        const id = this.siblings[index]?.id;
-        if (!id || id === this.place.id) return;
+        const id = this.routes[index]?.id;
+        if (!id) return;
+        this.wanted?.rest();
+        this.wanted = id === this.place.id ? null : this.readingOf({ ...this.place, id });
+        if (this.wanted) this.load();
+        else this.events.onState();
+    }
+
+    /**
+     * Lets the chosen route take the place of the open one, which stays when the other is gone.
+     *
+     * @param {MapRouteAddress} place the chosen route
+     * @param {MapRead<RouteAnswer>} reading its reading
+     * @param {RouteAnswer} answer the answer
+     */
+    replace(place, reading, answer) {
+        this.wanted = null;
+        if ('lost' in answer) {
+            this.map.show(routeText(answer.lost));
+            this.siblings?.again();
+            return;
+        }
         this.reading.rest();
-        this.place = { ...this.place, id };
-        this.reading = this.readingOf(this.place);
-        this.load();
+        this.reading = reading;
+        this.place = place;
+        this.stored = answer.stored;
     }
 
     /** Stops following the route. */
     leave() {
         this.reading.rest();
+        this.wanted?.rest();
+        this.siblings?.rest();
         this.leaveRoom?.();
     }
 }

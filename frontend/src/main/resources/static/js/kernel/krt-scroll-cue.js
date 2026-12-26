@@ -1,7 +1,7 @@
 /** The rows that scroll sideways and fade at a clipped edge: tab strips and the map's filter chips. */
 const ROWS = '.tab-nav, .map-top__row--chips';
 
-/** The columns that scroll down and fade the same way: the measurement beside the map. */
+/** The columns that scroll down and fade the same way: the sections beside the map. */
 const COLUMNS = '.measure, .map-section';
 
 const SCROLLERS = `${ROWS}, ${COLUMNS}`;

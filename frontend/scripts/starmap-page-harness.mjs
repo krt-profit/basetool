@@ -312,6 +312,8 @@ export async function open({
     avoided = null,
     onStore = () => {},
     address = '',
+    state = null,
+    prepare = () => {},
     readObject = (id) =>
         SYSTEM.objects.some((object) => object.id === id)
             ? Promise.resolve({ id, systemId: 'stanton' })
@@ -389,8 +391,13 @@ export async function open({
     element('starmap-details').dataset.sheet = 'half';
     /** The history of the browser: the addresses, the last one on screen. */
     const visited = [address];
+    /** The state of each of them, and the entries the member went back from. */
+    const states = [state];
+    const undone = [];
     const { location } = globals.window;
-    const goTo = (url) => {
+    const goTo = (next, url) => {
+        states[states.length - 1] = structuredClone(next);
+        if (url === undefined) return;
         location.search = url.slice(location.pathname.length);
         visited[visited.length - 1] = location.search;
     };
@@ -441,11 +448,16 @@ export async function open({
             },
         },
         history: {
-            pushState: (_state, _title, url) => {
-                visited.push('');
-                goTo(url);
+            get state() {
+                return states.at(-1);
             },
-            replaceState: (_state, _title, url) => goTo(url),
+            pushState: (next, _title, url) => {
+                undone.length = 0;
+                visited.push('');
+                states.push(null);
+                goTo(next, url);
+            },
+            replaceState: (next, _title, url) => goTo(next, url),
         },
         liveSync: {
             subscribe: (topic, handlers) => {
@@ -515,6 +527,7 @@ export async function open({
             }
         },
     });
+    prepare(element);
     for (const script of scripts) vm.runInContext(script, context);
     vm.runInContext(`(() => { ${source} })()`, context);
     /** Runs the timers whose time comes within some milliseconds. */
@@ -567,11 +580,22 @@ export async function open({
         visited,
         /** Goes one step back in the history of the browser. */
         back: async () => {
-            visited.pop();
+            undone.push([visited.pop(), states.pop()]);
             location.search = visited.at(-1);
             returning.get('popstate')();
             await rest();
         },
+        /** Goes one step forward again. */
+        forward: async () => {
+            const [query, next] = undone.pop();
+            visited.push(query);
+            states.push(next);
+            location.search = query;
+            returning.get('popstate')();
+            await rest();
+        },
+        /** What a reload of the page finds in the address bar. */
+        entry: () => ({ address: visited.at(-1), state: states.at(-1) }),
         /** Tells the page that others changed something, and waits until it has followed. */
         changed: async (topic, sections) => {
             rooms.get(topic).forEach(({ onChanged }) => onChanged(sections));

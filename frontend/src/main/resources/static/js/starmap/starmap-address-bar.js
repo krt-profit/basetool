@@ -23,7 +23,10 @@ import { readAddress, writeAddress } from '/js/starmap/starmap-address.js';
 
 /** @import { MapAddress, WrittenAddress } from '/js/starmap/starmap-address.js' */
 
-/** The address bar. Another object is a step of the history, a tab or filter is none. */
+/**
+ * The address bar. Another object is a step of the history, a tab or filter is none. What others
+ * keep in the state of an entry stays and goes on with the next one.
+ */
 export class AddressBar {
     /** @param {(address: MapAddress) => void} onBack hears that the member went back or forward */
     constructor(onBack) {
@@ -61,11 +64,12 @@ export class AddressBar {
      */
     show(address) {
         const { pathname, search } = window.location;
+        const { state } = window.history;
         const query = writeAddress(address);
         const step = address.object !== this.object;
         this.object = address.object;
         if (query === search) return;
-        if (step) window.history.pushState(null, '', pathname + query);
-        else window.history.replaceState(null, '', pathname + query);
+        if (step) window.history.pushState(state, '', pathname + query);
+        else window.history.replaceState(state, '', pathname + query);
     }
 }

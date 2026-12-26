@@ -168,9 +168,10 @@ function initStarmap() {
         onState: render,
     });
     const addressBar = new AddressBar(({ object, tab }) => {
+        const { search: query } = window.location;
         if (object === null) byItself(() => map.go(null));
         else target.seek(object, tab);
-        extensions.arrive(window.location.search);
+        extensions.arrive(query, true);
         render();
     });
     const linked = addressBar.address;
@@ -710,7 +711,7 @@ function initStarmap() {
     });
     if (linked.object !== null) target.seek(linked.object, linked.tab);
     filtering.arrive(linked);
-    extensions.arrive(window.location.search);
+    extensions.arrive(window.location.search, false);
     applyChoices();
     wantGlobe();
     measuring.resume();

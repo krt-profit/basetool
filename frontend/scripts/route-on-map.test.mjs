@@ -23,7 +23,8 @@
  */
 
 import assert from 'node:assert/strict';
-import { bundleModule } from './flatten-module.mjs';
+import { test } from 'node:test';
+import { bundleModule, flattenModule } from './flatten-module.mjs';
 import { leg, load, route, stop, trade } from './route-harness.mjs';
 import { object, open, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
 
@@ -315,11 +316,15 @@ const listOf = (page) =>
     assert.equal(page.element(ROUTE).hidden, true, 'a measurement takes the place of the list');
     assert.match(page.drawing.markup, /map-badge[^>]*is-done/, 'and the route steps back');
     await page.click('starmap-crumbs', { mapLevel: '' });
-    const again = await openRoute({ tab });
+    const again = await openRoute({ tab, ...page.entry() });
     assert.equal(again.element('starmap-measure').hidden, false, 'a reload keeps the measurement');
     assert.match(again.element('starmap-list-heading').textContent, /overview/, 'and the level');
     let fails = true;
-    const shaky = await openRoute({ tab, readRoute: () => (fails ? refused(500) : stored()) });
+    const shaky = await openRoute({
+        tab,
+        ...page.entry(),
+        readRoute: () => (fails ? refused(500) : stored()),
+    });
     fails = false;
     await shaky.click('starmap-alerts', { mapRetry: 'route' });
     assert.equal(shaky.element('starmap-measure').hidden, false, 'also when the first read fails');
@@ -423,6 +428,7 @@ const tabWith = (extra = {}) =>
                 shown: 0,
                 name: null,
                 page: '/trade-routes/code/R7KQ2M9XPD',
+                asked: true,
                 ...extra,
             }),
         ],
@@ -481,3 +487,313 @@ const tabWith = (extra = {}) =>
     assert.ok(page.visited.at(-1).includes(`missionRoute=${TWO}`));
     assert.doesNotMatch(page.voice(), /map\.changed/, 'another route is no change of the open one');
 }
+
+const HEADING = 'starmap-list-heading';
+const MEASURE = 'starmap-measure';
+const ALERTS = 'starmap-alerts';
+
+/** Lets every answer that is there arrive. */
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Goes to the overview as the member does. */
+const toOverview = (page) => page.click('starmap-crumbs', { mapLevel: '' });
+
+/** Starts a measurement. */
+const measure = (page) => page.click('starmap-measure-toggle', {});
+
+/** A read whose answers the test gives, one after the other. */
+const answering = () => {
+    const waiting = [];
+    return {
+        waiting,
+        read: () => {
+            const answer = Promise.withResolvers();
+            waiting.push(answer);
+            return answer.promise;
+        },
+    };
+};
+
+test('the same link opened anew opens its system and ends a measurement', async () => {
+    const tab = new Map();
+    const page = await openRoute({ tab });
+    await toOverview(page);
+    await measure(page);
+    const reloaded = await openRoute({ tab, ...page.entry() });
+    assert.equal(reloaded.element(MEASURE).hidden, false, 'a reload keeps it');
+    const anew = await openRoute({ tab });
+    assert.equal(anew.element(MEASURE).hidden, true);
+    assert.equal(anew.element(ROUTE).hidden, false);
+    assert.match(anew.element(HEADING).textContent, /Stanton/);
+});
+
+test('a first read that failed leaves the opening to the reload', async () => {
+    const page = await openRoute({ readRoute: () => refused(500) });
+    const again = await openRoute(page.entry());
+    assert.match(again.element(HEADING).textContent, /Stanton/);
+});
+
+test('coming back to the page of computed routes is no new opening', async () => {
+    const tab = tabWith();
+    const page = await openRoute({ tab, address: '' });
+    assert.match(page.element(HEADING).textContent, /Stanton/);
+    const back = await openRoute({ tab, address: '' });
+    assert.equal(back.element(ROUTE).hidden, false);
+    assert.match(back.element(HEADING).textContent, /overview/);
+});
+
+test('a route comes back with its history entry and leaves the level', async () => {
+    const page = await openRoute();
+    await toOverview(page);
+    await page.click(BODY, { mapRouteStop: '0' });
+    await page.click(BODY, { mapRouteClose: '' });
+    const steps = page.visited.length;
+    await page.back();
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.visited.at(-1), /unitRoute=0/);
+    assert.match(page.element(HEADING).textContent, /overview/);
+    assert.equal(page.visited.length, steps - 1, 'which adds no entry');
+});
+
+test('a step of the history opens nothing anew', async () => {
+    const page = await openRoute({ address: '' });
+    page.window.history.pushState(null, '', `/starmap?unitRoute=${ONE}`);
+    page.window.history.pushState(null, '', '/starmap');
+    await measure(page);
+    await page.back();
+    assert.match(page.element(HEADING).textContent, /overview/);
+    assert.equal(page.element(MEASURE).hidden, false);
+    await measure(page);
+    assert.equal(page.element(ROUTE).hidden, false);
+});
+
+test('a late answer of a closed route changes nothing', async () => {
+    const { waiting, read } = answering();
+    const page = await openRoute({ readRoute: read });
+    waiting[0].resolve(await stored());
+    await page.rest();
+    await page.changed('traderoutes-unit:alpha', ['list']);
+    await page.click(BODY, { mapRouteClose: '' });
+    waiting[1].resolve(await stored(PLAN, 2));
+    await page.rest();
+    assert.match(page.voice(), /map\.closed/);
+    assert.equal(page.element(ROUTE).hidden, true);
+    assert.ok(!page.rooms.has('traderoutes-unit:alpha'));
+});
+
+test('a late refusal of the route before does not close the next one', async () => {
+    const { waiting, read } = answering();
+    const page = await openRoute({
+        address: `?savedRoute=${TWO}`,
+        readRoute: (url) => (url.endsWith(TWO) ? stored() : read()),
+    });
+    page.window.history.pushState(null, '', `/starmap?unitRoute=${ONE}`);
+    page.window.history.pushState(null, '', `/starmap?savedRoute=${TWO}`);
+    await page.back();
+    await page.back();
+    assert.equal(page.element(ROUTE).hidden, false);
+    waiting[0].reject(Object.assign(new Error('gone'), { status: 404 }));
+    await page.rest();
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.visited.at(-1), /savedRoute/);
+    assert.equal(page.element('starmap-message').markup, '');
+});
+
+test('a late answer of a left route keeps the measurement and joins no room', async () => {
+    const { waiting, read } = answering();
+    const page = await openRoute({ address: '', readRoute: read });
+    page.window.history.pushState(null, '', `/starmap?unitRoute=${ONE}`);
+    page.window.history.pushState(null, '', '/starmap');
+    await page.back();
+    await page.forward();
+    await measure(page);
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.equal(page.element(MEASURE).hidden, false);
+    assert.ok(!page.rooms.has('traderoutes-unit:alpha'));
+});
+
+test('a step while the route is read decides the level', async () => {
+    const { waiting, read } = answering();
+    const page = await openRoute({ readRoute: read });
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    await toOverview(page);
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.element(HEADING).textContent, /overview/);
+});
+
+test('the object of the address decides the level', async () => {
+    const page = await openRoute({ address: `?object=hurston&unitRoute=${ONE}` });
+    assert.match(page.element(HEADING).textContent, /hurston/i);
+});
+
+test('a route into a system the map does not draw opens in the overview', async () => {
+    const plan = route([
+        stop('Lorville', [], { placeId: 'lorville' }),
+        stop('Ruin', [], { placeId: 'ruin', starSystemName: 'Pyro' }),
+    ]);
+    const page = await openRoute({ readRoute: () => stored(plan) });
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.element(HEADING).textContent, /overview/);
+});
+
+test('opening and closing a route leaves filters, layers and view', async () => {
+    const choices = { view: 'scheme', stars: false, filter: { kinds: { OUTPOST: false } } };
+    const plain = await open({ stored: choices });
+    const page = await openRoute({ stored: choices });
+    assert.deepEqual(page.remembered(), plain.remembered());
+    assert.equal(page.layers(), plain.layers());
+    assert.equal(page.view(), plain.view());
+    await page.click(BODY, { mapRouteClose: '' });
+    assert.deepEqual(page.remembered(), plain.remembered());
+    assert.equal(page.layers(), plain.layers());
+});
+
+test('a saved route follows its changes in the room of the member', async () => {
+    let answer = stored();
+    const page = await openRoute({
+        address: `?savedRoute=${ONE}`,
+        readRoute: () => answer,
+        prepare: (element) => {
+            element(ROUTE).dataset.liveSyncTopic = 'traderoutes:me';
+        },
+    });
+    answer = stored(route([stop('Lorville', [], { placeId: 'lorville' })]), 2);
+    await page.changed('traderoutes:me', ['saved']);
+    assert.doesNotMatch(listOf(page), /Terminal Twin/);
+    assert.match(page.voice(), /map\.changed/);
+});
+
+test('a route that is gone hands the focus to the map', async () => {
+    let answer = stored();
+    const page = await openRoute({ readRoute: () => answer });
+    page.element(ROUTE).contains = () => true;
+    answer = refused(404, 'NOT_FOUND');
+    await page.changed('traderoutes-unit:alpha', ['list']);
+    assert.equal(page.element('starmap-canvas').focused, 1);
+});
+
+/** Opens the first of two mission routes; `second` answers for the other one, `list` for both. */
+const openMission = ({ second, first = () => stored(), list, ...options }) =>
+    openRoute({
+        address: `?mission=${TWO}&missionRoute=${ONE}`,
+        readRoute: (url) => {
+            if (url.endsWith('/trade-routes')) return list();
+            return url.endsWith(TWO) ? second() : first();
+        },
+        ...options,
+    });
+const RUNS = [
+    { id: ONE, name: 'First run' },
+    { id: TWO, name: 'Second run' },
+];
+const runs = (routes = RUNS) => Promise.resolve({ routes });
+const SECOND = route([stop('Second', [], { placeId: 'twin-c' })]);
+
+/** Asserts that the first mission route is on screen in every place that names it. */
+const showsFirst = (page) => {
+    assert.match(listOf(page), /Terminal Lorville/);
+    assert.match(listOf(page), /aria-pressed="true" data-map-route-choice="0"/);
+    assert.ok(page.visited.at(-1).includes(`missionRoute=${ONE}`));
+};
+
+test('a reload keeps the measurement beside another route of the mission', async () => {
+    const tab = new Map();
+    const answers = { tab, list: runs, second: () => stored(SECOND) };
+    const page = await openMission(answers);
+    await page.click(BODY, { mapRouteChoice: '1' });
+    await toOverview(page);
+    await measure(page);
+    const again = await openMission({ ...answers, ...page.entry() });
+    assert.equal(again.element(MEASURE).hidden, false);
+    assert.match(again.element(HEADING).textContent, /overview/);
+});
+
+test('another route of the mission takes its place with its answer', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    await page.click(BODY, { mapRouteChoice: '1' });
+    showsFirst(page);
+    waiting[0].reject(Object.assign(new Error('down'), { status: 500 }));
+    await page.rest();
+    showsFirst(page);
+    assert.match(page.element(ALERTS).markup, /data-map-retry="route"/);
+    await page.click(ALERTS, { mapRetry: 'route' });
+    waiting[1].resolve(await stored(SECOND));
+    await page.rest();
+    assert.match(listOf(page), /Terminal Second/);
+    assert.match(listOf(page), /aria-pressed="true" data-map-route-choice="1"/);
+    assert.ok(page.visited.at(-1).includes(`missionRoute=${TWO}`));
+});
+
+test('the open route of the mission stays when the other one is gone', async () => {
+    let list = runs();
+    const page = await openMission({ list: () => list, second: () => refused(404, 'NOT_FOUND') });
+    list = runs(RUNS.slice(0, 1));
+    await page.click(BODY, { mapRouteChoice: '1' });
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(listOf(page), /Terminal Lorville/);
+    assert.ok(page.visited.at(-1).includes(`missionRoute=${ONE}`));
+    assert.match(page.element('starmap-message').markup, /map\.notFound/);
+    assert.doesNotMatch(listOf(page), /Second run/, 'and the choice is read again');
+});
+
+test('a late answer about the route before does not take the new one away', async () => {
+    const { waiting, read } = answering();
+    let first = () => stored();
+    const page = await openMission({
+        list: runs,
+        first: () => first(),
+        second: () => stored(SECOND),
+    });
+    first = read;
+    await page.changed(`mission:${TWO}`, ['routes']);
+    await page.click(BODY, { mapRouteChoice: '1' });
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.match(listOf(page), /Terminal Second/);
+});
+
+test('choosing the open route again gives the other one up', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: '0' });
+    waiting[0].resolve(await stored(SECOND));
+    await page.rest();
+    showsFirst(page);
+});
+
+test('the routes of the mission follow its changes', async () => {
+    let list = runs();
+    const page = await openMission({ list: () => list, second: () => stored(SECOND) });
+    list = runs([RUNS[0], { id: TWO, name: 'Renamed run' }]);
+    await page.changed(`mission:${TWO}`, ['routes']);
+    assert.match(listOf(page), /Renamed run/);
+});
+
+test('late names of a mission that was left do not reach the page', async () => {
+    const { krtFetch, StoredOnMap } = load(['map-route-stored'], ['krtFetch', 'StoredOnMap']);
+    const { MapRead } = new Function(
+        `${flattenModule('starmap/starmap-read.js')} return { MapRead };`,
+    )();
+    const { waiting, read } = answering();
+    krtFetch.getJson = (url) => (url.endsWith('/trade-routes') ? read() : stored());
+    let drawn = 0;
+    const opened = new StoredOnMap(
+        { kind: 'mission', id: ONE, missionId: TWO },
+        { join: () => () => {}, reading: (...parts) => new MapRead(...parts) },
+        undefined,
+        { onState: () => (drawn += 1), onReady() {}, onLost() {}, onChanged() {} },
+    );
+    opened.load();
+    await turn();
+    const [{ resolve }] = waiting;
+    opened.leave();
+    const before = drawn;
+    resolve({ routes: RUNS });
+    await turn();
+    assert.equal(drawn, before);
+});

@@ -61,8 +61,8 @@ import { mapStarters } from '/js/kernel/krt-map-extensions.js';
  * What an extension answers for.
  *
  * @typedef {object} MapExtension
- * @property {(params: URLSearchParams) => void} arrive takes over what an address says, at the start
- *     and when the member goes back or forward
+ * @property {(params: URLSearchParams, returning: boolean) => void} arrive takes over what an address
+ *     says, at the start and, `returning`, when the member goes back or forward
  * @property {Record<string, string>} address what it keeps in the address
  * @property {string | null} heading what the grip of the sheet says, or null to leave it to the map
  * @property {ReadNote[]} notes what it reads
@@ -97,10 +97,11 @@ export class MapExtensions {
      * Takes over what an address says.
      *
      * @param {string} query the query string
+     * @param {boolean} returning whether the member goes back or forward
      */
-    arrive(query) {
+    arrive(query, returning) {
         const params = new URLSearchParams(query);
-        this.parts.forEach((part) => part.arrive(params));
+        this.parts.forEach((part) => part.arrive(params, returning));
     }
 
     /**

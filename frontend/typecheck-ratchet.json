@@ -482,6 +482,7 @@
       "traderoute/held-draw.js",
       "traderoute/map-ratings.js",
       "traderoute/map-route-address.js",
+      "traderoute/map-route-entry.js",
       "traderoute/map-route-layer.js",
       "traderoute/map-route-list.js",
       "traderoute/map-route-live.js",
