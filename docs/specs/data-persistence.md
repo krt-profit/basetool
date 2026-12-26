@@ -791,14 +791,19 @@ migrations use raw JDBC and are unaffected**, and a long migration is never kill
 generous so legitimate load-all reads and batch syncs never trip it; environments with deliberately
 long batch queries raise it via the env override.
 
+A request that can write and meets the timeout waited for locks, so it rolls back whole and is
+answered `409 PESSIMISTIC_LOCK`, which asks to try again; a read that meets it is answered `500`.
+
 **Acceptance**
 
 - [x] A query that runs longer than the configured timeout is cancelled and surfaces as a
   `jakarta.persistence.QueryTimeoutException` rather than pinning the connection until it completes.
 - [x] Flyway migrations are not subject to the timeout.
+- [x] A write the timeout ended is answered `409 PESSIMISTIC_LOCK`, a read `500`.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
-timeout) · **Code:** `spring.jpa.properties.jakarta.persistence.query.timeout` in
+timeout), `GlobalExceptionHandlerTest`, `PatchChangeQueryTimeoutTest` · **Code:**
+`ConcurrencyProblemHandlers#handleQueryTimeout`, `spring.jpa.properties.jakarta.persistence.query.timeout` in
 `backend/src/main/resources/application.yml`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
 
 ### REQ-DATA-010 — Shared repository abstractions for verbatim-duplicated query shapes (S5, #911)

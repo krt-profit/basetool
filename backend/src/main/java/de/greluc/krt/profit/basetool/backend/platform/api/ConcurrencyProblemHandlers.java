@@ -27,13 +27,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hibernate.StaleObjectStateException;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.MessageSource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -52,6 +56,9 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
    */
   private static final Pattern CONSTRAINT_NAME_PATTERN =
       Pattern.compile("constraint\\s+\"?([A-Za-z0-9_]+)\"?");
+
+  /** The methods of requests that only read. */
+  private static final Set<String> READS = Set.of(HttpMethod.GET.name(), HttpMethod.HEAD.name());
 
   /**
    * Creates the handler family over the collaborators every problem response needs.
@@ -129,6 +136,29 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
   @ExceptionHandler(PessimisticLockingFailureException.class)
   public ResponseEntity<ProblemDetail> handlePessimisticLocking(
       PessimisticLockingFailureException ex, HttpServletRequest request) {
+    return lockConflict(ex, request);
+  }
+
+  /**
+   * Maps a statement the general query timeout ended (REQ-DATA-009). In a request that can write it
+   * waited for locks longer than the timeout, one or several in turn, so the answer is the one of
+   * {@link #handlePessimisticLocking}: nothing was stored, try again. A read waits for no lock, so
+   * a timeout there stays an unexpected error.
+   *
+   * @param ex thrown {@link QueryTimeoutException}
+   * @param request servlet request for instance URI + access-log enrichment
+   * @return RFC 7807 problem-detail response
+   */
+  @ExceptionHandler(QueryTimeoutException.class)
+  public ResponseEntity<ProblemDetail> handleQueryTimeout(
+      QueryTimeoutException ex, HttpServletRequest request) {
+    return READS.contains(request.getMethod())
+        ? handleAllExceptions(ex, request)
+        : lockConflict(ex, request);
+  }
+
+  private ResponseEntity<ProblemDetail> lockConflict(
+      DataAccessException ex, HttpServletRequest request) {
     countHttpError(CODE_PESSIMISTIC_LOCK);
     ProblemDetail pd =
         problem(

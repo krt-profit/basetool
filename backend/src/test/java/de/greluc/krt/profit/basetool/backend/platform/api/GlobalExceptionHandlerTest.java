@@ -59,10 +59,12 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -231,6 +233,22 @@ class GlobalExceptionHandlerTest {
 
     assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
     assertEquals("Resource busy", resp.getBody().getTitle());
+  }
+
+  @Test
+  void aWriteTheQueryTimeoutEnded_isAnsweredLikeALostLock_andAReadAsAnUnexpectedError() {
+    QueryTimeoutException timeout = new QueryTimeoutException("canceling statement");
+    MockHttpServletRequest write = new MockHttpServletRequest("POST", "/api/v1/test");
+    MockHttpServletRequest read = new MockHttpServletRequest("GET", "/api/v1/test");
+
+    assertCommon(
+        handler.handleQueryTimeout(timeout, write),
+        HttpStatus.CONFLICT,
+        GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
+    assertCommon(
+        handler.handleQueryTimeout(timeout, read),
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        GlobalExceptionHandler.CODE_INTERNAL_ERROR);
   }
 
   @Test
