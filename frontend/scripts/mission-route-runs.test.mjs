@@ -276,6 +276,10 @@ test('a fleet is stored once a tool that was switched off for long answers again
     }
     it.page.did.timers.findLast((timer) => timer?.delay >= 2_000).run();
     await settle();
+    await it.arrive(`/${body.id}`, { body: { ...body, status: 'RUNNING', result: null } });
+    assert.equal(it.page.notice(), null);
+    it.page.did.timers.findLast((timer) => timer?.delay >= 2_000).run();
+    await settle();
     await it.arrive(`/${body.id}`, { body });
     await it.arrive('/content');
 
