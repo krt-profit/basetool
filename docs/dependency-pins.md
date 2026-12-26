@@ -57,7 +57,7 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `junit` (keycloak-spi only) | The SPI uses plain Gradle with no Boot BOM. Keep all modules on the same JUnit line. | Move together with the Boot bump that moves the managed JUnit. |
 | `mockito` (keycloak-spi only) | The SPI has its own Mockito catalog pin. Its Byte Buddy must read the toolchain's class files without the experimental flag; the apps use Boot-managed Mockito. | Keep it at the newest release; its Byte Buddy must read the class-file version of the toolchain. |
 | `test-support`, `logging-support`, `technical-support`, `tls-support` | The Spring library convention imports the apps' Boot BOM and overrides; other dependencies use the catalog. | Review when changing the shared library convention. |
-| Java toolchain, `setup-java` `java-version` and the `eclipse-temurin:27-*-alpine` images | Use the newest stable JDK within its six-month support window. [ADR-0398](adr/0398-the-stack-leaves-the-java-25-lts-for-java-27.md) | JDK 28 ships (March 2027) and a Spring Boot release supports it; Java 29 (LTS) follows in September 2027. |
+| Java toolchain, the JDK of [`setup-jdk`](../.github/actions/setup-jdk/action.yml) and the `eclipse-temurin:27-*-alpine` images | Use the newest stable JDK within its six-month support window. [ADR-0398](adr/0398-the-stack-leaves-the-java-25-lts-for-java-27.md) | JDK 28 ships (March 2027) and a Spring Boot release supports it; Java 29 (LTS) follows in September 2027. |
 | `jacoco` (`basetool.coverage-conventions`) | Override Gradle's bundled JaCoCo while it requires experimental support for the toolchain's class files. | Keep it at the newest release; it must read the class-file version of the toolchain. |
 | `pitestCore` (`pitestVersion` in `basetool.mutation-conventions`) | The Gradle plugin's bundled ASM can lag the toolchain; PIT ≥ 1.25.6 supports Java 27. | Keep it at the newest release; it must read the class-file version of the toolchain. |
 | `googleJavaFormat` | Older google-java-format reflects on a javac method whose return type changed in JDK 25 and fails every file with `NoSuchMethodError`. | Keep ≥ 1.35.0. |
@@ -84,28 +84,27 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `COSIGN_RELEASE` | [Release](../.github/workflows/release-images.yml), [retag action](../.github/actions/retag-verified-digest/action.yml), [verify action](../.github/actions/verify-one-release/action.yml), [host role](../ansible/roles/basetool_host/defaults/main.yml) | Passed as `cosign-release` to `sigstore/cosign-installer`, which verifies that release's signature with its own bootstrap cosign. Dependabot bumps the installer, never this value. Bump on a cosign release, all four together: the host takes the `cosign-linux-amd64` SHA-256 from the release's `cosign_checksums.txt`. |
 | `LOKITOOL_VERSION`, `LOKITOOL_SHA256` | [Loki rule checker](../scripts/check-loki-rules.sh), [monitoring Compose](../docker-compose.monitoring.yml) | The `lokitool-linux-amd64.zip` asset of the grafana/loki release and its SHA-256 from the release's `SHA256SUMS`. Keep the version equal to the `grafana/loki` image in `docker-compose.monitoring.yml`, so the rules are linted with the LogQL parser the server runs. lokitool replaced the archived cortex-tools; `grafana/mimirtool` lints Mimir rules only. |
 | `RUNNER_IMAGE` | [Loki rule checker](../scripts/check-loki-rules.sh) | The sealed container (`--network none`) lokitool runs in. Re-resolve the `alpine:3` index digest with `docker buildx imagetools inspect`. |
-| Adoptium signing key | Bundled with `actions/setup-java` ([setup action](../.github/actions/setup-jdk-gradle/action.yml), [dependency submission](../.github/workflows/dependency-submission.yml)) | Moves with the pin of `actions/setup-java`. `verify-signature: true` ends the job when the JDK's signature does not match the bundled key (REQ-OPS-034). [What to do when the key changes](#when-adoptium-changes-its-signing-key). |
+| `TEMURIN_VERSION`, `TEMURIN_LINUX_X64_SHA256` | [Setup action](../.github/actions/setup-jdk/action.yml) | The `OpenJDK27U-jdk_x64_linux_hotspot_<version>.tar.gz` asset of the adoptium/temurin27-binaries release. Moves by hand with the `eclipse-temurin:27-*-alpine` digests: [moving the JDK of CI](#moving-the-jdk-of-ci) (REQ-OPS-034, ADR-0208 Amendment 3). |
 | Ansible collections | [Galaxy requirements](../ansible/requirements.yml) | Exact versions; Galaxy publishes no hash a requirements file could pin, and Dependabot has no Galaxy ecosystem. |
 
-### When Adoptium changes its signing key
+### Moving the JDK of CI
 
-Every job that sets up Java stops. Never drop `verify-signature` or `force-download` to get past it.
+The JDK of CI has the same release as the `eclipse-temurin:27-*-alpine` images; when Dependabot moves
+those digests to a new release, move `TEMURIN_VERSION` and `TEMURIN_LINUX_X64_SHA256` in the same pull
+request.
 
-1. **Confirm the new fingerprint with two sources.** One is
-   [Adoptium's own publication](https://adoptium.net/installation/gpg-verification/). The other lies
-   outside Adoptium's site and API, because whoever controls those can swap the published
-   fingerprint too: a security announcement of the Eclipse Foundation, a release of
-   `actions/setup-java` that bundles the new key, or a signature of the old key on the new one, which
-   counts only if the old key did not leak.
-2. **A changed fingerprint without an announcement means stop.** Change nothing; the owner decides.
-3. **Then move the key, depending on why it changed:**
-   - **Planned rotation:** move the pin of `actions/setup-java` to a release that bundles the new
-     key. Until one exists, pass `verify-signature-public-key`, which replaces the bundled key. It
-     may hold the old and the new key for the transition. Drop it with the next pin.
-   - **Withdrawn or leaked key:** accept only the new key, never both, whether through the pin or
-     through `verify-signature-public-key`. Do this even while the jobs are green, because the action
-     does not look up revocations. The jobs stay red until Adoptium has signed the release again with
-     the new key.
+1. **Compare the SHA-256 from two sources**: the `.sha256.txt` asset beside the archive, and the hash of
+   the archive you downloaded yourself.
+2. **Check the archive's `.sig` with the Adoptium key**, fingerprint
+   `3B04D753C9050D9A5D343F39843C48A565F8F04B`
+   ([Adoptium's own publication](https://adoptium.net/installation/gpg-verification/)).
+3. **Take no release published after 2026-12-24 until Adoptium has said whether that key leaked** in the
+   incident of that day; this holds for the image digests too. The owner decides about an exception.
+4. **A different fingerprint without an announcement means stop.** Confirm a new key with a second source
+   outside Adoptium's site and API, because whoever controls those can swap the published fingerprint: a
+   security announcement of the Eclipse Foundation, a release of `actions/setup-java` that bundles the
+   new key, or a signature of the old key on the new one, which counts only if the old key did not leak.
+   After a leak accept only the new key, and only an archive signed again with it.
 
 ## Proposals refused on the 2026-09-28 sweep
 

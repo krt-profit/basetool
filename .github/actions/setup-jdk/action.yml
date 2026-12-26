@@ -1,0 +1,31 @@
+name: Set up the pinned JDK
+
+description: >
+  Installs one Temurin JDK 27 archive, pinned by version and SHA-256, and makes it the default
+  (REQ-OPS-034). It asks no vendor API for a version. The one place that sets up Java in CI.
+
+runs:
+  using: composite
+  steps:
+    - name: Download the pinned archive and check its SHA-256
+      id: download
+      shell: bash
+      env:
+        TEMURIN_VERSION: 27.0.1.1+4
+        TEMURIN_LINUX_X64_SHA256: 005e57ee860978acfeeff1be2b30f770664fe2b941e9b803c61c76992086d107
+      run: |
+        archive="${RUNNER_TEMP}/temurin-jdk.tar.gz"
+        release="https://github.com/adoptium/temurin27-binaries/releases/download/jdk-${TEMURIN_VERSION/+/%2B}"
+        curl -fsSL --retry 5 --retry-delay 10 \
+          "${release}/OpenJDK27U-jdk_x64_linux_hotspot_${TEMURIN_VERSION/+/_}.tar.gz" -o "$archive"
+        echo "${TEMURIN_LINUX_X64_SHA256}  ${archive}" | sha256sum -c -
+        echo "archive=${archive}" >> "$GITHUB_OUTPUT"
+        echo "version=${TEMURIN_VERSION}" >> "$GITHUB_OUTPUT"
+
+    - name: Install the archive
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+      with:
+        distribution: jdkfile
+        jdk-file: ${{ steps.download.outputs.archive }}
+        java-version: ${{ steps.download.outputs.version }}
+        force-download: true
