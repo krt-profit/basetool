@@ -51,6 +51,7 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import java.util.stream.LongStream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -62,7 +63,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Over small random stores and catalogues, whose rows and records share names, class names and
  * GUIDs, a preview reports what its APPLY does, for several catalogues in a row (REQ-P4K-007). The
- * environment variable {@code P4K_PARITY_SEEDS} names other seeds as {@code first-last}.
+ * environment variable {@code P4K_PARITY_SEEDS} names other seeds, as in {@code 7,20-40}.
  */
 @SpringBootTest
 @Transactional
@@ -70,8 +71,8 @@ class P4kRandomParityImportTest {
 
   private static final String SEEDS = "P4K_PARITY_SEEDS";
 
-  /** The seeds of the suite. */
-  private static final String SUITE = "1-6";
+  /** The seeds of the suite, which together report every kind of row the first 200 seeds report. */
+  private static final String SUITE = "1,2,19,22,23,27,57,170,184";
 
   /** The sources of a material a run may merge into another or retire. */
   private static final List<MaterialSourceSystem> LEFTOVERS =
@@ -95,8 +96,12 @@ class P4kRandomParityImportTest {
 
   @NotNull
   private static LongStream seeds() {
-    String[] range = Objects.requireNonNullElse(System.getenv(SEEDS), SUITE).split("-", 2);
-    return LongStream.rangeClosed(Long.parseLong(range[0]), Long.parseLong(range[1]));
+    return Pattern.compile(",")
+        .splitAsStream(Objects.requireNonNullElse(System.getenv(SEEDS), SUITE))
+        .map(part -> part.split("-", 2))
+        .flatMapToLong(range ->
+            LongStream.rangeClosed(
+                Long.parseLong(range[0]), Long.parseLong(range[range.length - 1])));
   }
 
   @ParameterizedTest

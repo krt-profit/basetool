@@ -20,8 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -29,11 +32,12 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Builds small random catalogues whose records of the kinds that move between rows share few GUIDs,
- * names and class names, so a run renames, adopts, merges, repeats and drops them (REQ-P4K-007).
- *
- * @param draws the random choices
+ * names and class names, so a run renames, adopts, merges, repeats and drops them (REQ-P4K-007). A
+ * blueprint mostly keeps its recipe from one catalogue to the next, so a new name of a material or
+ * item is often all that changes in it.
  */
-record P4kRandomCatalogues(@NotNull P4kRandomDraws draws) {
+@RequiredArgsConstructor
+final class P4kRandomCatalogues {
 
   private static final UUID AEGIS = UUID.fromString("cf4a74bf-eb2c-462a-9b78-f7f2724c31d2");
   private static final UUID ARMS_BLUEPRINT =
@@ -54,6 +58,21 @@ record P4kRandomCatalogues(@NotNull P4kRandomDraws draws) {
           P4kKind.RESOURCE_GROUP,
           P4kKind.BLUEPRINT_CATEGORY,
           P4kKind.BLUEPRINT);
+
+  /** The random choices. */
+  @NotNull private final P4kRandomDraws draws;
+
+  /** The recipe each blueprint had in the last catalogue that listed it. */
+  private final Map<UUID, Recipe> recipes = new HashMap<>();
+
+  /**
+   * What a random blueprint costs.
+   *
+   * @param item the item it takes
+   * @param quantity how many of the item
+   * @param resource the type of the material it takes
+   */
+  private record Recipe(@NotNull UUID item, int quantity, @NotNull UUID resource) {}
 
   /**
    * Builds the next catalogue.
@@ -161,15 +180,23 @@ record P4kRandomCatalogues(@NotNull P4kRandomDraws draws) {
       P4kReducedRecords.blueprintPresentation(root, guid)
           .put("category", draws.of(P4kRandomDraws.CATEGORIES).toString())
           .put("producedItem", draws.of(P4kRandomDraws.ITEMS).toString());
+      Recipe recipe =
+          recipes.compute(guid, (_, last) -> last == null || draws.oneIn(4) ? recipe() : last);
       ObjectNode tier = P4kReducedRecords.blueprintTiers(root, guid).getFirst();
       P4kReducedRecords.meaning(P4kReducedRecords.cost(tier, 0, 0))
           .removeAll()
           .put("type", "item")
-          .put("itemGuid", draws.of(P4kRandomDraws.ITEMS).toString())
-          .put("quantityUnits", 1 + draws.below(3))
+          .put("itemGuid", recipe.item().toString())
+          .put("quantityUnits", recipe.quantity())
           .put("minQuality", 0);
       P4kReducedRecords.meaning(P4kReducedRecords.cost(tier, 1, 0))
-          .put("resourceGuid", draws.of(P4kRandomDraws.TYPES).toString());
+          .put("resourceGuid", recipe.resource().toString());
     }
+  }
+
+  @NotNull
+  private Recipe recipe() {
+    return new Recipe(
+        draws.of(P4kRandomDraws.ITEMS), 1 + draws.below(3), draws.of(P4kRandomDraws.TYPES));
   }
 }
