@@ -32,6 +32,7 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
     '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
+    '/js/kernel/krt-page-sections.js': 'export const krtPageSections = window.krtPageSections;',
     '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
     '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
         .map((name) => `export const ${name} = window.toasts.${name};`)
@@ -125,11 +126,17 @@ export async function openPage({
         timers: [],
         topics: {},
         heard: {},
+        drawn: [],
         confirms: [],
         sure: true,
+        phone: false,
     };
-    const answer = (method, url, payload) => {
-        did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
+    const answer = (method, url, payload, sent = {}) => {
+        did.asked.push({
+            call: `${method} ${url}`,
+            payload: structuredClone(payload),
+            headers: { ...sent },
+        });
         const {
             status = 200,
             body = null,
@@ -146,7 +153,10 @@ export async function openPage({
         krtI18nText: (value) => value,
         addEventListener: (type, run) => (did.heard[type] ??= []).push(run),
         navigator: { onLine: true },
-        matchMedia: () => ({ matches: true, addEventListener() {} }),
+        matchMedia: (query) => ({
+            matches: !query.includes('max-width') || did.phone,
+            addEventListener() {},
+        }),
         sessionStorage: tab,
         localStorage: browser,
         location: {
@@ -163,8 +173,9 @@ export async function openPage({
         setTimeout: (run, delay) => did.timers.push({ run, delay }),
         clearTimeout: (handle) => delete did.timers[handle - 1],
         krtFetch: {
-            write: async ({ method, url, payload, onSuccess, onError, errorMessage }) => {
-                const { ok, status, body, headers } = answer(method, url, payload);
+            write: async (request) => {
+                const { method, url, payload, onSuccess, onError, errorMessage } = request;
+                const { ok, status, body, headers } = answer(method, url, payload, request.headers);
                 if (ok) onSuccess?.(body);
                 else if (!onError?.(status, body, { headers: new Headers(headers) }))
                     did.errors.push(body?.detail ?? errorMessage);
@@ -177,6 +188,11 @@ export async function openPage({
             },
         },
         krtLiveSync: { subscribe: rooms(did.topics) },
+        krtPageSections: {
+            create: ({ sections }) => ({
+                refresh: (section) => did.drawn.push({ section, ...sections[section] }),
+            }),
+        },
         krtModal: {
             open: (id) => did.opened.push(id),
             close: (id) => did.closed.push(id),

@@ -84,10 +84,10 @@ function prefill(field, title) {
 }
 
 /**
- * Asks for a name and a note and saves a computed route. The number of kept routes is a hint, which
- * is left out when it cannot be read.
+ * Asks for a name and a note and saves a computed route or the one of an ended flight. The number of
+ * kept routes is a hint, which is left out when it cannot be read.
  *
- * @param {ComputedRoute} source the job result
+ * @param {ComputedRoute | { entryId: string }} source the job result or the entry of the flight
  * @param {string} title the stop sequence, the suggested name
  * @param {number} limit how many routes the member may have
  * @param {(route: SavedRoute) => void} onSaved hears of the saved route
@@ -99,11 +99,15 @@ export async function openSaveDialog(source, title, limit, onSaved) {
     note.value = '';
     const count = element('route-save-count');
     count.textContent = '';
+    const { url, origin } =
+        'entryId' in source
+            ? { url: `${ROUTES}/flight-history/${source.entryId}/save`, origin: {} }
+            : { url: `${ROUTES}/saved`, origin: { source } };
     onSubmit('route-save-form', async (submitter) => {
         await krtFetch.write({
             method: 'POST',
-            url: `${ROUTES}/saved`,
-            payload: { source, name: name.value.trim(), note: note.value.trim() || null },
+            url,
+            payload: { ...origin, name: name.value.trim(), note: note.value.trim() || null },
             successMessage: routeText('saved.done'),
             errorMessage: routeText('saved.failed'),
             submitter,

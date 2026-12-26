@@ -197,6 +197,8 @@ interface KrtWriteOpts extends KrtSendOpts {
     payload?: unknown | (() => unknown);
     /** Sends the payload with a DELETE as well; off by default, so a DELETE sends no body. */
     bodyOnDelete?: boolean;
+    /** Further request headers; none replaces a header the transport sets. */
+    headers?: Record<string, string>;
     /**
      * Lock-scope key: writes sharing it run one at a time, in order. Pair it with thunk
      * `url`/`payload` so a queued write re-reads its version.

@@ -128,6 +128,25 @@ test('new prices change nothing until the member checks the route', async () => 
     assert.deepEqual(page.did.successes, []);
 });
 
+test('every write to the flight and every edit of it names the kind of device', async () => {
+    const state = flight(['a', 'b'], { pricesChanged: true });
+    const page = await openFlight(state, {
+        [MARKS]: marking(state),
+        [REPLAN]: () => ended({ routes: [{ ...state.route, change: CHANGE }] }),
+    });
+    const device = (call) => page.asked(call).at(-1).headers['X-Flight-Device'];
+    await page.press('[data-route-edit="check"]');
+    assert.equal(device(REPLAN), 'DESKTOP');
+
+    page.did.phone = true;
+    await page.press('[data-route-edit="mark"]');
+    page.document.getElementById('route-mark-left').value = '3';
+    page.document.getElementById('route-mark-form').onsubmit({ preventDefault() {} });
+    await page.settle();
+    assert.equal(device(MARKS), 'PHONE');
+    assert.deepEqual(page.asked(`GET ${FLIGHT}`).at(-1).headers, {});
+});
+
 test('while an edit runs the view says so and starts no other one', async () => {
     const page = await openFlight(flight(['a', 'b'], { pricesChanged: true }), {
         [REPLAN]: () => ({ status: 202, body: job([], { status: 'RUNNING', result: null }) }),

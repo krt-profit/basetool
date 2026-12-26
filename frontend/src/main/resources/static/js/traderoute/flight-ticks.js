@@ -19,7 +19,7 @@
 
 /** Ticks the loading jobs of a flight and keeps what the member is entering (REQ-TRADE-156). */
 
-import { traded } from '/js/traderoute/flight-job.js';
+import { traded } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { routeText } from '/js/traderoute/route-text.js';
 

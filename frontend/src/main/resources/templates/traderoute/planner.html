@@ -21,7 +21,7 @@
         <span th:text="#{traderoute.planner.lost}">Die Auswahl l&auml;sst sich gerade nicht laden.</span>
         <button type="button" class="btn btn-outline" id="route-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
     </div>
-    <div id="route-planner" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-saved-route="${savedRoute}">
+    <div id="route-planner" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-saved-route="${savedRoute}" th:data-flown-flight="${flownFlight}">
     <div class="route-columns" id="route-content" hidden>
         <aside class="route-columns__request">
             <th:block th:replace="~{traderoute/fragments/route-form :: requestForm}"></th:block>

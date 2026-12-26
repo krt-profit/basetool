@@ -441,11 +441,14 @@
       "supply/supply-stats.js"
     ],
     "traderoute": [
+      "traderoute/flight-amounts.js",
       "traderoute/flight-bar.js",
       "traderoute/flight-card.js",
       "traderoute/flight-conflict.js",
       "traderoute/flight-device.js",
       "traderoute/flight-editor.js",
+      "traderoute/flight-entry.js",
+      "traderoute/flight-fetch.js",
       "traderoute/flight-head.js",
       "traderoute/flight-hints.js",
       "traderoute/flight-job.js",

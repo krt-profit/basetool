@@ -359,6 +359,23 @@ export class RoutePlanner {
     }
 
     /**
+     * Plans the cargo of an ended flight's stops on today's data. No flight starts (REQ-TRADE-151).
+     *
+     * @param {string} entryId the entry of the flight
+     * @param {() => void} onOpened hears that the job started
+     */
+    async openFlown(entryId, onOpened) {
+        await this.open(
+            `/api/proxy/trade-routes/flight-history/${entryId}/replan`,
+            undefined,
+            (job) => {
+                onOpened();
+                return { job, source: null };
+            },
+        );
+    }
+
+    /**
      * Takes a change of the form. The request of an opened route does not become the one the member
      * starts their next route with.
      *
@@ -458,7 +475,7 @@ export class RoutePlanner {
      *
      * @param {string} url where the route is opened
      * @param {unknown} payload the body of the request
-     * @param {(body: any) => { job: RouteJob, source: RouteSource }} read reads the answer
+     * @param {(body: any) => { job: RouteJob, source: RouteSource | null }} read reads the answer
      */
     async open(url, payload, read) {
         await this.view.open(url, payload, (body) => {

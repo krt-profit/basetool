@@ -3293,7 +3293,8 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 
 **Acceptance**
 
-- [ ] "Nochmal fliegen" starts no flight by itself.
+- [x] "Nochmal fliegen" starts no flight by itself.
+  *`flight-entry.test.mjs`.*
 
 #### REQ-TRADE-152 — An ended mission flight stays with its mission route
 
@@ -3397,6 +3398,8 @@ label is in both message bundles. Phone means up to 768 px.
 - The card belongs to the device that ticked and is gone after a reload, after the next step of the
   convoy and after the next change of the route. Another device gets the new plan and the toast of
   REQ-TRADE-144.
+- Every write to a flight names the kind of device by its width class, up to 768 px `PHONE`, else
+  `DESKTOP`, in the header `X-Flight-Device`; the browser tells nothing else about the device.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows
@@ -3473,7 +3476,8 @@ speichern" and "Löschen"; a row opens the entry's detail.
 
 **Acceptance**
 
-- [ ] Deleting an entry removes the row in place on every open device.
+- [x] Deleting an entry removes the row in place on every open device.
+  *`flight-entry.test.mjs`; the backend's signal: `TradeRouteLiveSyncTest`.*
 
 #### REQ-TRADE-164 — The flight surfaces fit a phone
 

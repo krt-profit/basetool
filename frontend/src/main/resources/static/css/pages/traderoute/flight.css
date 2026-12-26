@@ -162,6 +162,28 @@
         align-items: center;
     }
 
+    .flight-entry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .flight-entry__trade {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-3);
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .flight-entry__trade[data-side='SALE'] .route-cargo__side {
+        color: var(--color-success-text);
+    }
+
     .flight-job__acts {
         display: flex;
         flex-wrap: wrap;

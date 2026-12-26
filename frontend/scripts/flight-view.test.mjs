@@ -40,6 +40,18 @@ test('the flight of the address opens over the page and names itself', async () 
     assert.match(text(), /flight\.money<1\.000 aUEC\|/);
 });
 
+test('the head names the stored route, and the kind of source where nobody knows its name', async () => {
+    const heading = async (source) => {
+        const { document } = await openFlight(flight(['a', 'b'], source));
+        return document.getElementById('flight-layer-title').textContent;
+    };
+    assert.match(await heading({ sourceKind: 'UNIT', sourceName: 'Goldrunde' }), /<Goldrunde\|/);
+    for (const sourceKind of ['SHARED', 'SAVED', 'UNIT', 'COMPUTED']) {
+        const shown = await heading({ sourceKind, sourceName: null });
+        assert.ok(shown.includes(`flight.source.${sourceKind}`), shown);
+    }
+});
+
 test('without a flight the page says so and opens nothing', async () => {
     const { did } = await openFlight(null);
     assert.deepEqual(did.opened, []);

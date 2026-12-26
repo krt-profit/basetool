@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="entryDialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='flight-entry-modal', titleKey='traderoute.page.entry.title', titleId='flight-entry-modal-title', variant='krt-modal--wide', body=~{::entryDialog-body})}">
+        <th:block th:ref="entryDialog-body">
+            <div class="krt-modal-body" data-testid="flight-entry">
+                <p><strong id="flight-entry-route"></strong></p>
+                <p><span class="chip" id="flight-entry-outcome"></span> <span id="flight-entry-money"></span></p>
+                <div id="flight-entry-stops"></div>
+            </div>
+            <div class="krt-modal-foot">
+                <button type="button" class="btn btn-ghost" id="flight-entry-save" th:text="#{traderoute.page.entry.save}">Als Route speichern</button>
+                <a class="btn btn--cta" id="flight-entry-again" href="/trade-routes" th:text="#{traderoute.page.entry.again}">Nochmal fliegen</a>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

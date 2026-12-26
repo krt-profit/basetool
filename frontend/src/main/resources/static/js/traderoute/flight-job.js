@@ -20,8 +20,8 @@
 /** The row of a loading job at the stop a convoy is at: its checkbox and its values (REQ-TRADE-156). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { isDeviating, isTicked, routeOf } from '/js/traderoute/flight-state.js';
-import { decimal } from '/js/traderoute/route-format.js';
+import { amounts } from '/js/traderoute/flight-amounts.js';
+import { isTicked, routeOf } from '/js/traderoute/flight-state.js';
 import { markButton } from '/js/traderoute/route-edit-controls.js';
 import { commodityMarkers } from '/js/traderoute/route-markers.js';
 import { isMarked } from '/js/traderoute/route-marks.js';
@@ -31,39 +31,6 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { FlightScene, LoadingJob } from '/js/traderoute/flight-state.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 /** @import { ValuesForm } from '/js/traderoute/flight-ticks.js' */
-
-/**
- * Writes a quantity with its price.
- *
- * @param {string} key the text
- * @param {number | null | undefined} scu the SCU
- * @param {number | null | undefined} price the aUEC per SCU
- * @returns {string} both
- */
-export function traded(key, scu, price) {
-    return routeText(key, decimal(scu ?? 0), decimal(price ?? 0, 2));
-}
-
-/**
- * Writes what is planned, or what was traded instead.
- *
- * @param {LoadingJob} job the job
- * @returns {KrtHtml} the quantity and the price, a deviation with what was planned
- */
-function amounts(job) {
-    const { plannedScu, plannedPrice, actualScu, actualPrice } = job;
-    if (!isTicked(job)) {
-        return krtHtml`${traded('flight.job.planned', plannedScu, plannedPrice)}`;
-    }
-    const actual = traded('flight.job.actual', actualScu, actualPrice);
-    const ticked = routeText('flight.job.ticked');
-    if (!isDeviating(job)) return krtHtml`${actual} · ${ticked}`;
-    return krtHtml`${actual} <span class="flight-job__instead">${traded(
-        'flight.job.instead',
-        plannedScu,
-        plannedPrice,
-    )}</span> · ${ticked}`;
-}
 
 /**
  * Renders the form that takes the traded values.

@@ -5,3 +5,5 @@
 - **Handelsrouten: Losfliegen.** Jede gezeigte Route – gerechnet, gespeichert, geteilt oder aus der Einheit –
   startet mit „Losfliegen“ einen Flug. Solange er läuft, steht er auf jeder Seite unter der Kopfzeile, mit
   „Fortsetzen“ zurück in die Flugansicht.
+- **Handelsrouten: Meine Flüge.** Beendete Flüge stehen 90 Tage lang im neuen Tab der Seite „Routen“ und sind nur
+  für dich sichtbar. Du kannst sie ansehen, mit aktuellen Preisen nochmal fliegen, als Route speichern oder löschen.

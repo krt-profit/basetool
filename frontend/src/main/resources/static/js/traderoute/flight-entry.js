@@ -1,0 +1,119 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** The ended flights of a member: their detail and their end (REQ-TRADE-150, REQ-TRADE-163). */
+
+import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtHtml } from '/js/kernel/krt-html.js';
+import { krtModal } from '/js/kernel/krt-modal.js';
+import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import { amounts } from '/js/traderoute/flight-amounts.js';
+import { isTicked } from '/js/traderoute/flight-state.js';
+import { money } from '/js/traderoute/route-format.js';
+import { routeText } from '/js/traderoute/route-text.js';
+
+/** @typedef {ApiDto<'FlightHistoryDetail'>} EndedFlight */
+
+/** The address of the ended flights. */
+const ENTRIES = '/api/proxy/trade-routes/flight-history';
+
+/** The dialog that shows an ended flight. */
+const DIALOG = 'flight-entry-modal';
+
+/**
+ * Renders what was traded at each stop.
+ *
+ * @param {EndedFlight} entry the ended flight
+ * @returns {KrtHtml} the stops in flying order, each with its loading jobs
+ */
+export function entryStops({ route, ships = [], trades = [] }) {
+    return krtHtml`<ol class="flight-entry">${(route?.stops ?? []).map((stop, index) => {
+        const here = trades.filter((trade) => trade.stop === index);
+        return krtHtml`<li class="card card--inset"><h3 class="route-stop__name">${stop.terminalName}</h3>${
+            here.length > 0
+                ? krtHtml`<ul class="flight-jobs">${here.map(
+                      (trade) =>
+                          krtHtml`<li class="flight-entry__trade" data-side="${trade.side}"><span><span class="route-cargo__side">${routeText(
+                              `side.${trade.side}`,
+                          )}</span> <strong>${trade.commodityName ?? routeText('chip.gone')}</strong>${
+                              ships.length > 1
+                                  ? krtHtml` <span class="text-muted">${routeText('entry.ship', (trade.ship ?? 0) + 1)}</span>`
+                                  : ''
+                          }</span><span>${amounts(trade)}${
+                              isTicked(trade) ? '' : ` · ${routeText('entry.open')}`
+                          }</span></li>`,
+                  )}</ul>`
+                : krtHtml`<p class="text-muted">${routeText('entry.nothing')}</p>`
+        }</li>`;
+    })}</ol>`;
+}
+
+/**
+ * Opens the detail of an ended flight.
+ *
+ * @param {string} id the entry
+ * @param {(title: string) => void} save saves its route
+ */
+export async function openEntry(id, save) {
+    /** @type {EndedFlight} */
+    let entry;
+    try {
+        entry = await krtFetch.getJson(`${ENTRIES}/${id}`);
+    } catch (_ignored) {
+        showFrontendErrorToast(routeText('entry.lost'));
+        return;
+    }
+    const { title = '', outcome, stopReached = 0, earned, planned } = entry.line ?? {};
+    const part = (/** @type {string} */ name) =>
+        /** @type {HTMLElement} */ (document.getElementById(`flight-entry-${name}`));
+    part('route').textContent = title;
+    part('outcome').textContent = routeText(`entry.outcome.${outcome}`, stopReached);
+    part('money').textContent = routeText('entry.money', money(earned), money(planned));
+    krtHtml.set(part('stops'), entryStops(entry));
+    /** @type {HTMLAnchorElement} */ (part('again')).href = `/trade-routes?flown=${id}`;
+    part('save').onclick = () => {
+        krtModal.close(DIALOG);
+        save(title);
+    };
+    krtModal.open(DIALOG);
+}
+
+/**
+ * Asks whether to delete an ended flight and does so.
+ *
+ * @param {string} id the entry
+ * @param {string} title its stop sequence
+ * @param {() => void} onDone hears that the entry is gone
+ */
+export async function deleteEntry(id, title, onDone) {
+    const sure = await showKrtConfirm(
+        routeText('entry.delete.title'),
+        routeText('entry.delete.text', title),
+        routeText('delete'),
+    );
+    if (!sure) return;
+    await krtFetch.write({
+        method: 'DELETE',
+        url: `${ENTRIES}/${id}`,
+        successMessage: routeText('entry.delete.done'),
+        errorMessage: routeText('entry.delete.failed'),
+        submitter: false,
+        onSuccess: onDone,
+    });
+}

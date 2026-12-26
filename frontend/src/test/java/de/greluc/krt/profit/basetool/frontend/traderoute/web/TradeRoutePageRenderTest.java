@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.OrgUnitReferenceDto;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
@@ -154,13 +155,34 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void theEndedFlightsShowTheirOutcomeAndWhatTheMemberCanDo() throws Exception {
+    stored(List.of(), List.of());
+    ended(List.of(endedFlight("FINISHED"), endedFlight("ABANDONED"), endedFlight("EXPIRED")));
+
+    assertThat(page("/trade-routes/routes?tab=flights"))
+        .contains("3 von 100")
+        .contains("abgeschlossen", "abgebrochen an Stopp 2", "abgelaufen an Stopp 2")
+        .contains("Einheitsroute", "geplant 1.000")
+        .contains("href=\"/trade-routes?flown=" + ROUTE + "\"")
+        .contains("data-route-row=\"save-flight\"")
+        .contains("data-route-row=\"delete-flight\"")
+        .contains("id=\"flight-entry-modal\"", "id=\"route-save-modal\"")
+        .doesNotContain("??");
+    assertThat(page("/trade-routes?flown=" + ROUTE))
+        .contains("data-flown-flight=\"" + ROUTE + "\"");
+  }
+
+  @Test
   void emptyListsExplainThemselves() throws Exception {
     stored(List.of(), List.of());
 
     assertThat(page("/trade-routes/routes")).contains("empty-state").doesNotContain("??");
-    assertThat(page("/trade-routes/routes?tab=shared"))
-        .contains("empty-state")
-        .doesNotContain("??");
+    for (String tab : List.of("shared", "flights")) {
+      assertThat(page("/trade-routes/routes?tab=" + tab))
+          .as(tab)
+          .contains("empty-state")
+          .doesNotContain("??");
+    }
   }
 
   @Test
@@ -242,6 +264,7 @@ class TradeRoutePageRenderTest {
   @Test
   void everyPageRendersInEnglish() throws Exception {
     stored(List.of(saved("Morning", "NOT_COMPUTABLE")), List.of(shared()));
+    ended(List.of(endedFlight("EXPIRED")));
 
     for (String path :
         List.of(
@@ -249,6 +272,7 @@ class TradeRoutePageRenderTest {
             "/trade-routes/routes",
             "/trade-routes/routes?tab=shared",
             "/trade-routes/routes?tab=unit",
+            "/trade-routes/routes?tab=flights",
             "/trade-routes/unit/" + ROUTE,
             "/trade-routes/code/R7KQ2M9XPD",
             "/trade-routes/ratings",
@@ -322,6 +346,25 @@ class TradeRoutePageRenderTest {
   private void stored(List<SavedRouteSummary> saved, List<SharedRouteSummary> shared) {
     when(backendApiClient.get(eq("/api/v1/trade-routes/saved"), anyTypeRef())).thenReturn(saved);
     when(backendApiClient.get(eq("/api/v1/trade-routes/shared"), anyTypeRef())).thenReturn(shared);
+  }
+
+  private void ended(List<FlightHistoryLine> flights) {
+    when(backendApiClient.get(eq("/api/v1/trade-routes/flight-history"), anyTypeRef()))
+        .thenReturn(flights);
+  }
+
+  private static @NotNull FlightHistoryLine endedFlight(@NotNull String outcome) {
+    return new FlightHistoryLine(
+        ROUTE,
+        "Lorville - Area18",
+        "UNIT",
+        outcome,
+        2,
+        3,
+        1,
+        BigDecimal.valueOf(900),
+        BigDecimal.valueOf(1_000),
+        OPENED);
   }
 
   private void unitRoutes(List<UnitRouteSummary> routes, int kept) {

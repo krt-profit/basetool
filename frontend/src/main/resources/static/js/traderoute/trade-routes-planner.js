@@ -165,7 +165,7 @@ async function toUnit(view, onAdded) {
 }
 
 /** Takes the opened route out of the address, so a reload shows the working state of the tab. */
-function forgetSavedRoute() {
+function forgetOpened() {
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, '', pathname + hash);
 }
@@ -188,10 +188,10 @@ async function start() {
     }
     loading.hidden = true;
     const result = part('route-result');
-    const { savedRoute, liveSyncTopic } = page.dataset;
+    const { savedRoute, flownFlight, liveSyncTopic } = page.dataset;
     const work = startingWork(choices.limits.historySteps);
     const collapse = bindRequestBox(
-        window.location.hash !== SHIPS && (Boolean(savedRoute) || work.job !== null),
+        window.location.hash !== SHIPS && (Boolean(savedRoute || flownFlight) || work.job !== null),
     );
     const planner = new RoutePlanner(
         {
@@ -257,7 +257,8 @@ async function start() {
     };
     window.addEventListener('hashchange', openAsked);
     openAsked();
-    if (savedRoute) planner.openStored('saved', savedRoute, forgetSavedRoute);
+    if (savedRoute) planner.openStored('saved', savedRoute, forgetOpened);
+    else if (flownFlight) planner.openFlown(flownFlight, forgetOpened);
 }
 
 part('route-code').addEventListener('click', openCodeDialog);

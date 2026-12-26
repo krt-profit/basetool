@@ -19,9 +19,9 @@
 
 /** The flight of the signed-in member, one per page, kept up to date with every device (REQ-TRADE-144). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { deviceName } from '/js/traderoute/flight-device.js';
+import { flightFetch } from '/js/traderoute/flight-fetch.js';
 import { FlightStore } from '/js/traderoute/flight-store.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -31,7 +31,7 @@ export const FLIGHT_SECTION = 'flight';
 
 /** The flight. */
 export const memberFlight = new FlightStore({
-    fetch: krtFetch,
+    fetch: flightFetch,
     online: () => window.navigator.onLine,
 });
 
