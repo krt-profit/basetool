@@ -19,19 +19,25 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellFaults.Effect;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The rows an import wrote, for telling what another one did to them. Versions, times, origins and
@@ -41,14 +47,25 @@ final class P4kStoredRows {
 
   /** The tables of a run itself, of other parts of the backend and of what a run tells by. */
   private static final String OTHER_TABLES =
-      "^(p4k_import.*|p4k_review.*|p4k_correction.*|ship_type_loadout_digest"
+      "^(p4k_import.*|p4k_review.*|p4k_correction.*|.*_loadout_digest"
           + "|external_sync_report|.*audit.*|flyway.*|spring_session.*)$";
 
   /** The columns that say when, how often and by whom a row was written. */
   private static final String WRITTEN = "^(version|.*_at|.*origin.*)$";
 
-  /** What a null counts as. */
+  /** The columns that name the row a new one belongs to, whose id is new as well. */
+  private static final String PARENTS = "^(requirement_group_id|parent_id)$";
+
+  /** The origin of a value within a JSON column. */
+  private static final Pattern ORIGIN = Pattern.compile("\"\\w*[oO]rigin\": (null|\"[A-Z]+\"),? ?");
+
+  /** What a null is printed as. */
   private static final String NULL = "null";
+
+  /** The brackets of an array of the database. */
+  private static final Pattern ARRAY = Pattern.compile("^\\{|}$");
+
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   private final JdbcTemplate jdbc;
   private final List<String> tables;
@@ -121,89 +138,133 @@ final class P4kStoredRows {
   @NotNull
   private static Map<String, String> texts(@NotNull Map<String, Object> row) {
     Map<String, String> texts = new LinkedHashMap<>();
-    row.forEach((column, value) -> texts.put(column, String.valueOf(value)));
+    row.forEach((column, value) -> texts.put(column, text(value)));
     return texts;
+  }
+
+  @NotNull
+  private static String text(@Nullable Object value) {
+    return value instanceof byte[] bytes
+        ? HexFormat.of().formatHex(bytes)
+        : ORIGIN.matcher(String.valueOf(value)).replaceAll("");
   }
 
   @NotNull
   private Map<String, String> kept(@NotNull String table, @NotNull Map<String, String> row) {
     Map<String, String> kept = new LinkedHashMap<>(row);
     kept.keySet()
-        .removeIf(column -> column.matches(WRITTEN) || moving.contains(table + "." + column));
+        .removeIf(column ->
+            column.matches(WRITTEN)
+                || column.matches(PARENTS)
+                || moving.contains(table + "." + column));
     return kept;
   }
 
   /**
    * Compares what is stored now with these rows.
    *
-   * @param effect what the changed values may do
-   * @param reported whether the run reported an unknown or unreadable value
-   * @return the tables that lost what they must keep, each with its changed columns
+   * @return the tables that changed, each with its difference
    */
   @NotNull
-  List<String> lost(@NotNull Effect effect, boolean reported) {
+  List<Difference> differences() {
     Map<String, List<Map<String, String>>> now = read();
-    List<String> lost = new ArrayList<>();
-    rows.forEach((table, before) -> {
-      Difference difference = Difference.of(before, now.get(table));
-      if (difference.isLoss(effect, reported)) {
-        lost.add(table + " " + difference);
-      }
-    });
-    return lost;
+    return rows.entrySet().stream()
+        .map(table -> Difference.of(table.getKey(), table.getValue(), now.get(table.getKey())))
+        .filter(difference -> difference.gone() + difference.come() > 0)
+        .toList();
   }
 
   /**
    * How a table changed.
    *
+   * @param table the table
    * @param gone how many rows are no longer stored as they were
    * @param come how many rows were not stored before
-   * @param changed the columns whose values changed
-   * @param emptied the columns that lost a value
+   * @param stated the values that were not stored before, without nulls, by column and by place
+   *     within a JSON column
+   * @param emptied the columns and places that lost a value
    */
-  private record Difference(
-      int gone, int come, @NotNull Set<String> changed, @NotNull Set<String> emptied) {
+  record Difference(
+      @NotNull String table,
+      int gone,
+      int come,
+      @NotNull Map<String, Set<String>> stated,
+      @NotNull Set<String> emptied) {
 
     @NotNull
     private static Difference of(
-        @NotNull List<Map<String, String>> before, @NotNull List<Map<String, String>> now) {
+        @NotNull String table,
+        @NotNull List<Map<String, String>> before,
+        @NotNull List<Map<String, String>> now) {
       List<Map<String, String>> gone = without(before, now);
       List<Map<String, String>> come = without(now, before);
-      Set<String> changed = new TreeSet<>();
+      Map<String, Set<String>> stated = new TreeMap<>();
       Set<String> emptied = new TreeSet<>();
-      for (String column : before.getFirst().keySet()) {
-        Map<String, Long> then = counted(gone, column);
-        Map<String, Long> current = counted(come, column);
-        if (!then.equals(current)) {
-          changed.add(column);
+      Map<String, List<String>> then = values(gone);
+      Map<String, List<String>> current = values(come);
+      current.forEach((place, values) -> {
+        List<String> added = without(values, then.getOrDefault(place, List.of()));
+        if (!added.isEmpty()) {
+          stated.put(place, new TreeSet<>(added));
         }
-        if (current.getOrDefault(NULL, 0L) > then.getOrDefault(NULL, 0L)) {
-          emptied.add(column);
+      });
+      then.forEach((place, values) -> {
+        if (current.getOrDefault(place, List.of()).size() < values.size()) {
+          emptied.add(place);
         }
+      });
+      return new Difference(table, gone.size(), come.size(), stated, emptied);
+    }
+
+    /** What of a list is left when each of the others takes one equal entry away. */
+    @NotNull
+    private static <T> List<T> without(@NotNull List<T> entries, @NotNull List<T> others) {
+      Map<T, Long> known =
+          others.stream()
+              .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+      return entries.stream().filter(entry -> known.merge(entry, -1L, Long::sum) < 0).toList();
+    }
+
+    /** The stated values of some rows by column and by place within a JSON column. */
+    @NotNull
+    private static Map<String, List<String>> values(@NotNull List<Map<String, String>> rows) {
+      Map<String, List<String>> values = new TreeMap<>();
+      rows.forEach(row -> row.forEach((column, value) -> collect(column, value, values)));
+      return values;
+    }
+
+    private static void collect(
+        @NotNull String column, @NotNull String value, @NotNull Map<String, List<String>> values) {
+      if (value.startsWith("{") || value.startsWith("[")) {
+        try {
+          collect(column, MAPPER.readTree(value), values);
+        } catch (JacksonException _) {
+          for (String entry : ARRAY.matcher(value).replaceAll("").split(",")) {
+            values.computeIfAbsent(column, _ -> new ArrayList<>()).add(entry);
+          }
+        }
+      } else if (!value.isEmpty() && !NULL.equals(value)) {
+        values.computeIfAbsent(column, _ -> new ArrayList<>()).add(value);
       }
-      return new Difference(gone.size(), come.size(), changed, emptied);
     }
 
+    private static void collect(
+        @NotNull String place, @NotNull JsonNode node, @NotNull Map<String, List<String>> values) {
+      if (node.isObject()) {
+        node.properties()
+            .forEach(field -> collect(place + "." + field.getKey(), field.getValue(), values));
+      } else if (node.isArray()) {
+        node.forEach(entry -> collect(place, entry, values));
+      } else {
+        collect(place, node.asString(), values);
+      }
+    }
+
+    @Override
     @NotNull
-    private static List<Map<String, String>> without(
-        @NotNull List<Map<String, String>> rows, @NotNull List<Map<String, String>> others) {
-      Set<Map<String, String>> known = new HashSet<>(others);
-      return rows.stream().filter(row -> !known.contains(row)).toList();
-    }
-
-    @NotNull
-    private static Map<String, Long> counted(
-        @NotNull List<Map<String, String>> rows, @NotNull String column) {
-      return rows.stream()
-          .collect(Collectors.groupingBy(row -> row.get(column), Collectors.counting()));
-    }
-
-    private boolean isLoss(@NotNull Effect effect, boolean reported) {
-      return switch (effect) {
-        case KEEPS -> gone + come > 0;
-        case MAY_REPLACE -> false;
-        case MAY_BE_UNKNOWN -> gone > come || !emptied.isEmpty() && !reported;
-      };
+    public String toString() {
+      return "%s: %d rows gone, %d come, empties %s, states %s"
+          .formatted(table, gone, come, emptied, P4kFaultPlan.shorten(stated.toString()));
     }
   }
 }
