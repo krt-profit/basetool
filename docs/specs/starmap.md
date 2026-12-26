@@ -516,11 +516,14 @@ accepted this.
   selection and then goes one level up, plus and minus zoom. Buttons for one level up, zoom and reset
   stand on the map. In the overview the button for one level up stays in place and has no effect, which
   a screen reader hears.
+- The drawing shows its focus frame to the keyboard only, not after a tap or a drag.
 - `prefers-reduced-motion` replaces movements by a cut.
 
 **Acceptance**
 
 - [x] The way from the overview to a moon's outpost and back works by keyboard alone.
+- [x] Dragging the map with the mouse shows no focus frame; reaching it by keyboard shows the one of
+  the design system (`StarmapFocusFrameE2eTest`).
 
 #### REQ-MAP-028 — The 3D view loads on demand and is optional
 

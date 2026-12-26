@@ -28,7 +28,6 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -156,10 +155,12 @@ class PageFooterE2eTest {
           switch (this) {
             case LIST -> "<main>" + form() + "</main>";
             case SHORT -> "<main><h1>Liste</h1></main>";
-            case MAP -> cut("templates/starmap/starmap.html", "<main", "</main>");
+            case MAP ->
+                StaticFixtureServer.cut("templates/starmap/starmap.html", "<main", "</main>");
             case MISSION -> "<div class=\"page-wrapper mission-page\">" + form() + "</div>";
           },
-          cut("templates/kernel/fragments/footer.html", "<footer", "</footer>"));
+          StaticFixtureServer.cut(
+              "templates/kernel/fragments/footer.html", "<footer", "</footer>"));
     }
 
     private static @NotNull String form() {
@@ -177,12 +178,6 @@ class PageFooterE2eTest {
                   <div class="form-actions form-actions--sticky">
                   <button type="button" class="btn">Speichern</button></div></form>
                   """));
-    }
-
-    private static @NotNull String cut(
-        @NotNull String template, @NotNull String from, @NotNull String to) throws IOException {
-      String text = Files.readString(StaticFixtureServer.RESOURCES.resolve(template));
-      return text.substring(text.indexOf(from), text.indexOf(to) + to.length());
     }
   }
 
