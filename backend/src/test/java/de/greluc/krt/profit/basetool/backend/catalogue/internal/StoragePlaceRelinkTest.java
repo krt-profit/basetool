@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -61,6 +62,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -69,6 +72,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
+@RecordApplicationEvents
 class StoragePlaceRelinkTest {
 
   private static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a4d1");
@@ -96,6 +100,7 @@ class StoragePlaceRelinkTest {
   @Autowired private UserRepository userRepository;
   @Autowired private AuditService auditService;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private ApplicationEvents events;
 
   private P4kStarmapFixtures fixtures;
   private StarmapObject planet;
@@ -145,6 +150,13 @@ class StoragePlaceRelinkTest {
     assertThat(row.manual()).isTrue();
     assertThat(row.storagePlaceId()).isEqualTo(placeId);
     assertThat(row.storagePlaceName()).isEqualTo(DEPOT);
+  }
+
+  @Test
+  void theMove_isAnnouncedToTheTravelGeometry() {
+    relink();
+
+    assertThat(events.stream(TravelDataChangedEvent.class)).hasSize(1);
   }
 
   @Test

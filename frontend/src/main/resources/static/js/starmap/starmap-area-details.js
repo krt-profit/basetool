@@ -33,6 +33,7 @@ import { GoodOffers } from '/js/starmap/starmap-good.js';
 import { ALL_KINDS } from '/js/starmap/starmap-kinds.js';
 import { LiveRows, UPDATED } from '/js/starmap/starmap-live-rows.js';
 import { retryNote, waitNote } from '/js/starmap/starmap-load-notes.js';
+import { isMeasurable } from '/js/starmap/starmap-measurement.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { objectRow, pathOf, systemRow } from '/js/starmap/starmap-rows.js';
@@ -253,6 +254,7 @@ function areaHead(model, id, count) {
             ...(object ? pathOf(model, object) : []),
             countText('place', 'places', count),
         ],
+        from: isMeasurable(object) ? id : null,
     });
 }
 

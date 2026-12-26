@@ -229,6 +229,8 @@ public final class FrontendPageRoutes {
           "/starmap/matches/commodity",
           "/starmap/matches/item",
           "/starmap/matches/stock",
+          "/starmap/measurements/drives",
+          "/starmap/measurements/ships",
           "/starmap/objects",
           "/starmap/overview",
           "/starmap/places",

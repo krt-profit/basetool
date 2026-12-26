@@ -49,6 +49,35 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   List<UUID> findShipTypeIds();
 
   /**
+   * Reads the port trees of several ship types in one query.
+   *
+   * @param shipTypeIds the ship types
+   * @return their ports in no particular order
+   */
+  List<ShipTypeLoadoutPort> findByShipTypeIdIn(Collection<UUID> shipTypeIds);
+
+  /**
+   * Finds the ship types whose port tree has a port for an item type. A ship type without a tree
+   * counts when UEX flags it quantum capable.
+   *
+   * @param type the item type in lower case, without a subtype
+   * @return the ship types
+   */
+  @Query(
+      value =
+          """
+          SELECT s.id FROM ship_type s
+          WHERE CASE
+            WHEN EXISTS (SELECT 1 FROM ship_type_loadout_port p WHERE p.ship_type_id = s.id)
+            THEN EXISTS (
+              SELECT 1 FROM ship_type_loadout_port p, unnest(p.types) AS taken
+              WHERE p.ship_type_id = s.id AND lower(split_part(taken, '.', 1)) = :type)
+            ELSE coalesce(s.is_quantum_capable, FALSE) END
+          """,
+      nativeQuery = true)
+  List<UUID> findShipTypesTaking(@Param("type") String type);
+
+  /**
    * Deletes the whole port trees of some ship types; a bulk delete, so it runs before their new
    * trees are inserted.
    *

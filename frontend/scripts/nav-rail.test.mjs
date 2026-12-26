@@ -69,7 +69,13 @@ function fakeElement(parts = {}) {
 const button = fakeElement();
 const flyout = fakeElement();
 const avatar = fakeElement({ '.nav-rail-btn': button, '.nav-rail-flyout': flyout });
-const rail = fakeElement({ 'all:.nav-rail-item': [avatar] });
+const shield = fakeElement();
+shield.dataset = {};
+shield.setAttribute('aria-label', 'Admin-Modus');
+const rail = fakeElement({
+    'all:.nav-rail-item': [avatar],
+    '[data-testid="nav-rail-admin"]': shield,
+});
 const documentListeners = {};
 const fakeDocument = {
     getElementById: (id) => (id === 'nav-rail' ? rail : null),
@@ -84,7 +90,7 @@ const context = vm.createContext({
     window: { getComputedStyle: () => ({ display: 'block' }) },
     Node: class {},
     Element: class {},
-    HTMLElement: class {},
+    HTMLElement: Object,
     clearTimeout() {},
     setTimeout() {},
 });
@@ -104,5 +110,10 @@ assert.equal(avatar.listeners.pointerenter.length, 1, 'nor its hover handler');
 click();
 assert.equal(flyout.hidden, false, 'a click after a refresh opens the flyout');
 assert.equal(button.attributes['aria-expanded'], 'true');
+
+vm.runInContext('krtChrome.nav = { isAdminMode: () => true };', context);
+fire('krt:nav-admin-mode');
+assert.equal(shield.attributes['aria-pressed'], 'true', 'the shield is pressed in admin mode');
+assert.equal(shield.attributes['aria-label'], 'Admin-Modus', 'and keeps its name');
 
 console.log('nav-rail tests passed');

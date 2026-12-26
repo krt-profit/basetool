@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,27 +27,41 @@ import org.jetbrains.annotations.Nullable;
  * The largest ship a jump tunnel admits, in ascending order (REQ-P4K-034): the game's landing pad
  * sizes with one step below the smallest.
  */
+@RequiredArgsConstructor
 public enum JumpTunnelSize {
 
   /**
    * Below every ship size of the Basetool, so the tunnel is closed to all ships (REQ-TRADE-031).
    */
-  TINY,
+  TINY(null),
 
   /** Extra small. */
-  XS,
+  XS(LandingPadSize.XS),
 
   /** Small. */
-  S,
+  S(LandingPadSize.S),
 
   /** Medium. */
-  M,
+  M(LandingPadSize.M),
 
   /** Large. */
-  L,
+  L(LandingPadSize.L),
 
   /** Extra large. */
-  XL;
+  XL(LandingPadSize.XL);
+
+  /** The largest ship that fits, or {@code null} when none does. */
+  @Nullable private final LandingPadSize largestShip;
+
+  /**
+   * Whether a ship fits through the tunnel.
+   *
+   * @param ship the ship's size
+   * @return {@code true} when the ship is no larger than the tunnel takes
+   */
+  public boolean admits(@NotNull LandingPadSize ship) {
+    return largestShip != null && ship.compareTo(largestShip) <= 0;
+  }
 
   /**
    * Reads a size by its code.

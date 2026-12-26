@@ -24,7 +24,7 @@ and the loading and fee records.
 1. We compute durations with **our own model**: straight-line distances between P4K starmap
    positions, UEX orbit distances as a daily-synced fallback, the **two-stage quantum model** of the
    effective drive, jump overheads from spool and cooldown plus a configured allowance, and
-   obstruction routed over quantum-travel waypoints.
+   obstruction routed over quantum-travel waypoints, on the path the ships fly fastest.
 2. Where the game has no rule, a **configured constant** stands in: a crossing constant per
    jump tunnel, a stop overhead per stop kind that each member may override, a convoy surcharge,
    and per-box or per-transfer times for manual and loading-dock transfers.

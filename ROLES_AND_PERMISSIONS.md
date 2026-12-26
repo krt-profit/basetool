@@ -1293,12 +1293,13 @@ are documented exceptions (REQ-TRADE-170…175).
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
-> **In progress** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035). Built so
-> far: opening `/starmap`, reading the map objects, details, trade, shops and stock
+> **Implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035):
+> opening `/starmap`, reading the map objects, details, trade, shops and stock
 > (`/starmap/overview`, `/starmap/shown`, `/starmap/systems/{id}`, `/starmap/objects`,
 > `/starmap/places/**`, `/starmap/matches/{stock,commodity,item}`, `GET /api/v1/starmap/**`,
-> `isAuthenticated()`, the stock scoped by each source's page), searching, filtering, and
-> `/admin/starmap`. Measuring is the target.
+> `isAuthenticated()`, the stock scoped by each source's page), searching, filtering, measuring
+> (`/starmap/measurements/**`, `/api/v1/starmap/measurements/**`, `isAuthenticated()`, with the
+> caller's own ships and the offered ship types), and `/admin/starmap`.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|

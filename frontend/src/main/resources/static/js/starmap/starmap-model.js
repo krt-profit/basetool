@@ -26,6 +26,8 @@
 import { MapFilter } from '/js/starmap/starmap-filter.js';
 import { BODY_KIND, GATEWAY_KIND } from '/js/starmap/starmap-kinds.js';
 
+/** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+
 /** @typedef {[number, number, number]} MapVector */
 
 /** @typedef {'overview' | 'system' | 'planet' | 'moon'} MapLevel */
@@ -82,6 +84,7 @@ import { BODY_KIND, GATEWAY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {{ id: string, name: string, checksum: string, counts: ApiDto<'StarmapKindCountDto'>[] }[]} systems
  *     the star systems
  * @property {ApiDto<'StarmapConnectionDto'>[]} connections the jump connections
+ * @property {number} maxMeasuringPoints how many points a measurement holds at most
  */
 
 /**
@@ -199,24 +202,41 @@ export class StarmapModel {
         this.checksums = new Map();
         /** @type {ApiDto<'StarmapConnectionDto'>[]} */
         this.connections = [];
+        /** How many points a measurement holds at most. */
+        this.maxMeasuringPoints = 0;
         /** @type {Map<string, MapObject>} */
         this.objects = new Map();
         /** @type {Map<string, MapObject[]>} */
         this.children = new Map();
         /**
-         * The chosen object, which stays whatever would hide it (REQ-MAP-023).
+         * The chosen object, or one an address names while nothing can be chosen. It stays whatever would
+         * hide it (REQ-MAP-023).
          *
          * @type {string | null}
          */
         this.chosen = null;
         /** What the member filters by. */
         this.filter = new MapFilter();
+        /** The objects a layer keeps shown whatever would hide them. */
+        this.kept = /** @type {Set<string>} */ (new Set());
+        /** The objects the ways of the layers pass, which need a place even without a marker. */
+        this.passed = /** @type {Set<string>} */ (new Set());
+    }
+
+    /**
+     * Keeps what the layers need on the map.
+     *
+     * @param {Pick<LayerView, 'single' | 'paths'>} layers the data of the layers
+     */
+    bringForward({ single, paths }) {
+        this.kept = single;
+        this.passed = new Set(paths.flatMap(({ points }) => points));
     }
 
     /**
      * Takes the overview over and forgets the star systems it no longer names.
      *
-     * @param {MapOverview} overview the systems and jump connections
+     * @param {MapOverview} overview the systems, the jump connections and the limit of measuring
      */
     setOverview(overview) {
         this.systems = new Map(
@@ -232,6 +252,7 @@ export class StarmapModel {
             ]),
         );
         this.connections = overview.connections;
+        this.maxMeasuringPoints = overview.maxMeasuringPoints;
         for (const id of [...this.checksums.keys()]) {
             if (!this.systems.has(id)) this.take(id, []);
         }
@@ -349,30 +370,41 @@ export class StarmapModel {
     }
 
     /**
-     * Whether the map shows an object: its kind is on and it matches the filters, or it is the chosen
-     * one. A gateway needs no match, and a planet or moon that holds something shown stays, because
-     * the way there leads through it.
+     * Whether the map shows an object: its kind is on and it matches the filters, it is the chosen one,
+     * or a layer keeps it. A gateway needs no match, and a planet or moon that holds something shown
+     * stays, because the way there leads through it.
      *
      * @param {MapObject} object the object
      * @returns {boolean} true for a shown one
      */
     shows(object) {
-        if (object.id === this.chosen) return true;
+        if (this.stays(object.id)) return true;
         if (isPlace(object)) {
-            const stays = object.kind === GATEWAY_KIND || this.filter.matches(object);
-            return stays && this.filter.showsKind(object);
+            const fits = object.kind === GATEWAY_KIND || this.filter.matches(object);
+            return fits && this.filter.showsKind(object);
         }
         return this.filter.showsKind(object) || this.holdsShown(object.id);
     }
 
     /**
-     * Whether a place that shows, or the chosen object, lies on a body.
+     * Whether no filter hides an object.
+     *
+     * @param {string} id the object
+     * @returns {boolean} true for the chosen one and for what a layer keeps
+     */
+    stays(id) {
+        return id === this.chosen || this.kept.has(id);
+    }
+
+    /**
+     * Whether a place that shows, the chosen object or one a layer keeps lies on a body.
      *
      * @param {string} id the star, planet or moon
      * @returns {boolean} true when the way to something shown leads through it
      */
     holdsShown(id) {
-        return this.placesOn(id) > 0 || (this.chosen !== null && this.liesIn(this.chosen, id));
+        const staying = [...this.kept, ...(this.chosen === null ? [] : [this.chosen])];
+        return this.placesOn(id) > 0 || staying.some((object) => this.liesIn(object, id));
     }
 
     /**
@@ -383,13 +415,13 @@ export class StarmapModel {
      * @returns {boolean} true for a listed one
      */
     lists(object) {
-        if (object.id === this.chosen) return true;
+        if (this.stays(object.id)) return true;
         if (isPlace(object)) return this.filter.matches(object);
         return !this.filter.narrows || this.holdsShown(object.id);
     }
 
     /**
-     * Lists the places that match the filters and whose kind is off.
+     * Lists the places that match the filters and are hidden because their kind is off.
      *
      * @returns {MapObject[]} the places, none while only kinds are filtered
      */
@@ -397,7 +429,10 @@ export class StarmapModel {
         if (!this.filter.narrows) return [];
         return [...this.objects.values()].filter(
             (object) =>
-                isPlace(object) && this.filter.matches(object) && !this.filter.showsKind(object),
+                isPlace(object) &&
+                this.filter.matches(object) &&
+                !this.filter.showsKind(object) &&
+                !this.stays(object.id),
         );
     }
 

@@ -35,13 +35,15 @@ import { LayerRegistry } from '/js/starmap/starmap-layers.js';
 import { levelHeading, listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { joinRoom } from '/js/starmap/starmap-live-rooms.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
+import { Measuring } from '/js/starmap/starmap-measuring.js';
 import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
 import { MapMessage } from '/js/starmap/starmap-message.js';
-import { isPlace, StarmapModel } from '/js/starmap/starmap-model.js';
+import { isEnterable, isPlace, StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL, RETRY_GLOBE } from '/js/starmap/starmap-notes.js';
 import { overviewTab } from '/js/starmap/starmap-overview-tab.js';
 import { SidePanels } from '/js/starmap/starmap-panels.js';
 import {
+    PAGE_URL,
     readObject,
     readOffers,
     readOverview,
@@ -70,6 +72,9 @@ import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** How long the list waits for a moving map to rest, in milliseconds. */
 const LIST_DELAY = 90;
+
+/** How long a press on the list may take before it moves, in milliseconds. */
+const TAP_DELAY = 300;
 
 /** How long the number of hits waits for the next letter before it is said, in milliseconds. */
 const SAY_DELAY = 500;
@@ -147,10 +152,14 @@ function initStarmap() {
     const loader = new StarmapLoader({
         readOverview,
         readSystem,
-        onOverview: (overview) => model.setOverview(overview),
+        onOverview: (overview) => {
+            model.setOverview(overview);
+            measuring.compare();
+        },
         onSystem: (system) => {
             model.setSystem(system);
             map.stage.forget();
+            measuring.compare();
         },
         onState: render,
     });
@@ -185,7 +194,13 @@ function initStarmap() {
             ),
             backdrop: /** @type {HTMLCanvasElement} */ (pageElement('starmap-globe')),
             controls: pageElement('starmap-controls'),
-            buttons: ['starmap-controls', 'starmap-menu', 'starmap-filter'].map(pageElement),
+            buttons: [
+                'starmap-controls',
+                'starmap-menu',
+                'starmap-measure-toggle',
+                'starmap-filter',
+            ].map(pageElement),
+            chips: pageElement('starmap-chips'),
             up: pageElement('starmap-up'),
             voice: pageElement('starmap-voice'),
         },
@@ -238,7 +253,44 @@ function initStarmap() {
         detailsParts,
         model,
         [overviewTab, new TradeTab(), new ShopsTab((text) => map.say(text)), new StockTab()],
-        { onClose: () => map.deselect(), onTab: showAddress },
+        {
+            onClose: () => map.deselect(),
+            onTab: showAddress,
+            onMeasure: (id) => measuring.start(id),
+        },
+    );
+    const measuring = new Measuring(
+        {
+            page: pageElement('starmap'),
+            list: panel,
+            search: searchField,
+            toggle: pageElement('starmap-measure-toggle'),
+            section: pageElement('starmap-measure'),
+            body: pageElement('starmap-measure-body'),
+            fields: {
+                ship: /** @type {HTMLSelectElement} */ (pageElement('starmap-measure-ship')),
+                driveField: pageElement('starmap-measure-drive-field'),
+                drive: /** @type {HTMLSelectElement} */ (pageElement('starmap-measure-drive')),
+                note: pageElement('starmap-measure-ship-note'),
+                avoid: /** @type {HTMLInputElement} */ (pageElement('starmap-measure-avoid')),
+                avoidHint: pageElement('starmap-measure-avoid-hint'),
+            },
+        },
+        {
+            map,
+            model,
+            loader,
+            layers,
+            url: `${PAGE_URL}/measurements`,
+            choice: choices.measure,
+            save: () => storeChoices(storage, choices),
+            render,
+            onPoint: () => {
+                if (search.term === '') return;
+                clearSearch();
+                list.scrollTop = 0;
+            },
+        },
     );
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', () => {
@@ -306,6 +358,7 @@ function initStarmap() {
         );
         model.setOverview(overview);
         systems.forEach((system) => model.setSystem(system));
+        measuring.follows();
         map.stage.forget();
         details.follow(null);
         const has = (/** @type {string} */ id) => model.pathTo(id).length > 0;
@@ -342,16 +395,22 @@ function initStarmap() {
     }
 
     /**
-     * Opens what an address names.
+     * Opens what an address names. While measuring it is only brought into view, because a choice
+     * would extend the measurement.
      *
      * @param {string} id the object
      * @param {string | null} tab the tab, or null when it names none
      */
     function openLinked(id, tab) {
         byItself(() => {
+            const object = model.objects.get(id);
+            if (measuring.active && object && !isEnterable(object)) {
+                map.look(id);
+                return;
+            }
             if (map.place.focus !== id) map.open(id);
             else if (tab === null) map.deselect();
-            if (tab === null) return;
+            if (tab === null || measuring.active) return;
             const { focus, selected } = map.place;
             if (focus === id && selected !== id) map.open(id);
             details.open(tab);
@@ -459,12 +518,16 @@ function initStarmap() {
 
     /** Renders everything that follows the level, the selection and the loading states. */
     function render() {
-        map.render(levelHeading({ model, focus: map.place.focus }));
+        model.bringForward(layers.collect(model));
+        const { focus } = map.place;
+        filtering.render(systemOf(focus));
+        map.render(levelHeading({ model, focus }));
         const state = listState();
-        renderCrumbs(crumbs, model, state.focus);
-        filtering.render(systemOf(state.focus));
+        renderCrumbs(crumbs, model, focus);
         heading.textContent = listHeading(state);
-        grip.textContent = heading.textContent;
+        grip.textContent = measuring.active ? measuring.heading() : heading.textContent;
+        measuring.render();
+        markSearching();
         renderPlaceList(list, state);
         details.show(state.selected === state.focus ? null : state.selected);
         area.render();
@@ -511,8 +574,16 @@ function initStarmap() {
         }
         if (entered || selected !== before.selected) chosenRow.want();
         const step = describeStep(before, map.place, (id) => model.pathTo(id).at(-1)?.name ?? '');
-        const said = [entered ? levelHeading(listState()) : '', step].filter(Boolean).join('. ');
+        const said = [entered ? levelHeading(listState()) : '', step, measuring.takeNews()]
+            .filter(Boolean)
+            .join('. ');
         if (said) map.say(said);
+    }
+
+    /** Tells the sheet whether the member searches, so whether the search has the focus or a term. */
+    function markSearching() {
+        const searching = search.term !== '' || document.activeElement === searchField;
+        panel.dataset.searching = String(searching);
     }
 
     /** Forgets the search. */
@@ -524,6 +595,7 @@ function initStarmap() {
     /** Lists what the member typed, without a change of the map, and says how much was found. */
     function runSearch() {
         search = { term: searchField.value.trim(), area: map.place.focus };
+        markSearching();
         raiseSheet(panel);
         list.scrollTop = 0;
         render();
@@ -541,11 +613,13 @@ function initStarmap() {
         renderMenu(menu, {
             views: map.viewNames,
             view,
-            layers: layers.layers.map((layer) => ({
-                id: layer.id,
-                name: layer.name,
-                on: layers.isOn(layer),
-            })),
+            layers: layers.layers
+                .filter(({ fixed }) => !fixed)
+                .map((layer) => ({
+                    id: layer.id,
+                    name: layer.name,
+                    on: layers.isOn(layer),
+                })),
             stars: choices.stars,
         });
         render();
@@ -557,6 +631,9 @@ function initStarmap() {
     }
 
     searchField.addEventListener('input', runSearch);
+    searchField.addEventListener('focus', markSearching);
+    // The list moves once the tap that took the focus has reached its row.
+    searchField.addEventListener('blur', () => window.setTimeout(render, TAP_DELAY));
     crumbs.addEventListener('click', (event) => {
         const step = /** @type {Element} */ (event.target).closest('[data-map-level]');
         if (step instanceof HTMLElement) map.go(step.dataset.mapLevel || null);
@@ -598,6 +675,7 @@ function initStarmap() {
     filtering.arrive(linked);
     applyChoices();
     wantGlobe();
+    measuring.resume();
     filtering.readStock();
     joinRooms();
     loader.start();

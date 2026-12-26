@@ -21,15 +21,18 @@ package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.HURSTON;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.LORVILLE;
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.MAX_MEASURING_POINTS;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.PYRO;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.STANTON;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -49,6 +52,10 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockCount;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapStockRow;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MapTradeTerminal;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringDrivesDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringShipsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOfferDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
@@ -69,6 +76,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.slf4j.LoggerFactory;
@@ -81,6 +89,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.filter.ShallowEtagHeaderFilter;
@@ -98,6 +107,8 @@ class StarmapControllersMvcTest {
   private static final String BY_ID = "?id={id}";
   private static final String PLACES = "/starmap/places";
   private static final String BACKEND_PLACES = "/api/v1/starmap/places";
+  private static final String BACKEND_MEASUREMENTS = "/api/v1/starmap/measurements";
+  private static final String DRIVES = "/starmap/measurements/drives";
   private static final String STOCK_PLACES = "/starmap/matches/stock";
   private static final String OBJECT = "/starmap/objects" + BY_ID;
   private static final String REDIRECT = "/api/v1/starmap/redirects" + BY_ID;
@@ -154,6 +165,18 @@ class StarmapControllersMvcTest {
         .contains("/css/kernel/starmap");
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "de, Im Spiel drehen sich Planeten und Monde",
+    "en, Planets and moons turn in the game"
+  })
+  void theMeasuringPanelSaysWhyADistanceIsApproximate(String language, String help)
+      throws Exception {
+    mockMvc
+        .perform(get("/starmap").param("lang", language).with(oidcLogin()))
+        .andExpect(content().string(containsString(help)));
+  }
+
   @Test
   void aListLearnsWhichOfItsPlacesTheMapShows() throws Exception {
     mockMvc
@@ -186,7 +209,8 @@ class StarmapControllersMvcTest {
         .andExpect(jsonPath("$.systems[1].checksum").value("decade"))
         .andExpect(jsonPath("$.systems[1].counts[0].count").value(4))
         .andExpect(jsonPath("$.systems[1].objects").doesNotExist())
-        .andExpect(jsonPath("$.connections[0].firstSystemId").value(PYRO.toString()));
+        .andExpect(jsonPath("$.connections[0].firstSystemId").value(PYRO.toString()))
+        .andExpect(jsonPath("$.maxMeasuringPoints").value(MAX_MEASURING_POINTS));
   }
 
   @Test
@@ -290,6 +314,78 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get("/starmap/overview").with(oidcLogin()).accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void aMeasurementIsRelayedAndNotStored() throws Exception {
+    MeasurementRequest request = new MeasurementRequest(List.of(LORVILLE, HURSTON), null, null);
+    when(backendApiClient.post(BACKEND_MEASUREMENTS, request, MeasurementResponse.class))
+        .thenReturn(new MeasurementResponse(List.of(), 2000.0, null, false, false, null));
+
+    mockMvc
+        .perform(measuring().with(oidcLogin()).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.metres").value(2000));
+    mockMvc
+        .perform(measuring().with(oidcLogin()).with(csrf().useInvalidToken()))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void theShipsAndDrivesOfAMeasurementAreReadFresh() throws Exception {
+    when(backendApiClient.get(BACKEND_MEASUREMENTS + "/ships", MeasuringShipsDto.class))
+        .thenReturn(
+            new MeasuringShipsDto(
+                List.of(new MeasuringShipsDto.OwnShip(LORVILLE, HURSTON, null, "Gladius", null)),
+                List.of()));
+    when(backendApiClient.get(
+            BACKEND_MEASUREMENTS + "/drives?shipTypeId={shipTypeId}",
+            MeasuringDrivesDto.class,
+            HURSTON))
+        .thenReturn(
+            new MeasuringDrivesDto(
+                true,
+                List.of(new MeasuringDrivesDto.OfferedDrive(LORVILLE, "Beacon", null, 1, true))));
+
+    mockMvc
+        .perform(get("/starmap/measurements/ships").with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.own[0].typeName").value("Gladius"));
+    mockMvc
+        .perform(get(DRIVES).queryParam("shipTypeId", HURSTON.toString()).with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.drives[0].factory").value(true));
+  }
+
+  @Test
+  void aRefusedMeasurementKeepsItsReason() throws Exception {
+    when(backendApiClient.post(
+            eq(BACKEND_MEASUREMENTS),
+            ArgumentMatchers.any(MeasurementRequest.class),
+            eq(MeasurementResponse.class)))
+        .thenThrow(
+            new BackendServiceException(
+                "refused", null, 400, "BAD_REQUEST", null, List.of(), "Unknown point"));
+
+    mockMvc
+        .perform(measuring().with(oidcLogin()).with(csrf()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value("Unknown point"));
+  }
+
+  /**
+   * Builds the request the page sends to measure between two places.
+   *
+   * @return the request without a member
+   */
+  private static MockHttpServletRequestBuilder measuring() {
+    return post("/starmap/measurements")
+        .contentType(MediaType.APPLICATION_JSON)
+        .accept(MediaType.APPLICATION_JSON)
+        .content("{\"points\":[\"" + LORVILLE + "\",\"" + HURSTON + "\"]}");
   }
 
   @Test
@@ -507,9 +603,10 @@ class StarmapControllersMvcTest {
         "/starmap/places/stock",
         "/starmap/places/stock/UNIT_LAGER",
         "/starmap/matches/commodity",
-        "/starmap/matches/item"
+        "/starmap/matches/item",
+        DRIVES
       })
-  void theLogOfAReadNamesNeitherPlaceNorGood(String address) throws Exception {
+  void theLogOfAReadNamesNoPlaceGoodOrShipType(String address) throws Exception {
     MockMvc logged =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilter(requestLog)
@@ -531,6 +628,7 @@ class StarmapControllersMvcTest {
                       .queryParam("id", LORVILLE.toString())
                       .queryParam("shopId", HURSTON.toString())
                       .queryParam("side", "SELL")
+                      .queryParam("shipTypeId", HURSTON.toString())
                       .with(oidcLogin()))
               .andReturn()
               .getResponse()

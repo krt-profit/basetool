@@ -29,10 +29,12 @@ import { composeScene, shownIn } from '/js/starmap/starmap-scene.js';
 import { starfieldMarkup } from '/js/starmap/starmap-starfield.js';
 import { sceneMarkup } from '/js/starmap/starmap-svg.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
+import { exitAt } from '/js/starmap/starmap-ways.js';
 
-/** @import { MapNode, MapSize, MapView } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { GlobeDrawing } from '/js/starmap/starmap-globe.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 
@@ -48,7 +50,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  */
 
 /**
- * What of the level is on screen.
+ * What of the level is on screen, or all of it in a view whose list names the whole level.
  *
  * @typedef {object} ShownObjects
  * @property {Set<string>} seen the systems and objects on screen
@@ -74,6 +76,7 @@ const COARSE_POINTER = '(pointer: coarse)';
  *     star field and the scene
  * @property {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
  * @property {HTMLElement[]} buttons the buttons over the map area
+ * @property {HTMLElement} chips the filter chips over the map area
  */
 
 /** Draws the map. */
@@ -84,9 +87,10 @@ export class MapStage {
      * @param {() => StageState} read what to draw
      * @param {StageHandlers} handlers hears drawings and sizes
      */
-    constructor({ canvas, backdrop, buttons }, view, read, { onDrawn, onResize }) {
+    constructor({ canvas, backdrop, buttons, chips }, view, read, { onDrawn, onResize }) {
         this.canvas = canvas;
         this.buttons = buttons;
+        this.chips = chips;
         this.backdrop = backdrop;
         this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
         this.drawing = /** @type {SVGGElement} */ (canvas.querySelector('[data-map-scene]'));
@@ -120,18 +124,21 @@ export class MapStage {
     /**
      * Measures the map area.
      *
-     * @returns {MapSize} its size, its pointer and what the buttons cover
+     * @returns {MapSize} its size, its pointer and what buttons and chips cover
      */
     size() {
         const area = this.canvas.getBoundingClientRect();
+        /** @type {(part: HTMLElement) => ScreenBox} */
+        const boxOf = (part) => {
+            const { left, top, right, bottom } = part.getBoundingClientRect();
+            return [left - area.left, top - area.top, right - area.left, bottom - area.top];
+        };
         return {
             width: this.canvas.clientWidth,
             height: this.canvas.clientHeight,
             touch: window.matchMedia(COARSE_POINTER).matches,
-            covered: this.buttons.map((button) => {
-                const { left, top, right, bottom } = button.getBoundingClientRect();
-                return [left - area.left, top - area.top, right - area.left, bottom - area.top];
-            }),
+            covered: this.buttons.map(boxOf),
+            chips: [boxOf(this.chips)],
         };
     }
 
@@ -201,25 +208,60 @@ export class MapStage {
         return this.scene?.nodes ?? [];
     }
 
+    /**
+     * Finds the exit mark at a point, after a drawing that still waits.
+     *
+     * @param {ScreenPoint} at the point
+     * @returns {string | null} the level it leads to, or null for none
+     */
+    exitAt([x, y]) {
+        if (this.queued) this.draw();
+        return exitAt(this.scene?.overlay.exits ?? [], x, y)?.to ?? null;
+    }
+
+    /**
+     * Writes the scene. An exit mark that holds the focus keeps it, or hands it to the map area.
+     *
+     * @param {MapScene} scene the scene
+     */
+    write(scene) {
+        const active = document.activeElement;
+        const held =
+            active !== null && this.drawing.contains(active)
+                ? active.getAttribute('data-map-exit')
+                : null;
+        krtHtml.set(this.drawing, sceneMarkup(scene));
+        if (held === null) return;
+        const marks = /** @type {NodeListOf<SVGElement>} */ (
+            this.drawing.querySelectorAll('[data-map-exit]')
+        );
+        const same = [...marks].find((mark) => mark.dataset.mapExit === held);
+        (same ?? this.canvas).focus({ preventScroll: true });
+    }
+
     /** Draws the current level. A map area without room keeps what it showed. */
     draw() {
         this.queued = false;
         const size = this.size();
         if (!hasRoom(size)) return;
         const { model, focus, selected, cursor, layers } = this.read();
+        const frame = this.view.frame(model, focus, size);
         this.scene = composeScene(
-            this.view.frame(model, focus, size),
+            frame,
             size,
             { selected, cursor },
             { layers, model },
             this.names.before(this.view, focus),
         );
         this.names.keep(this.scene.kept);
-        krtHtml.set(this.drawing, sceneMarkup(this.scene));
+        this.write(this.scene);
         applyTones(this.drawing);
         this.painter.provide(this.scene.nodes);
         this.drawBackdrop(size);
-        const shown = { seen: shownIn(this.scene), behind: this.scene.behind };
+        const seen = this.view.whole
+            ? new Set(frame.nodes.map(({ id }) => id))
+            : shownIn(this.scene);
+        const shown = { seen, behind: this.scene.behind };
         const before = this.shown;
         this.shown = shown;
         const same =
