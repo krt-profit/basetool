@@ -130,9 +130,9 @@ if (editor && hands && draft) {
     initMoveDialog({ sections, text: pageText, draft });
     initValueReport({ sections, text: pageText, draft });
     notes = initNotes({ editor, sections, text: pageText, hands, draft });
+    initValuesBar(hands.onReplaced);
 }
 initSharing({ sections, text: pageText, pageUrl, showStored: async () => draft?.refresh() });
-initValuesBar();
 
 /** Does what {@link focusShown} does unless the member is at something else. */
 function focusOutcome() {

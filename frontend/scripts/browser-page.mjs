@@ -697,15 +697,17 @@ const CLASSES = {
 };
 
 /**
- * Tells whether an element is laid out: neither hidden nor inside a closed disclosure or dialog.
+ * Tells whether an element is laid out: hidden neither by an attribute nor by the style sheets, a
+ * closed disclosure or a closed dialog.
  *
  * @param {Element} element the element
  * @returns {boolean} true when the member sees it
  */
 function isShown(element) {
     if (!element.isConnected) return false;
+    const { conceals } = element.ownerDocument.page;
     for (let el = element; el instanceof Element; el = el.parentNode) {
-        if (el.hidden) return false;
+        if (el.hidden || conceals(el)) return false;
         if (el.classList.contains('krt-modal-overlay') && !el.classList.contains('is-open')) {
             return false;
         }
@@ -763,6 +765,7 @@ class Document extends Node {
     }
 
     getElementById(id) {
+        if (id === '') return null;
         for (const el of this.below()) if (el.id === id) return el;
         return null;
     }
@@ -797,9 +800,19 @@ export class BrowserPage {
      * @param {boolean} [options.reportsRemoval] whether a focused field reports its change when it
      *     leaves the document, as Chromium does and Firefox does not
      * @param {Record<string, unknown>} [options.globals] what else its scripts find on the window
+     * @param {(element: Element) => boolean} [options.conceals] whether its style sheets hide an
+     *     element
      */
-    constructor({ url, markup, fetch, reportsRemoval = true, globals = {} }) {
+    constructor({
+        url,
+        markup,
+        fetch,
+        reportsRemoval = true,
+        globals = {},
+        conceals = () => false,
+    }) {
         this.clock = new Clock();
+        this.conceals = conceals;
         this.reportsRemoval = reportsRemoval;
         this.location = new URL(url);
         this.document = new Document(this);

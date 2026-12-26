@@ -206,10 +206,11 @@ export class LoadoutServer {
             <ul>${rows}</ul><ul>${orphans}</ul>
             <select id="loadout-paint-select">${paints}</select>
             <div id="loadout-conflict"></div>
-            <aside><button type="button" data-trigger="loadout-value-report-open">Wert</button>
+            <aside><button type="button" data-trigger="loadout-values-toggle" aria-expanded="false">Werte</button>
+                <div id="loadout-values-all"><button type="button" data-trigger="loadout-value-report-open">Wert</button>
                 <select id="loadout-basis">${bases.join('')}</select>
                 <details data-preserve-open id="loadout-part-values-gun"><summary>Werte</summary></details>
-                <template id="loadout-reportable-values"><option value="DPS">DPS</option></template>
+                <template id="loadout-reportable-values"><option value="DPS">DPS</option></template></div>
             </aside>
             <form id="loadout-draft" class="no-track" data-state="${escape(JSON.stringify(draft))}" data-changes="${count}" data-loadout-id="${loadout.id}"${count === 0 ? ' hidden' : ''}>
                 <button type="button" data-trigger="loadout-draft-drop">Verwerfen</button>
@@ -471,6 +472,7 @@ const script = () =>
  * @param {string} [options.loadout] the loadout on view
  * @param {string[]} [options.slots] the slots of the ship
  * @param {boolean} [options.reportsRemoval] see {@link BrowserPage}
+ * @param {boolean} [options.isPhone] whether the window is so narrow that the values open from a bar
  * @param {(server: LoadoutServer) => void} [options.stored] changes what is stored at first
  */
 export function openLoadoutPage({
@@ -478,6 +480,7 @@ export function openLoadoutPage({
     net = () => ({ delay: 20 }),
     loadout = 'l1',
     reportsRemoval = true,
+    isPhone = false,
     stored = () => {},
 } = {}) {
     const server = new LoadoutServer(slots);
@@ -489,6 +492,10 @@ export function openLoadoutPage({
     const page = new BrowserPage({
         url: `${ORIGIN}${PAGE}?loadout=${loadout}`,
         reportsRemoval,
+        conceals: (element) =>
+            isPhone &&
+            element.id === 'loadout-values-all' &&
+            !element.parentNode.classList.contains('is-open'),
         markup: `<meta name="krt-live-sync-sections" content="loadouts">
             <main><div class="page-title"><h1>Schiff</h1></div>${AROUND}
             <div id="loadout-editor" data-live-sync-topic="topic" data-page-url="${PAGE}" ${TEXTS}>${server.editor(loadout)}</div></main>`,

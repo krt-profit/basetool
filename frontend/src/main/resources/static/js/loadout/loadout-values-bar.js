@@ -24,8 +24,15 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 
-/** Wires the bar of the page's one values panel. */
-export function initValuesBar() {
+/**
+ * Wires the bar of the page's one values panel.
+ *
+ * @param {(apply: () => void) => void} [onReplaced] takes what puts the panel back after a rendering,
+ *     for a page that gives the focus back after that; every swap of the page when left out
+ */
+export function initValuesBar(
+    onReplaced = (apply) => document.addEventListener('krt:swapped', apply),
+) {
     let open = false;
 
     /** Shows the panel as the reader left it. */
@@ -39,5 +46,5 @@ export function initValuesBar() {
         open = !open;
         apply();
     });
-    document.addEventListener('krt:swapped', apply);
+    onReplaced(apply);
 }
