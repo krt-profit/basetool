@@ -280,6 +280,13 @@ test('no script shows or hides a dialog past krtModal', () => {
     assert.deepEqual(found, []);
 });
 
+test('only krtModal puts a dialog into the top layer', () => {
+    const callers = filesOf('static/js', '**/*.js')
+        .filter(([, text]) => /\.showModal\b/.test(text))
+        .map(([file]) => file.replaceAll('\\', '/'));
+    assert.deepEqual(callers, ['kernel/krt-modal.js']);
+});
+
 test('no script gives the focus to a button that confirms', () => {
     const pattern =
         /\bfocus:[^}\n]*(submit|confirm|primary)|(submit|confirm|primary)(\w*|[^)\n]*\))\??\.focus\(/gi;
