@@ -2544,8 +2544,9 @@ Art. 17 GDPR, to make the erasure stick (ADR-0416).
 - **No re-creation from a token or the roster.** `UserReconciliationService.syncUser(Jwt)` refuses a
   token whose subject has no row and is registered (`ErasedAccountException`, a `DisabledException`,
   so the request is unauthenticated), and `syncUser(KeycloakUserDto)` skips such a Keycloak user.
-  `AccountErasedEvent` drops the account's cached authorities after the commit, so a still-valid
-  access token (300 s) cannot ride on them.
+  `AccountErasedEvent` drops the account's cached authorities after the commit, and an assembly that
+  overlapped the deletion does not cache its result, so a still-valid access token (300 s) cannot
+  ride on them.
 - **The deletion stays in force.** `ErasureRegisterTask` (privacy module, `erasure_register`, at
   startup and then every `interval`, default `PT24H`) deletes the account row of every registered id
   again (`ErasureReapplication`, through `UserDeletionService` as the original deletion did) and then

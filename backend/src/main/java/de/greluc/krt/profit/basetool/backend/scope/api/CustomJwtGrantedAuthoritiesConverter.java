@@ -151,8 +151,9 @@ public class CustomJwtGrantedAuthoritiesConverter
   private final Cache<String, Collection<GrantedAuthority>> authoritiesCache;
 
   /**
-   * Counts the committed role changes; an assembly that saw it move does not keep its result in
-   * {@link #authoritiesCache}, since it may have read the roles before the change.
+   * Counts the committed role changes, deletions and departures; an assembly that saw it move does
+   * not keep its result in {@link #authoritiesCache}, since it may have read the member before the
+   * change.
    */
   private final AtomicLong roleChanges = new AtomicLong();
 
@@ -301,6 +302,7 @@ public class CustomJwtGrantedAuthoritiesConverter
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void onAccountErased(@NonNull AccountErasedEvent event) {
+    roleChanges.incrementAndGet();
     evict(event.userId());
   }
 
