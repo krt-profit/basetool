@@ -20,6 +20,7 @@
 /** Draws the list of places, the page of a place and the member's own reports (REQ-TRADE-129). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { mapRoom } from '/js/kernel/krt-map-symbols.js';
 import {
     aggregateText,
     distribution,
@@ -71,9 +72,9 @@ export function placeRows(places, ratings) {
         (place) =>
             krtHtml`<tr data-place="${place.key}" data-testid="rated-place"><td><a class="row-link" href="${placeAddress(
                 place.terminals[0],
-            )}"><span class="cell-title">${place.name}</span> <span class="cell-sub">${whereabouts(place)}</span></a></td><td data-label="${routeText(
-                'rating.danger',
-            )}">${
+            )}"><span class="cell-title">${place.name}</span> <span class="cell-sub">${whereabouts(place)}</span></a>${
+                place.placeId ? mapRoom(place.name, place.placeId) : ''
+            }</td><td data-label="${routeText('rating.danger')}">${
                 place.placeId
                     ? shownValue(ratings, dangerOf(place.placeId))
                     : krtHtml`<span class="text-muted">${routeText('rating.unplaced')}</span>`
@@ -288,7 +289,9 @@ export function placeCards(place, view) {
 export function placeFacts(place) {
     const known = (/** @type {boolean | null} */ fact) =>
         routeText(fact === null ? 'fact.unknown' : fact ? 'fact.yes' : 'fact.no');
-    return krtHtml`<span>${whereabouts(place)}</span><span>${routeText('armistice')}: ${known(
+    return krtHtml`<span>${whereabouts(place)}${
+        place.placeId ? mapRoom(place.name, place.placeId) : ''
+    }</span><span>${routeText('armistice')}: ${known(
         place.armistice,
     )}</span><span>${routeText('monitored')}: ${known(place.monitored)}</span>`;
 }

@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { mapName } from '/js/kernel/krt-map-symbols.js';
 import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
 import { crossings, detourText, legTime } from '/js/traderoute/route-leg-text.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
@@ -337,7 +338,7 @@ function stopTile(stop, index, source) {
     const { route, job, choices } = source;
     const last = index === (route.stops ?? []).length - 1;
     const back = last && route.roundTrip === true;
-    const { terminalId, terminalName, locationKind, bodyName, starSystemName } = stop;
+    const { terminalId, terminalName = '', locationKind, bodyName, starSystemName } = stop;
     const { violations = [], trades = [] } = stop;
     const terminal = choices.terminal(terminalId);
     /** @type {Partial<ApiDto<'RouteRequest'>>} */
@@ -374,7 +375,7 @@ function stopTile(stop, index, source) {
         <div><h4 class="trade-stop__name"><span class="visually-hidden">${routeText(
             'stop.number',
             index + 1,
-        )} </span>${terminalName}</h4><p class="text-muted">${place}${
+        )} </span>${mapName(terminalName, stop.placeId)}</h4><p class="text-muted">${place}${
             back ? ` · ${routeText('stop.back')}` : ''
         }</p></div></div>
         <div class="route-marks">${forced ? marker('forced') : ''}${

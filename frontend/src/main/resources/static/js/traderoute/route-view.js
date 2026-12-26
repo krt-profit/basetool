@@ -33,6 +33,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { time } from '/js/traderoute/route-format.js';
 import { isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
 import { RouteMaps } from '/js/traderoute/route-maps.js';
+import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { routeCard, routeTabs, tabName } from '/js/traderoute/route-result.js';
 import {
@@ -526,6 +527,7 @@ export class RouteView {
             '#route-card',
         );
         this.maps?.show(route);
+        showPlaceSymbols(result);
         this.ratings.follow(route.stops ?? []);
         this.ports.follow();
         this.ports.onDrawn?.();

@@ -736,8 +736,9 @@ accepted this.
   Sternenkarte zeigen", with a touch area of 44 px on a phone. The name itself is no link.
 - **From:** Mein Lager, Einheitslager, Hangar, Inventar, the refinery list and detail, stock and
   refinery orders on job orders and missions, purchasing deliveries, the terminals of the material
-  page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection
-  fields, a mission's meeting point and other admin pages.
+  page, the stops of a route and the stop ratings (REQ-TRADE-188), the dashboard cards, and the admin
+  pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection fields, a mission's meeting point and
+  other admin pages.
 - A jump from stock opens *Bestand*, one from a terminal *Handel*, any other *Überblick*. A name
   without a map object has no symbol. After a redraw no symbol leads to the place that stood there
   before; while the map does not answer, a name a script renders stands without one.

@@ -531,6 +531,7 @@
       "traderoute/route-markers.js",
       "traderoute/route-marks.js",
       "traderoute/route-picks.js",
+      "traderoute/route-place-symbols.js",
       "traderoute/route-planner.js",
       "traderoute/route-ratings.js",
       "traderoute/route-reads.js",

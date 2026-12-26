@@ -430,3 +430,34 @@ test('a browser that keeps nothing says so instead of opening the starmap', asyn
     assert.ok(!page.did.addresses.includes('/starmap'));
     assert.match(page.did.errors.at(-1), /map\.unkept/);
 });
+
+test('a stop the starmap shows carries its symbol, which a redraw keeps', async () => {
+    const body = found('old', {
+        result: {
+            routes: [
+                route([
+                    stop('a', [], { placeId: 'here' }),
+                    stop('b', [], { placeId: 'hidden' }),
+                    stop('c', []),
+                ]),
+            ],
+        },
+    });
+    const reads = 'GET /starmap/shown?id=here&id=hidden';
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body }),
+            [reads]: () => ({ body: ['here'] }),
+        },
+    });
+    const symbols = () =>
+        page.document
+            .querySelectorAll('#route-result [data-testid="place-map"]')
+            .map((symbol) => symbol.getAttribute('href'));
+
+    assert.deepEqual(symbols(), ['/starmap?object=here&tab=trade']);
+    await page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    assert.deepEqual(symbols(), ['/starmap?object=here&tab=trade']);
+});

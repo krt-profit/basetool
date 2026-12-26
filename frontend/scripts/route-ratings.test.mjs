@@ -124,6 +124,13 @@ test('two terminals of one place are one row, an unlinked terminal is a place of
     assert.match(text, /3,5/);
     assert.match(text, /rating\.unplaced/);
     assert.ok(addresses(text).includes('/trade-routes/ratings/places/c'));
+    assert.deepEqual(
+        [...text.matchAll(/data-map-object="([^"]*)" data-map-name="([^"]*)"/g)].map(
+            ([, ...parts]) => parts,
+        ),
+        [['place-a', 'Place a']],
+        'only a place on the map has room for its symbol',
+    );
 });
 
 test('a place without a counting report sorts last in both directions', () => {

@@ -28,6 +28,7 @@ import { bugsOf, dangerOf, objectKey, placesOf } from '/js/traderoute/rating-obj
 import { commoditySide, placeCards, placeFacts } from '/js/traderoute/rating-pages.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
+import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import { RATINGS, readPlaceChoices, readRatings } from '/js/traderoute/route-reads.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -125,6 +126,7 @@ const render = heldDraw(placePart('cards'), () => {
     const { place, choices, ratings } = shown;
     placePart('title').textContent = place.name;
     patchHtml(placePart('facts'), placeFacts(place));
+    showPlaceSymbols(placePart('facts'));
     const cards = placePart('cards');
     const buttons = reported ? [reportButton(reported)] : focusedButtons(cards);
     reported = null;

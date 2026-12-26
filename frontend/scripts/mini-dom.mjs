@@ -138,6 +138,10 @@ class MiniElement {
         this.attributes.delete(name);
     }
 
+    hasChildNodes() {
+        return this.childNodes.length > 0;
+    }
+
     hasAttribute(name) {
         return this.attributes.has(name);
     }

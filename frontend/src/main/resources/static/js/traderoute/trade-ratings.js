@@ -29,6 +29,7 @@ import { placesOf, shownPlaces, sortValue } from '/js/traderoute/rating-objects.
 import { placeRows, reportRows } from '/js/traderoute/rating-pages.js';
 import { decimal, HOURS_PER_DAY } from '/js/traderoute/route-format.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
+import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import {
     RATINGS,
     readOwnReports,
@@ -100,6 +101,7 @@ function renderPlaces() {
     const focused = held && rows.contains(held) ? held.getAttribute('data-place') : null;
     krtHtml.set(rows, placeRows(/** @type {RatedPlace[]} */ (places), data.ratings));
     sorter?.apply();
+    showPlaceSymbols(rows);
     if (focused !== null) {
         const row = [...rows.rows].find(({ dataset }) => dataset.place === focused);
         row?.querySelector('a')?.focus();
