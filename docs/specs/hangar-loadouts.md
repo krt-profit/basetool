@@ -653,9 +653,10 @@ second request is `GET /api/v1/loadouts/marks`.
 - [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
 The read is `loadout.api.ShipOutfitReader`. The flight values come from `travel.api.ShipDrives`, which the
-starmap and the trade routes ask as well, so an active loadout has one drive for all three. The open
-box is closed by the slice in which the measuring tool takes a ship of the member's hangar
-(REQ-MAP-004); until then it takes a ship type only.
+starmap and the trade routes ask as well, so an active loadout has one drive for all three. The
+measuring tool takes a ship of the member's own hangar with the drive of its active loadout
+(REQ-MAP-004). The box stays open because it also needs the trade route, which comes with the
+trade-route epic (#4175).
 
 **Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`
 
