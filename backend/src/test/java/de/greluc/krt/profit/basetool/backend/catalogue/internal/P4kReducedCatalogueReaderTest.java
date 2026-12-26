@@ -503,14 +503,14 @@ class P4kReducedCatalogueReaderTest {
 
   @ParameterizedTest
   @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "SHIP_PLEDGE")
-  void ofSeveralRecordsOfOneGuid_theFirstCounts_andTheHeadNamesTheKind(P4kKind kind) {
+  void ofSeveralRecordsOfOneGuid_theFirstCounts_andTheHeadCountsTheOthers(P4kKind kind) {
     ObjectNode root = P4kTestCatalogues.tree();
     int listed = read(root).records(kind).size();
-    P4kRepeatedRecords.repeat(root, kind);
+    int repeats = P4kRepeatedRecords.repeat(root, kind);
 
     P4kCatalogue catalogue = read(root);
 
-    assertThat(catalogue.head().repeatedKinds()).containsExactly(kind);
+    assertThat(catalogue.head().repeatedRecords()).isEqualTo(Map.of(kind, repeats));
     assertThat(catalogue.records(kind))
         .hasSize(listed)
         .isNotEmpty()

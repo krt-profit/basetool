@@ -75,11 +75,14 @@ public class P4kSourcelessMaterials {
         entityManager
             .createQuery(CANDIDATES, Material.class)
             .setParameter("uexOnly", MaterialSourceSystem.UEX_ONLY)
-            .getResultList();
+            .getResultList()
+            .stream()
+            .filter(row -> !context.isMergedAway(P4kKind.COMMODITY, row.getId()))
+            .toList();
     Set<UUID> sourceless = new HashSet<>();
     for (Material row : rows) {
       UUID id = row.getId();
-      if (id != null && isSourceless(row) && !known.contains(id)) {
+      if (id != null && isSourceless(row, context.getRows()) && !known.contains(id)) {
         sourceless.add(id);
       }
     }
@@ -100,13 +103,15 @@ public class P4kSourcelessMaterials {
    * Whether a material is a live UEX commodity no game source knows and no price lists.
    *
    * @param row the material
+   * @param rows what the material holds within the run
    * @return {@code true} when it qualifies before its references are asked
    */
-  private static boolean isSourceless(@NotNull Material row) {
+  private static boolean isSourceless(@NotNull Material row, @NotNull P4kRunRows rows) {
     return row.getSourceSystems() == MaterialSourceSystem.UEX_ONLY
-        && row.isWithoutGameSource()
+        && !rows.hasGameSource(row)
         && !row.isPriced()
-        && !row.isP4kRetired();
+        && !row.isP4kRetired()
+        && !rows.isLeaving(row);
   }
 
   /**

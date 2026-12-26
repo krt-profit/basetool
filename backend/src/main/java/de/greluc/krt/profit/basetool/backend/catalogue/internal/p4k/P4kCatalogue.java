@@ -19,9 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -283,27 +284,28 @@ public record P4kCatalogue(
   }
 
   /**
-   * Returns a copy that lists each GUID of a kind once, with its first record, and whose head names
-   * the kinds that repeated one (REQ-P4K-082). A record without a readable GUID stays.
+   * Returns a copy that lists each GUID of a kind once, with its first record, and whose head
+   * counts the others (REQ-P4K-082). A record without a readable GUID stays.
    *
    * @return the copy, or this catalogue when it repeats no GUID
    */
   @NotNull
   public P4kCatalogue firstRecords() {
-    Set<P4kKind> repeated = EnumSet.noneOf(P4kKind.class);
+    Map<P4kKind, Integer> repeated = new EnumMap<>(P4kKind.class);
     P4kCatalogue first = this;
     for (P4kKind kind : P4kKind.values()) {
-      if (kind != P4kKind.SHIP_PLEDGE && repeatsGuid(records(kind))) {
-        repeated.add(kind);
+      int repeats = kind == P4kKind.SHIP_PLEDGE ? 0 : repeats(records(kind));
+      if (repeats > 0) {
+        repeated.put(kind, repeats);
         first =
-            first.replaced(head.withRepeatedKinds(repeated), kind, P4kCatalogue::firstOfEachGuid);
+            first.replaced(head.withRepeatedRecords(repeated), kind, P4kCatalogue::firstOfEachGuid);
       }
     }
     return first;
   }
 
-  private static boolean repeatsGuid(@NotNull List<? extends P4kRecord> records) {
-    return firstOfEachGuid(records).count() < records.size();
+  private static int repeats(@NotNull List<? extends P4kRecord> records) {
+    return records.size() - Math.toIntExact(firstOfEachGuid(records).count());
   }
 
   @NotNull

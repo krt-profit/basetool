@@ -86,7 +86,7 @@ record P4kSweepVerdict(
     if (records.stream().anyMatch(record -> record.parsedGuid() == null)) {
       return P4kSweepOutcome.SKIPPED_PARTIAL;
     }
-    return head.repeatedKinds().contains(kind) ? P4kSweepOutcome.SKIPPED_DUPLICATE_GUID : null;
+    return head.repeatedRecords().containsKey(kind) ? P4kSweepOutcome.SKIPPED_DUPLICATE_GUID : null;
   }
 
   /**

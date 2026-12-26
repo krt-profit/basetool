@@ -82,7 +82,9 @@ public class P4kResourceGroupReconciler {
       @NotNull P4kResourceTypes types,
       @NotNull P4kImportContext context) {
     Set<UUID> referenced =
-        referenced(catalogue, P4kMaterialTypeGroups.needed(materialRepository.findAll(), types));
+        referenced(
+            catalogue,
+            P4kMaterialTypeGroups.needed(materialRepository.findAll(), types, context.getRows()));
     Function<MaterialCategory, UUID> p4kUuid = context.p4kUuids(P4kKind.RESOURCE_GROUP);
     P4kRowIndex<MaterialCategory> stored =
         new P4kRowIndex<>(

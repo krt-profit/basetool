@@ -47,15 +47,19 @@ final class P4kMaterialTypeGroups {
    *
    * @param materials the stored materials
    * @param types the catalogue's resource types
+   * @param rows what the rows hold within the run
    * @return the GUIDs of the groups their types name
    */
   @NotNull
   @Unmodifiable
   static Set<UUID> needed(
-      @NotNull Collection<Material> materials, @NotNull P4kResourceTypes types) {
+      @NotNull Collection<Material> materials,
+      @NotNull P4kResourceTypes types,
+      @NotNull P4kRunRows rows) {
     Set<UUID> needed = new HashSet<>();
     for (Material material : materials) {
-      P4kResourceTypes.Type type = needsGroup(material) ? groupingType(material, types) : null;
+      P4kResourceTypes.Type type =
+          needsGroup(material, rows) ? groupingType(material, types, rows) : null;
       UUID group = type == null ? null : type.groupGuid();
       if (group != null) {
         needed.add(group);
@@ -79,9 +83,11 @@ final class P4kMaterialTypeGroups {
       @NotNull Collection<Material> materials,
       @NotNull P4kResourceTypes types,
       @NotNull P4kImportContext context) {
+    P4kRunRows rows = context.getRows();
     Set<UUID> grouped = new HashSet<>();
     for (Material material : materials) {
-      P4kResourceTypes.Type type = needsGroup(material) ? groupingType(material, types) : null;
+      P4kResourceTypes.Type type =
+          needsGroup(material, rows) ? groupingType(material, types, rows) : null;
       UUID guid = type == null ? null : type.groupGuid();
       MaterialCategory group = guid == null ? null : context.resourceGroup(guid.toString());
       if (type == null || group == null || material.getId() == null) {
@@ -94,8 +100,8 @@ final class P4kMaterialTypeGroups {
               P4kKind.COMMODITY,
               P4kMaterialRecord.of(material, context),
               P4kReportColumns.RESOURCE_GROUP,
-              current == null ? null : current.getName(),
-              group.getName());
+              current == null ? null : rows.name(current),
+              rows.name(group));
       if (context.isApply()) {
         material.setCategory(group);
         material.setP4kValueOrigins(
@@ -117,11 +123,11 @@ final class P4kMaterialTypeGroups {
    * none or an admin category.
    *
    * @param material the material
+   * @param rows what the rows hold within the run
    * @return {@code true} when the type's group is written
    */
-  private static boolean needsGroup(@NotNull Material material) {
-    MaterialCategory category = material.getCategory();
-    return !material.isP4kRetired() && (category == null || category.getP4kUuid() == null);
+  private static boolean needsGroup(@NotNull Material material, @NotNull P4kRunRows rows) {
+    return !material.isP4kRetired() && !rows.isLeaving(material) && !rows.isGrouped(material);
   }
 
   /**
@@ -129,13 +135,14 @@ final class P4kMaterialTypeGroups {
    *
    * @param material the material
    * @param types the resource types
+   * @param rows what the material holds within the run
    * @return the type, or {@code null} when the material stands for no type or its type only for a
    *     placeholder group; its {@code groupGuid} is {@code null} when no single group lists it
    */
   @Nullable
   private static P4kResourceTypes.Type groupingType(
-      @NotNull Material material, @NotNull P4kResourceTypes types) {
-    P4kResourceTypes.Type type = types.typeOf(material);
+      @NotNull Material material, @NotNull P4kResourceTypes types, @NotNull P4kRunRows rows) {
+    P4kResourceTypes.Type type = types.typeOf(material, rows);
     return type == null || type.placeholder() ? null : type;
   }
 
@@ -146,15 +153,19 @@ final class P4kMaterialTypeGroups {
    * @param material the material
    * @param listed the GUIDs of the catalogue's commodity records
    * @param types the resource types
+   * @param rows what the material holds within the run
    * @return {@code false} for a material the game files lack
    */
   static boolean isKnown(
-      @NotNull Material material, @NotNull Set<UUID> listed, @NotNull P4kResourceTypes types) {
-    UUID guid = material.getP4kUuid();
+      @NotNull Material material,
+      @NotNull Set<UUID> listed,
+      @NotNull P4kResourceTypes types,
+      @NotNull P4kRunRows rows) {
+    UUID guid = rows.p4kUuid(material);
     if (guid != null && listed.contains(guid)) {
       return true;
     }
-    P4kResourceTypes.Type type = types.typeOf(material);
+    P4kResourceTypes.Type type = types.typeOf(material, rows);
     return type != null && !type.placeholder();
   }
 }

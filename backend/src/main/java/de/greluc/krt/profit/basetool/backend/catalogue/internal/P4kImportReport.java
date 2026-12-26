@@ -57,6 +57,12 @@ public final class P4kImportReport {
   /** The {@code field_name} of the row of a port type on neither list of REQ-LOADOUT-029. */
   static final String PORT_TYPE_FIELD = "types";
 
+  /** The {@code new_value} of the row of the records a kind repeats. */
+  private static final String REPEATED = "repeated";
+
+  /** The {@code field_name} of the row of the records a kind repeats. */
+  private static final String GUID_FIELD = "guid";
+
   /** The {@code new_value} of the row of a value the catalogue cannot read. */
   private static final String UNREADABLE = "unreadable";
 
@@ -524,14 +530,35 @@ public final class P4kImportReport {
    * @param key the dataset, its key field and the number of rows
    */
   public void unreadableKey(@NotNull P4kUnreadKey key) {
-    tally(key.kind()).unknownValues++;
+    countedRows(key.kind(), key.dataset(), key.field(), key.rows(), UNREADABLE);
+  }
+
+  /**
+   * Records the records of a kind that repeat the GUID of an earlier one, which the run leaves out
+   * (REQ-P4K-082); {@code class_name} holds the kind's catalogue field and {@code old_value} their
+   * number.
+   *
+   * @param kind the kind
+   * @param records the number of records left out
+   */
+  public void repeatedRecords(@NotNull P4kKind kind, int records) {
+    countedRows(kind, kind.getCatalogueField(), GUID_FIELD, records, REPEATED);
+  }
+
+  private void countedRows(
+      @NotNull P4kKind kind,
+      @NotNull String dataset,
+      @NotNull String field,
+      int rows,
+      @NotNull String finding) {
+    tally(kind).unknownValues++;
     P4kImportChange change = new P4kImportChange();
-    change.setKind(key.kind());
+    change.setKind(kind);
     change.setChangeType(P4kChangeType.UNKNOWN_VALUE);
-    change.setClassName(key.dataset());
-    change.setFieldName(key.field());
-    change.setOldValue(String.valueOf(key.rows()));
-    change.setNewValue(UNREADABLE);
+    change.setClassName(dataset);
+    change.setFieldName(field);
+    change.setOldValue(String.valueOf(rows));
+    change.setNewValue(finding);
     add(change);
   }
 

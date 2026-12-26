@@ -50,8 +50,9 @@ final class P4kRepeatedRecords {
    *
    * @param root the catalogue tree
    * @param kind the kind, not {@link P4kKind#SHIP_PLEDGE}, whose entries carry no GUID
+   * @return the number of second records
    */
-  static void repeat(@NotNull ObjectNode root, @NotNull P4kKind kind) {
+  static int repeat(@NotNull ObjectNode root, @NotNull P4kKind kind) {
     ArrayNode rows = P4kReducedRecords.rows(root, dataset(kind));
     List<JsonNode> first = rows.valueStream().toList();
     for (JsonNode row : first) {
@@ -61,6 +62,7 @@ final class P4kRepeatedRecords {
       rows.add(second);
       append((ObjectNode) row, classField(kind), FIRST);
     }
+    return first.size();
   }
 
   private static void append(

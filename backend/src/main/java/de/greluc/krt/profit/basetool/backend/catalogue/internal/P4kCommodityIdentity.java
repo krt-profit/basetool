@@ -66,11 +66,14 @@ record P4kCommodityIdentity(
    *
    * @param record the record
    * @param stored finds the stored material of a GUID
+   * @param rows what the stored rows hold within the run
    * @return its identity
    */
   @NotNull
   static P4kCommodityIdentity of(
-      @NotNull P4kCommodityDto record, @NotNull Function<UUID, @Nullable Material> stored) {
+      @NotNull P4kCommodityDto record,
+      @NotNull Function<UUID, @Nullable Material> stored,
+      @NotNull P4kRunRows rows) {
     boolean subtypeTold = !record.subtypeGuid().keepsStored();
     boolean nameTold = record.name() != null && !P4kLocalisedText.isUnreadable(record.name());
     boolean groupTold = !record.typeGuid().keepsStored();
@@ -79,8 +82,8 @@ record P4kCommodityIdentity(
         guid == null || (subtypeTold && nameTold && groupTold) ? null : stored.apply(guid);
     MaterialCategory category = row == null ? null : row.getCategory();
     UUID storedSubtype = row == null ? null : row.getP4kSubtypeUuid();
-    String storedName = row == null ? null : row.getName();
-    UUID storedGroup = category == null ? null : category.getP4kUuid();
+    String storedName = row == null ? null : rows.name(row);
+    UUID storedGroup = category == null ? null : rows.p4kUuid(category);
     return new P4kCommodityIdentity(
         subtypeTold ? P4kGuids.parse(record.subtypeGuid().value()) : storedSubtype,
         subtypeTold || storedSubtype != null,

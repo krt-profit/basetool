@@ -50,8 +50,8 @@ import org.springframework.stereotype.Component;
  * every terminal around it is linked to a shop. A shop an admin linked or unlinked by hand is left
  * alone. A run closes the cases of the shops it lists that it no longer finds; a shop a partial
  * catalogue leaves out, and an unlinked one whose item list or place cannot be read, keeps its case
- * (REQ-P4K-006). The links are read as stored, so a preview links against the starmap links of the
- * last APPLY.
+ * (REQ-P4K-006). The shops, the starmap and the terminals' links are read as the run leaves them,
+ * so a preview links like its APPLY.
  */
 @Component
 @RequiredArgsConstructor
@@ -70,18 +70,62 @@ public class P4kShopLinker {
   private final P4kRunResolvedCases runResolvedCases;
 
   /**
+   * The starmap the shops are linked over.
+   *
+   * @param tree the starmap tree after the run
+   * @param terminalsByPlace the UEX terminals by the GUID of the object at their place
+   */
+  record Starmap(
+      @NotNull P4kStarmapTree tree,
+      @NotNull @Unmodifiable Map<UUID, List<StarmapPlaceRow>> terminalsByPlace) {
+
+    @NotNull
+    private Map<UUID, UUID> guidsById() {
+      Map<UUID, UUID> guids = new HashMap<>();
+      for (StarmapObject object : tree.all()) {
+        if (object.getId() != null) {
+          guids.put(object.getId(), object.getP4kUuid());
+        }
+      }
+      return guids;
+    }
+  }
+
+  /**
+   * Reads the stored starmap, for a run whose catalogue lists no starmap object.
+   *
+   * @return the starmap
+   */
+  @NotNull
+  Starmap storedStarmap() {
+    Starmap stored = new Starmap(P4kStarmapTree.stored(objectRepository.findAll()), Map.of());
+    Map<UUID, UUID> guidsById = stored.guidsById();
+    Map<UUID, List<StarmapPlaceRow>> terminals = new HashMap<>();
+    terminalsByPlace()
+        .forEach((id, rows) -> {
+          UUID guid = guidsById.get(id);
+          if (guid != null) {
+            terminals.put(guid, rows);
+          }
+        });
+    return new Starmap(stored.tree(), Map.copyOf(terminals));
+  }
+
+  /**
    * Links every shop of the run an admin did not link by hand.
    *
    * @param shops the shops of the run with their records
+   * @param starmap the starmap after the run
    * @param starmapRecords the run's starmap records, which name the entities placing each object
    * @param context the run
    */
-  public void link(
+  void link(
       @NotNull List<P4kShopReconciler.Reconciled> shops,
+      @NotNull Starmap starmap,
       @NotNull List<P4kStarmapObjectDto> starmapRecords,
       @NotNull P4kImportContext context) {
-    Map<UUID, List<StarmapPlaceRow>> terminalsByPlace = terminalsByPlace();
-    ShopPlaces places = new ShopPlaces(objectRepository.findAll(), starmapRecords);
+    Map<UUID, UUID> guidsById = starmap.guidsById();
+    ShopPlaces places = new ShopPlaces(starmap.tree(), starmapRecords);
     Set<UUID> evaluated = new HashSet<>();
     Set<UUID> taken = new HashSet<>();
     List<Match> matches = new ArrayList<>();
@@ -94,7 +138,12 @@ public class P4kShopLinker {
         }
         continue;
       }
-      Match match = match(shop, terminalsByPlace, places);
+      UUID object = shop.after().getStarmapObjectId();
+      Match match =
+          object == null
+              ? new Match(shop, List.of(), List.of())
+              : match(
+                  shop, guidsById.getOrDefault(object, object), starmap.terminalsByPlace(), places);
       UUID target = match.target();
       if (target != null) {
         taken.add(target);
@@ -132,6 +181,7 @@ public class P4kShopLinker {
    * tie decided by type or district, else by alias anywhere around it.
    *
    * @param shop the shop and its record
+   * @param place the GUID of the shop's starmap object, which a preview's new object has for its id
    * @param terminalsByPlace the UEX terminals by the starmap object of their place
    * @param places the places of the shops
    * @return the shop's candidates and the terminals around it
@@ -139,12 +189,9 @@ public class P4kShopLinker {
   @NotNull
   private static Match match(
       @NotNull P4kShopReconciler.Reconciled shop,
+      @NotNull UUID place,
       @NotNull Map<UUID, List<StarmapPlaceRow>> terminalsByPlace,
       @NotNull ShopPlaces places) {
-    UUID place = shop.row().getStarmapObjectId();
-    if (place == null) {
-      return new Match(shop, List.of(), List.of());
-    }
     List<String> containers = containers(shop.record());
     List<StarmapPlaceRow> candidates = List.of();
     List<StarmapPlaceRow> around = new ArrayList<>();
@@ -152,12 +199,12 @@ public class P4kShopLinker {
       List<StarmapPlaceRow> terminals = terminalsByPlace.getOrDefault(scope, List.of());
       around.addAll(terminals);
       if (candidates.isEmpty()) {
-        candidates = ShopTerminalNames.bestMatches(shop.row(), terminals);
+        candidates = ShopTerminalNames.bestMatches(shop.after(), terminals);
       }
     }
-    candidates = ShopTerminalTieBreaks.pick(shop.row(), containers, candidates);
+    candidates = ShopTerminalTieBreaks.pick(shop.after(), containers, candidates);
     if (candidates.isEmpty()) {
-      candidates = ShopTerminalAliases.matches(shop.row(), around);
+      candidates = ShopTerminalAliases.matches(shop.after(), around);
     }
     return new Match(shop, candidates, List.copyOf(around));
   }

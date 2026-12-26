@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredient;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredientKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintNameNormalizer;
@@ -108,7 +107,10 @@ public class P4kBlueprintReconciler {
         new P4kRecipeLinks(
             context,
             P4kCommodityJoin.of(
-                catalogue, types, guid -> context.commodityRows().byP4kUuid(guid).orElse(null)),
+                catalogue,
+                types,
+                guid -> context.commodityRows().byP4kUuid(guid).orElse(null),
+                context.getRows()),
             materialRepository,
             reviewCaseRepository);
     Map<UUID, P4kKeyedRow> items = context.stampedRows(P4kKind.ITEM);
@@ -169,8 +171,8 @@ public class P4kBlueprintReconciler {
 
   /**
    * Foresees, without claiming a row, what the matcher finds for a record: the stored blueprint of
-   * its P4K GUID or SC Wiki UUID, else the only one of its key. A row that holds the GUID of
-   * another record and several rows of the key hold the record for review.
+   * its P4K GUID or SC Wiki UUID, else the only one of its key. A row that holds another GUID,
+   * several rows of the key and a key several records state hold the record for review.
    *
    * @param blueprint the record
    * @param stored the blueprint rows of the run
@@ -188,21 +190,26 @@ public class P4kBlueprintReconciler {
     if (guid == null) {
       return P4kCoveredBlueprints.Place.FREE;
     }
-    List<Blueprint> found =
-        stored
-            .byP4kUuid(guid)
-            .or(() -> stored.byWikiUuid(guid))
-            .map(List::of)
-            .orElseGet(() ->
-                blueprint.key() == null ? List.of() : ofKey(stored, wikiKey, blueprint.key()));
-    if (found.isEmpty()) {
+    Blueprint own = stored.byP4kUuid(guid).or(() -> stored.byWikiUuid(guid)).orElse(null);
+    if (own != null) {
+      return new P4kCoveredBlueprints.Place(List.of(own), isOfAnother(own, guid, context));
+    }
+    String key = blueprint.key();
+    List<Blueprint> found = key == null ? List.of() : ofKey(stored, wikiKey, key);
+    if (key == null || found.isEmpty()) {
       return P4kCoveredBlueprints.Place.FREE;
     }
-    Blueprint row = found.getFirst();
+    boolean held =
+        found.size() > 1
+            || context.isRepeatedClassName(P4kKind.BLUEPRINT, key)
+            || found.stream().anyMatch(row -> isOfAnother(row, guid, context));
+    return new P4kCoveredBlueprints.Place(found, held);
+  }
+
+  private static boolean isOfAnother(
+      @NotNull Blueprint row, @NotNull UUID guid, @NotNull P4kImportContext context) {
     UUID held = context.p4kUuid(P4kKind.BLUEPRINT, row);
-    return found.size() == 1 && (held == null || held.equals(guid))
-        ? new P4kCoveredBlueprints.Place(row, false)
-        : P4kCoveredBlueprints.Place.HELD;
+    return held != null && !held.equals(guid);
   }
 
   /**
@@ -247,7 +254,7 @@ public class P4kBlueprintReconciler {
    */
   @Nullable
   private static String nameOf(@Nullable GameItem item, @NotNull P4kImportContext context) {
-    return item == null ? null : context.key(P4kKind.ITEM, item, P4kRowKey.NAME, GameItem::getName);
+    return item == null ? null : context.getRows().name(item);
   }
 
   /**
@@ -335,7 +342,7 @@ public class P4kBlueprintReconciler {
     if (context.isApply()) {
       row.keepFormerName(formerName, nameNormalizer);
     }
-    leadValues(row, values, writer);
+    leadValues(row, values, writer, context.getRows());
     if (context.isApply()) {
       values.mirrorOn(row);
     }
@@ -351,9 +358,13 @@ public class P4kBlueprintReconciler {
    * @param row the blueprint
    * @param values the P4K's values
    * @param writer the blueprint's writer
+   * @param rows what the linked rows hold within the run
    */
   private static void leadValues(
-      @NotNull Blueprint row, @NotNull P4kBlueprintValues values, @NotNull P4kRowWriter writer) {
+      @NotNull Blueprint row,
+      @NotNull P4kBlueprintValues values,
+      @NotNull P4kRowWriter writer,
+      @NotNull P4kRunRows rows) {
     writer.leadSourced(
         P4kBlueprintValues.PRODUCED_ITEM_GUID,
         row.getProducedItemGuid(),
@@ -365,7 +376,7 @@ public class P4kBlueprintReconciler {
         row.getCategory(),
         values.category(),
         row::setCategory,
-        BlueprintCategory::displayName);
+        rows::displayName);
     writer.leadSourced(
         P4kBlueprintValues.CRAFT_TIME,
         row.getCraftTimeSeconds(),

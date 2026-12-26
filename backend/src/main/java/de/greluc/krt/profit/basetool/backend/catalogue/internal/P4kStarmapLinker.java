@@ -75,6 +75,16 @@ public class P4kStarmapLinker {
   private final StarmapRunHistory runHistory;
 
   /**
+   * The outcome of linking the UEX location rows.
+   *
+   * @param storagePlaces what the links mean for the storage places
+   * @param terminalsByPlace the UEX terminals by the GUID of the object at their place
+   */
+  record Links(
+      @NotNull StoragePlaces storagePlaces,
+      @NotNull @Unmodifiable Map<UUID, List<StarmapPlaceRow>> terminalsByPlace) {}
+
+  /**
    * What the run's links mean for the storage places.
    *
    * @param moves the places whose object left the game and that follow their station to a new one
@@ -102,10 +112,10 @@ public class P4kStarmapLinker {
    * @param tree the starmap tree after the run's reconciliation
    * @param absence the objects that left the game
    * @param context the run
-   * @return what the links mean for the storage places
+   * @return what the links mean for the storage places and the shops
    */
   @NotNull
-  StoragePlaces link(
+  Links link(
       @NotNull P4kStarmapTree tree,
       @NotNull P4kStarmapAbsence absence,
       @NotNull P4kImportContext context) {
@@ -155,10 +165,12 @@ public class P4kStarmapLinker {
       runResolvedCases.settleWithin(
           KIND, REASONS, pass.found(), guid -> !pass.undecided().contains(guid), context.getNow());
     }
-    return new StoragePlaces(
-        outcome.moves(),
-        outcome.reviewed(),
-        uexStoragePlaceRows.newReferences(row -> placeByGuid.get(run.linkOf(row.id()))));
+    return new Links(
+        new StoragePlaces(
+            outcome.moves(),
+            outcome.reviewed(),
+            uexStoragePlaceRows.newReferences(row -> placeByGuid.get(run.linkOf(row.id())))),
+        run.terminalsByPlace(rows.getOrDefault(StarmapPlaceKind.TERMINAL, List.of())));
   }
 
   /**

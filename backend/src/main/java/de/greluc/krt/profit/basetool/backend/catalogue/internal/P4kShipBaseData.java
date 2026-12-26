@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipPowerPools;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
@@ -80,6 +81,7 @@ class P4kShipBaseData {
   private static final String AGGREGATE = "ship_type";
 
   private final SyncReportService syncReportService;
+  private final ShipTypeRepository shipTypeRepository;
 
   /** Takes one led column; a method reference to a generic method implements it. */
   @FunctionalInterface
@@ -581,6 +583,7 @@ class P4kShipBaseData {
       disagreement(row, ship, context, P4kFields.disagreement("name", current, target));
       return;
     }
+    context.getReleasedNames().take(P4kKind.SHIP, target, shipTypeRepository::flush);
     writer.leadKey(P4kRowKey.NAME, "name", row, ShipType::getName, target, row::setName);
   }
 

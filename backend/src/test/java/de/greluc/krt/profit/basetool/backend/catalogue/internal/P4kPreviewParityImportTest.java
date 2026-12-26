@@ -31,7 +31,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAlias;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RsiProductionStatus;
@@ -39,7 +43,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
@@ -92,6 +98,23 @@ class P4kPreviewParityImportTest {
   private static final UUID FORMER_GROUP = UUID.fromString("0f000000-0000-4000-8000-0000000fa0e1");
   private static final UUID GROUP = UUID.fromString("0f000000-0000-4000-8000-0000000fa0e2");
 
+  /** The fixture's blueprint category no blueprint is in. */
+  private static final UUID OTHER_CATEGORY =
+      UUID.fromString("0c11afd4-2287-43fb-8da9-1b6673ac8e1b");
+
+  private static final UUID PARITY_TYPE = UUID.fromString("0f000000-0000-4000-8000-0000000fa0c1");
+  private static final UUID PARITY_COMMODITY =
+      UUID.fromString("0f000000-0000-4000-8000-0000000fa0c2");
+
+  /** The kinds whose rows keep the class name they have, or have none. */
+  private static final Set<P4kKind> KEEPS_CLASS_NAME =
+      Set.of(
+          P4kKind.MANUFACTURER,
+          P4kKind.ITEM,
+          P4kKind.COMMODITY,
+          P4kKind.BLUEPRINT,
+          P4kKind.RESOURCE_GROUP);
+
   private static final String BASE_CLASS = "TEST_Parity_Base";
   private static final String EDITION_CLASS = "TEST_Parity_Edition";
   private static final String OTHER_CLASS = "TEST_Parity_Other";
@@ -114,6 +137,7 @@ class P4kPreviewParityImportTest {
   @Autowired private BlueprintRepository blueprints;
   @Autowired private MaterialRepository materials;
   @Autowired private MaterialCategoryRepository categories;
+  @Autowired private MaterialExternalAliasRepository aliases;
   @Autowired private EntityManager entityManager;
 
   private P4kImportRuns runs;
@@ -530,6 +554,137 @@ class P4kPreviewParityImportTest {
         .endsWith("-> Parity");
   }
 
+  @Test
+  void aRecipeNamesAMaterialAndAnItem_asTheRunLeavesThem() {
+    ObjectNode root = catalogue();
+    ObjectNode tier = P4kReducedRecords.blueprintTiers(root, ARMS_BLUEPRINT).getFirst();
+    P4kReducedRecords.meaning(P4kReducedRecords.cost(tier, 0, 0))
+        .removeAll()
+        .put("type", "item")
+        .put("itemGuid", P4kTestCatalogues.SHIELD.toString())
+        .put("quantityUnits", 1)
+        .put("minQuality", 0);
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+    P4kReducedRecords.itemName(root, P4kTestCatalogues.SHIELD, "Parity Shield");
+    P4kReducedRecords.translate(
+        root,
+        P4kReducedRecords.commodityPresentation(root, P4kTestCatalogues.ASLARITE),
+        "name",
+        "en",
+        "Parity Aslarite");
+
+    assertThat(assertPreviewAgrees(root))
+        .filteredOn(row -> row.startsWith("BLUEPRINT CHANGED"))
+        .anyMatch(row -> row.contains(" requirement_groups "))
+        .anyMatch(row -> row.contains(" dismantle_returns "));
+  }
+
+  @Test
+  void aMaterialOfAType_getsTheGroupUnderTheNameTheRunGivesIt() {
+    group("Altgruppe", GROUP);
+    material(
+        "Parity Ore",
+        row -> {
+          row.setScwikiUuid(PARITY_TYPE);
+          row.setCategory(adminCategory("Altmetall"));
+        });
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.resourceGroup(root, GROUP, "ParityGroup", "Parity Group", null, null);
+    P4kCommodityFixtures.resourceType(root, PARITY_TYPE, "ParityOre", "Parity Ore", GROUP);
+
+    assertThat(assertPreviewAgrees(root))
+        .anyMatch(row ->
+            row.startsWith("COMMODITY CHANGED") && row.endsWith("Altmetall -> Parity Group"));
+  }
+
+  @Test
+  void aMaterialOfAnAdminCategoryTheRunAdopts_isNotWithoutGroup() {
+    MaterialCategory adopted = adminCategory("Parity Group");
+    material(
+        "Parity Ore",
+        row -> {
+          row.setScwikiUuid(PARITY_TYPE);
+          row.setCategory(adopted);
+        });
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.resourceGroup(root, GROUP, "ParityGroup", "Parity Group", null, null);
+    P4kCommodityFixtures.resourceType(root, PARITY_TYPE, "ParityOre", "Parity Ore", null);
+
+    assertThat(assertPreviewAgrees(root))
+        .anyMatch(row -> row.startsWith("RESOURCE_GROUP CHANGED ParityGroup class_name"))
+        .noneMatch(row -> row.contains("NO_RESOURCE_GROUP") && row.contains("Parity Ore"));
+  }
+
+  @Test
+  void aCommodityIsFoundByTheWikiUuidAMergedTwinHandsOver() {
+    twinOf("Parity Salvage", "Parity Salvage Twin");
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.commodity(
+        root, PARITY_COMMODITY, "Parity_Scrap", "Parity Scrap", PARITY_TYPE, null);
+
+    assertThat(assertPreviewAgrees(root))
+        .anyMatch(row -> row.startsWith("COMMODITY MERGED"))
+        .anyMatch(row -> row.startsWith("COMMODITY CHANGED Parity_Scrap name"))
+        .noneMatch(row -> row.startsWith("COMMODITY ADDED Parity_Scrap"));
+  }
+
+  @Test
+  void aMaterialIsKnownByTheWikiUuidAMergedTwinHandsOver() {
+    twinOf("Parity Salvage", "Parity Salvage Twin");
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.resourceGroup(root, GROUP, "ParityGroup", "Parity Group", null, null);
+    P4kCommodityFixtures.resourceType(root, PARITY_TYPE, "ParityScrap", "Parity Scrap", GROUP);
+
+    assertThat(assertPreviewAgrees(root))
+        .anyMatch(row -> row.startsWith("COMMODITY MERGED"))
+        .anyMatch(row -> row.startsWith("COMMODITY CHANGED") && row.endsWith("-> Parity Group"))
+        .noneMatch(row -> row.contains("p4k_hidden_at") && row.contains("Parity Salvage"));
+  }
+
+  @Test
+  void aMaterialThatReturnsWithoutAGroup_isUpForReview() {
+    material(
+        "Parity Scrap",
+        row -> {
+          row.setP4kUuid(PARITY_COMMODITY);
+          row.setP4kDeletedAt(Instant.EPOCH);
+        });
+    ObjectNode root = catalogue();
+    P4kCommodityFixtures.commodity(
+        root, PARITY_COMMODITY, "Parity_Scrap", "Parity Scrap", PARITY_TYPE, GROUP);
+
+    assertThat(assertPreviewAgrees(root))
+        .anyMatch(row -> row.startsWith("COMMODITY REAPPEARED Parity_Scrap"))
+        .anyMatch(row -> row.contains("NO_RESOURCE_GROUP") && row.contains("Parity Scrap"));
+  }
+
+  @Test
+  void aRowTakesTheNameAnotherOneGivesUpInTheRun() {
+    ship(OTHER_NAME, row -> row.setP4kUuid(BASE));
+    ship("Parity Former Ship", row -> row.setP4kUuid(OTHER));
+
+    assertThat(assertPreviewAgrees(catalogue()))
+        .anyMatch(row -> row.contains(" name ") && row.endsWith(OTHER_NAME + " -> " + BASE_NAME))
+        .anyMatch(row -> row.endsWith("Parity Former Ship -> " + OTHER_NAME));
+  }
+
+  @Test
+  void aBlueprintMovingToAnotherCategory_namesBothAsTheRunLeavesThem() {
+    ObjectNode root = catalogue();
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+    for (JsonNode category : P4kReducedRecords.rows(root, "definitions.blueprintCategories")) {
+      ((ObjectNode) category)
+          .put("className", "Parity" + P4kReducedRecords.text(category, "className"));
+    }
+    P4kReducedRecords.blueprintPresentation(root, ARMS_BLUEPRINT)
+        .put("category", OTHER_CATEGORY.toString());
+
+    assertThat(assertPreviewAgrees(root))
+        .anyMatch(row ->
+            row.startsWith("BLUEPRINT CHANGED")
+                && row.endsWith("ParityFPSArmours -> ParityVehicleComponentS4"));
+  }
+
   @ParameterizedTest
   @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "SHIP_PLEDGE")
   void aStoredRecordListedTwice_isChangedOnce_toWhatTheFirstStates(P4kKind kind) {
@@ -540,40 +695,17 @@ class P4kPreviewParityImportTest {
     assertThat(assertPreviewAgrees(root))
         .doesNotHaveDuplicates()
         .noneMatch(row -> row.contains(P4kRepeatedRecords.SECOND))
-        .anyMatch(
-            row -> row.startsWith(kind + " CHANGED") && row.contains(P4kRepeatedRecords.FIRST));
+        .anyMatch(row ->
+            row.startsWith(kind + " UNKNOWN_VALUE " + kind.getCatalogueField() + " guid")
+                && row.endsWith("-> repeated"))
+        .filteredOn(row -> row.startsWith(kind + " CHANGED"))
+        .allMatch(row -> row.contains(P4kRepeatedRecords.FIRST))
+        .matches(rows -> rows.isEmpty() == KEEPS_CLASS_NAME.contains(kind));
   }
 
-  /**
-   * Previews a catalogue, applies it with "create new items and ships", which a preview counts, and
-   * asserts that both report the same rows with the same values, the same counts and the same
-   * sweeps.
-   *
-   * @param root the catalogue tree
-   * @return the report rows
-   */
   @NotNull
   private List<String> assertPreviewAgrees(@NotNull ObjectNode root) {
-    byte[] catalogue = P4kTestCatalogues.bytes(root);
-    detach();
-    P4kImportService.P4kPreview preview = runs.previewWithReport(catalogue);
-    detach();
-
-    P4kImportResultDto applied = runs.apply(catalogue, true);
-
-    List<String> report = P4kImportRuns.rows(P4kImportRuns.report(changes, applied.runId()));
-    assertThat(P4kImportRuns.rows(preview.changes())).containsExactlyInAnyOrderElementsOf(report);
-    assertThat(preview.result())
-        .usingRecursiveComparison()
-        .ignoringFields("dryRun", "runId", "basedOnRunId")
-        .isEqualTo(applied);
-    return report;
-  }
-
-  /** Writes the pending rows and forgets them, as a run's own transaction starts. */
-  private void detach() {
-    entityManager.flush();
-    entityManager.clear();
+    return new P4kPreviewParity(runs, changes, entityManager).assertAgrees(root);
   }
 
   @NotNull
@@ -611,6 +743,51 @@ class P4kPreviewParityImportTest {
     group.setName(name);
     group.setP4kUuid(guid);
     return categories.saveAndFlush(group);
+  }
+
+  /**
+   * Stores a category no game record names.
+   *
+   * @param name its name
+   * @return the saved row
+   */
+  @NotNull
+  private MaterialCategory adminCategory(@NotNull String name) {
+    MaterialCategory category = new MaterialCategory();
+    category.setName(name);
+    return categories.saveAndFlush(category);
+  }
+
+  @NotNull
+  private Material material(@NotNull String name, @NotNull Consumer<Material> setup) {
+    Material material = new Material();
+    material.setName(name);
+    material.setType(MaterialType.NO_REFINE);
+    material.setSourceSystems(MaterialSourceSystem.UEX_ONLY);
+    setup.accept(material);
+    return materials.saveAndFlush(material);
+  }
+
+  /**
+   * Stores a UEX material and the invisible SC Wiki twin of {@link #PARITY_TYPE} an alias names.
+   *
+   * @param name the material's name
+   * @param twin the twin's name
+   */
+  private void twinOf(@NotNull String name, @NotNull String twin) {
+    MaterialExternalAlias alias = new MaterialExternalAlias();
+    alias.setSourceSystem(MaterialExternalAliasSource.REFINERY_SCREEN);
+    alias.setExternalName(twin);
+    alias.setMaterial(material(name, _ -> {}));
+    alias.setCreatedBy("system");
+    aliases.saveAndFlush(alias);
+    material(
+        twin,
+        row -> {
+          row.setSourceSystems(MaterialSourceSystem.WIKI_ONLY);
+          row.setIsVisible(false);
+          row.setScwikiUuid(PARITY_TYPE);
+        });
   }
 
   private void override(@NotNull ShipType ship, @NotNull ConceptOverride override) {

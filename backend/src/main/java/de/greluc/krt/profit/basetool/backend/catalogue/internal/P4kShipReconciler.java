@@ -423,6 +423,7 @@ public class P4kShipReconciler {
     row.setManufacturer(context.shipManufacturer(ship).value());
     attest(row, ship, context);
     context.stamp(P4kKind.SHIP, ship, row, guid);
+    context.getReleasedNames().take(P4kKind.SHIP, name.strip(), shipTypeRepository::flush);
     context.shipRows().add(context.isApply() ? shipTypeRepository.save(row) : row);
     context.getReport().added(P4kKind.SHIP, ship);
     baseData.reportUnreadable(ship, context);

@@ -216,7 +216,7 @@ final class P4kBlueprintRecipeReader {
           new P4kBlueprintRecipe.Return(
               resource,
               material,
-              material != null ? material.getName() : links.resourceName(resource),
+              material != null ? context.getRows().name(material) : links.resourceName(resource),
               quantity));
     }
     return new P4kSourced<>(returns, share.origin().and(tier.origin()).and(exclusion.origin()));
@@ -447,7 +447,7 @@ final class P4kBlueprintRecipeReader {
           null,
           material,
           null,
-          material != null ? material.getName() : links.resourceName(resource),
+          material != null ? context.getRows().name(material) : links.resourceName(resource),
           leaf.craftScu(),
           null,
           minQuality);
@@ -463,7 +463,7 @@ final class P4kBlueprintRecipeReader {
         itemGuid,
         null,
         item,
-        item == null ? null : item.getName(),
+        item == null ? null : context.getRows().name(item),
         null,
         leaf.craftUnits(),
         minQuality);

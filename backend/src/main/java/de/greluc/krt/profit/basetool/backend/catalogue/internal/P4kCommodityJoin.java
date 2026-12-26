@@ -89,17 +89,19 @@ final class P4kCommodityJoin {
    * @param types the catalogue's resource types, whose class names pick a commodity's leading
    *     record
    * @param stored finds the stored material of a commodity's GUID
+   * @param rows what the stored materials hold within the run
    * @return the join
    */
   @NotNull
   static P4kCommodityJoin of(
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kResourceTypes types,
-      @NotNull Function<UUID, @Nullable Material> stored) {
+      @NotNull Function<UUID, @Nullable Material> stored,
+      @NotNull P4kRunRows rows) {
     Map<P4kCommodityDto, P4kCommodityIdentity> identities = new HashMap<>();
     catalogue
         .commodities()
-        .forEach(record -> identities.put(record, P4kCommodityIdentity.of(record, stored)));
+        .forEach(record -> identities.put(record, P4kCommodityIdentity.of(record, stored, rows)));
     Map<P4kCommodityDto, P4kCommodityDto> leaders =
         leaders(catalogue.commodities(), identities, types, stored);
     Map<UUID, List<P4kCommodityDto>> bySubtype = new HashMap<>();

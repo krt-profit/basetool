@@ -117,24 +117,20 @@ public class P4kCommodityReconciler {
       @NotNull P4kResourceTypes types,
       @NotNull P4kImportContext context) {
     List<Material> loaded = materialRepository.findAll();
-    P4kCommodityJoin join = P4kCommodityJoin.of(catalogue, types, byP4kUuid(loaded)::get);
+    P4kCommodityJoin join =
+        P4kCommodityJoin.of(catalogue, types, byP4kUuid(loaded)::get, context.getRows());
     join.reviewUnresolved(context);
     context.indexRepeated(P4kKind.COMMODITY, join.commodities());
     List<Material> stored = retireLeftovers(loaded, catalogue, join, context);
-    Function<Material, UUID> p4kUuid = context.p4kUuids(P4kKind.COMMODITY);
+    P4kRunRows run = context.getRows();
     P4kRowIndex<Material> materials =
-        new P4kRowIndex<>(
-            stored,
-            p4kUuid,
-            Material::getScwikiUuid,
-            _ -> null,
-            context.keys(P4kKind.COMMODITY, P4kRowKey.NAME, Material::getName));
+        new P4kRowIndex<>(stored, run::p4kUuid, run::wikiUuid, _ -> null, run::name);
     context.indexCommodityRows(materials);
     Map<P4kCommodityDto, Reconciled> rows =
         match(
             catalogue,
             join,
-            P4kCommodityRules.of(catalogue.commodities(), join, stored, p4kUuid),
+            P4kCommodityRules.of(catalogue.commodities(), join, stored, run),
             context);
     Refinements refinements = link(rows, join, context);
     if (context.isApply()) {
@@ -195,8 +191,7 @@ public class P4kCommodityReconciler {
       @NotNull P4kCommodityJoin join,
       @NotNull P4kImportContext context) {
     P4kCommodityRules rules =
-        P4kCommodityRules.of(
-            catalogue.commodities(), join, loaded, context.p4kUuids(P4kKind.COMMODITY));
+        P4kCommodityRules.of(catalogue.commodities(), join, loaded, context.getRows());
     Set<Material> leaving = Collections.newSetFromMap(new IdentityHashMap<>());
     leaving.addAll(seededRetirement.retire(loaded, join, rules, context));
     leaving.addAll(twins.settle(without(loaded, leaving), rules, context));
@@ -239,7 +234,7 @@ public class P4kCommodityReconciler {
             P4kKind.COMMODITY,
             materials::byP4kUuid,
             materials::byWikiUuid,
-            Material::getScwikiUuid,
+            context.getRows()::wikiUuid,
             "scwiki_uuid",
             _ -> List.of(),
             materials::byName,
@@ -451,7 +446,9 @@ public class P4kCommodityReconciler {
             .filter(Objects::nonNull)
             .collect(Collectors.toUnmodifiableSet());
     others.stream()
-        .filter(row -> row.getId() != null && P4kMaterialTypeGroups.isKnown(row, listed, types))
+        .filter(row ->
+            row.getId() != null
+                && P4kMaterialTypeGroups.isKnown(row, listed, types, context.getRows()))
         .forEach(row -> known.add(row.getId()));
     return new Outcome(
         Set.copyOf(grouped), Set.copyOf(known), types.isWhole(), List.copyOf(createdWithoutGroup));
@@ -499,6 +496,7 @@ public class P4kCommodityReconciler {
             .getReport()
             .review(P4kKind.COMMODITY, commodity, guid, P4kReviewReason.GUID_CONFLICT, row.getId());
       } else {
+        context.getReleasedNames().take(P4kKind.COMMODITY, name, materialRepository::flush);
         writer.leadKey(
             P4kRowKey.NAME, P4kReportColumns.NAME, row, Material::getName, name, row::setName);
       }
@@ -599,6 +597,7 @@ public class P4kCommodityReconciler {
       return null;
     }
     context.stamp(P4kKind.COMMODITY, commodity, row, guid);
+    context.getReleasedNames().take(P4kKind.COMMODITY, name, materialRepository::flush);
     context.commodityRows().add(context.isApply() ? materialRepository.save(row) : row);
     context.getReport().added(P4kKind.COMMODITY, commodity);
     reportUnreadable(commodity, context);

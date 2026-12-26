@@ -87,24 +87,32 @@ final class P4kCoveredBlueprints {
   /**
    * The place of a listed blueprint among the stored ones.
    *
-   * @param row the stored blueprint the record matches, or {@code null}
+   * @param rows the stored blueprints that stand for the record: the one it matches, or those it is
+   *     held for
    * @param held whether the record is held for review, so that the run neither matches nor creates
    *     a row for it
    */
-  record Place(@Nullable Blueprint row, boolean held) {
+  record Place(@NotNull @Unmodifiable List<Blueprint> rows, boolean held) {
 
-    /** The place of a record no stored blueprint matches. */
-    static final Place FREE = new Place(null, false);
+    /** The place of a record no stored blueprint stands for. */
+    static final Place FREE = new Place(List.of(), false);
 
-    /** The place of a record held for review. */
-    static final Place HELD = new Place(null, true);
+    /**
+     * Copies the rows.
+     *
+     * @param rows the stored blueprints
+     * @param held whether the record is held for review
+     */
+    Place {
+      rows = List.copyOf(rows);
+    }
 
     /** Ranks the places by how surely the run keeps the record as a blueprint. */
     private int rank() {
-      if (row != null) {
-        return 0;
+      if (held) {
+        return 2;
       }
-      return held ? 2 : 1;
+      return rows.isEmpty() ? 1 : 0;
     }
   }
 
@@ -136,16 +144,16 @@ final class P4kCoveredBlueprints {
     }
 
     /**
-     * Whether the stored blueprint is linked to the covering item already.
+     * Whether a stored blueprint of the record is linked to the covering item already.
      *
      * @return {@code true} when its output item is the covering one
      */
     private boolean isLinked() {
-      Blueprint row = place.row();
-      return row != null
-          && covering != null
-          && row.getOutputItem() != null
-          && Objects.equals(row.getOutputItem(), covering.value());
+      return covering != null
+          && place.rows().stream()
+              .map(Blueprint::getOutputItem)
+              .filter(Objects::nonNull)
+              .anyMatch(item -> Objects.equals(item, covering.value()));
     }
   }
 
@@ -207,9 +215,8 @@ final class P4kCoveredBlueprints {
             .candidates()
             .add(candidate);
       }
-      Blueprint row = candidate.place().row();
-      if (row != null && (candidate.covering() != null || candidate.item() != null)) {
-        matched.add(row);
+      if (candidate.covering() != null || candidate.item() != null) {
+        matched.addAll(candidate.place().rows());
       }
     }
     for (Listed other : listed) {

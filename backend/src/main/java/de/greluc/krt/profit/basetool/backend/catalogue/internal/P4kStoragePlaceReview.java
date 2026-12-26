@@ -117,7 +117,11 @@ public class P4kStoragePlaceReview {
         context
             .getReport()
             .review(
-                KIND, new P4kStoragePlaceRecord(object, place.name()), guid, reason, place.id());
+                KIND,
+                new P4kStoragePlaceRecord(object, place.name(), context.getRows()),
+                guid,
+                reason,
+                place.id());
       }
     }
     if (context.isApply()) {

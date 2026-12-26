@@ -195,7 +195,7 @@ public class P4kShopReconciler {
       }
       Shop row = write(record, key, guid, place, byGuid, context);
       context.stamp(KIND, record, row, guid);
-      run.put(guid, new Reconciled(record, row));
+      run.put(guid, new Reconciled(record, row, afterRun(record, row, place, context)));
       Map<UUID, @Nullable P4kValueOrigin> current = storedItems.getOrDefault(row.getId(), Map.of());
       Map<UUID, @Nullable P4kValueOrigin> wanted =
           record.itemList().keepsStored()
@@ -267,8 +267,27 @@ public class P4kShopReconciler {
    *
    * @param record the record
    * @param row the stored or added shop
+   * @param after the shop with the columns it holds after the run: the row itself in an APPLY, a
+   *     copy in a preview
    */
-  public record Reconciled(@NotNull P4kShopDto record, @NotNull Shop row) {}
+  public record Reconciled(@NotNull P4kShopDto record, @NotNull Shop row, @NotNull Shop after) {}
+
+  @NotNull
+  private static Shop afterRun(
+      @NotNull P4kShopDto record,
+      @NotNull Shop row,
+      @NotNull P4kMirroredFacts<P4kShopDto, Shop> place,
+      @NotNull P4kImportContext context) {
+    if (context.isApply()) {
+      return row;
+    }
+    Shop after = new Shop();
+    after.setP4kUuid(row.getP4kUuid());
+    after.setShopKey(row.getShopKey());
+    FACTS.copyMirrored(record, row, after);
+    place.copyMirrored(record, row, after);
+    return after;
+  }
 
   /**
    * Writes one record onto its stored shop, or adds the shop.

@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,7 +38,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *     none
  * @param exportComplete whether the export states that it read every entry it asked for
  * @param unreadKeys the rows that name no record because their key cannot be read
- * @param repeatedKinds the kinds of which the file lists a GUID more than once
+ * @param repeatedRecords the records beyond the first of a GUID the file states, by kind; a kind
+ *     that repeats no GUID has no entry
  */
 public record P4kCatalogueHead(
     @Nullable P4kCatalogueFormat format,
@@ -47,20 +47,20 @@ public record P4kCatalogueHead(
     @NotNull @Unmodifiable Map<String, P4kKindCompleteness> completeness,
     boolean exportComplete,
     @NotNull @Unmodifiable List<P4kUnreadKey> unreadKeys,
-    @NotNull @Unmodifiable Set<P4kKind> repeatedKinds) {
+    @NotNull @Unmodifiable Map<P4kKind, Integer> repeatedRecords) {
 
   /**
-   * Copies the completeness map without its {@code null} entries, the rows and the kinds.
+   * Copies the completeness map without its {@code null} entries, the rows and the counts.
    *
    * @param format the format the file is in
    * @param source the source block
    * @param completeness the completeness per catalogue field name
    * @param exportComplete whether the export read every entry it asked for
    * @param unreadKeys the rows whose key cannot be read
-   * @param repeatedKinds the kinds that repeat a GUID
+   * @param repeatedRecords the records beyond the first of a GUID, by kind
    */
   public P4kCatalogueHead {
-    repeatedKinds = Set.copyOf(repeatedKinds);
+    repeatedRecords = Map.copyOf(repeatedRecords);
     unreadKeys = List.copyOf(unreadKeys);
     completeness =
         completeness.entrySet().stream()
@@ -81,7 +81,7 @@ public record P4kCatalogueHead(
       @Nullable P4kSource source,
       @NotNull Map<String, P4kKindCompleteness> completeness,
       boolean exportComplete) {
-    this(format, source, completeness, exportComplete, List.of(), Set.of());
+    this(format, source, completeness, exportComplete, List.of(), Map.of());
   }
 
   /**
@@ -94,7 +94,7 @@ public record P4kCatalogueHead(
   @NotNull
   public P4kCatalogueHead withUnreadKeys(
       @NotNull Map<String, P4kKindCompleteness> narrowed, @NotNull List<P4kUnreadKey> unread) {
-    return new P4kCatalogueHead(format, source, narrowed, exportComplete, unread, repeatedKinds);
+    return new P4kCatalogueHead(format, source, narrowed, exportComplete, unread, repeatedRecords);
   }
 
   /**
@@ -112,18 +112,19 @@ public record P4kCatalogueHead(
         kind.getCatalogueField(),
         new P4kKindCompleteness(
             complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
-    return new P4kCatalogueHead(format, source, entries, exportComplete, unreadKeys, repeatedKinds);
+    return new P4kCatalogueHead(
+        format, source, entries, exportComplete, unreadKeys, repeatedRecords);
   }
 
   /**
-   * Returns this head with the kinds of which the file lists a GUID more than once.
+   * Returns this head with the number of records the file repeats.
    *
-   * @param kinds the kinds
+   * @param repeated the records beyond the first of a GUID, by kind
    * @return the head
    */
   @NotNull
-  P4kCatalogueHead withRepeatedKinds(@NotNull Set<P4kKind> kinds) {
-    return new P4kCatalogueHead(format, source, completeness, exportComplete, unreadKeys, kinds);
+  P4kCatalogueHead withRepeatedRecords(@NotNull Map<P4kKind, Integer> repeated) {
+    return new P4kCatalogueHead(format, source, completeness, exportComplete, unreadKeys, repeated);
   }
 
   /**
