@@ -38,6 +38,9 @@ const BADGE = { height: 17, least: 20, character: 6.6, padding: 12 };
 /** Where the inner corner of a badge lies beside the middle of a marker, in pixels. */
 const BADGE_CORNER = { x: 3, y: 4.5 };
 
+/** How much further out each try lies on the way from the middle of a body to its rim, in pixels. */
+const BADGE_STEP = 8;
+
 /** The gap between two badges of one node, in pixels. */
 const BADGE_GAP = 2;
 
@@ -75,6 +78,8 @@ function outward([left, top, right, bottom], middle, width) {
 /**
  * Finds the box of every badge. In a view that arranges its nodes in rows, the badges stand left of
  * them, because the names stand right; where the left is cut, they stand between a node and its name.
+ * The level's own body fills the map: its badges stand as near as possible to its middle, where the
+ * ways end.
  *
  * @template {{ anchor: MapAnchor, text: string }} T
  * @param {T[]} badges the badges with what they stand at; the first of a node keeps the better spot
@@ -93,7 +98,11 @@ export function placeBadges(badges, nodes, size, state, arranged) {
         const { node } = anchor;
         const width = Math.max(BADGE.least, text.length * BADGE.character + BADGE.padding);
         const outer = node ? outerRadius(node, state) : anchor.r;
-        const spots = spotsBeside(anchor, outer, [width, BADGE.height], BADGE_CORNER);
+        const spotsAt = (/** @type {number} */ reach) =>
+            spotsBeside(anchor, reach, [width, BADGE.height], BADGE_CORNER);
+        const spots = spotsAt(outer);
+        const steps = node?.own ? Math.ceil(outer / BADGE_STEP) : 0;
+        const inside = Array.from({ length: steps }, (_, step) => spotsAt(step * BADGE_STEP));
         const before = placed.find((other) => other.anchor.id === anchor.id);
         const further = before ? [outward(before.box, anchor.x, width)] : [];
         const cost = roomCost(size, [
@@ -103,7 +112,14 @@ export function placeBadges(badges, nodes, size, state, arranged) {
         const { box } = leastCovered(
             arranged
                 ? [spots.left, ...further, spots.right]
-                : [...spots.corners, spots.right, spots.left, ...further],
+                : [
+                      ...[...inside, spots].flatMap(({ corners, right, left }) => [
+                          ...corners,
+                          right,
+                          left,
+                      ]),
+                      ...further,
+                  ],
             cost,
         );
         placed.push({ ...badge, box });

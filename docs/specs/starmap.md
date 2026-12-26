@@ -164,7 +164,8 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
   its own; the moving name of a celestial body or of the chosen object that meets them lies over the
   signs and under the badges. In *Schema* the badges stand left of the marker, or right of it where
   the left is cut, and the signs between marker and name. Only where nothing is free do they take the
-  spot that covers least.
+  spot that covers least. The celestial body a level belongs to fills the map; its badge stands at the
+  end of the way, in the nearest free spot around the middle of the body.
 - The text of a way stands beside its line and on no name, line of a name, marker or its ring, badge,
   sign, button or other text, the number of places under a system included: above or below a point of
   the line, or left or right of it, at most 30 px away, in all three views. On a steep line a text
@@ -222,6 +223,8 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
   three views.
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
+- [x] In *Aufsicht* and *3D*, on a phone and a desktop, the badge of the level's own body stands beside
+  the end of the way, also with places around it (`starmap-ways.test.mjs`).
 - [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
   level lie on no name, marker, badge or button, and on no ring of the keyboard cursor or the choice
   (`starmap-ways.test.mjs`).

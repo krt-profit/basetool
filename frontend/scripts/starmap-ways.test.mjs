@@ -763,6 +763,54 @@ for (const [name, View] of Object.entries(VIEWS)) {
     }
 }
 
+/** How far a box lies from a point. */
+const apartFrom = ([left, top, right, bottom], [x, y]) =>
+    Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+
+for (const [name, View] of Object.entries({ top: TopView, globe: GlobeView })) {
+    for (const size of [SIZE, PHONE]) {
+        const { objects } = twoSystems();
+        const plain = draw(twoSystems(), 'hurston', {}, { view: new View(), size }).scene;
+        const [x, y] = spotOf(plain, 'hurston');
+        for (const beside of [
+            [],
+            [[90, -90]],
+            [
+                [90, -90],
+                [-90, 90],
+            ],
+        ]) {
+            const about = `${name} at ${size.width} with ${beside.length} beside the middle`;
+            const view = new View();
+            const markers = beside.map(([right, up], index) =>
+                onHurston(`near-${index}`, 'OUTPOST', [right, up, 990]),
+            );
+            const full = twoSystems();
+            full.setSystem({
+                id: 'stanton',
+                checksum: 'm',
+                tones: {},
+                objects: [...objects.values()]
+                    .filter(({ systemId }) => systemId === 'stanton')
+                    .concat(markers),
+            });
+            const ends = ['west', 'hurston'];
+            const drawn = draw(
+                full,
+                'hurston',
+                { paths: [way(ends)], badges: [badge('hurston', 'B')] },
+                { view, size },
+            );
+            const [{ box }] = drawn.overlay.badges;
+            assert.ok(
+                apartFrom(box, [x, y]) < 40,
+                `${about}: the letter stands where the way ends`,
+            );
+            badgesAreFree(drawn, ['hurston'], about);
+        }
+    }
+}
+
 for (const size of [SIZE, PHONE]) {
     for (const [focus, root] of [
         ['stanton', 'sun'],
