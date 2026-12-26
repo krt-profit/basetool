@@ -238,6 +238,22 @@ export async function reloadMenu() {
 }
 
 /**
+ * Re-renders the lists after a stored write. Throws when they could not be read again, so that the
+ * write's own success handling says that the change is saved and the display is old (REQ-FE-036).
+ *
+ * @param {() => void} [onDone] runs once the lists show the stored state
+ * @returns {Promise<void>} settles when the lists are re-rendered
+ */
+export async function renderSavedMenu(onDone) {
+    if (!(await reloadMenu())) {
+        throw new Error('The navigation lists could not be read again after a stored change');
+    }
+    if (onDone) {
+        onDone();
+    }
+}
+
+/**
  * Writes a change of the favourites, the hidden pages or both through the endpoint that checks
  * exactly the versions involved. The change is computed when the write is sent, so a queued write
  * starts from the state the previous one left. A version conflict drops the change, reloads the
@@ -289,11 +305,7 @@ export function writePreferences(compute, options = {}) {
         submitter: options.submitter,
         toast: false,
         errorMessage: state.dataset.hiddenError || state.dataset.error,
-        onSuccess: async () => {
-            if ((await reloadMenu()) && options.onDone) {
-                options.onDone();
-            }
-        },
+        onSuccess: () => renderSavedMenu(options.onDone),
         onError: (status) => {
             if (status !== 409) {
                 return false;

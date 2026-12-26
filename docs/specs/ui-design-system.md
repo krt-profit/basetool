@@ -2760,6 +2760,9 @@ optimistic-lock version, so an edit in one never 409s another:
 - A write that meets a version conflict (409) is dropped, only the affected section reloads, and
   the hint „In einem anderen Fenster geändert – bitte erneut versuchen" shows; the other sections
   stay as they are.
+- A write that is stored while the navigation cannot be read again shows „Gespeichert. Die Anzeige
+  konnte nicht aktualisiert werden." (REQ-FE-036); no control stays silent over an old list, and the
+  full reset does not report success over one.
 - A window never conflicts with itself: its writes run one at a time, and a write made while an
   earlier one is still being saved is sent with the version and the stored state that save
   returned.
@@ -2789,6 +2792,7 @@ save carrying its version, 44 px controls up to 1024 px and 32 px above), `Navig
 the stand-in, the cleared slot, the deletion of lost keys), `NavigationTabBarMvcTest` (the bar
 per mode, the pickers, the relay), `NavigationTabBarE2eTest` (the freeze, the swap on a taken
 entry and by the neighbour buttons, the long press, the reset, the touch floor, the admin bar),
+`nav-saved-refresh.test.mjs` (a stored change whose lists cannot be read again says so),
 `NavigationResetServiceTest` (every section, both dashboards and both start pages back to the
 default, every version moved on, owner isolation, the metrics), `StartPageControlsMvcTest` (the
 reset dialog and its relay), `NavigationStartPageE2eTest` (the full reset of every section in

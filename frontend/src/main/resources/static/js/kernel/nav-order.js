@@ -30,6 +30,7 @@ import {
     NAV_FAVOURITES_ORDER_EVENT,
     NAV_RENDERED_EVENT,
     reloadMenu,
+    renderSavedMenu,
     stateElement,
     WRITE_LOCK,
 } from '/js/kernel/nav-preferences.js';
@@ -274,12 +275,11 @@ function resetOrder(button) {
         toast: false,
         errorMessage: state.dataset.orderError,
         onError: (status) => conflict(state, status),
-        onSuccess: async () => {
-            if (await reloadMenu()) {
+        onSuccess: () =>
+            renderSavedMenu(() => {
                 announce('announceOrderReset');
                 focusFirst([TOGGLE_SELECTOR]);
-            }
-        },
+            }),
     });
 }
 

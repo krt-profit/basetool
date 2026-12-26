@@ -20,7 +20,7 @@
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { applyAppearance } from '/js/kernel/nav-appearance.js';
-import { reloadMenu } from '/js/kernel/nav-preferences.js';
+import { renderSavedMenu } from '/js/kernel/nav-preferences.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 
 const RESET_URL = '/navigation/reset';
@@ -54,8 +54,7 @@ function reset(button) {
         onSuccess: async (stored) => {
             closeDialog();
             applyAppearance(stored.appearance);
-            await reloadMenu();
-            showFrontendSuccessToast(button.dataset.done || '');
+            await renderSavedMenu(() => showFrontendSuccessToast(button.dataset.done || ''));
         },
         onError: () => {
             closeDialog();

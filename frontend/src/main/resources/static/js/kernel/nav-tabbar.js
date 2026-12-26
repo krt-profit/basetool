@@ -20,7 +20,7 @@
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { versionOf } from '/js/kernel/dataset-version.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { reloadMenu, stateElement } from '/js/kernel/nav-preferences.js';
+import { reloadMenu, renderSavedMenu, stateElement } from '/js/kernel/nav-preferences.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 
 /** Number of slots the member chooses. */
@@ -173,11 +173,7 @@ function writeTabBar(mode, compute, options = {}) {
         submitter: options.submitter,
         toast: false,
         errorMessage: state.dataset.tabbarError,
-        onSuccess: async () => {
-            if ((await reloadMenu()) && options.onDone) {
-                options.onDone();
-            }
-        },
+        onSuccess: () => renderSavedMenu(options.onDone),
         onError: (status) => {
             if (status !== 409) {
                 return false;

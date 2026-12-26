@@ -1288,6 +1288,29 @@ val testNavRailJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-rail.js"))
   }
 
+val testNavSavedRefreshJs =
+  registerNodeScriptTest(
+    "testNavSavedRefreshJs",
+    "Tests for a stored navigation change whose lists cannot be read again: the member is told that it is saved and the display is old.",
+    "scripts/nav-saved-refresh.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    listOf(
+        "dataset-version",
+        "krt-fetch",
+        "nav-edit",
+        "nav-favourite-order",
+        "nav-order",
+        "nav-preferences",
+        "nav-reset",
+        "nav-tabbar",
+      )
+      .forEach {
+        inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/$it.js"))
+      }
+  }
+
 val testNavToggleNamesJs =
   registerNodeScriptTest(
     "testNavToggleNamesJs",
@@ -2243,6 +2266,7 @@ tasks.named("check").configure {
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,
+    testNavSavedRefreshJs,
     testNavToggleNamesJs,
     testFavouriteOrderJs,
     testBoardSyncJs,
