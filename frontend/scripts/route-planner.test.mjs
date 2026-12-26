@@ -1319,6 +1319,23 @@ test('a press on a route opens nothing once another route of the result shows', 
     assert.deepEqual([page.did.opened, page.asked(`POST ${JOBS}/replan`)], [[], []]);
 });
 
+test('a search that is gone is repeated with no more stops than a search plans today', async () => {
+    const nine = { ...REQUEST, maxStops: 9 };
+    const running = found('old', { status: 'RUNNING', result: null });
+    const page = await planner({
+        work: { draft: nine, asked: nine, job: running },
+        answers: {
+            [`GET ${JOBS}/old`]: () => EXPIRED,
+            [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }),
+        },
+    });
+    await page.press('[data-route-retry]');
+
+    const sent = page.asked(`POST ${JOBS}/search`).map(({ payload }) => payload.maxStops);
+    assert.deepEqual(sent, [6]);
+    assert.equal(page.kept().asked.maxStops, 6);
+});
+
 /** Opens the planner on two routes whose job expired; what replans them answers in any order. */
 async function twoExpired(answers = {}, source = null) {
     const replans = laterEach();

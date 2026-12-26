@@ -1091,7 +1091,7 @@ engine. The web calls are `POST /api/v1/trade-routes/jobs/{replan,optimise,candi
 2. **Optimise with pinned stops:** stops held at given positions; free positions and forced
    terminals are searched up to the greater of n and the current stop count. An n above today's
    search limit is lowered to it, and the result keeps the lowered n as the number it was searched
-  with. Search lane; a route longer than that limit is refused.
+   with. Search lane; a route longer than that limit is refused.
 3. **Candidates for a position:** the 10 best terminals for a stop inserted at position i,
    optionally for one commodity. Without a base it runs from a request and a start terminal (the
    build start). For the last position it adds the **onward estimate**: the best single hop from the

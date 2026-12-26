@@ -459,13 +459,20 @@ export class RoutePlanner {
         });
     }
 
-    /** Asks once more for the job of the kept working state, which came to nothing. */
+    /**
+     * Asks once more for the job of the kept working state, which came to nothing. A request for more
+     * stops than a search plans today is lowered to them (REQ-TRADE-058).
+     */
     async restart() {
         const { source, built, asked, job } = this.work;
         if ((source?.kind === 'saved' || source?.kind === 'unit') && source.id) {
             await this.openStored(source.kind, source.id);
         } else if (built) await this.connect(built);
-        else await this.find(asked ?? draftOf(job?.request));
+        else {
+            const request = asked ?? draftOf(job?.request);
+            const maxStops = Math.min(request.maxStops, this.choices.limits.searchStops);
+            await this.find({ ...request, maxStops });
+        }
     }
 
     /**
