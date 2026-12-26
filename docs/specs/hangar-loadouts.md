@@ -836,8 +836,8 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - **Whoever is refused the mission is refused its loadouts**, with the answer of an unknown mission. That
   holds for its owner and co-managers too, for example of an internal mission of a unit they left, and
   for the owner's choice (REQ-MISSION-040).
-- **In a mission** a loadout shows only while its owner is a registered participant and the ship is
-  assigned. The managers' ship picker shows no loadout and no value.
+- **In a mission** managers and participants see a loadout only while its owner is a registered
+  participant and the ship is assigned. The managers' ship picker shows no loadout and no value.
 - **There is no switch to hide a loadout.** Whoever wants to show nothing marks none as active and
   chooses none for a mission.
 - Views are live and hold no copy: a finished mission shows no loadout, and none is kept in it.
