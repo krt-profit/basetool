@@ -177,6 +177,17 @@ class LoadoutAcquisitionTest {
   }
 
   @Test
+  void anotherPart_cannotKeepTheBlueprintOfTheOneItReplaces() {
+    Blueprint former = recipes.recipe(parts.otherShield, 1, null);
+    save(0, crafted(null));
+
+    refused(
+        LoadoutProblemCode.LOADOUT_BLUEPRINT_NOT_OF_PART,
+        1,
+        got(parts.shield, Acquisition.CRAFTED, former.getP4kUuid()));
+  }
+
+  @Test
   void twoQualitiesForOnePosition_areRefused() {
     recipes.recipe(parts.otherShield, 1, null);
 
@@ -428,7 +439,11 @@ class LoadoutAcquisitionTest {
   }
 
   private void refused(LoadoutProblemCode code, SlotEntryRequest entry) {
-    ThrowingCallable save = () -> save(0, entry);
+    refused(code, 0, entry);
+  }
+
+  private void refused(LoadoutProblemCode code, long version, SlotEntryRequest entry) {
+    ThrowingCallable save = () -> save(version, entry);
     assertThatThrownBy(save)
         .isInstanceOfSatisfying(
             LoadoutRefusedException.class,

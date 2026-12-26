@@ -51,6 +51,11 @@ class QuantitiesTest {
   }
 
   @Test
+  void aQuantumSpeed_isWrittenInKilometresPerSecond() {
+    assertThat(quantities.quantumSpeed(283_046_000.0, Locale.GERMAN)).isEqualTo("283.046 km/s");
+  }
+
+  @Test
   void whatRoundingLeavesOfEqualSums_readsAsZero() {
     assertThat(quantities.plain(0.1 + 0.2 - 0.3, Locale.GERMAN)).isEqualTo("0");
   }

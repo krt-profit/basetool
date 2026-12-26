@@ -142,6 +142,15 @@ class ValuePanelTest {
         .extracting(ValueLine::difference)
         .containsExactly(
             new ValueDifference("+100", false), new ValueDifference("\u2212100", true));
+    assertThat(view(weaker, values("nose"), Locale.GERMAN).groups().getFirst().lines())
+        .extracting(ValueLine::difference)
+        .containsExactly(
+            new ValueDifference("\u2212100", false), new ValueDifference("+100", true));
+    LoadoutValuesDto stated = withDamage(damage(440.4), damage(1334.5));
+    assertThat(view(stated, values("nose"), Locale.GERMAN).groups().getFirst().lines())
+        .extracting(ValueLine::difference)
+        .containsExactly(
+            new ValueDifference("\u2212100", false), new ValueDifference("+100", true));
   }
 
   @Test

@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -276,6 +277,21 @@ class MissionLoadoutReadsTest {
         .andExpect(jsonPath("$[1].own.choiceVersion").value(0))
         .andExpect(jsonPath("$[2].own").doesNotExist());
     as(manager, get(LINES, missionId)).andExpect(jsonPath("$[?(@.own != null)]").isEmpty());
+  }
+
+  @Test
+  void aShipWhoseTypeCarriesNoLoadouts_offersItsOwnerNoChoice() throws Exception {
+    ShipType none = hangar.shipType("Bare", false);
+    MissionUnit delta = unit("Delta", hangar.ship(owner, none));
+    delta.setShipType(none);
+    missions.findById(missionId).orElseThrow().addAssignedUnit(delta);
+    renew();
+
+    as(owner, get(LINES, missionId))
+        .andExpect(jsonPath("$[0].own").exists())
+        .andExpect(jsonPath("$[3].unitName").value("Delta"))
+        .andExpect(jsonPath("$[3].line").doesNotExist())
+        .andExpect(jsonPath("$[3].own").doesNotExist());
   }
 
   @Test

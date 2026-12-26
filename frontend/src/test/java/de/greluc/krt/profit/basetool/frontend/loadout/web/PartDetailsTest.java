@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.model.DamageByType;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBeamDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDamageDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDefenceDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFactDto;
@@ -89,6 +90,32 @@ class PartDetailsTest {
         .isEqualTo(
             "Physisch 1 m \u00b7 Energie 2 m \u00b7 Distortion 3 m \u00b7 Thermisch 4 m"
                 + " \u00b7 Biochemisch 5 m \u00b7 Bet\u00e4ubung 6 m");
+  }
+
+  @Test
+  void aBeam_namesHowFarItDoesFullDamage_andWhereItDoesNone() {
+    LoadoutWeaponDto beam =
+        new LoadoutWeaponDto(
+            new SlotPartDto("nose", GUN),
+            null,
+            1,
+            null,
+            null,
+            List.of(),
+            null,
+            null,
+            List.of(),
+            null,
+            new LoadoutBeamDto(90.0, 50.0, 110.0),
+            null,
+            null,
+            null,
+            null,
+            null);
+
+    assertThat(details.of(weapons(beam), Locale.GERMAN).getFirst().lines())
+        .extracting(PartValueLine::label, PartValueLine::text)
+        .contains(tuple("Voller Schaden bis", "50 m"), tuple("Kein Schaden ab", "110 m"));
   }
 
   @Test

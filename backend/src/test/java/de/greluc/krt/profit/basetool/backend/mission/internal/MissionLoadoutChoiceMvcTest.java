@@ -283,6 +283,20 @@ class MissionLoadoutChoiceMvcTest {
   }
 
   @Test
+  void aChoiceForAShipTheUnitNoLongerCarries_isNotShown() throws Exception {
+    choose(escort, 0).andExpect(status().isOk());
+    renew();
+    jdbc.update("UPDATE mission_unit SET ship_id = ? WHERE id = ?", otherShip.getId(), unitId);
+    renew();
+
+    read(owner)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.shipId").value(otherShip.getId().toString()))
+        .andExpect(jsonPath("$.loadoutId").doesNotExist())
+        .andExpect(jsonPath("$.choiceVersion").value(1));
+  }
+
+  @Test
   void deletingTheChosenLoadout_letsTheActiveOneCount() throws Exception {
     choose(escort, 0).andExpect(status().isOk());
     assertThat(shownMissions()).containsExactly("Aurora");

@@ -140,6 +140,17 @@ class LoadoutAdminRoomTest {
   }
 
   @Test
+  void aBanAndItsEnd_reachTheAdministrators() {
+    clearInvocations(publisher);
+    banning.set(reporter.getId());
+    verify(publisher).publishAfterCommit(ROOM, BANS);
+
+    clearInvocations(publisher);
+    banning.lift(reporter.getId());
+    verify(publisher).publishAfterCommit(ROOM, BANS);
+  }
+
+  @Test
   void aBanThatMovesWithAMerge_reachesTheAdministrators_andTheMembersPages() {
     banning.set(reporter.getId());
     clearInvocations(publisher);
