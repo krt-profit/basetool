@@ -360,11 +360,37 @@ for (const [name, View] of Object.entries(VIEWS)) {
     assert.equal(shipped.length, 3);
     assert.ok(apart(shipped), `${name}: also beside those of the way back`);
 
+    const late = placed([
+        { on: there, sign: 'warning' },
+        { on: back, sign: 'ship' },
+    ]);
+    const alone = placed([{ on: back, sign: 'ship' }]);
+    const of = (signs, wanted) => signs.find(({ sign }) => sign === wanted);
+    assert.ok(
+        same(of(late, 'ship').at, of(alone, 'ship').at),
+        `${name}: the ship has the middle of its way, whichever way is named first`,
+    );
+
     const twice = placed([
         { on: there, sign: 'warning' },
         { on: there, sign: 'warning' },
     ]);
     assert.equal(twice.length, 1, `${name}: a way flown twice warns once`);
+}
+
+{
+    const there = { from: 'west', to: 'hurston' };
+    const back = { from: 'hurston', to: 'west' };
+    const data = {
+        paths: [there, back].map(({ from, to }) => way([from, to])),
+        signs: [there, back].map((on) => ({ on, sign: 'warning' })),
+    };
+    const { signs, paths } = draw(twoSystems(), 'stanton', data).overlay;
+    const lines = paths.map(({ runs }) => runs.flatMap(({ points }) => points));
+    signs.forEach(({ at: [x, y] }, index) => {
+        const box = [x - 1, y - 1, x + 1, y + 1];
+        assert.ok(runsThrough(lines[index], box), 'with room for both, each stands on its line');
+    });
 }
 
 {
