@@ -66,7 +66,7 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteRequest(
     @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
         List<@NotNull @Valid RouteShipEntry> ships,
-    @Nullable @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+    @With @Nullable @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
         Integer maxStops,
     boolean roundTrip,
     @With @Nullable UUID startTerminalId,

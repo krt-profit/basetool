@@ -1089,8 +1089,8 @@ engine. The web calls are `POST /api/v1/trade-routes/jobs/{replan,optimise,candi
    longer be sold as planned. A **keep mode** bounds each buy-sell path by the base's last full plan.
    Without a base it runs from a request and a stop sequence. Fast lane.
 2. **Optimise with pinned stops:** stops held at given positions; free positions and forced
-   terminals are searched up to the greater of n and the current stop count. Search lane; disabled
-   above the search limit.
+   terminals are searched up to the greater of n and the current stop count. An n above today's
+   search limit is lowered to it. Search lane; a route longer than that limit is refused.
 3. **Candidates for a position:** the 10 best terminals for a stop inserted at position i,
    optionally for one commodity. Without a base it runs from a request and a start terminal (the
    build start). For the last position it adds the **onward estimate**: the best single hop from the
@@ -1442,7 +1442,8 @@ need the plan itself, so they wait until the route is planned anew.
 - Above the timeline "n von m Stopps fest" and "Rest optimieren", disabled when every stop is fixed.
 - "Rest optimieren" runs optimise with pinned stops (REQ-TRADE-044) under the working request, up
   to the greater of n and the current stop count ("bis n Stopps", and "lange Suche" above 5). It
-  shows the search's progress, "n s / 60 s" and "Suche stoppen" (a stop keeps the best found). The
+  shows the search's progress, "n s / 60 s" and "Suche stoppen" (a stop keeps the best found). An n of an
+  earlier request above today's search limit is lowered to it. The
   result is an edit step; when the free stops are already the best, the step says so.
 - Above the search limit it is disabled with the hint that it searches at most the search limit
   while editing and inserting go on up to the route limit.
