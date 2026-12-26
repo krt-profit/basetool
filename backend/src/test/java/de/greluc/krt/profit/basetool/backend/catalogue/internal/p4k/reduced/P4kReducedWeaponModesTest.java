@@ -993,6 +993,19 @@ class P4kReducedWeaponModesTest {
   }
 
   @Test
+  void aDelayTheCatalogueLeavesOut_staysUnstated_andIsNotReportedAsUnread() {
+    modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 40, 600).put("componentOrdinal", 7));
+    modes.acceptActions(WEAPON, MAPPER.readTree(SEQUENCE.replace("\"delay\":600,", "")));
+
+    assertThat(modes.build(WEAPON, SINGLE_THEN_SEQUENCE, Map.of()))
+        .filteredOn(mode -> mode.modeIndex() == 1)
+        .singleElement()
+        .extracting(mode -> mode.details().sequence().steps())
+        .isEqualTo(List.of(new WeaponSequenceStep(1, null, WeaponDelayUnit.RPM, 1, true)));
+    assertThat(modes.unreadSequences(WEAPON)).isEmpty();
+  }
+
+  @Test
   void stepsThatFireTheSameShot_areOneEntry_withTheStepsOfBoth() {
     modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 30, 600).put("componentOrdinal", 7));
     modes.acceptBase(WEAPON, bullet(1, "10", 1L, 1, 30, 600).put("componentOrdinal", 7));
