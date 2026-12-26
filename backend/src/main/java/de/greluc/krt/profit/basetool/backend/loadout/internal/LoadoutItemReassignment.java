@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueReconciliationBusyException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReferenceParticipant;
 import java.util.Collection;
@@ -35,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Reports the parts and paints loadouts name (REQ-P4K-056) and moves them onto the surviving item
  * when catalogue items converge (REQ-LOADOUT-020). Every loadout it touches gets a new equipment
  * counter, so a save that still names the retired item is refused as stale.
+ *
+ * <p>The merge holds the items here, and a transaction that writes several loadouts can hold one of
+ * them and wait for such an item. The merge therefore never waits for a loadout.
  */
 @Component
 @RequiredArgsConstructor
@@ -49,9 +53,18 @@ public class LoadoutItemReassignment
     return gameItemIds.isEmpty() ? Set.of() : Set.copyOf(repository.referenced(gameItemIds));
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * @throws CatalogueReconciliationBusyException when another transaction holds a loadout that
+   *     names the retired item
+   */
   @Override
   public int reassignGameItem(@NotNull UUID retiredId, @NotNull UUID survivorId) {
-    List<UUID> loadouts = repository.lockNaming(retiredId);
+    List<UUID> loadouts = repository.lockFreeNaming(retiredId);
+    if (loadouts.size() < repository.countNaming(retiredId)) {
+      throw new CatalogueReconciliationBusyException();
+    }
     if (loadouts.isEmpty()) {
       return 0;
     }

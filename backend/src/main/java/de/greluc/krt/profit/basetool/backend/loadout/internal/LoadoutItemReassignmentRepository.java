@@ -33,23 +33,35 @@ import org.springframework.data.repository.query.Param;
  */
 interface LoadoutItemReassignmentRepository extends Repository<Loadout, UUID> {
 
+  /** The loadouts aliased {@code l} that name an item. */
+  String NAMING =
+      """
+      FROM ship_loadout l
+      WHERE l.paint_item_id = :itemId
+         OR EXISTS (SELECT 1 FROM ship_loadout_entry e
+                    WHERE e.loadout_id = l.id AND e.item_id = :itemId)
+      """;
+
   /**
-   * Locks the loadouts that name an item, before their entries, as a save does.
+   * Locks the loadouts that name an item, before their entries, as a save does. One that another
+   * transaction holds is left out instead of waited for.
    *
    * @param itemId the item
-   * @return the loadouts, locked in ascending order
+   * @return the locked loadouts
    */
   @Query(
-      value =
-          """
-          SELECT l.id FROM ship_loadout l
-          WHERE l.paint_item_id = :itemId
-             OR EXISTS (SELECT 1 FROM ship_loadout_entry e
-                        WHERE e.loadout_id = l.id AND e.item_id = :itemId)
-          ORDER BY l.id FOR UPDATE
-          """,
+      value = "SELECT l.id " + NAMING + " ORDER BY l.id FOR UPDATE OF l SKIP LOCKED",
       nativeQuery = true)
-  List<UUID> lockNaming(@Param("itemId") UUID itemId);
+  List<UUID> lockFreeNaming(@Param("itemId") UUID itemId);
+
+  /**
+   * Counts the loadouts that name an item, locked or not.
+   *
+   * @param itemId the item
+   * @return the number of loadouts
+   */
+  @Query(value = "SELECT count(*) " + NAMING, nativeQuery = true)
+  long countNaming(@Param("itemId") UUID itemId);
 
   /**
    * Raises the equipment counter of some loadouts.

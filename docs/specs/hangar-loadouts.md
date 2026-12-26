@@ -480,8 +480,13 @@ ship-type merge follows REQ-LOADOUT-019.
 - [x] A copy of a loadout that names the retired item answers `409` in the same case, and an undo leaves
   the item out.
 
+- [x] A merge that meets a loadout another write holds gives up at once and moves its entries in a later
+  attempt.
+
 A save, a copy and an undo hold the items they name before they write a loadout, in the order in which
-a merge locks both.
+a merge locks both. A transaction that writes several loadouts can hold one of them and then wait for an
+item of the next, so a merge never waits for a loadout: it is busy like one that meets a held stock lot
+(REQ-DATA-034), rolls back and is tried again.
 
 **Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`
 

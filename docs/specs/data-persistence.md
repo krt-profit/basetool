@@ -1969,7 +1969,8 @@ UEX-first and Wiki-first arrivals produce the same verified source link. Repairi
 persisted equivalent rows runs atomically, locks both catalogue identities in deterministic
 order, and delegates reference changes to each owning module through its catalogue SPI.
 The catalogue row locks fence concurrent FK inserts. Reconciliation acquires stock advisory
-locks without waiting while holding that fence; a busy lot rolls back and retries at most three
+locks and the rows of the loadouts that name a retired item without waiting while holding that fence;
+a busy lot or loadout rolls back and retries at most three
 times in fresh transactions. Exhaustion records a deferred failure and suppresses cleanup.
 Stock, order, allocation, ownership and location records retain their ids and quantities.
 Both original item rows and their complete price/statistic sets are archived before active
