@@ -3548,7 +3548,7 @@ Einkaufswert" beside it.
 **Acceptance**
 
 - [x] A tick on the phone updates the open flight view on the desktop without a reload.
-  *`flight-ticks.test.mjs`.*
+  *`flight-ticks.test.mjs`, `TradeFlightE2eTest`.*
 
 ### Edits in flight
 
@@ -4108,7 +4108,7 @@ a reconnect; it hears the member's room while a flight runs.
 **Acceptance**
 
 - [x] Ending the flight on another device removes the bar in place.
-  *`flight-start.test.mjs`.*
+  *`flight-start.test.mjs`, `TradeFlightE2eTest`.*
 
 **Enforced by (the header):** `TradeRoutePageRenderTest` · **Code:** `FlightBarSlot`
 
@@ -4150,7 +4150,8 @@ a reconnect; it hears the member's room while a flight runs.
 - [x] A start nobody confirmed opens no flight that ended before it. *`mission-flight.test.mjs`.*
 - [x] The end of a mission flight that shows says nothing about the next flight. *`mission-flight.test.mjs`.*
 - [x] A start and an end by others show at once on every open page, and a tick reads no list.
-  *`mission-flight.test.mjs`, `MissionFlightAuditTest`, `TradeRouteLiveSyncTest`.*
+  *`mission-flight.test.mjs`, `MissionFlightAuditTest`, `TradeRouteLiveSyncTest`,
+  `TradeFlightE2eTest`.*
 - [x] A write without an answer is told with the view and the plan closed, and a flight the member may no
   longer see closes. *`mission-flight.test.mjs`, `mission-random.test.mjs`.*
 - [x] A mission flight shows no text that speaks of the member's own flight. *`mission-flight.test.mjs`.*
