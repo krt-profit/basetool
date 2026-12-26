@@ -183,9 +183,11 @@ Because the trigger and the preview run every effect for every org unit, the web
 80 seconds for either instead of the ordinary call budget, inside the edge's 90-second proxy read
 timeout; a trigger the backend commits within that time is never reported to the admin as failed.
 The trigger bounds each of its lock waits to 20 seconds (a transaction-local `lock_timeout`): behind
-a stalled transaction it rolls back and answers `409 PESSIMISTIC_LOCK`, so it records nothing
-instead of committing after the web stopped waiting. A statement that waits for several locks in turn
-can reach the general query timeout of 30 seconds first (REQ-DATA-009) and is answered the same way.
+a stalled transaction it rolls back, records nothing and answers `409 PESSIMISTIC_LOCK`. A statement
+that waits for several locks in turn can reach the general query timeout of 30 seconds first
+(REQ-DATA-009) and is answered the same way. The bound holds for each wait, not for their sum: a
+trigger that waits several times, each time for less than 20 seconds, can still commit after the web
+stopped waiting; the history then lists the patch change.
 
 **Acceptance**
 
@@ -1538,11 +1540,13 @@ fixed order: stock, ships, refinery orders, money, reputation, active loadouts, 
 Between the stock and the ships the trigger takes the loaner locks (REQ-HANGAR-036) of all members
 whose ships the wipe removes or whose active loadouts the reset clears, together in ascending key
 order. A hangar write of one of these members that can change loaners waits for the trigger at most
-1.5 s and is then refused with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), so it cannot commit after
-the member saw an error. The wipe then locks all ships of the owners it wipes and the mission units
-of the ships and loaners that go, each in ascending id order. A member who joins them later,
-because an undo brought an old mark back for example, is locked without waiting; while a hangar write
-of that member runs, the trigger is refused with `409 PESSIMISTIC_LOCK` and rolls back whole.
+1.5 s and is then refused with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), so it does not commit
+behind the trigger after the member saw an error. A write that needs only a ship the trigger holds,
+such as a unit's ship assignment or a loadout's, is refused after the same time. The wipe then locks
+all ships of the owners it wipes and the mission units of the ships and loaners that go, each in
+ascending id order. A member who joins them later, because an undo brought an old mark back for
+example, is locked without waiting; while a hangar write of that member runs, the trigger is refused
+with `409 PESSIMISTIC_LOCK` and rolls back whole.
 
 **Acceptance**
 
