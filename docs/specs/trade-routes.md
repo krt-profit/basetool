@@ -2415,8 +2415,9 @@ Recorded in
   fleet holds it "Flotte geändert" and recomputes nothing. A deleted mission unit leaves the fleet;
   a new mission unit joins no fleet by itself.
 - A loadout that gives a fleet ship another drive, capacity or container sizes than the stored plan
-  used marks the route in the same way, compared when the route is read. Readers who may not see the
-  drive (REQ-TRADE-104) get the mark for a changed capacity only.
+  used marks the route in the same way, compared when the route is read. A drive is another one when
+  its item or its values differ, not when only the reason it counts for does. Readers who may not see
+  the drive (REQ-TRADE-104) get the mark for a changed capacity only.
 - "Flotte übernehmen" by a mission manager re-plans and stores the plan.
 
 **Acceptance**
@@ -2425,7 +2426,7 @@ Recorded in
   was.
 - [x] A changed loadout with the same drive, capacity and container sizes marks nothing.
 
-**Enforced by:** `MissionRoutesControllerTest`, `FleetBoardsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `FleetBoardsTest`, `MissionRouteViewsTest`
 
 #### REQ-TRADE-103 — A route chain shows each ship's transfer legs
 

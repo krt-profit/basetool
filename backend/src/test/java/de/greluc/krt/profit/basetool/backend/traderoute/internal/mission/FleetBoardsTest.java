@@ -34,9 +34,12 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -179,11 +182,46 @@ class FleetBoardsTest {
     FleetShip ship = boards.read(MISSION).ships().getFirst();
     RouteShipEntry planned = ship.entry(null, 0, null);
     RouteShipValues values = Objects.requireNonNull(planned.values());
+    RouteShipDrive own = Objects.requireNonNull(values.drive());
     RouteShipValues older =
-        values.withDrive(Objects.requireNonNull(values.drive()).withGameVersion("4.9.0"));
+        values.withDrive(
+            new RouteShipDrive(
+                own.itemId(), own.source(), own.crafted(), own.estimates(), own.values(), "4.9.0"));
 
     assertThat(ship.isIn(planned.withValues(older))).isTrue();
     assertThat(ship.fliesLike(older)).isTrue();
+  }
+
+  @Test
+  void theSameDriveOnceItsStaleEntryIsRemovedIsTheSameShip() {
+    unit(type("10"), hangarShip(new OutfitCargo.Amount(74, List.of(1.0, 8.0))), true);
+    FleetShip ship = boards.read(MISSION).ships().getFirst();
+    RouteShipEntry planned = ship.entry(null, 0, null);
+    RouteShipValues values = Objects.requireNonNull(planned.values());
+    RouteShipDrive own = Objects.requireNonNull(values.drive());
+    RouteShipValues standingIn =
+        values.withDrive(
+            new RouteShipDrive(
+                own.itemId(),
+                DriveSource.LOADOUT,
+                own.crafted(),
+                Set.of(DriveEstimate.STALE_LOADOUT_ENTRY),
+                own.values(),
+                own.gameVersion()));
+    RouteShipValues anotherItem =
+        values.withDrive(
+            new RouteShipDrive(
+                UUID.randomUUID(),
+                own.source(),
+                own.crafted(),
+                own.estimates(),
+                own.values(),
+                own.gameVersion()));
+
+    assertThat(ship.isIn(planned.withValues(standingIn))).isTrue();
+    assertThat(ship.fliesLike(standingIn)).isTrue();
+    assertThat(ship.isIn(planned.withValues(anotherItem))).isFalse();
+    assertThat(ship.fliesLike(anotherItem)).isFalse();
   }
 
   private ShipType type(String scu) {

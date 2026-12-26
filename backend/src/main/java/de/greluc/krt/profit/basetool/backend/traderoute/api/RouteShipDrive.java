@@ -54,7 +54,7 @@ public record RouteShipDrive(
     boolean crafted,
     @With(AccessLevel.PRIVATE) @NotNull @Unmodifiable Set<@NotNull DriveEstimate> estimates,
     @NotNull QuantumDrive values,
-    @With @Nullable @Size(max = RouteShipDrive.MAX_VERSION_LENGTH) String gameVersion) {
+    @Nullable @Size(max = RouteShipDrive.MAX_VERSION_LENGTH) String gameVersion) {
 
   /** The longest name of a game version. */
   static final int MAX_VERSION_LENGTH = 32;
@@ -102,18 +102,18 @@ public record RouteShipDrive(
   }
 
   /**
-   * Whether two ships fly with the same drive and values, whatever game version stated them.
+   * Whether two ships fly with the same drive and values, whatever game version stated them and
+   * whatever makes the drive count.
    *
    * @param one a drive, or {@code null} for an unknown one
    * @param other another drive, or {@code null} for an unknown one
-   * @return {@code false} when the drive, its origin or its values differ
+   * @return {@code false} when the drive or its values differ
    */
   public static boolean flySame(@Nullable RouteShipDrive one, @Nullable RouteShipDrive other) {
-    return Objects.equals(unversioned(one), unversioned(other));
-  }
-
-  private static @Nullable RouteShipDrive unversioned(@Nullable RouteShipDrive drive) {
-    return drive == null ? null : drive.withGameVersion(null);
+    if (one == null || other == null) {
+      return one == null && other == null;
+    }
+    return Objects.equals(one.itemId, other.itemId) && one.values.equals(other.values);
   }
 
   /**

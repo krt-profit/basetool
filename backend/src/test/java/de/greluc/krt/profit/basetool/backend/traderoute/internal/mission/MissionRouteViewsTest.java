@@ -180,7 +180,9 @@ class MissionRouteViewsTest {
     today(stored);
 
     route.store(found, route.getFleet(), Instant.EPOCH);
-    assertThat(shipFor(true).drive()).isEqualTo(guessed);
+    MissionRouteShip seen = shipFor(true);
+    assertThat(seen.drive()).isEqualTo(guessed);
+    assertThat(seen.changes()).isEmpty();
     assertThat(shipFor(false).drive()).isNull();
 
     route.store(found, List.of(), Instant.EPOCH);
