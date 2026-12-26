@@ -21,7 +21,15 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
+import {
+    age,
+    decimal,
+    distance,
+    duration,
+    estimatedDuration,
+    money,
+    signed,
+} from '/js/traderoute/route-format.js';
 import { availabilityText } from '/js/traderoute/rating-markup.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
@@ -476,7 +484,8 @@ function detourBox(leg) {
  * @param {Leg} leg the leg
  * @param {number} loaded the SCU aboard
  * @param {number} hold the SCU all ships plan with
- * @param {string[]} drives why the drives behind its time are estimates
+ * @param {string[]} drives the reasons the reader may know why the drives behind its time are
+ *     estimates
  * @returns {KrtHtml} the leg
  */
 function legLine(leg, loaded, hold, drives) {
@@ -489,8 +498,8 @@ function legLine(leg, loaded, hold, drives) {
     const gateways = [jumps[0]?.from, ...jumps.map(({ to }) => to)].filter(Boolean).join(' → ');
     const way = points.map(({ name, nameDe }) => localisedName(name, nameDe)).join(' → ');
     return krtHtml`<li class="trade-leg"${way ? krtHtml` title="${way}"` : ''}><span class="trade-leg__figures"><strong>${
-        reasons ? '≈ ' : ''
-    }${gap ? routeText(`gap.${gap}`) : duration(seconds)}</strong><span>${distance(metres)}</span>${
+        gap ? routeText(`gap.${gap}`) : estimatedDuration(seconds)
+    }</strong><span>${distance(metres)}</span>${
         jumps.length > 0
             ? krtHtml`<span>${countText('leg.jumps', jumps.length)}${
                   crossing ? ` (${routeText('leg.crossing')})` : ''

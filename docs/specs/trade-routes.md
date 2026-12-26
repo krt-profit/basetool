@@ -356,7 +356,8 @@ a row cost their loading only, no second overhead.
   the game files (REQ-P4K-005), kept with the drive in every stored and copied route. Another
   version alone makes no drive another one. A reader who may not see a drive (REQ-TRADE-104) sees no
   version for it.
-- On the page an estimated drive marks the ship and every leg with a time. A cargo grid without a
+- On the page an estimated drive marks the ship and, with its reason, every leg with a time. The "≈"
+  before a leg's time needs no reason. A cargo grid without a
   readable capacity and a factory part that may change the hold mark the ship's hold, and a warning
   names the ships whose hold nobody can read. The part is named by its ship, the kind of its slot and
   the reason: the part is retired, it no longer fits, or the drive slot is empty. Two slots of a kind
@@ -1808,7 +1809,8 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   a job).
 - The stop time with its parts: overhead + loading by mode + convoy surcharge × further loading
   ships; the auto-load fee "nicht abgezogen".
-- A leg: duration ("≈" when estimated, the reason as tooltip), Gm, jumps with the crossing constant,
+- A leg: duration with "≈" (REQ-TRADE-009) and, where the reader may know a reason, the marker
+  "≈ geschätzt" with the reason as tooltip, Gm, jumps with the crossing constant,
   aboard / hold, the gateway sequence of a cross-system leg, and the detour box (REQ-TRADE-030).
 - On phones a cargo line stacks in three rows (side and commodity; SCU, price, sum; age,
   availability, action).

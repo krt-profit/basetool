@@ -255,7 +255,7 @@ test('the head of the route marks an estimated drive and an estimated hold', () 
     );
 });
 
-test('an estimated drive marks every leg with a time', () => {
+test('every leg shows its time as an estimate and an estimated drive adds its reason', () => {
     const shown = route(plain().stops, { legs: [leg()] });
     const drawn = (estimates) => {
         const ships = flying({}, { drive: { estimates } });
@@ -266,6 +266,7 @@ test('an estimated drive marks every leg with a time', () => {
             .split('trade-leg"')
             .slice(1);
 
+    assert.match(legs([])[0], /≈ 5 min/);
     assert.doesNotMatch(legs([]).join(), /marker\.estimated/);
     assert.match(legs(['SUBSTITUTE_VALUES'])[0], /≈ 5 min.*estimate\.SUBSTITUTE_VALUES/);
 });
@@ -292,7 +293,7 @@ test('a leg of unknown time is no estimate of a drive', () => {
     const ships = flying({}, { drive: { estimates: ['SUBSTITUTE_VALUES'] } });
     const drawn = { route: shown, job: job([shown], ships), choices, ratings: NO_RATINGS };
 
-    assert.doesNotMatch(String(timeline(drawn)), /marker\.estimated/);
+    assert.doesNotMatch(String(timeline(drawn)), /marker\.estimated|≈ gap/);
 });
 
 test('every reason for an estimate marks the route, whichever leg, stop or ship has it', () => {
