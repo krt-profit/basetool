@@ -923,7 +923,7 @@ A step reads what identifies a row (GUID, class name, name, SC Wiki key and UUID
 resource group, category, manufacturer, output item) through the run's view: `P4kImportContext`,
 `P4kPreviewKeys`, `P4kRunRows` and `P4kRunShips`. The reads that still go to the row are listed in
 `backend/src/test/resources/architecture/p4k-run-view-reads.txt`, each class, entity and getter with
-the number of its uses and one reason: the getter is
+the number of its uses per reason: the getter is
 handed to the view (`HANDED_TO_VIEW`), rows of the kind are found by GUID alone (`KIND_NEVER_MOVES`),
 the run has not written the row yet (`BEFORE_WRITE`), the step reads the value only where the run keeps
 the stored one (`KEPT_BY_RUN`), or only an APPLY or an admin's action reads it (`APPLY_ONLY`).
@@ -1739,11 +1739,12 @@ neither take the found record nor make it a conflict. When both records carry th
 (REQ-P4K-050). Any other such record is unmatched and follows the seeding rule (REQ-P4K-009). A row
 holding a GUID the catalogue no longer lists stays a candidate.
 
-Of several rows covering a record one gets its blueprints (REQ-P4K-028): a row hidden from members
-(REQ-P4K-016, REQ-P4K-056) only when every one is hidden; among the rest the one a stored blueprint of
-the record is already linked to; without such a link the one whose own record has the smallest GUID. A
-preview, its APPLY and the next run pick the same row, also when the row holding the record's GUID
-moves to its own record (REQ-P4K-055).
+Of several rows covering a record a blueprint of it goes to one (REQ-P4K-028): a row hidden from members
+(REQ-P4K-016, REQ-P4K-056) only when every one is hidden; among the rest the one the blueprint is
+already linked to; then one another stored blueprint of the record is linked to; then any. Where that
+leaves several, the one whose own record has the smallest GUID counts. A preview, its APPLY and the next
+run pick the same row, also when the row holding the record's GUID moves to its own record
+(REQ-P4K-055).
 
 A row an earlier seeding created for one record ("Door Control", "Door", "Corpse") therefore no
 longer turns every other record of that name into a `GUID_CONFLICT` case.
@@ -2640,6 +2641,7 @@ the item's name.
 
 **Enforced by:** `P4kImportServiceSeedingTest`, `P4kCoveredBlueprintImportTest`, `P4kCoveringItemsTest`,
 `ScWikiBlueprintSyncServiceTest`, `catalogue-admin.test.mjs` · **Code:** `P4kCoveredBlueprints`,
+`P4kPlacedBlueprint`, `P4kCoveringItems`,
 `P4kBlueprintReconciler`, V591 · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
 
 ### REQ-P4K-029 — the import stores the produced item's GUID that keys a member's blueprints

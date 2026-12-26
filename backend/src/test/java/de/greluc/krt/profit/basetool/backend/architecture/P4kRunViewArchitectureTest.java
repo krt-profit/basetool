@@ -86,7 +86,10 @@ class P4kRunViewArchitectureTest {
           "getOutputItem",
           "displayName");
 
-  /** The direct reads: class, entity with a called or a referenced getter, uses, reason. */
+  /**
+   * The direct reads: class, entity with a called or a referenced getter, uses, reason; a getter
+   * used for two reasons has a line for each.
+   */
   private static final String LIST = "/architecture/p4k-run-view-reads.txt";
 
   /** The uses the list allows in all, which a change may lower and not raise. */
@@ -212,17 +215,29 @@ class P4kRunViewArchitectureTest {
     try (InputStream in = P4kRunViewArchitectureTest.class.getResourceAsStream(LIST)) {
       assertThat(in).isNotNull();
       Map<String, Integer> listed = new TreeMap<>();
+      Set<String> reasons = new HashSet<>();
       new String(in.readAllBytes(), StandardCharsets.UTF_8)
           .lines()
           .map(line -> line.split(" "))
           .forEach(line -> {
             assertThat(line).as(Arrays.toString(line)).hasSize(4);
             assertThat(Reason.valueOf(line[3])).isNotNull();
-            assertThat(listed.put(line[0] + " " + line[1], Integer.valueOf(line[2]))).isNull();
+            String read = line[0] + " " + line[1];
+            assertThat(reasons.add(read + " " + line[3])).as(read).isTrue();
+            listed.merge(read, uses(line), Integer::sum);
           });
       return listed;
     } catch (IOException e) {
       throw new IllegalStateException("The list of direct reads cannot be read.", e);
+    }
+  }
+
+  private static int uses(@NotNull String[] line) {
+    try {
+      return Integer.parseInt(line[2]);
+    } catch (NumberFormatException e) {
+      throw new IllegalStateException(
+          "The number of uses is no number in the line: " + String.join(" ", line), e);
     }
   }
 }

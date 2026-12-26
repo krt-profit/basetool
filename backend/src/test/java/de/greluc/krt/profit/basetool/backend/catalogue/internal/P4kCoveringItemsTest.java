@@ -28,7 +28,10 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Of several items covering one, a visible one goes first, then a linked one, then the first. */
+/**
+ * Of several items covering one, a visible one goes first, then the one the blueprint is linked to,
+ * then the one another blueprint is linked to, then the first.
+ */
 class P4kCoveringItemsTest {
 
   private final GameItem first = item();
@@ -53,6 +56,16 @@ class P4kCoveringItemsTest {
   }
 
   @Test
+  void theItemOfAnotherBlueprint_comesAfterTheOwnOne_andBeforeTheFirst() {
+    assertThat(items.pick(List.of(), List.of(third, second), _ -> false))
+        .extracting(P4kSourced::value)
+        .isSameAs(second);
+    assertThat(items.pick(List.of(third), List.of(second, third), _ -> false))
+        .extracting(P4kSourced::value)
+        .isSameAs(third);
+  }
+
+  @Test
   void aHiddenOne_stepsBack_alsoWhenItIsLinked() {
     assertThat(picked(List.of(), List.of(first))).isSameAs(second);
     assertThat(picked(List.of(first), List.of(first))).isSameAs(second);
@@ -68,11 +81,11 @@ class P4kCoveringItemsTest {
 
   @Test
   void anItemNoRowCovers_hasNone() {
-    assertThat(P4kCoveringItems.NONE.pick(List.of(first), _ -> false)).isNull();
+    assertThat(P4kCoveringItems.NONE.pick(List.of(first), List.of(), _ -> false)).isNull();
   }
 
   private GameItem picked(List<GameItem> linked, List<GameItem> hidden) {
-    P4kSourced<GameItem> picked = items.pick(linked, hidden::contains);
+    P4kSourced<GameItem> picked = items.pick(linked, List.of(), hidden::contains);
     return picked == null ? null : picked.value();
   }
 

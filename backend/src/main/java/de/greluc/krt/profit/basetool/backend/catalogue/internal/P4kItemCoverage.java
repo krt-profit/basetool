@@ -143,8 +143,8 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
   }
 
   /**
-   * Finds the items that {@linkplain #covers cover} an item among the rows of its class name and
-   * its name.
+   * Finds the items that {@linkplain #covers cover} an item among the rows of its GUID, its class
+   * name and its name.
    *
    * @param item the covered item
    * @param rows the item rows of the run
@@ -156,6 +156,7 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
     return new P4kCoveringItems(
         Stream.of(
                 rows.byP4kUuid(guid).stream(),
+                rows.byWikiUuid(guid).stream(),
                 Stream.ofNullable(item.className()).flatMap(key -> rows.byClassName(key).stream()),
                 Stream.ofNullable(item.nameEn()).flatMap(key -> rows.byName(key).stream()))
             .flatMap(Function.identity())
