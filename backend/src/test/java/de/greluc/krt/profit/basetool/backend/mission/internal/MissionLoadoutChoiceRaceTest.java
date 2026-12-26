@@ -73,6 +73,7 @@ class MissionLoadoutChoiceRaceTest {
 
   private LockRace race;
   private UUID owner;
+  private UUID manager;
   private UUID loadout;
   private UUID otherShip;
   private UUID missionId;
@@ -94,6 +95,7 @@ class MissionLoadoutChoiceRaceTest {
         type.getId());
     User member = hangar.user("owner");
     owner = member.getId();
+    manager = hangar.user("manager").getId();
     Ship ship = hangar.ship(member, type);
     otherShip = hangar.ship(member, type).getId();
     loadout = loadouts.create(owner, ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
@@ -173,8 +175,8 @@ class MissionLoadoutChoiceRaceTest {
     return choices.choose(owner, missionId, unitId, new MissionUnitLoadoutRequest(loadout, 0L));
   }
 
-  private static LockRace.Caller manager() {
-    return LockRace.Caller.of(UUID.randomUUID(), Roles.ADMIN);
+  private LockRace.Caller manager() {
+    return LockRace.Caller.of(manager, Roles.ADMIN);
   }
 
   private Void assignOtherShip() {
