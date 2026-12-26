@@ -21,8 +21,9 @@ tasks.named("test").configure { finalizedBy(tasks.named("jacocoTestReport")) }
 val generatedClassExcludes =
   listOf("**/*MapperImpl.class", "**/*MapperImpl\$*.class", "**/*Application.class")
 
-fun filterGenerated(classes: FileCollection): FileCollection =
-  files(classes.files.map { dir -> fileTree(dir) { exclude(generatedClassExcludes) } })
+// Built by the compile tasks, so a report without the test task still sees the classes.
+val ownClassTree =
+  sourceSets["main"].output.classesDirs.asFileTree.matching { exclude(generatedClassExcludes) }
 
 val coverageModules = configurations.dependencyScope("coverageModules")
 
@@ -86,7 +87,7 @@ tasks.named<JacocoReport>("jacocoTestReport") {
     csv.required.set(true)
     html.required.set(true)
   }
-  classDirectories.setFrom(filterGenerated(classDirectories))
+  classDirectories.setFrom(ownClassTree)
   classDirectories.from(moduleClassTree)
   executionData.from(moduleExecutionData.incoming.files)
   sourceDirectories.from(moduleSources.incoming.files)
@@ -98,7 +99,7 @@ val branchFloor = coverageSettings.branchFloor
 
 tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
   dependsOn(tasks.named("test"))
-  classDirectories.setFrom(filterGenerated(classDirectories))
+  classDirectories.setFrom(ownClassTree)
   classDirectories.from(moduleClassTree)
   executionData.from(moduleExecutionData.incoming.files)
   violationRules {

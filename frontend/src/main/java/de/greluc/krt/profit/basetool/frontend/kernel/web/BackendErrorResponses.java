@@ -29,7 +29,6 @@ import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -103,10 +102,10 @@ public final class BackendErrorResponses {
   /**
    * Runs a backend call from a proxy whose callers read the HTTP status (a {@code fetch} that tests
    * {@code response.ok}, a download link): a {@link BackendServiceException} is rethrown as a
-   * {@link ResponseStatusException} with the backend's status, so the global handler answers with
-   * that status for JSON and HTML callers alike. A session gate's refusal outside a gate's own
-   * page, a {@link ReauthenticationRequiredException} and every other exception propagate
-   * unchanged.
+   * {@link ResponseStatusException} with the backend's status and {@code Retry-After}, so the
+   * global handler answers with that status for JSON and HTML callers alike. A session gate's
+   * refusal outside a gate's own page, a {@link ReauthenticationRequiredException} and every other
+   * exception propagate unchanged.
    *
    * @param call the backend call, normally through {@code BackendApiClient#execute}
    * @param <T> the call's result type
@@ -120,8 +119,7 @@ public final class BackendErrorResponses {
       return call.get();
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
-      throw new ResponseStatusException(
-          HttpStatusCode.valueOf(e.getStatusCode()), "The backend request failed.", e);
+      throw new RelayedStatusException(e);
     }
   }
 

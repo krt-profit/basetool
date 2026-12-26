@@ -83,6 +83,11 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     versioning-strategy: increase
+    groups:
+      three:
+        patterns:
+          - "three"
+          - "@types/three"
     labels:
       - dependencies
     commit-message:

@@ -1,6 +1,6 @@
 # ADR-0481 — Travel geometry and the starmap are two modules, and stock reaches the map through an SPI
 
-- **Status:** Accepted, not implemented
+- **Status:** Accepted (partly implemented)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** amends [ADR-0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md)

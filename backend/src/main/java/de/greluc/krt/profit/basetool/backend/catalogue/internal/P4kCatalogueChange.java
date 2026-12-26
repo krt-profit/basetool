@@ -59,6 +59,6 @@ public class P4kCatalogueChange {
   /** Evicts before publishing, so a receiver that re-reads on the event reads past the caches. */
   private void evictAndPublish() {
     cacheEvictionService.evictP4kSyncedMasterData();
-    catalogueLiveSync.announceNow();
+    catalogueLiveSync.announceWithStarmapNow();
   }
 }

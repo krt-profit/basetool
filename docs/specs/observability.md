@@ -1494,7 +1494,7 @@ tag values several modules share or the platform owns; every other name sits in 
 `<Module>MetricNames` in its `api` package (`BankMetricNames`, `ExchangeMetricNames`, …). A module
 with no published API keeps its holder in `internal` (`NavigationMetricNames`). The frontend (package `metrics`) and the ingest
 (`observability`) each have their own `MetricNames`. Scheduled-job health flows through the
-shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`),
+shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`, `StarmapBusinessGauges`),
 on a fixed timer (`app.monitoring.business-metrics.interval-ms`, default 60 s, one read-only
 transaction per pass) rather than per-scrape.
 
@@ -1679,10 +1679,10 @@ reports.
   `basetool_scheduled_job_duration_seconds{task}` timer,
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
-  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the twenty
-  wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
+  twenty-one wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `scwiki_sync`, `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
@@ -1712,7 +1712,7 @@ reports.
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
-  `exchange_catalog_snapshot_retention`, > 26 h),
+  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -2575,9 +2575,10 @@ reports.
   and a sudden swing from `forwarded` to `peer` is the signature of an edge/proxy-trust
   misconfiguration that would silently collapse every caller onto one bucket. The address itself
   never becomes a label. The per-subject limiter (`SubjectRateLimitingFilter`, REQ-SEC-033) writes
-  the same two counters with the bounded values `bucket="subject"` (writes and stream connects) and,
-  since 2026-09-22, `bucket="subject_export"` (the export carve-out, APPSEC-10); both are covered by
-  the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
+  the same two counters with the bounded values `bucket="subject"` (writes and stream connects),
+  `bucket="subject_export"` (the export carve-out, APPSEC-10) and one label per budget of single
+  operations, so far `bucket="subject_map_filter"` (REQ-MAP-035); all are covered by the `by
+  (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
 
 - `basetool_api_client_requests_total{client_id}` counter (`ApiClientMetricsFilter`, A8) — one per
   authenticated `/api/**` request, keyed on the token's `azp` and bounded by
@@ -3312,7 +3313,7 @@ label**, a tag, an MDC field or a log line.
 - `basetool_quick_access_search_total{kind, outcome}` counter in the frontend's
   quick-access search (REQ-UI-033, `QuickAccessSearchMetrics`), one increment per entity type per
   search, every pair registered at zero. `kind` ∈ the `QuickAccessSearchKind` keys
-  (`mission`, `operation`, `material`, `blueprint`, `ship`, `job_order`);
+  (`mission`, `operation`, `material`, `blueprint`, `ship`, `job_order`, `place`);
   `outcome` ∈ `hits`, `empty`, `error` (a contributor that failed closed),
   `timeout` (a contributor that did not answer within 2 s).
 - `basetool_notification_created_total{notification_type}` and
@@ -5407,7 +5408,8 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 ### REQ-OBS-028 — The route tool is measured and alerted
 
-> [!note] Specified, not implemented. The route tool's own spec holds the rules
+> [!note] Built so far: the job `uex_jump_point_sync` with its leg in `ScheduledJobStale`; everything
+> else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 
@@ -5461,19 +5463,23 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-029 — The starmap is measured and alerted
 
-> [!note] Specified, not implemented. The rules are REQ-MAP-007 and REQ-MAP-036 of
-> [`starmap.md`](starmap.md); this entry is the map the monitoring plane reads them from.
+> [!note] The rules are REQ-MAP-007 and REQ-MAP-036 of [`starmap.md`](starmap.md); this entry is the
+> map the monitoring plane reads them from. The two measuring metrics are specified, not implemented.
 
 - **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
   `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
   enumeration; no member, place, commodity, ship or search text is a label (REQ-OBS-006).
-- **Alerts**, all `warning`: `StarmapObjectsMissing`, `StarmapErrors`, `StarmapSlow`.
+  The backend counts the map objects every 15 minutes (`StarmapBusinessGauges`).
+- **Alerts**, all `warning`: `StarmapObjectsMissing` (`business.yml`), `StarmapErrors` and
+  `StarmapSlow` (`apps.yml`), pinned by `starmap_objects_missing_test.yml`, `starmap_errors_test.yml`
+  and `starmap_slow_test.yml`. The map's addresses are `/starmap*` on the frontend and
+  `/api/v1/starmap*` on the backend, not the admin pages.
 - **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`.
 
 **Acceptance**
 
-- [ ] Every alert above has a promtool rule test that fires and stays silent.
-- [ ] The dashboard renders each panel from an existing metric.
+- [x] Every alert above has a promtool rule test that fires and stays silent.
+- [x] The dashboard renders each panel from an existing metric.
 
 **Related:** REQ-OBS-006, REQ-OBS-011, REQ-MAP-007, REQ-MAP-036 · **Issues:**
 [#4355](https://github.com/krt-profit/basetool/issues/4355)

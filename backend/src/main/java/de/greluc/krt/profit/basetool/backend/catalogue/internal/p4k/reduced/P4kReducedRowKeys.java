@@ -325,7 +325,10 @@ final class P4kReducedRowKeys {
             optional(Key.text("recordPath"))),
         Keys.of(
             P4kKind.STARMAP_OBJECT,
-            Set.of(P4kReducedStarmap.TYPES, P4kReducedStarmapAmenities.AMENITIES),
+            Set.of(
+                P4kReducedStarmap.TYPES,
+                P4kReducedStarmapAmenities.AMENITIES,
+                P4kReducedJurisdictions.JURISDICTIONS),
             GUID_KEY),
         Keys.of(
             P4kKind.STARMAP_OBJECT, Set.of(P4kReducedStarmap.PLACEMENTS), Key.guid("objectGuid")),

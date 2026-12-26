@@ -1,8 +1,8 @@
 name: Set up JDK 27 and Gradle
 
 description: >
-  Installs Temurin JDK 27 and configures gradle/actions/setup-gradle, the two steps every
-  Gradle-running workflow in this repository starts with. One place for both pins.
+  Installs the pinned Temurin JDK 27 (../setup-jdk) and configures gradle/actions/setup-gradle,
+  the two steps every Gradle-running workflow in this repository starts with.
 
 inputs:
   cache-read-only:
@@ -32,12 +32,7 @@ runs:
   using: composite
   steps:
     - name: Set up JDK 27 (Temurin)
-      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-      with:
-        distribution: temurin
-        java-version: '27'
-        verify-signature: true
-        force-download: true
+      uses: ./.github/actions/setup-jdk
 
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb

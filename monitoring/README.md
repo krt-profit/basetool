@@ -167,7 +167,7 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   exporters get theirs from the role's `exporter-web.yml.j2`. `scripts/check-monitoring-tls.py`
   (CI: repo-lint) fails a listener without client verification, a client without its leaf, or
   anything below TLS 1.3.
-- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 15
+- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 16
   dashboards, provisioned **read-only** (see the sandbox-export workflow below). `15-exchange.json`
   („Exchange") is the per-client view of the third-party exchange, with a `client_id` variable
   that filters its metrics and its gateway log panel, a row „Hangar" for the hangar reads (see
@@ -177,7 +177,9 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   import is due, the last APPLY run, the stamped rows, the open review cases, the items an admin hid
   as not obtainable (REQ-P4K-048), the open storage-place proposals (panel 28, REQ-P4K-086), the
   refused uploads (REQ-OBS-022) and, in its row „Loaner", the
-  loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below).
+  loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below). `17-starmap.json`
+  („Starmap") shows the map objects by kind, the requests, errors and answer times of the map, the
+  cache of the star systems and the refused filter requests (REQ-MAP-036).
 
 > **Client attribution of relayed exchange calls (operator note).** `basetool_api_client_requests_total`
 > counts a call the ingest gateway relays for an exchange client under that client's registered id

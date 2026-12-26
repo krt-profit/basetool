@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.refinery.web;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
@@ -30,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderCreateRequest;
+import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderFilter;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderMapper;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderQueryService;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderService;
@@ -86,14 +88,34 @@ public class RefineryOrderController {
    *
    * @param jwt the calling member's token
    * @param onlyMine whether only the caller's orders are counted
+   * @param locationId optional storage place the counted orders are at (REQ-REFINERY-031)
    * @return the four segment totals
    */
   @GetMapping("/counts")
   @PreAuthorize("isAuthenticated()")
   @Transactional(readOnly = true)
   public RefineryOrderCountsDto counts(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "false") boolean onlyMine,
+      @RequestParam(required = false) UUID locationId) {
+    return refineryOrderQueryService.countSegments(
+        userService.getUserIdFromJwt(jwt), onlyMine, locationId);
+  }
+
+  /**
+   * Returns the storage places of the orders under the selected owner or tenant scope, the choice
+   * of the list's location filter (REQ-REFINERY-031).
+   *
+   * @param jwt the calling member's token
+   * @param onlyMine whether only the caller's orders count
+   * @return each place once, by name
+   */
+  @GetMapping("/locations")
+  @PreAuthorize("isAuthenticated()")
+  @Transactional(readOnly = true)
+  public List<LocationReferenceDto> listLocations(
       @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "false") boolean onlyMine) {
-    return refineryOrderQueryService.countSegments(userService.getUserIdFromJwt(jwt), onlyMine);
+    return refineryOrderQueryService.getListLocations(userService.getUserIdFromJwt(jwt), onlyMine);
   }
 
   /**
@@ -105,6 +127,7 @@ public class RefineryOrderController {
    * @param ready {@code true} keeps only orders whose end is unknown or at or before now
    * @param q optional case-insensitive substring search over the owner's names, the location, the
    *     refining method and the goods' input and output materials
+   * @param locationId optional storage place the orders are at (REQ-REFINERY-031)
    * @param page zero-based page index
    * @param size page size
    * @param sort {@code field,asc|desc} over {@code startedAt}, {@code endsAt}, {@code
@@ -119,6 +142,7 @@ public class RefineryOrderController {
       @RequestParam(required = false) List<RefineryOrderStatus> status,
       @RequestParam(required = false) Boolean ready,
       @RequestParam(required = false) String q,
+      @RequestParam(required = false) UUID locationId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String sort) {
@@ -126,7 +150,9 @@ public class RefineryOrderController {
         PaginationUtil.createPageRequest(page, size, sort, LIST_SORT_FIELDS, "startedAt");
     Page<RefineryOrder> p =
         refineryOrderQueryService.getMyRefineryOrders(
-            userService.getUserIdFromJwt(jwt), status, Boolean.TRUE.equals(ready), q, pageable);
+            userService.getUserIdFromJwt(jwt),
+            new RefineryOrderFilter(status, Boolean.TRUE.equals(ready), q, locationId),
+            pageable);
     return PageResponse.of(p.map(this::toListDto));
   }
 
@@ -258,6 +284,7 @@ public class RefineryOrderController {
    * @param ready {@code true} keeps only orders whose end is unknown or at or before now
    * @param q optional case-insensitive substring search over the owner's names, the location, the
    *     refining method and the goods' input and output materials
+   * @param locationId optional storage place the orders are at (REQ-REFINERY-031)
    * @param page zero-based page index
    * @param size page size
    * @param sort {@code field,asc|desc} over {@code startedAt}, {@code endsAt}, {@code
@@ -271,6 +298,7 @@ public class RefineryOrderController {
       @RequestParam(required = false) List<RefineryOrderStatus> status,
       @RequestParam(required = false) Boolean ready,
       @RequestParam(required = false) String q,
+      @RequestParam(required = false) UUID locationId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String sort) {
@@ -278,7 +306,7 @@ public class RefineryOrderController {
         PaginationUtil.createPageRequest(page, size, sort, LIST_SORT_FIELDS, "startedAt");
     Page<RefineryOrder> p =
         refineryOrderQueryService.getAllRefineryOrders(
-            status, Boolean.TRUE.equals(ready), q, pageable);
+            new RefineryOrderFilter(status, Boolean.TRUE.equals(ready), q, locationId), pageable);
     return PageResponse.of(p.map(this::toListDto));
   }
 

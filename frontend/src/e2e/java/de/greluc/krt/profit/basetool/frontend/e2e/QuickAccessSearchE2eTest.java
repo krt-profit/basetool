@@ -189,7 +189,7 @@ class QuickAccessSearchE2eTest {
           page.keyboard().press("Control+k");
           Locator input = page.getByTestId("palette-input");
           input.fill("?");
-          assertThat(page.locator("#nav-palette .palette-row")).hasCount(8);
+          assertThat(page.locator("#nav-palette .palette-row")).hasCount(9);
 
           String missionsOnly =
               page.locator(".palette-source-prefixes [data-prefix-kind='mission']")

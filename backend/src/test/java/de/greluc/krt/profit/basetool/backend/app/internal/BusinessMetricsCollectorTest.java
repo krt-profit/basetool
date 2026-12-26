@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.app.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -82,11 +83,15 @@ import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepo
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSharingRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapResponse;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapService;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -133,12 +138,14 @@ class BusinessMetricsCollectorTest {
   @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private LoanerMatrixTextRepository loanerMatrixTextRepository;
   @Mock private LoanerPairsService loanerPairsService;
+  @Mock private StarmapService starmapService;
 
   private SimpleMeterRegistry registry;
   private BusinessMetricsCollector collector;
 
   @BeforeEach
   void setUp() {
+    lenient().when(starmapService.read()).thenReturn(new StarmapResponse(List.of(), List.of()));
     registry = new SimpleMeterRegistry();
     collector =
         new BusinessMetricsCollector(
@@ -171,7 +178,8 @@ class BusinessMetricsCollectorTest {
                 new UnobtainableItemBusinessGauges(gameItemRepository),
                 new ConceptOverrideBusinessGauges(shipTypeRepository),
                 new LoanerMatrixFlagGauges(
-                    loanerMatrixTextRepository, shipTypeRepository, loanerPairsService)),
+                    loanerMatrixTextRepository, shipTypeRepository, loanerPairsService),
+                new StarmapBusinessGauges(starmapService, Clock.systemUTC())),
             new TaskMetrics(registry));
     collector.registerGauges();
   }

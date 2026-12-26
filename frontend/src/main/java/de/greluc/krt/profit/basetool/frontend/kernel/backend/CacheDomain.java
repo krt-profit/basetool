@@ -56,6 +56,8 @@ public enum CacheDomain {
   MANUFACTURER("manufacturerCatalogue", Duration.ofHours(6)),
   /** Orderable-item reference catalogue. */
   ITEM_CATALOG("itemCatalogue", Duration.ofHours(6)),
+  /** Every star system of the starmap with its map objects (REQ-MAP-013). */
+  STARMAP("starmapCatalogue", Duration.ofHours(6)),
   /** The quality-tier catalogue the order pages label and pick tiers from (REQ-ORDERS-036). */
   QUALITY_TIER("qualityTierCatalogue", Duration.ofHours(1)),
   /** The dashboard widget catalogue, which only changes with a release. */

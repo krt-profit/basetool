@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryAllocatio
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncLocalBus;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -50,10 +51,14 @@ class InventoryWriteControllerAllocationTest {
   @Mock private BackendApiClient backendApiClient;
   @Mock private InventoryInputPageController inputPageController;
   @Mock private InventoryListPageController listPageController;
+  @Mock private LiveSyncLocalBus liveSyncLocalBus;
 
   private InventoryWriteController controller() {
     return new InventoryWriteController(
-        new InventoryBackendClient(backendApiClient), inputPageController, listPageController);
+        new InventoryBackendClient(backendApiClient),
+        inputPageController,
+        listPageController,
+        liveSyncLocalBus);
   }
 
   private static InventoryItemDto sentinel() {

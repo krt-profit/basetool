@@ -116,7 +116,7 @@ class AdminPersonalInventoryPageControllerMvcTest {
         .andExpect(status().isOk())
         .andExpect(view().name("personalinventory/admin/personal-inventory :: results"))
         .andExpect(content().string(containsString("data-testid=\"empty-state\"")))
-        .andExpect(content().string(containsString("class=\"krt-pi-filter no-track\"")))
+        .andExpect(content().string(not(containsString("krt-pi-filter"))))
         .andExpect(content().string(not(containsString("colspan"))))
         .andExpect(content().string(not(containsString("krt-pi-userform"))))
         .andExpect(content().string(not(containsString("id=\"pi-results\""))))
@@ -126,12 +126,13 @@ class AdminPersonalInventoryPageControllerMvcTest {
   }
 
   /**
-   * The results follow the list pattern (REQ-UI-027): live search and the create action in the
-   * toolbar, the stacked table, and a list foot whose total feeds the page-head count chip.
+   * The page follows the list pattern (REQ-UI-027): live search and the create action in the
+   * toolbar outside the swapped results, the stacked table, and a list foot whose total feeds the
+   * page-head count chip.
    */
   @Test
   @WithMockUser(roles = "ADMIN")
-  void view_fragmentResults_rendersTheListPattern() throws Exception {
+  void view_rendersTheListPattern() throws Exception {
     String userSub = UUID.randomUUID().toString();
     PersonalInventoryItemDto item =
         new PersonalInventoryItemDto(
@@ -151,10 +152,7 @@ class AdminPersonalInventoryPageControllerMvcTest {
 
     String html =
         mockMvc
-            .perform(
-                get("/admin/personal-inventory")
-                    .param("userSub", userSub)
-                    .param("fragment", "results"))
+            .perform(get("/admin/personal-inventory").param("userSub", userSub))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -162,7 +160,7 @@ class AdminPersonalInventoryPageControllerMvcTest {
 
     assertThat(html)
         .contains("class=\"data-table data-table--stack krt-pi-table\"")
-        .contains("id=\"krt-pi-q\"")
+        .contains("id=\"pi-filter-form\"", "id=\"krt-pi-q\"")
         .contains("data-trigger=\"pi-open-create\"")
         .contains("data-list-total=\"51\"")
         .contains("/admin/personal-inventory?userSub=" + userSub + "&amp;page=1")

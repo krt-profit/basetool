@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderCountsDto;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -46,6 +48,18 @@ import org.springframework.stereotype.Repository;
 public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UUID> {
 
   /**
+   * The scope of the order list (alias {@code r}): the caller's own orders, or the orders in the
+   * caller's scope triple.
+   */
+  String LIST_SCOPE =
+      "((:onlyMine = true AND r.owner.id = :ownerId) OR (:onlyMine = false AND "
+          + RefineryAccessPolicy.REFINERY_ORDER_SCOPE_TRIPLE
+          + "))";
+
+  /** Keeps the orders at a storage place (alias {@code r}, REQ-REFINERY-031). */
+  String LOCATION_FILTER = " AND (:locationId IS NULL OR r.location.id = :locationId)";
+
+  /**
    * Counts every visible segment with the same owner or tenant scope as the order list.
    *
    * @param onlyMine whether the owner predicate replaces the tenant predicate
@@ -53,6 +67,7 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
    * @param activeStatuses statuses counted by the running and ready segments
    * @param completedStatus the completed segment's status
    * @param now readiness snapshot
+   * @param locationId the storage place the orders are at, or {@code null} for every place
    * @param isAdminAllScope whether every tenant is visible
    * @param activeOrgUnitId the active tenant pin, if any
    * @param memberOrgUnitIds the caller's allowed tenants
@@ -68,25 +83,82 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
         COALESCE(SUM(CASE WHEN r.status = :completedStatus THEN 1L ELSE 0L END), 0L),
         COUNT(r))
       FROM RefineryOrder r
-      WHERE (:onlyMine = true AND r.owner.id = :ownerId) OR (:onlyMine = false AND
+      WHERE
       """
-          + RefineryAccessPolicy.REFINERY_ORDER_SCOPE_TRIPLE
-          + ")")
+          + LIST_SCOPE
+          + LOCATION_FILTER)
   RefineryOrderCountsDto countSegments(
       @Param("onlyMine") boolean onlyMine,
       @Param("ownerId") UUID ownerId,
       @Param("activeStatuses") Collection<RefineryOrderStatus> activeStatuses,
       @Param("completedStatus") RefineryOrderStatus completedStatus,
       @Param("now") Instant now,
+      @Param("locationId") @Nullable UUID locationId,
+      @Param("isAdminAllScope") boolean isAdminAllScope,
+      @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
+      @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds);
+
+  /**
+   * Lists the storage places of the orders in the scope of the order list, whatever their status
+   * (REQ-REFINERY-031).
+   *
+   * @param onlyMine whether the owner predicate replaces the tenant predicate
+   * @param ownerId the calling member
+   * @param isAdminAllScope whether every tenant is visible
+   * @param activeOrgUnitId the active tenant pin, if any
+   * @param memberOrgUnitIds the caller's allowed tenants
+   * @return each place once, by name
+   */
+  @Query(
+      """
+      SELECT DISTINCT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(
+        l.id, l.name)
+      FROM RefineryOrder r JOIN r.location l
+      WHERE
+      """
+          + LIST_SCOPE
+          + " ORDER BY l.name, l.id")
+  List<LocationReferenceDto> findListLocations(
+      @Param("onlyMine") boolean onlyMine,
+      @Param("ownerId") UUID ownerId,
+      @Param("isAdminAllScope") boolean isAdminAllScope,
+      @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
+      @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds);
+
+  /**
+   * Counts the orders in the scope of the order list by their storage place (REQ-MAP-021).
+   *
+   * @param onlyMine whether the owner predicate replaces the tenant predicate
+   * @param ownerId the calling member
+   * @param statuses the statuses to count
+   * @param isAdminAllScope {@code true} for an admin with no active pin
+   * @param activeOrgUnitId the single pinned org-unit id, or {@code null} when unpinned
+   * @param memberOrgUnitIds the caller's member org-unit ids
+   * @return each place with an order once
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount(
+        r.location.id, COUNT(r))
+      FROM RefineryOrder r
+      WHERE r.status IN :statuses AND r.location IS NOT NULL AND\s
+      """
+          + LIST_SCOPE
+          + " GROUP BY r.location.id")
+  List<MapStockCount> countByLocation(
+      @Param("onlyMine") boolean onlyMine,
+      @Param("ownerId") UUID ownerId,
+      @Param("statuses") Collection<RefineryOrderStatus> statuses,
       @Param("isAdminAllScope") boolean isAdminAllScope,
       @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
       @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds);
 
   /**
    * The list filters of the paged order lists (alias {@code r}, REQ-REFINERY-019): the statuses,
-   * the ready filter and a case-insensitive substring search over the owner's display and user
-   * name, the location, the refining method and the goods' input and output materials. The goods
-   * are searched in a subquery, so an order with several matching goods is returned once.
+   * the ready filter, the storage place and a case-insensitive substring search over the owner's
+   * display and user name, the location, the refining method and the goods' input and output
+   * materials. The goods are searched in a subquery, so an order with several matching goods is
+   * returned once.
    */
   String LIST_FILTER =
       "r.status IN :statuses"
@@ -100,7 +172,8 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
           + " OR EXISTS (SELECT g.id FROM RefineryGood g LEFT JOIN g.inputMaterial gin"
           + " LEFT JOIN g.outputMaterial gout WHERE g.refineryOrder.id = r.id"
           + " AND (LOWER(gin.name) LIKE :pattern ESCAPE '\\'"
-          + " OR LOWER(gout.name) LIKE :pattern ESCAPE '\\')))";
+          + " OR LOWER(gout.name) LIKE :pattern ESCAPE '\\')))"
+          + LOCATION_FILTER;
 
   /**
    * Loads one refinery order with everything its detail DTO reads: the to-one associations and the
@@ -319,6 +392,7 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
    * @param readyOnly {@code true} to keep only orders whose end is unknown or not after {@code now}
    * @param now the instant readiness is judged at; never {@code null}
    * @param pattern a lower-cased, LIKE-escaped {@code %fragment%}, or {@code null} for no search
+   * @param locationId the storage place the orders are at, or {@code null} for every place
    * @param pageable the page request; sortable by entity attributes, {@code endsAt} included
    * @return the matching page, each order once
    */
@@ -330,6 +404,7 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
       @Param("readyOnly") boolean readyOnly,
       @Param("now") Instant now,
       @Param("pattern") @Nullable String pattern,
+      @Param("locationId") @Nullable UUID locationId,
       Pageable pageable);
 
   /**
@@ -341,6 +416,7 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
    * @param readyOnly {@code true} to keep only orders whose end is unknown or not after {@code now}
    * @param now the instant readiness is judged at; never {@code null}
    * @param pattern a lower-cased, LIKE-escaped {@code %fragment%}, or {@code null} for no search
+   * @param locationId the storage place the orders are at, or {@code null} for every place
    * @param isAdminAllScope {@code true} for an admin with no active pin (sees every order)
    * @param activeOrgUnitId the single pinned org-unit id, or {@code null} when unpinned
    * @param memberOrgUnitIds the caller's member org-unit ids (consulted only when {@code
@@ -359,10 +435,35 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
       @Param("readyOnly") boolean readyOnly,
       @Param("now") Instant now,
       @Param("pattern") @Nullable String pattern,
+      @Param("locationId") @Nullable UUID locationId,
       @Param("isAdminAllScope") boolean isAdminAllScope,
       @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
       @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds,
       Pageable pageable);
+
+  /**
+   * Counts the owner's orders among those {@link #findFilteredScoped} finds at a storage place.
+   *
+   * @param ownerId the owning user
+   * @param statuses the statuses to count
+   * @param locationId the storage place
+   * @param isAdminAllScope {@code true} for an admin with no active pin
+   * @param activeOrgUnitId the single pinned org-unit id, or {@code null} when unpinned
+   * @param memberOrgUnitIds the caller's member org-unit ids
+   * @return how many of the in-scope orders are the owner's
+   */
+  @Query(
+      "SELECT COUNT(r) FROM RefineryOrder r WHERE r.owner.id = :ownerId AND r.status IN :statuses"
+          + LOCATION_FILTER
+          + " AND "
+          + RefineryAccessPolicy.REFINERY_ORDER_SCOPE_TRIPLE)
+  long countOwnedScoped(
+      @Param("ownerId") UUID ownerId,
+      @Param("statuses") Collection<RefineryOrderStatus> statuses,
+      @Param("locationId") UUID locationId,
+      @Param("isAdminAllScope") boolean isAdminAllScope,
+      @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
+      @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds);
 
   /**
    * Org-unit-scoped variant of {@link #findByOwnerId(UUID)} for the cross-user oversight endpoint:

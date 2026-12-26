@@ -45,6 +45,8 @@ public enum SyncAggregate {
   MOON,
   /** Orbital location catalogue. */
   ORBIT,
+  /** Jump tunnels between gateway orbits, the system graph (REQ-TRADE-028). */
+  JUMP_POINT,
   /** City reference catalogue. */
   CITY,
   /** Outpost reference catalogue. */

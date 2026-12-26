@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.RefusedSubjectWindow;
 import de.greluc.krt.profit.basetool.backend.platform.api.SecurityProblemResponseHandler;
 import de.greluc.krt.profit.basetool.backend.platform.api.SessionGate;
 import de.greluc.krt.profit.basetool.backend.platform.api.SessionGateAccessFilter;
+import de.greluc.krt.profit.basetool.backend.platform.api.SubjectBudget;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectRateLimitingFilter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -50,6 +51,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.ssl.SslBundles;
@@ -306,6 +308,7 @@ public class SecurityConfig {
    * @param noRoleRefusedSubjectWindow the window the {@code NO_ROLE} refusals are recorded into
    * @param actingMemberFilterProvider supplies the acting-member filter, placed after the
    *     bearer-token filter (ADR-0129)
+   * @param subjectBudgets the operations with a request budget of their own (REQ-SEC-033)
    * @param clientAttribution bounds the {@code client_id} label of the API client request counter
    * @param sessionGates the session gates the domains implement, in their order (ADR-0385)
    * @return the configured security filter chain
@@ -323,6 +326,7 @@ public class SecurityConfig {
       RefusedSubjectWindow noRoleRefusedSubjectWindow,
       ActingMemberFilterProvider actingMemberFilterProvider,
       RateLimitProperties rateLimitProperties,
+      ObjectProvider<SubjectBudget> subjectBudgets,
       ClientAttribution clientAttribution,
       List<SessionGate> sessionGates)
       throws Exception {
@@ -465,6 +469,7 @@ public class SecurityConfig {
         .addFilterAfter(
             new SubjectRateLimitingFilter(
                 rateLimitProperties,
+                subjectBudgets.orderedStream().toList(),
                 messageSource,
                 problemResponseFactory,
                 objectMapper,

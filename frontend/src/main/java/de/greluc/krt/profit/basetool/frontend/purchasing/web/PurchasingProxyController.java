@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.purchasing.web;
 
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.withBackendStatus;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncLocalBus;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.BackendDownloads;
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient.PartnerAction;
@@ -89,6 +90,9 @@ public class PurchasingProxyController {
   /** The purchasing domain's backend calls. */
   private final PurchasingBackendClient purchasingClient;
 
+  /** Announces the Lager when an accepted delivery booked goods in (REQ-FE-015). */
+  private final LiveSyncLocalBus liveSyncLocalBus;
+
   /**
    * Forwards a new draft deal.
    *
@@ -156,7 +160,7 @@ public class PurchasingProxyController {
   }
 
   /**
-   * Forwards the decision on a delivery.
+   * Forwards the decision on a delivery, which books the accepted goods into the unit's Lager.
    *
    * @param id the deal
    * @param deliveryId the delivery
@@ -168,7 +172,9 @@ public class PurchasingProxyController {
       @PathVariable UUID id,
       @PathVariable UUID deliveryId,
       @RequestBody @Valid @NotNull AcceptDeliveryRequest request) {
-    return purchasingClient.acceptDelivery(id, deliveryId, request);
+    DealDto decided = purchasingClient.acceptDelivery(id, deliveryId, request);
+    liveSyncLocalBus.publishStockChanged();
+    return decided;
   }
 
   /**

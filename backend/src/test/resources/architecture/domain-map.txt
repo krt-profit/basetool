@@ -9,6 +9,7 @@ module navigation 1
 module catalogue 2
 module identity 3
 module orgunit 4
+module starmap 4
 module scope 5
 module admin 6
 module dashboard 6
@@ -185,4 +186,5 @@ package supply supply the supply module's package tree (supply and purchasing pl
 package purchasing purchasing the purchasing module's package tree (supply and purchasing plan 5.1 rank 12)
 package patchchange patchchange the patch-change module's package tree (ADR-0380)
 package reputation reputation the reputation module's package tree (ADR-0455)
+package starmap starmap the starmap module's package tree (ADR-0481)
 

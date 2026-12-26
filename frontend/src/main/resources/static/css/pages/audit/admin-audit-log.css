@@ -1,17 +1,6 @@
 @layer base, components, page, utilities;
 
 @layer page {
-    .audit-event-filter {
-        flex: 0 1 280px;
-        min-width: 0;
-    }
-
-    .audit-event-filter select {
-        width: 100%;
-        min-height: 40px;
-        margin: 0;
-    }
-
     .audit-details {
         max-width: 280px;
         overflow: hidden;
@@ -42,10 +31,6 @@
     }
 
     @media (width <= 1024px), (pointer: coarse) {
-        .audit-event-filter select {
-            min-height: var(--touch-target);
-        }
-
         .audit-details {
             white-space: normal;
             overflow-wrap: anywhere;
@@ -53,11 +38,6 @@
     }
 
     @media (width <= 768px) {
-        .audit-event-filter {
-            flex: 1 1 100%;
-            order: 3;
-        }
-
         .audit-details {
             max-width: none;
             white-space: normal;

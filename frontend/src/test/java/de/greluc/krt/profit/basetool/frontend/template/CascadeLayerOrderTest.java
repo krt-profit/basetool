@@ -53,7 +53,8 @@ class CascadeLayerOrderTest {
           "styles.css", Set.of("base", "components", "page", "utilities"),
           "pickers.css", Set.of("components", "page"),
           "filters.css", Set.of("components"),
-          "overflow.css", Set.of("components"));
+          "overflow.css", Set.of("components"),
+          "starmap.css", Set.of("components"));
 
   private static final Set<String> PAGE_ONLY = Set.of("page");
 

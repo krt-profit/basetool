@@ -604,10 +604,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (footerEl instanceof HTMLElement) {
-        let covers = false;
         let pending = false;
         const measure = () => {
             pending = false;
+            const covers = window.getComputedStyle(footerEl).position === 'fixed';
             document.documentElement.style.setProperty(
                 '--krt-footer-height',
                 `${covers ? footerEl.offsetHeight : 0}px`,
@@ -618,14 +618,7 @@ document.addEventListener('DOMContentLoaded', () => {
             pending = true;
             window.requestAnimationFrame(measure);
         };
-        const onBreakpoint = () => {
-            covers = window.getComputedStyle(footerEl).position === 'fixed';
-            applyFooterHeight();
-        };
-        onBreakpoint();
-        if (typeof phone.addEventListener === 'function') {
-            phone.addEventListener('change', onBreakpoint);
-        }
+        applyFooterHeight();
         window.addEventListener('resize', applyFooterHeight);
         if (typeof ResizeObserver !== 'undefined') {
             new ResizeObserver(applyFooterHeight).observe(footerEl);

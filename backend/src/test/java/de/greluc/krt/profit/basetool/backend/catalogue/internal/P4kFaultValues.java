@@ -42,6 +42,9 @@ final class P4kFaultValues {
   private static final String GUID = "guid";
   private static final String CONTRACTS = "projections.contracts";
 
+  /** How many starmap objects get a jurisdiction, so that an import tries several faults. */
+  private static final int JURISDICTIONS = 3;
+
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   /** The envelope. */
@@ -171,7 +174,10 @@ final class P4kFaultValues {
     set(row, field, cell("[" + text(P4kReducedRecords.text(linked, GUID)) + "]"));
   }
 
-  /** Gives a placed starmap object a faction, a radius and the storage of another one. */
+  /**
+   * Gives a placed starmap object a faction, a radius and the storage of another one, and some an
+   * icon and a named jurisdiction.
+   */
   private void completeStarmap() {
     ArrayNode placements = P4kReducedRecords.rows(root, P4kReducedRecords.STARMAP_PLACEMENTS);
     ObjectNode placement = (ObjectNode) placements.get(0);
@@ -180,6 +186,20 @@ final class P4kFaultValues {
     ObjectNode object =
         P4kReducedRecords.row(root, P4kReducedRecords.STARMAP_OBJECTS, GUID, placed);
     set(object, "affiliation", target(UUID.randomUUID().toString()));
+    for (int law = 0; law < JURISDICTIONS; law++) {
+      ObjectNode ruled =
+          P4kReducedRecords.row(
+              root,
+              P4kReducedRecords.STARMAP_OBJECTS,
+              GUID,
+              P4kReducedRecords.text(placements.get(law), "objectGuid"));
+      String guid = UUID.randomUUID().toString();
+      set(ruled, "navIcon", text("KrtIcon" + law));
+      set(ruled, "jurisdiction", target(guid));
+      ObjectNode jurisdiction = P4kStarmapFixtures.addJurisdiction(root, guid);
+      set(jurisdiction, GUID, text(guid));
+      name(jurisdiction, "name", "Krt Law " + law);
+    }
     set(
         first("placements.locationInventories"),
         "locationRedirects",

@@ -187,6 +187,19 @@ class PageChromeSnapshotTest {
         layout -> layout.replace("th:unless=\"${pageBare}\"", "th:if=\"true\""));
   }
 
+  @Test
+  void aPageThatAsksForTheStarmapPatternsGetsTheirStylesheetAndSymbols() throws Exception {
+    assertThat(html(FULL_PAGE)).doesNotContain("kernel/starmap", "krt-map-station");
+
+    String planted =
+        source(FULL_PAGE).replace("pageTitle=~{::title}", "pageTitle=~{::title}, pageStarmap=true");
+    resolver.overrides.put(FULL_PAGE.substring(0, FULL_PAGE.length() - ".html".length()), planted);
+
+    assertThat(html(FULL_PAGE))
+        .containsOnlyOnce("/css/kernel/starmap")
+        .containsOnlyOnce("id=\"krt-map-station\"");
+  }
+
   private void assertPlantedPageChange(@NotNull UnaryOperator<String> change) throws Exception {
     String original = source(FULL_PAGE);
     String planted = change.apply(original);
@@ -227,6 +240,10 @@ class PageChromeSnapshotTest {
   }
 
   private @NotNull List<String> render(@NotNull String page) throws Exception {
+    return ChromeSnapshot.lines(page, html(page));
+  }
+
+  private @NotNull String html(@NotNull String page) throws Exception {
     String name = page.substring(0, page.length() - ".html".length());
     var response =
         mockMvc
@@ -237,7 +254,7 @@ class PageChromeSnapshotTest {
             .andReturn()
             .getResponse();
     assertThat(response.getStatus()).as("status of " + page).isEqualTo(200);
-    return ChromeSnapshot.lines(page, response.getContentAsString(StandardCharsets.UTF_8));
+    return response.getContentAsString(StandardCharsets.UTF_8);
   }
 
   private static @NotNull List<String> pages() throws IOException {

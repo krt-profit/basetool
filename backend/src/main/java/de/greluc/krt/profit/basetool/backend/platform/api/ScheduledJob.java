@@ -73,6 +73,12 @@ public enum ScheduledJob {
   /** The ~daily UEX commodity/universe sync ({@code UexScheduler}). */
   UEX_SYNC("uex_sync"),
 
+  /**
+   * The daily UEX jump-point sync ({@code UexTravelDataScheduler}, REQ-TRADE-028); its items are
+   * the edges of the system graph.
+   */
+  UEX_JUMP_POINT_SYNC("uex_jump_point_sync"),
+
   /** The ~daily Star Citizen wiki sync ({@code ScWikiScheduler}). */
   SCWIKI_SYNC("scwiki_sync"),
 

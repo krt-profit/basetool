@@ -78,7 +78,7 @@ class HangarPaginationMvcTest {
   @Test
   @WithMockUser
   void multiPageResult_rendersPaginationAndSizePicker() throws Exception {
-    when(backendApiClient.get(contains("/api/v1/hangar/my-ships"), anyTypeRef()))
+    when(backendApiClient.get(contains("/api/v1/hangar/my-ships?"), anyTypeRef()))
         .thenReturn(page(1, 50, 300));
 
     mockMvc
@@ -96,7 +96,7 @@ class HangarPaginationMvcTest {
   @WithMockUser
   void withSearch_keepsSearchInPaginationLinksAndOffersClear() throws Exception {
     when(backendApiClient.get(
-            contains("/api/v1/hangar/my-ships"),
+            contains("/api/v1/hangar/my-ships?"),
             anyTypeRef(),
             org.mockito.ArgumentMatchers.<Object>any()))
         .thenReturn(page(1, 50, 300));
@@ -115,7 +115,7 @@ class HangarPaginationMvcTest {
   @Test
   @WithMockUser
   void singleShortPage_rendersNeitherPageNavNorSizePicker() throws Exception {
-    when(backendApiClient.get(contains("/api/v1/hangar/my-ships"), anyTypeRef()))
+    when(backendApiClient.get(contains("/api/v1/hangar/my-ships?"), anyTypeRef()))
         .thenReturn(page(0, 50, 3));
 
     mockMvc
@@ -128,7 +128,7 @@ class HangarPaginationMvcTest {
   @Test
   @WithMockUser
   void unsupportedSize_snapsToDefaultBeforeReachingBackend() throws Exception {
-    when(backendApiClient.get(contains("/api/v1/hangar/my-ships"), anyTypeRef()))
+    when(backendApiClient.get(contains("/api/v1/hangar/my-ships?"), anyTypeRef()))
         .thenReturn(page(0, 50, 0));
 
     mockMvc.perform(get("/hangar").param("size", "5000")).andExpect(status().isOk());
@@ -139,7 +139,7 @@ class HangarPaginationMvcTest {
   @Test
   @WithMockUser
   void negativePage_clampsToZeroBeforeReachingBackend() throws Exception {
-    when(backendApiClient.get(contains("/api/v1/hangar/my-ships"), anyTypeRef()))
+    when(backendApiClient.get(contains("/api/v1/hangar/my-ships?"), anyTypeRef()))
         .thenReturn(page(0, 50, 0));
 
     mockMvc.perform(get("/hangar").param("page", "-1")).andExpect(status().isOk());
@@ -150,7 +150,7 @@ class HangarPaginationMvcTest {
   @Test
   @WithMockUser
   void fragmentResults_rendersPaginationInsideTheSwapFragment() throws Exception {
-    when(backendApiClient.get(contains("/api/v1/hangar/my-ships"), anyTypeRef()))
+    when(backendApiClient.get(contains("/api/v1/hangar/my-ships?"), anyTypeRef()))
         .thenReturn(page(1, 50, 300));
 
     mockMvc

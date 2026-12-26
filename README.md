@@ -24,6 +24,7 @@ runbook. Individual features, plans and decisions are **not** re-documented here
 | Job orders | Track material, item and aUEC orders in one queue. Coordinate requesting and responsible units, promises, partial deliveries and handovers. Money actions offer Kartellbank and Bank-free handling. | [Order lifecycle and access](docs/specs/orders-core.md), [contributions and corrections](docs/specs/orders-material-claims.md), [aUEC](docs/specs/orders-auec.md), [Bank handling](docs/specs/orders-auec-bank.md) |
 | Hangar, Lager and refinery | Manage ships and loaners, personal and unit stock, reservations, minimum levels, refinery orders and material prices. Record blueprints and check which items a unit can craft. | [Hangar and loaners](docs/specs/hangar-loaners.md), [warehouse](docs/specs/inventory-lager.md), [refinery](docs/specs/refinery-orders-overview.md), [blueprints](docs/specs/personal-inventory-blueprints.md) |
 | Trade and supply | Offer or request materials and items, pledge donations against unit needs, and commission purchases through appointed delegates. | [Materialbörse](docs/specs/materialboerse.md), [Bedarf & Spenden](docs/specs/supply.md), [Ankauf](docs/specs/purchasing.md) |
+| Starmap | Find the game's places in three views, by name, kind, equipment, commodity or item. See prices, shops and the own and unit stock at each place, and open a place from the pages that name it. | [Starmap](docs/specs/starmap.md) |
 | Kartellbank | Manage accounts, grants, approvals and statements on an append-only double-entry ledger. Basetool bank roles and account grants govern staff access. | [Bank](docs/specs/bank.md), [role matrix](ROLES_AND_PERMISSIONS.md) |
 | Catalogue and game patches | Review source evidence from P4K, UEX and SC Wiki. Game text appears in English. A patch change can move or reset affected holdings and faction standings and prompt members for a home location. | [Catalogue](docs/specs/p4k-catalogue.md), [patch changes](docs/specs/patch-change.md) |
 | Organisation and personal workspace | Manage unit memberships and leadership, record in-game faction standings and see the standings of the unit's members and of members who share theirs with the whole Kartell, open a personalised dashboard, find accessible pages through quick search, and receive live updates and notifications. The UI defaults to German and also supports English. | [Ranks and permissions](docs/specs/role-model.md), [faction standings](docs/specs/member-reputation.md), [navigation and dashboards](docs/specs/ui-design-system.md), [notifications](docs/specs/notifications.md) |
@@ -438,17 +439,37 @@ Deployment environment variables remain subject to the compose/Quadlet allow-lis
 Failed or partial source evidence never authorizes absence cleanup. The sync report distinguishes
 the latest attempt from the last complete source apply. See the [Wiki snapshot and cleanup requirements](docs/specs/data-persistence.md#req-data-032--one-wiki-snapshot-context-governs-every-request-of-a-sync-run).
 
-### UEX read retry
+### UEX reads
 
 A UEX read that failed in transit — an I/O failure or read timeout, or a `502`/`503`/`504` — is
 repeated before its slice records `PARTIAL` or `FAILED`; any other failure is final at once
 ([REQ-DATA-052](docs/specs/data-persistence.md#req-data-052--a-uex-read-that-failed-in-transit-is-repeated-bounded)).
-These canonical Spring properties bound it:
+These canonical Spring properties bound it and time the travel-data jobs:
 
 | Property | Default | Contract |
 | --- | --- | --- |
 | `krt.uex.max-attempts` | `3` | Total attempts per read, the first one included (`1`–`5`). |
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
+| `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points), so the UEX sweep has stored the orbits they bind to (ms). |
+
+### Starmap
+
+The starmap groups places by celestial body
+([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels)):
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
+| `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
+| `starmap.filter.budget` (`STARMAP_FILTER_BUDGET`) | `120` | How often one member may ask per minute for the places with stock or with a commodity or item; at least one. Over it the backend answers `429` with `Retry-After`. |
+
+The starmap and the trade routes judge the age of a commodity price by the same two limits
+([REQ-TRADE-004](docs/specs/trade-routes.md#req-trade-004--a-price-is-fresh-stale-or-expired-by-its-uex-report-time)):
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `traderoute.prices.fresh-days` | `7` | Up to which age in days a price is fresh; at least one, and not above `expire-days`. |
+| `traderoute.prices.expire-days` | `15` | Up to which age in days a price counts; an older one shows muted and never counts as a best price. |
 
 ### Loaner matrix read
 

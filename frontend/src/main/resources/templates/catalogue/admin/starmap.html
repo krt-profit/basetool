@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageNumbers=false, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
 <head>
-    <title th:text="#{admin.starmap.title} + ' - ' + ${appTitle}">Sternenkarte - Profit Basetool</title>
+    <title th:text="#{admin.starmap.title} + ' - ' + ${appTitle}">Sternenkarte verwalten - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
 <link rel="stylesheet" th:href="@{/css/pages/catalogue/admin-starmap.css}">
     </th:block>
@@ -258,7 +258,17 @@
         'override.VISIBLE': /*[[#{admin.starmap.override.VISIBLE}]]*/ 'Visible',
         'override.HIDDEN': /*[[#{admin.starmap.override.HIDDEN}]]*/ 'Hidden',
         'overrideLabel': /*[[#{admin.starmap.col.override}]]*/ 'Setting',
+        'surface.none': /*[[#{admin.starmap.surface.none}]]*/ 'Not set',
+        'surface.ROCK': /*[[#{admin.starmap.surface.ROCK}]]*/ 'Rock',
+        'surface.ICE': /*[[#{admin.starmap.surface.ICE}]]*/ 'Ice',
+        'surface.DESERT': /*[[#{admin.starmap.surface.DESERT}]]*/ 'Desert',
+        'surface.GAS': /*[[#{admin.starmap.surface.GAS}]]*/ 'Gas',
+        'surface.CITY': /*[[#{admin.starmap.surface.CITY}]]*/ 'City',
+        'surface.TEMPERATE': /*[[#{admin.starmap.surface.TEMPERATE}]]*/ 'Temperate',
+        'surface.VOLCANIC': /*[[#{admin.starmap.surface.VOLCANIC}]]*/ 'Volcanic',
+        'surfaceLabel': /*[[#{admin.starmap.col.surface}]]*/ 'Surface',
         'storageCreate': /*[[#{admin.starmap.storage.create}]]*/ 'Create storage place',
+        'mapLink': /*[[#{starmap.link.place}]]*/ '{0} auf der Sternenkarte zeigen',
         'storageRegistered': /*[[#{admin.starmap.storage.registered}]]*/ 'player storage',
         'storageSlots': /*[[#{admin.starmap.storage.slots}]]*/ 'Slots',
         'storageNotVisibleToPlayer': /*[[#{admin.starmap.storage.notVisibleToPlayer}]]*/ 'hidden from players',
@@ -288,6 +298,7 @@
         'joinText': /*[[#{admin.starmap.join.text}]]*/ 'The storage place "{0}" on {1} can take "{2}".',
         'joinConfirm': /*[[#{admin.starmap.join.confirm}]]*/ 'Link',
         'toastVisibility': /*[[#{admin.starmap.toast.visibility}]]*/ 'Visibility saved.',
+        'toastSurface': /*[[#{admin.starmap.toast.surface}]]*/ 'Surface saved.',
         'toastStorage': /*[[#{admin.starmap.toast.storage}]]*/ 'Storage place created.',
         'toastLinked': /*[[#{admin.starmap.toast.linked}]]*/ 'Link set.',
         'toastCleared': /*[[#{admin.starmap.toast.cleared}]]*/ 'Link removed.',

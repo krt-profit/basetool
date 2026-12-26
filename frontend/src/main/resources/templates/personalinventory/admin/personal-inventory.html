@@ -15,12 +15,8 @@
 
     <th:block th:replace="~{identity/fragments/member-tabs :: tabs(${selectedUserSub}, 'inventory')}"></th:block>
 
-    <div id="pi-results" class="stack gap-3">
-    <th:block th:fragment="results">
-    <section class="list-panel" th:if="${selectedUserSub != null and !#strings.isEmpty(selectedUserSub)}"
-              th:with="piBase=${'/admin/personal-inventory?userSub=' + selectedUserSub
-                       + (#strings.isEmpty(filterQuery) ? '' : '&amp;q=' + #uris.escapeQueryParam(filterQuery))}">
-        <form th:action="@{/admin/personal-inventory}" method="get" class="krt-pi-filter no-track">
+    <section class="list-panel">
+        <form id="pi-filter-form" th:action="@{/admin/personal-inventory}" method="get" class="krt-pi-filter no-track">
             <input type="hidden" name="userSub" th:value="${selectedUserSub}">
             <div class="toolbar">
                 <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('krt-pi-q', 'q', ${filterQuery}, 'personalInventory.filter.search')}"></th:block>
@@ -32,7 +28,10 @@
             </div>
         </form>
 
-        <div class="card card--flush">
+        <div id="pi-results" class="card card--flush">
+        <th:block th:fragment="results">
+        <th:block th:with="piBase=${'/admin/personal-inventory?userSub=' + selectedUserSub
+                       + (#strings.isEmpty(filterQuery) ? '' : '&amp;q=' + #uris.escapeQueryParam(filterQuery))}">
             <div class="table-responsive" th:if="${!#lists.isEmpty(items)}">
                 <table class="data-table data-table--stack krt-pi-table">
                     <thead>
@@ -82,10 +81,10 @@
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='admin.personalInventory.empty.title', textKey='admin.personalInventory.empty.text')}"></th:block>
             </th:block>
             <th:block th:replace="~{kernel/fragments/components :: listFoot(pageResponse=${page}, baseUrl=${piBase})}"></th:block>
+        </th:block>
+        </th:block>
         </div>
     </section>
-    </th:block>
-    </div>
 </main>
 
 <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='krt-pi-modal', titleKey='personalInventory.modal.create.title', variant='krt-modal--wide', titleId='krt-pi-modal-title', open=${showItemModal != null}, closeTrigger='pi-close-modal', body=~{::krt-pi-modal-body})}">

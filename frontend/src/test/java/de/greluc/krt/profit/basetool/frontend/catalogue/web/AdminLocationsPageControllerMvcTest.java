@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -187,7 +188,7 @@ class AdminLocationsPageControllerMvcTest {
         .contains("id=\"locations-filter\"")
         .doesNotContain("data-trigger=\"filter-table\"")
         .contains("class=\"data-table data-table--stack\"")
-        .containsPattern("class=\"cell-title\">ARC-L1<")
+        .containsPattern("class=\"cell-title\"><span class=\"place-name\"><span>ARC-L1<")
         .contains("class=\"btn btn-ghost btn-xs\"")
         .contains(">Ausblenden<")
         .doesNotContain("data-testid=\"empty-state\"");
@@ -208,8 +209,8 @@ class AdminLocationsPageControllerMvcTest {
 
     assertThat(html)
         .contains("data-testid=\"locations-create-hint\"")
-        .contains("Neue Lagerorte legst du auf der Sternenkarte an")
-        .containsPattern("href=\"/admin/starmap\"[^>]*>Zur Sternenkarte<")
+        .contains("Neue Lagerorte legst du unter \u201eSternenkarte verwalten\u201c an")
+        .containsPattern("href=\"/admin/starmap\"[^>]*>Sternenkarte verwalten<")
         .doesNotContainPattern("<form[^>]*action=\"/admin/locations\"[^>]*method=\"post\"")
         .doesNotContainPattern("<form[^>]*method=\"post\"[^>]*action=\"/admin/locations\"")
         .doesNotContain("name=\"starmapObjectId\"")
@@ -337,5 +338,20 @@ class AdminLocationsPageControllerMvcTest {
                 .with(csrf())
                 .param("hidden", "true"))
         .andExpect(status().is3xxRedirection());
+  }
+
+  /** A storage place links itself on the starmap, and none the starmap does not show. */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void listData_linksAPlaceOnTheStarmap() throws Exception {
+    UUID place = UUID.randomUUID();
+    List<LocationDto> places =
+        List.of(new LocationDto(place, "ARC-L1", "Arc-Corp L1", false, true, 0L));
+
+    assertThat(renderList(places)).doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, place);
+
+    assertThat(renderList(places)).contains(StarmapPlaces.link(place, "overview"));
   }
 }

@@ -33,6 +33,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class LiveSyncLocalBus {
 
+  /** The Lager's section of its room (REQ-INV-027). */
+  private static final List<String> STOCK_SECTION = List.of("stock");
+
   private final LiveSyncWebSocketHandler handler;
 
   /**
@@ -43,5 +46,10 @@ public class LiveSyncLocalBus {
    */
   public void publish(@NotNull String topic, @NotNull List<String> sections) {
     handler.publishFromServer(topic, sections);
+  }
+
+  /** Tells the open Lager pages and starmaps that a write changed Lager entries (REQ-MAP-014). */
+  public void publishStockChanged() {
+    publish(LiveSyncTopicClass.INVENTORY_ALL.prefix(), STOCK_SECTION);
   }
 }

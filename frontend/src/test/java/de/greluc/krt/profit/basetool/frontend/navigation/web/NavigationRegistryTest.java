@@ -148,6 +148,7 @@ class NavigationRegistryTest {
         .containsExactlyInAnyOrder(
             "/missions",
             "/hangar",
+            "/starmap",
             "/inventory",
             "/refinery-orders",
             "/orders",

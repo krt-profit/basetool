@@ -29,7 +29,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * (REQ-API-018).
  *
  * <p>The table is the controller-to-domain map of the REST API cut ({@code
- * docs/archive/modularisation/rest-api-cut.md}, "Today's surface") plus the patch-change module: 23
+ * docs/archive/modularisation/rest-api-cut.md}, "Today's surface") plus the modules added since: 25
  * domains, every controller in exactly one. A controller missing here is tagged {@link
  * #UNASSIGNED}, which the document assertions refuse.
  */
@@ -202,6 +202,9 @@ public final class ApiDomains {
           Map.entry("SquadronMembershipController", "orgunit"),
           Map.entry("SquadronRoleController", "orgunit"),
           Map.entry("StarSystemController", "catalogue"),
+          Map.entry("StarmapController", "starmap"),
+          Map.entry("StarmapMatchController", "starmap"),
+          Map.entry("StarmapPlaceController", "starmap"),
           Map.entry("StockLevelController", "inventory"),
           Map.entry("PurchasingAdminController", "purchasing"),
           Map.entry("PurchasingDealController", "purchasing"),

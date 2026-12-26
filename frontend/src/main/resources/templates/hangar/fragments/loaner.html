@@ -8,7 +8,7 @@
       ><span class="hangar-row__loaner-for" data-testid="hangar-loaner-for"
       th:attr="title=${links != null} ? #{hangar.loaner.for(${allNames})} : null"
       th:text="${links == null} ? #{hangar.kind.loaners} : (${rest > 0} ? #{hangar.loaner.forMore(${shownNames}, ${rest})} : #{hangar.loaner.for(${shownNames})})">Loaner f&uuml;r Hull D, Hull E</span><span
-      class="hangar-row__loc" th:if="${ship.location != null}" th:text="' · ' + ${ship.location.name}"> · Area18</span></span>
+      class="hangar-row__loc" th:if="${ship.location != null}"> · <span th:replace="~{starmap/fragments/place-map :: name(${ship.location.id}, ${ship.location.name}, 'stock')}">Area18</span></span></span>
 
 <!--/* The line of a granting ship below its chips: the loaners its type grants the member. */-->
 <span th:fragment="grants(ship)" th:if="${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"

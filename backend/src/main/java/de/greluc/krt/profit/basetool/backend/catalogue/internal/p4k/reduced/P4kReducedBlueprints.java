@@ -161,8 +161,9 @@ final class P4kReducedBlueprints {
         if (global == null) {
           global =
               new P4kCraftingGlobalDto(
-                  P4kReducedCells.sourcedIn(
-                      row, "dismantleBlacklistResources", P4kReducedLists::links));
+                  row.isObject()
+                      ? P4kReducedLists.links(row.path("dismantleBlacklistResources"))
+                      : P4kSourced.missing(P4kGap.UNREADABLE));
         }
       }
       default -> throw new IllegalArgumentException("Not a blueprint dataset: " + path);

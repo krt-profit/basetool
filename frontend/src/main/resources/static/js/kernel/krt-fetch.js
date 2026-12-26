@@ -460,9 +460,10 @@ function isJsonResponse(response) {
  * @param {number} status the HTTP status, 0 when there was no usable answer
  * @param {'refused' | 'status' | 'not-json'} reason why the answer was refused
  * @param {any} problem the parsed error body, or null
+ * @param {number | null} [retryAfter] the seconds to wait before another try, or null
  * @returns {KrtReadError} the error to reject with
  */
-function readError(url, status, reason, problem) {
+function readError(url, status, reason, problem, retryAfter = null) {
     const error = /** @type {KrtReadError} */ (
         new Error(`krtFetch.getJson ${reason} (${status}) for ${url}`)
     );
@@ -470,7 +471,19 @@ function readError(url, status, reason, problem) {
     error.status = status;
     error.reason = reason;
     error.problem = problem;
+    error.retryAfter = retryAfter;
     return error;
+}
+
+/**
+ * Reads how long a refused caller has to wait.
+ *
+ * @param {Response} response the refusal
+ * @returns {number | null} the seconds, or null when the answer names none
+ */
+function retryAfterOf(response) {
+    const seconds = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
+    return Number.isNaN(seconds) ? null : seconds;
 }
 
 /**
@@ -508,7 +521,7 @@ async function getJson(url, opts) {
                 }
             }
             signal?.throwIfAborted();
-            throw readError(url, response.status, 'status', problem);
+            throw readError(url, response.status, 'status', problem, retryAfterOf(response));
         }
         if (response.status === 204) {
             return null;
@@ -1090,7 +1103,8 @@ function withoutFragmentParam(url, paramName) {
  * opts:
  *  - url             source URL (fragment param is added if missing)
  *  - container       target element or selector
- *  - indicator       optional loading element/selector toggled during the fetch
+ *  - indicator       optional loading element/selector, shown during the fetch through its
+ *                    `hidden` attribute
  *  - fragmentParam   query param name (default "fragment")
  *  - fragmentValue   query param value (default "results")
  *  - history         when true, the address-bar URL (minus the fragment param) is updated via
@@ -1132,7 +1146,7 @@ function swap(opts) {
     }
     function hideIndicatorIfCurrent() {
         if (indicator && isCurrent()) {
-            indicator.style.display = 'none';
+            indicator.hidden = true;
         }
     }
     function releaseAborter() {
@@ -1143,7 +1157,7 @@ function swap(opts) {
     }
 
     if (indicator) {
-        indicator.style.display = 'block';
+        indicator.hidden = false;
     }
     return get(url, { signal: aborter ? aborter.signal : undefined })
         .then((res) => {

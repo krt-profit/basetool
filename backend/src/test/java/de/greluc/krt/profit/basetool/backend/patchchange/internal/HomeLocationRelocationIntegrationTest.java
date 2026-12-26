@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.OwnShipFilter;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -602,7 +603,10 @@ class HomeLocationRelocationIntegrationTest {
   private @NotNull Set<UUID> memberShipsPending() {
     return hangar.relocationPendingShips(
         hangar
-            .getMyShipsFiltered(member, null, null, null, null, null, PageRequest.of(0, 50))
+            .getMyShipsFiltered(
+                member,
+                new OwnShipFilter(null, null, null, null, null, null),
+                PageRequest.of(0, 50))
             .getContent());
   }
 

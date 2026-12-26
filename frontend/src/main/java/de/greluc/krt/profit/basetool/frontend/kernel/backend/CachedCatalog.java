@@ -97,6 +97,8 @@ public enum CachedCatalog {
       "/api/v1/game-items?orderable=true&size=1&sort=name,asc",
       CacheDomain.ITEM_CATALOG,
       Fetch.SINGLE),
+  /** Every star system of the starmap with its map objects, as one entry (REQ-MAP-013). */
+  STARMAP("/api/v1/starmap", CacheDomain.STARMAP, Fetch.SINGLE),
   /** The whole quality-tier catalogue, inactive tiers included (REQ-ORDERS-036). */
   QUALITY_TIERS(
       "/api/v1/quality-tiers?includeInactive=true", CacheDomain.QUALITY_TIER, Fetch.SINGLE),

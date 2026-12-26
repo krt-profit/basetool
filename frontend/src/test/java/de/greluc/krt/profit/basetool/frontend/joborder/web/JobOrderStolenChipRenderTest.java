@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.MaterialReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
@@ -324,5 +325,18 @@ class JobOrderStolenChipRenderTest extends JobOrderPageMvcTestBase {
     assertThat(start).as("%s sits inside a <%s>", marker, tag).isNotNegative();
     assertThat(end).as("%s sits inside a closed <%s>", marker, tag).isGreaterThan(at);
     return html.substring(start, end);
+  }
+
+  @Test
+  void orderDetail_orphanedInventory_linksItsPlaceOnTheStarmap() throws Exception {
+    UUID orderId = UUID.randomUUID();
+    InventoryItemDto stock = inventory("Titanium", false);
+    stubOrder(materialOrder(orderId, List.of()), List.of(stock));
+
+    assertThat(render(orderId)).doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, stock.location().id());
+
+    assertThat(render(orderId)).contains(StarmapPlaces.link(stock.location().id(), "stock"));
   }
 }

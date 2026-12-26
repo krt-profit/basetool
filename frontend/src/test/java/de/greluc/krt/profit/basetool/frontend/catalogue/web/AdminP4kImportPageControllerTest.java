@@ -227,7 +227,8 @@ class AdminP4kImportPageControllerTest {
             CacheDomain.MATERIAL,
             CacheDomain.MANUFACTURER,
             CacheDomain.SHIP_TYPE,
-            CacheDomain.ITEM_CATALOG);
+            CacheDomain.ITEM_CATALOG,
+            CacheDomain.STARMAP);
   }
 
   @Test

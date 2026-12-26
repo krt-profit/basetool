@@ -40,6 +40,7 @@ public class InventoryUserErasure implements UserErasureParticipant {
   static final int POSITION = 20;
 
   private final InventoryItemRepository inventoryItemRepository;
+  private final LagerLiveSync liveSync;
 
   @Override
   public @NotNull Phase phase() {
@@ -53,7 +54,7 @@ public class InventoryUserErasure implements UserErasureParticipant {
 
   /**
    * Deletes every Lager row of the member through one bulk delete, after the Materialbörse has
-   * audited the offers standing on them.
+   * audited the offers standing on them, and announces them after the commit.
    *
    * @param userId the departing member's {@code app_user.id}
    * @param fallbackAdminId unused
@@ -61,6 +62,10 @@ public class InventoryUserErasure implements UserErasureParticipant {
    */
   @Override
   public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
-    return Map.of(Erased.INVENTORY_ROWS, inventoryItemRepository.deleteByUserId(userId));
+    int deleted = inventoryItemRepository.deleteByUserId(userId);
+    if (deleted > 0) {
+      liveSync.stockChanged();
+    }
+    return Map.of(Erased.INVENTORY_ROWS, deleted);
   }
 }

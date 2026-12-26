@@ -119,8 +119,7 @@ class RefineryOrderPaginationMvcTest {
 
   @Test
   void viewOrders_multiPageResult_rendersPaginationAndSizePicker() throws Exception {
-    when(backendApiClient.get(
-            contains("/api/v1/refinery-orders/"), anyTypeRef(), any(Object[].class)))
+    when(backendApiClient.get(contains("?page={page}"), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(1, 50, 300));
 
     mockMvc
@@ -141,8 +140,7 @@ class RefineryOrderPaginationMvcTest {
 
   @Test
   void viewOrders_onlyMine_keepsToggleInPaginationLinks() throws Exception {
-    when(backendApiClient.get(
-            contains("/api/v1/refinery-orders/"), anyTypeRef(), any(Object[].class)))
+    when(backendApiClient.get(contains("?page={page}"), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(1, 50, 300));
 
     mockMvc
@@ -159,11 +157,10 @@ class RefineryOrderPaginationMvcTest {
 
   @Test
   void viewOrders_search_pagesOnTheBackendAndKeepsTheSearchInPaginationLinks() throws Exception {
-    when(backendApiClient.get(
-            contains("/api/v1/refinery-orders/"), anyTypeRef(), any(Object[].class)))
+    when(backendApiClient.get(contains("?page={page}"), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(0, 1, 300));
     when(backendApiClient.get(
-            contains("/api/v1/refinery-orders/"), anyTypeRef(), eq(1), eq(50), eq("Gold Erz")))
+            contains("?page={page}"), anyTypeRef(), eq(1), eq(50), eq("Gold Erz")))
         .thenReturn(page(1, 50, 300));
 
     mockMvc
@@ -192,8 +189,7 @@ class RefineryOrderPaginationMvcTest {
 
   @Test
   void viewOrders_unknownPageSize_fallsBackToTheDefaultBackendPage() throws Exception {
-    when(backendApiClient.get(
-            contains("/api/v1/refinery-orders/"), anyTypeRef(), any(Object[].class)))
+    when(backendApiClient.get(contains("?page={page}"), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(0, 50, 5));
 
     mockMvc
@@ -215,8 +211,7 @@ class RefineryOrderPaginationMvcTest {
 
   @Test
   void viewOrders_fragmentResults_rendersOnlyTableFragment() throws Exception {
-    when(backendApiClient.get(
-            contains("/api/v1/refinery-orders/"), anyTypeRef(), any(Object[].class)))
+    when(backendApiClient.get(contains("?page={page}"), anyTypeRef(), any(Object[].class)))
         .thenReturn(pageWithRow(300));
 
     mockMvc
@@ -235,8 +230,7 @@ class RefineryOrderPaginationMvcTest {
 
   @Test
   void viewOrders_singleShortPage_rendersNeitherPageNavNorSizePicker() throws Exception {
-    when(backendApiClient.get(
-            contains("/api/v1/refinery-orders/"), anyTypeRef(), any(Object[].class)))
+    when(backendApiClient.get(contains("?page={page}"), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(0, 50, 5));
 
     mockMvc

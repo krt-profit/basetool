@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import com.microsoft.playwright.Route;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,6 +59,22 @@ final class StaticFixtureServer {
       return;
     }
     route.fulfill(new Route.FulfillOptions().setContentType(contentType(path)).setPath(file));
+  }
+
+  /**
+   * Reads one element out of a shipped template.
+   *
+   * @param template the template below the resources
+   * @param from what the element starts with
+   * @param to what it ends with
+   * @return the first such element as the template has it
+   * @throws IOException when the template cannot be read
+   */
+  static @NotNull String cut(@NotNull String template, @NotNull String from, @NotNull String to)
+      throws IOException {
+    String text = Files.readString(RESOURCES.resolve(template));
+    int start = text.indexOf(from);
+    return text.substring(start, text.indexOf(to, start) + to.length());
   }
 
   /**

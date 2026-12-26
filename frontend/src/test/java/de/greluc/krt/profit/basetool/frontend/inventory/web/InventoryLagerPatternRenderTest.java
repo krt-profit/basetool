@@ -39,15 +39,20 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.MaterialReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.support.CapabilityStubs;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -696,5 +701,60 @@ class InventoryLagerPatternRenderTest {
         .doesNotContain("btn--cta")
         .doesNotContain("hud-box")
         .doesNotContainPattern("class=\"[^\"]*krtm-");
+  }
+
+  /** Each view of the Lager links a place on the starmap, and none the starmap does not show. */
+  @ParameterizedTest
+  @EnumSource(LagerView.class)
+  @WithMockUser(roles = "LOGISTICIAN")
+  void aPlaceOnTheStarmapHasItsSymbol(LagerView view) throws Exception {
+    assertThat(render(view.path, view.read, view.answer.get()))
+        .contains("ARC-L1")
+        .doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, LOCATION_ID);
+
+    assertThat(render(view.path, view.read, view.answer.get()))
+        .contains(
+            StarmapPlaces.SYMBOL,
+            StarmapPlaces.link(LOCATION_ID, "stock"),
+            "aria-label=\"ARC-L1 auf der Sternenkarte zeigen\"");
+  }
+
+  /** The views of the Lager that name places. */
+  @RequiredArgsConstructor
+  private enum LagerView {
+    MY_MATERIALS(
+        "/inventory?storage=my",
+        "/inventory/my-inventory/grouped",
+        InventoryLagerPatternRenderTest::materialGroups),
+    MY_ITEMS(
+        "/inventory?storage=my&view=items",
+        "/inventory/my-inventory/grouped",
+        InventoryLagerPatternRenderTest::itemGroups),
+    ALL_MATERIALS(
+        "/inventory?storage=all",
+        "/inventory/all/grouped",
+        InventoryLagerPatternRenderTest::materialGroups),
+    ALL_ITEMS(
+        "/inventory?storage=all&view=items",
+        "/inventory/all/grouped",
+        InventoryLagerPatternRenderTest::itemGroups),
+    MATERIAL(
+        "/inventory/material/" + MATERIAL_ID,
+        "/api/v1/inventory/material/",
+        () -> drillPage(new MaterialReferenceDto(MATERIAL_ID, "Quantanium", "SCU"), null)),
+    GAME_ITEM(
+        "/inventory/game-item/" + GAME_ITEM_ID,
+        "/api/v1/inventory/game-item/",
+        () ->
+            drillPage(
+                null,
+                new InventoryGameItemReferenceDto(
+                    GAME_ITEM_ID, "Quantum Drive XL-1", "RSI", "VEHICLE_ITEM")));
+
+    private final String path;
+    private final String read;
+    private final Supplier<Object> answer;
   }
 }

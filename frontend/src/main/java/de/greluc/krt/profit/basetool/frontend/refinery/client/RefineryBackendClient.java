@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.joborder.model.JobOrderReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionListDto;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
@@ -38,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderStoreD
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderUpdateRequest;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefinerySettingsDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryYieldBonusDto;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -85,6 +87,25 @@ public class RefineryBackendClient {
   private static final ParameterizedTypeReference<List<JobOrderReferenceDto>>
       JOB_ORDER_REFERENCE_LIST = new ParameterizedTypeReference<>() {};
 
+  private static final ParameterizedTypeReference<List<LocationReferenceDto>>
+      LOCATION_REFERENCE_LIST = new ParameterizedTypeReference<>() {};
+
+  /**
+   * The filter and order of a refinery-order list read (REQ-REFINERY-019, REQ-REFINERY-031).
+   *
+   * @param statuses the statuses to include
+   * @param ready whether only orders whose end has passed or is unknown are listed
+   * @param query the search text sent as {@code q}, or {@code null}
+   * @param locationId the storage place the orders are at, or {@code null} for every place
+   * @param sort the backend {@code sort} value
+   */
+  public record OrderQuery(
+      @NotNull List<String> statuses,
+      boolean ready,
+      @Nullable String query,
+      @Nullable UUID locationId,
+      @NotNull String sort) {}
+
   /** Sends every call through the one filter chain and error mapping. */
   private final BackendApiClient backendApiClient;
 
@@ -92,53 +113,67 @@ public class RefineryBackendClient {
    * Reads every segment total within the caller's refinery scope.
    *
    * @param onlyMine whether to include only the caller's orders
+   * @param locationId the storage place the orders are at, or {@code null} for every place
+   *     (REQ-REFINERY-031)
    * @return the totals, or null when the backend sent no body
    */
-  public @Nullable RefineryOrderCountsDto orderCounts(boolean onlyMine) {
-    return backendApiClient.get(
-        "/api/v1/refinery-orders/counts?onlyMine={onlyMine}",
-        RefineryOrderCountsDto.class,
-        onlyMine);
+  public @Nullable RefineryOrderCountsDto orderCounts(boolean onlyMine, @Nullable UUID locationId) {
+    String uri = "/api/v1/refinery-orders/counts?onlyMine={onlyMine}";
+    return locationId == null
+        ? backendApiClient.get(uri, RefineryOrderCountsDto.class, onlyMine)
+        : backendApiClient.get(
+            uri + "&locationId={locationId}", RefineryOrderCountsDto.class, onlyMine, locationId);
   }
 
   /**
-   * Reads one page of refinery orders for a status filter (REQ-REFINERY-019).
+   * Reads the storage places of the orders within the caller's refinery scope (REQ-REFINERY-031).
+   *
+   * @param onlyMine whether only the caller's orders count
+   * @return each place once, by name
+   */
+  @NotNull
+  public List<LocationReferenceDto> orderLocations(boolean onlyMine) {
+    List<LocationReferenceDto> places =
+        backendApiClient.get(
+            "/api/v1/refinery-orders/locations?onlyMine={onlyMine}",
+            LOCATION_REFERENCE_LIST,
+            onlyMine);
+    return places != null ? places : List.of();
+  }
+
+  /**
+   * Reads one page of refinery orders (REQ-REFINERY-019).
    *
    * @param mine whether the caller's own orders are listed instead of every order in scope
-   * @param statuses the statuses to include
-   * @param ready whether only orders whose end has passed or is unknown are listed
-   * @param query the search text sent as {@code q}, or {@code null}
-   * @param sort the backend {@code sort} value
+   * @param query the filter and order
    * @param page the zero-based page index
    * @param size the page size
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
   public PageResponse<RefineryOrderListDto> orderPage(
-      boolean mine,
-      @NotNull List<String> statuses,
-      boolean ready,
-      @Nullable String query,
-      @NotNull String sort,
-      int page,
-      int size) {
+      boolean mine, @NotNull OrderQuery query, int page, int size) {
+    List<Object> variables = new ArrayList<>(List.of(page, size));
     UriComponentsBuilder builder =
         UriComponentsBuilder.fromPath(
                 mine ? "/api/v1/refinery-orders/my-orders" : "/api/v1/refinery-orders/all")
             .queryParam("page", "{page}")
             .queryParam("size", "{size}")
-            .queryParam("sort", sort)
-            .queryParam("status", String.join(",", statuses));
-    if (ready) {
+            .queryParam("sort", query.sort())
+            .queryParam("status", String.join(",", query.statuses()));
+    if (query.ready()) {
       builder.queryParam("ready", true);
     }
-    if (query != null) {
+    if (query.query() != null) {
       builder.queryParam("q", "{q}");
+      variables.add(query.query());
     }
-    String uri = builder.encode().build().toUriString();
-    return query == null
-        ? backendApiClient.get(uri, REFINERY_ORDER_LIST_PAGE, page, size)
-        : backendApiClient.get(uri, REFINERY_ORDER_LIST_PAGE, page, size, query);
+    if (query.locationId() != null) {
+      builder.queryParam("locationId", "{locationId}");
+      variables.add(query.locationId());
+    }
+    return backendApiClient.get(
+        builder.encode().build().toUriString(), REFINERY_ORDER_LIST_PAGE, variables.toArray());
   }
 
   /**

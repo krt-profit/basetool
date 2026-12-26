@@ -69,6 +69,7 @@ final class P4kReducedParts {
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
   private final P4kReducedJumpPoints jumpPoints = new P4kReducedJumpPoints();
   private final P4kReducedStarmapAmenities starmapAmenities = new P4kReducedStarmapAmenities();
+  private final P4kReducedJurisdictions jurisdictions = new P4kReducedJurisdictions();
   private final P4kReducedStorage storage = new P4kReducedStorage();
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
   private final P4kReducedListings listings = new P4kReducedListings();
@@ -164,6 +165,8 @@ final class P4kReducedParts {
       jumpPoints.accept(path, row);
     } else if (P4kReducedStarmapAmenities.AMENITIES.equals(path)) {
       starmapAmenities.accept(row);
+    } else if (P4kReducedJurisdictions.JURISDICTIONS.equals(path)) {
+      jurisdictions.accept(row);
     } else if (P4kReducedStorage.INVENTORIES.equals(path)) {
       storage.accept(row);
     } else if (P4kReducedBlueprints.PATHS.contains(path)) {
@@ -223,7 +226,12 @@ final class P4kReducedParts {
         resources.commodities(texts),
         blueprints.blueprints(texts, head.isComplete(P4kKind.BLUEPRINT)),
         starmap.build(
-            texts, storage, jumpPoints, starmapAmenities, head.isComplete(P4kKind.STARMAP_OBJECT)),
+            texts,
+            storage,
+            jumpPoints,
+            starmapAmenities,
+            jurisdictions,
+            head.isComplete(P4kKind.STARMAP_OBJECT)),
         listings.shops(),
         listings.storeSlugs(),
         shipStorePledges,
@@ -282,6 +290,7 @@ final class P4kReducedParts {
     held.addAll(P4kReducedStarmap.PATHS);
     held.addAll(P4kReducedJumpPoints.PATHS);
     held.add(P4kReducedStarmapAmenities.AMENITIES);
+    held.add(P4kReducedJurisdictions.JURISDICTIONS);
     held.add(P4kReducedStorage.INVENTORIES);
     held.addAll(P4kReducedBlueprints.PATHS);
     held.addAll(P4kReducedListings.PATHS);

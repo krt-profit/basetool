@@ -1,0 +1,98 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .starmap-main,
+    body:has(.mobile-tabbar) .starmap-main {
+        max-width: none;
+        padding: 0 0 calc(var(--krt-footer-height, 0px) + var(--krt-tabbar-height));
+    }
+    .map-top__row:has(> .map-filter) {
+        position: relative;
+        align-self: stretch;
+    }
+    .map-filter {
+        position: static;
+    }
+    .map-filter > .map-menu__panel {
+        width: min(34rem, 100%);
+    }
+    .map-filter__good {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+    }
+    .map-filter__good > .form-group {
+        flex: 1 1 14rem;
+        margin: 0;
+    }
+    .map-filter__foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2);
+        margin-top: var(--space-4);
+    }
+    .map-page__panel > .tab-nav {
+        padding-inline: var(--space-1);
+    }
+    .map-page__panel > .tab-nav .tab {
+        padding-inline: var(--space-2);
+    }
+    .place-note:not(:empty) {
+        padding: var(--space-2) var(--space-3);
+    }
+    .place-facts {
+        margin: 0;
+        padding: var(--space-1) var(--space-3) var(--space-3);
+    }
+    .place-list__fact,
+    .place-list__fact:hover {
+        background: transparent;
+        cursor: default;
+    }
+    .place-facts.stock-title {
+        padding-block: var(--space-1) 0;
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .stock-title a {
+        display: inline-block;
+        padding-block: var(--space-2);
+    }
+    .shop-head {
+        display: grid;
+        gap: var(--space-2);
+        justify-items: start;
+        padding-top: var(--space-3);
+    }
+    .shop-head__title,
+    .shop-head__meta {
+        margin: 0;
+        font-size: var(--fs-sm);
+        overflow-wrap: anywhere;
+    }
+    .shop-head__meta {
+        color: var(--color-gray-2-text);
+    }
+    .shop-head > .toolbar__search {
+        width: 100%;
+    }
+    .place-list__price {
+        display: block;
+    }
+    .place-facts__text {
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+    .place-facts__origins > summary {
+        padding-block: calc((var(--touch-target) - 1lh) / 2);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+        cursor: pointer;
+    }
+    .place-facts__origins > summary:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+}

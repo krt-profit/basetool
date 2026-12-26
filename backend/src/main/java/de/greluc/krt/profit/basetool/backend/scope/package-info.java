@@ -30,7 +30,8 @@
       "livesync::api",
       "notification::api",
       "orgunit::api",
-      "platform::api"
+      "platform::api",
+      "starmap::api"
     })
 package de.greluc.krt.profit.basetool.backend.scope;
 

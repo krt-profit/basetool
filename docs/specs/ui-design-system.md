@@ -78,6 +78,11 @@ components in `krt-components.css`.
   declares the same 48 tokens in `colors_and_type.css` (krt-profit/design-system#4, submodule at
   `06e47e5`); all 48 values were compared and are identical, case aside.
 
+- [x] The starmap's tones are tokens as well: `--krt-star`, the one tone of all stars, and four steps
+  `--krt-body-<type>-1` … `-4` for each of the eight painted surfaces (rock, ice, desert, gas, city,
+  temperate, volcanic, star). They tell a celestial body apart and carry no status
+  (`StarmapPatternsTest`).
+
 - [x] Every fallback-free `var(--token)` in the stylesheets, the templates (inline and `th:style`
   values) and the scripts names a custom property that a stylesheet, a script or a template
   declares; an undefined one silently drops its declaration (the material demand search header was
@@ -114,15 +119,15 @@ components in `krt-components.css`.
   A literal `z-index` is allowed only below 50, where it orders the parts of one component (sticky
   table cells, a lifted overflow menu); a new layer that competes across the page is a new token in
   its place in the scale. `ZIndexScaleTest` pins the order and fails on a literal of 50 or more.
-- [ ] **A component that sets its own `display` honours the `hidden` attribute** through a
-  `[hidden]` rule of its own (`.btn[hidden]`, `.chip[hidden]`, `.card[hidden]`, `.alert[hidden]`,
-  the layout primitives `.stack`, `.cluster`, `.split` and `.grid-auto`, and the other entries of
-  the kernel's hidden list), so a script or template hides it with `hidden` alone and a page adds
-  no rule for it.
+- [x] **The `hidden` attribute hides every element**, whatever `display` its class sets, through one
+  important rule in the base layer of `styles.css` (all but `hidden="until-found"`). A script or
+  template shows and hides an element by the attribute alone, never by an inline `display`, and
+  neither a component nor a page adds a rule for it. *`HiddenAttributeTest`,
+  `krt-fetch-swap-press.test.mjs`.*
 
-**Enforced by:** design review, `CustomPropertyExistenceTest`, `ColourTokenCopyTest`,
-`ZIndexScaleTest` (each proven against a planted fixture), plus one lint rule:
-`declaration-property-value-disallowed-list` in `frontend/.stylelintrc.json` and
+**Enforced by:** design review, `HiddenAttributeTest`, `CustomPropertyExistenceTest`,
+`ColourTokenCopyTest`, `ZIndexScaleTest` (the last three proven against a planted fixture), plus
+one lint rule: `declaration-property-value-disallowed-list` in `frontend/.stylelintrc.json` and
 `.stylelintrc.templates.json` fails `:frontend:lintCss` / `:frontend:lintCssInline` on a hex fallback
 inside `var()` (2026-09-22), and an override applies `color-no-hex` to `materials-overview.css`
 (2026-09-23). No gate checks that a colour which is not yet a token should become one.
@@ -689,7 +694,8 @@ uses `(width <= 768px)`, `(width <= 1024px)` or `(width >= 1440px)` — or a ran
 and, for the pinned sidebar of REQ-UI-026 only, `(width >= 1280px)`; nothing else (owner decision 24). Stylelint's `media-feature-name-value-allowed-list` enforces it in both
 configurations, for `width`, `min-width` and `max-width`. A component that has to react to its own
 width uses a container query. The tokens `--bp-phone-max`, `--bp-tablet-max` and `--bp-wide-min`
-document the values (a custom property cannot be used inside `@media`). The fifteen earlier values
+document the values (a custom property cannot be used inside `@media`). The one height a media query
+asks for is the low window of the footer, `(height <= 500px)`. The fifteen earlier values
 moved to the next boundary — 460–760 → 768, 820–980 → 1024, 1600 and 1800 → 1440 — and a script's
 `matchMedia` moves with the stylesheet it mirrors. Until 2026-10-03 the Desktop class ended at 1600px.
 
@@ -720,16 +726,18 @@ over letting the header scroll away like the footer. Scaling the mark's box is n
 deviation — the asset keeps its own proportions and its specified breathing room; nothing is cropped
 or forked.
 
-**On the Smartphone class the page footer scrolls with the content** (owner decision 2026-09-13);
-on every wider class it stays pinned to the viewport bottom. Pinned, it cost the phone twice: the
+**On the Smartphone class, and at any width in a window up to 500px high, the page footer scrolls
+with the content** (owner decisions 2026-09-13 and 2026-12-25); in every other window it stays pinned
+to the viewport bottom. On a phone held sideways (844×390) the header and the pinned footer took 41%
+of the height. Held portrait, a pinned footer cost the phone twice: the
 column-stacked footer is two rows tall and `main` reserved that height *again* as `padding-bottom`
 so the last line could clear it — roughly a fifth of an 812px screen spent on three legal links, on
 the class with the least room and the one the app now ships to as its mobile client (REQ-UI-020).
 
-The mechanism is `position: static` inside the `width <= 768px` block, and one consequence is not
-optional: **`--krt-footer-height` means "how much of the viewport bottom is covered", not "how tall
-the footer is".** `sidebar.js` publishes `0` whenever the footer is not `fixed`, because every
-reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
+The mechanism is `position: static` inside the block for `(width <= 768px), (height <= 500px)`, and
+one consequence is not optional: **`--krt-footer-height` means "how much of the viewport bottom is
+covered", not "how tall the footer is".** `sidebar.js` reads the footer's position with every
+measurement and publishes `0` whenever it is not `fixed`, because every reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
 Materialbörse / Preis-Übersicht panels, the `bottom` of the sticky form actions (`.form-actions--sticky`) and of the
 operation payout table's pinned sum row, and the mission-detail padding — would otherwise reserve
 space for a footer that is not there.
@@ -988,8 +996,14 @@ design-system walk of every page on all six device classes):
 - [ ] A link in a legal document (`.legal-doc a`) may break anywhere (`overflow-wrap: anywhere`),
   so a bare URL or e-mail address in the privacy policy or the imprint wraps inside its card
   instead of widening it.
-- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it the footer is
-  `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it, in a window
+  higher than 500px, the footer is `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [x] In a window up to 500px high and wider than 768px the footer lies below the first screen and
+  follows the content directly; the navigation rail, a sticky save bar and the starmap reach the
+  window's lower edge, and a short page still ends with its footer at that edge. From 501px on the
+  footer is pinned and nothing ends under it (`PageFooterE2eTest`).
+- [x] A focused field keeps its place on screen while the window's height crosses 500px in either
+  direction (`PageFooterE2eTest`).
 - [ ] **The page-pattern rules of REQ-UI-027 hold on every swept page** (2026-10-04): on the phone
   class no visible `.card` is wider inside than its own box (`scrollWidth` ≤ `clientWidth`; a
   `.table-responsive` scroller inside the card clips its own overflow and is allowed to scroll, the
@@ -1017,7 +1031,7 @@ design-system walk of every page on all six device classes):
   scrolled it 104 px sideways at 810 px. The hidden bubble is scaled to nothing
   (`transform: … scale(0)`, restored at once on hover or focus and only after the fade-out).
 
-**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
+**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `PageFooterE2eTest` (the footer in low and higher windows, without a stack) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
 list and every modal on the page — 96 `.krt-modal-overlay` roots, the one shape `MODAL_SHAPES` holds
 since ADR-0177: page-level overflow, cut-off elements, unscrollable tables, control floors, footer
 behaviour, chrome share, and the five page-pattern checks of REQ-UI-027 — cards scrolling sideways
@@ -1253,25 +1267,23 @@ bank request-queue/dashboard/org-layout modules and the grouping toggles): Mater
 scope, and per view min quality, min amount, sort and „Ohne gestohlene"; key
 `materialboerse_filters`), Mein Lager + Einheitslager (all multi-selects, min quality,
 „Gestohlen", the „Alle · Persönlich · Gemeinsam" segment stored as the two personal flags, per
-view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine, key
+view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine + the place, key
 `refinery_orders_filter`; a stored status list of the former checkboxes maps onto a segment),
 Profitberechnung (ship + systems), Missionen/Operationen (the period segment „Kommend · Vergangen ·
 Alle"; a stored `showPast` migrates), Aufträge scope „Meine · Zu bearbeiten · Alle" (`orders_scope_filter`,
-REQ-ORDERS-040), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
+REQ-ORDERS-040), Hangar „Meine Schiffe" (the place, `hangar_filter`, REQ-HANGAR-045), Mein Inventar (the place, `personal_inventory_filter`, REQ-INV-076), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
 Persönliche Blueprints (refinery + craftable toggles), Bank-Freigaben (view + account /
 employee selection), Bank-Kontodetail chart range (both detail pages) and the Kontodetail tab (both
 detail pages: `bank_account_tab_<user>`, `org_unit_bank_account_tab_<user>`), the bank request
 queue's status segment (one stored segment since 2026-10-03; a stored checkbox list migrates onto
 it, REQ-BANK-023),
-Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
+Sternenkarte (view, kinds, equipment, layers and star field, key `starmap_choices`, REQ-MAP-023/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
 member selection of the personal-inventory/blueprints admin pages.
 
-**Specified, not built:** the starmap ([`starmap.md`](starmap.md)) remembers the view, the kinds, the
-equipment filter, the layers with *Nur Orte mit Bestand*, the star field, and for measuring the ship
-with its drive and *Gemiedenes beachten*. Its **commodity or item filter is a named exception** and
-starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
-body is not remembered either. The location filters of Hangar, Inventar and the refinery list
-(REQ-HANGAR-045, REQ-INV-076, REQ-REFINERY-031) are remembered like their pages' other filters.
+On the starmap ([`starmap.md`](starmap.md)) the **commodity or item filter is a named exception** and
+starts empty, because a forgotten one looks like an empty map; *Nur Orte mit Bestand* and a stock source
+chosen from a celestial body are not remembered either. **Specified, not built:** for measuring, the
+starmap remembers the ship with its drive and *Gemiedenes beachten*.
 
 **Acceptance**
 
@@ -1576,7 +1588,7 @@ app had the same screen (`REQ-APP-SET-006` in `basetool-android`), and the web p
   `Spring-Boot-Jar-Type` is `dependencies-starter` or `development-tool`), for `keycloak-spi` its
   runtime classpath. A packed jar without a Licensee entry fails the build. Plus the non-Maven
   components listed in
-  `frontend/oss-bundled-components.json`: the Lato font, the Temurin JRE and the Alpine layer of the
+  `frontend/oss-bundled-components.json`: the Lato font, the vendored three.js, the Temurin JRE and the Alpine layer of the
   application images, and Keycloak, the Temurin 25 JRE and the UBI 10 Micro layer of the
   public `basetool-sandbox-keycloak` image. Every image the project publishes is covered, the
   public sandbox images included. Generated by `:frontend:generateOssLicenses` on every build and
@@ -1606,7 +1618,8 @@ app had the same screen (`REQ-APP-SET-006` in `basetool-android`), and the web p
 - **Nothing on it mutates**, so there is no live-update wiring (`REQ-FE-001…010` do not apply). The
   sections fold with a native `<details>`.
 - **Licence texts of bundled files ship beside them:** `OFL.txt` next to every Lato copy, the
-  maintenance page's included (`OssBundledComponentsTest`).
+  maintenance page's included, and `three.LICENSE.txt` next to the vendored three.js, whose row
+  names the version `package-lock.json` installs (`OssBundledComponentsTest`).
 - **Unused third-party artwork is deleted, not listed:** the backend jar's
   `META-INF/resources/logos/` holds only the org mark `krt.*` the PDF exports use.
 
@@ -2031,10 +2044,9 @@ quick access is extended by REQ-UI-033.
 **Counting rule.** A default is measured in clickable links with every group open; group headings
 do not count. Groups are cut by task, at most four for members.
 
-**Member default: 10 links in 4 task groups** (+1 group for bank staff). The tenth, „Sternenkarte", is
-specified, not built, and comes with the last slice of the base map (REQ-MAP-035); the admin page of
-the same name then reads „Sternenkarte verwalten". Each link opens one page;
-its former sibling pages become tabs of it.
+**Member default: 10 links in 4 task groups** (+1 group for bank staff). „Sternenkarte" opens the
+starmap (REQ-MAP-035); the admin page of its data is „Sternenkarte verwalten". Each link opens one
+page; its former sibling pages become tabs of it.
 
 | Group | Icon | Links (tabs) |
 |---|---|---|
@@ -2785,9 +2797,11 @@ materials from the visible catalogue, blueprints from the availability overview,
 the unit hangar overview, job orders from the scoped number lookup of REQ-ORDERS-048), so a hit is
 exactly an entity that page would show the caller. A type that fails or takes longer than 2 s yields no hits; a lost session still sends the
 caller to the login. An optional repeatable `kind` parameter (the type keys `mission`,
-`operation`, `material`, `blueprint`, `ship`, `job_order`) narrows the
-search; an unknown key asks no type. Each hit is `{kind, href, label, crumb, icon, status, date}`,
-with `crumb` the type's name and `status` localized.
+`operation`, `material`, `blueprint`, `ship`, `job_order`, `place`) narrows the
+search; an unknown key asks no type. Each hit is
+`{kind, href, label, crumb, foundBy, icon, status, date}`, with `crumb` the type's name, `foundBy`
+the terminal or shop whose name matched („Terminal: …") and `status` localized. Places are matched
+in the frontend over the cached map objects, by the names and in the order of the starmap's search.
 
 **Only the kinds the caller may read are asked.** The palette's prefix list names the kinds the page
 offers, and the entity search asks the backend for exactly those (`kind` repeated) — the
@@ -2804,7 +2818,7 @@ contributor's backend read (REQ-OBS-001). **Enforced by:** `NavigationRenderMvcT
 | Blueprint | name | blueprint detail |
 | Ship | ship type | hangar filtered to that type |
 | Job order | number (`displayId`, exact or prefix), through a scoped number lookup | job order detail |
-| Place (`place`; specified, not built) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
+| Place (`place`) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
 
 - A hit carries a slim projection (id, name, status, date); no search reveals more than the page it
   opens. A job order hit shows the number only (`#12`) with its status and creation date.
@@ -2830,7 +2844,7 @@ page does not offer asks nothing.
 | Materials | — | `material:` / `material:` |
 | Blueprints | — | `blueprint:` / `blueprint:` |
 | Ships | — | `schiff:` / `ship:` |
-| Places (specified, not built) | — | `ort:` / `place:` |
+| Places | — | `ort:` / `place:` |
 
 **Ranking.** One mixed list („Treffer"), scored by match quality plus the „Häufig" weight (pages
 and tabs only): a label that starts with the term, then one that contains it, then a breadcrumb
@@ -2876,7 +2890,8 @@ a star and says the result in a polite status line.
 **Monitoring:** `basetool_quick_access_search_total{kind,outcome}` (REQ-OBS-011); the p95 of
 `/quick-access/search` alerts above 1 s for 10 minutes (`QuickAccessSearchSlow`).
 
-**Enforced by:** `QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
+**Enforced by:** `PlaceQuickAccessSearchContributorTest`, `krt-palette-entity-search.test.mjs`,
+`QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
 limits, term not in the path, the MDC or a label) · `QuickAccessSearchMetricsTest` ·
 `MissionQuickAccessSearchContributorTest`, `OperationQuickAccessSearchContributorTest`,
 `MaterialQuickAccessSearchContributorTest`, `BlueprintQuickAccessSearchContributorTest`,

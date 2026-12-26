@@ -36,8 +36,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Faults one import tries at once: they change different parts, may do the same and were not taken
- * for one another before. Those that must not remove a row leave the same parts of the catalogue
- * incomplete, because the import removes nothing of such a part.
+ * for one another before. Unless they may change any row, they leave the same parts of the
+ * catalogue incomplete, because the import writes little of such a part and nobody sees what
+ * another fault does there.
  */
 final class P4kFaultBundle {
 
@@ -145,18 +146,10 @@ final class P4kFaultBundle {
     Candidate first = members.getFirst();
     Case one = candidate.fault();
     return one.effect() != first.fault().effect() && !(one.keeps() && first.fault().keeps())
-        || mayLoseUnseen(one) && !candidate.narrowed().equals(first.narrowed())
+        || one.effect() != Effect.MAY_RENAME && !candidate.narrowed().equals(first.narrowed())
         || !Collections.disjoint(one.owners(), one.hidesRecord() ? owners : hidden)
         || candidate.paths().stream().anyMatch(this::overlaps)
         || members.stream().anyMatch(member -> doubts.isBetween(member.fault(), one));
-  }
-
-  /**
-   * Whether a fault must not remove a row, which nobody sees when another one leaves the row's part
-   * of the catalogue incomplete.
-   */
-  private static boolean mayLoseUnseen(@NotNull Case one) {
-    return one.keeps() || one.effect() == Effect.MAY_BE_UNKNOWN;
   }
 
   /** Whether a path is one of the bundle's, leads into one or has one lead into it. */

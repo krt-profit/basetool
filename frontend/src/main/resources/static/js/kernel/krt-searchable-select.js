@@ -131,9 +131,10 @@ function optionData(option) {
  * @param {HTMLSelectElement} select the select to upgrade
  * @param {KrtComboboxConfig} [config] optional overrides, each text key with a `data-combobox-*`
  *     fallback: `placeholder`, `noResultsText`, `hintText` (shown when capped),
- *     `invalidText` (custom validity for unmatched text), `loadingText`, `maxResults`
- *     (default 50) and `remoteSource`, a `(query) => Promise<Array<{value,label,data?}>>`
- *     that fetches options on demand (debounced) instead of filtering the static list
+ *     `invalidText` (custom validity for unmatched text), `loadingText`, `failedText`
+ *     (without an attribute, for a search that failed), `maxResults` (default 50) and
+ *     `remoteSource`, a `(query) => Promise<Array<{value,label,data?}>>` that fetches options on
+ *     demand (debounced) instead of filtering the static list
  */
 function krtSearchableSelect(select, config) {
     if (!select || select.tagName !== 'SELECT') {
@@ -153,7 +154,12 @@ function krtSearchableSelect(select, config) {
             krtI18nText((window.krtComboboxI18n || {}).noResults, 'krtComboboxI18n.noResults'),
         hint: opts.hintText || data.comboboxHint || '',
         invalid: opts.invalidText || data.comboboxInvalid || '',
-        loading: opts.loadingText || data.comboboxLoading || '',
+        loading:
+            opts.loadingText ||
+            data.comboboxLoading ||
+            (window.krtComboboxI18n || {}).loading ||
+            '',
+        failed: opts.failedText || (window.krtComboboxI18n || {}).failed || '',
     };
     const remoteSource = typeof opts.remoteSource === 'function' ? opts.remoteSource : null;
     const maxResults = Math.max(
@@ -414,8 +420,9 @@ function krtSearchableSelect(select, config) {
      * Renders the options matching the query into the listbox.
      *
      * @param {string} query the filter text
+     * @param {string} [none] what stands below when no option matches
      */
-    function renderOptions(query) {
+    function renderOptions(query, none = texts.noResults) {
         const q = (query || '').trim().toLowerCase();
         listbox.textContent = '';
         rendered = [];
@@ -459,8 +466,8 @@ function krtSearchableSelect(select, config) {
             rendered.push({ item: it, el: li });
         });
 
-        if (rendered.length === 0) {
-            listbox.appendChild(noticeRow(texts.noResults));
+        if (matches.length === 0) {
+            listbox.appendChild(noticeRow(none));
         } else if (truncated && texts.hint) {
             listbox.appendChild(noticeRow(texts.hint));
         }
@@ -519,7 +526,7 @@ function krtSearchableSelect(select, config) {
                     return;
                 }
                 items = [];
-                renderOptions(query);
+                renderOptions(query, texts.failed || texts.noResults);
                 positionListbox();
             });
     }
@@ -558,18 +565,29 @@ function krtSearchableSelect(select, config) {
     }
 
     /**
-     * Commits the item as the selection and fires `change` when the value moves.
+     * Makes an item the selection, so whoever listens to `change` finds it there.
+     *
+     * @param {ComboboxItem | null} item the item, or null for none; an empty value clears as well
+     * @returns {boolean} whether the value or the selection moved
+     */
+    function take(item) {
+        committedItem = item && item.value ? item : null;
+        const value = committedItem ? committedItem.value : '';
+        const moved = hidden.value !== value || committedValue !== value;
+        hidden.value = value;
+        committedValue = value;
+        committedLabel = committedItem ? committedItem.label : '';
+        mirrorItemData(committedItem);
+        return moved;
+    }
+
+    /**
+     * Commits the item as the selection and fires `change` when the selection moves.
      *
      * @param {ComboboxItem} item the chosen item; an empty value clears the selection
      */
     function commit(item) {
-        const next = item ? item.value : '';
-        const changed = hidden.value !== next;
-        hidden.value = next;
-        mirrorItemData(next ? item : null);
-        committedLabel = next ? item.label : '';
-        committedValue = next;
-        committedItem = next ? item : null;
+        const changed = take(item);
         input.value = committedLabel;
         input.setCustomValidity('');
         close();
@@ -593,6 +611,11 @@ function krtSearchableSelect(select, config) {
         }
     }
 
+    /**
+     * Follows the typed text: the full label of an option selects it and an emptied field clears the
+     * selection. Any other text empties the hidden value alone and keeps the selection, which
+     * `restoreCommitted` brings back.
+     */
     function reconcile() {
         const typed = input.value.trim().toLowerCase();
         /** @type {any} */
@@ -605,31 +628,18 @@ function krtSearchableSelect(select, config) {
                 }
             }
         }
-        if (exact) {
-            committedLabel = exact.label;
-            committedValue = exact.value;
-            committedItem = exact;
-            if (hidden.value !== exact.value) {
-                hidden.value = exact.value;
-                mirrorItemData(exact);
-                hidden.dispatchEvent(new Event('change', { bubbles: true }));
-            } else {
-                mirrorItemData(exact);
-            }
-            input.setCustomValidity('');
-            return;
-        }
-        if (hidden.value) {
+        let changed;
+        if (exact || opts.explicitChoice || (optional && !typed)) {
+            changed = take(exact);
+        } else {
+            changed = hidden.value !== '';
             hidden.value = '';
             mirrorItemData(null);
+        }
+        input.setCustomValidity(typed && !exact ? texts.invalid : '');
+        if (changed) {
             hidden.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        if (opts.explicitChoice || (optional && !input.value.trim())) {
-            committedLabel = '';
-            committedValue = '';
-            committedItem = null;
-        }
-        input.setCustomValidity(input.value.trim() ? texts.invalid : '');
     }
 
     input.addEventListener('focus', () => {

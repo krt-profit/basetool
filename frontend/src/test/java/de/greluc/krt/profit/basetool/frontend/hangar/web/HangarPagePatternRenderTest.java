@@ -47,11 +47,13 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -72,6 +74,7 @@ import org.springframework.web.context.WebApplicationContext;
 @SpringBootTest
 class HangarPagePatternRenderTest {
 
+  private static final UUID AREA18 = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
   private static final String MY_SHIPS = "/api/v1/hangar/my-ships";
   private static final String OVERVIEW = "/api/v1/hangar/squadron-overview";
   private static final String CONCEPT_SHIPS = "/api/v1/hangar/squadron-concept-ships";
@@ -152,7 +155,7 @@ class HangarPagePatternRenderTest {
    */
   private static @NotNull ShipDto ship(
       @Nullable String name, @NotNull String insurance, boolean fitted) {
-    LocationDto area18 = new LocationDto(UUID.randomUUID(), "Area18", "City", false, false, null);
+    LocationDto area18 = new LocationDto(AREA18, "Area18", "City", false, false, null);
     return new ShipDto(
         UUID.randomUUID(),
         name,
@@ -712,8 +715,8 @@ class HangarPagePatternRenderTest {
             3L,
             0L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", "Area18", true, false, false),
-                new SquadronShipDetailDto("Pilot Zwei", null, false, false, false)));
+                new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false),
+                new SquadronShipDetailDto("Pilot Zwei", null, null, false, false, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef())).thenReturn(page(List.of(), 7L));
@@ -752,8 +755,8 @@ class HangarPagePatternRenderTest {
             1L,
             0L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", "Area18", true, false, false),
-                new SquadronShipDetailDto("Pilot Zwei", null, false, true, false)));
+                new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false),
+                new SquadronShipDetailDto("Pilot Zwei", null, null, false, true, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef())).thenReturn(page(List.of(), 0L));
@@ -820,7 +823,8 @@ class HangarPagePatternRenderTest {
                     1L,
                     List.of(),
                     List.of(
-                        new SquadronShipDetailDto("Pilot Eins", "Area18", false, false, false)))));
+                        new SquadronShipDetailDto(
+                            "Pilot Eins", AREA18, "Area18", false, false, false)))));
 
     String html = render("/hangar/squadron");
 
@@ -859,7 +863,7 @@ class HangarPagePatternRenderTest {
             2L,
             1L,
             0L,
-            List.of(new SquadronShipDetailDto("Pilot Eins", "Area18", true, false, false)));
+            List.of(new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
 
@@ -888,8 +892,8 @@ class HangarPagePatternRenderTest {
             1L,
             1L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", "Area18", false, false, false),
-                new SquadronShipDetailDto("Pilot Zwei", "Area18", true, false, true)));
+                new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", false, false, false),
+                new SquadronShipDetailDto("Pilot Zwei", AREA18, "Area18", true, false, true)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(arrow), 1L));
 
@@ -951,5 +955,53 @@ class HangarPagePatternRenderTest {
                 + SEPARATOR
                 + "<span data-testid=\"squadron-concept-grants\">gewährt Mole, Polaris</span>")
         .containsPattern("class=\"cell-sub\"\\s*><span>Anvil</span\\s*></span>");
+  }
+
+  /** An own ship's place on the starmap carries the symbol in both places the row shows it. */
+  @Test
+  @WithMockUser
+  void anOwnShipLinksItsPlaceOnTheStarmap() throws Exception {
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.of(ship("Ada", "LTI", true)), 1L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 0L));
+
+    assertThat(render("/hangar")).contains("Area18").doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, AREA18);
+
+    assertThat(render("/hangar").split(Pattern.quote(StarmapPlaces.link(AREA18, "stock")), -1))
+        .hasSize(3);
+  }
+
+  /** The owner rows of the org-unit tab link the places the starmap shows, in both boxes. */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
+  void anOwnerRowLinksItsPlaceOnTheStarmap() throws Exception {
+    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
+        .thenReturn(LayoutResponses.officerReach(true));
+    List<SquadronShipDetailDto> owners =
+        List.of(
+            new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false),
+            new SquadronShipDetailDto("Pilot Zwei", null, null, false, false, false));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
+        .thenReturn(
+            page(
+                List.of(
+                    new SquadronShipOverviewDto(
+                        type("Cutlass Black", "Drake"), 2L, 1L, 0L, owners)),
+                1L));
+    when(backendApiClient.get(eq(CONCEPT_SHIPS), anyTypeRef()))
+        .thenReturn(
+            List.of(
+                new SquadronConceptShipDto(conceptType("Kraken", "Drake"), 2L, List.of(), owners)));
+
+    assertThat(render("/hangar/squadron")).doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, AREA18);
+
+    assertThat(
+            render("/hangar/squadron")
+                .split(Pattern.quote(StarmapPlaces.link(AREA18, "stock")), -1))
+        .hasSize(3);
   }
 }

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import de.greluc.krt.profit.basetool.backend.kernel.GameText;
 import jakarta.persistence.Column;
@@ -35,6 +36,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -47,7 +49,7 @@ import org.jetbrains.annotations.Nullable;
  * A node of the game's location tree, imported from the P4K catalogue's {@code starmapObjects}
  * (REQ-P4K-034, ADR-0345): star systems, planets, moons, stations, jump points, Lagrange points and
  * POIs, P4K-only objects included. The P4K import writes every column but the admin's visibility
- * override (REQ-P4K-038); the UEX location tables link to it.
+ * override (REQ-P4K-038) and surface type (REQ-P4K-118); the UEX location tables link to it.
  */
 @Entity
 @Table(name = "starmap_object")
@@ -79,6 +81,7 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   private String recordPath;
 
   /** The name of the object's {@code StarMapObjectType}, e.g. {@code Planet} or {@code Outpost}. */
+  @Setter(AccessLevel.NONE)
   @Column(name = "type", length = 64)
   @Nullable
   private String type;
@@ -162,6 +165,14 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   private JumpTunnelSize largestShipSize;
 
   /**
+   * The game's navigation icon, e.g. {@code LandingZone} or {@code Station} (REQ-MAP-010), {@code
+   * null} when unstated.
+   */
+  @Column(name = "nav_icon")
+  @Nullable
+  private String navIcon;
+
+  /**
    * The names of the amenities the game lists for the object, in its order; empty for an object
    * without any, {@code null} when the catalogue has not stated them.
    */
@@ -179,6 +190,16 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "jurisdiction")
   @Nullable
   private String jurisdiction;
+
+  /** The public English name of the object's jurisdiction, or {@code null}. */
+  @Column(name = "jurisdiction_name", columnDefinition = "TEXT")
+  @Nullable
+  private String jurisdictionName;
+
+  /** The public German name of the object's jurisdiction, or {@code null}. */
+  @Column(name = "jurisdiction_name_de", columnDefinition = "TEXT")
+  @Nullable
+  private String jurisdictionNameDe;
 
   /** The radius of a celestial body's surface in metres (REQ-MAP-003). */
   @Column(name = "body_radius")
@@ -234,6 +255,12 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private StarmapVisibilityOverride visibilityOverride;
 
+  /** How the starmap draws the planet or moon, set by an admin (REQ-P4K-118), or {@code null}. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "surface_type", length = 16)
+  @Nullable
+  private SurfaceType surfaceType;
+
   /** The time of the last P4K match. */
   @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_synced_at")
@@ -260,6 +287,19 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "p4k_hidden_at")
   @Nullable
   private Instant p4kHiddenAt;
+
+  /**
+   * Sets the object's type; an object that is no planet or moon any more loses its surface type,
+   * which the database allows on no other object (REQ-P4K-118).
+   *
+   * @param type the name of the {@code StarMapObjectType}, or {@code null}
+   */
+  public void setType(@Nullable String type) {
+    this.type = type;
+    if (!SurfaceType.fits(type)) {
+      surfaceType = null;
+    }
+  }
 
   /**
    * Whether the catalogue placed the object, so it has a position.

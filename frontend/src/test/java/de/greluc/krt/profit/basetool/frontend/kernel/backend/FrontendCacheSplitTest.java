@@ -58,6 +58,7 @@ class FrontendCacheSplitTest {
         "/api/v1/org-units/active-all-kinds", CachedCatalog.ORG_UNITS_ACTIVE_ALL_KINDS.getUri());
     assertEquals("/api/v1/terminals?size=10000", CachedCatalog.TERMINALS.getUri());
     assertEquals("/api/v1/materials/matrix?size=100000", CachedCatalog.MATERIALS_MATRIX.getUri());
+    assertEquals("/api/v1/starmap", CachedCatalog.STARMAP.getUri());
   }
 
   @Test
@@ -149,7 +150,8 @@ class FrontendCacheSplitTest {
             CacheDomain.REFINING_METHOD,
             CacheDomain.TERMINAL,
             CacheDomain.MANUFACTURER,
-            CacheDomain.ITEM_CATALOG);
+            CacheDomain.ITEM_CATALOG,
+            CacheDomain.STARMAP);
     for (CacheDomain domain : CacheDomain.values()) {
       cacheManager.getCache(domain.getCacheName()).put("source-snapshot", "old facts");
     }
