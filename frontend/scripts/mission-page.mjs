@@ -54,7 +54,7 @@ export const summary = (contentVersion, id = 'm1', reservedScu = 0) => ({
 });
 
 /** Opens the tab on a mission whose stored state the test may change. */
-export async function tab({ answers: own = {}, state = {} } = {}) {
+export async function tab({ answers: own = {}, state = {}, missionId = 'm' } = {}) {
     const mission = {
         routesVersion: 1,
         limit: 10,
@@ -96,7 +96,7 @@ export async function tab({ answers: own = {}, state = {} } = {}) {
         entry: 'mission-routes',
         root: 'mission-routes-tab',
         around: '<span id="mission-routes-count"></span>',
-        data: { missionId: 'm', missionName: 'Frachtlauf', liveSyncTopic: 'own' },
+        data: { missionId, missionName: 'Frachtlauf', liveSyncTopic: 'own' },
         answers,
     });
     const signal = async (next) => {

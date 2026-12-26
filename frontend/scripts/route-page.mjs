@@ -129,6 +129,7 @@ function storage() {
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
  * @param {string} [page.topic] the member's room, which the bar of a running flight hears
+ * @param {string} [page.path] the path of its address
  * @param {string} [page.hash] the fragment of its address
  * @param {object} [page.work] the working state the tab kept
  * @param {object} [page.form] the form values the browser kept
@@ -149,6 +150,7 @@ export async function openPage({
     data = {},
     root,
     topic,
+    path = '/trade-routes',
     hash = '',
     work,
     form,
@@ -220,7 +222,7 @@ export async function openPage({
         location: {
             hash,
             origin: 'https://basetool.test',
-            pathname: '/trade-routes',
+            pathname: path,
             search: '',
             assign: (address) => did.addresses.push(address),
         },
